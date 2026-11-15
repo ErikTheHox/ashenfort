@@ -72,6 +72,8 @@ pub enum Cargo {
     Tools,
     Yarn,
     Water,
+    Fish,
+    Potatoes,
 }
 
 impl Cargo {
@@ -93,10 +95,18 @@ impl Cargo {
         Cargo::Tools,
         Cargo::Yarn,
         Cargo::Water,
+        Cargo::Fish,
+        Cargo::Potatoes,
     ];
 
+    /// Everything that can be eaten.
+    pub const EDIBLE: [Cargo; 9] =
+        [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat, Cargo::Milk, Cargo::Honey];
+
     pub fn name(self) -> &'static str {
-        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "GRAIN", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER"][self as usize]
+        [
+            "FORAGE", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES",
+        ][self as usize]
     }
 }
 
@@ -219,7 +229,7 @@ impl Npc {
 
 /// What a crop gives when it is reaped.
 pub fn crop_cargo(crop: u8) -> Cargo {
-    [Cargo::Grain, Cargo::Food, Cargo::Hemp, Cargo::Hops][crop as usize]
+    [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp, Cargo::Hops][crop as usize]
 }
 
 /// What a building keeps in its storage slots for someone to fetch: what a
@@ -334,7 +344,9 @@ impl Game {
             State::Play => {
                 // Children run about, never still for long, from first light
                 // until they are called in.
-                if self.drift(n, 0.8) {
+                // Re-aimed on arrival, and every so often on the way, so the
+                // gang moves as one as its meeting point wanders.
+                if self.drift(n, 0.8) || (now.tick + n.id as u64).is_multiple_of(30) {
                     self.pick_play_spot(n);
                 }
                 if my_turn {
@@ -436,7 +448,7 @@ impl Game {
         if self.edible() <= self.pop as u32 * self.lean_days() / 2 {
             return;
         }
-        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Honey, Cargo::Food] {
+        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Fish, Cargo::Honey, Cargo::Food] {
             if n.carry < PROVISIONS && self.stock(cargo) > 0 {
                 *self.stock_mut(cargo) -= 1;
                 self.tally(cargo, 0, 1);
@@ -482,11 +494,12 @@ impl Game {
             // Under the winter snow the farmers spin, if there is hemp.
             Kind::Farm if self.clock.season() == WINTER => self.can_process(b, self.recipe_of(job)),
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || self.wood > 0),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => digging && b.stored < SLOTS_FULL,
+            // A mine never runs out; it stops only while its yard is full.
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL,
             Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
             Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
             // The river always gives, but not in winter, when it is frozen.
-            Kind::Dock => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food),
+            Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish),
             // The smithy forges only as many tools as there are hands to use them.
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
@@ -510,7 +523,7 @@ impl Game {
         let at_store = n.state != State::Home && self.kind_of(n.at).is_some_and(Kind::is_store);
         if at_store {
             // Whoever brings in food eats of it first; the rest is for the others.
-            let edible = matches!(n.cargo, Cargo::Food | Cargo::Grain | Cargo::Meat | Cargo::Milk | Cargo::Honey | Cargo::Bread);
+            let edible = Cargo::EDIBLE.contains(&n.cargo);
             if n.carry > 0 && edible && phase != Phase::Day && n.fed_day != day {
                 n.carry -= 1;
                 n.fed_day = day;
@@ -779,10 +792,11 @@ impl Game {
             return;
         }
         n.fed_day = day;
-        // What keeps least is eaten first: milk, then meat, then bread, then
-        // whatever else is in store - grain and flour as porridge - and honey
-        // when there is nothing else.
-        match [Cargo::Milk, Cargo::Meat, Cargo::Bread, Cargo::Food, Cargo::Grain, Cargo::Flour, Cargo::Honey].into_iter().find(|&c| self.stock(c) > 0) {
+        // What keeps least is eaten first: milk, then meat and fish, then bread,
+        // then whatever else is in store - wheat and flour as porridge - and
+        // honey when there is nothing else.
+        let order = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
+        match order.into_iter().find(|&c| self.stock(c) > 0) {
             Some(c) => {
                 *self.stock_mut(c) -= 1;
                 self.tally(c, 0, 1);
@@ -1076,6 +1090,29 @@ impl Game {
         }
     }
 
+    /// One tick down a mine: a unit brought up every so often - less often as
+    /// the mine ages, more often with good tools - into the yard's slots.
+    fn dig(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
+        if phase != Phase::Day || b.stored >= SLOTS_FULL {
+            return self.rethink(n, phase, day);
+        }
+        let every = ((MINE_TICKS as f32 / (self.mine_yield(b) * self.tool_pace)) as u32).max(1);
+        if self.drift(n, 0.4) && n.work.is_multiple_of(40) {
+            self.pick_field_spot(n);
+        }
+        n.work += 1;
+        if n.work.is_multiple_of(every)
+            && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+        {
+            b.stored += 1;
+            if b.stored.is_multiple_of(SLOT_UNITS) {
+                let b = &*b;
+                b.restamp(&mut self.world);
+            }
+        }
+    }
+
     /// One tick of fishing from the pier.
     fn fish(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
@@ -1095,7 +1132,7 @@ impl Game {
                 let crowd = self.docks_near(n.job);
                 if self.rng.below(crowd + 1) == 0 { FISH_CATCH } else { 0 }
             };
-            n.cargo = Cargo::Food;
+            n.cargo = Cargo::Fish;
             n.carry = (n.carry + catch).min(CARRY_MAX);
         }
     }
@@ -1119,6 +1156,7 @@ impl Game {
             Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
+            Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             Some(Kind::Market) if phase == Phase::Day => return,
             _ => {}
@@ -1142,7 +1180,7 @@ impl Game {
         let every = match sweep.task {
             Task::Sow => SOW_TICKS,
             Task::Harvest => HARVEST_TICKS,
-            _ => QUARRY_TICKS,
+            _ => FENCE_TICKS,
         };
         let every = ((every as f32 / self.tool_pace).round() as u32).max(1);
         if !n.work.is_multiple_of(every) {
@@ -1173,18 +1211,6 @@ impl Game {
                         b.stored = (b.stored + 1).min(SLOTS_FULL);
                     } else if n.carry == 0 || n.cargo == crop_cargo(crop) {
                         (n.cargo, n.carry) = (crop_cargo(crop), n.carry + 1);
-                    }
-                }
-            }
-            Step::Quarried => {
-                // What is dug goes into the mine's storage slots, a block at a time.
-                n.reaped += 1;
-                if n.reaped >= QUARRY_PX_PER_UNIT {
-                    n.reaped = 0;
-                    b.stored += 1;
-                    if b.stored.is_multiple_of(SLOT_UNITS) {
-                        let b = &*b;
-                        b.restamp(&mut self.world);
                     }
                 }
             }
@@ -1372,12 +1398,37 @@ impl Game {
     }
 
     /// Somewhere to run to, not far from home.
+    /// Children play in gangs, like a flock of birds: those living in the
+    /// same patch of the village share one meeting point that wanders along
+    /// the streets and round the houses, and each runs to a spot of its own
+    /// close by it. A patch's children make up to GANGS gangs of about six.
     fn pick_play_spot(&mut self, n: &mut Npc) {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return };
         let door = home.door_px();
-        let (ux, uy) = self.unit();
-        let r = self.rng.range(5.0, 30.0);
-        let (tx, ty) = (door.0 + ux * r, door.1 + uy * r);
+        let (gx, gy) = ((door.0 / GANG_PATCH) as u32, (door.1 / GANG_PATCH) as u32);
+        let gang = hash2(gx, gy, n.id % GANGS);
+        // Where the gang is headed: a new spot every GANG_TICKS, on the
+        // most trodden ground among a few tried around the patch.
+        let epoch = (self.clock.tick + (gang % GANG_TICKS as u32) as u64) / GANG_TICKS;
+        let centre = ((gx as f32 + 0.5) * GANG_PATCH, (gy as f32 + 0.5) * GANG_PATCH);
+        let mut best = (centre, 0u8);
+        for k in 0..6 {
+            let h = hash2(gang, epoch as u32, k);
+            let a = (h & 1023) as f32 / 1023.0 * std::f32::consts::TAU;
+            let r = ((h >> 10) & 63) as f32;
+            let (x, y) = (centre.0 + a.cos() * r, centre.1 + a.sin() * r);
+            if !self.open_px(x, y) {
+                continue;
+            }
+            let wear = self.world.wear[self.world.idx(x as usize, y as usize)];
+            if wear >= best.1 {
+                best = ((x, y), wear);
+            }
+        }
+        // Each child's own place in the flock, shifting a little as they run.
+        let own = hash2(n.id, (self.clock.tick / 60) as u32, 21);
+        let (ox, oy) = ((own & 15) as f32 / 2.0 - 4.0, ((own >> 4) & 15) as f32 / 2.0 - 4.0);
+        let (tx, ty) = (best.0.0 + ox, best.0.1 + oy);
         if self.open_px(tx, ty) {
             n.tx = tx;
             n.ty = ty;

@@ -884,6 +884,8 @@ pub struct Building {
     pub water: f32,
     /// A house that had no water this morning.
     pub dry: bool,
+    /// The day it was finished: a mine digs less as it ages.
+    pub since: u32,
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
     pub yard: [u8; 5],

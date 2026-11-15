@@ -122,12 +122,19 @@ Each kind has its own outline so it can be recognised at a glance.
 | Bridge | `Z` | Plank deck with rails | — | 50 | The only way over water |
 | Woodcutter | `L` | Cabin and round tower | 2 | 0 | Fells trees, as far away as it takes, and replants |
 | Forager | `U` | Round hut and tent | 2 | 10 | Roams the woods for game, mushrooms and berries |
-| Stone mine | `M` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Quarries rock within 36 px |
-| Coal mine | `C` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Quarries a coal seam within reach |
-| Iron mine | `I` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Quarries an iron vein within reach |
+| Stone mine | `M` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Digs stone at a stone node |
+| Coal mine | `C` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Digs coal at a coal node |
+| Iron mine | `I` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Digs iron at an iron node |
 
-One mine is enough for a deposit: a second of the same kind cannot be placed within reach of
-the first, and the tool is put away once a mine is marked.
+Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
+no two of a kind within 600 px of each other (so there are few), and always one of coal and one
+of iron near the start. A mine must stand on a node of its kind, one mine to a node; while one is
+being placed, the nodes in view are ringed - green if free, red if taken. A mine never runs out
+and does not wear the land away, but it digs less as it ages: all it can when new, falling
+evenly to half after twenty years, and never less. Pointing at a mine says how much it digs now.
+
+Children play in gangs of up to six, like a flock of birds: the children of the same patch of
+houses run together along the streets and round the houses, each a little apart from the others.
 
 ### What the villagers do on their own
 
@@ -176,8 +183,10 @@ They do not open stone mines; stone has no use yet.
 Goods are kept in the town hall and in warehouses, which set how much of each can be held. What
 is brought in beyond that is lost. People carry what they gather to the nearest store.
 
-Goods: food, wood, stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-bread, tools, yarn, water. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
+Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
+bread, meat, milk, honey - all of them food - and wood, stone, coal, iron, hemp, hops, hides,
+tools, yarn, water. The top bar shows all the food as one number; pointing at it lists each
+kind. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
 and honey when there is nothing else. Stone, iron, hemp, hops and hides have no use yet; they
 are for later buildings (blacksmith, brewery, tanner).
 

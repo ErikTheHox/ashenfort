@@ -106,6 +106,8 @@ pub struct Game {
     pub tools: u32,
     pub yarn: u32,
     pub water: u32,
+    pub fish: u32,
+    pub potatoes: u32,
     /// The work order: trades from the one filled first to the one filled
     /// last. People move to a trade higher up when it has room.
     pub order: Vec<Kind>,
@@ -171,6 +173,8 @@ impl Game {
     }
 
     pub fn with_world(world: World, seed: u64) -> Game {
+        let mut world = world;
+        world.find_nodes();
         let nav = Nav::new(&world);
         let mut game = Game {
             world,
@@ -201,6 +205,8 @@ impl Game {
             tools: 0,
             yarn: 0,
             water: 0,
+            fish: 0,
+            potatoes: 0,
             order: TRADES.to_vec(),
             tool_pace: 1.0,
             tool_demand: 0,
@@ -332,7 +338,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes][cargo as usize]
     }
 
     pub(crate) fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -354,6 +360,8 @@ impl Game {
             Cargo::Tools => &mut self.tools,
             Cargo::Yarn => &mut self.yarn,
             Cargo::Water => &mut self.water,
+            Cargo::Fish => &mut self.fish,
+            Cargo::Potatoes => &mut self.potatoes,
         }
     }
 
@@ -387,10 +395,10 @@ impl Game {
         self.flow[cargo as usize][1] += used;
     }
 
-    /// Everything in store that can be eaten. Grain and flour will do as
+    /// Everything in store that can be eaten. Wheat and flour will do as
     /// porridge, but a bakery makes three loaves of two measures of flour.
     pub fn edible(&self) -> u32 {
-        self.food + self.meat + self.milk + self.honey + self.grain + self.flour + self.bread
+        Cargo::EDIBLE.iter().map(|&c| self.stock(c)).sum()
     }
 
     /// The load waiting at a building for someone to fetch: what a mine has
@@ -457,18 +465,18 @@ impl Game {
             _ => {}
         }
         let door = pose.can_place(&self.world, &self.buildings)?;
-        // A mine is no use away from what it digs, and one is enough for a deposit.
-        if let Some(target) = pose.kind.quarries() {
-            if self.deposit(pose.x, pose.y, target) < Game::MIN_DEPOSIT {
-                return Err(match pose.kind {
-                    Kind::CoalMine => "NO COAL WITHIN REACH",
-                    Kind::IronMine => "NO IRON WITHIN REACH",
-                    _ => "NO STONE WITHIN REACH",
-                });
-            }
-            let reach = (2 * QUARRY_RADIUS) as f32;
-            if self.buildings.iter().flatten().any(|b| b.kind() == pose.kind && (b.pose.x - pose.x).powi(2) + (b.pose.y - pose.y).powi(2) < reach * reach) {
-                return Err("ONE MINE IS ENOUGH HERE");
+        // A mine stands on a node of what it digs, one mine to a node.
+        if pose.kind.quarries().is_some() {
+            match self.node_at(pose.kind, pose.x, pose.y) {
+                None => {
+                    return Err(match pose.kind {
+                        Kind::CoalMine => "A COAL MINE MUST STAND ON A COAL NODE",
+                        Kind::IronMine => "AN IRON MINE MUST STAND ON AN IRON NODE",
+                        _ => "A STONE MINE MUST STAND ON A STONE NODE",
+                    });
+                }
+                Some((_, true)) => return Err("THIS NODE ALREADY HAS A MINE"),
+                Some(_) => {}
             }
         }
         Ok(door)
@@ -500,10 +508,10 @@ impl Game {
             input: 0,
             water,
             dry: false,
+            since: 0,
             yard: [0; 5],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
-                kind if kind.quarries().is_some() => Some(Sweep::new(QUARRY_RADIUS)),
                 _ => None,
             },
         };
@@ -585,12 +593,9 @@ impl Game {
         b.built = true;
         b.progress = b.kind().build_work();
         b.builders = 0;
+        b.since = self.clock.day();
         let (pose, style, kind) = (b.pose, b.style, b.kind());
         pose.stamp(&mut self.world, style, 1.0, 0);
-        // A mine starts on the rock at once, and never stops until it is gone.
-        if let (Some(target), Some(sweep)) = (kind.quarries(), b.sweep.as_mut()) {
-            sweep.begin(Task::Quarry(target), &pose, &self.world);
-        }
         // A new fire is lit at once if there is wood for it, and a baker's
         // oven or a smith's forge is never let go cold.
         if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {

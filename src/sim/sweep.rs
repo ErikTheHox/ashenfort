@@ -20,7 +20,6 @@ pub enum Task {
     Sow,
     Harvest,
     /// Dig out the given ground type.
-    Quarry(u8),
     /// Put up the fence around a pasture.
     Fence,
 }
@@ -36,7 +35,6 @@ pub enum Step {
     /// A ripe pixel was cut; carries the soil's fertility (1..=100).
     /// A ripe pixel reaped: the soil's fertility, and which crop it was.
     Reaped(u32, u8),
-    Quarried,
     /// A stretch of fence went up.
     Fenced,
     /// A pen was closed and this many pixels of trees inside it felled.
@@ -55,8 +53,6 @@ pub struct Sweep {
     /// Year (+1) of the last sowing, and day (+1) of the last harvest sweep.
     sow_year: u32,
     harvest_day: u32,
-    /// A quarry sweep runs once; when it ends the mine is worked out.
-    pub exhausted: bool,
     /// What a farm grows or keeps this year, and whether bees work its fields.
     pub crop: u8,
     /// How many springs the farm has chosen what to do: a farm in the forest
@@ -91,7 +87,6 @@ impl Sweep {
             front: 8.0,
             sow_year: 0,
             harvest_day: 0,
-            exhausted: false,
             crop: WHEAT,
             years: 0,
             second: None,
@@ -370,22 +365,9 @@ impl Sweep {
                     self.front = here;
                     return Step::Reaped(fertility(ground), crop_of(cover));
                 }
-                Task::Quarry(target) => {
-                    self.seen[s] = true;
-                    self.spread(cx, cy, x, y, world);
-                    if ground != target || cover != C_NONE {
-                        continue;
-                    }
-                    world.ground[i] = G_GRAVEL;
-                    world.canopy[i] = 0;
-                    world.touch(x as usize, y as usize);
-                    self.front = here;
-                    return Step::Quarried;
-                }
                 Task::Idle | Task::Fence => return Step::Done,
             }
         }
-        self.exhausted = matches!(self.task, Task::Quarry(_));
         self.task = Task::Idle;
         Step::Done
     }

@@ -169,6 +169,8 @@ pub struct World {
     pub seed: u32,
     /// Whether forest is this land's natural state, so trees return when it is left alone.
     pub natural_forest: bool,
+    /// The nodes mines stand on: position and the ore (G_ROCK, G_COAL, G_IRON).
+    pub nodes: Vec<(f32, f32, u8)>,
 }
 
 /// The river: how far it swings from side to side and over what length (long
@@ -296,6 +298,7 @@ impl World {
             chunk_crop: vec![false; chunks],
             seed: 0,
             natural_forest: false,
+            nodes: Vec::new(),
         }
     }
 
@@ -485,6 +488,44 @@ impl World {
                     let j = self.idx(x as usize, y as usize);
                     self.cover[j] = if o.abs() == 3 { C_RAIL } else { C_BRIDGE };
                 }
+            }
+        }
+    }
+
+    /// Finds the nodes mines can stand on: in every NODE_CELL square, the
+    /// middle of each ore if there is enough of it; then, richest first, no
+    /// two of a kind closer than NODE_SPACING.
+    pub fn find_nodes(&mut self) {
+        const STEP: usize = 4;
+        let samples = (NODE_CELL / STEP) * (NODE_CELL / STEP);
+        let cells = self.size / NODE_CELL;
+        let mut found: Vec<(usize, f32, f32, u8)> = Vec::new();
+        for cy in 0..cells {
+            for cx in 0..cells {
+                let mut sums = [(0usize, 0usize, 0usize); 3];
+                for y in (cy * NODE_CELL..(cy + 1) * NODE_CELL).step_by(STEP) {
+                    for x in (cx * NODE_CELL..(cx + 1) * NODE_CELL).step_by(STEP) {
+                        let k = match self.ground[self.idx(x, y)] {
+                            G_ROCK => 0,
+                            G_COAL => 1,
+                            G_IRON => 2,
+                            _ => continue,
+                        };
+                        sums[k] = (sums[k].0 + 1, sums[k].1 + x, sums[k].2 + y);
+                    }
+                }
+                for (k, &(n, sx, sy)) in sums.iter().enumerate() {
+                    if n as f32 >= samples as f32 * NODE_SHARE {
+                        found.push((n, (sx / n) as f32 + 0.5, (sy / n) as f32 + 0.5, [G_ROCK, G_COAL, G_IRON][k]));
+                    }
+                }
+            }
+        }
+        found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+        self.nodes.clear();
+        for (_, x, y, ore) in found {
+            if !self.nodes.iter().any(|&(nx, ny, o)| o == ore && (nx - x).powi(2) + (ny - y).powi(2) < NODE_SPACING * NODE_SPACING) {
+                self.nodes.push((x, y, ore));
             }
         }
     }

@@ -13,7 +13,7 @@ use crate::sim::{Command, Game};
 const PEOPLE_W: i32 = 112;
 const ORDER_LINE: i32 = 4;
 use crate::time::SEASON_NAMES;
-use crate::world::{CATTLE, FARM_NAMES, G_COAL, G_IRON, G_ROCK};
+use crate::world::{CATTLE, FARM_NAMES};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
@@ -425,6 +425,42 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'a', [70, 130, 200]), (b'b', [190, 220, 250])],
     ),
+    // Fish: one from the river.
+    (
+        [
+            "............",
+            "............",
+            "........o...",
+            "...ooooooo.o",
+            ".oobbbbbbooo",
+            "obebbbbbbbbo",
+            "obbbbbbbbbbo",
+            ".oowwwwwwooo",
+            "...ooooooo.o",
+            "........o...",
+            "............",
+            "............",
+        ],
+        &[(b'b', [110, 150, 176]), (b'w', [200, 220, 232]), (b'e', [20, 20, 24])],
+    ),
+    // Potatoes: a tuber, earthy.
+    (
+        [
+            "............",
+            "............",
+            "...oooo.....",
+            "..obbbboo...",
+            ".obbcbbbbo..",
+            ".obbbbbcbbo.",
+            "obbcbbbbbbo.",
+            "obbbbbbcbbo.",
+            ".obbbcbbbo..",
+            "..oobbbbo...",
+            "....oooo....",
+            "............",
+        ],
+        &[(b'b', [178, 142, 92]), (b'c', [118, 88, 54])],
+    ),
 ];
 
 /// A 12 x 12 picture for each building on the build menu: what it is for,
@@ -724,9 +760,9 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
         Kind::Hunter => &["MAKES FOOD FROM GAME, MUSHROOMS AND BERRIES"],
         Kind::Dock => &["MAKES FOOD FROM FISH - NOT IN WINTER", "THREE TIMES AS MUCH WHILE THE SALMON RUN"],
-        Kind::Mine => &["MAKES STONE"],
-        Kind::CoalMine => &["MAKES COAL - A LUMP HEATS LIKE 2 WOOD"],
-        Kind::IronMine => &["MAKES IRON - FOR THE SMITHY"],
+        Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::CoalMine => &["MAKES COAL - A LUMP HEATS LIKE 2 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::IronMine => &["MAKES IRON - FOR THE SMITHY", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "TRAVELLERS REST HERE, AND STAY MORE OFTEN"],
         Kind::Market => &["TRAVELLERS BUY PROVISIONS FOR COIN", "MINDED BY FARM CHILDREN"],
@@ -1047,7 +1083,7 @@ impl Session {
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
-                        // One town hall, and one mine to a deposit: the tool is put away.
+                        // One town hall, and one mine to a node: the tool is put away.
                         Ok(()) if kind == Kind::TownHall || kind.quarries().is_some() => self.tool = Tool::None,
                         Ok(()) => {}
                         Err(why) => self.say(why),
@@ -1108,8 +1144,8 @@ impl Session {
                 if pose.kind == Kind::Farm {
                     self.draw_aura(pose.x, pose.y, None, target);
                 }
-                if let Some(ore) = pose.kind.quarries() {
-                    self.draw_mine_map(ore, target);
+                if pose.kind.quarries().is_some() {
+                    self.draw_nodes(pose.kind, target);
                 }
                 self.draw_ghost(pose, problem.is_none(), target);
                 note = Some(match problem {
@@ -1200,7 +1236,6 @@ impl Session {
     /// What the land promises a building placed here.
     fn promise(&self, pose: &Pose) -> String {
         let g = &self.game;
-        let ore = |ground: u8| g.deposit(pose.x, pose.y, ground) / QUARRY_PX_PER_UNIT;
         match pose.kind {
             Kind::Farm => {
                 let land = g.farm_potential(pose.x, pose.y, None);
@@ -1213,9 +1248,7 @@ impl Session {
             }
             Kind::Hunter => format!("GAME NEARBY: {:.0}", g.game_around(pose.x, pose.y)),
             Kind::Woodcutter => format!("FOREST NEARBY: {:.0}%", g.forest_around(pose.x, pose.y, 120) * 100.0),
-            Kind::Mine => format!("STONE WITHIN REACH: {}", ore(G_ROCK)),
-            Kind::CoalMine => format!("COAL WITHIN REACH: {}", ore(G_COAL)),
-            Kind::IronMine => format!("IRON WITHIN REACH: {}", ore(G_IRON)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => "ON A NODE - IT WILL NEVER RUN OUT".to_string(),
             Kind::Mill if g.water_distance(pose.x, pose.y, MILL_WATER + 1.0) <= MILL_WATER => "WATERMILL - GRINDS TWICE AS FAST".to_string(),
             Kind::Mill => "MILL - NO WATER HERE, SO WIND ONLY".to_string(),
             Kind::House if g.water_distance(pose.x, pose.y, WELL_REACH + 1.0) > WELL_REACH => "HOUSE - NO OPEN WATER NEAR: IT WILL DRAW ON THE WELLS".to_string(),
@@ -1259,8 +1292,7 @@ impl Session {
             },
             Kind::FirePit => format!("FIRE PIT - {}", if b.heat > 0 { "BURNING" } else { "NO WOOD" }),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", g.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine if b.sweep.as_ref().is_some_and(|s| s.exhausted) => format!("{workers} - WORKED OUT{held}"),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => format!("{workers}{held}"),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{held}", g.mine_yield(b) * 100.0),
             Kind::Tavern => format!("TAVERN - {} TRAVELLERS IN THE VILLAGE", g.guests()),
             Kind::TownHall => format!("TOWN HALL - NIGHT WATCH {}", b.workers),
             Kind::Warehouse => kind.name().to_string(),
@@ -1320,27 +1352,26 @@ impl Session {
         }
     }
 
-    /// While a mine is being placed: tints the whole view by whether a mine
-    /// standing there would have enough to dig - green where it would, red
-    /// where it would not.
-    fn draw_mine_map(&self, ore: u8, frame: &mut Frame) {
-        const CELL: i32 = 4;
+    /// While a mine is being placed: a ring round every node in view that a
+    /// mine of this kind could stand on - green if free, red if taken.
+    fn draw_nodes(&self, kind: Kind, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
-        if self.cam.zoom > 4 {
-            return;
-        }
-        for cy in 0..fh as i32 / CELL + 1 {
-            for cx in 0..fw as i32 / CELL + 1 {
-                let (wx, wy) = self.cam.to_world(fw, fh, cx * CELL + CELL / 2, cy * CELL + CELL / 2);
-                let rich = self.game.deposit_sampled(wx, wy, ore, 8) >= Game::MIN_DEPOSIT;
-                let color = if rich { [110, 214, 100] } else { [226, 70, 60] };
-                for fy in cy * CELL..cy * CELL + CELL {
-                    for fx in cx * CELL..cx * CELL + CELL {
-                        if (fx + fy) & 1 == 0 {
-                            frame.blend(fx, fy, color, if rich { 110 } else { 46 });
-                        }
-                    }
-                }
+        let z = self.cam.zoom as f32;
+        let r = (NODE_REACH / z).max(3.0);
+        for &(x, y, ore) in &self.game.world.nodes {
+            if Some(ore) != kind.quarries() {
+                continue;
+            }
+            let taken = self.game.node_at(kind, x, y).is_some_and(|(_, taken)| taken);
+            let colour = if taken { [226, 70, 60] } else { [110, 214, 100] };
+            let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
+            if cx < -(r as i32) || cy < -(r as i32) || cx > fw as i32 + r as i32 || cy > fh as i32 + r as i32 {
+                continue;
+            }
+            let steps = (r * 8.0) as i32;
+            for k in 0..steps {
+                let a = k as f32 / steps as f32 * std::f32::consts::TAU;
+                frame.blend(cx + (a.cos() * r) as i32, cy + (a.sin() * r) as i32, colour, 220);
             }
         }
     }
@@ -1352,7 +1383,7 @@ impl Session {
         let job = |kind: Kind| c.by_job[kind as usize];
         // Everything edible counts as food here.
         let flow = &g.flow_yesterday;
-        let eaten = [Cargo::Food, Cargo::Meat, Cargo::Milk, Cargo::Honey, Cargo::Grain, Cargo::Flour, Cargo::Bread].iter().fold([0, 0], |t, &c| [t[0] + flow[c as usize][0], t[1] + flow[c as usize][1]]);
+        let eaten = Cargo::EDIBLE.iter().fold([0, 0], |t, &c| [t[0] + flow[c as usize][0], t[1] + flow[c as usize][1]]);
         let wood = flow[Cargo::Wood as usize];
         // How the year looks: people, and whether food and wood will last.
         let (came, died) = g.this_year();
@@ -1466,8 +1497,15 @@ impl Session {
         // amber when the store for it is nearly full. Pointing at a chip names it.
         let mut x = 3;
         let mut pointed: Option<String> = None;
+        // All that can be eaten shows as one: the food icon, with the whole
+        // larder listed when pointed at.
+        let mut larder = false;
         for (i, cargo) in Cargo::ALL.iter().enumerate() {
-            let (have, room) = (g.stock(*cargo), g.capacity(*cargo));
+            let food = *cargo == Cargo::Food;
+            if !food && Cargo::EDIBLE.contains(cargo) {
+                continue;
+            }
+            let (have, room) = if food { (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum()) } else { (g.stock(*cargo), g.capacity(*cargo)) };
             if have == 0 && i > 1 {
                 continue;
             }
@@ -1480,6 +1518,7 @@ impl Session {
             text(frame, x + 14, 17, &label, if have * 10 >= room * 9 { WARN } else { INK });
             if (x - 2..x + w + 3).contains(&self.mouse.0) && (9..TOP_BAR).contains(&self.mouse.1) {
                 let flow = g.flow_yesterday[i];
+                larder = food;
                 pointed = Some(format!("{} {have} OF {room} - YESTERDAY +{} -{}", cargo.name(), flow[0], flow[1]));
             }
             x += w + 6;
@@ -1503,7 +1542,26 @@ impl Session {
             (hours.fract() * 60.0) as u32
         );
         text(frame, fw - text_width(&date) - 3, 17, &date, DIM);
-        if let Some(line) = pointed {
+        if larder {
+            // Every kind of food in store, each with its icon.
+            let lines: Vec<(usize, String)> = Cargo::EDIBLE
+                .iter()
+                .map(|&c| {
+                    let flow = g.flow_yesterday[c as usize];
+                    (c as usize, format!("{} {} OF {} - YESTERDAY +{} -{}", c.name(), g.stock(c), g.capacity(c), flow[0], flow[1]))
+                })
+                .collect();
+            let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + 22;
+            let h = lines.len() as i32 * 14 + 4;
+            let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
+            frame.rect_blend(tx, TOP_BAR + 1, w, h, PANEL, 236);
+            frame.outline(tx, TOP_BAR + 1, w, h, [110, 100, 86]);
+            for (k, (cargo, line)) in lines.iter().enumerate() {
+                let y = TOP_BAR + 3 + k as i32 * 14;
+                draw_icon(frame, *cargo, tx + 3, y);
+                text(frame, tx + 18, y + 4, line, if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK });
+            }
+        } else if let Some(line) = pointed {
             let w = text_width(&line) + 6;
             let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
             frame.rect_blend(tx, TOP_BAR + 1, w, 9, PANEL, 230);

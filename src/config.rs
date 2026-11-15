@@ -138,7 +138,7 @@ pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 pub const MARKET_MIN_PEOPLE: usize = 60;
 pub const PEOPLE_PER_MARKET: usize = 300;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -235,12 +235,13 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 17;
+pub const GOODS: usize = 19;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-/// bread, tools, yarn, water. What is brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200];
+/// bread, tools, yarn, water, fish, potatoes. What is brought in beyond that
+/// is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600];
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;
@@ -294,6 +295,12 @@ pub const MAX_HOMELESS: usize = 8;
 /// In summer and autumn the kitchen garden behind every lived-in house gives
 /// a unit of food every this many days.
 pub const GARDEN_DAYS: u32 = 2;
+/// Children play in gangs: those whose homes lie in the same GANG_PATCH-pixel
+/// square split into GANGS gangs (about six each in a full patch), and a
+/// gang's meeting point moves on every GANG_TICKS.
+pub const GANG_PATCH: f32 = 64.0;
+pub const GANGS: u32 = 2;
+pub const GANG_TICKS: u64 = 240;
 /// Days of childhood (a year): children do not work.
 pub const CHILD_DAYS: i32 = YEAR_DAYS as i32;
 /// Villagers die of old age somewhere between these ages, in days (5-7 years).
@@ -403,10 +410,20 @@ pub const PIGS_MIN_PEOPLE: usize = 150;
 pub const HIVES_AT_FIELD: u32 = 400;
 /// Villagers only found a hunter's hut where there is at least this much game about.
 pub const GAME_WORTH_HUNTING: f32 = 24.0;
-/// How far a mine reaches, ticks per pixel quarried, and pixels per unit.
-pub const QUARRY_RADIUS: i32 = 36;
-pub const QUARRY_TICKS: u32 = 24;
-pub const QUARRY_PX_PER_UNIT: u32 = 20;
+/// Ticks of work per pixel of pasture fence.
+pub const FENCE_TICKS: u32 = 24;
+/// Mines stand on nodes: the richest spots of stone, coal and iron, found
+/// where at least NODE_SHARE of a NODE_CELL-pixel square is that ore, no two
+/// of a kind closer than NODE_SPACING. A mine goes within NODE_REACH of one,
+/// one mine to a node. It never runs out: a miner brings up a unit every
+/// MINE_TICKS, but a mine digs less as it ages, down to half after
+/// MINE_DECLINE_YEARS, and no less after that.
+pub const NODE_CELL: usize = 128;
+pub const NODE_SHARE: f32 = 0.2;
+pub const NODE_SPACING: f32 = 600.0;
+pub const NODE_REACH: f32 = 24.0;
+pub const MINE_TICKS: u32 = 480;
+pub const MINE_DECLINE_YEARS: u32 = 20;
 /// Villagers found a woodcutter when there are more hearths than this per hut,
 /// and a hunter when farms and hunters together cannot feed everyone.
 pub const HEARTHS_PER_WOODCUTTER: usize = 10;

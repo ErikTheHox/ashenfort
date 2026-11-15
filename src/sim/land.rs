@@ -142,26 +142,20 @@ impl Game {
         trees as f32 / all.max(1) as f32
     }
 
-    /// Pixels of the given ground type within a mine's reach of a point.
-    pub fn deposit(&self, x: f32, y: f32, target: u8) -> u32 {
-        self.deposit_sampled(x, y, target, 2)
+    /// The node a mine of this kind standing at (x, y) would work, if any,
+    /// and whether a mine already works it.
+    pub fn node_at(&self, kind: Kind, x: f32, y: f32) -> Option<((f32, f32), bool)> {
+        let ore = kind.quarries()?;
+        let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) < NODE_REACH * NODE_REACH;
+        let &(nx, ny, _) = self.world.nodes.iter().find(|&&(nx, ny, o)| o == ore && near((nx, ny), (x, y)))?;
+        let taken = self.buildings.iter().flatten().any(|b| b.kind() == kind && near((b.pose.x, b.pose.y), (nx, ny)));
+        Some(((nx, ny), taken))
     }
 
-    /// The same, estimated from every `step`-th pixel (for drawing a map of
-    /// where a mine could stand, where a rough answer is enough).
-    pub fn deposit_sampled(&self, x: f32, y: f32, target: u8, step: usize) -> u32 {
-        let mut found = 0;
-        for dy in (-QUARRY_RADIUS..=QUARRY_RADIUS).step_by(step) {
-            for dx in (-QUARRY_RADIUS..=QUARRY_RADIUS).step_by(step) {
-                let (px, py) = (x as i32 + dx, y as i32 + dy);
-                if dx * dx + dy * dy < QUARRY_RADIUS * QUARRY_RADIUS && self.world.inside(px, py) {
-                    found += (self.world.ground[self.world.idx(px as usize, py as usize)] == target) as u32;
-                }
-            }
-        }
-        found * (step * step) as u32
+    /// How much of what it first dug a mine digs now: all of it when new, half
+    /// after MINE_DECLINE_YEARS, and never less.
+    pub fn mine_yield(&self, b: &Building) -> f32 {
+        let age = self.clock.day().saturating_sub(b.since) as f32 / (MINE_DECLINE_YEARS * YEAR_DAYS) as f32;
+        1.0 - 0.5 * age.min(1.0)
     }
-
-    /// The least a mine needs within reach to be worth building.
-    pub const MIN_DEPOSIT: u32 = 160;
 }

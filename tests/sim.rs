@@ -151,11 +151,14 @@ fn trades_bring_in_wood_game_and_stone() {
     }
     game.place_built(pose(Kind::Woodcutter, 300.0, 200.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Hunter, 300.0, 250.0, -1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::Mine, 185.0, 185.0, 0.6, 0.8)).unwrap();
+    // The rock is a node; the mine stands on it.
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).expect("the rock should make a node");
+    game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
     let room = game.capacity(Cargo::Stone);
     game.place_built(pose(Kind::Warehouse, 256.0, 200.0, 0.0, 1.0)).unwrap();
     assert!(game.capacity(Cargo::Stone) > room, "a warehouse adds storage");
-    assert!(game.place(pose(Kind::Mine, 256.0, 420.0, 0.0, -1.0)).is_err(), "a mine needs rock within reach");
+    assert!(game.place(pose(Kind::Mine, 256.0, 420.0, 0.0, -1.0)).is_err(), "a mine must stand on a node");
+    assert!(game.place(pose(Kind::Mine, nx + 6.0, ny + 6.0, 0.0, -1.0)).is_err(), "one mine to a node");
     game.add_settlers(6);
     // Short of everything, so nobody rests.
     game.wood = 0;
@@ -166,7 +169,7 @@ fn trades_bring_in_wood_game_and_stone() {
 
     assert!(trees(&game) < trees_before, "trees should have been felled");
     assert!(game.wood > 0, "wood should have reached the town hall");
-    assert!(rock(&game) < rock_before, "rock should have been quarried");
+    assert_eq!(rock(&game), rock_before, "a mine on a node never wears the rock away");
     assert!(game.stone > 0, "stone should have reached the town hall");
     assert!(game.game.iter().sum::<f32>() < game_before, "game should have been taken");
 }
@@ -198,7 +201,7 @@ fn workshops_and_docks_feed_the_village() {
     for _ in 0..3 * DAY_TICKS {
         game.tick();
         baked = baked.max(game.bread);
-        fish_in = fish_in.max(game.flow[Cargo::Food as usize][0]);
+        fish_in = fish_in.max(game.flow[Cargo::Fish as usize][0]);
     }
     assert!(game.grain < 150, "grain should have gone to the mill");
     assert!(baked > 0, "bread should have reached the stores");
@@ -223,7 +226,8 @@ fn the_work_order_decides_who_works_where() {
         game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
     }
     let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
-    let mine = game.place_built(pose(Kind::Mine, 185.0, 185.0, 0.6, 0.8)).unwrap();
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
     let workers = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().workers;
     // Six adults have a home: one keeps watch, and the farm - first in the
     // order, and sowing, so with room for helpers too - takes the rest.

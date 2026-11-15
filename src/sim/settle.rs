@@ -192,17 +192,20 @@ impl Game {
     /// A mine on a seam within a walk of the hall, if one can be found.
     fn found_mine(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let Some(ore) = kind.quarries() else { return false };
-        for _ in 0..40 {
-            let (ux, uy) = self.unit();
-            let r = self.rng.range(80.0, 500.0);
-            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
-            if self.deposit_sampled(x, y, ore, 8) < Game::MIN_DEPOSIT {
+        // The free nodes of that ore within a walk, nearest first.
+        let far = |&&(x, y, _): &&(f32, f32, u8)| (x - centre.0).powi(2) + (y - centre.1).powi(2);
+        let mut nodes: Vec<(f32, f32, u8)> = self.world.nodes.iter().filter(|n| n.2 == ore && far(n) < 900.0 * 900.0).copied().collect();
+        nodes.sort_by(|a, b| far(&a).total_cmp(&far(&b)));
+        for (x, y, _) in nodes {
+            if self.node_at(kind, x, y).is_none_or(|(_, taken)| taken) {
                 continue;
             }
-            let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { kind, x, y, dx, dy };
-            if self.free_ground(&pose) {
-                return self.place(pose).is_ok();
+            for (dx, dy) in DIRS {
+                let len = ((dx * dx + dy * dy) as f32).sqrt();
+                let pose = Pose { kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: dx as f32 / len, dy: dy as f32 / len };
+                if self.free_ground(&pose) {
+                    return self.place(pose).is_ok();
+                }
             }
         }
         false

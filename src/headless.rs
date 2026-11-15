@@ -72,6 +72,8 @@ pub fn run(args: &Args) {
             let total = ground.iter().sum::<usize>() as f32 / 100.0;
             let parts: Vec<String> = crate::world::GROUND_NAMES.iter().zip(ground).map(|(n, g)| format!("{n} {:.1}%", g as f32 / total)).collect();
             println!("ground: {}", parts.join("  "));
+            let nodes = |ore: u8| w.nodes.iter().filter(|n| n.2 == ore).count();
+            println!("mine nodes: stone {} coal {} iron {}", nodes(crate::world::G_ROCK), nodes(crate::world::G_COAL), nodes(crate::world::G_IRON));
             // Dense forest: 64-pixel blocks at least nine tenths under trees.
             let blocks = w.size / 64;
             let mut dense = 0;
@@ -355,6 +357,7 @@ fn ui_shots(game: Game, args: &Args) {
         session.game.tick();
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
+    snap(&mut session, Input { mx: 10, my: 18, ..Default::default() }, "larder");
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
     session.people = false;
