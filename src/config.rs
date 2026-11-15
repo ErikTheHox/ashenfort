@@ -424,6 +424,9 @@ pub const NODE_SPACING: f32 = 600.0;
 pub const NODE_REACH: f32 = 24.0;
 pub const MINE_TICKS: u32 = 480;
 pub const MINE_DECLINE_YEARS: u32 = 20;
+/// For the expected yearly output shown on a building: the share of a day a
+/// worker spends at the work itself, once walking, eating and rest are taken off.
+pub const WORK_SHARE: f32 = 0.45;
 /// Villagers found a woodcutter when there are more hearths than this per hut,
 /// and a hunter when farms and hunters together cannot feed everyone.
 pub const HEARTHS_PER_WOODCUTTER: usize = 10;

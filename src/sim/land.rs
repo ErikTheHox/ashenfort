@@ -152,6 +152,35 @@ impl Game {
         Some(((nx, ny), taken))
     }
 
+    /// Roughly how much a building would make in a year, worked by a full
+    /// crew, as things stand: for those where it can be told - a farm by its
+    /// fields, the mines, wells, docks and workshops by their rates. A
+    /// workshop's figure is if it never lacks what it works on.
+    pub fn expected_year(&self, b: &Building, index: u16) -> Option<u32> {
+        let worked = |ticks: f32| b.kind().jobs() as f32 * WORK_SHARE * DAY_TICKS as f32 / ticks * YEAR_DAYS as f32;
+        let year = match b.kind() {
+            Kind::Farm => {
+                let s = b.sweep.as_ref().filter(|s| s.crop < CATTLE)?;
+                let fields = self.farm_potential(b.pose.x, b.pose.y, Some(index)).feeds * YEAR_DAYS;
+                (fields as f32 * (100 + s.bonus) as f32 / 100.0).max(0.0)
+            }
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => worked(MINE_TICKS as f32 / (self.mine_yield(b) * self.tool_pace)),
+            Kind::Well => worked(WELL_TICKS as f32) * if b.water <= WELL_SOURCE { SOURCE_FACTOR as f32 } else { 1.0 },
+            Kind::Dock => {
+                // Three seasons on open water: the salmon run at three times
+                // the catch, the rest of it shared with the docks near by.
+                let run = (SALMON_RUN.1 - SALMON_RUN.0) * YEAR_DAYS as f32;
+                let open = 3.0 * SEASON_DAYS as f32 - run;
+                worked(FISH_TICKS as f32) / YEAR_DAYS as f32 * (open / (1 + self.docks_near(index)) as f32 + run * SALMON_CATCH as f32)
+            }
+            kind => {
+                let (_, _, _, gives, ticks) = super::npc::recipe(kind)?;
+                worked(ticks as f32) * gives as f32
+            }
+        };
+        Some(year as u32)
+    }
+
     /// How much of what it first dug a mine digs now: all of it when new, half
     /// after MINE_DECLINE_YEARS, and never less.
     pub fn mine_yield(&self, b: &Building) -> f32 {

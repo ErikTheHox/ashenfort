@@ -136,6 +136,11 @@ evenly to half after twenty years, and never less. Pointing at a mine says how m
 Children play in gangs of up to six, like a flock of birds: the children of the same patch of
 houses run together along the streets and round the houses, each a little apart from the others.
 
+Pointing at a building opens a card: who lives or works there and how it fares, and below,
+what it has made this year and last and about how much it would make in a year with a full crew
+(farms by their fields; mines, wells, docks and workshops by their rates, a workshop's if it
+never lacks what it works on). A store's card gives the room it adds and what the village holds.
+
 ### What the villagers do on their own
 
 For the first two days after the town hall is marked they build only what you mark, so there

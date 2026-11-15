@@ -366,6 +366,12 @@ fn ui_shots(game: Game, args: &Args) {
         let (fx, fy) = session.cam.to_frame(320, 180, house.pose.x, house.pose.y);
         snap(&mut session, Input { mx: fx, my: fy, ..Default::default() }, "hover_house");
     }
+    for (kind, name) in [(Kind::Farm, "hover_farm"), (Kind::TownHall, "hover_hall")] {
+        if let Some(b) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == kind) {
+            let (fx, fy) = session.cam.to_frame(320, 180, b.pose.x, b.pose.y);
+            snap(&mut session, Input { mx: fx.clamp(0, 319), my: fy.clamp(0, 179), ..Default::default() }, name);
+        }
+    }
     for (tool, mx, my, name) in [
         (Kind::Farm, 250, 70, "farm_aura"),
         (Kind::Farm, 60, 120, "farm_aura_2"),

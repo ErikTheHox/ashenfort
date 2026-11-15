@@ -1087,6 +1087,7 @@ impl Game {
         if n.work.is_multiple_of(ticks) {
             b.input -= need;
             *b.made_mut() += gives;
+            b.made[0] += gives as u32;
         }
     }
 
@@ -1106,6 +1107,7 @@ impl Game {
             && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
         {
             b.stored += 1;
+            b.made[0] += 1;
             if b.stored.is_multiple_of(SLOT_UNITS) {
                 let b = &*b;
                 b.restamp(&mut self.world);
@@ -1134,6 +1136,9 @@ impl Game {
             };
             n.cargo = Cargo::Fish;
             n.carry = (n.carry + catch).min(CARRY_MAX);
+            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                b.made[0] += catch as u32;
+            }
         }
     }
 
@@ -1207,6 +1212,7 @@ impl Game {
                     n.reaped -= HARVEST_PX_PER_FOOD * 100;
                     // The farm's own crop is carried in; its second crop is
                     // set down in the barn for others to fetch.
+                    b.made[0] += 1;
                     if Some(crop) == second && crop != main {
                         b.stored = (b.stored + 1).min(SLOTS_FULL);
                     } else if n.carry == 0 || n.cargo == crop_cargo(crop) {
@@ -1253,6 +1259,9 @@ impl Game {
         if self.fell(n.tx, n.ty, cutter) {
             n.cargo = Cargo::Wood;
             n.carry += WOOD_PER_TREE;
+            if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                b.made[0] += WOOD_PER_TREE as u32;
+            }
             // A woodcutter is a forester too: besides the sapling left at the
             // stump, one is set on bare ground near by, so the forest spreads
             // onto land that had none.
@@ -1295,6 +1304,9 @@ impl Game {
         if found > 0 {
             n.cargo = Cargo::Food;
             n.carry += found;
+            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                b.made[0] += found as u32;
+            }
         }
         // On to wherever there is more to find.
         match self.roam(n.x, n.y, n.dest, n.id) {

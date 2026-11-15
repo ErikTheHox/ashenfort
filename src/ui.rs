@@ -1132,6 +1132,7 @@ impl Session {
         let hovered = if over_ui { None } else { self.game.building_at(wx, wy) };
         let hovered_building = hovered.and_then(|i| self.game.buildings[i as usize].as_ref());
         let mut note: Option<(String, [u8; 3])> = None;
+        let mut details: Vec<String> = Vec::new();
         {
             let target: &mut Frame = if m == 2 {
                 zoomed.resize(wfw, wfh);
@@ -1159,6 +1160,7 @@ impl Session {
                     self.draw_aura(b.pose.x, b.pose.y, hovered, target);
                 }
                 note = Some((self.describe(b, hovered), INK));
+                details = self.details(b, hovered);
             }
         }
         if m == 2 {
@@ -1172,12 +1174,17 @@ impl Session {
         }
         self.zoomed = zoomed;
         if let Some((line, color)) = note {
-            // Too long for the screen, it is broken into lines at its dashes.
-            let lines = wrap(&line, fw as i32 - 8);
-            let y = (input.my + 14).min(menu_top - 10 - 8 * lines.len() as i32);
-            for (k, part) in lines.iter().enumerate() {
-                let x = (input.mx - text_width(part) / 2).clamp(2, (fw as i32 - text_width(part) - 2).max(2));
-                text_shadow(frame, x, y + 8 * k as i32, part, color);
+            // A card under the cursor: the line about it, and below, dimmer,
+            // the figures. Too long for the screen, lines are broken at their dashes.
+            let mut lines: Vec<(String, [u8; 3])> = wrap(&line, fw as i32 - 16).into_iter().map(|l| (l, color)).collect();
+            lines.extend(details.iter().flat_map(|d| wrap(d, fw as i32 - 16)).map(|l| (l, DIM)));
+            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 8;
+            let h = lines.len() as i32 * 8 + 4;
+            let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
+            let y = (input.my + 12).min(menu_top - 6 - h).max(TOP_BAR + 1);
+            frame.rect_blend(x, y, w, h, PANEL, 200);
+            for (k, (part, colour)) in lines.iter().enumerate() {
+                text(frame, x + 4, y + 3 + 8 * k as i32, part, *colour);
             }
         }
 
@@ -1308,6 +1315,43 @@ impl Session {
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge => kind.name().to_string(),
         }
+    }
+
+    /// The figures about a building, below its line: what it has made this
+    /// year and last, and what it can be expected to make in a year; for a
+    /// store, the room it adds and what the village holds.
+    fn details(&self, b: &Building, index: Option<u16>) -> Vec<String> {
+        let g = &self.game;
+        if !b.built {
+            return Vec::new();
+        }
+        if b.kind().is_store() {
+            let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
+            let room = if b.kind() == Kind::Warehouse { &WAREHOUSE_STORE } else { &HALL_STORE };
+            let adds: Vec<String> = main.iter().map(|&c| format!("{} {}", room[c as usize], c.name())).collect();
+            let holds: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
+            return vec![
+                format!("ROOM FOR {}", adds.join(", ")),
+                format!("THE STORES ARE SHARED - THE VILLAGE HOLDS {}", holds.join(", ")),
+            ];
+        }
+        let product = match b.kind() {
+            Kind::Farm if b.sweep.as_ref().is_some_and(|s| s.crop >= CATTLE) => "MILK, MEAT AND HIDES",
+            Kind::Farm => b.sweep.as_ref().map_or("CROPS", |s| FARM_NAMES[s.crop as usize]),
+            Kind::Woodcutter => "WOOD",
+            Kind::Hunter => "FORAGE",
+            Kind::Dock => "FISH",
+            kind => match crate::sim::npc::output_of(b) {
+                Some(c) => c.name(),
+                None if kind == Kind::Mill => "FLOUR",
+                None => return Vec::new(),
+            },
+        };
+        let mut line = format!("{product}: {} THIS YEAR, {} LAST YEAR", b.made[0], b.made[1]);
+        if let Some(year) = index.and_then(|i| g.expected_year(b, i)) {
+            line.push_str(&format!(" - ABOUT {year} A YEAR WITH A FULL CREW"));
+        }
+        vec![line]
     }
 
     /// Tints the ground a farm at (x, y) could reach by what it is worth:

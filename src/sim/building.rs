@@ -886,6 +886,8 @@ pub struct Building {
     pub dry: bool,
     /// The day it was finished: a mine digs less as it ages.
     pub since: u32,
+    /// What it has made: so far this year, and all of last year.
+    pub made: [u32; 2],
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
     pub yard: [u8; 5],

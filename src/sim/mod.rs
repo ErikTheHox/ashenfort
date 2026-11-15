@@ -509,6 +509,7 @@ impl Game {
             water,
             dry: false,
             since: 0,
+            made: [0; 2],
             yard: [0; 5],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
@@ -1017,6 +1018,7 @@ impl Game {
                     }
                 }
             }
+            b.made[0] += (milk + meat + hides) as u32;
             for (held, more) in b.yard.iter_mut().zip([milk, meat, hides, 0]) {
                 *held = (*held + more).min(FULL);
             }
@@ -1035,6 +1037,9 @@ impl Game {
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
         if day.is_multiple_of(YEAR_DAYS) {
             self.year_start = [self.born + self.arrived, self.deaths()];
+            for b in self.buildings.iter_mut().flatten() {
+                b.made = [0, b.made[0]];
+            }
         }
 
         // Water for the day: a house beside open water drinks from it; any
@@ -1191,6 +1196,7 @@ impl Game {
             let flowers = 1.0 - self.forest_around(b.pose.x, b.pose.y, BEE_REACH as i32);
             let honey = (flowers * reach * HONEY_PER_DAY).round() as u8;
             if let Some(b) = self.buildings[i].as_mut() {
+                b.made[0] += honey as u32;
                 b.yard[3] = (b.yard[3] + honey).min(MINE_SLOTS * SLOT_UNITS);
             }
         }
