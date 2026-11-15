@@ -112,7 +112,7 @@ pub fn run(args: &Args) {
                     / homes.len().max(1) as f32;
                 println!("house spacing {near:.0}");
                 println!(
-                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} wells {} dry {} bridges {} sites {}  edible {} bread {} wood {} coal {} iron {} tools {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} wells {} dry {} water {} bridges {} sites {}  edible {} bread {} wood {} coal {} iron {} tools {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.npcs.len(),
@@ -133,6 +133,7 @@ pub fn run(args: &Args) {
                     count(Kind::Smithy),
                     count(Kind::Well),
                     game.dry,
+                    game.water,
                     count(Kind::Bridge),
                     game.sites.len(),
                     game.edible(),

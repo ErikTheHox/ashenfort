@@ -45,8 +45,9 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 10] = [
+pub const TRADES: [Kind; 11] = [
     Kind::Farm,
+    Kind::Well,
     Kind::Hunter,
     Kind::Dock,
     Kind::Woodcutter,
@@ -104,6 +105,7 @@ pub struct Game {
     pub bread: u32,
     pub tools: u32,
     pub yarn: u32,
+    pub water: u32,
     /// The work order: trades from the one filled first to the one filled
     /// last. People move to a trade higher up when it has room.
     pub order: Vec<Kind>,
@@ -194,6 +196,7 @@ impl Game {
             bread: 0,
             tools: 0,
             yarn: 0,
+            water: 0,
             order: TRADES.to_vec(),
             tool_pace: 1.0,
             coin: 0,
@@ -322,7 +325,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water][cargo as usize]
     }
 
     pub(crate) fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -343,6 +346,7 @@ impl Game {
             Cargo::Bread => &mut self.bread,
             Cargo::Tools => &mut self.tools,
             Cargo::Yarn => &mut self.yarn,
+            Cargo::Water => &mut self.water,
         }
     }
 
@@ -481,6 +485,7 @@ impl Game {
             stored: 0,
             input: 0,
             water,
+            dry: false,
             yard: [0; 5],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
@@ -594,9 +599,6 @@ impl Game {
             if kind == Kind::FirePit {
                 n.pit = NONE;
             }
-            if kind == Kind::Well {
-                n.well = NONE;
-            }
         }
     }
 
@@ -650,9 +652,6 @@ impl Game {
             }
             if n.pit == idx {
                 n.pit = NONE;
-            }
-            if n.well == idx {
-                n.well = NONE;
             }
             if n.site == idx {
                 n.site = NONE;
@@ -1017,9 +1016,19 @@ impl Game {
             self.year_start = [self.born + self.arrived, self.deaths()];
         }
 
-        // Which houses have drinking water.
-        let wet: Vec<bool> = self.buildings.iter().map(|b| b.as_ref().is_some_and(|b| self.watered(b))).collect();
-        self.dry = self.buildings.iter().zip(&wet).filter(|(b, w)| !**w && b.as_ref().is_some_and(|b| b.built && b.kind() == Kind::House && b.residents > 0)).count();
+        // Water for the day: a house beside open water drinks from it; any
+        // other draws a unit from the stores while there is any.
+        let mut wet = vec![false; self.buildings.len()];
+        let mut drawn = 0;
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            let Some(b) = b.as_mut().filter(|b| b.built && b.kind() == Kind::House) else { continue };
+            wet[i] = b.water <= WELL_REACH || b.residents == 0 || self.water > drawn;
+            drawn += (b.water > WELL_REACH && b.residents > 0 && wet[i]) as u32;
+            b.dry = !wet[i];
+        }
+        self.water -= drawn;
+        self.tally(Cargo::Water, 0, drawn);
+        self.dry = self.buildings.iter().flatten().filter(|b| b.dry && b.residents > 0).count();
 
         let mut npcs = std::mem::take(&mut self.npcs);
         npcs.retain_mut(|n| {
@@ -1181,7 +1190,6 @@ impl Game {
             rank[kind as usize] = i + 1;
         }
         let mut pits: Vec<u16> = Vec::new();
-        let mut wells: Vec<u16> = Vec::new();
         // A market with a stall nobody minds, if there is one.
         let (mut stall, mut markets) = (NONE, 0);
         let watch = (self.pop / WATCH_PER_PEOPLE).clamp(1, WATCH_MAX) as u8;
@@ -1190,7 +1198,6 @@ impl Game {
             match b.kind() {
                 Kind::House if b.residents < HOUSE_CAPACITY => houses.push(i as u16),
                 Kind::FirePit => pits.push(i as u16),
-                Kind::Well => wells.push(i as u16),
                 Kind::Market => {
                     markets += 1;
                     if b.workers < Kind::Market.jobs() {
@@ -1307,11 +1314,6 @@ impl Game {
             }
             if n.pit == NONE && looking {
                 n.pit = nearest(&pits, &self.buildings, &self.fields, door).map_or(NONE, |(_, p)| p);
-            }
-            // Water is fetched from the household's own well, if one is near.
-            if n.well == NONE && looking {
-                let near = |w: u16| self.buildings[w as usize].as_ref().is_some_and(|b| (b.pose.x - door.0).powi(2) + (b.pose.y - door.1).powi(2) <= WELL_REACH * WELL_REACH);
-                n.well = nearest(&wells, &self.buildings, &self.fields, door).map(|(_, w)| w).filter(|&w| near(w)).unwrap_or(NONE);
             }
         }
     }

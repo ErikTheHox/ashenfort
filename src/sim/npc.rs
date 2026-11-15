@@ -71,6 +71,7 @@ pub enum Cargo {
     Bread,
     Tools,
     Yarn,
+    Water,
 }
 
 impl Cargo {
@@ -91,10 +92,11 @@ impl Cargo {
         Cargo::Bread,
         Cargo::Tools,
         Cargo::Yarn,
+        Cargo::Water,
     ];
 
     pub fn name(self) -> &'static str {
-        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "GRAIN", "FLOUR", "BREAD", "TOOLS", "YARN"][self as usize]
+        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "GRAIN", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER"][self as usize]
     }
 }
 
@@ -161,10 +163,7 @@ pub struct Npc {
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
     pub stroll: u16,
-    /// The well this household fetches its water from, the last day this
-    /// villager did, and days the household has gone without water.
-    pub well: u16,
-    pub drank: u32,
+    /// Days the household has gone without water.
     pub thirst: u8,
 }
 
@@ -199,8 +198,6 @@ impl Npc {
             leave_day: 0,
             exit: (x, y),
             stroll: NONE,
-            well: NONE,
-            drank: u32::MAX,
             thirst: 0,
         }
     }
@@ -236,6 +233,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Mill => Some(Cargo::Flour),
         Kind::Bakery => Some(Cargo::Bread),
         Kind::Smithy => Some(Cargo::Tools),
+        Kind::Well => Some(Cargo::Water),
         _ => None,
     }
 }
@@ -247,6 +245,8 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Mill => Some((Cargo::Grain, Cargo::Flour, 1, 1, MILL_TICKS)),
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
+        // A well needs nothing brought to it.
+        Kind::Well => Some((Cargo::Water, Cargo::Water, 0, 1, WELL_TICKS)),
         _ => None,
     }
 }
@@ -487,7 +487,7 @@ impl Game {
             Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
             // The river always gives, but not in winter, when it is frozen.
             Kind::Dock => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food),
-            Kind::Mill | Kind::Bakery | Kind::Smithy => self.can_process(b, recipe(b.kind())),
+            Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well => self.can_process(b, recipe(b.kind())),
             Kind::Market => true,
             _ => false,
         }
@@ -502,9 +502,6 @@ impl Game {
         };
         if n.guest {
             return self.decide_guest(n, phase, day, hall);
-        }
-        if n.at == n.well && n.well != NONE {
-            n.drank = day;
         }
         // At a store - the hall or a warehouse, whichever was nearest: hand in
         // what was gathered, and eat.
@@ -556,7 +553,8 @@ impl Game {
         let working = (adult || keeper) && !watch && self.has_work(n.job);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
-        let input = self.recipe_of(n.job).filter(|_| working);
+        // (A well needs nothing brought: its keeper only carries water away.)
+        let input = self.recipe_of(n.job).filter(|r| working && r.2 > 0);
         if let Some((from, ..)) = input
             && at_store
             && n.carry == 0
@@ -570,8 +568,6 @@ impl Game {
         let short = !hauling && input.is_some_and(|(.., need, _, _)| self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need));
         // Building and carrying are daytime work for whoever has no job to do.
         let resting = watch && n.home != NONE;
-        // Every adult with a well near home fetches water from it once a day.
-        let thirsty = adult && !resting && n.well != NONE && n.drank != day && n.carry == 0;
         let free = phase == Phase::Day && adult && n.carry == 0 && !working && !resting;
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
         // With nothing else to do, idle hands help out when supplies are low:
@@ -600,8 +596,6 @@ impl Game {
                 // To a store with a load, or for a sack the workshop is out of.
                 if (n.carry > 0 && !hauling) || (working && short) {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
-                } else if thirsty {
-                    Want::Hub(n.well, State::ToStore)
                 } else if working {
                     Want::Hub(n.job, State::ToWork)
                 } else if resting {
@@ -962,7 +956,7 @@ impl Game {
                 // A sack brought for the workshop is set down inside.
                 if n.dest == n.job
                     && n.carry > 0
-                    && self.recipe_of(n.job).is_some_and(|(from, ..)| from == n.cargo)
+                    && self.recipe_of(n.job).is_some_and(|(from, _, need, ..)| need > 0 && from == n.cargo)
                     && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
                 {
                     b.input = b.input.saturating_add(n.carry);
@@ -1018,7 +1012,7 @@ impl Game {
                 match kind {
                     // Out on the pier.
                     Kind::Dock => (n.x, n.y) = pose.world(0.0, -10.0 - (n.id % 2 * 6) as f32),
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
                     _ => return self.pick_field_spot(n),
@@ -1055,6 +1049,7 @@ impl Game {
         // windmill turns as fast as the wind lets it.
         let ticks = match b.kind() {
             Kind::Mill if b.water <= MILL_WATER => ticks / 2,
+            Kind::Well if b.water <= WELL_SOURCE => ticks / SOURCE_FACTOR,
             Kind::Mill => {
                 let (strength, _) = self.clock.wind();
                 (ticks as f32 / (WIND_MILL.0 + (WIND_MILL.1 - WIND_MILL.0) * strength)) as u32
@@ -1086,16 +1081,36 @@ impl Game {
         }
         n.work += 1;
         if n.work.is_multiple_of(FISH_TICKS) {
+            // While the salmon run there is plenty for every dock; the rest
+            // of the year docks close together share what there is.
+            let catch = if self.salmon_run() {
+                SALMON_CATCH
+            } else {
+                let crowd = self.docks_near(n.job);
+                if self.rng.below(crowd + 1) == 0 { FISH_CATCH } else { 0 }
+            };
             n.cargo = Cargo::Food;
-            n.carry += FISH_CATCH;
+            n.carry = (n.carry + catch).min(CARRY_MAX);
         }
+    }
+
+    /// Are the salmon running?
+    pub fn salmon_run(&self) -> bool {
+        (SALMON_RUN.0..SALMON_RUN.1).contains(&self.clock.year_frac())
+    }
+
+    /// How many other docks fish the water within DOCK_SPACING of this one.
+    pub fn docks_near(&self, dock: u16) -> u32 {
+        let Some(Some(d)) = self.buildings.get(dock as usize) else { return 0 };
+        let close = |b: &&Building| b.kind() == Kind::Dock && (b.pose.x - d.pose.x).powi(2) + (b.pose.y - d.pose.y).powi(2) < DOCK_SPACING * DOCK_SPACING;
+        self.buildings.iter().flatten().filter(close).count() as u32 - 1
     }
 
     /// One tick of work on a farm or in a mine - or at a workshop, a dock or
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             // A stall is minded until evening.

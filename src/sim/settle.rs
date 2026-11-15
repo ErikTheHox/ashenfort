@@ -171,7 +171,8 @@ impl Game {
             let (dx, dy) = self.face_path(x, y);
             let pose = Pose { kind, x, y, dx, dy };
             // A mill goes on the water if it can: a wheel beats the wind.
-            let wheel = kind == Kind::Mill && self.water_distance(x, y, MILL_WATER + 1.0) <= MILL_WATER;
+            // A mill, and a well, go on the water if they can.
+            let wheel = matches!(kind, Kind::Mill | Kind::Well) && self.water_distance(x, y, MILL_WATER + 1.0) <= MILL_WATER.min(WELL_SOURCE);
             let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
             if best.as_ref().is_none_or(|(most, _)| busy > *most) && self.free_ground(&pose) {
                 best = Some((busy, pose));
@@ -202,10 +203,15 @@ impl Game {
     /// A fishing dock on the nearest bank that can be found: the hut on dry
     /// land, the pier out over the water.
     fn found_dock(&mut self, centre: (f32, f32)) -> bool {
+        let docks: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Dock).map(|b| (b.pose.x, b.pose.y)).collect();
         for _ in 0..60 {
             let (ux, uy) = self.unit();
             let r = self.rng.range(60.0, DOCK_SEARCH);
             let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+            // Away from the other docks, which would share the fish.
+            if docks.iter().any(|d| (d.0 - x).powi(2) + (d.1 - y).powi(2) < DOCK_SPACING * DOCK_SPACING) {
+                continue;
+            }
             // Which way is the water?
             for (dx, dy) in DIRS {
                 let len = ((dx * dx + dy * dy) as f32).sqrt();
@@ -408,62 +414,66 @@ impl Game {
         fallback.is_some_and(|pose| self.place(pose).is_ok())
     }
 
-    /// A well by a lived-in house that has no water within reach, among the
-    /// houses, on open ground.
+    /// A well, when the houses that need one outnumber what the wells there
+    /// are can serve: at the water's edge if it can be - a water source -
+    /// else among the houses.
     fn found_well(&mut self) -> bool {
-        let wells: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Well).map(|b| (b.pose.x, b.pose.y)).collect();
-        let near = |p: &(f32, f32), b: &Building| (p.0 - b.pose.x).powi(2) + (p.1 - b.pose.y).powi(2) <= WELL_REACH * WELL_REACH;
-        let dry: Vec<(f32, f32)> = self
-            .buildings
-            .iter()
-            .flatten()
-            .filter(|b| b.built && b.kind() == Kind::House && b.residents > 0 && b.water > WELL_REACH && !wells.iter().any(|w| near(w, b)))
-            .map(|b| (b.pose.x, b.pose.y))
-            .collect();
-        // Any of them: one with no room for a well beside it must not hold up the rest.
-        let Some(&(hx, hy)) = dry.get(self.rng.below(dry.len().max(1) as u32) as usize) else { return false };
-        for _ in 0..16 {
-            let (ux, uy) = self.unit();
-            let r = self.rng.range(12.0, 40.0);
-            let pose = Pose { kind: Kind::Well, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
-            if self.free_ground(&pose) {
-                return self.place(pose).is_ok();
-            }
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let needing = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::House && b.water > WELL_REACH).count();
+        let serve: usize = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Well).map(|b| if b.water <= WELL_SOURCE { SOURCE_FACTOR as usize } else { 1 }).sum::<usize>() * WELL_HOUSES;
+        if needing <= serve {
+            return false;
         }
-        false
+        let anchors: Vec<(f32, f32)> =
+            self.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::Dock | Kind::Bridge | Kind::TownHall)).map(at).collect();
+        self.found_at(Kind::Well, &anchors, (14.0, 60.0))
     }
 
-    /// A bridge over the narrowest water near the hall that a bridge can span,
-    /// well away from the bridges there are.
+    /// A bridge where it opens up land the village cannot reach yet: over
+    /// the nearest water whose far bank is cut off, centred on the channel
+    /// and along the shortest way across.
     fn found_bridge(&mut self, centre: (f32, f32)) -> bool {
-        let bridges: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Bridge).map(|b| (b.pose.x, b.pose.y)).collect();
+        // Sixteen ways to lay a bridge: eight axes, each either way round.
+        const AXES: [(f32, f32); 8] = [(1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, -1.0), (2.0, 1.0), (1.0, 2.0), (2.0, -1.0), (1.0, -2.0)];
+        let points: Vec<(f32, f32, f32)> = (0..160)
+            .map(|_| {
+                let (ux, uy) = self.unit();
+                let r = self.rng.range(40.0, BRIDGE_SEARCH);
+                (centre.0 + ux * r, centre.1 + uy * r, r)
+            })
+            .collect();
+        let Some(far) = self.far.as_ref() else { return false };
+        let w = &self.world;
+        let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
+        let reach = Kind::Bridge.front() - 2.0;
         let mut best: Option<(f32, Pose)> = None;
-        for _ in 0..120 {
-            let (ux, uy) = self.unit();
-            let r = self.rng.range(60.0, BRIDGE_SEARCH);
-            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
-            let w = &self.world;
-            if !w.inside(x as i32, y as i32) || !is_water(w.ground[w.idx(x as usize, y as usize)]) {
+        for &(x, y, r) in &points {
+            if !wet(x, y) || best.as_ref().is_some_and(|(score, _)| r >= *score) {
                 continue;
             }
-            if bridges.iter().any(|b| (b.0 - x).powi(2) + (b.1 - y).powi(2) < BRIDGE_SPACING * BRIDGE_SPACING) {
-                continue;
-            }
-            // Where an old road meets the water is the place for a bridge.
-            let on_road = DIRS.iter().any(|&(dx, dy)| {
-                let (px, py) = (x as i32 + dx * 24, y as i32 + dy * 24);
-                w.inside(px, py) && w.ground[w.idx(px as usize, py as usize)] == G_ROAD
-            });
-            let r = if on_road { r - BRIDGE_SEARCH } else { r };
-            if best.as_ref().is_some_and(|(d, _)| r >= *d) {
-                continue;
-            }
-            for (dx, dy) in DIRS {
-                let len = ((dx * dx + dy * dy) as f32).sqrt();
-                let pose = Pose { kind: Kind::Bridge, x, y, dx: dx as f32 / len, dy: dy as f32 / len };
-                if self.check_place(&pose).is_ok() {
-                    best = Some((r, pose));
-                    break;
+            for &(ax, ay) in &AXES {
+                let len = (ax * ax + ay * ay).sqrt();
+                let (ux, uy) = (ax / len, ay / len);
+                // How far the water runs each way along this axis.
+                let run = |s: f32| (1..=(2.0 * reach) as i32).take_while(|&k| wet(x + ux * s * k as f32, y + uy * s * k as f32)).count() as f32;
+                let (ahead, behind) = (run(1.0), run(-1.0));
+                let span = ahead + behind + 1.0;
+                if span > 2.0 * reach - 4.0 {
+                    continue;
+                }
+                // Centred on the channel, its door on the bank the village can reach.
+                let (mx, my) = (x + ux * (ahead - behind) / 2.0, y + uy * (ahead - behind) / 2.0);
+                let (ex, ey) = (mx + ux * (reach + 1.0), my + uy * (reach + 1.0));
+                let (bx, by) = (mx - ux * (reach + 1.0), my - uy * (reach + 1.0));
+                let (dx, dy) = match (far.reaches(ex, ey), far.reaches(bx, by)) {
+                    (true, false) => (ux, uy),
+                    (false, true) => (-ux, -uy),
+                    _ => continue,
+                };
+                let pose = Pose { kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
+                let score = r + span * 4.0;
+                if best.as_ref().is_none_or(|(most, _)| score < *most) && self.check_place(&pose).is_ok() {
+                    best = Some((score, pose));
                 }
             }
         }

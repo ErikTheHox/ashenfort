@@ -237,6 +237,7 @@ impl Kind {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
             Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy => 2,
+            Kind::Well => 1,
             _ => 0,
         }
     }
@@ -877,6 +878,8 @@ pub struct Building {
     /// How far it is to open water, up to WATER_SEARCH: what a farm's fields,
     /// a mill's wheel and a household's drinking water depend on.
     pub water: f32,
+    /// A house that had no water this morning.
+    pub dry: bool,
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
     pub yard: [u8; 5],

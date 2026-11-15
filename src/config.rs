@@ -132,7 +132,7 @@ pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 pub const MARKET_MIN_PEOPLE: usize = 60;
 pub const PEOPLE_PER_MARKET: usize = 300;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -155,15 +155,30 @@ pub const PEOPLE_PER_BAKERY: usize = 100;
 /// pixels of the hall.
 pub const FISH_TICKS: u32 = 150;
 pub const FISH_CATCH: u8 = 1;
+/// Docks closer than DOCK_SPACING share the fish: a dock with k others that
+/// close lands a catch only one time in k + 1. Except while the salmon run
+/// (from SALMON_RUN.0 to SALMON_RUN.1 of the year: late summer into early
+/// autumn), when there is plenty for all and every catch is SALMON_CATCH.
+pub const DOCK_SPACING: f32 = 150.0;
+pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
+pub const SALMON_CATCH: u8 = 3;
 pub const PEOPLE_PER_DOCK: usize = 20;
 pub const DOCK_SEARCH: f32 = 700.0;
 
 // --- Water --------------------------------------------------------------------
-/// A household needs drinking water: open water (a lake, the river) or a well
-/// within WELL_REACH pixels of the house. Every adult with a well near home
-/// fetches water from it once a day. Without water a house has no children, and
-/// its people die of thirst after THIRST_DAYS (the young and old sooner).
+/// A household needs water every day. One with open water (a lake, the river)
+/// within WELL_REACH pixels drinks from it; any other draws a unit a day from
+/// the stores, which the wells fill. Without water a house has no children,
+/// and its people die of thirst after THIRST_DAYS (the young and old sooner).
 pub const WELL_REACH: f32 = 120.0;
+/// A well's keeper draws a unit of water every WELL_TICKS; a well within
+/// WELL_SOURCE pixels of open water is a water source and draws SOURCE_FACTOR
+/// times as fast. Villagers dig a well for every WELL_HOUSES houses that need
+/// one (a source counts SOURCE_FACTOR times).
+pub const WELL_TICKS: u32 = 100;
+pub const WELL_SOURCE: f32 = 30.0;
+pub const SOURCE_FACTOR: u32 = 3;
+pub const WELL_HOUSES: usize = 10;
 pub const THIRST_DAYS: u8 = 10;
 pub const THIRST_DAYS_FRAIL: u8 = 6;
 /// How far out water is looked for, at most.
@@ -212,12 +227,12 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 16;
+pub const GOODS: usize = 17;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-/// bread, tools, yarn. What is brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80];
+/// bread, tools, yarn, water. What is brought in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200];
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;

@@ -99,7 +99,7 @@ screen and quits. It proves the window path works on a given machine.
 12. Travellers come by, most walk on, and they buy at the market.
 13. The work order fills the top trade first and draws people from the ones below.
 14. A river blocks the way until a bridge is built; a bridge must cross water.
-15. A house without water loses its people to thirst; a well waters it, and people fetch from it.
+15. A house without water loses its people to thirst; a well's keeper fills the stores and the house drinks; a well by the water is a source.
 16. In winter farmers spin hemp from the stores into yarn.
 
 ## Measured performance

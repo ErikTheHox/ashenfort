@@ -4,7 +4,7 @@
 use crate::config::*;
 use crate::render::font::{text, text_shadow, text_width};
 use crate::render::{Camera, Frame, Renderer};
-use crate::sim::building::{Building, Kind, Pose};
+use crate::sim::building::{Building, Kind, Pose, NONE};
 use crate::sim::land::{water_bonus, Soil};
 use crate::sim::npc::Cargo;
 use crate::sim::{Command, Game};
@@ -404,6 +404,24 @@ const ICONS: [Icon; GOODS] = [
             "..........c.",
         ],
         &[(b'a', [218, 208, 180]), (b'b', [168, 150, 118]), (b'c', [218, 208, 180])],
+    ),
+    // Water: a drop.
+    (
+        [
+            "............",
+            ".....o......",
+            "....oao.....",
+            "....oao.....",
+            "...oaaao....",
+            "..oaaaaao...",
+            "..oabaaao...",
+            ".oabaaaaao..",
+            ".oabaaaaao..",
+            ".oaaaaaaao..",
+            "..oaaaaao...",
+            "...ooooo....",
+        ],
+        &[(b'a', [70, 130, 200]), (b'b', [190, 220, 250])],
     ),
 ];
 
@@ -858,7 +876,8 @@ impl Session {
             Kind::IronMine => format!("IRON WITHIN REACH: {}", ore(G_IRON)),
             Kind::Mill if g.water_distance(pose.x, pose.y, MILL_WATER + 1.0) <= MILL_WATER => "WATERMILL - GRINDS TWICE AS FAST".to_string(),
             Kind::Mill => "MILL - NO WATER HERE, SO WIND ONLY".to_string(),
-            Kind::House if g.water_distance(pose.x, pose.y, WELL_REACH + 1.0) > WELL_REACH => "HOUSE - NO WATER NEAR: IT WILL NEED A WELL".to_string(),
+            Kind::House if g.water_distance(pose.x, pose.y, WELL_REACH + 1.0) > WELL_REACH => "HOUSE - NO OPEN WATER NEAR: IT WILL DRAW ON THE WELLS".to_string(),
+            Kind::Well if g.water_distance(pose.x, pose.y, WELL_SOURCE + 1.0) <= WELL_SOURCE => "WATER SOURCE - DRAWS THREE TIMES AS MUCH".to_string(),
             kind => kind.name().to_string(),
         }
     }
@@ -870,7 +889,11 @@ impl Session {
             let waiting = if kind.wood_cost() > 0 && g.wood == 0 { " - WAITING FOR WOOD" } else { "" };
             return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / kind.build_work());
         }
-        let name = if kind == Kind::Mill && b.water <= MILL_WATER { "WATERMILL" } else { kind.name() };
+        let name = match kind {
+            Kind::Mill if b.water <= MILL_WATER => "WATERMILL",
+            Kind::Well if b.water <= WELL_SOURCE => "WATER SOURCE",
+            _ => kind.name(),
+        };
         let workers = format!("{name} {}/{}", b.workers, kind.jobs());
         let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
         match kind {
@@ -879,7 +902,7 @@ impl Session {
                 let adults = index.map_or(0, |i| g.adults_by_home()[i as usize]);
                 let children = b.residents.saturating_sub(adults);
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
-                let dry = if g.watered(b) { "" } else { " - NO WATER" };
+                let dry = if b.dry { " - NO WATER" } else { "" };
                 format!("HOUSE - {adults}/{HOUSE_ADULTS} ADULTS, {children}/{} CHILDREN{warm}{dry}", HOUSE_CAPACITY - HOUSE_ADULTS)
             }
             Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
@@ -902,8 +925,14 @@ impl Session {
             Kind::Mill | Kind::Bakery | Kind::Smithy => format!("{workers} - {} TO WORK ON{held}", b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
             Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
-            Kind::Woodcutter | Kind::Dock => workers,
-            Kind::Well | Kind::Bridge => kind.name().to_string(),
+            Kind::Dock if g.salmon_run() => format!("{workers} - THE SALMON ARE RUNNING"),
+            Kind::Dock => match g.docks_near(index.unwrap_or(NONE)) {
+                0 => workers,
+                k => format!("{workers} - SHARES THE FISH WITH {k} MORE"),
+            },
+            Kind::Woodcutter => workers,
+            Kind::Well => format!("{workers}{held}"),
+            Kind::Bridge => kind.name().to_string(),
         }
     }
 

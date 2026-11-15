@@ -301,8 +301,8 @@ fn a_bridge_opens_the_way_across() {
     assert!(across(&game), "the bridge should open the way");
 }
 
-/// A household needs water near by: without it people die of thirst; a well
-/// is enough, and someone fetches from it every day.
+/// A household needs water every day: from open water beside it, or else
+/// from the stores, which a well's keeper fills. With none, people die of thirst.
 #[test]
 fn households_need_water() {
     let mut world = World::blank(512);
@@ -314,18 +314,19 @@ fn households_need_water() {
     let mut game = Game::with_world(world, 5);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    let dry = game.place_built(pose(Kind::House, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 150.0, 256.0, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::House, 380.0, 200.0, -1.0, 0.0)).unwrap();
     game.food = 100_000;
     run(&mut game, 11 * DAY_TICKS);
     assert_eq!(game.dry, 1, "only the house far from the water should be dry");
     assert!(game.parched > 0, "people in the dry house should have died of thirst");
-    let (x, y) = { let b = game.buildings[dry as usize].as_ref().unwrap(); (b.pose.x, b.pose.y + 30.0) };
-    game.place_built(pose(Kind::Well, x, y, 0.0, -1.0)).unwrap();
+    let well = game.place_built(pose(Kind::Well, 200.0, 330.0, 0.0, -1.0)).unwrap();
     run(&mut game, 2 * DAY_TICKS);
-    assert_eq!(game.dry, 0, "a well should water the house");
-    let day = game.clock.day();
-    assert!(game.npcs.iter().any(|n| n.drank != u32::MAX && n.drank + 1 >= day), "someone should fetch water from the well");
+    assert!(game.flow_yesterday[Cargo::Water as usize][0] > 0, "the well's keeper should have brought water in");
+    assert_eq!(game.dry, 0, "the well's water should reach the dry house");
+    let by_water = game.place_built(pose(Kind::Well, 400.0, 330.0, 1.0, 0.0)).unwrap();
+    let source = |i: u16| game.buildings[i as usize].as_ref().unwrap().water <= WELL_SOURCE;
+    assert!(source(by_water) && !source(well), "a well at the water's edge is a water source");
 }
 
 /// Two adults with a house of their own and food in store have children, who

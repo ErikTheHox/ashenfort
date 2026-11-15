@@ -37,12 +37,13 @@ its banks, or on a lake's.
 
 ## Water
 
-Every household needs drinking water: open water, or a well, within 120 pixels of the house.
-Everyone with a well near home walks to it once a day, so wells become meeting points and paths
-wear in to them. A house without water has no children, and its people die of thirst after ten
-days (the young and the old after six). The top bar shows how many lived-in houses have no
-water, and pointing at a house says so; placing a house where there is no water near says it
-will need a well.
+Every household needs a unit of water a day. A house with open water within 120 pixels drinks
+from it; any other draws its water from the stores. Water is a good like any other: a well's
+keeper draws it and carries it to a store, so paths wear in to the wells. A well within 30
+pixels of a river or lake is a water source and draws three times as much. A house that gets no
+water has no children, and its people die of thirst after ten days (the young and the old after
+six). The top bar shows how many lived-in houses had no water this morning, and pointing at a
+house says so.
 
 Water helps the fields: a farm near water gives up to 25% more, falling to nothing 200 pixels
 out, and one with no water within 400 pixels gives 10% less. The line under the cursor while
@@ -59,6 +60,13 @@ it.
 A wooden bridge spans up to about 55 pixels of water. Each end must rest on land - or on another
 bridge, so wider water is crossed by a chain of them. Paths and newcomers use bridges as soon as
 they are finished.
+
+Villagers build a bridge only where it opens up land they cannot reach yet: over the nearest
+such water, centred on the channel and along the shortest way across.
+
+Fish are plentiful in one season and scarce in the rest. From late summer into early autumn the
+salmon run, and every dock lands three times as much. The rest of the year, docks closer than
+150 pixels share the fish, each landing less; villagers keep their docks that far apart.
 
 Six old roads run from gates at the map's edges, winding, in to the edge of the starting glade.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
@@ -103,9 +111,9 @@ Each kind has its own outline so it can be recognised at a glance.
 | Market | `R` | Three striped stalls | 2 | 20 | Travellers buy provisions here: coin for the village |
 | Mill | `N` | Round tower, sails across the back | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
-| Fishing dock | `O` | Hut with a pier about as long as a river is wide | 2 | 20 | Food from the water whenever the stores have room, except in winter. The pier must reach open water |
+| Fishing dock | `O` | Hut with a pier about as long as a river is wide | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
 | Smithy | `Y` | Workshop with a glowing forge at its side | 2 | 25 | Forges two tools from a unit of iron |
-| Well | `V` | Ring of stones around dark water | — | 8 | Drinking water for the houses within 120 px |
+| Well | `V` | Ring of stones around dark water | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
 | Bridge | `Z` | Plank deck with rails | — | 50 | The only way over water |
 | Woodcutter | `L` | Cabin and round tower | 2 | 0 | Fells trees, as far away as it takes, and replants |
 | Forager | `U` | Round hut and tent | 2 | 10 | Roams the woods for game, mushrooms and berries |
@@ -135,8 +143,8 @@ woodpile cannot pay for. In order of urgency:
 | 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
 | Iron in store | A smithy; one for every 150 people |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
-| A lived-in house with no water within 120 px | A well beside it |
-| 40 people (and every 150 more) | A bridge over the nearest water a bridge can span, 300 px from any other |
+| More houses away from open water than the wells can serve (ten each, thirty for a source) | A well: at the water's edge if it can be, else among the houses |
+| 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
 
 Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
 so the ground between is left for the town to grow into.
@@ -156,7 +164,7 @@ Goods are kept in the town hall and in warehouses, which set how much of each ca
 is brought in beyond that is lost. People carry what they gather to the nearest store.
 
 Goods: food, wood, stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-bread, tools, yarn. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
+bread, tools, yarn, water. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
 and honey when there is nothing else. Stone, iron, hemp, hops and hides have no use yet; they
 are for later buildings (blacksmith, brewery, tanner).
 

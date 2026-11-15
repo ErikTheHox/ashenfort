@@ -61,13 +61,6 @@ impl Game {
         most
     }
 
-    /// Does this house have drinking water: open water, or a well (built or
-    /// being built), within reach?
-    pub fn watered(&self, house: &Building) -> bool {
-        let near = |b: &&Building| (b.pose.x - house.pose.x).powi(2) + (b.pose.y - house.pose.y).powi(2) <= WELL_REACH * WELL_REACH;
-        house.water <= WELL_REACH || self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Well && b.built).any(|b| near(&b))
-    }
-
     pub fn soil(&self, x: i32, y: i32) -> Soil {
         let w = &self.world;
         if !w.inside(x, y) {
