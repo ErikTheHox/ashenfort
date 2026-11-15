@@ -68,6 +68,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Mill | `N` | Round tower, sails across the back | 2 | 12 | Grinds grain to flour |
 | Bakery | `B` | House with a glowing oven behind | 2 | 10 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a pier | 2 | 8 | Food from the water, except in winter. The pier must reach open water |
+| Smithy | `Y` | Workshop with a glowing forge at its side | 2 | 10 | Forges two tools from a unit of iron |
 | Woodcutter | `L` | Cabin and round tower | 2 | 0 | Fells trees, as far away as it takes, and replants |
 | Forager | `U` | Round hut and tent | 2 | 4 | Roams the woods for game, mushrooms and berries |
 | Stone mine | `M` | Shaft house and yard | 3 | 8 | Quarries rock within reach |
@@ -88,10 +89,12 @@ woodpile cannot pay for. In order of urgency:
 | Food will not last to the harvest | A forager's hut where there is game |
 | More people than farms, docks and foragers can feed | A farm where the soil is good, else a dock on a bank within reach, else a forager's hut |
 | More homeless adults than free beds | A house beside the busiest paths, door toward the path |
-| Too little room for the harvest | A warehouse |
+| Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 60 people (and every 300 more) | A market where the village is busiest |
 | Grain in store | A mill out by the farms, then a bakery in the village; a pair for every 100 people |
+| 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
+| Iron in store | A smithy; one for every 150 people |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
 
 Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
@@ -104,7 +107,7 @@ A woodcutter is a forester too. Besides the sapling left at every stump, one is 
 ground near by after each tree felled - which takes about as long again - so the forest spreads
 onto land that had none.
 
-They do not found mines; those are yours to place.
+They do not open stone mines; stone has no use yet.
 
 ## Stores
 
@@ -112,13 +115,17 @@ Goods are kept in the town hall and in warehouses, which set how much of each ca
 is brought in beyond that is lost. People carry what they gather to the nearest store.
 
 Goods: food, wood, stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-bread. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
+bread, tools. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
 and honey when there is nothing else. Stone, iron, hemp, hops and hides have no use yet; they
 are for later buildings (blacksmith, brewery, tanner).
 
 Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes half as far
 again: a miller carries a sack of grain from a store to the mill and brings back flour; a baker
 does the same with flour and bread.
+
+Tools make farmers, woodcutters and miners work up to half as fast again: fully when there is
+a tool for every one of them, in proportion when there are fewer. One tool in sixteen wears out
+each day.
 
 Coin is not kept in a store. It comes from travellers buying provisions at the market, and
 shows in the top bar once there is any. It has no use yet: it is for taxes and traders.
@@ -230,8 +237,11 @@ The top bar shows the people (how many, children, free beds, without work, homel
 way) and every good in store as a coloured chip with a number; pointing at a chip names it and
 gives its limit and yesterday's coming and going.
 
-`Tab`, or a click on the town hall, opens the town screen: who does what, who has no work and
-whether they are building, carrying or idle; yesterday's food and wood, in and out; and the
+`Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
+trades from the one filled first to the one filled last, each with its hands at work out of the
+places there are. Food comes first to begin with, then warmth, then the rest. A click on a trade
+moves it up one place; people then move to it from the trades below. The screen also shows who
+has no work and whether they are building, carrying or idle; yesterday's food and wood, in and out; and the
 outlook for the year - people gained and lost, how many days the food will last against the days
 to harvest, and whether the wood will cover winter.
 
@@ -242,8 +252,9 @@ red where it would not.
 
 From autumn on houses must be heated: a log's worth a day in autumn, two in winter. They burn
 coal if there is any, otherwise wood, and a lump of coal gives twice the heat of a log. A heated
-house keeps its roof clear of snow and its chimney smoking; an empty or unheated one is buried
-white. A fire pit without wood goes dark.
+house keeps its roof clear of snow and its chimney smoking; an empty or unheated one is buried -
+though a snowed-over roof stays a shade darker than the snow on the ground, so buildings can
+always be told from the land. A fire pit without wood goes dark.
 
 At night light spills from open doors a little way down the path; the tavern is never dark, a
 baker's oven burns through the night, and the watch carry their lamps.

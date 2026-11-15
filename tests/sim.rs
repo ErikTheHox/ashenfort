@@ -205,6 +205,38 @@ fn workshops_and_docks_feed_the_village() {
     assert!(game.buildings[hall as usize].as_ref().unwrap().workers >= 1, "the hall should keep a night watch");
 }
 
+/// The work order decides which trade gets the hands: moving a trade to the
+/// top fills it, drawing people from the trades below.
+#[test]
+fn the_work_order_decides_who_works_where() {
+    let mut world = World::blank(512);
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [200.0, 230.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, 185.0, 185.0, 0.6, 0.8)).unwrap();
+    let workers = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().workers;
+    // Six adults have a home: one keeps watch, the farm comes first.
+    run(&mut game, 1200);
+    assert_eq!(workers(&game, farm), 4, "the farm should be filled first");
+    assert_eq!(workers(&game, mine), 1);
+    for _ in 0..game.order.len() {
+        game.apply(final_defense::sim::Command::Promote(Kind::Mine)).unwrap();
+    }
+    assert_eq!(game.order[0], Kind::Mine);
+    run(&mut game, 1200);
+    assert_eq!(workers(&game, mine), 3, "the mine should now be filled first");
+    assert_eq!(workers(&game, farm), 2);
+}
+
 /// Travellers walk in by the old roads, rest a night, buy provisions at the
 /// market if a stall is minded, and walk on.
 #[test]

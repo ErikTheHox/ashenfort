@@ -99,14 +99,22 @@ impl Game {
         if afford(Kind::House) && homeless > beds && self.found_house(centre) {
             return;
         }
-        // Room for the harvest: a warehouse before the stores overflow.
+        // Room for the harvest: a warehouse before the stores overflow - and
+        // one wherever people work a long way from any store.
         let room = self.capacity(super::npc::Cargo::Food) + stores_coming * WAREHOUSE_STORE[0];
-        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse() {
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
+        let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
+        let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market).map(at).collect();
+        let remote: Vec<(f32, f32)> = producers.iter().copied().filter(far_off).collect();
+        if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(&remote, &stores) {
+            return;
+        }
+        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse(&producers, &stores) {
             return;
         }
         // A tavern for every two hundred people and a market for a village
         // of some size, both where it is busiest.
-        let at = |b: &Building| (b.pose.x, b.pose.y);
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::TownHall)).map(at).collect();
         if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (18.0, 50.0)) {
             return;
@@ -124,6 +132,16 @@ impl Game {
             }
         }
         if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &homes, (18.0, 50.0)) {
+            return;
+        }
+        // A village of some size opens a coal mine and an iron mine, where
+        // there is a seam within reach; and with iron in store, a smithy.
+        for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {
+            if afford(kind) && of(kind) == 0 && pop >= people && self.found_mine(kind, centre) {
+                return;
+            }
+        }
+        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &homes, (18.0, 50.0)) {
             return;
         }
         if afford(Kind::FirePit) {
@@ -150,6 +168,25 @@ impl Game {
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
     }
 
+    /// A mine on a seam within a walk of the hall, if one can be found.
+    fn found_mine(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
+        let Some(ore) = kind.quarries() else { return false };
+        for _ in 0..40 {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(80.0, 500.0);
+            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+            if self.deposit_sampled(x, y, ore, 8) < Game::MIN_DEPOSIT {
+                continue;
+            }
+            let (dx, dy) = self.face_path(x, y);
+            let pose = Pose { kind, x, y, dx, dy };
+            if self.free_ground(&pose) {
+                return self.place(pose).is_ok();
+            }
+        }
+        false
+    }
+
     /// A fishing dock on the nearest bank that can be found: the hut on dry
     /// land, the pier out over the water.
     fn found_dock(&mut self, centre: (f32, f32)) -> bool {
@@ -169,13 +206,10 @@ impl Game {
         false
     }
 
-    /// A warehouse where it saves the most walking: by the places goods come
-    /// from (farms, mines, woodcutters, foragers), beside a well-used path,
-    /// and well away from the stores there already are.
-    fn found_warehouse(&mut self) -> bool {
-        let at = |b: &Building| (b.pose.x, b.pose.y);
-        let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0).map(at).collect();
-        let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
+    /// A warehouse where it saves the most walking: by one of the given
+    /// places goods come from (farms, lodges, mines, workshops), beside a
+    /// well-used path, and well away from the stores there already are.
+    fn found_warehouse(&mut self, producers: &[(f32, f32)], stores: &[(f32, f32)]) -> bool {
         if producers.is_empty() {
             return false;
         }

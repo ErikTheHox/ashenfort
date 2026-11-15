@@ -27,10 +27,11 @@ pub enum Kind {
     Bakery,
     Market,
     Dock,
+    Smithy,
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 15;
+pub const KINDS: usize = 16;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -88,6 +89,8 @@ const BAKERY: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), disc(0.0, -7.5, 3.5)];
 const MARKET: [Part; 3] = [rect(0.0, 0.0, 3.0, 2.5), rect(-7.5, 0.0, 3.0, 2.5), rect(7.5, 0.0, 3.0, 2.5)];
 // A hut on the bank, and a pier out over the water behind it.
 const DOCK: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), rect(0.0, -9.5, 1.5, 6.0)];
+// A workshop with a square forge at its side.
+const SMITHY: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), rect(8.5, 0.0, 3.0, 3.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -15.0);
 
@@ -99,7 +102,7 @@ impl Kind {
             Kind::Farm => "FARM",
             Kind::FirePit => "FIRE PIT",
             Kind::Woodcutter => "WOODCUTTER",
-            Kind::Hunter => "HUNTER",
+            Kind::Hunter => "FORAGER",
             Kind::Mine => "STONE MINE",
             Kind::CoalMine => "COAL MINE",
             Kind::IronMine => "IRON MINE",
@@ -109,6 +112,7 @@ impl Kind {
             Kind::Bakery => "BAKERY",
             Kind::Market => "MARKET",
             Kind::Dock => "FISHING DOCK",
+            Kind::Smithy => "SMITHY",
         }
     }
 
@@ -133,6 +137,7 @@ impl Kind {
             Kind::Bakery => &BAKERY,
             Kind::Market => &MARKET,
             Kind::Dock => &DOCK,
+            Kind::Smithy => &SMITHY,
         }
     }
 
@@ -160,6 +165,7 @@ impl Kind {
             Kind::TownHall => Some((-9.0, -3.0)),
             Kind::Tavern => Some((-4.0, -2.0)),
             Kind::Bakery => Some((0.0, -7.5)),
+            Kind::Smithy => Some((8.5, 0.0)),
             Kind::FirePit => Some((0.0, 0.0)),
             _ => None,
         }
@@ -174,7 +180,7 @@ impl Kind {
             Kind::FirePit => 640,
             Kind::Woodcutter | Kind::Hunter => 1440,
             Kind::Warehouse | Kind::Mill => 3200,
-            Kind::Bakery => 2400,
+            Kind::Bakery | Kind::Smithy => 2400,
             Kind::Market => 1600,
         }
     }
@@ -188,7 +194,7 @@ impl Kind {
             Kind::FirePit => 2,
             Kind::Hunter => 4,
             Kind::House | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 8,
-            Kind::Farm | Kind::Bakery => 10,
+            Kind::Farm | Kind::Bakery | Kind::Smithy => 10,
             Kind::Warehouse | Kind::Mill => 12,
             Kind::Tavern => 14,
         }
@@ -211,9 +217,14 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
-            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock => 2,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy => 2,
             _ => 0,
         }
+    }
+
+    /// Trades whose work goes faster with tools.
+    pub fn uses_tools(self) -> bool {
+        matches!(self, Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine)
     }
 
     /// The ground a mine digs out, if this is a mine.
@@ -469,6 +480,21 @@ impl Pose {
                     M_HIDE
                 } else {
                     [M_BANNER, M_HAY, M_RUST][stall]
+                }
+            }
+            // A dark-roofed workshop, and the forge with its fire showing.
+            (Kind::Smithy, 0) => {
+                if (pu.round() as i32).rem_euclid(3) == 0 {
+                    M_ASH
+                } else {
+                    gable_u(3)
+                }
+            }
+            (Kind::Smithy, _) => {
+                if pu.abs() < 1.0 && pv.abs() < 1.0 {
+                    M_EMBER
+                } else {
+                    M_STONE
                 }
             }
             // The fishers' hut, and the planks of the pier.

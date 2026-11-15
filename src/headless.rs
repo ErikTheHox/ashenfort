@@ -104,7 +104,7 @@ pub fn run(args: &Args) {
                 }
                 let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built).count();
                 println!(
-                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} sites {}  edible {} bread {} wood {} coal {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} sites {}  edible {} bread {} wood {} coal {} iron {} tools {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.npcs.len(),
@@ -121,11 +121,15 @@ pub fn run(args: &Args) {
                     count(Kind::Mill),
                     count(Kind::Bakery),
                     count(Kind::Dock),
+                    count(Kind::CoalMine) + count(Kind::IronMine),
+                    count(Kind::Smithy),
                     game.sites.len(),
                     game.edible(),
                     game.bread,
                     game.wood,
                     game.coal,
+                    game.iron,
+                    game.tools,
                     game.coin,
                     game.born,
                     game.arrived,

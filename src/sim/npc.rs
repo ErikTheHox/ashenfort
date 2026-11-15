@@ -69,6 +69,7 @@ pub enum Cargo {
     Grain,
     Flour,
     Bread,
+    Tools,
 }
 
 impl Cargo {
@@ -87,10 +88,11 @@ impl Cargo {
         Cargo::Grain,
         Cargo::Flour,
         Cargo::Bread,
+        Cargo::Tools,
     ];
 
     pub fn name(self) -> &'static str {
-        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "GRAIN", "FLOUR", "BREAD"][self as usize]
+        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "GRAIN", "FLOUR", "BREAD", "TOOLS"][self as usize]
     }
 }
 
@@ -216,6 +218,7 @@ pub fn output_of(kind: Kind) -> Option<Cargo> {
         Kind::IronMine => Some(Cargo::Iron),
         Kind::Mill => Some(Cargo::Flour),
         Kind::Bakery => Some(Cargo::Bread),
+        Kind::Smithy => Some(Cargo::Tools),
         _ => None,
     }
 }
@@ -226,6 +229,7 @@ pub fn recipe(kind: Kind) -> Option<(Cargo, Cargo, u8, u8, u32)> {
     match kind {
         Kind::Mill => Some((Cargo::Grain, Cargo::Flour, 1, 1, MILL_TICKS)),
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
+        Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
         _ => None,
     }
 }
@@ -448,7 +452,7 @@ impl Game {
                     && self.food < self.capacity(Cargo::Food)
                     && self.edible() < self.pop as u32 * (self.lean_days() + 6)
             }
-            Kind::Mill | Kind::Bakery => recipe(b.kind()).is_some_and(|(from, to, need, gives, _)| {
+            Kind::Mill | Kind::Bakery | Kind::Smithy => recipe(b.kind()).is_some_and(|(from, to, need, gives, _)| {
                 b.stored + gives <= SLOTS_FULL && self.stock(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0)
             }),
             Kind::Market => true,
@@ -470,6 +474,13 @@ impl Game {
         // what was gathered, and eat.
         let at_store = n.state != State::Home && self.kind_of(n.at).is_some_and(Kind::is_store);
         if at_store {
+            // Whoever brings in food eats of it first; the rest is for the others.
+            let edible = matches!(n.cargo, Cargo::Food | Cargo::Grain | Cargo::Meat | Cargo::Milk | Cargo::Honey | Cargo::Bread);
+            if n.carry > 0 && edible && phase != Phase::Day && n.fed_day != day {
+                n.carry -= 1;
+                n.fed_day = day;
+                n.hunger = 0;
+            }
             self.unload(n);
             self.eat(n, phase, day);
         }
@@ -962,7 +973,7 @@ impl Game {
                 match kind {
                     // Out on the pier.
                     Kind::Dock => (n.x, n.y) = pose.world(0.0, -8.0 - (n.id % 2 * 5) as f32),
-                    Kind::Mill | Kind::Bakery | Kind::Market => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market => {}
                     _ => return self.pick_field_spot(n),
                 }
                 (n.tx, n.ty) = (n.x, n.y);
@@ -984,7 +995,7 @@ impl Game {
         self.decide(n, phase, day);
     }
 
-    /// One tick at a mill or a bakery: a batch is done every so often while
+    /// One tick at a mill, a bakery or a smithy: a batch is done every so often while
     /// there is something to work on and room for what is made. When there is
     /// not, the worker takes what is ready to a store - and comes back with
     /// another sack.
@@ -1027,7 +1038,7 @@ impl Game {
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             // A stall is minded until evening.
             Some(Kind::Market) if phase == Phase::Day => return,
@@ -1048,11 +1059,13 @@ impl Game {
         let Some(b) = self.buildings[n.job as usize].as_mut() else { return };
         let (cx, cy) = (b.pose.x, b.pose.y);
         let Some(sweep) = b.sweep.as_mut() else { return };
+        // Good tools make light work.
         let every = match sweep.task {
             Task::Sow => SOW_TICKS,
             Task::Harvest => HARVEST_TICKS,
             _ => QUARRY_TICKS,
         };
+        let every = ((every as f32 / self.tool_pace).round() as u32).max(1);
         if !n.work.is_multiple_of(every) {
             return;
         }
@@ -1138,7 +1151,7 @@ impl Game {
         match self.tree_near(n.x, n.y) {
             Some(spot) if n.carry < WOOD_CARRY => {
                 (n.tx, n.ty) = spot;
-                n.timer = CHOP_TICKS + planting;
+                n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32 + planting;
             }
             // A full load goes to a store; with no tree close by, back to the hut to look again.
             _ => self.rethink(n, phase, day),

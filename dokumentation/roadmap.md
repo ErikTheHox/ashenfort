@@ -40,10 +40,8 @@ Not yet: sound, save and load.
 - Stone as a building material; paved and wooden roads laid where traffic is heaviest.
 - Taxes, and a government view with sliders for how they are spent.
 - Crystal mines.
-- Tool workshop: iron and wood into tools that make farmers, woodcutters and miners faster -
-  work for idle hands now, and the start of war production later.
-- Job priorities: the player ranks the trades, and people are assigned in that order.
-- Moving resources between stores (asked for; what exactly is to be decided).
+- Weapons from the smithy (it makes tools now), in a set proportion to tools.
+- Every store with its own stock, and carters moving goods between them.
 - Houses in at least four layouts, and higher levels of house; level-one houses get a kitchen
   garden (tomatoes, cucumbers, hemp), town houses do not.
 - A pagan religion: stone circles and holy places in nature, not churches.
@@ -71,6 +69,6 @@ Not yet: sound, save and load.
 - Stone, iron, hemp and hops pile up with no use yet. Which consumer first: blacksmith, brewery,
   stone buildings or roads?
 - Should hunger, cold and crowding also cause unrest, or only death?
-- Should villagers found mines and workshops on their own too?
-- Traders: barter or coin? (Travellers already pay coin at the market.)
-- What should "moving resources" cover: stores with their own stock and carters between them?
+
+Decided 2026-11-15: jobs are steered by a ranked list of trades; every store gets its own stock
+and carters move goods between them; houses move up a level by themselves; traders deal in coin.

@@ -28,6 +28,8 @@ use sweep::{Sweep, Task};
 #[derive(Default)]
 pub struct Census {
     pub by_job: [usize; KINDS],
+    /// How many places each kind of workplace has in all.
+    pub places: [usize; KINDS],
     pub no_job: usize,
     pub building: usize,
     pub carrying: usize,
@@ -37,7 +39,24 @@ pub struct Census {
 pub enum Command {
     Place(Pose),
     Bulldoze(f32, f32),
+    /// Moves a trade one place up the work order.
+    Promote(Kind),
 }
+
+/// The trades the player can rank, in the order villagers fill them to begin
+/// with: what keeps people alive first - food, then warmth - and the rest after.
+pub const TRADES: [Kind; 10] = [
+    Kind::Farm,
+    Kind::Hunter,
+    Kind::Dock,
+    Kind::Woodcutter,
+    Kind::CoalMine,
+    Kind::Mill,
+    Kind::Bakery,
+    Kind::IronMine,
+    Kind::Smithy,
+    Kind::Mine,
+];
 
 /// Marks the town hall's map-wide field among the results of a refresh.
 const FAR: usize = usize::MAX;
@@ -83,6 +102,12 @@ pub struct Game {
     pub grain: u32,
     pub flour: u32,
     pub bread: u32,
+    pub tools: u32,
+    /// The work order: trades from the one filled first to the one filled
+    /// last. People move to a trade higher up when it has room.
+    pub order: Vec<Kind>,
+    /// How much faster farmers, woodcutters and miners work for their tools (1.0 = none).
+    pub(crate) tool_pace: f32,
     /// What travellers have paid at the market.
     pub coin: u32,
     /// Heat left over from a lump of coal that warmed more than one house needed.
@@ -163,6 +188,9 @@ impl Game {
             grain: 0,
             flour: 0,
             bread: 0,
+            tools: 0,
+            order: TRADES.to_vec(),
+            tool_pace: 1.0,
             coin: 0,
             embers: 0,
             game: Vec::new(),
@@ -252,8 +280,12 @@ impl Game {
         self.taverns.clear();
         self.haunts.clear();
         self.market = None;
+        let mut hands = 0;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
+            if b.kind().uses_tools() {
+                hands += b.workers as u32;
+            }
             self.hearths += matches!(b.kind(), Kind::House | Kind::FirePit) as usize;
             if b.kind().is_store() {
                 self.stores.push(i as u16);
@@ -271,12 +303,19 @@ impl Game {
                 self.pickups.push(i as u16);
             }
         }
+        self.tool_pace = 1.0 + TOOL_BOOST * (self.tools as f32 / hands.max(1) as f32).min(1.0);
+        // One tool in so many wears out each day.
+        if self.clock.tick.is_multiple_of(DAY_TICKS as u64) {
+            let worn = hands.div_ceil(TOOL_LIFE).min(self.tools);
+            self.tools -= worn;
+            self.tally(Cargo::Tools, 0, worn);
+        }
     }
 
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools][cargo as usize]
     }
 
     pub(crate) fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -295,6 +334,7 @@ impl Game {
             Cargo::Grain => &mut self.grain,
             Cargo::Flour => &mut self.flour,
             Cargo::Bread => &mut self.bread,
+            Cargo::Tools => &mut self.tools,
         }
     }
 
@@ -368,6 +408,12 @@ impl Game {
         match cmd {
             Command::Place(pose) => self.place(pose).map(|_| ()),
             Command::Bulldoze(x, y) => self.bulldoze(x, y),
+            Command::Promote(kind) => {
+                if let Some(i) = self.order.iter().position(|&k| k == kind).filter(|&i| i > 0) {
+                    self.order.swap(i, i - 1);
+                }
+                Ok(())
+            }
         }
     }
 
@@ -510,8 +556,8 @@ impl Game {
             sweep.begin(Task::Quarry(target), &pose, &self.world);
         }
         // A new fire is lit at once if there is wood for it, and a baker's
-        // oven is never let go cold.
-        if (kind == Kind::FirePit && self.wood > 0) || kind == Kind::Bakery {
+        // oven or a smith's forge is never let go cold.
+        if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
         }
@@ -631,6 +677,9 @@ impl Game {
     pub fn census(&self) -> Census {
         let day = self.clock.day();
         let mut c = Census::default();
+        for b in self.buildings.iter().flatten().filter(|b| b.built) {
+            c.places[b.kind() as usize] += b.kind().jobs() as usize;
+        }
         for n in self.npcs.iter().filter(|n| !n.guest) {
             if !n.adult(day) {
                 c.children += 1;
@@ -1071,10 +1120,20 @@ impl Game {
         }
     }
 
-    /// Gives the homeless a house, the jobless work, and everyone a fire to sit by.
+    /// Gives the homeless a house, the jobless work, and everyone a fire to
+    /// sit by. Work is given out by the work order: a free place in a trade
+    /// higher up is taken before one lower down, and also draws people away
+    /// from the trades below it.
     fn assign(&mut self) {
         let mut houses: Vec<u16> = Vec::new();
-        let mut jobs: Vec<u16> = Vec::new();
+        // Workplaces with room, by rank in the work order.
+        let mut jobs: Vec<Vec<u16>> = vec![Vec::new(); self.order.len() + 1];
+        // Where each trade stands in it. The night watch comes before
+        // everything (0), and nobody is drawn away from it or from a stall.
+        let mut rank = [0usize; KINDS];
+        for (i, &kind) in self.order.iter().enumerate() {
+            rank[kind as usize] = i + 1;
+        }
         let mut pits: Vec<u16> = Vec::new();
         // A market with a stall nobody minds, if there is one.
         let (mut stall, mut markets) = (NONE, 0);
@@ -1090,12 +1149,12 @@ impl Game {
                         stall = i as u16;
                     }
                 }
-                Kind::TownHall if b.workers < watch => jobs.push(i as u16),
-                kind if b.workers < kind.jobs() => jobs.push(i as u16),
+                Kind::TownHall if b.workers < watch => jobs[0].push(i as u16),
+                kind if b.workers < kind.jobs() => jobs[rank[kind as usize]].push(i as u16),
                 _ => {}
             }
         }
-        if houses.is_empty() && jobs.is_empty() && pits.is_empty() && markets == 0 {
+        if houses.is_empty() && jobs.iter().all(|j| j.is_empty()) && pits.is_empty() && markets == 0 {
             return;
         }
         let dist2 = |b: &Building, p: (f32, f32)| (b.pose.x - p.0).powi(2) + (b.pose.y - p.1).powi(2);
@@ -1172,16 +1231,30 @@ impl Game {
                     stall = NONE;
                 }
             }
-            if n.job == NONE
-                && looking
-                && grown
-                && let Some((k, j)) = nearest(&jobs, &self.buildings, &self.fields, door)
-            {
+            // The nearest free place in the highest trade that has one - if
+            // that is higher than where this villager works now.
+            let trade = kind_at(&self.buildings, n.job);
+            let below = if n.job == NONE { jobs.len() } else { trade.map_or(0, |k| rank[k as usize]) };
+            let found = if looking && grown { jobs[..below].iter().enumerate().find_map(|(r, list)| nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))) } else { None };
+            if let Some((r, k, j)) = found {
+                if let Some(Some(old)) = self.buildings.get_mut(n.job as usize) {
+                    old.workers = old.workers.saturating_sub(1);
+                    // Whatever was being done there is dropped.
+                    if matches!(n.state, State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage) {
+                        if n.state == State::Work {
+                            (n.x, n.y) = old.door_px();
+                        }
+                        n.state = State::Wait;
+                        n.timer = 0;
+                        n.at = NONE;
+                        n.path.clear();
+                    }
+                }
                 let b = self.buildings[j as usize].as_mut().unwrap();
                 b.workers += 1;
                 n.job = j;
                 if b.workers >= if b.kind() == Kind::TownHall { watch } else { b.kind().jobs() } {
-                    jobs.swap_remove(k);
+                    jobs[r].swap_remove(k);
                 }
             }
             if n.pit == NONE && looking {

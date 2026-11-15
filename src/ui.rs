@@ -8,6 +8,10 @@ use crate::sim::building::{Building, Kind, Pose};
 use crate::sim::land::Soil;
 use crate::sim::npc::Cargo;
 use crate::sim::{Command, Game};
+
+/// The town screen: its width for clicks, and the line its work order starts on.
+const PEOPLE_W: i32 = 112;
+const ORDER_LINE: i32 = 4;
 use crate::time::SEASON_NAMES;
 use crate::world::{CATTLE, FARM_NAMES, G_COAL, G_IRON, G_ROCK};
 
@@ -49,7 +53,7 @@ pub struct Input {
 
 /// The build bar. Before there is a town hall it offers only that; afterwards
 /// everything else.
-const BAR: [(&str, Tool); 16] = [
+const BAR: [(&str, Tool); 17] = [
     ("T TOWN HALL", Tool::Build(Kind::TownHall)),
     ("H HOUSE", Tool::Build(Kind::House)),
     ("F FARM", Tool::Build(Kind::Farm)),
@@ -60,6 +64,7 @@ const BAR: [(&str, Tool); 16] = [
     ("N MILL", Tool::Build(Kind::Mill)),
     ("B BAKERY", Tool::Build(Kind::Bakery)),
     ("O DOCK", Tool::Build(Kind::Dock)),
+    ("Y SMITHY", Tool::Build(Kind::Smithy)),
     ("L WOODCUT", Tool::Build(Kind::Woodcutter)),
     ("U FORAGER", Tool::Build(Kind::Hunter)),
     ("M STONE", Tool::Build(Kind::Mine)),
@@ -86,6 +91,7 @@ const CHIPS: [[u8; 3]; GOODS] = [
     [226, 200, 110],
     [236, 230, 214],
     [176, 122, 64],
+    [120, 150, 176],
 ];
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
@@ -97,10 +103,10 @@ const HELP: [&str; 18] = [
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM - OR TURN THE BUILDING IN HAND",
     "CTRL + MOUSE WHEEL           ZOOM WHILE PLACING A BUILDING",
-    "TAB, OR CLICK THE TOWN HALL  SHOW OR HIDE WHO DOES WHAT",
+    "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
     "H F P G K                    HOUSE, FARM, FIRE PIT, WAREHOUSE, TAVERN",
     "L U M C I                    WOODCUTTER, FORAGER, STONE, COAL, IRON",
-    "R N B O                      MARKET, MILL, BAKERY, FISHING DOCK",
+    "R N B O Y                    MARKET, MILL, BAKERY, FISHING DOCK, SMITHY",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK                        MARK THE SITE",
     "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
@@ -232,8 +238,14 @@ impl Session {
         let hover = (0..bar.len()).find(|&i| layout.hit(i, input.mx, input.my));
         let speed_x = |k: i32| fw as i32 - 3 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1);
         let speed_hover = (0..=SPEEDS.len() as i32).find(|&k| (speed_x(k)..speed_x(k) + SPEED_W).contains(&input.mx) && (1..9).contains(&input.my));
-        let over_ui = hover.is_some() || input.my < TOP_BAR;
+        // The town screen's work order: a click moves a trade up a place.
+        let order_row = (input.my - TOP_BAR - 3).div_euclid(7) - ORDER_LINE;
+        let on_people = self.people && self.game.hall.is_some() && input.mx < PEOPLE_W && input.my >= TOP_BAR;
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people;
         if input.left_pressed {
+            if let Some(&kind) = self.game.order.get(order_row as usize).filter(|_| on_people && order_row >= 0) {
+                let _ = self.game.apply(Command::Promote(kind));
+            }
             if let Some(i) = hover {
                 self.tool = if self.tool == bar[i].1 { Tool::None } else { bar[i].1 };
             }
@@ -447,7 +459,7 @@ impl Session {
             Kind::Tavern => format!("TAVERN - {} TRAVELLERS IN THE VILLAGE", g.guests()),
             Kind::TownHall => format!("TOWN HALL - NIGHT WATCH {}", b.workers),
             Kind::Warehouse => kind.name().to_string(),
-            Kind::Mill | Kind::Bakery => format!("{workers} - {} TO WORK ON{held}", b.input),
+            Kind::Mill | Kind::Bakery | Kind::Smithy => format!("{workers} - {} TO WORK ON{held}", b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
             Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
             Kind::Woodcutter | Kind::Dock => workers,
@@ -547,12 +559,14 @@ impl Session {
             (format!("PEOPLE {}", g.villagers()), INK),
             (format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed), DIM),
             (format!("CHILDREN {}", c.children), INK),
-            (format!("FARMERS {}", job(Kind::Farm)), INK),
-            (format!("WOODCUTTERS {}", job(Kind::Woodcutter)), INK),
-            (format!("FORAGERS {}", job(Kind::Hunter)), INK),
-            (format!("MINERS {}", job(Kind::Mine) + job(Kind::CoalMine) + job(Kind::IronMine)), INK),
-            (format!("FISHERS {}", job(Kind::Dock)), INK),
-            (format!("MILLERS AND BAKERS {}", job(Kind::Mill) + job(Kind::Bakery)), INK),
+            ("WORK ORDER - CLICK TO MOVE UP".to_string(), DIM),
+        ];
+        // The trades in the order they are filled: hands at work of the places there are.
+        let trades = g.order.iter().enumerate().map(|(i, &k)| {
+            let (at, places) = (job(k), c.places[k as usize]);
+            (format!(" {} {} {at}/{places}", i + 1, k.name()), if places == 0 { DIM } else if at < places { WARN } else { GOOD })
+        });
+        let rest = [
             (format!("AT THE MARKET {}", job(Kind::Market)), INK),
             (format!("NIGHT WATCH {}", job(Kind::TownHall)), INK),
             (format!("WITHOUT WORK {}", c.no_job), if c.no_job > 0 { WARN } else { INK }),
@@ -568,7 +582,8 @@ impl Session {
             (format!(" FUEL {fuel} - WINTER NEEDS {winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }),
             ("TAB OR TOWN HALL: HIDE".to_string(), DIM),
         ];
-        let w = lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8;
+        let lines: Vec<(String, [u8; 3])> = lines.into_iter().chain(trades).chain(rest).collect();
+        let w = (lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8).max(PEOPLE_W);
         frame.rect_blend(0, TOP_BAR, w, lines.len() as i32 * 7 + 5, PANEL, 170);
         for (i, (line, color)) in lines.iter().enumerate() {
             text(frame, 4, TOP_BAR + 3 + i as i32 * 7, line, *color);

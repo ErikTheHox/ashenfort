@@ -38,7 +38,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `T` | Mark the town hall (only until there is one) |
 | `H` `F` `P` `G` | Mark a house, farm, fire pit, warehouse |
 | `L` `U` `M` `C` `I` | Mark a woodcutter, forager, stone mine, coal mine, iron mine |
-| `K` `R` `N` `B` `O` | Mark a tavern, market, mill, bakery, fishing dock |
+| `K` `R` `N` `B` `O` `Y` | Mark a tavern, market, mill, bakery, fishing dock, smithy |
+| Click a trade on the town screen | Move it up the work order |
 | `X` | Remove a building or site |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
@@ -79,7 +80,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs twelve integration tests (`tests/sim.rs`):
+`cargo test` runs thirteen integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -93,6 +94,7 @@ screen and quits. It proves the window path works on a given machine.
 10. The same seed and actions give the same world.
 11. Grain goes to the mill and comes back as bread; fishers land a catch; a dock needs water; the hall keeps a watch.
 12. Travellers come by, most walk on, and they buy at the market.
+13. The work order fills the top trade first and draws people from the ones below.
 
 ## Measured performance
 

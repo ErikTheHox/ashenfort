@@ -53,6 +53,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 22.0, 1.0),
                 // A baker's oven burns through the night.
                 Kind::Bakery => (b.pose.x - b.pose.dx * 7.5, b.pose.y - b.pose.dy * 7.5, 14.0, 0.7),
+                Kind::Smithy => (b.pose.x - b.pose.dy * 8.5, b.pose.y + b.pose.dx * 8.5, 14.0, 0.8),
                 Kind::House if b.residents > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, glow(i, b.residents)),
                 _ => continue,
             };
@@ -65,7 +66,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             let f = 0.86 + (hash2(i as u32, flicker, 41) & 255) as f32 / 255.0 * 0.14;
             stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, strength * f * dark.powf(0.7));
             // Light spills out of an open door, a little way down the path.
-            if !matches!(b.kind(), Kind::FirePit | Kind::Bakery) {
+            if !matches!(b.kind(), Kind::FirePit | Kind::Bakery | Kind::Smithy) {
                 let (sx, sy) = (fx as f32 + 0.5 + b.pose.dx * 6.0 / z, fy as f32 + 0.5 + b.pose.dy * 6.0 / z);
                 stamp(buf, fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7);
             }

@@ -118,7 +118,7 @@ pub const STAY_CHANCE: [f32; 3] = [0.01, 0.04, 0.04];
 pub const MARKET_MIN_PEOPLE: usize = 60;
 pub const PEOPLE_PER_MARKET: usize = 300;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -135,6 +135,21 @@ pub const FISH_CATCH: u8 = 1;
 pub const PEOPLE_PER_DOCK: usize = 12;
 pub const DOCK_SEARCH: f32 = 700.0;
 
+// --- Tools --------------------------------------------------------------------
+/// A smithy forges two tools from a unit of iron in TOOL_TICKS. With a tool
+/// for every farmer, woodcutter and miner their work goes TOOL_BOOST faster
+/// (less in proportion when there are fewer tools than hands); one tool in
+/// TOOL_LIFE wears out each day. Villagers found a smithy once there is this
+/// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
+/// coal mine and an iron mine themselves once they are this many.
+pub const TOOL_TICKS: u32 = 240;
+pub const TOOL_BOOST: f32 = 0.5;
+pub const TOOL_LIFE: u32 = 16;
+pub const SMITHY_MIN_IRON: u32 = 10;
+pub const PEOPLE_PER_SMITHY: usize = 150;
+pub const COAL_MINE_PEOPLE: usize = 40;
+pub const IRON_MINE_PEOPLE: usize = 60;
+
 // --- Night watch and evenings ---------------------------------------------------
 /// The town hall keeps one watchman for every this many people (at least one,
 /// at most WATCH_MAX). They sleep by day and walk the town with a lamp by night.
@@ -147,15 +162,18 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 14;
+pub const GOODS: usize = 15;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-/// bread. What is brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200];
+/// bread, tools. What is brought in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40];
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;
+/// ... or when a farm, a lodge, a mine or a workshop stands further than this
+/// from any store: stores belong where the goods come from.
+pub const STORE_REACH: f32 = 240.0;
 /// A mine keeps what it digs (and an apiary its honey) in MINE_SLOTS storage
 /// slots of SLOT_UNITS each, until someone carries it to a store, one slot's
 /// worth at a time.

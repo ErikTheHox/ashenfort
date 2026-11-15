@@ -197,8 +197,9 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 pal.mat[cov as usize]
             } else if takes_snow(cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {
                 // Under a building the wear layer holds its warmth: a heated
-                // roof stays clear while a cold one is buried.
-                snow
+                // roof stays clear while a cold one is buried. Even then the
+                // roof shows through: it never looks like the ground.
+                palette::mix(pal.mat[cov as usize], snow, 0.55)
             } else {
                 pal.mat[cov as usize]
             }
@@ -403,6 +404,7 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                 // Floury aprons, a fisher's blue, a stall-keeper's red.
                 Some(Kind::Mill | Kind::Bakery) => (skin, [214 + tint, 208 + tint, 196]),
                 Some(Kind::Dock) => (skin, [62 + tint, 96 + tint, 124]),
+                Some(Kind::Smithy) => (skin, [70 + tint, 54 + tint, 44]),
                 Some(Kind::Market) => (skin, [150 + tint, 70 + tint, 60]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
