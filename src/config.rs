@@ -193,6 +193,14 @@ pub const PACK: u8 = 12;
 /// that close reaps a fifth more. Honey a day at most, in the warm seasons.
 pub const BEE_REACH: f32 = 90.0;
 pub const HONEY_PER_DAY: f32 = 3.0;
+/// Livestock: how far a pasture's fence stands from the barn (a pig pen is
+/// small), the fence pixels one unit of wood makes, and the largest herds.
+pub const PASTURE_RADIUS: f32 = 40.0;
+pub const PEN_RADIUS: f32 = 17.0;
+pub const FENCE_PX_PER_WOOD: u32 = 10;
+pub const HERD_MAX: [u8; 3] = [8, 12, 6];
+/// Pigs are for a large village with food to spare: they eat from the stores.
+pub const PIGS_MIN_PEOPLE: usize = 150;
 /// Villagers set up hives when there are this many farms per apiary.
 pub const FARMS_PER_APIARY: usize = 3;
 /// Villagers only found a hunter's hut where there is at least this much game about.

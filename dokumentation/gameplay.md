@@ -97,9 +97,11 @@ While you place a farm (or point at one), the ground it can reach is tinted:
 A line under the cursor gives the sum: how good the field would be, how many people it would
 feed, and how much forest stands in the way.
 
-Each farm chooses its own crop every spring. Food comes first: potatoes where the soil is poor,
-wheat where it is good. Once the village has food to spare, up to a third of the farms turn to
-hemp and hops, whichever there is less of.
+Each farm chooses for itself what to grow or keep, and chooses again every spring, so farms
+change as the village and the land around them change. Food comes first. Good soil grows wheat;
+poor soil is shared between potatoes and grazing. Once the village has food to spare, up to a
+third of the farms turn to hemp and hops, whichever there is less of. A large village (150
+people) with a surplus keeps pigs.
 
 | Crop | Looks like | Gives |
 |---|---|---|
@@ -107,6 +109,14 @@ hemp and hops, whichever there is less of.
 | Potatoes | Ridged rows with bare earth between | Food; grows well even in poor soil |
 | Hemp | Tall dark lines up and down | Hemp |
 | Hops | A grid of poles | Hops |
+| Cattle | A fenced pasture, brown animals | Food, every day |
+| Sheep | A fenced pasture, white animals | Food, a little, on the poorest land |
+| Pigs | A small pen | The most food, but they eat from the stores |
+
+A farm that turns to animals first fences its pasture, which costs wood (one unit per ten pixels
+of fence) and stops when there is none. Then the herd grows by one every four days up to its
+limit. What the animals give waits at the farm for someone to carry it to a store. A farm that
+goes back to crops takes its fence down.
 
 A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.

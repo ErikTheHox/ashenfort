@@ -176,6 +176,8 @@ pub fn output_of(kind: Kind) -> Option<Cargo> {
         Kind::CoalMine => Some(Cargo::Coal),
         Kind::IronMine => Some(Cargo::Iron),
         Kind::Apiary => Some(Cargo::Honey),
+        // Milk and meat from a farm that keeps animals.
+        Kind::Farm => Some(Cargo::Food),
         _ => None,
     }
 }
@@ -304,7 +306,8 @@ impl Game {
         }
         let digging = b.sweep.as_ref().is_some_and(|s| s.task != Task::Idle);
         match b.kind() {
-            Kind::Farm => digging,
+            // Fencing needs wood.
+            Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || self.wood > 0),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => digging && b.stored < MINE_SLOTS * SLOT_UNITS,
             Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
             Kind::Hunter => self.food < (self.pop as u32 * (self.lean_days() + 6)).min(self.capacity(Cargo::Food)),
@@ -765,6 +768,13 @@ impl Game {
                         let b = &*b;
                         b.restamp(&mut self.world);
                     }
+                }
+            }
+            Step::Fenced => {
+                n.reaped += 1;
+                if n.reaped >= FENCE_PX_PER_WOOD {
+                    n.reaped = 0;
+                    self.wood = self.wood.saturating_sub(1);
                 }
             }
             Step::Sown | Step::Done => {}

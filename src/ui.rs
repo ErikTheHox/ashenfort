@@ -9,7 +9,7 @@ use crate::sim::land::Soil;
 use crate::sim::npc::Cargo;
 use crate::sim::{Command, Game};
 use crate::time::SEASON_NAMES;
-use crate::world::{CROP_NAMES, G_COAL, G_IRON, G_ROCK};
+use crate::world::{CATTLE, FARM_NAMES, G_COAL, G_IRON, G_ROCK};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
@@ -385,10 +385,12 @@ impl Session {
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
                 format!("HOUSE - {adults}/{HOUSE_ADULTS} ADULTS, {children}/{} CHILDREN{warm}", HOUSE_CAPACITY - HOUSE_ADULTS)
             }
-            Kind::Farm => {
-                let crop = b.sweep.as_ref().map_or("", |s| CROP_NAMES[s.crop as usize]);
-                format!("{workers} - {crop} - FEEDS {}", g.farm_potential(b.pose.x, b.pose.y, index).feeds)
-            }
+            Kind::Farm => match b.sweep.as_ref() {
+                Some(s) if s.crop >= CATTLE && s.fenced => format!("{workers} - {} {}{held}", s.herd, FARM_NAMES[s.crop as usize]),
+                Some(s) if s.crop >= CATTLE => format!("{workers} - FENCING FOR {}", FARM_NAMES[s.crop as usize]),
+                Some(s) => format!("{workers} - {} - FEEDS {}", FARM_NAMES[s.crop as usize], g.farm_potential(b.pose.x, b.pose.y, index).feeds),
+                None => workers,
+            },
             Kind::FirePit => format!("FIRE PIT - {}", if b.heat > 0 { "BURNING" } else { "NO WOOD" }),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", g.game_around(b.pose.x, b.pose.y)),
             Kind::Mine | Kind::CoalMine | Kind::IronMine if b.sweep.as_ref().is_some_and(|s| s.exhausted) => format!("{workers} - WORKED OUT{held}"),

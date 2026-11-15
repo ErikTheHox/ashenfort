@@ -155,6 +155,25 @@ pub fn run(args: &Args) {
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
         "gallery" => gallery(args),
+        "pasture" => {
+            // A farm on poor ground, a week on: the fence and the herd.
+            let mut world = World::blank(512);
+            world.ground.fill(crate::world::G_GRASS_DRY);
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 });
+            for y in [200.5, 230.5, 290.5, 320.5] {
+                let _ = game.place_built(Pose { kind: Kind::House, x: 210.5, y, dx: 1.0, dy: 0.0 });
+            }
+            let _ = game.place_built(Pose { kind: Kind::Farm, x: 330.5, y: 256.5, dx: -1.0, dy: 0.0 });
+            game.wood = 300;
+            for _ in 0..7 * DAY_TICKS + DAY_TICKS / 4 {
+                game.tick();
+            }
+            let mut frame = Frame::new(320, 180);
+            renderer.render(&game, &Camera { x: 300.0, y: 256.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("pasture.png"), 4);
+        }
         other => {
             eprintln!("unknown scenario '{other}'");
             std::process::exit(2);

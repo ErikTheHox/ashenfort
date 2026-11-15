@@ -52,12 +52,19 @@ pub const WHEAT: u8 = 0;
 pub const POTATO: u8 = 1;
 pub const HEMP: u8 = 2;
 pub const HOPS: u8 = 3;
-pub const CROP_NAMES: [&str; CROPS] = ["WHEAT", "POTATOES", "HEMP", "HOPS"];
+/// A farm may keep animals instead of growing a crop.
+pub const CATTLE: u8 = 4;
+pub const SHEEP: u8 = 5;
+pub const PIGS: u8 = 6;
+pub const FARM_KINDS: usize = 7;
+pub const FARM_NAMES: [&str; FARM_KINDS] = ["WHEAT", "POTATOES", "HEMP", "HOPS", "CATTLE", "SHEEP", "PIGS"];
 pub const STAGE_SOWN: u8 = 1;
 pub const STAGE_RIPE: u8 = 7;
 pub const C_STUBBLE: u8 = 32;
 /// The planks in front of a house door: walked on, never sown.
 pub const C_PORCH: u8 = 33;
+/// A pasture fence: low enough to step over, but nothing is sown across it.
+pub const C_FENCE: u8 = 34;
 /// Everything from here up is part of a building and blocks movement.
 pub const C_BUILDING: u8 = 40;
 pub const M_EDGE: u8 = 40;

@@ -49,8 +49,14 @@ impl Game {
         if homeless > beds && self.found_house(centre) {
             return;
         }
-        // Then food: a farm where the soil is good, else a hunter where the forest is.
-        if self.npcs.len() > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER
+        // Then food. When the stores will not last to the harvest, a forager's
+        // hut: the woods feed people now, a new field only next year.
+        let pop = self.npcs.len();
+        if self.food < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre) {
+            return;
+        }
+        // Otherwise a farm where the soil is good, else a forager where the forest is.
+        if pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER
             && (self.found_farm(centre, 0.45) || self.found_lodge(Kind::Hunter, centre) || self.found_farm(centre, 0.2))
         {
             return;

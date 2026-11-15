@@ -21,6 +21,8 @@ pub enum Task {
     Harvest,
     /// Dig out the given ground type.
     Quarry(u8),
+    /// Put up the fence around a pasture.
+    Fence,
 }
 
 /// What one unit of work achieved.
@@ -34,6 +36,8 @@ pub enum Step {
     /// A ripe pixel was cut; carries the soil's fertility (1..=100).
     Reaped(u32),
     Quarried,
+    /// A stretch of fence went up.
+    Fenced,
 }
 
 pub struct Sweep {
@@ -50,9 +54,15 @@ pub struct Sweep {
     harvest_day: u32,
     /// A quarry sweep runs once; when it ends the mine is worked out.
     pub exhausted: bool,
-    /// What a farm grows this year, and whether bees work its fields.
+    /// What a farm grows or keeps this year, and whether bees work its fields.
     pub crop: u8,
     pub bees: bool,
+    /// A livestock farm's fence, pixel by pixel in the order it is built; how
+    /// much of it stands; and the animals inside once it is closed.
+    ring: Vec<(u16, u16)>,
+    ring_built: usize,
+    pub fenced: bool,
+    pub herd: u8,
 }
 
 impl Sweep {
@@ -69,12 +79,64 @@ impl Sweep {
             exhausted: false,
             crop: WHEAT,
             bees: false,
+            ring: Vec::new(),
+            ring_built: 0,
+            fenced: false,
+            herd: 0,
         }
     }
 
     /// True if this year's sowing has not begun yet: the moment to choose a crop.
     pub fn unsown(&self, year: u32) -> bool {
         self.sow_year != year + 1
+    }
+
+    /// A livestock farm has no sowing: this marks the year's choice as made.
+    pub fn keep_animals(&mut self, year: u32) {
+        self.sow_year = year + 1;
+        if !matches!(self.task, Task::Fence) {
+            self.task = Task::Idle;
+        }
+    }
+
+    /// Starts on the fence: a ring of posts around the barn, built in order.
+    pub fn begin_fence(&mut self, pose: &Pose, radius: f32) {
+        let r = radius as i32 + 1;
+        let mut ring: Vec<(f32, u16, u16)> = Vec::new();
+        for dy in -r..=r {
+            for dx in -r..=r {
+                let d = ((dx * dx + dy * dy) as f32).sqrt();
+                let (x, y) = (pose.x as i32 + dx, pose.y as i32 + dy);
+                if (d - radius).abs() < 0.6 && x >= 0 && y >= 0 {
+                    ring.push(((dy as f32).atan2(dx as f32), x as u16, y as u16));
+                }
+            }
+        }
+        ring.sort_by(|a, b| a.0.total_cmp(&b.0));
+        self.ring = ring.into_iter().map(|(_, x, y)| (x, y)).collect();
+        self.ring_built = 0;
+        self.fenced = false;
+        self.herd = 0;
+        self.task = Task::Fence;
+    }
+
+    /// Takes the fence down again and lets the animals go (the farm has
+    /// turned to something else, or is being removed).
+    pub fn unfence(&mut self, world: &mut World) {
+        for &(x, y) in &self.ring {
+            if world.inside(x as i32, y as i32) {
+                let i = world.idx(x as usize, y as usize);
+                if world.cover[i] == C_FENCE {
+                    world.cover[i] = C_NONE;
+                }
+            }
+        }
+        self.ring.clear();
+        self.fenced = false;
+        self.herd = 0;
+        if self.task == Task::Fence {
+            self.task = Task::Idle;
+        }
     }
 
     /// A farm's year: one sowing sweep from spring into early summer, then a
@@ -133,6 +195,27 @@ impl Sweep {
 
     /// Does one unit of work.
     pub fn work(&mut self, cx: f32, cy: f32, world: &mut World) -> Step {
+        if self.task == Task::Fence {
+            while let Some(&(x, y)) = self.ring.get(self.ring_built) {
+                self.ring_built += 1;
+                if !world.inside(x as i32, y as i32) {
+                    continue;
+                }
+                let i = world.idx(x as usize, y as usize);
+                if world.cover[i] >= C_PORCH || is_water(world.ground[i]) {
+                    continue;
+                }
+                world.cover[i] = C_FENCE;
+                world.canopy[i] = 0;
+                self.front = (x as f32 - cx).hypot(y as f32 - cy);
+                return Step::Fenced;
+            }
+            // The ring is closed: the first animals are let in.
+            self.fenced = true;
+            self.herd = 2;
+            self.task = Task::Idle;
+            return Step::Done;
+        }
         let span = self.radius * 2 + 1;
         let (ox, oy) = (cx as i32 - self.radius, cy as i32 - self.radius);
         while let Some(Reverse((prio, packed))) = self.heap.pop() {
@@ -212,7 +295,7 @@ impl Sweep {
                     self.front = here;
                     return Step::Quarried;
                 }
-                Task::Idle => return Step::Done,
+                Task::Idle | Task::Fence => return Step::Done,
             }
         }
         self.exhausted = matches!(self.task, Task::Quarry(_));

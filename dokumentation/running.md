@@ -68,6 +68,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `look` | The village at chosen moments: noon, dusk, night, each season |
 | `ui` | The player's view: HUD, farm aura, hover notes |
 | `gallery` | One of every building at several angles |
+| `pasture` | A farm on poor ground a week on: its fence and herd |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
 
 `final-defense --selftest FILE.png` opens the window, runs for 240 frames, saves what is on
@@ -75,7 +76,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs nine integration tests (`tests/sim.rs`):
+`cargo test` runs ten integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -84,8 +85,9 @@ screen and quits. It proves the window path works on a given machine.
 5. Villagers build what is marked, and found a house and a farm on their own.
 6. Woodcutters, foragers and miners bring in their goods; a mine needs rock in reach; a warehouse adds storage.
 7. Households have children; houses hold at most two adults; children do not work.
-8. A patch of forest cut bare grows back by itself.
-9. The same seed and actions give the same world.
+8. On poor land a farm fences a pasture by itself, pays for it in wood, and stocks it.
+9. A patch of forest cut bare grows back by itself.
+10. The same seed and actions give the same world.
 
 ## Measured performance
 

@@ -244,6 +244,31 @@ fn villagers_build_what_is_marked_and_what_they_lack() {
     assert!(game.npcs.iter().any(|n| n.home != NONE), "someone should have moved in");
 }
 
+/// On poor grazing land a farm chooses by itself to keep animals: the farmers
+/// fence a pasture, which costs wood, and a herd grows inside and gives food.
+#[test]
+fn poor_land_becomes_fenced_pasture() {
+    let mut world = World::blank(512);
+    world.ground.fill(G_GRASS_DRY);
+    let mut game = Game::with_world(world, 9);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [200.0, 230.0, 290.0] {
+        game.place_built(pose(Kind::House, 250.0, y, 1.0, 0.0)).unwrap();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 350.0, 256.0, -1.0, 0.0)).unwrap();
+    game.wood = 200;
+    run(&mut game, 6 * DAY_TICKS);
+
+    let sweep = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
+    assert!(sweep.crop >= CATTLE, "poor soil should be grazed, not sown ({})", FARM_NAMES[sweep.crop as usize]);
+    assert!(sweep.fenced, "the farmers should have closed the fence");
+    assert!(sweep.herd >= 2, "there should be animals in the pasture");
+    let fence = game.world.cover.iter().filter(|&&c| c == C_FENCE).count();
+    assert!(fence > 150, "a fence should ring the pasture ({fence} pixels)");
+    assert!(game.wood < 200, "the fence should have cost wood");
+}
+
 /// Forest is the land's default state: a patch cut bare grows trees again by
 /// itself when it is left alone.
 #[test]

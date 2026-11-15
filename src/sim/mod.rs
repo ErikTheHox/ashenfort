@@ -228,12 +228,14 @@ impl Game {
     }
 
     /// Days of food per head the village wants in store: enough to reach the
-    /// time when the next harvest starts coming in.
+    /// time when the next harvest starts coming in. Only while this year's
+    /// harvest is in its first flush is little needed; from mid-harvest on the
+    /// stores must already carry everyone through winter and spring.
     pub fn lean_days(&self) -> u32 {
         let yf = self.clock.year_frac();
         let until_harvest = if yf < 0.40 {
             0.40 - yf
-        } else if yf < 0.72 {
+        } else if yf < 0.52 {
             0.0
         } else {
             1.40 - yf
@@ -417,7 +419,10 @@ impl Game {
         if Some(idx) == self.hall {
             return Err("THE TOWN HALL STAYS");
         }
-        let Some(b) = self.buildings[idx as usize].take() else { return Ok(()) };
+        let Some(mut b) = self.buildings[idx as usize].take() else { return Ok(()) };
+        if let Some(sweep) = b.sweep.as_mut() {
+            sweep.unfence(&mut self.world);
+        }
         self.fields[idx as usize] = None;
         self.sites.retain(|&s| s != idx);
         b.pose.unstamp(&mut self.world);
@@ -599,17 +604,18 @@ impl Game {
     }
 
     /// Lets farms follow the calendar: when to sow, when to reap. A farm about
-    /// to sow chooses its crop first - nobody tells it what to grow.
+    /// to start its year chooses what to grow or keep first - nobody tells it,
+    /// and it chooses again every spring, so farms change as the village does.
     fn update_farms(&mut self) {
         let c = &self.clock;
         let (season, year, day, yf) = (c.season(), c.year(), c.day(), c.year_frac());
         let is_farm = |b: &&Building| b.built && b.kind() == Kind::Farm;
 
-        // What the farms already sown this year are growing.
-        let mut grown = [0usize; CROPS];
+        // What the farms that have already chosen this year are doing.
+        let mut chosen = [0usize; FARM_KINDS];
         for b in self.buildings.iter().flatten().filter(is_farm) {
             if let Some(s) = b.sweep.as_ref().filter(|s| !s.unsown(year)) {
-                grown[s.crop as usize] += 1;
+                chosen[s.crop as usize] += 1;
             }
         }
         let hives: Vec<(f32, f32)> =
@@ -618,34 +624,81 @@ impl Game {
             let Some(b) = self.buildings[i].as_ref().filter(is_farm) else { continue };
             let (x, y) = (b.pose.x, b.pose.y);
             let choosing = b.sweep.as_ref().is_some_and(|s| s.unsown(year));
-            let crop = if choosing { Some(self.pick_crop(x, y, i as u16, &mut grown)) } else { None };
+            let choice = if choosing { Some(self.pick_crop(x, y, i as u16, &mut chosen)) } else { None };
             let bees = hives.iter().any(|h| (h.0 - x).powi(2) + (h.1 - y).powi(2) < (BEE_REACH + FIELD_RADIUS as f32 / 2.0).powi(2));
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
             sweep.bees = bees;
-            if let Some(crop) = crop {
-                sweep.crop = crop;
+            if let Some(choice) = choice {
+                // A farm that gives up its animals takes the fence down.
+                if sweep.crop >= CATTLE && choice != sweep.crop {
+                    sweep.unfence(&mut self.world);
+                }
+                sweep.crop = choice;
             }
-            sweep.farm_calendar(&b.pose, &self.world, season, year, day, yf);
+            if sweep.crop >= CATTLE {
+                sweep.keep_animals(year);
+                if !sweep.fenced && sweep.task == Task::Idle {
+                    sweep.begin_fence(&b.pose, if sweep.crop == PIGS { PEN_RADIUS } else { PASTURE_RADIUS });
+                }
+            } else {
+                sweep.farm_calendar(&b.pose, &self.world, season, year, day, yf);
+            }
         }
     }
 
-    /// What a farm should grow this year. Food comes first: potatoes where the
-    /// soil is poor, wheat where it is good. Once the village has food to
-    /// spare, up to a third of the farms turn to hemp and hops, whichever
-    /// there is less of.
-    fn pick_crop(&self, x: f32, y: f32, farm: u16, grown: &mut [usize; CROPS]) -> u8 {
-        let (food_farms, other_farms) = (grown[WHEAT as usize] + grown[POTATO as usize], grown[HEMP as usize] + grown[HOPS as usize]);
-        let plenty = self.food > self.npcs.len() as u32 * (self.lean_days() + 10);
-        let crop = if plenty && other_farms * 2 < food_farms {
+    /// What a farm should do this year. Food comes first. Good soil grows
+    /// wheat; poor soil is shared between potatoes and grazing - cattle, or
+    /// sheep where it is poorest. Once the village has food to spare, up to a
+    /// third of the farms turn to hemp and hops, whichever there is less of;
+    /// and a large village with a surplus keeps pigs, which eat from the stores.
+    fn pick_crop(&self, x: f32, y: f32, farm: u16, chosen: &mut [usize; FARM_KINDS]) -> u8 {
+        let count = |kinds: &[u8]| kinds.iter().map(|&k| chosen[k as usize]).sum::<usize>();
+        let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP, HOPS]));
+        let pop = self.npcs.len();
+        let plenty = self.food > pop as u32 * (self.lean_days() + 10);
+        let poor = self.farm_potential(x, y, Some(farm)).poor;
+        let choice = if plenty && pop >= PIGS_MIN_PEOPLE && chosen[PIGS as usize] * 60 < pop {
+            PIGS
+        } else if plenty && cash_farms * 2 < food_farms {
             if self.hemp <= self.hops { HEMP } else { HOPS }
-        } else if self.farm_potential(x, y, Some(farm)).poor > 0.5 {
+        } else if poor > 0.5 && count(&[CATTLE, SHEEP]) <= chosen[POTATO as usize] {
+            if poor > 0.8 { SHEEP } else { CATTLE }
+        } else if poor > 0.5 {
             POTATO
         } else {
             WHEAT
         };
-        grown[crop as usize] += 1;
-        crop
+        chosen[choice as usize] += 1;
+        choice
+    }
+
+    /// Daily: herds grow behind their fences and give milk and meat, which
+    /// waits at the farm to be carried in. Pigs give the most, but only when
+    /// there is feed for them in the stores.
+    fn tend_herds(&mut self, day: u32) {
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Farm) {
+            let Some(sweep) = b.sweep.as_mut().filter(|s| s.fenced && s.crop >= CATTLE) else { continue };
+            let kind = (sweep.crop - CATTLE) as usize;
+            if day.is_multiple_of(4) && sweep.herd < HERD_MAX[kind] {
+                sweep.herd += 1;
+            }
+            let herd = sweep.herd as u32;
+            let food = match sweep.crop {
+                CATTLE => (herd * 3 + day % 5) / 5,
+                SHEEP => (herd + day % 3) / 3,
+                _ => {
+                    let feed = (herd * 3).div_ceil(5);
+                    if self.food < feed {
+                        0
+                    } else {
+                        self.food -= feed;
+                        herd
+                    }
+                }
+            };
+            b.stored = (b.stored + food as u8).min(MINE_SLOTS * SLOT_UNITS);
+        }
     }
 
     /// Dawn: the slow things of life. The old die, the cold take their toll,
@@ -693,6 +746,7 @@ impl Game {
         self.fuel_houses(season);
         self.fuel_fires();
         self.make_honey(season);
+        self.tend_herds(day);
         self.regrow_forest();
         self.renew_wild(season == WINTER);
     }
