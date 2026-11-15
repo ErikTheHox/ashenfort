@@ -108,6 +108,10 @@ pub struct Game {
     pub water: u32,
     pub fish: u32,
     pub potatoes: u32,
+    pub barley: u32,
+    pub ale: u32,
+    /// The share of the grown-ups who had ale yesterday: it cheers the work.
+    pub(crate) cheer: f32,
     /// The work order: trades from the one filled first to the one filled
     /// last. People move to a trade higher up when it has room.
     pub order: Vec<Kind>,
@@ -207,6 +211,9 @@ impl Game {
             water: 0,
             fish: 0,
             potatoes: 0,
+            barley: 0,
+            ale: 0,
+            cheer: 0.0,
             order: TRADES.to_vec(),
             tool_pace: 1.0,
             tool_demand: 0,
@@ -325,7 +332,7 @@ impl Game {
                 self.pickups.push(i as u16);
             }
         }
-        self.tool_pace = 1.0 + TOOL_BOOST * (self.tools as f32 / hands.max(1) as f32).min(1.0);
+        self.tool_pace = (1.0 + TOOL_BOOST * (self.tools as f32 / hands.max(1) as f32).min(1.0)) * (1.0 + ALE_CHEER * self.cheer);
         self.tool_demand = hands;
         // One tool in so many wears out each day.
         if self.clock.tick.is_multiple_of(DAY_TICKS as u64) {
@@ -338,7 +345,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale][cargo as usize]
     }
 
     pub(crate) fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -362,6 +369,8 @@ impl Game {
             Cargo::Water => &mut self.water,
             Cargo::Fish => &mut self.fish,
             Cargo::Potatoes => &mut self.potatoes,
+            Cargo::Barley => &mut self.barley,
+            Cargo::Ale => &mut self.ale,
         }
     }
 
@@ -985,7 +994,8 @@ impl Game {
     /// of; and a large village with a surplus keeps pigs, which eat from the stores.
     fn pick_crop(&self, x: f32, y: f32, farm: u16, chosen: &mut [usize; FARM_KINDS]) -> u8 {
         let count = |kinds: &[u8]| kinds.iter().map(|&k| chosen[k as usize]).sum::<usize>();
-        let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP, HOPS]));
+        let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP, HOPS, BARLEY]));
+        let brewing = self.buildings.iter().flatten().any(|b| b.kind() == Kind::Brewery);
         let pop = self.npcs.len();
         let plenty = self.edible() > pop as u32 * (self.lean_days() + 10);
         let fed = self.edible() > pop as u32 * self.lean_days();
@@ -993,7 +1003,12 @@ impl Game {
         let choice = if plenty && pop >= PIGS_MIN_PEOPLE && chosen[PIGS as usize] * 60 < pop {
             PIGS
         } else if fed && food_farms >= 2 && cash_farms * 2 < food_farms {
-            if self.hemp <= self.hops { HEMP } else { HOPS }
+            // Whichever there is least of - barley only once there is a brewery.
+            let mut cash = vec![(self.hemp, HEMP), (self.hops, HOPS)];
+            if brewing {
+                cash.push((self.barley, BARLEY));
+            }
+            cash.into_iter().min().map_or(HEMP, |(_, crop)| crop)
         } else if poor > 0.5 && count(&[CATTLE, SHEEP]) <= chosen[POTATO as usize] {
             if poor > 0.8 { SHEEP } else { CATTLE }
         } else if poor > 0.5 || chosen[POTATO as usize] * 2 < chosen[WHEAT as usize] {
@@ -1095,6 +1110,10 @@ impl Game {
         self.water -= drawn;
         self.tally(Cargo::Water, 0, drawn);
         self.dry = self.buildings.iter().flatten().filter(|b| b.dry && b.residents > 0).count();
+
+        let adults = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count();
+        let merry = self.npcs.iter().filter(|n| !n.guest && n.ale_day + 1 == day).count();
+        self.cheer = merry as f32 / adults.max(1) as f32;
 
         let mut npcs = std::mem::take(&mut self.npcs);
         npcs.retain_mut(|n| {

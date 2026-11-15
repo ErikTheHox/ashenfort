@@ -76,6 +76,7 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
             ("O DOCK", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
             ("B BAKERY", Tool::Build(Kind::Bakery)),
+            ("6 BREWERY", Tool::Build(Kind::Brewery)),
         ],
     ),
     (
@@ -461,6 +462,42 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'b', [178, 142, 92]), (b'c', [118, 88, 54])],
     ),
+    // Barley: a bearded ear.
+    (
+        [
+            ".c.c.c.c....",
+            "..aaaaaa....",
+            ".c.c.c.c....",
+            "..aaaaaa....",
+            ".c.c.c.c....",
+            "..aaaaaa....",
+            "....bb......",
+            "....b.......",
+            "...b........",
+            "...b........",
+            "..b.........",
+            "............",
+        ],
+        &[(b'a', [214, 196, 140]), (b'b', [150, 140, 90]), (b'c', [236, 226, 190])],
+    ),
+    // Ale: a foaming mug.
+    (
+        [
+            "............",
+            "..ffffff....",
+            ".offffffo...",
+            ".oaaaaaaoooo",
+            ".oabaaaaao.o",
+            ".oabaaaaao.o",
+            ".oabaaaaao.o",
+            ".oaaaaaaoooo",
+            ".oaaaaaao...",
+            ".oaaaaaao...",
+            ".oooooooo...",
+            "............",
+        ],
+        &[(b'f', [240, 236, 220]), (b'a', [200, 140, 50]), (b'b', [240, 190, 100])],
+    ),
 ];
 
 /// A 12 x 12 picture for each building on the build menu: what it is for,
@@ -767,6 +804,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, CARRIED UP FROM THE STORES", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -814,6 +852,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
     match kind {
         Some(Kind::Farm) => &ICONS[Cargo::Grain as usize],
         Some(Kind::Bakery) => &ICONS[Cargo::Bread as usize],
+        Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
@@ -1311,7 +1350,7 @@ impl Session {
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
             Kind::TownHall => format!("TOWN HALL - NIGHT WATCH {}", b.workers),
             Kind::Warehouse => kind.name().to_string(),
-            Kind::Mill | Kind::Bakery | Kind::Smithy => format!("{workers} - {} TO WORK ON{held}", b.input),
+            Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
             Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
             Kind::Dock if g.salmon_run() => format!("{workers} - THE SALMON ARE RUNNING"),

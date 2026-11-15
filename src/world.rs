@@ -51,69 +51,73 @@ pub fn is_rocky(g: u8) -> bool {
 }
 
 // Cover: fields, then building materials. A crop pixel holds which crop it is
-// and how far it has grown: crop * 8 + stage, stage 1 (just sown) to 7 (ripe).
+// and how far it has grown: crop * 8 + stage, stage 1 (just sown) to 7 (ripe),
+// so the five crops take 0..40.
 // Reaped or dead it is C_STUBBLE.
 pub const C_NONE: u8 = 0;
-pub const CROPS: usize = 4;
+pub const CROPS: usize = 5;
 pub const WHEAT: u8 = 0;
 pub const POTATO: u8 = 1;
 pub const HEMP: u8 = 2;
 pub const HOPS: u8 = 3;
+pub const BARLEY: u8 = 4;
 /// A farm may keep animals instead of growing a crop.
-pub const CATTLE: u8 = 4;
-pub const SHEEP: u8 = 5;
-pub const PIGS: u8 = 6;
-pub const FARM_KINDS: usize = 7;
-pub const FARM_NAMES: [&str; FARM_KINDS] = ["WHEAT", "POTATOES", "HEMP", "HOPS", "CATTLE", "SHEEP", "PIGS"];
+pub const CATTLE: u8 = 5;
+pub const SHEEP: u8 = 6;
+pub const PIGS: u8 = 7;
+pub const FARM_KINDS: usize = 8;
+pub const FARM_NAMES: [&str; FARM_KINDS] = ["WHEAT", "POTATOES", "HEMP", "HOPS", "BARLEY", "CATTLE", "SHEEP", "PIGS"];
 pub const STAGE_SOWN: u8 = 1;
 pub const STAGE_RIPE: u8 = 7;
-pub const C_STUBBLE: u8 = 32;
+pub const C_STUBBLE: u8 = 40;
 /// The planks in front of a house door: walked on, never sown.
-pub const C_PORCH: u8 = 33;
+pub const C_PORCH: u8 = 41;
 /// A pasture fence: nothing is sown across it, and nobody walks through it.
-pub const C_FENCE: u8 = 34;
+pub const C_FENCE: u8 = 42;
 /// A house's kitchen garden: rows of vegetables behind the back wall.
-pub const C_GARDEN: u8 = 35;
+pub const C_GARDEN: u8 = 43;
 /// A fence along a field's edge where it meets a road: it keeps the road off
 /// the crop. Unlike a pen's fence it can be climbed, but it is slow going.
-pub const C_FIELD_FENCE: u8 = 38;
+pub const C_FIELD_FENCE: u8 = 46;
 /// A wooden bridge's planks, and its rails: walked on, over the water.
-pub const C_BRIDGE: u8 = 36;
-pub const C_RAIL: u8 = 37;
+pub const C_BRIDGE: u8 = 44;
+pub const C_RAIL: u8 = 45;
 /// Everything from here up is part of a building and blocks movement.
-pub const C_BUILDING: u8 = 40;
-pub const M_EDGE: u8 = 40;
+pub const C_BUILDING: u8 = 48;
+pub const M_EDGE: u8 = 48;
 /// Four roof styles, five shades each from brightest to darkest:
 /// M_ROOF + style * ROOF_SHADES + shade. The shade is how squarely that face
 /// of the roof looks toward the world's one light, in the north-west.
-pub const M_ROOF: u8 = 41;
+pub const M_ROOF: u8 = 49;
 pub const ROOF_SHADES: u8 = 5;
-pub const M_ROOF_END: u8 = 61;
-pub const M_RIDGE: u8 = 61;
-pub const M_CHIMNEY: u8 = 62;
-pub const M_DOOR: u8 = 63;
-pub const M_STONE: u8 = 64;
-pub const M_EMBER: u8 = 65;
-pub const M_HAY: u8 = 66;
-pub const M_BANNER: u8 = 67;
-pub const M_ASH: u8 = 68;
+pub const M_ROOF_END: u8 = 69;
+pub const M_RIDGE: u8 = 69;
+pub const M_CHIMNEY: u8 = 70;
+pub const M_DOOR: u8 = 71;
+pub const M_STONE: u8 = 72;
+pub const M_EMBER: u8 = 73;
+pub const M_HAY: u8 = 74;
+pub const M_BANNER: u8 = 75;
+pub const M_ASH: u8 = 76;
 /// A building site: bare earth inside a timber frame.
-pub const M_SITE: u8 = 69;
-pub const M_FRAME: u8 = 70;
+pub const M_SITE: u8 = 77;
+pub const M_FRAME: u8 = 78;
 // From here on, things that lie open to the sky.
-pub const M_LOGS: u8 = 71;
-pub const M_HIDE: u8 = 72;
-pub const M_ORE: u8 = 73;
+pub const M_LOGS: u8 = 79;
+pub const M_HIDE: u8 = 80;
+pub const M_ORE: u8 = 81;
 /// A silo's wall, a stone mine's spoil heap and an iron mine's ore heap, each
 /// as lit side then dark side.
-pub const M_SILO: u8 = 74;
-pub const M_SPOIL: u8 = 76;
-pub const M_RUST: u8 = 78;
+pub const M_SILO: u8 = 82;
+pub const M_SPOIL: u8 = 84;
+pub const M_RUST: u8 = 86;
 /// Bee hives: the box, and its lid.
-pub const M_HIVE: u8 = 80;
+pub const M_HIVE: u8 = 88;
 /// The water down a well.
-pub const M_WELL: u8 = 82;
-pub const MATERIALS: usize = 83;
+pub const M_WELL: u8 = 90;
+/// A brewery's copper vats.
+pub const M_VAT: u8 = 91;
+pub const MATERIALS: usize = 92;
 
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]

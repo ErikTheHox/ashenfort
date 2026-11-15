@@ -147,7 +147,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -158,6 +158,17 @@ pub const MILL_TICKS: u32 = 60;
 /// times as fast as in a calm, where it grinds WIND_MILL.0 times as fast.
 pub const WIND_TICKS: f32 = 1800.0;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
+/// A brewery makes two ale from two barley, honey or potatoes every
+/// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
+/// something to brew. Ale is drunk at the tavern first: of an evening every
+/// grown-up there has one while there is any; at supper the rest of the
+/// village has one too while more than ALE_RESERVE is left. The share of the
+/// grown-ups who had ale the evening before makes everyone's work up to
+/// ALE_CHEER faster.
+pub const BREW_TICKS: u32 = 480;
+pub const BREWERY_PEOPLE: usize = 60;
+pub const ALE_RESERVE: u32 = 20;
+pub const ALE_CHEER: f32 = 0.1;
 /// In winter, when the fields lie under snow, farmers spin yarn in the barn:
 /// a unit of hemp into a unit of yarn every SPIN_TICKS.
 pub const SPIN_TICKS: u32 = 240;
@@ -244,13 +255,13 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 19;
+pub const GOODS: usize = 21;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-/// bread, tools, yarn, water, fish, potatoes. What is brought in beyond that
-/// is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600];
+/// bread, tools, yarn, water, fish, potatoes, barley, ale. What is brought in
+/// beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150];
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;

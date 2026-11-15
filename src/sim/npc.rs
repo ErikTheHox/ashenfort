@@ -76,6 +76,8 @@ pub enum Cargo {
     Water,
     Fish,
     Potatoes,
+    Barley,
+    Ale,
 }
 
 impl Cargo {
@@ -99,6 +101,8 @@ impl Cargo {
         Cargo::Water,
         Cargo::Fish,
         Cargo::Potatoes,
+        Cargo::Barley,
+        Cargo::Ale,
     ];
 
     /// Everything that can be eaten.
@@ -107,7 +111,8 @@ impl Cargo {
 
     pub fn name(self) -> &'static str {
         [
-            "FORAGE", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES",
+            "FORAGE", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
+            "ALE",
         ][self as usize]
     }
 }
@@ -177,6 +182,8 @@ pub struct Npc {
     pub stroll: u16,
     /// Days the household has gone without water.
     pub thirst: u8,
+    /// The last day this villager had ale.
+    pub ale_day: u32,
 }
 
 impl Npc {
@@ -211,6 +218,7 @@ impl Npc {
             exit: (x, y),
             stroll: NONE,
             thirst: 0,
+            ale_day: u32::MAX,
         }
     }
 
@@ -231,7 +239,7 @@ impl Npc {
 
 /// What a crop gives when it is reaped.
 pub fn crop_cargo(crop: u8) -> Cargo {
-    [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp, Cargo::Hops][crop as usize]
+    [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp, Cargo::Hops, Cargo::Barley][crop as usize]
 }
 
 /// What a building keeps in its storage slots for someone to fetch: what a
@@ -246,6 +254,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Bakery => Some(Cargo::Bread),
         Kind::Smithy => Some(Cargo::Tools),
         Kind::Well => Some(Cargo::Water),
+        Kind::Brewery => Some(Cargo::Ale),
         _ => None,
     }
 }
@@ -489,6 +498,12 @@ impl Game {
     fn recipe_of(&self, job: u16) -> Option<Recipe> {
         match self.kind_of(job)? {
             Kind::Farm if self.clock.season() == WINTER => Some((Cargo::Hemp, Cargo::Yarn, 1, 1, SPIN_TICKS)),
+            // A brewery brews from barley if there is any, else from honey or
+            // potatoes, whichever the stores hold more of.
+            Kind::Brewery => {
+                let from = [Cargo::Barley, Cargo::Honey, Cargo::Potatoes].into_iter().max_by_key(|&c| (c == Cargo::Barley && self.barley > 0, self.stock(c)))?;
+                Some((from, Cargo::Ale, 2, 2, BREW_TICKS))
+            }
             kind => recipe(kind),
         }
     }
@@ -529,6 +544,7 @@ impl Game {
             // The smithy forges only as many tools as there are hands to use them.
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
+            Kind::Brewery => self.can_process(b, self.recipe_of(job)),
             Kind::Market => true,
             _ => false,
         }
@@ -547,6 +563,12 @@ impl Game {
         // At a store - the hall or a warehouse, whichever was nearest: hand in
         // what was gathered, and eat.
         let at_store = n.state != State::Home && self.kind_of(n.at).is_some_and(Kind::is_store);
+        // Of an evening at the tavern, a mug of ale while there is any.
+        if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at) == Some(Kind::Tavern) && self.ale > 0 {
+            self.ale -= 1;
+            self.tally(Cargo::Ale, 0, 1);
+            n.ale_day = day;
+        }
         // At a market: supper from its stalls.
         if n.state != State::Home && self.kind_of(n.at) == Some(Kind::Market) {
             self.eat(n, phase, day);
@@ -891,6 +913,12 @@ impl Game {
                 *self.stock_mut(c) -= 1;
                 self.tally(c, 0, 1);
                 n.hunger = 0;
+                // Ale with supper, while more than the tavern's share is left.
+                if n.adult(day) && n.ale_day != day && self.ale > ALE_RESERVE {
+                    self.ale -= 1;
+                    self.tally(Cargo::Ale, 0, 1);
+                    n.ale_day = day;
+                }
             }
             None => n.hunger += 1,
         }
@@ -1136,7 +1164,7 @@ impl Game {
                 match kind {
                     // Out on the pier.
                     Kind::Dock => (n.x, n.y) = pose.world(0.0, -10.0 - (n.id % 2 * 6) as f32),
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
                     _ => return self.pick_field_spot(n),
@@ -1262,7 +1290,7 @@ impl Game {
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well | Kind::Brewery) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),

@@ -157,6 +157,10 @@ impl Game {
         if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (20.0, 60.0)) {
             return;
         }
+        // A brewery, once there are people to drink and something to brew.
+        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_at(Kind::Brewery, &stores, (20.0, 60.0)) {
+            return;
+        }
         // A village of some size opens a coal mine and an iron mine, where
         // there is a seam within reach; and with iron in store, a smithy.
         for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {

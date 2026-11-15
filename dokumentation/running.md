@@ -41,6 +41,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `H` `V` `P` `K` `R` | Mark a house, well, fire pit, tavern, market |
 | `F` `U` `O` `N` `B` | Mark a farm, forager, fishing dock, mill, bakery |
 | `L` `M` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
+| `6` | Mark a brewery |
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
 | `X` | Remove a building or site |

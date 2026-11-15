@@ -118,6 +118,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Mill | `N` | Round tower with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a pier about as long as a river is wide | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
+| Brewery | `6` | Brewhouse with two copper vats | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes; ale is drunk at the tavern first |
 | Smithy | `Y` | Workshop with a glowing forge at its side | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of stones around dark water | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
 | Bridge | `Z` | Plank deck with rails | — | 50 | The only way over water |
@@ -165,6 +166,7 @@ still a site (two, for houses). In order of urgency:
 | Grain in store | A mill by the stores (on the water if it can be), then a bakery by the stores; a pair for every 100 people |
 | 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
 | Iron in store | A smithy by the stores; one for every 150 people |
+| 60 people, and barley, honey or potatoes to brew | A brewery by the stores |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
@@ -209,6 +211,12 @@ Markets are where the village is fed. Each keeps a stock of its own - up to 60 f
 water - carried up from the stores by whoever has nothing else to do. Households eat supper at
 the market near them if it has food, else at a store, and draw their day's water from it.
 Travellers buy their provisions from its stalls. A market sets out more stalls the more it holds.
+
+Ale is drunk at the tavern first: of an evening every grown-up there has a mug while there is
+any. At supper the rest of the village has one too, while more than 20 is left. The more of the
+grown-ups had ale the evening before, the faster the farmers, woodcutters and miners work the
+next day - up to a tenth faster. Farms grow barley for the brewery once there is one, as one of
+the crops they turn to when the village is fed.
 
 Coin is not kept in a store. It comes from travellers buying provisions at the market, and
 shows in the top bar once there is any. It has no use yet: it is for taxes and traders.
@@ -257,6 +265,7 @@ by whoever has free hands, like a mine's blocks.
 | Potatoes | Ridged rows with bare earth between | Food; grows well even in poor soil |
 | Hemp | Tall dark lines up and down | Hemp |
 | Hops | A grid of poles | Hops |
+| Barley | Pale green turning to whitish straw | Barley, for the brewery |
 | Cattle | A fenced pasture, brown animals | Milk every day; meat and a hide when one is slaughtered |
 | Sheep | A fenced pasture, white animals | Less milk and meat than cattle, but on the poorest land |
 | Pigs | A small pen | Meat only, and only while there is grain or food for them in the stores |
