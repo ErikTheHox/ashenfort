@@ -32,7 +32,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Input | Action |
 |---|---|
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
-| Mouse wheel | Zoom (2:1 in to 1:32 out); with a building in hand, turn it |
+| Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size); with a building in hand, turn it |
 | `Ctrl` + mouse wheel | Zoom while a building is in hand |
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook |
 | `T` | Mark the town hall (only until there is one) |
@@ -45,7 +45,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `X` | Remove a building or site |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
-| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
+| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with the wheel in quarter turns; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, to any angle |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | `Space`, or the `II` button | Pause |

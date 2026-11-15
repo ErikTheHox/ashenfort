@@ -750,13 +750,14 @@ impl Pose {
         });
     }
 
-    /// Calls `f(x, y)` for every pixel of the firewood box that stands against
-    /// the side wall of a house.
+    /// Calls `f(x, y)` for every pixel of the firewood box behind a house.
     pub fn woodbox(&self, mut f: impl FnMut(i32, i32)) {
         if self.kind != Kind::House {
             return;
         }
-        for (u, v) in [(6.5, 1.0), (7.5, 1.0), (6.5, 2.0), (7.5, 2.0), (6.5, 3.0), (7.5, 3.0)] {
+        // Behind the house, at the corner of the garden: the sides are left
+        // clear so the next house in the row can stand close.
+        for (u, v) in [(3.5, -7.0), (4.5, -7.0), (3.5, -8.0), (4.5, -8.0), (3.5, -9.0), (4.5, -9.0)] {
             let (x, y) = self.world(u, v);
             f(x.floor() as i32, y.floor() as i32);
         }

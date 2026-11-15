@@ -94,6 +94,8 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
     ),
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
+/// The building shown on each category's tab.
+const MENU_PICTURES: [Kind; 4] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse];
 
 /// What a button in the build menu does.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -107,8 +109,8 @@ fn category(tool: Tool) -> Option<usize> {
     MENU.iter().position(|(_, tools)| tools.iter().any(|t| t.1 == tool))
 }
 
-const BUTTON_W: i32 = 46;
-const BUTTON_H: i32 = 11;
+const BUTTON_W: i32 = 62;
+const BUTTON_H: i32 = 15;
 /// A building's button in the build menu: a square with its picture.
 const TILE: i32 = 24;
 const TOP_BAR: i32 = 28;
@@ -532,8 +534,11 @@ pub struct Session {
     pub people: bool,
     /// The build menu's open category, if any.
     menu: Option<usize>,
-    /// Zoomed in past 1:1: the window shows every framebuffer pixel twice as large.
+    /// Zoomed in past 1:1: the world is drawn at half the size and shown
+    /// twice as large; the menus and the top bar stay as they are.
     pub magnified: bool,
+    /// Where the world is drawn while magnified.
+    zoomed: Frame,
     /// Whether a house in hand settles into the plot beside a house (J toggles).
     snap: bool,
     /// Facing of the building being placed, in radians. It is the player's to
@@ -596,6 +601,7 @@ impl Session {
             people: false,
             menu: None,
             magnified: false,
+            zoomed: Frame::new(1, 1),
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
             anchor: None,
@@ -699,8 +705,11 @@ impl Session {
         }
         self.move_camera(input, if turning { 0 } else { input.wheel }, dt, fw, fh);
 
-        // Tool under the cursor.
-        let (wx, wy) = self.cam.to_world(fw, fh, input.mx, input.my);
+        // Tool under the cursor. Magnified, the world is drawn into a frame
+        // half the size, so its pixels and the cursor's are halved too.
+        let m = if self.magnified { 2 } else { 1 };
+        let (wfw, wfh) = (fw / m, fh / m);
+        let (wx, wy) = self.cam.to_world(wfw, wfh, input.mx / m as i32, input.my / m as i32);
         let mut ghost = None;
         match self.tool {
             Tool::Build(kind) => {
@@ -721,7 +730,7 @@ impl Session {
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
                 let pose = if kind == Kind::House && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
-                    self.game.plot_beside_house(x, y).unwrap_or(free)
+                    self.game.plot_beside_house(x, y, self.angle).unwrap_or(free)
                 } else {
                     free
                 };
@@ -772,33 +781,51 @@ impl Session {
         }
         self.seen = (starved, frozen, parched);
 
-        self.renderer.render(&self.game, &self.cam, frame, if self.paused { 0.0 } else { dt });
-
-        // Overlays: what the land offers, the ghost of what is being placed,
-        // and a word about whatever the cursor rests on.
+        // The world, and over it what the land offers and the ghost of what
+        // is being placed - drawn at the world's own scale.
+        let mut zoomed = std::mem::replace(&mut self.zoomed, Frame::new(1, 1));
         let hovered = if over_ui { None } else { self.game.building_at(wx, wy) };
         let hovered_building = hovered.and_then(|i| self.game.buildings[i as usize].as_ref());
         let mut note: Option<(String, [u8; 3])> = None;
-        if let Some((pose, problem)) = &ghost {
-            if pose.kind == Kind::Farm {
-                self.draw_aura(pose.x, pose.y, None, frame);
+        {
+            let target: &mut Frame = if m == 2 {
+                zoomed.resize(wfw, wfh);
+                &mut zoomed
+            } else {
+                &mut *frame
+            };
+            self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
+            if let Some((pose, problem)) = &ghost {
+                if pose.kind == Kind::Farm {
+                    self.draw_aura(pose.x, pose.y, None, target);
+                }
+                if let Some(ore) = pose.kind.quarries() {
+                    self.draw_mine_map(ore, target);
+                }
+                self.draw_ghost(pose, problem.is_none(), target);
+                note = Some(match problem {
+                    Some(why) => (why.to_string(), WARN),
+                    None => (self.promise(pose), INK),
+                });
+            } else if let Some(b) = hovered_building {
+                if self.tool == Tool::Bulldoze {
+                    self.draw_ghost(&b.pose, false, target);
+                } else if b.kind() == Kind::Farm {
+                    self.draw_aura(b.pose.x, b.pose.y, hovered, target);
+                }
+                note = Some((self.describe(b, hovered), INK));
             }
-            if let Some(ore) = pose.kind.quarries() {
-                self.draw_mine_map(ore, frame);
-            }
-            self.draw_ghost(pose, problem.is_none(), frame);
-            note = Some(match problem {
-                Some(why) => (why.to_string(), WARN),
-                None => (self.promise(pose), INK),
-            });
-        } else if let Some(b) = hovered_building {
-            if self.tool == Tool::Bulldoze {
-                self.draw_ghost(&b.pose, false, frame);
-            } else if b.kind() == Kind::Farm {
-                self.draw_aura(b.pose.x, b.pose.y, hovered, frame);
-            }
-            note = Some((self.describe(b, hovered), INK));
         }
+        if m == 2 {
+            // Every world pixel shown as a block of four.
+            for y in 0..fh {
+                let row = (y / 2).min(wfh - 1) * wfw;
+                for x in 0..fw {
+                    frame.px[y * fw + x] = zoomed.px[row + (x / 2).min(wfw - 1)];
+                }
+            }
+        }
+        self.zoomed = zoomed;
         if let Some((line, color)) = note {
             let x = (input.mx - text_width(&line) / 2).clamp(2, (fw as i32 - text_width(&line) - 2).max(2));
             text_shadow(frame, x, (input.my + 14).min(menu_top - 16), &line, color);
@@ -809,7 +836,8 @@ impl Session {
     }
 
     fn move_camera(&mut self, input: &Input, wheel: i32, dt: f32, fw: usize, fh: usize) {
-        let z = self.cam.zoom as f32;
+        // World pixels per screen pixel: half a pixel each when magnified.
+        let z = self.cam.zoom as f32 / if self.magnified { 2.0 } else { 1.0 };
         self.cam.x += input.pan.0 * 260.0 * z * dt;
         self.cam.y += input.pan.1 * 260.0 * z * dt;
 
@@ -1172,7 +1200,11 @@ impl Session {
             self.draw_people(frame);
         }
 
-        // Build menu: the open category's buildings above the row of categories.
+        // Build menu: on a panel across the bottom, the open category's
+        // buildings above the row of categories.
+        let top = if rows[0].is_empty() { layouts[1].y } else { layouts[0].y } - 3;
+        frame.rect_blend(0, top, fw, fh - top, PANEL, 214);
+        frame.rect(0, top, fw, 1, [86, 76, 64]);
         for (r, row) in rows.iter().enumerate() {
             for (i, (label, button)) in row.iter().enumerate() {
                 let (bx, by) = layouts[r].button(i);
@@ -1181,7 +1213,7 @@ impl Session {
                     Button::Tab(c) => self.menu == Some(c),
                 };
                 let (w, h) = (layouts[r].w, layouts[r].h);
-                frame.rect_blend(bx, by, w, h, if r == 1 { [30, 26, 24] } else { PANEL }, 210);
+                frame.rect(bx, by, w, h, if active { [52, 42, 32] } else if r == 1 { [30, 26, 24] } else { [24, 21, 19] });
                 let edge = if active {
                     [226, 172, 88]
                 } else if hover == Some((r, i)) {
@@ -1192,14 +1224,24 @@ impl Session {
                 frame.outline(bx, by, w, h, edge);
                 match *button {
                     // A building: its picture, its key in the corner.
+                    // Dimmed while the woodpile cannot pay for it.
                     Button::Pick(tool) => {
                         match tool {
-                            Tool::Build(kind) => draw_kind(frame, kind, bx, by, TILE),
-                            _ => text(frame, bx + 6, by + 10, "X", WARN),
+                            Tool::Build(kind) => {
+                                draw_kind(frame, kind, bx, by, TILE);
+                                if kind.wood_cost() > g.wood {
+                                    frame.rect_blend(bx + 1, by + 1, w - 2, h - 2, [0, 0, 0], 130);
+                                }
+                            }
+                            _ => text(frame, bx + 10, by + 10, "X", WARN),
                         }
                         text(frame, bx + 2, by + 2, &label[..1], if active { [250, 226, 170] } else { DIM });
                     }
-                    Button::Tab(_) => text(frame, bx + (w - text_width(label)) / 2, by + 3, label, if active { [250, 226, 170] } else { INK }),
+                    // A category: a building of its kind, and its name.
+                    Button::Tab(c) => {
+                        draw_kind(frame, MENU_PICTURES[c], bx + 2, by + 1, 13);
+                        text(frame, bx + 17, by + 5, label, if active { [250, 226, 170] } else { INK });
+                    }
                 }
             }
         }
@@ -1210,8 +1252,20 @@ impl Session {
         if self.message_time > 0.0 {
             centred(frame, layout.y - 9, &self.message, WARN);
         } else if let Some(label) = pointed_tool {
-            // The name of the building under the cursor.
-            centred(frame, layout.y - 9, &label[2..], INK);
+            // The building under the cursor: its name, what it costs, who works there.
+            let kind = hover.and_then(|(_, i)| match rows[0][i].1 {
+                Button::Pick(Tool::Build(kind)) => Some(kind),
+                _ => None,
+            });
+            let line = match kind {
+                Some(kind) if kind.wood_cost() > 0 => {
+                    let hands = if kind.jobs() > 0 { format!(" - WORK FOR {}", kind.jobs()) } else { String::new() };
+                    format!("{} - {} WOOD{hands}", &label[2..], kind.wood_cost())
+                }
+                _ => label[2..].to_string(),
+            };
+            let short = kind.is_some_and(|k| k.wood_cost() > g.wood);
+            centred(frame, layout.y - 9, &line, if short { WARN } else { INK });
         } else if matches!(self.tool, Tool::Build(_)) {
             let hint = if self.tool == Tool::Build(Kind::House) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - SCROLL TO TURN - J: SNAP INTO ROWS" }
@@ -1219,6 +1273,11 @@ impl Session {
                 "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"
             };
             centred(frame, layout.y - 9, hint, DIM);
+        }
+        let grace = g.grace_left();
+        if grace > 0 && self.message_time <= 0.0 && !matches!(self.tool, Tool::Build(_)) {
+            let hours = grace * 24 / DAY_TICKS as u64 + 1;
+            centred(frame, layout.y - 9, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
         }
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
             centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);

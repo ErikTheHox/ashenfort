@@ -17,7 +17,7 @@ differently.
 | Lush grass | Best soil (100%) | Normal | |
 | Dry grass | Poor soil (50%) | Normal | Large dry regions |
 | Bare earth | Middling soil (75%) | Normal | |
-| Rock | Nothing grows | Slower | Stone mines quarry it |
+| Rock | Nothing grows | Slower | Solid masses of stone; stone mines quarry it |
 | Coal seam | Nothing grows | Slower | Black veins in rocky ground |
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground |
 | Sand | Nothing grows | Slow | Lake shores |
@@ -68,7 +68,8 @@ Fish are plentiful in one season and scarce in the rest. From late summer into e
 salmon run, and every dock lands three times as much. The rest of the year, docks closer than
 150 pixels share the fish, each landing less; villagers keep their docks that far apart.
 
-Six old roads run from gates at the map's edges, winding, in to the edge of the starting glade.
+Six old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in
+to the edge of the starting glade.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
 them, and nothing is built or sown on them. Where one crosses water an old wooden bridge carries
 it over. Travellers come in by one road and leave by another, and newcomers arrive by them too,
@@ -95,15 +96,17 @@ the work stops. Trees felled to clear a site count toward its timber. Building t
 house is most of a day's work for three people, and the trades' buildings, stores and bridges
 take two to four times as long.
 
-The bottom of the screen is the build menu: a row of categories (homes, food, industry, town);
-clicking one opens its buildings above it. Every building also has its own key.
+The bottom of the screen is the build menu, on a panel of its own: a row of categories (homes,
+food, industry, town), each with a picture of one of its buildings; clicking one opens its
+buildings above it. A building the woodpile cannot pay for is dimmed. Pointing at one gives its
+name, its cost in wood and how many it employs. Every building also has its own key.
 
 Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
 | Town hall | `T` | Cross | Night watch | 0 | The centre and the first store. Only one. |
-| House | `H` | Square, with a porch, a firewood box and a kitchen garden | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
+| House | `H` | Square, with a porch, and a firewood box and a kitchen garden behind | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
 | Farm | `F` | Barn and round silo | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Ring of stones | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long beamed shed | — | 30 | Adds storage; people eat at the nearest store |
@@ -126,6 +129,9 @@ the first, and the tool is put away once a mine is marked.
 
 ### What the villagers do on their own
 
+For the first two days after the town hall is marked they build only what you mark, so there
+is time to lay the village out; a line above the build menu counts down the hours.
+
 One site at a time, never more than eight open, yours first, and nothing is started that the
 woodpile cannot pay for. In order of urgency:
 
@@ -143,7 +149,7 @@ woodpile cannot pay for. In order of urgency:
 | 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
 | Iron in store | A smithy; one for every 150 people |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
-| More houses away from open water than the wells can serve (ten each, thirty for a source) | A well: at the water's edge if it can be, else among the houses |
+| More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber: at the water's edge if it can be, else among the houses |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
 
 Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
@@ -273,7 +279,7 @@ last. In the thaw the roads clear first, and the drifts against the walls are th
 
 ## People
 
-The village starts with 32 adults and 6 children, and wood for ten houses (200).
+The village starts with 32 adults and 6 children, wood for ten houses (200), and water for the first days (120).
 
 - **Routine:** by day their job, else building or carrying goods, else felling trees or
   foraging if wood or food is short, else sitting by a fire or standing about the market. In the evening they eat at the

@@ -317,6 +317,7 @@ fn households_need_water() {
     game.place_built(pose(Kind::House, 150.0, 256.0, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::House, 380.0, 200.0, -1.0, 0.0)).unwrap();
     game.food = 100_000;
+    game.water = 0;
     run(&mut game, 11 * DAY_TICKS);
     assert_eq!(game.dry, 1, "only the house far from the water should be dry");
     assert!(game.parched > 0, "people in the dry house should have died of thirst");
@@ -397,7 +398,7 @@ fn villagers_build_what_is_marked_and_what_they_lack() {
     let mut game = Game::with_world(World::blank(512), 4);
     let hall = game.place(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     assert!(!game.buildings[hall as usize].as_ref().unwrap().built, "a marked site is not yet a building");
-    run(&mut game, 2 * DAY_TICKS);
+    run(&mut game, (GRACE_DAYS + 2) * DAY_TICKS);
 
     let built = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).count();
     assert_eq!(built(Kind::TownHall), 1, "the settlers should have built the hall");

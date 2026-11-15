@@ -133,6 +133,8 @@ pub struct Game {
     pub parched: u32,
     /// Lived-in houses with no drinking water within reach, as of this morning.
     pub dry: usize,
+    /// The day the town hall was marked.
+    pub founded: u32,
     /// Travellers who have come by, and those of them who stayed.
     pub visitors: u32,
     pub stayed: u32,
@@ -213,6 +215,7 @@ impl Game {
             died_old: 0,
             parched: 0,
             dry: 0,
+            founded: 0,
             visitors: 0,
             stayed: 0,
             year_start: [0; 2],
@@ -420,6 +423,13 @@ impl Game {
         (until_harvest * YEAR_DAYS as f32) as u32 + 4
     }
 
+    /// Ticks left before the villagers start founding buildings on their
+    /// own; 0 once they have.
+    pub fn grace_left(&self) -> u64 {
+        let ends = (self.founded + GRACE_DAYS) as u64 * DAY_TICKS as u64;
+        if self.hall.is_none() || !self.autonomy { 0 } else { ends.saturating_sub(self.clock.tick) }
+    }
+
     /// Applies a player action. Works while paused: it happens between ticks.
     pub fn apply(&mut self, cmd: Command) -> Result<(), &'static str> {
         match cmd {
@@ -540,7 +550,9 @@ impl Game {
         if pose.kind == Kind::TownHall {
             // The first settlers arrive with what they carry, and start building.
             self.hall = Some(idx as u16);
+            self.founded = self.clock.day();
             self.food = START_FOOD;
+            self.water = START_WATER;
             self.wood += START_WOOD;
             self.next_far = self.clock.tick;
             self.add_settlers(START_SETTLERS);

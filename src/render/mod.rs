@@ -279,8 +279,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 }
                 // Dither between wear levels.
                 let lvl = ((wear as u32 + (h & 15)) >> 4).min(15);
-                if g == G_ROCK && wear < 24 && (h >> 16) & 7 < 3 {
-                    // Scrub between the stones.
+                if g == G_ROCK && wear < 24 && (h >> 16) & 63 == 0 {
+                    // Now and then a tuft in a crack of the rock.
                     pal.scrub
                 } else if g == G_MARSH && (h >> 16) & 31 < 3 {
                     // Standing water.

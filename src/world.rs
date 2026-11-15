@@ -345,12 +345,12 @@ impl World {
                     let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x34) + j;
                     if lake < 0.352 && wet > 0.47 {
                         G_MARSH
-                    } else if (hill > 0.665 && stone + j * 6.0 > 0.50) || stone > 0.725 {
-                        // Rocky ground is a mottle of stone and thin grass, not a slab.
-                        // Here and there a seam of coal or a vein of iron runs through it.
-                        if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j > 0.69 {
+                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 {
+                        // Rock stands in solid masses with clean edges. Here
+                        // and there a seam of coal or a vein of iron runs through it.
+                        if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j * 0.3 > 0.69 {
                             G_COAL
-                        } else if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x25) + j > 0.70 {
+                        } else if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x25) + j * 0.3 > 0.70 {
                             G_IRON
                         } else {
                             G_ROCK
@@ -421,7 +421,13 @@ impl World {
             for k in 0..=steps {
                 let t = k as f32 / steps as f32;
                 let along = t * length;
-                let swing = (fbm(along / 700.0, road as f32 * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 160.0 * (t * std::f32::consts::PI).sin();
+                // Wide sweeps, with tighter bends on top. The sweeps settle
+                // over the first and last stretch so the road meets its gate
+                // and the glade; the bends go on winding almost to the end.
+                let sweep = (fbm(along / 520.0, road as f32 * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 400.0;
+                let bend = (fbm(along / 110.0, road as f32 * 5.3, 2, self.seed ^ 0x33) - 0.5) * 2.0 * 70.0;
+                let fade = |span: f32| (along / span).min(1.0) * ((length - along) / span).clamp(0.0, 1.0);
+                let swing = sweep * fade(600.0) + bend * fade(40.0);
                 let (cx, cy) = (from.0 + ux * along - uy * swing, from.1 + uy * along + ux * swing);
                 let i = self.idx((cx as usize).min(self.size - 1), (cy as usize).min(self.size - 1));
                 if is_water(self.ground[i]) {
@@ -469,7 +475,7 @@ impl World {
                 // A ragged blob of rock about 45 px across, the seam at its heart.
                 let d = ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt();
                 let ragged = 0.55 + 0.9 * fbm(x as f32 / 40.0, y as f32 / 40.0, 3, seed ^ 0x27);
-                let grain = hash01(x as u32, y as u32, seed ^ 0x28) * 4.0;
+                let grain = hash01(x as u32, y as u32, seed ^ 0x28) * 1.5;
                 if is_water(self.ground[i]) || d + grain > 46.0 * ragged {
                     continue;
                 }

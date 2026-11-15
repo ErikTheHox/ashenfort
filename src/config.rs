@@ -93,6 +93,8 @@ pub const ROAD_PACE: f32 = 1.7;
 pub const START_SETTLERS: u32 = 32;
 pub const START_CHILDREN: u32 = 6;
 pub const START_FOOD: u32 = 800;
+/// Water the settlers bring, for the days before the first well is dug.
+pub const START_WATER: u32 = 120;
 /// Wood for ten houses.
 pub const START_WOOD: u32 = 200;
 /// A house is one household: two adults and their children.
@@ -250,13 +252,16 @@ pub const SLOT_UNITS: u8 = 5;
 /// also found what they lack, but never more than this many sites at once, so
 /// what has been started (the player's sites included) is finished first.
 pub const MAX_OPEN_SITES: usize = 8;
+/// For this many days after the town hall is marked the villagers build only
+/// what the player marks, so there is time to lay the village out.
+pub const GRACE_DAYS: u32 = 2;
 /// Villagers found another farm when there are more than this many of them per farm.
 pub const PEOPLE_PER_FARM: usize = 20;
 /// Houses are founded in rows: the next plot along a row is this far on from
-/// the last house (room for its firewood box and a path), the row across the
-/// street this far over, door facing door.
-pub const ROW_PLOT: f32 = 14.0;
-pub const ROW_STREET: f32 = 26.0;
+/// the last house (wall to wall, a pixel apart), the row across the street
+/// this far over, door facing door.
+pub const ROW_PLOT: f32 = 12.0;
+pub const ROW_STREET: f32 = 24.0;
 /// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
 /// cross street before the next row begins.
 pub const ROW_LENGTH: usize = 5;

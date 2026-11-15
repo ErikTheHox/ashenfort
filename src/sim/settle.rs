@@ -14,6 +14,10 @@ impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
     pub(super) fn settle(&mut self) {
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
+        // The first days are the player's, to lay the village out.
+        if self.grace_left() > 0 {
+            return;
+        }
         // Sites are founded in working hours.
         let (wake, evening, _) = self.clock.schedule();
         if !(wake..evening).contains(&self.clock.day_frac()) {
@@ -75,6 +79,10 @@ impl Game {
         }
         // Beyond that, only while few sites are open: what has been started
         // (the player's sites included) comes first.
+        // Then water, which people cannot do without for long.
+        if afford(Kind::Well) && self.found_well() {
+            return;
+        }
         if self.sites.len() >= MAX_OPEN_SITES {
             return;
         }
@@ -99,10 +107,6 @@ impl Game {
         }
         // Then shelter.
         if afford(Kind::House) && homeless > beds && self.found_house(centre) {
-            return;
-        }
-        // Water, for any household that has none.
-        if afford(Kind::Well) && self.found_well() {
             return;
         }
         // A bridge over the river, and more as the village grows.
@@ -301,7 +305,10 @@ impl Game {
     /// SNAP_REACH: the next one along its row (past a cross street if the row
     /// is full), or across the street, door to door. For the player's house
     /// tool; away from any such plot the house goes where it is put.
-    pub fn plot_beside_house(&self, x: f32, y: f32) -> Option<Pose> {
+    /// The house keeps the way the player has turned it, to the nearest
+    /// quarter turn, so a square house still fits its plot.
+    pub fn plot_beside_house(&self, x: f32, y: f32, angle: f32) -> Option<Pose> {
+        use std::f32::consts::FRAC_PI_2;
         let near = |b: &&Building| b.kind() == Kind::House && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < (2.0 * ROW_STREET).powi(2);
         let mut best: Option<(f32, Pose)> = None;
         for b in self.buildings.iter().flatten().filter(near) {
@@ -310,7 +317,9 @@ impl Game {
                 let along = if along != 0.0 && self.row_length(&p, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
                 let (px, py) = p.world(along, across);
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
-                let pose = Pose { kind: Kind::House, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: p.dx * turn, dy: p.dy * turn };
+                let row = (p.dy * turn).atan2(p.dx * turn);
+                let a = row + ((angle - row) / FRAC_PI_2).round() * FRAC_PI_2;
+                let pose = Pose { kind: Kind::House, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
                 let d = (pose.x - x).powi(2) + (pose.y - y).powi(2);
                 if best.as_ref().is_none_or(|(most, _)| d < *most) && self.check_place(&pose).is_ok() {
                     best = Some((d, pose));
@@ -514,7 +523,7 @@ impl Game {
         let mut free = true;
         // Houses may stand close: a neighbour's porch, woodbox or garden can
         // be a step away. Everything else keeps a wider berth.
-        let margin = if pose.kind == Kind::House { 1.0 } else { 5.0 };
+        let margin = if pose.kind == Kind::House { 0.5 } else { 5.0 };
         pose.pixels(margin, |x, y, _, _| {
             if self.world.inside(x, y) {
                 let i = self.world.idx(x as usize, y as usize);
