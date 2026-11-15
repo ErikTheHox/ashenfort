@@ -148,7 +148,7 @@ Goods are kept in the town hall and in warehouses, which set how much of each ca
 is brought in beyond that is lost. People carry what they gather to the nearest store.
 
 Goods: food, wood, stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-bread, tools. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
+bread, tools, yarn. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
 and honey when there is nothing else. Stone, iron, hemp, hops and hides have no use yet; they
 are for later buildings (blacksmith, brewery, tanner).
 
@@ -189,6 +189,11 @@ kind: good soil grows wheat, with a farm of potatoes for every two of wheat; poo
 shared between potatoes and grazing. While the village is not short of food, up to a third of
 the farms turn to hemp and hops, whichever there is less of. A large village (150 people) with
 a surplus keeps pigs.
+
+In winter, when the fields lie under snow, the farmers stay in the barn and spin hemp from the
+stores into yarn, a unit an hour or so each, and carry the yarn to a store. Without hemp in store
+they have the winter off. Yarn has no use yet: it is the first step toward cloth, which a weaver
+will make.
 
 A wheat farm grows potatoes too, on the side behind its barn, so its fields show two patterns.
 The farmers carry the wheat in themselves; the potatoes are set down in the barn and fetched
@@ -239,6 +244,7 @@ A year is 32 days: eight per season. A day is 3 minutes at speed ×1.
 | Newcomers | Normal | Normal | Normal | Few |
 | Fuel per lived-in house | — | — | One log's worth a day | Two a day |
 | Fishing | Yes | Yes | Yes | The water is frozen |
+| Farmers | Sow | Sow, reap | Reap | Spin yarn from hemp |
 | Travellers | Yes | Yes | Yes | None |
 | Snow | — | — | — | Slows anyone off the trodden paths |
 

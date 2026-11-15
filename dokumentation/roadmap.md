@@ -49,6 +49,8 @@ Not yet: sound, save and load.
 - Taxes, and a government view with sliders for how they are spent.
 - Crystal mines.
 - Weapons from the smithy (it makes tools now), in a set proportion to tools.
+- A weaver turning yarn (spun by farmers in winter) into cloth; wool from sheep as a second
+  source of yarn.
 - Every store with its own stock, and carters moving goods between them.
 - Houses in at least four layouts, and higher levels of house; level-one houses get a kitchen
   garden (tomatoes, cucumbers, hemp), town houses do not.

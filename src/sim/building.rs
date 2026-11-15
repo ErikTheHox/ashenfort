@@ -872,9 +872,9 @@ pub struct Building {
     /// How far it is to open water, up to WATER_SEARCH: what a farm's fields,
     /// a mill's wheel and a household's drinking water depend on.
     pub water: f32,
-    /// What a farm's animals and bees have given and nobody has fetched yet:
-    /// milk, meat, hides, honey.
-    pub yard: [u8; 4],
+    /// What a farm's animals, bees and winter spinning have given and nobody
+    /// has fetched yet: milk, meat, hides, honey, yarn.
+    pub yard: [u8; 5],
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }
@@ -886,6 +886,16 @@ impl Building {
 
     pub fn door_px(&self) -> (f32, f32) {
         (self.door.0 as f32, self.door.1 as f32)
+    }
+
+    /// What a workshop has made and not yet had carried away: for a farm,
+    /// the yarn spun in winter; for anything else its storage slots.
+    pub fn made(&self) -> u8 {
+        if self.kind() == Kind::Farm { self.yard[4] } else { self.stored }
+    }
+
+    pub fn made_mut(&mut self) -> &mut u8 {
+        if self.kind() == Kind::Farm { &mut self.yard[4] } else { &mut self.stored }
     }
 
     /// How many of a mine's storage slots are full.

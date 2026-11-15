@@ -70,6 +70,7 @@ pub enum Cargo {
     Flour,
     Bread,
     Tools,
+    Yarn,
 }
 
 impl Cargo {
@@ -89,10 +90,11 @@ impl Cargo {
         Cargo::Flour,
         Cargo::Bread,
         Cargo::Tools,
+        Cargo::Yarn,
     ];
 
     pub fn name(self) -> &'static str {
-        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "GRAIN", "FLOUR", "BREAD", "TOOLS"][self as usize]
+        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "GRAIN", "FLOUR", "BREAD", "TOOLS", "YARN"][self as usize]
     }
 }
 
@@ -240,7 +242,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
 
 /// What a workshop makes of what: (goods in, goods out, units in, units out,
 /// ticks of work per batch).
-pub fn recipe(kind: Kind) -> Option<(Cargo, Cargo, u8, u8, u32)> {
+pub fn recipe(kind: Kind) -> Option<Recipe> {
     match kind {
         Kind::Mill => Some((Cargo::Grain, Cargo::Flour, 1, 1, MILL_TICKS)),
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
@@ -248,6 +250,9 @@ pub fn recipe(kind: Kind) -> Option<(Cargo, Cargo, u8, u8, u32)> {
         _ => None,
     }
 }
+
+/// A workshop's recipe: (goods in, goods out, units in, units out, ticks per batch).
+pub type Recipe = (Cargo, Cargo, u8, u8, u32);
 
 /// As much as a building's storage slots hold.
 const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
@@ -441,6 +446,22 @@ impl Game {
         }
     }
 
+    /// What the workplace makes of what right now, if it is a workshop: the
+    /// mill, the bakery, the smithy - and a farm in winter, spinning.
+    fn recipe_of(&self, job: u16) -> Option<Recipe> {
+        match self.kind_of(job)? {
+            Kind::Farm if self.clock.season() == WINTER => Some((Cargo::Hemp, Cargo::Yarn, 1, 1, SPIN_TICKS)),
+            kind => recipe(kind),
+        }
+    }
+
+    /// Can a workshop work: something to work on, and room for what it makes?
+    fn can_process(&self, b: &Building, recipe: Option<Recipe>) -> bool {
+        recipe.is_some_and(|(from, to, need, gives, _)| {
+            b.made() + gives <= SLOTS_FULL && self.stock(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0)
+        })
+    }
+
     pub(super) fn kind_of(&self, building: u16) -> Option<Kind> {
         self.buildings.get(building as usize)?.as_ref().map(|b| b.kind())
     }
@@ -458,15 +479,15 @@ impl Game {
         let digging = b.sweep.as_ref().is_some_and(|s| s.task != Task::Idle);
         match b.kind() {
             // Fencing needs wood.
+            // Under the winter snow the farmers spin, if there is hemp.
+            Kind::Farm if self.clock.season() == WINTER => self.can_process(b, self.recipe_of(job)),
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || self.wood > 0),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => digging && b.stored < SLOTS_FULL,
             Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
             Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
             // The river always gives, but not in winter, when it is frozen.
             Kind::Dock => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food),
-            Kind::Mill | Kind::Bakery | Kind::Smithy => recipe(b.kind()).is_some_and(|(from, to, need, gives, _)| {
-                b.stored + gives <= SLOTS_FULL && self.stock(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0)
-            }),
+            Kind::Mill | Kind::Bakery | Kind::Smithy => self.can_process(b, recipe(b.kind())),
             Kind::Market => true,
             _ => false,
         }
@@ -535,7 +556,7 @@ impl Game {
         let working = (adult || keeper) && !watch && self.has_work(n.job);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
-        let input = trade.and_then(recipe).filter(|_| working);
+        let input = self.recipe_of(n.job).filter(|_| working);
         if let Some((from, ..)) = input
             && at_store
             && n.carry == 0
@@ -919,6 +940,7 @@ impl Game {
                         Cargo::Meat => b.yard[1] -= take,
                         Cargo::Hides => b.yard[2] -= take,
                         Cargo::Honey => b.yard[3] -= take,
+                        Cargo::Yarn => b.yard[4] -= take,
                         _ => {
                             b.stored -= take;
                             // A mine's yard shows how many blocks are left.
@@ -940,7 +962,7 @@ impl Game {
                 // A sack brought for the workshop is set down inside.
                 if n.dest == n.job
                     && n.carry > 0
-                    && self.kind_of(n.job).and_then(recipe).is_some_and(|(from, ..)| from == n.cargo)
+                    && self.recipe_of(n.job).is_some_and(|(from, ..)| from == n.cargo)
                     && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
                 {
                     b.input = b.input.saturating_add(n.carry);
@@ -997,6 +1019,8 @@ impl Game {
                     // Out on the pier.
                     Kind::Dock => (n.x, n.y) = pose.world(0.0, -8.0 - (n.id % 2 * 5) as f32),
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market => {}
+                    // In winter, in the barn at the spinning wheel.
+                    Kind::Farm if self.clock.season() == WINTER => {}
                     _ => return self.pick_field_spot(n),
                 }
                 (n.tx, n.ty) = (n.x, n.y);
@@ -1018,28 +1042,28 @@ impl Game {
         self.decide(n, phase, day);
     }
 
-    /// One tick at a mill, a bakery or a smithy: a batch is done every so often while
+    /// One tick at a mill, a bakery, a smithy or a farm's spinning wheel: a batch is done every so often while
     /// there is something to work on and room for what is made. When there is
     /// not, the worker takes what is ready to a store - and comes back with
     /// another sack.
     fn process(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        let made = self.kind_of(n.job).and_then(recipe);
+        let made = self.recipe_of(n.job);
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
             return self.rethink(n, phase, day);
         };
         // A mill on the water is driven by its wheel, twice as fast as by wind.
         let ticks = if b.kind() == Kind::Mill && b.water <= MILL_WATER { ticks / 2 } else { ticks };
-        if phase != Phase::Day || b.input < need || b.stored + gives > SLOTS_FULL {
-            if n.carry == 0 && b.stored > 0 {
-                (n.cargo, n.carry) = (to, b.stored.min(CARRY_MAX));
-                b.stored -= n.carry;
+        if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL {
+            if n.carry == 0 && b.made() > 0 {
+                (n.cargo, n.carry) = (to, b.made().min(CARRY_MAX));
+                *b.made_mut() -= n.carry;
             }
             return self.rethink(n, phase, day);
         }
         n.work += 1;
         if n.work.is_multiple_of(ticks) {
             b.input -= need;
-            b.stored += gives;
+            *b.made_mut() += gives;
         }
     }
 
@@ -1064,6 +1088,7 @@ impl Game {
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
             Some(Kind::Mill | Kind::Bakery | Kind::Smithy) => return self.process(n, phase, day),
+            Some(Kind::Farm) if self.clock.season() == WINTER => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             // A stall is minded until evening.
             Some(Kind::Market) if phase == Phase::Day => return,

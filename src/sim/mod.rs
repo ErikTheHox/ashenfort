@@ -103,6 +103,7 @@ pub struct Game {
     pub flour: u32,
     pub bread: u32,
     pub tools: u32,
+    pub yarn: u32,
     /// The work order: trades from the one filled first to the one filled
     /// last. People move to a trade higher up when it has room.
     pub order: Vec<Kind>,
@@ -192,6 +193,7 @@ impl Game {
             flour: 0,
             bread: 0,
             tools: 0,
+            yarn: 0,
             order: TRADES.to_vec(),
             tool_pace: 1.0,
             coin: 0,
@@ -320,7 +322,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn][cargo as usize]
     }
 
     pub(crate) fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -340,6 +342,7 @@ impl Game {
             Cargo::Flour => &mut self.flour,
             Cargo::Bread => &mut self.bread,
             Cargo::Tools => &mut self.tools,
+            Cargo::Yarn => &mut self.yarn,
         }
     }
 
@@ -383,7 +386,7 @@ impl Game {
     /// dug, a mill ground or a bakery baked, or whichever of a farm's milk, meat and hides
     /// there is most of - if there is a full load and a store has room for it.
     pub(crate) fn waiting(&self, b: &Building) -> Option<(Cargo, u8)> {
-        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3])];
+        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4])];
         let own = output_of(b).map(|cargo| (cargo, b.stored));
         own.into_iter()
             .chain(yard)
@@ -478,7 +481,7 @@ impl Game {
             stored: 0,
             input: 0,
             water,
-            yard: [0; 4],
+            yard: [0; 5],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
                 kind if kind.quarries().is_some() => Some(Sweep::new(QUARRY_RADIUS)),
@@ -1377,7 +1380,7 @@ impl Game {
 
     /// What is waiting at a building to be fetched, for the player's eye.
     pub fn held(&self, b: &Building) -> Vec<(Cargo, u8)> {
-        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3])];
+        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4])];
         output_of(b).map(|cargo| (cargo, b.stored)).into_iter().chain(yard).filter(|&(_, amount)| amount > 0).collect()
     }
 }

@@ -238,6 +238,26 @@ fn the_work_order_decides_who_works_where() {
     assert_eq!(workers(&game, farm), 2);
 }
 
+/// In winter the farmers leave the snowed-over fields and spin hemp into yarn.
+#[test]
+fn farmers_spin_yarn_in_winter() {
+    let mut game = bare_game(9);
+    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [200.0, 230.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Well, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    game.food = 5000;
+    game.wood = 5000;
+    game.hemp = 40;
+    run(&mut game, 2 * DAY_TICKS);
+    let spun = game.yarn + game.buildings[farm as usize].as_ref().unwrap().yard[4] as u32;
+    assert!(spun > 0, "the farmers should have spun yarn");
+    assert!(game.hemp < 40, "the yarn should have been spun from the hemp in store");
+}
+
 /// Travellers walk in by the old roads, rest a night, buy provisions at the
 /// market if a stall is minded, and walk on.
 #[test]

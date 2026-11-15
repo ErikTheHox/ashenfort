@@ -82,7 +82,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs fifteen integration tests (`tests/sim.rs`):
+`cargo test` runs sixteen integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -99,6 +99,7 @@ screen and quits. It proves the window path works on a given machine.
 13. The work order fills the top trade first and draws people from the ones below.
 14. A river blocks the way until a bridge is built; a bridge must cross water.
 15. A house without water loses its people to thirst; a well waters it, and people fetch from it.
+16. In winter farmers spin hemp from the stores into yarn.
 
 ## Measured performance
 

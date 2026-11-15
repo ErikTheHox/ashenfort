@@ -123,6 +123,7 @@ const CHIPS: [[u8; 3]; GOODS] = [
     [236, 230, 214],
     [176, 122, 64],
     [120, 150, 176],
+    [200, 190, 160],
 ];
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
@@ -520,6 +521,7 @@ impl Session {
                 let dry = if g.watered(b) { "" } else { " - NO WATER" };
                 format!("HOUSE - {adults}/{HOUSE_ADULTS} ADULTS, {children}/{} CHILDREN{warm}{dry}", HOUSE_CAPACITY - HOUSE_ADULTS)
             }
+            Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
                 Some(s) if s.crop >= CATTLE && s.fenced => format!("{workers} - {} {}{held}", s.herd, FARM_NAMES[s.crop as usize]),
                 Some(s) if s.crop >= CATTLE => format!("{workers} - FENCING FOR {}", FARM_NAMES[s.crop as usize]),
