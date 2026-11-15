@@ -143,6 +143,7 @@ impl Renderer {
         world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
         animals_pass(game, cam, self.time, frame);
         sails_pass(game, cam, self.time, frame);
+        stalls_pass(game, cam, frame);
         people_pass(game, cam, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
@@ -516,6 +517,32 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 let (x, y) = (b.pose.x + ax * c * r + wx * s * r * 0.35, b.pose.y + ay * c * r + wy * s * r * 0.35);
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
                 frame.put(fx, fy, if k < 4 || (k as f32 * z) as i32 % 3 == 0 { [70, 54, 40] } else { [214, 204, 180] });
+            }
+        }
+    }
+}
+
+/// A market's stalls: more of them, round about it, the more it holds - a
+/// striped awning over a counter of goods, up to eight. Only to look at.
+fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    const AWNINGS: [Rgb; 4] = [[150, 40, 38], [214, 178, 84], [70, 110, 150], [100, 140, 70]];
+    const RING: [(f32, f32); 8] = [(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (0.0, 1.4), (0.0, -1.4), (-1.4, 0.0), (1.4, 0.0)];
+    let z = cam.zoom;
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Market) {
+        let held = b.goods.iter().map(|&g| g as u32).sum::<u32>();
+        let stalls = (1 + held / 12).min(8) as usize;
+        for (k, (u, v)) in RING.iter().enumerate().take(stalls) {
+            let (x, y) = b.pose.world(u * 16.0, v * 13.0);
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            let s = 3 / z;
+            for dy in -s..=s {
+                for dx in -2 * s..=2 * s {
+                    let colour = if dy < 0 { if (dx & 1) == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
+                    frame.put(fx + dx, fy + dy, colour);
+                }
             }
         }
     }

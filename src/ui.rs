@@ -765,7 +765,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::IronMine => &["MAKES IRON - FOR THE SMITHY", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "TRAVELLERS REST HERE, AND STAY MORE OFTEN"],
-        Kind::Market => &["TRAVELLERS BUY PROVISIONS FOR COIN", "MINDED BY FARM CHILDREN"],
+        Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, CARRIED UP FROM THE STORES", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         _ => &[],
     };
@@ -1325,6 +1325,14 @@ impl Session {
         if !b.built {
             return Vec::new();
         }
+        if b.kind() == Kind::Market {
+            let held: Vec<String> = Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| format!("{} {}", b.goods[c as usize], c.name())).collect();
+            let stalls = if held.is_empty() { "NOTHING".to_string() } else { held.join(", ") };
+            return vec![
+                format!("ON THE STALLS: {stalls}"),
+                format!("FEEDS AND WATERS THE HOUSES WITHIN {MARKET_REACH:.0} PX - CARTERS BRING UP TO {MARKET_FOOD} FOOD AND {MARKET_WATER} WATER"),
+            ];
+        }
         if b.kind().is_store() {
             let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
             let room = if b.kind() == Kind::Warehouse { &WAREHOUSE_STORE } else { &HALL_STORE };
@@ -1592,7 +1600,11 @@ impl Session {
                 .iter()
                 .map(|&c| {
                     let flow = g.flow_yesterday[c as usize];
-                    (c as usize, format!("{} {} OF {} - YESTERDAY +{} -{}", c.name(), g.stock(c), g.capacity(c), flow[0], flow[1]))
+                    let markets = match g.at_markets(c) {
+                        0 => String::new(),
+                        m => format!(" (+{m} AT MARKETS)"),
+                    };
+                    (c as usize, format!("{} {} OF {}{markets} - YESTERDAY +{} -{}", c.name(), g.stock(c), g.capacity(c), flow[0], flow[1]))
                 })
                 .collect();
             let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + 22;

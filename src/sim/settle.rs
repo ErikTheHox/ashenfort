@@ -138,8 +138,14 @@ impl Game {
         if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (18.0, 50.0)) {
             return;
         }
-        if afford(Kind::Market) && pop >= MARKET_MIN_PEOPLE + of(Kind::Market) * PEOPLE_PER_MARKET && self.found_at(Kind::Market, &homes, (18.0, 50.0)) {
-            return;
+        // A market for every so many people, in a neighbourhood that has none.
+        if afford(Kind::Market) && pop >= (of(Kind::Market) + 1) * MARKET_PEOPLE {
+            let markets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(at).collect();
+            let far = |h: &&(f32, f32)| markets.iter().all(|m| (m.0 - h.0).powi(2) + (m.1 - h.1).powi(2) > MARKET_SPACING * MARKET_SPACING);
+            let unserved: Vec<(f32, f32)> = homes.iter().filter(far).copied().collect();
+            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (24.0, 90.0)) {
+                return;
+            }
         }
         // Once there is grain to grind, a mill out by the farms, and for
         // every mill a bakery in the village.
@@ -269,8 +275,8 @@ impl Game {
             .buildings
             .iter()
             .flatten()
-            .filter(|b| matches!(b.kind(), Kind::House | Kind::TownHall))
-            .map(|b| (b.pose, if b.kind() == Kind::TownHall { 28.0 } else { 16.0 }))
+            .filter(|b| matches!(b.kind(), Kind::House | Kind::TownHall | Kind::Dock))
+            .map(|b| (b.pose, if b.kind() == Kind::House { 16.0 } else { 26.0 }))
             .collect();
         let mut best: Option<(f32, Pose)> = None;
         for k in 0..48 {

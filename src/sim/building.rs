@@ -888,6 +888,8 @@ pub struct Building {
     pub since: u32,
     /// What it has made: so far this year, and all of last year.
     pub made: [u32; 2],
+    /// A market's own stock, by `Cargo`.
+    pub goods: [u16; GOODS],
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
     pub yard: [u8; 5],

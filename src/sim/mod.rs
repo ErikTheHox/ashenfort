@@ -398,7 +398,33 @@ impl Game {
     /// Everything in store that can be eaten. Wheat and flour will do as
     /// porridge, but a bakery makes three loaves of two measures of flour.
     pub fn edible(&self) -> u32 {
-        Cargo::EDIBLE.iter().map(|&c| self.stock(c)).sum()
+        Cargo::EDIBLE.iter().map(|&c| self.stock(c) + self.at_markets(c)).sum()
+    }
+
+    /// How much of something the markets hold between them.
+    pub fn at_markets(&self, cargo: Cargo) -> u32 {
+        self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(|b| b.goods[cargo as usize] as u32).sum()
+    }
+
+    /// The food a market holds, of every kind.
+    pub fn market_food(b: &Building) -> u32 {
+        Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize] as u32).sum()
+    }
+
+    /// What a market most wants brought from the stores, if anything: water
+    /// when it runs low and the stores have some, else food - the kind the
+    /// stores hold most of.
+    pub fn market_needs(&self, b: &Building) -> Option<Cargo> {
+        if b.kind() != Kind::Market || !b.built {
+            return None;
+        }
+        if (b.goods[Cargo::Water as usize] as u32) < MARKET_WATER && self.water > 0 {
+            return Some(Cargo::Water);
+        }
+        if Self::market_food(b) >= MARKET_FOOD {
+            return None;
+        }
+        Cargo::EDIBLE.iter().copied().filter(|&c| self.stock(c) > 0).max_by_key(|&c| self.stock(c))
     }
 
     /// The load waiting at a building for someone to fetch: what a mine has
@@ -510,6 +536,7 @@ impl Game {
             dry: false,
             since: 0,
             made: [0; 2],
+            goods: [0; GOODS],
             yard: [0; 5],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
@@ -734,7 +761,7 @@ impl Game {
             } else {
                 c.no_job += 1;
                 c.building += matches!(n.state, State::Build | State::ToBuild) as usize;
-                c.carrying += (n.state == State::ToFetch || (n.state == State::ToStore && n.carry > 0)) as usize;
+                c.carrying += (matches!(n.state, State::ToFetch | State::ToDeliver) || (n.state == State::ToStore && n.carry > 0)) as usize;
             }
         }
         c
@@ -1043,14 +1070,29 @@ impl Game {
         }
 
         // Water for the day: a house beside open water drinks from it; any
-        // other draws a unit from the stores while there is any.
+        // other draws a unit from the market near it, or else from the stores.
         let mut wet = vec![false; self.buildings.len()];
         let mut drawn = 0;
-        for (i, b) in self.buildings.iter_mut().enumerate() {
-            let Some(b) = b.as_mut().filter(|b| b.built && b.kind() == Kind::House) else { continue };
-            wet[i] = b.water <= WELL_REACH || b.residents == 0 || self.water > drawn;
-            drawn += (b.water > WELL_REACH && b.residents > 0 && wet[i]) as u32;
-            b.dry = !wet[i];
+        let markets: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Market)).collect();
+        for i in 0..self.buildings.len() {
+            let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::House) else { continue };
+            let (x, y, needs) = (b.pose.x, b.pose.y, b.water > WELL_REACH && b.residents > 0);
+            wet[i] = !needs;
+            if needs {
+                let near = |m: &&usize| self.buildings[**m].as_ref().is_some_and(|m| m.goods[Cargo::Water as usize] > 0 && (m.pose.x - x).powi(2) + (m.pose.y - y).powi(2) < MARKET_REACH * MARKET_REACH);
+                if let Some(&m) = markets.iter().find(near) {
+                    if let Some(m) = self.buildings[m].as_mut() {
+                        m.goods[Cargo::Water as usize] -= 1;
+                    }
+                    wet[i] = true;
+                } else if self.water > drawn {
+                    drawn += 1;
+                    wet[i] = true;
+                }
+            }
+            if let Some(b) = self.buildings[i].as_mut() {
+                b.dry = !wet[i];
+            }
         }
         self.water -= drawn;
         self.tally(Cargo::Water, 0, drawn);

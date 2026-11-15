@@ -132,11 +132,17 @@ pub const TRAVELLER_CHANCE: f32 = 0.7;
 pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 
 // --- Market, mill, bakery and dock ----------------------------------------------
-/// Villagers set up a market once they are this many, and another for every
-/// PEOPLE_PER_MARKET more. Travellers buy up to PROVISIONS things there for
-/// the road, at these prices in coin (in `Cargo` order).
-pub const MARKET_MIN_PEOPLE: usize = 60;
-pub const PEOPLE_PER_MARKET: usize = 300;
+/// Markets hand out food and water to the houses around them. Villagers
+/// found one for every MARKET_PEOPLE of them, in a neighbourhood with none
+/// within MARKET_SPACING; households eat and draw water at a market within
+/// MARKET_REACH. Carters keep each one stocked with up to MARKET_FOOD food and
+/// MARKET_WATER water from the stores. Travellers buy up to PROVISIONS things
+/// there for the road, at these prices in coin (in `Cargo` order).
+pub const MARKET_PEOPLE: usize = 40;
+pub const MARKET_SPACING: f32 = 250.0;
+pub const MARKET_REACH: f32 = 250.0;
+pub const MARKET_FOOD: u32 = 60;
+pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
 pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two

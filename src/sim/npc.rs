@@ -35,6 +35,8 @@ pub enum State {
     ToStore,
     /// On the way to pick up goods waiting at a mine or an apiary.
     ToFetch,
+    /// Carrying food or water from a store to a market.
+    ToDeliver,
     ToLoiter,
     /// Standing around a fire pit or the town hall.
     Loiter,
@@ -407,7 +409,7 @@ impl Game {
             // Decided: on the road again - by the market for provisions, if
             // someone is minding a stall, and then the hall, which knows the way out.
             n.leave_day = 0;
-            if let Some(market) = self.market.filter(|_| n.fed_day != day) {
+            if let Some(market) = self.nearest_market(n).or(self.market).filter(|_| n.fed_day != day) {
                 if n.at != market && self.route_hub(n, market) {
                     n.state = State::ToStore;
                     return;
@@ -448,10 +450,11 @@ impl Game {
         if self.edible() <= self.pop as u32 * self.lean_days() / 2 {
             return;
         }
-        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Fish, Cargo::Honey, Cargo::Food] {
-            if n.carry < PROVISIONS && self.stock(cargo) > 0 {
-                *self.stock_mut(cargo) -= 1;
-                self.tally(cargo, 0, 1);
+        let Some(Some(m)) = self.buildings.get_mut(n.at as usize) else { return };
+        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Fish, Cargo::Honey, Cargo::Food, Cargo::Potatoes] {
+            if n.carry < PROVISIONS && m.goods[cargo as usize] > 0 {
+                m.goods[cargo as usize] -= 1;
+                self.flow[cargo as usize][1] += 1;
                 self.coin += PRICE[cargo as usize];
                 (n.cargo, n.carry) = (cargo, n.carry + 1);
             }
@@ -521,6 +524,10 @@ impl Game {
         // At a store - the hall or a warehouse, whichever was nearest: hand in
         // what was gathered, and eat.
         let at_store = n.state != State::Home && self.kind_of(n.at).is_some_and(Kind::is_store);
+        // At a market: supper from its stalls.
+        if n.state != State::Home && self.kind_of(n.at) == Some(Kind::Market) {
+            self.eat(n, phase, day);
+        }
         if at_store {
             // Whoever brings in food eats of it first; the rest is for the others.
             let edible = Cargo::EDIBLE.contains(&n.cargo);
@@ -583,8 +590,22 @@ impl Game {
         let short = !hauling && input.is_some_and(|(.., need, _, _)| self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need));
         // Building and carrying are daytime work for whoever has no job to do.
         let resting = watch && n.home != NONE;
-        let free = phase == Phase::Day && adult && n.carry == 0 && !working && !resting;
+        // A carter on the way to a market is still on the errand. (Building
+        // a market is building, not carrying.)
+        let supplying = self.built_market(n.site);
+        let free = phase == Phase::Day && adult && (n.carry == 0 || supplying) && !working && !resting;
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
+        // A carter at a store takes a load of what the market wants.
+        if at_store
+            && n.carry == 0
+            && errand != NONE
+            && let Some(cargo) = self.buildings[errand as usize].as_ref().and_then(|b| self.market_needs(b))
+        {
+            let load = self.stock(cargo).min(CARRY_MAX as u32);
+            *self.stock_mut(cargo) -= load;
+            (n.cargo, n.carry) = (cargo, load as u8);
+        }
+        let supplying = self.built_market(errand);
         // With nothing else to do, idle hands help out when supplies are low:
         // felling the nearest trees - which near a town is how the ground gets
         // cleared - or foraging in the woods.
@@ -608,8 +629,12 @@ impl Game {
         }
         let want = match phase {
             Phase::Day => {
-                // To a store with a load, or for a sack the workshop is out of.
-                if (n.carry > 0 && !hauling) || (working && short) {
+                // A carter takes a load from a store on to the market. Else, to
+                // a store: for a carter's load, with a load, or for a sack
+                // the workshop is out of.
+                if supplying && n.carry > 0 {
+                    Want::Hub(errand, State::ToDeliver)
+                } else if supplying || (n.carry > 0 && !hauling) || (working && short) {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
                 } else if working {
                     Want::Hub(n.job, State::ToWork)
@@ -619,14 +644,18 @@ impl Game {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
                     Want::Hub(errand, if built { State::ToFetch } else { State::ToBuild })
                 } else {
-                    // Nothing to do: to the fire - or, for some, the market.
-                    Want::Loiter(self.market.filter(|_| n.id % 3 == 1).unwrap_or(own_fire))
+                    // Nothing to do: to the fire - or, for some, the market near by.
+                    Want::Loiter(self.nearest_market(n).filter(|_| n.id % 3 == 1).unwrap_or(own_fire))
                 }
             }
             Phase::Evening => {
-                // To a store: with what was gathered, and for supper.
-                if n.carry > 0 || n.fed_day != day {
+                // To a store with what was gathered; for supper, to the market
+                // near by if it has food, else to a store.
+                if n.carry > 0 {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
+                } else if n.fed_day != day {
+                    let market = self.nearest_market(n).filter(|&m| self.buildings[m as usize].as_ref().is_some_and(|b| Game::market_food(b) > 0));
+                    Want::Hub(market.unwrap_or_else(|| self.nearest_store(n, hall)), State::ToStore)
                 } else if ((n.pit != NONE || tavern.is_some()) && adult) || n.home == NONE {
                     Want::Loiter(fire)
                 } else {
@@ -719,7 +748,7 @@ impl Game {
     /// load waiting that a store has room for. NONE if there is nothing to do.
     fn claim_errand(&mut self, n: &mut Npc) -> u16 {
         if let Some(Some(b)) = self.buildings.get(n.site as usize)
-            && (!b.built || self.waiting(b).is_some())
+            && (!b.built || self.waiting(b).is_some() || (b.kind() == Kind::Market && (n.carry > 0 || self.market_needs(b).is_some())))
         {
             return n.site;
         }
@@ -745,11 +774,40 @@ impl Game {
                 }
             }
         }
+        // Else a market that wants stocking: two carters at a time.
+        if best == NONE {
+            for (i, b) in self.buildings.iter().enumerate() {
+                let Some(b) = b.as_ref() else { continue };
+                if b.builders < 2 && self.market_needs(b).is_some() && dist2(b) < best_d {
+                    (best, best_d) = (i as u16, dist2(b));
+                }
+            }
+        }
         if let Some(Some(b)) = self.buildings.get_mut(best as usize) {
             b.builders += 1;
             n.site = best;
         }
         best
+    }
+
+    /// Is this a finished market (and not a market still being built)?
+    fn built_market(&self, site: u16) -> bool {
+        self.buildings.get(site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.kind() == Kind::Market)
+    }
+
+    /// The nearest market within MARKET_REACH of the villager's home (or of
+    /// the villager, for the homeless).
+    pub(super) fn nearest_market(&self, n: &Npc) -> Option<u16> {
+        let from = self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).map_or((n.x, n.y), |b| (b.pose.x, b.pose.y));
+        let mut best: Option<(f32, u16)> = None;
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Market) else { continue };
+            let d = (b.pose.x - from.0).powi(2) + (b.pose.y - from.1).powi(2);
+            if d < MARKET_REACH * MARKET_REACH && best.is_none_or(|(most, _)| d < most) {
+                best = Some((d, i as u16));
+            }
+        }
+        best.map(|(_, i)| i)
     }
 
     /// Gives up the villager's errand, if any. Returns NONE.
@@ -796,6 +854,15 @@ impl Game {
         // then whatever else is in store - wheat and flour as porridge - and
         // honey when there is nothing else.
         let order = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
+        // At a market, from its stalls first.
+        if let Some(Some(m)) = self.buildings.get_mut(n.at as usize).filter(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Market))
+            && let Some(c) = order.into_iter().find(|&c| m.goods[c as usize] > 0)
+        {
+            m.goods[c as usize] -= 1;
+            self.tally(c, 0, 1);
+            n.hunger = 0;
+            return;
+        }
         match order.into_iter().find(|&c| self.stock(c) > 0) {
             Some(c) => {
                 *self.stock_mut(c) -= 1;
@@ -939,6 +1006,20 @@ impl Game {
                     n.state = State::Wait;
                     n.timer = 0;
                 }
+            }
+            State::ToDeliver => {
+                // The load goes on the market's stalls.
+                n.at = n.dest;
+                if n.dest == n.site
+                    && let Some(Some(b)) = self.buildings.get_mut(n.dest as usize)
+                {
+                    b.goods[n.cargo as usize] += n.carry as u16;
+                    n.carry = 0;
+                }
+                self.leave_errand(n);
+                n.state = State::Wait;
+                n.timer = 0;
+                self.decide(n, phase, day);
             }
             State::ToFetch => {
                 // Take one slot's worth, and carry it to a store.

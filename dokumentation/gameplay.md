@@ -113,7 +113,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fire pit | `P` | Ring of stones | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long beamed shed | — | 30 | Adds storage; people eat at the nearest store |
 | Tavern | `K` | The longest house in the village: a thatched inn with two chimneys and a red sign, a storehouse with barrels behind one end, a stable behind the other | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
-| Market | `R` | Three striped stalls | 2 | 20 | Travellers buy provisions here: coin for the village |
+| Market | `R` | Three striped stalls, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; carters stock it from the stores; travellers buy provisions here for coin |
 | Mill | `N` | Round tower, sails across the back | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a pier about as long as a river is wide | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
@@ -159,7 +159,7 @@ still a site (two, for houses). In order of urgency:
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds five houses, then a gap is left for a cross street |
 | Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
-| 60 people (and every 300 more) | A market where the village is busiest |
+| 40 people (and every 40 more) | A market in the busiest spot of a neighbourhood with none within 250 px |
 | Grain in store | A mill out by the farms, then a bakery in the village; a pair for every 100 people |
 | 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
 | Iron in store | A smithy; one for every 150 people |
@@ -202,6 +202,11 @@ does the same with flour and bread.
 Tools make farmers, woodcutters and miners work up to half as fast again: fully when there is
 a tool for every one of them, in proportion when there are fewer. One tool in sixteen wears out
 each day. The smithy forges only as many as are wanted: one for every such worker.
+
+Markets are where the village is fed. Each keeps a stock of its own - up to 60 food and 30
+water - carried up from the stores by whoever has nothing else to do. Households eat supper at
+the market near them if it has food, else at a store, and draw their day's water from it.
+Travellers buy their provisions from its stalls. A market sets out more stalls the more it holds.
 
 Coin is not kept in a store. It comes from travellers buying provisions at the market, and
 shows in the top bar once there is any. It has no use yet: it is for taxes and traders.
