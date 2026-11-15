@@ -50,12 +50,26 @@ impl Clock {
         (self.tick % YEAR_TICKS as u64) as f32 / YEAR_TICKS as f32
     }
 
-    /// Sunrise and sunset as fractions of the day. Summer days are long,
-    /// winter days short; work follows the light.
+    /// Sunrise and sunset as fractions of the day: light for nine tenths of a
+    /// midsummer day and four tenths of a midwinter one, in between in spring
+    /// and autumn, changing smoothly through the year.
     pub fn sun(&self) -> (f32, f32) {
         let (a, b, t) = season_pos(self.year_frac());
         let mix = |k: [f32; 4]| k[a] + (k[b] - k[a]) * t;
-        (mix([0.25, 0.215, 0.25, 0.295]), mix([0.75, 0.80, 0.745, 0.695]))
+        (mix([0.175, 0.05, 0.175, 0.30]), mix([0.825, 0.95, 0.825, 0.70]))
+    }
+
+    /// When people rise, stop work for the evening, and go home, as fractions
+    /// of the day. They follow the light, but even on the longest day they do
+    /// not rise before WORK_EARLIEST, work past WORK_LATEST or stay up past
+    /// SLEEP_LATEST.
+    pub fn schedule(&self) -> (f32, f32, f32) {
+        let (rise, set) = self.sun();
+        (
+            (rise - WAKE_BEFORE_SUNRISE).max(WORK_EARLIEST),
+            (set - EVENING_BEFORE_SUNSET).min(WORK_LATEST),
+            (set + SLEEP_AFTER_SUNSET).min(SLEEP_LATEST),
+        )
     }
 
     /// How much snow lies, 0..=1: it builds up at the start of winter and is

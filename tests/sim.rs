@@ -6,6 +6,7 @@ use final_defense::headless::build_village;
 use final_defense::sim::building::{Kind, Pose, NONE};
 use final_defense::sim::land::Soil;
 use final_defense::sim::npc::{Cargo, State};
+use final_defense::sim::nav::build_field;
 use final_defense::sim::Game;
 use final_defense::world::*;
 
@@ -257,6 +258,56 @@ fn travellers_pass_through_and_buy_at_the_market() {
     assert_eq!(game.starved, 0);
 }
 
+/// A river can only be crossed where there is a bridge - and once one is
+/// built, the way is open.
+#[test]
+fn a_bridge_opens_the_way_across() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 240..258 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 2);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    let across = |game: &Game| {
+        let n = game.nav.n;
+        build_field(&game.nav.cost, n, (10, 64), None).reaches(400.0, 256.0)
+    };
+    assert!(!across(&game), "the river should be in the way");
+    assert!(game.place(pose(Kind::Bridge, 120.0, 400.0, 1.0, 0.0)).is_err(), "a bridge must cross water");
+    game.place_built(pose(Kind::Bridge, 249.0, 300.5, 1.0, 0.0)).unwrap();
+    assert!(across(&game), "the bridge should open the way");
+}
+
+/// A household needs water near by: without it people die of thirst; a well
+/// is enough, and someone fetches from it every day.
+#[test]
+fn households_need_water() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 420..512 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 5);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let dry = game.place_built(pose(Kind::House, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 380.0, 200.0, -1.0, 0.0)).unwrap();
+    game.food = 100_000;
+    run(&mut game, 11 * DAY_TICKS);
+    assert_eq!(game.dry, 1, "only the house far from the water should be dry");
+    assert!(game.parched > 0, "people in the dry house should have died of thirst");
+    let (x, y) = { let b = game.buildings[dry as usize].as_ref().unwrap(); (b.pose.x, b.pose.y + 30.0) };
+    game.place_built(pose(Kind::Well, x, y, 0.0, -1.0)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.dry, 0, "a well should water the house");
+    let day = game.clock.day();
+    assert!(game.npcs.iter().any(|n| n.drank != u32::MAX && n.drank + 1 >= day), "someone should fetch water from the well");
+}
+
 /// Two adults with a house of their own and food in store have children, who
 /// grow up without working.
 #[test]
@@ -266,6 +317,9 @@ fn households_have_children() {
     for (x, y) in [(200.0, 320.0), (256.0, 320.0), (312.0, 320.0), (200.0, 190.0), (256.0, 190.0), (312.0, 190.0), (150.0, 256.0), (360.0, 256.0)] {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
+    // No water on this map but what the wells give.
+    game.place_built(pose(Kind::Well, 225.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Well, 290.0, 256.0, 1.0, 0.0)).unwrap();
     game.food = 100_000;
     game.wood = 100_000;
     run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);

@@ -104,7 +104,7 @@ pub fn run(args: &Args) {
                 }
                 let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built).count();
                 println!(
-                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} sites {}  edible {} bread {} wood {} coal {} iron {} tools {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} wells {} dry {} bridges {} sites {}  edible {} bread {} wood {} coal {} iron {} tools {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.npcs.len(),
@@ -123,6 +123,9 @@ pub fn run(args: &Args) {
                     count(Kind::Dock),
                     count(Kind::CoalMine) + count(Kind::IronMine),
                     count(Kind::Smithy),
+                    count(Kind::Well),
+                    game.dry,
+                    count(Kind::Bridge),
                     game.sites.len(),
                     game.edible(),
                     game.bread,
@@ -138,6 +141,7 @@ pub fn run(args: &Args) {
                     game.died_old,
                     game.starved,
                     game.frozen,
+                    game.parched,
                     t0.elapsed().as_secs_f64() * 1000.0 / (total * k / shots) as f64
                 );
                 shot(&game, &mut renderer, c, c, 1, &format!("{}_{k}_z1", args.scenario), &args.out);
@@ -358,7 +362,7 @@ fn ui_shots(game: Game, args: &Args) {
         (Kind::CoalMine, 230, 120, "coal_mine"),
         (Kind::Warehouse, 100, 60, "warehouse"),
     ] {
-        session.tool = Tool::Build(tool);
+        session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
     }
     session.tool = Tool::None;
@@ -418,7 +422,7 @@ fn gallery(args: &Args) {
             w.ground[y * 512 + x] = crate::world::G_WATER;
         }
     }
-    for (i, kind) in [Kind::Tavern, Kind::Mill, Kind::Bakery, Kind::Market, Kind::Dock].iter().enumerate() {
+    for (i, kind) in [Kind::Tavern, Kind::Mill, Kind::Bakery, Kind::Market, Kind::Dock, Kind::Smithy, Kind::Well].iter().enumerate() {
         for (k, degrees) in [270.0f32, 30.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
             let pose = Pose { kind: *kind, x: 40.0 + i as f32 * 62.0 + 0.5, y: 462.5 - k as f32 * 36.0, dx: c, dy: s };

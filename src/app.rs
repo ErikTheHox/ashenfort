@@ -62,6 +62,8 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::B, Key::Tool(Tool::Build(Kind::Bakery))),
         (KeyCode::O, Key::Tool(Tool::Build(Kind::Dock))),
         (KeyCode::Y, Key::Tool(Tool::Build(Kind::Smithy))),
+        (KeyCode::V, Key::Tool(Tool::Build(Kind::Well))),
+        (KeyCode::Z, Key::Tool(Tool::Build(Kind::Bridge))),
         (KeyCode::X, Key::Tool(Tool::Bulldoze)),
         (KeyCode::Escape, Key::Cancel),
         (KeyCode::F1, Key::Help),
@@ -112,7 +114,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
 
         // The framebuffer covers the window at `scale` screen pixels per pixel.
         let dpi = screen_dpi_scale();
-        let scale = PIXEL_SCALES[scale_ix] as f32;
+        let scale = PIXEL_SCALES[scale_ix] as f32 * if session.magnified { 2.0 } else { 1.0 };
         let fw = ((screen_width() * dpi / scale).ceil() as usize).clamp(160, 2048);
         let fh = ((screen_height() * dpi / scale).ceil() as usize).clamp(90, 2048);
         if frame.w != fw || frame.h != fh {

@@ -8,7 +8,7 @@
 
 use super::building::Pose;
 use crate::config::*;
-use crate::rng::{hash2, vnoise};
+use crate::rng::{hash01, hash2, vnoise};
 use crate::time::{AUTUMN, SPRING, SUMMER};
 use crate::world::*;
 use std::cmp::Reverse;
@@ -34,7 +34,8 @@ pub enum Step {
     /// Trees were cleared to make room; that takes a while.
     Cleared,
     /// A ripe pixel was cut; carries the soil's fertility (1..=100).
-    Reaped(u32),
+    /// A ripe pixel reaped: the soil's fertility, and which crop it was.
+    Reaped(u32, u8),
     Quarried,
     /// A stretch of fence went up.
     Fenced,
@@ -56,8 +57,11 @@ pub struct Sweep {
     pub exhausted: bool,
     /// What a farm grows or keeps this year, and whether bees work its fields.
     pub crop: u8,
+    /// A second crop grown on one side of the farm - the side that way from
+    /// the barn - and the direction of that side.
+    pub second: Option<(u8, f32, f32)>,
     /// How much more the fields give for the bees working them, in percent.
-    pub bee_bonus: u32,
+    pub bonus: i32,
     /// A livestock farm's fence, pixel by pixel in the order it is built; how
     /// much of it stands; and the animals inside once it is closed.
     ring: Vec<(u16, u16)>,
@@ -84,7 +88,8 @@ impl Sweep {
             harvest_day: 0,
             exhausted: false,
             crop: WHEAT,
-            bee_bonus: 0,
+            second: None,
+            bonus: 0,
             ring: Vec::new(),
             ring_built: 0,
             fenced: false,
@@ -127,21 +132,34 @@ impl Sweep {
     }
 
     /// Starts on a fence: a ring of posts around (cx, cy), built in order.
-    pub fn begin_fence(&mut self, cx: f32, cy: f32, radius: f32) {
-        let r = radius as i32 + 1;
+    /// The fence is no circle but a rounded, lumpy shape of its own, about
+    /// `radius` out from (cx, cy). With `gate` (a unit vector), a gap is left
+    /// on that side so people can get in to the barn: the fence is a wall
+    /// that nobody, and no path, goes through.
+    pub fn begin_fence(&mut self, cx: f32, cy: f32, radius: f32, gate: Option<(f32, f32)>) {
+        use std::f32::consts::TAU;
         self.ring_at = (cx, cy, radius);
-        let mut ring: Vec<(f32, u16, u16)> = Vec::new();
-        for dy in -r..=r {
-            for dx in -r..=r {
-                let d = ((dx * dx + dy * dy) as f32).sqrt();
-                let (x, y) = (cx as i32 + dx, cy as i32 + dy);
-                if (d - radius).abs() < 0.6 && x >= 0 && y >= 0 {
-                    ring.push(((dy as f32).atan2(dx as f32), x as u16, y as u16));
-                }
+        let h = |k: u32| hash01(cx as u32, cy as u32, k);
+        let (a2, a3, p2, p3) = (0.08 + 0.1 * h(1), 0.05 + 0.08 * h(2), h(3) * TAU, h(4) * TAU);
+        let steps = (radius * TAU * 3.0) as usize;
+        let mut ring: Vec<(u16, u16)> = Vec::with_capacity(steps);
+        for k in 0..steps {
+            let t = k as f32 / steps as f32 * TAU;
+            let (dx, dy) = (t.cos(), t.sin());
+            let r = radius * (1.0 + a2 * (2.0 * t + p2).sin() + a3 * (3.0 * t + p3).sin());
+            if let Some((gx, gy)) = gate
+                && dx * gx + dy * gy > 0.0
+                && (dx * gy - dy * gx).abs() * r < GATE_HALF_WIDTH
+            {
+                continue;
+            }
+            let (x, y) = ((cx + dx * r).floor(), (cy + dy * r).floor());
+            if x >= 0.0 && y >= 0.0 && ring.last() != Some(&(x as u16, y as u16)) {
+                ring.push((x as u16, y as u16));
             }
         }
-        ring.sort_by(|a, b| a.0.total_cmp(&b.0));
-        self.ring = ring.into_iter().map(|(_, x, y)| (x, y)).collect();
+        ring.dedup();
+        self.ring = ring;
         self.ring_built = 0;
         self.fenced = false;
         self.herd = 0;
@@ -156,6 +174,7 @@ impl Sweep {
                 let i = world.idx(x as usize, y as usize);
                 if world.cover[i] == C_FENCE {
                     world.cover[i] = C_NONE;
+                    world.touch(x as usize, y as usize);
                 }
             }
         }
@@ -235,6 +254,7 @@ impl Sweep {
                 }
                 world.cover[i] = C_FENCE;
                 world.canopy[i] = 0;
+                world.touch(x as usize, y as usize);
                 self.front = (x as f32 - cx).hypot(y as f32 - cy);
                 return Step::Fenced;
             }
@@ -289,7 +309,23 @@ impl Sweep {
                     if is_crop(cover) {
                         continue;
                     }
-                    world.set_field(x as usize, y as usize, self.crop * 8 + STAGE_SOWN);
+                    // Where the field meets a road, its edge is fenced instead of sown.
+                    let by_road = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                        world.inside(x + dx, y + dy) && {
+                            let j = world.idx((x + dx) as usize, (y + dy) as usize);
+                            is_road(world.ground[j], world.wear[j])
+                        }
+                    });
+                    if by_road {
+                        world.cover[i] = C_FIELD_FENCE;
+                        world.touch(x as usize, y as usize);
+                        continue;
+                    }
+                    let crop = match self.second {
+                        Some((other, dx, dy)) if (x as f32 - cx) * dx + (y as f32 - cy) * dy > 0.0 => other,
+                        _ => self.crop,
+                    };
+                    world.set_field(x as usize, y as usize, crop * 8 + STAGE_SOWN);
                     self.sown += 1;
                     self.front = here;
                     if self.sown >= FIELD_CAP {
@@ -309,7 +345,7 @@ impl Sweep {
                     }
                     world.set_field(x as usize, y as usize, C_STUBBLE);
                     self.front = here;
-                    return Step::Reaped(fertility(ground));
+                    return Step::Reaped(fertility(ground), crop_of(cover));
                 }
                 Task::Quarry(target) => {
                     self.seen[s] = true;

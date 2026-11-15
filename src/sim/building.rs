@@ -28,10 +28,12 @@ pub enum Kind {
     Market,
     Dock,
     Smithy,
+    Well,
+    Bridge,
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 16;
+pub const KINDS: usize = 18;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -73,14 +75,19 @@ const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 5.5, 10.5), rect(0.0, 0.0, 14.5, 6.
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 5.5, 5.5)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), disc(10.0, -1.0, 3.5)];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
+const WELL: [Part; 1] = [disc(0.0, 0.0, 3.0)];
+// A deck of planks, its length along v: from bank to bank, the door at one end.
+const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 4.5, 30.0)];
 // A cabin, with a round tower at its side.
 const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), disc(-7.0, -0.5, 3.5)];
 // A round hut, with a tent pitched beside it.
 const HUNTER: [Part; 2] = [disc(0.0, 0.0, 4.5), rect(7.0, 0.5, 2.5, 3.5)];
-const MINE: [Part; 2] = [rect(0.0, 0.0, 4.5, 4.5), rect(0.0, -7.0, 5.5, 2.5)];
+// The shaft house, the ore yard behind it, the headframe tower over the
+// shaft with its winding wheel, and a tool shed at the other side.
+const MINE: [Part; 4] = [rect(0.0, 0.0, 4.5, 4.5), rect(0.0, -7.0, 5.5, 2.5), disc(7.5, 1.0, 3.0), rect(-7.5, 1.0, 2.5, 3.5)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 5.5)];
-// A long house with a wing behind: an L.
-const TAVERN: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), rect(4.5, -7.0, 3.0, 3.0)];
+// A broad inn, and a storehouse for its barrels across the back: big and squarish.
+const TAVERN: [Part; 2] = [rect(0.0, 0.0, 9.5, 5.5), rect(0.0, -10.0, 9.5, 4.5)];
 // A round tower, and its sails: seen from above, a long bar across the back.
 const MILL: [Part; 2] = [disc(0.0, 0.0, 5.0), rect(0.0, -5.5, 9.5, 1.5)];
 // A house with a round oven behind it.
@@ -113,6 +120,8 @@ impl Kind {
             Kind::Market => "MARKET",
             Kind::Dock => "FISHING DOCK",
             Kind::Smithy => "SMITHY",
+            Kind::Well => "WELL",
+            Kind::Bridge => "BRIDGE",
         }
     }
 
@@ -138,6 +147,8 @@ impl Kind {
             Kind::Market => &MARKET,
             Kind::Dock => &DOCK,
             Kind::Smithy => &SMITHY,
+            Kind::Well => &WELL,
+            Kind::Bridge => &BRIDGE,
         }
     }
 
@@ -171,17 +182,21 @@ impl Kind {
         }
     }
 
-    /// Ticks of labour it takes to build one.
+    /// Ticks of labour it takes to build one. Homes and huts go up quickly;
+    /// the trades' buildings, the stores and the bridges take a long time.
     pub fn build_work(self) -> u32 {
         match self {
-            Kind::TownHall | Kind::Tavern => 3600,
-            Kind::House | Kind::Dock => 2000,
-            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 2800,
+            Kind::TownHall => 3600,
+            Kind::House => 2000,
             Kind::FirePit => 640,
+            Kind::Well => 800,
             Kind::Woodcutter | Kind::Hunter => 1440,
-            Kind::Warehouse | Kind::Mill => 3200,
-            Kind::Bakery | Kind::Smithy => 2400,
-            Kind::Market => 1600,
+            Kind::Tavern => 7200,
+            Kind::Warehouse | Kind::Mill => 6400,
+            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 5600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge => 4800,
+            Kind::Dock => 4000,
+            Kind::Market => 3200,
         }
     }
 
@@ -191,12 +206,14 @@ impl Kind {
     pub fn wood_cost(self) -> u32 {
         match self {
             Kind::TownHall | Kind::Woodcutter => 0,
-            Kind::FirePit => 2,
-            Kind::Hunter => 4,
-            Kind::House | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 8,
-            Kind::Farm | Kind::Bakery | Kind::Smithy => 10,
-            Kind::Warehouse | Kind::Mill => 12,
-            Kind::Tavern => 14,
+            Kind::FirePit => 5,
+            Kind::Well => 8,
+            Kind::Hunter => 10,
+            Kind::House | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
+            Kind::Farm | Kind::Bakery | Kind::Smithy => 25,
+            Kind::Warehouse | Kind::Mill => 30,
+            Kind::Tavern => 35,
+            Kind::Bridge => 50,
         }
     }
 
@@ -204,8 +221,8 @@ impl Kind {
     pub fn max_builders(self) -> u8 {
         match self {
             Kind::TownHall => 6,
-            Kind::Farm | Kind::Warehouse | Kind::Tavern | Kind::Mill => 4,
-            Kind::FirePit => 2,
+            Kind::Farm | Kind::Warehouse | Kind::Tavern | Kind::Mill | Kind::Bridge => 4,
+            Kind::FirePit | Kind::Well => 2,
             _ => 3,
         }
     }
@@ -244,7 +261,7 @@ impl Kind {
 
     /// Hubs are destinations many villagers share; each gets a flow field.
     pub fn is_hub(self) -> bool {
-        self != Kind::House
+        !matches!(self, Kind::House | Kind::Bridge)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -347,12 +364,16 @@ impl Pose {
         let roof = |style: u8, facing: f32| M_ROOF + style * ROOF_SHADES + ((1.0 - facing) * 2.0).round().clamp(0.0, 4.0) as u8;
         let parts = self.kind.parts();
         let mine = self.kind.quarries().is_some();
+        // A bridge is not built up but walked on: planks, with a rail each side.
+        if self.kind == Kind::Bridge {
+            return if u.abs() > 3.5 { C_RAIL } else { C_BRIDGE };
+        }
 
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
             let in_body = parts[0].holds(u, v, 0.0);
             let at_door = in_body && v > self.kind.front() - 1.0 && u.abs() < if self.kind == Kind::House { 1.0 } else { 2.0 };
-            return if self.kind == Kind::FirePit {
+            return if matches!(self.kind, Kind::FirePit | Kind::Well) {
                 M_STONE
             } else if at_door {
                 M_DOOR
@@ -388,6 +409,9 @@ impl Pose {
                     M_ASH
                 }
             }
+            // A ring of stones around dark water.
+            (Kind::Well, _) => M_WELL,
+            (Kind::Bridge, _) => C_BRIDGE,
             (Kind::House, _) => {
                 if (2.0..4.0).contains(&pu) && (-4.0..-2.0).contains(&pv) {
                     M_CHIMNEY
@@ -433,6 +457,17 @@ impl Pose {
                     M_STONE
                 }
             }
+            // The headframe: a timber ring, the winding wheel's spokes across it.
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 2) => {
+                if pu.abs() < 0.5 || pv.abs() < 0.5 {
+                    M_RIDGE
+                } else if pu * pu + pv * pv > 4.0 {
+                    M_FRAME
+                } else {
+                    M_ASH
+                }
+            }
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3) => gable_v(1),
             // The yard: three slots, each a square block of what was dug once it is full.
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => {
                 let slot = ((pu + 4.5) / 3.0).floor().clamp(0.0, 2.0);
@@ -448,7 +483,7 @@ impl Pose {
                     }
                 }
             }
-            // Thatch, two chimneys' worth of smoke, and a red sign by the door.
+            // Thatch, a chimney, and a red sign by the door.
             (Kind::Tavern, 0) => {
                 if (-5.0..-3.0).contains(&pu) && (-3.0..-1.0).contains(&pv) {
                     M_CHIMNEY
@@ -458,7 +493,16 @@ impl Pose {
                     gable_u(0)
                 }
             }
-            (Kind::Tavern, _) => gable_v(0),
+            // The storehouse: a plank roof crossed by beams, a row of barrels along it.
+            (Kind::Tavern, _) => {
+                if pv > 2.0 && (pu.round() as i32).rem_euclid(3) == 0 {
+                    M_SILO
+                } else if (pu.round() as i32).rem_euclid(4) == 0 {
+                    M_RIDGE
+                } else {
+                    gable_u(3)
+                }
+            }
             // A round tower under a red cap, and the pale cloth of the sails.
             (Kind::Mill, 0) => {
                 let d = (pu * pu + pv * pv).sqrt();
@@ -565,13 +609,17 @@ impl Pose {
         }
         let mut reason = None;
         let dock = self.kind == Kind::Dock;
+        let bridge = self.kind == Kind::Bridge;
+        let mut wet = false;
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
-            // A dock's pier stands in the water; everything else on dry land.
+            wet |= is_water(world.ground[i]);
+            // A dock's pier stands in the water, and a bridge over it;
+            // everything else on dry land.
             let pier = dock && !self.kind.parts()[0].holds(u, v, 0.0);
-            if world.cover[i] >= C_BUILDING {
+            if world.cover[i] >= C_BUILDING || (is_bridge(world.cover[i]) && !bridge) {
                 reason = Some("SOMETHING IS IN THE WAY");
-            } else if pier {
+            } else if pier || bridge {
             } else if is_water(world.ground[i]) {
                 reason = Some("CANNOT BUILD ON WATER");
             } else if !can_build(world.ground[i]) {
@@ -581,6 +629,21 @@ impl Pose {
         let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);
         if dock && !is_water(world.ground[world.idx(tx as usize, ty as usize)]) {
             reason = Some("THE PIER MUST REACH OPEN WATER");
+        }
+        if bridge {
+            let front = self.kind.front() - 1.5;
+            // Each end rests on land - or on another bridge, so wide water
+            // is crossed by a chain of them.
+            let ends = [self.world(0.0, front), self.world(0.0, -front)];
+            let rests = |&(x, y): &(f32, f32)| {
+                let i = world.idx(x as usize, y as usize);
+                can_build(world.ground[i]) || is_bridge(world.cover[i])
+            };
+            if !ends.iter().all(rests) {
+                reason = Some("A BRIDGE MUST REACH LAND OR A BRIDGE AT BOTH ENDS");
+            } else if !wet {
+                reason = Some("A BRIDGE MUST CROSS WATER");
+            }
         }
         if let Some(r) = reason {
             return Err(r);
@@ -759,7 +822,7 @@ impl Pose {
     pub fn unstamp(&self, world: &mut World) {
         self.pixels(0.0, |x, y, _, _| {
             let i = world.idx(x as usize, y as usize);
-            if world.cover[i] >= C_BUILDING {
+            if world.cover[i] >= C_BUILDING || is_bridge(world.cover[i]) {
                 world.cover[i] = C_NONE;
                 world.wear[i] = 0;
                 world.add_wear(x as usize, y as usize, 150);
@@ -806,6 +869,9 @@ pub struct Building {
     /// carried away yet; and what a mill or bakery has been brought to work on.
     pub stored: u8,
     pub input: u8,
+    /// How far it is to open water, up to WATER_SEARCH: what a farm's fields,
+    /// a mill's wheel and a household's drinking water depend on.
+    pub water: f32,
     /// What a farm's animals and bees have given and nobody has fetched yet:
     /// milk, meat, hides, honey.
     pub yard: [u8; 4],

@@ -32,19 +32,21 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Input | Action |
 |---|---|
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
-| Mouse wheel | Zoom (1:1 out to 1:16); with a building in hand, turn it |
+| Mouse wheel | Zoom (2:1 in to 1:16 out); with a building in hand, turn it |
 | `Ctrl` + mouse wheel | Zoom while a building is in hand |
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook |
 | `T` | Mark the town hall (only until there is one) |
-| `H` `F` `P` `G` | Mark a house, farm, fire pit, warehouse |
-| `L` `U` `M` `C` `I` | Mark a woodcutter, forager, stone mine, coal mine, iron mine |
-| `K` `R` `N` `B` `O` `Y` | Mark a tavern, market, mill, bakery, fishing dock, smithy |
+| Build menu (bottom row) | Click a category, then a building |
+| `H` `V` `P` `K` `R` | Mark a house, well, fire pit, tavern, market |
+| `F` `U` `O` `N` `B` | Mark a farm, forager, fishing dock, mill, bakery |
+| `L` `M` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
+| `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
 | `X` | Remove a building or site |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
 | `Q` `E` | Turn the building being placed, to any angle |
-| Right click, `Esc` | Put the tool away |
+| Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
 | `F1` | Help |
@@ -80,7 +82,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs thirteen integration tests (`tests/sim.rs`):
+`cargo test` runs fifteen integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -95,6 +97,8 @@ screen and quits. It proves the window path works on a given machine.
 11. Grain goes to the mill and comes back as bread; fishers land a catch; a dock needs water; the hall keeps a watch.
 12. Travellers come by, most walk on, and they buy at the market.
 13. The work order fills the top trade first and draws people from the ones below.
+14. A river blocks the way until a bridge is built; a bridge must cross water.
+15. A house without water loses its people to thirst; a well waters it, and people fetch from it.
 
 ## Measured performance
 

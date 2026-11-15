@@ -32,7 +32,42 @@ pub struct Potential {
     pub poor: f32,
 }
 
+/// What water does for a farm's fields, in percent: more the nearer it is,
+/// less where there is none.
+pub fn water_bonus(distance: f32) -> i32 {
+    if distance >= WATER_SEARCH {
+        -WATER_DRY
+    } else {
+        (WATER_BONUS * (1.0 - distance / WATER_REACH)).max(0.0) as i32
+    }
+}
+
 impl Game {
+    /// About how far it is from a point to open water (a lake or the river),
+    /// up to `most` pixels: the nearest square ring around it that touches some.
+    pub fn water_distance(&self, x: f32, y: f32, most: f32) -> f32 {
+        let w = &self.world;
+        let (cx, cy) = (x as i32, y as i32);
+        let wet = |px: i32, py: i32| w.inside(px, py) && is_water(w.ground[w.idx(px as usize, py as usize)]);
+        let mut r = 0;
+        while (r as f32) < most {
+            for k in (-r..=r).step_by(3) {
+                if wet(cx + k, cy - r) || wet(cx + k, cy + r) || wet(cx - r, cy + k) || wet(cx + r, cy + k) {
+                    return r as f32;
+                }
+            }
+            r += 3;
+        }
+        most
+    }
+
+    /// Does this house have drinking water: open water, or a well (built or
+    /// being built), within reach?
+    pub fn watered(&self, house: &Building) -> bool {
+        let near = |b: &&Building| (b.pose.x - house.pose.x).powi(2) + (b.pose.y - house.pose.y).powi(2) <= WELL_REACH * WELL_REACH;
+        house.water <= WELL_REACH || self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Well && b.built).any(|b| near(&b))
+    }
+
     pub fn soil(&self, x: i32, y: i32) -> Soil {
         let w = &self.world;
         if !w.inside(x, y) {

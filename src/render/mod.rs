@@ -224,9 +224,22 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 }
                 _ => color,
             }
+        } else if cov == C_FIELD_FENCE {
+            // Split rails: a post every few pixels, pale wood between.
+            if (x + y).is_multiple_of(4) { pal.mat[M_RIDGE as usize] } else { pal.mat[M_LOGS as usize] }
         } else if cov == C_FENCE {
             // Posts, a little lighter where the rail catches the light.
             if (x + y) & 1 == 0 { pal.mat[M_FRAME as usize] } else { pal.mat[M_RIDGE as usize] }
+        } else if is_bridge(cov) {
+            // Planks across the deck, rails along its sides.
+            if cov == C_RAIL {
+                pal.mat[M_RIDGE as usize]
+            } else {
+                if (x + y).is_multiple_of(3) {
+                    f = (f * 214) >> 8;
+                }
+                pal.mat[M_FRAME as usize]
+            }
         } else if cov == C_PORCH {
             // Planks.
             if (x + y) & 1 == 0 {
@@ -249,6 +262,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             pal.stubble[(field_roll < pal.stubble_thr) as usize]
         } else {
             let g = w.ground[i];
+            // An old road looks as worn as roads get, whatever the traffic.
+            let wear = if g == G_ROAD { wear.max(crate::config::WEAR_PACKED) } else { wear };
             if wear < WEAR_DIRT && !is_water(g) && snow_lies(w, pal, x, y, snow_roll) {
                 // Paths stay dark through the snow; light traffic only packs it down.
                 if wear >= WEAR_TRAMPLED { pal.snow_trodden } else { snow }
@@ -359,8 +374,12 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, fr
                 let (x0, x1) = (wx.max(0) as usize, (wx + z).min(size) as usize);
                 let mut m = 0u8;
                 for yy in (wy.max(0)..(wy + z).min(size)).step_by(if z > 8 { 2 } else { 1 }) {
-                    let r = &w.wear[yy as usize * w.size + x0..yy as usize * w.size + x1];
-                    m = m.max(*r.iter().max().unwrap_or(&0));
+                    let r = yy as usize * w.size + x0..yy as usize * w.size + x1;
+                    m = m.max(*w.wear[r.clone()].iter().max().unwrap_or(&0));
+                    // An old road shows from afar like a worn one.
+                    if w.ground[r].contains(&G_ROAD) {
+                        m = m.max(crate::config::WEAR_PACKED);
+                    }
                 }
                 m
             };
@@ -450,7 +469,8 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let Some(sweep) = b.as_ref().filter(|b| b.built).and_then(|b| b.sweep.as_ref()).filter(|s| s.fenced) else { continue };
         let Some(b) = b else { continue };
         let (cx, cy, radius) = sweep.ring_at;
-        let reach = radius - 3.0;
+        // The fence wanders in and out; keep the animals well inside it.
+        let reach = radius * 0.75 - 1.0;
         let (body, spot): (Rgb, Rgb) = match sweep.animals {
             CATTLE => ([104, 70, 48], [214, 206, 190]),
             SHEEP => ([222, 216, 200], [70, 64, 60]),

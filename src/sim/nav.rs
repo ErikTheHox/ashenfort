@@ -27,7 +27,7 @@ pub struct Nav {
 
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
-    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -37,11 +37,20 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 building += 1;
                 continue;
             }
-            field += is_field(c) as u32;
-            if is_water(g) {
+            // A fence is a wall: no way, and so no road, goes through it.
+            if c == C_FENCE {
+                building += BLOCK_PIXELS;
+                continue;
+            }
+            field += (is_field(c) || c == C_FIELD_FENCE) as u32;
+            if is_bridge(c) {
+                bridge += 1;
+            } else if is_water(g) {
                 water += 1;
-            } else if g == G_MARSH || g == G_FORD {
+            } else if g == G_MARSH {
                 marsh += 1;
+            } else if g == G_ROAD {
+                road += 1;
             } else if is_rocky(g) || g == G_SAND || g == G_GRAVEL {
                 rough += 1;
             }
@@ -52,6 +61,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     let half = (CELL * CELL / 2) as u32;
     let base = if building >= BLOCK_PIXELS || water >= half {
         0
+    } else if bridge > 0 || road * 4 >= CELL as u32 * CELL as u32 {
+        COST_ROAD
     } else if marsh >= half {
         COST_MARSH
     } else if canopy >= half {

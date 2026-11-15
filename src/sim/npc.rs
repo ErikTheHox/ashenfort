@@ -159,6 +159,11 @@ pub struct Npc {
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
     pub stroll: u16,
+    /// The well this household fetches its water from, the last day this
+    /// villager did, and days the household has gone without water.
+    pub well: u16,
+    pub drank: u32,
+    pub thirst: u8,
 }
 
 impl Npc {
@@ -192,6 +197,9 @@ impl Npc {
             leave_day: 0,
             exit: (x, y),
             stroll: NONE,
+            well: NONE,
+            drank: u32::MAX,
+            thirst: 0,
         }
     }
 
@@ -210,9 +218,16 @@ impl Npc {
     }
 }
 
-/// What a building keeps in its storage slots for someone to fetch.
-pub fn output_of(kind: Kind) -> Option<Cargo> {
-    match kind {
+/// What a crop gives when it is reaped.
+pub fn crop_cargo(crop: u8) -> Cargo {
+    [Cargo::Grain, Cargo::Food, Cargo::Hemp, Cargo::Hops][crop as usize]
+}
+
+/// What a building keeps in its storage slots for someone to fetch: what a
+/// mine digs, a workshop makes, or a farm's second crop.
+pub fn output_of(b: &Building) -> Option<Cargo> {
+    match b.kind() {
+        Kind::Farm => b.sweep.as_ref().and_then(|s| s.second).map(|(crop, ..)| crop_cargo(crop)),
         Kind::Mine => Some(Cargo::Stone),
         Kind::CoalMine => Some(Cargo::Coal),
         Kind::IronMine => Some(Cargo::Iron),
@@ -239,15 +254,15 @@ const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 
 impl Game {
     pub(super) fn step_npcs(&mut self) {
-        let (rise, set) = self.clock.sun();
+        let (wake, evening, sleep) = self.clock.schedule();
         let now = Now {
             t: self.clock.day_frac(),
             day: self.clock.day(),
             tick: self.clock.tick,
-            wake: rise - WAKE_BEFORE_SUNRISE,
-            evening: set - EVENING_BEFORE_SUNSET,
-            sleep: set + SLEEP_AFTER_SUNSET,
-            bed: set + SLEEP_AFTER_SUNSET + PORCH_TIME,
+            wake,
+            evening,
+            sleep,
+            bed: (sleep + PORCH_TIME).min(0.97),
             deep_snow: self.clock.snow() > 0.5,
         };
         let mut npcs = std::mem::take(&mut self.npcs);
@@ -446,12 +461,9 @@ impl Game {
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || self.wood > 0),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => digging && b.stored < SLOTS_FULL,
             Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
-            Kind::Hunter | Kind::Dock => {
-                // The water is frozen in winter.
-                (b.kind() == Kind::Hunter || self.clock.season() != WINTER)
-                    && self.food < self.capacity(Cargo::Food)
-                    && self.edible() < self.pop as u32 * (self.lean_days() + 6)
-            }
+            Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
+            // The river always gives, but not in winter, when it is frozen.
+            Kind::Dock => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food),
             Kind::Mill | Kind::Bakery | Kind::Smithy => recipe(b.kind()).is_some_and(|(from, to, need, gives, _)| {
                 b.stored + gives <= SLOTS_FULL && self.stock(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0)
             }),
@@ -469,6 +481,9 @@ impl Game {
         };
         if n.guest {
             return self.decide_guest(n, phase, day, hall);
+        }
+        if n.at == n.well && n.well != NONE {
+            n.drank = day;
         }
         // At a store - the hall or a warehouse, whichever was nearest: hand in
         // what was gathered, and eat.
@@ -534,6 +549,8 @@ impl Game {
         let short = !hauling && input.is_some_and(|(.., need, _, _)| self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need));
         // Building and carrying are daytime work for whoever has no job to do.
         let resting = watch && n.home != NONE;
+        // Every adult with a well near home fetches water from it once a day.
+        let thirsty = adult && !resting && n.well != NONE && n.drank != day && n.carry == 0;
         let free = phase == Phase::Day && adult && n.carry == 0 && !working && !resting;
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
         // With nothing else to do, idle hands help out when supplies are low:
@@ -562,6 +579,8 @@ impl Game {
                 // To a store with a load, or for a sack the workshop is out of.
                 if (n.carry > 0 && !hauling) || (working && short) {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
+                } else if thirsty {
+                    Want::Hub(n.well, State::ToStore)
                 } else if working {
                     Want::Hub(n.job, State::ToWork)
                 } else if resting {
@@ -826,7 +845,11 @@ impl Game {
         let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
         let wear = self.world.wear[i];
         let mut speed = NPC_SPEED
-            * if wear >= WEAR_TRAMPLED {
+            * if is_bridge(self.world.cover[i]) {
+                ROAD_PACE
+            } else if self.world.ground[i] == G_ROAD {
+                OLD_ROAD_PACE
+            } else if wear >= WEAR_TRAMPLED {
                 // The more a path has been walked, the faster it is.
                 1.0 + (ROAD_PACE - 1.0) * wear as f32 / 255.0
             } else {
@@ -1004,6 +1027,8 @@ impl Game {
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
             return self.rethink(n, phase, day);
         };
+        // A mill on the water is driven by its wheel, twice as fast as by wind.
+        let ticks = if b.kind() == Kind::Mill && b.water <= MILL_WATER { ticks / 2 } else { ticks };
         if phase != Phase::Day || b.input < need || b.stored + gives > SLOTS_FULL {
             if n.carry == 0 && b.stored > 0 {
                 (n.cargo, n.carry) = (to, b.stored.min(CARRY_MAX));
@@ -1069,7 +1094,7 @@ impl Game {
         if !n.work.is_multiple_of(every) {
             return;
         }
-        let (crop, bee_bonus) = (sweep.crop, sweep.bee_bonus);
+        let (main, bonus, second) = (sweep.crop, sweep.bonus, sweep.second.map(|(crop, ..)| crop));
         match sweep.work(cx, cy, &mut self.world) {
             Step::Cleared => {
                 // The felled trees are wood for the village.
@@ -1081,15 +1106,20 @@ impl Game {
                     self.tally(Cargo::Wood, 1, 0);
                 }
             }
-            Step::Reaped(fertility) => {
+            Step::Reaped(fertility, crop) => {
                 // Poor soil gives a thinner crop - except potatoes, which grow
-                // anywhere - and bees nearby a richer one.
-                n.cargo = [Cargo::Grain, Cargo::Food, Cargo::Hemp, Cargo::Hops][crop as usize];
+                // anywhere - and bees and water nearby a richer one.
                 let soil = if crop == POTATO { fertility.max(85) } else { fertility };
-                n.reaped += soil * (100 + bee_bonus) / 100;
+                n.reaped += (soil as i32 * (100 + bonus) / 100).max(0) as u32;
                 if n.reaped >= HARVEST_PX_PER_FOOD * 100 {
                     n.reaped -= HARVEST_PX_PER_FOOD * 100;
-                    n.carry += 1;
+                    // The farm's own crop is carried in; its second crop is
+                    // set down in the barn for others to fetch.
+                    if Some(crop) == second && crop != main {
+                        b.stored = (b.stored + 1).min(SLOTS_FULL);
+                    } else if n.carry == 0 || n.cargo == crop_cargo(crop) {
+                        (n.cargo, n.carry) = (crop_cargo(crop), n.carry + 1);
+                    }
                 }
             }
             Step::Quarried => {

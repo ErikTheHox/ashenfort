@@ -28,6 +28,14 @@ fords and fishing docks, a night watch with lamps, heating by season with coal w
 speed ×8, neighbourhood fire pits and evening strolls (for cross streets), old roads to the
 map's edges, farms and lodges founded outside the town.
 
+Then water: wells and thirst, fields richer near water, watermills, a river that runs edge to
+edge with forks and pools and no fords, wooden bridges (chainable), a build menu by category,
+houses founded in rows along streets, lumpy pens whose fences block paths, a larger tavern,
+longer build times for the trades' buildings; fishing as a main food source; fences where
+fields meet roads; 90% daylight in summer and 40% in winter; six permanent old roads with old
+bridges; two crops on a wheat farm; lamps at every door; buildings 2.5 times as costly in
+wood; travellers as the main source of new villagers; a closer zoom; mines with a headframe.
+
 Not yet: sound, save and load.
 
 ## Milestone 2 — economy
@@ -45,9 +53,9 @@ Not yet: sound, save and load.
 - Houses in at least four layouts, and higher levels of house; level-one houses get a kitchen
   garden (tomatoes, cucumbers, hemp), town houses do not.
 - A pagan religion: stone circles and holy places in nature, not churches.
-- Bridges over the river.
 - Wooden roads laid by the town on its key streets when there is wood to spare.
-- Fences between roads and farmland.
+- Water for livestock and for brewing; demons that cannot cross deep water, making bridges the
+  choke points.
 - A town settings screen (what the town spends wood on, job priorities).
 
 ## Milestone 3 — the threat

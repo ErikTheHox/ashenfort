@@ -119,7 +119,7 @@ and mineral deposits.
 
 ## Stores and carrying
 
-The village's goods are fourteen counters on `Game` (plus coin, which is not stored), capped by `Game::capacity` (the town hall plus
+The village's goods are fifteen counters on `Game` (plus coin, which is not stored), capped by `Game::capacity` (the town hall plus
 each warehouse). Villagers carrying something walk to the nearest store. Mines, mills and
 bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an errand, fetch it
 and carry it to a store. Errands and building sites share the same claim mechanism.
@@ -130,6 +130,14 @@ A building's warmth is written into the `wear` layer under its footprint — a l
 otherwise unused there. The renderer reads it per pixel: a warm roof sheds snow, and the embers
 of a fire pit with no wood are drawn as ash. No separate layer or per-pixel building lookup is
 needed.
+
+The river (`world::River`) is a centre line per step along one axis, so it can only run from
+edge to edge; forks are copies of it pushed steadily aside. Its width grows on bends, measured
+by how far the centre bows out of line over 40 pixels either way.
+
+Fences and bridges are cover values below `C_BUILDING`. A cell with any fence pixel is blocked
+(`nav::scan_cell`); since the pathfinder never cuts corners, a one-pixel fence seals what it
+encloses. A cell with any bridge pixel costs as much as a road, whatever water lies beneath.
 
 Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
 the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and

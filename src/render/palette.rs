@@ -118,8 +118,8 @@ impl Pal {
             ground[G_MARSH as usize][lvl] = mix(marsh, [52, 44, 38], w / 140.0);
             ground[G_WATER as usize][lvl] = water;
             ground[G_DEEP as usize][lvl] = deep;
-            // A ford: pale shallows over stones.
-            ground[G_FORD as usize][lvl] = mix(mix(water, sand, 0.45), sand, w / 220.0);
+            // An old road: packed earth, as a worn road at its most.
+            ground[G_ROAD as usize][lvl] = ramp(bare);
         }
 
         // --- Trees ----------------------------------------------------------
@@ -169,6 +169,7 @@ impl Pal {
         mat[M_RUST as usize + 1] = [124, 70, 50];
         mat[M_HIVE as usize] = [222, 190, 96];
         mat[M_HIVE as usize + 1] = [120, 92, 56];
+        mat[M_WELL as usize] = [40, 62, 84];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
 

@@ -25,6 +25,11 @@ pub const SPEEDS: [u32; 4] = [1, 2, 4, 8];
 pub const WAKE_BEFORE_SUNRISE: f32 = 0.01;
 pub const EVENING_BEFORE_SUNSET: f32 = 0.09;
 pub const SLEEP_AFTER_SUNSET: f32 = 0.13;
+/// However long the summer day, nobody rises before this, works past this,
+/// or stays up past this.
+pub const WORK_EARLIEST: f32 = 0.20;
+pub const WORK_LATEST: f32 = 0.75;
+pub const SLEEP_LATEST: f32 = 0.90;
 /// How long people sit on their porches before going in for the night.
 pub const PORCH_TIME: f32 = 0.09;
 /// Each villager shifts the schedule by up to this much, so they do not move as one.
@@ -89,27 +94,36 @@ pub const START_SETTLERS: u32 = 32;
 pub const START_CHILDREN: u32 = 6;
 pub const START_FOOD: u32 = 800;
 /// Wood for ten houses.
-pub const START_WOOD: u32 = 80;
+pub const START_WOOD: u32 = 200;
 /// A house is one household: two adults and their children.
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants are considered this often. They come if there is food in store
+/// Immigrants are considered this often - rarely: most who come to stay are
+/// travellers who liked what they saw. They come if there is food in store
 /// to see everyone through to the next harvest, and not too many are already
 /// without a roof.
-pub const IMMIGRATION_TICKS: u64 = 300;
+pub const IMMIGRATION_TICKS: u64 = 1200;
+
+// --- Old roads -------------------------------------------------------------------
+/// Roads laid long ago run from this many gates at the map's edges in toward
+/// the start. They never fade, are quick to walk, and nothing is built or sown
+/// on them; travellers and newcomers come and go by them.
+pub const OLD_ROADS: u32 = 6;
+/// Walking speed on an old road, relative to grass.
+pub const OLD_ROAD_PACE: f32 = 1.6;
 
 // --- Taverns and travellers --------------------------------------------------
 /// Villagers found a tavern for every this many people (the player may build
 /// one sooner).
 pub const PEOPLE_PER_TAVERN: usize = 200;
 /// Travellers are considered this often (outside winter), and come this likely.
-pub const TRAVELLER_TICKS: u64 = 900;
-pub const TRAVELLER_CHANCE: f32 = 0.5;
+pub const TRAVELLER_TICKS: u64 = 450;
+pub const TRAVELLER_CHANCE: f32 = 0.7;
 /// The chance that a traveller stays for good after a night: in a village
 /// that is short of food, in one that is fed, and what a tavern adds.
-pub const STAY_CHANCE: [f32; 3] = [0.01, 0.04, 0.04];
+pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 
 // --- Market, mill, bakery and dock ----------------------------------------------
 /// Villagers set up a market once they are this many, and another for every
@@ -128,12 +142,40 @@ pub const BAKE_TICKS: u32 = 60;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;
 /// A fisher lands FISH_CATCH food every FISH_TICKS, except in winter when the
-/// water is frozen. One dock counts as feeding this many; villagers look for
-/// a bank to build one on within DOCK_SEARCH pixels of the hall.
-pub const FISH_TICKS: u32 = 200;
+/// water is frozen, and fishes whenever the stores have room. Villagers found
+/// a dock for every PEOPLE_PER_DOCK of them, on a bank within DOCK_SEARCH
+/// pixels of the hall.
+pub const FISH_TICKS: u32 = 150;
 pub const FISH_CATCH: u8 = 1;
-pub const PEOPLE_PER_DOCK: usize = 12;
+pub const PEOPLE_PER_DOCK: usize = 20;
 pub const DOCK_SEARCH: f32 = 700.0;
+
+// --- Water --------------------------------------------------------------------
+/// A household needs drinking water: open water (a lake, the river) or a well
+/// within WELL_REACH pixels of the house. Every adult with a well near home
+/// fetches water from it once a day. Without water a house has no children, and
+/// its people die of thirst after THIRST_DAYS (the young and old sooner).
+pub const WELL_REACH: f32 = 120.0;
+pub const THIRST_DAYS: u8 = 10;
+pub const THIRST_DAYS_FRAIL: u8 = 6;
+/// How far out water is looked for, at most.
+pub const WATER_SEARCH: f32 = 400.0;
+/// Fields near water give up to WATER_BONUS percent more, falling to nothing
+/// at WATER_REACH pixels; with no water within WATER_SEARCH they give WATER_DRY
+/// percent less.
+pub const WATER_BONUS: f32 = 25.0;
+pub const WATER_REACH: f32 = 200.0;
+pub const WATER_DRY: i32 = 10;
+/// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
+pub const MILL_WATER: f32 = 30.0;
+
+/// Villagers build a wooden bridge over the river once they are this many,
+/// and another for every PEOPLE_PER_BRIDGE more, at least BRIDGE_SPACING
+/// pixels from any other and within BRIDGE_SEARCH of the hall.
+pub const BRIDGE_PEOPLE: usize = 40;
+pub const PEOPLE_PER_BRIDGE: usize = 150;
+pub const BRIDGE_SPACING: f32 = 300.0;
+pub const BRIDGE_SEARCH: f32 = 800.0;
 
 // --- Tools --------------------------------------------------------------------
 /// A smithy forges two tools from a unit of iron in TOOL_TICKS. With a tool
@@ -187,6 +229,14 @@ pub const SLOT_UNITS: u8 = 5;
 pub const MAX_OPEN_SITES: usize = 8;
 /// Villagers found another farm when there are more than this many of them per farm.
 pub const PEOPLE_PER_FARM: usize = 20;
+/// Houses are founded in rows: the next plot along a row is this far on from
+/// the last house (room for its firewood box and a path), the row across the
+/// street this far over, door facing door.
+pub const ROW_PLOT: f32 = 16.0;
+pub const ROW_STREET: f32 = 30.0;
+/// How much a plot that continues or faces a row counts for, against foot
+/// traffic close by (the summed wear of 81 points around it).
+pub const ROW_WORTH: f32 = 2500.0;
 /// A fire pit is founded for homes with none within this many pixels: one
 /// for every eight houses or so. Each is a neighbourhood's own meeting place,
 /// and the paths between them are the town's cross streets.
@@ -292,6 +342,8 @@ pub const HONEY_PER_DAY: f32 = 4.0;
 /// small), the fence pixels one unit of wood makes, and the largest herds.
 pub const PASTURE_RADIUS: f32 = 40.0;
 pub const PEN_RADIUS: f32 = 17.0;
+/// Half the width of the gap left in a pasture's fence toward the barn door.
+pub const GATE_HALF_WIDTH: f32 = 6.0;
 pub const FENCE_PX_PER_WOOD: u32 = 10;
 pub const HERD_MAX: [u8; 3] = [8, 12, 6];
 /// Every farm, whatever it grows, keeps a few animals in a pen at its side,

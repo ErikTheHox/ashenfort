@@ -1,7 +1,7 @@
 //! The world: four byte layers over a square pixel map, plus map generation.
 
 use crate::config::*;
-use crate::rng::{fbm, hash01, hash2};
+use crate::rng::{fbm, hash01, hash2, smoothstep};
 use crate::time::WINTER;
 use rayon::prelude::*;
 
@@ -17,9 +17,9 @@ pub const G_GRAVEL: u8 = 7; // what a quarry leaves behind
 pub const G_MARSH: u8 = 8; // very slow, and too wet to build on
 pub const G_WATER: u8 = 9;
 pub const G_DEEP: u8 = 10;
-pub const G_FORD: u8 = 11; // a river's shallows: slow going, but the way across
+pub const G_ROAD: u8 = 11; // an old road: packed for good, never grown over
 pub const GROUND_KINDS: usize = 12;
-pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "ford"];
+pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road"];
 
 /// How well crops do on this ground, 0..=100. Zero: nothing grows.
 #[inline]
@@ -30,12 +30,18 @@ pub fn fertility(g: u8) -> u32 {
 /// Walking speed on this ground relative to grass.
 #[inline]
 pub fn pace(g: u8) -> f32 {
-    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, 0.5][g as usize]
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE][g as usize]
 }
 
 #[inline]
 pub fn can_build(g: u8) -> bool {
     g < G_MARSH
+}
+
+/// Packed road, whether worn in by feet or an old road.
+#[inline]
+pub fn is_road(g: u8, wear: u8) -> bool {
+    g == G_ROAD || wear >= WEAR_DIRT
 }
 
 /// Rock of any kind: stone, coal or iron.
@@ -64,10 +70,16 @@ pub const STAGE_RIPE: u8 = 7;
 pub const C_STUBBLE: u8 = 32;
 /// The planks in front of a house door: walked on, never sown.
 pub const C_PORCH: u8 = 33;
-/// A pasture fence: low enough to step over, but nothing is sown across it.
+/// A pasture fence: nothing is sown across it, and nobody walks through it.
 pub const C_FENCE: u8 = 34;
 /// A house's kitchen garden: rows of vegetables behind the back wall.
 pub const C_GARDEN: u8 = 35;
+/// A fence along a field's edge where it meets a road: it keeps the road off
+/// the crop. Unlike a pen's fence it can be climbed, but it is slow going.
+pub const C_FIELD_FENCE: u8 = 38;
+/// A wooden bridge's planks, and its rails: walked on, over the water.
+pub const C_BRIDGE: u8 = 36;
+pub const C_RAIL: u8 = 37;
 /// Everything from here up is part of a building and blocks movement.
 pub const C_BUILDING: u8 = 40;
 pub const M_EDGE: u8 = 40;
@@ -99,7 +111,9 @@ pub const M_SPOIL: u8 = 76;
 pub const M_RUST: u8 = 78;
 /// Bee hives: the box, and its lid.
 pub const M_HIVE: u8 = 80;
-pub const MATERIALS: usize = 82;
+/// The water down a well.
+pub const M_WELL: u8 = 82;
+pub const MATERIALS: usize = 83;
 
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]
@@ -122,6 +136,11 @@ pub fn is_ripe(c: u8) -> bool {
 #[inline]
 pub fn crop_of(c: u8) -> u8 {
     c >> 3
+}
+
+#[inline]
+pub fn is_bridge(c: u8) -> bool {
+    c == C_BRIDGE || c == C_RAIL
 }
 
 #[inline]
@@ -152,10 +171,98 @@ pub struct World {
     pub natural_forest: bool,
 }
 
-/// The river: the scale of the noise it follows, and half its width in units
-/// of that noise (a few pixels where the land falls steeply, a pool where it is flat).
-const RIVER_SCALE: f32 = 1100.0;
-const RIVER_WIDTH: f32 = 0.004;
+/// The river: how far it swings from side to side and over what length (long
+/// sweeps, with tighter bends on top), how far from the start it passes, its
+/// half width in pixels where it runs as a stream, and how wide it spreads
+/// where it opens into a lake-like pool (up to 96 pixels across).
+const RIVER_SWING: f32 = 1100.0;
+const RIVER_BEND: f32 = 1400.0;
+const RIVER_WIGGLE: (f32, f32) = (160.0, 280.0);
+const RIVER_PASS: f32 = 260.0;
+const RIVER_HALF_WIDTH: (f32, f32) = (6.0, 14.0);
+const RIVER_POOL: f32 = 48.0;
+/// How sharply the river turns is measured over this many pixels either way;
+/// a turn that bows this far out of line doubles its width.
+const RIVER_BEND_SPAN: usize = 40;
+const RIVER_BEND_WIDEN: f32 = 12.0;
+
+/// Where a river runs: its centre across the map, at every step along it.
+/// It flows one way from edge to edge, never doubling back and never closing
+/// a loop. Here and there an arm forks off and runs to the edge on its own.
+struct River {
+    /// Whether it runs west to east (else north to south).
+    across: bool,
+    /// Centre line of each channel at every point along: the main stream and
+    /// its side channels, with each one's half width.
+    channels: Vec<Vec<(f32, f32)>>,
+}
+
+impl River {
+    fn new(size: usize, seed: u32) -> River {
+        let half = size as f32 / 2.0;
+        let across = hash01(seed, 7, 0x79) < 0.5;
+        let raw = |t: f32| {
+            (fbm(t / RIVER_BEND, 0.5, 3, seed ^ 0x77) - 0.5) * 2.0 * RIVER_SWING
+                + (fbm(t / RIVER_WIGGLE.1, 2.5, 2, seed ^ 0x7B) - 0.5) * 2.0 * RIVER_WIGGLE.0
+        };
+        // Passing the start a little way off, on one side or the other.
+        let side = if hash01(seed, 8, 0x79) < 0.5 { 1.0 } else { -1.0 };
+        let shift = half + side * RIVER_PASS - raw(half);
+        // A stream that narrows and widens, and here and there opens into a pool.
+        let width = |t: f32| {
+            let stream = RIVER_HALF_WIDTH.0 + (RIVER_HALF_WIDTH.1 - RIVER_HALF_WIDTH.0) * smoothstep(0.3, 0.7, fbm(t / 300.0, 1.5, 2, seed ^ 0x7A));
+            let pool = smoothstep(0.60, 0.74, fbm(t / 700.0, 3.5, 2, seed ^ 0x7C));
+            stream + (RIVER_POOL - stream) * pool
+        };
+        let centre: Vec<f32> = (0..size).map(|t| raw(t as f32) + shift).collect();
+        // Water spreads on the bends: the sharper the turn, the wider the river.
+        let bend = |t: usize| {
+            let (a, b) = (t.saturating_sub(RIVER_BEND_SPAN), (t + RIVER_BEND_SPAN).min(size - 1));
+            ((centre[a] + centre[b]) / 2.0 - centre[t]).abs()
+        };
+        let main: Vec<(f32, f32)> = (0..size).map(|t| (centre[t], width(t as f32) * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(1.0)))).collect();
+        let mut channels = vec![main];
+        // Two forks, each an arm that leaves the main stream - away from the
+        // start - and draws further from it all the way to the edge of the map.
+        for k in 0..2u32 {
+            let from = size as f32 * (0.1 + 0.4 * k as f32 + 0.3 * hash01(seed, 9 + k, 0x79));
+            let len = 900.0 + 900.0 * hash01(seed, 11 + k, 0x79);
+            let out = side * (250.0 + 350.0 * hash01(seed, 13 + k, 0x79));
+            let branch = (0..size)
+                .map(|t| {
+                    let u = (t as f32 - from) / len;
+                    let (c, wd) = channels[0][t];
+                    // Before the fork the arm does not exist.
+                    if u < 0.0 { (f32::MAX, 0.0) } else { (c + out * smoothstep(0.0, 1.0, u) + out * 0.3 * (u - 1.0).max(0.0), wd * 0.7) }
+                })
+                .collect();
+            channels.push(branch);
+        }
+        River { across, channels }
+    }
+
+    /// How deep in the river a pixel lies: 0 outside, 1 at a channel's edge
+    /// rising to 2 in its middle; and how wide the channel is there. Distance
+    /// is measured square to the channel's course, so bends are as wide as
+    /// straight stretches.
+    fn depth(&self, x: usize, y: usize) -> (f32, f32) {
+        let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
+        let (mut best, mut wide) = (0.0f32, 0.0f32);
+        for ch in &self.channels {
+            let (centre, hw) = ch[t];
+            if hw == 0.0 {
+                continue;
+            }
+            let next = ch[(t + 1).min(ch.len() - 1)].0;
+            let slope = if next == f32::MAX { 0.0 } else { next - centre };
+            let d = (c - centre).abs() / (1.0 + slope * slope).sqrt();
+            if d < hw && 2.0 - d / hw > best {
+                (best, wide) = (2.0 - d / hw, hw);
+            }
+        }
+        (best, wide)
+    }
+}
 
 /// How readily trees grow on each ground type.
 const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0];
@@ -193,21 +300,16 @@ impl World {
     /// Forest is the default state of the land: dense, closed forest over more
     /// than half the map, right up to the small glade in the middle where the
     /// game starts. In it lie lakes ringed with marsh, rocky highlands, and
-    /// glades of lush or dry grass, and through it winds a river: too deep to
-    /// wade except at its fords.
+    /// glades of lush or dry grass, and through it winds a river that can only
+    /// be crossed by bridge.
     pub fn generate(size: usize, seed: u64) -> World {
         let mut w = World::blank(size);
         let s = seed as u32 ^ (seed >> 32) as u32;
         let half = size as f32 / 2.0;
         w.seed = s;
         w.natural_forest = true;
-        // The river runs where a slow noise crosses a level. The level is
-        // chosen a little off what the noise is at the start, and the noise is
-        // pushed further off it there, so the river never runs through the
-        // start but is never far from it.
-        let river_at = |x: f32, y: f32| fbm(x / RIVER_SCALE, y / RIVER_SCALE, 3, s ^ 0x77);
-        let side = if river_at(half, half) > 0.5 { 1.0 } else { -1.0 };
-        let level = river_at(half, half) - side * 0.05;
+        // The river never runs through the start, but is never far from it.
+        let river = River::new(size, s);
 
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
@@ -215,7 +317,7 @@ impl World {
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
                 let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
                 let home = (1.0 - from_start / 700.0).max(0.0);
-                let river = (river_at(fx, fy) + side * 0.12 * (1.0 - from_start / 420.0).max(0.0) - level).abs();
+                let (river, _) = river.depth(x, y);
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
                 let lake = fbm(fx / 420.0, fy / 420.0, 4, s ^ 0x11) + home * 0.2;
@@ -223,10 +325,9 @@ impl World {
                     G_DEEP
                 } else if lake < 0.305 {
                     G_WATER
-                } else if river < RIVER_WIDTH {
-                    if fbm(fx / 140.0, fy / 140.0, 2, s ^ 0x78) > 0.6 {
-                        G_FORD
-                    } else if river < RIVER_WIDTH * 0.5 {
+                } else if river > 0.0 {
+                    // No fords: the river is crossed by bridge or not at all.
+                    if river > 1.5 {
                         G_DEEP
                     } else {
                         G_WATER
@@ -272,6 +373,8 @@ impl World {
             w.outcrop(half + angle.cos() * reach, half + angle.sin() * reach, vein, s);
         }
 
+        w.lay_old_roads();
+
         // Trees on a jittered grid; later trees overlap earlier ones.
         const STEP: usize = 5;
         for gy in 0..size / STEP {
@@ -285,6 +388,62 @@ impl World {
             }
         }
         w
+    }
+
+    /// Where an old road reaches the edge of the map. The roads run in from
+    /// all four sides; where along each side depends on the map.
+    pub fn gate(&self, road: u32) -> (f32, f32) {
+        let size = self.size as f32;
+        let along = size * (0.15 + 0.7 * hash01(self.seed, road, 0x31));
+        match road % 4 {
+            0 => (along, 6.0),
+            1 => (along, size - 6.0),
+            2 => (6.0, along),
+            _ => (size - 6.0, along),
+        }
+    }
+
+    /// Lays the old roads: from each gate, winding gently, in to the edge of
+    /// the starting glade. Where a road meets water an old wooden bridge
+    /// carries it across; everywhere else the water is for the villagers to bridge.
+    fn lay_old_roads(&mut self) {
+        let half = self.size as f32 / 2.0;
+        for road in 0..OLD_ROADS {
+            let from = self.gate(road);
+            let (dx, dy) = (half - from.0, half - from.1);
+            let len = (dx * dx + dy * dy).sqrt();
+            let (ux, uy) = (dx / len, dy / len);
+            // It ends a little way out from the start, where the town will reach it.
+            let length = len - 110.0;
+            let steps = (length / 1.5) as usize;
+            for k in 0..=steps {
+                let t = k as f32 / steps as f32;
+                let along = t * length;
+                let swing = (fbm(along / 700.0, road as f32 * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 160.0 * (t * std::f32::consts::PI).sin();
+                let (cx, cy) = (from.0 + ux * along - uy * swing, from.1 + uy * along + ux * swing);
+                let i = self.idx((cx as usize).min(self.size - 1), (cy as usize).min(self.size - 1));
+                if is_water(self.ground[i]) {
+                    // A deck seven planks wide, railed at its sides.
+                    for o in -3i32..=3 {
+                        let (x, y) = ((cx - uy * o as f32) as i32, (cy + ux * o as f32) as i32);
+                        if self.inside(x, y) {
+                            let j = self.idx(x as usize, y as usize);
+                            self.cover[j] = if o.abs() == 3 { C_RAIL } else { C_BRIDGE };
+                        }
+                    }
+                    continue;
+                }
+                for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)] {
+                    let (x, y) = (cx as i32 + ox, cy as i32 + oy);
+                    if self.inside(x, y) {
+                        let i = self.idx(x as usize, y as usize);
+                        if !is_water(self.ground[i]) {
+                            self.ground[i] = G_ROAD;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[inline]
@@ -345,7 +504,8 @@ impl World {
                     continue;
                 }
                 let i = self.idx(x as usize, y as usize);
-                if is_water(self.ground[i]) {
+                // No crown hangs over water or an old road.
+                if is_water(self.ground[i]) || self.ground[i] == G_ROAD {
                     continue;
                 }
                 // Lit from the north-west, dark rim on the far side.

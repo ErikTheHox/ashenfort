@@ -23,18 +23,42 @@ differently.
 | Sand | Nothing grows | Slow | Lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
 | Marsh | Nothing grows | Very slow | Too wet to build on |
-| Water | — | Impassable | Lakes, and the river |
-| Ford | Nothing grows | Slow | The river's shallows: the only way across |
+| Water | — | Impassable | Lakes, and the river: crossed only by bridge |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
-A river winds through the land. It never runs through the starting glade but is never far from
-it. It is too deep to wade except at its fords, so paths gather there. Fishing docks stand on
+A river runs through the land, in at one edge of the map and out at the opposite one; it never
+loops back on itself. It sweeps in long curves with tighter bends on top, widens on its bends,
+and here and there opens into a pool up to 96 pixels across. In places an arm forks off and runs
+to the edge on its own. It never runs through the starting glade but passes some 260 pixels
+from it. There are no fords: water is crossed by bridge or not at all. Fishing docks stand on
 its banks, or on a lake's.
 
-Four old roads reach the edges of the map, one on each side. Travellers come in by one and leave
-by another, and most newcomers arrive by them too, so the same ways are walked again and again
-and wear into real roads early.
+## Water
+
+Every household needs drinking water: open water, or a well, within 120 pixels of the house.
+Everyone with a well near home walks to it once a day, so wells become meeting points and paths
+wear in to them. A house without water has no children, and its people die of thirst after ten
+days (the young and the old after six). The top bar shows how many lived-in houses have no
+water, and pointing at a house says so; placing a house where there is no water near says it
+will need a well.
+
+Water helps the fields: a farm near water gives up to 25% more, falling to nothing 200 pixels
+out, and one with no water within 400 pixels gives 10% less. The line under the cursor while
+placing a farm shows it.
+
+A mill within 30 pixels of water is a watermill and grinds twice as fast. Villagers put a mill
+on the water when they can.
+
+A wooden bridge spans up to about 55 pixels of water. Each end must rest on land - or on another
+bridge, so wider water is crossed by a chain of them. Paths and newcomers use bridges as soon as
+they are finished.
+
+Six old roads run from gates at the map's edges, winding, in to the edge of the starting glade.
+They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
+them, and nothing is built or sown on them. Where one crosses water an old wooden bridge carries
+it over. Travellers come in by one road and leave by another, and newcomers arrive by them too,
+so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been
 walked before is faster, and the more it has been walked the faster: up to 70% on a road worn
@@ -52,28 +76,34 @@ You mark a site at any position and any angle: the mouse wheel turns the buildin
 (Ctrl + wheel zooms), `Q`/`E` turn it smoothly, and pressing and dragging aims the door.
 Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
 the work stops. Trees felled to clear a site count toward its timber. Building takes time: a
-house is most of a day's work for three people.
+house is most of a day's work for three people, and the trades' buildings, stores and bridges
+take two to four times as long.
+
+The bottom of the screen is the build menu: a row of categories (homes, food, industry, town);
+clicking one opens its buildings above it. Every building also has its own key.
 
 Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
 | Town hall | `T` | Cross | Night watch | 0 | The centre and the first store. Only one. |
-| House | `H` | Square, with a porch, a firewood box and a kitchen garden | — | 8 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
-| Farm | `F` | Barn and round silo | 4 | 10 | Sows and reaps the ground around it |
-| Fire pit | `P` | Ring of stones | — | 2 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
-| Warehouse | `G` | Long beamed shed | — | 12 | Adds storage; people eat at the nearest store |
-| Tavern | `K` | L-shaped, thatched, red sign | — | 14 | Where a third of the grown villagers spend the evening, and travellers rest |
-| Market | `R` | Three striped stalls | 2 | 8 | Travellers buy provisions here: coin for the village |
-| Mill | `N` | Round tower, sails across the back | 2 | 12 | Grinds grain to flour |
-| Bakery | `B` | House with a glowing oven behind | 2 | 10 | Bakes two of flour into three loaves |
-| Fishing dock | `O` | Hut with a pier | 2 | 8 | Food from the water, except in winter. The pier must reach open water |
-| Smithy | `Y` | Workshop with a glowing forge at its side | 2 | 10 | Forges two tools from a unit of iron |
+| House | `H` | Square, with a porch, a firewood box and a kitchen garden | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
+| Farm | `F` | Barn and round silo | 4 | 25 | Sows and reaps the ground around it |
+| Fire pit | `P` | Ring of stones | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
+| Warehouse | `G` | Long beamed shed | — | 30 | Adds storage; people eat at the nearest store |
+| Tavern | `K` | Broad thatched inn, red sign, storehouse with barrels behind | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
+| Market | `R` | Three striped stalls | 2 | 20 | Travellers buy provisions here: coin for the village |
+| Mill | `N` | Round tower, sails across the back | 2 | 30 | Grinds grain to flour |
+| Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
+| Fishing dock | `O` | Hut with a pier | 2 | 20 | Food from the water whenever the stores have room, except in winter. The pier must reach open water |
+| Smithy | `Y` | Workshop with a glowing forge at its side | 2 | 25 | Forges two tools from a unit of iron |
+| Well | `V` | Ring of stones around dark water | — | 8 | Drinking water for the houses within 120 px |
+| Bridge | `Z` | Plank deck with rails | — | 50 | The only way over water |
 | Woodcutter | `L` | Cabin and round tower | 2 | 0 | Fells trees, as far away as it takes, and replants |
-| Forager | `U` | Round hut and tent | 2 | 4 | Roams the woods for game, mushrooms and berries |
-| Stone mine | `M` | Shaft house and yard | 3 | 8 | Quarries rock within reach |
-| Coal mine | `C` | Shaft house and yard | 3 | 8 | Quarries a coal seam within reach |
-| Iron mine | `I` | Shaft house and yard | 3 | 8 | Quarries an iron vein within reach |
+| Forager | `U` | Round hut and tent | 2 | 10 | Roams the woods for game, mushrooms and berries |
+| Stone mine | `M` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Quarries rock within reach |
+| Coal mine | `C` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Quarries a coal seam within reach |
+| Iron mine | `I` | Shaft house, ore yard, headframe with its wheel, tool shed | 3 | 20 | Quarries an iron vein within reach |
 
 One mine is enough for a deposit: a second of the same kind cannot be placed within reach of
 the first, and the tool is put away once a mine is marked.
@@ -87,8 +117,9 @@ woodpile cannot pay for. In order of urgency:
 |---|---|
 | Wood running short | A woodcutter at the forest's edge (costs nothing, always allowed) |
 | Food will not last to the harvest | A forager's hut where there is game |
-| More people than farms, docks and foragers can feed | A farm where the soil is good, else a dock on a bank within reach, else a forager's hut |
-| More homeless adults than free beds | A house beside the busiest paths, door toward the path |
+| 20 people (and every 20 more) | A fishing dock on a bank within 700 px |
+| More people than farms, docks and foragers can feed | A farm where the soil is good, else a forager's hut |
+| More homeless adults than free beds | A house in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the busiest paths |
 | Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 60 people (and every 300 more) | A market where the village is busiest |
@@ -96,6 +127,8 @@ woodpile cannot pay for. In order of urgency:
 | 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
 | Iron in store | A smithy; one for every 150 people |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
+| A lived-in house with no water within 120 px | A well beside it |
+| 40 people (and every 150 more) | A bridge over the nearest water a bridge can span, 300 px from any other |
 
 Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
 so the ground between is left for the town to grow into.
@@ -157,6 +190,10 @@ shared between potatoes and grazing. While the village is not short of food, up 
 the farms turn to hemp and hops, whichever there is less of. A large village (150 people) with
 a surplus keeps pigs.
 
+A wheat farm grows potatoes too, on the side behind its barn, so its fields show two patterns.
+The farmers carry the wheat in themselves; the potatoes are set down in the barn and fetched
+by whoever has free hands, like a mine's blocks.
+
 | Crop | Looks like | Gives |
 |---|---|---|
 | Wheat | Close furrows, turning gold | Grain |
@@ -168,7 +205,9 @@ a surplus keeps pigs.
 | Pigs | A small pen | Meat only, and only while there is grain or food for them in the stores |
 
 Every farm, whatever it grows, also keeps a few animals in a fenced pen at the side of the barn
-(30 to 38 pixels across, differing from farm to farm, and clear of the fields),
+(30 to 38 pixels across, differing from farm to farm, and clear of the fields). Fences are
+rounded, lumpy shapes, no two alike, and nobody walks through them, so no path crosses a pen; a
+pasture around a barn has a gate toward the barn door.
 and as soon as its first fields are sown it sets out three bee hives behind the barn. The
 bees make honey and the fields give up to 30% more; both count for more the closer the fields
 lie, on average, to the hives.
@@ -178,6 +217,9 @@ of fence) and stops when there is none. Then the herd grows by one every four da
 limit; once it is full, an animal is slaughtered every four days. Milk, meat and hides wait at
 the farm for someone to carry them to a store. A farm that
 goes back to crops takes its fence down.
+
+Where a field meets a road, the farmers fence its edge instead of sowing it, so the road and
+the crop keep apart. Such a fence can be climbed, but slowly.
 
 A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.
@@ -189,7 +231,8 @@ A year is 32 days: eight per season. A day is 3 minutes at speed ×1.
 
 | | Spring | Summer | Autumn | Winter |
 |---|---|---|---|---|
-| Daylight (work hours) | Medium | Long | Medium | Short |
+| Daylight | 65% of the day | 90% | 65% | 40% |
+| Work hours | Medium | Long, but nobody works before 05:00 or after 18:00 | Medium | Short |
 | Fields | Sowing | Growing, first reaping | Reaping | Nothing; standing crops die |
 | Woods | Forage | Forage | Forage | Game only |
 | Births | Most | Some | Few | Rare |
@@ -204,7 +247,7 @@ last. In the thaw the roads clear first, and the drifts against the walls are th
 
 ## People
 
-The village starts with 32 adults and 6 children, and wood for ten houses.
+The village starts with 32 adults and 6 children, and wood for ten houses (200).
 
 - **Routine:** by day their job, else building or carrying goods, else felling trees or
   foraging if wood or food is short, else sitting by a fire or standing about the market. In the evening they eat at the
@@ -219,8 +262,8 @@ The village starts with 32 adults and 6 children, and wood for ten houses.
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **Travellers** walk in by the old roads outside winter, rest a night at the tavern (the town
   hall if there is none), buy provisions at the market if a stall is minded and the village has
-  food to spare, and walk on. A few stay for good: 1% in a hungry village, 4% in a fed one, 8%
-  in a fed one with a tavern.
+  food to spare, and walk on. Some stay for good: 3% in a hungry village, 10% in a fed one, 20%
+  in a fed one with a tavern. They are now the main way people come to live in the village.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.
   They play around the house from first light until they are called in, do not work, grow up in
   a year, then leave to make a home of their own.
@@ -228,8 +271,8 @@ The village starts with 32 adults and 6 children, and wood for ten houses.
 - **Hunger:** four days with nothing to eat kills.
 - **Cold:** winter nights without a home kill a grown villager after four; in a house with no fuel
   the cold builds slowly — a winter without fuel takes the children and the old.
-- **Newcomers** walk in from the map's edges when there is food to see everyone through to the
-  next harvest. They do not wait for a bed.
+- **Newcomers** who come to stay are few: now and then a family walks in, when there is food to
+  see everyone through to the next harvest. They do not wait for a bed.
 
 ## Knowing how things stand
 
@@ -256,7 +299,7 @@ house keeps its roof clear of snow and its chimney smoking; an empty or unheated
 though a snowed-over roof stays a shade darker than the snow on the ground, so buildings can
 always be told from the land. A fire pit without wood goes dark.
 
-At night light spills from open doors a little way down the path; the tavern is never dark, a
+At night every door shows a lamp, and light spills from it a little way down the path; the tavern is never dark, a
 baker's oven burns through the night, and the watch carry their lamps.
 
 Woodcutters and foragers rest when the village has plenty. Game and forage live in the forest,
