@@ -578,7 +578,7 @@ impl Game {
             && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
         {
             let (spot, state) = if self.wood_short() {
-                (self.find_tree(from, n.at), State::ToSpot)
+                (self.find_tree(from, n.at, true), State::ToSpot)
             } else if self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
                 (self.find_forage(from, n.at), State::ToForage)
             } else {
@@ -1007,7 +1007,7 @@ impl Game {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.wait(n) };
         let (kind, from, pose) = (b.kind(), (b.pose.x, b.pose.y), b.pose);
         let spot = match kind {
-            Kind::Woodcutter => self.find_tree(from, n.job),
+            Kind::Woodcutter => self.find_tree(from, n.job, false),
             Kind::Hunter => self.find_forage(from, n.job),
             _ => {
                 n.state = State::Work;
@@ -1219,7 +1219,8 @@ impl Game {
             return;
         }
         let mut planting = 0;
-        if self.fell(n.tx, n.ty) {
+        // Only a forester leaves a sapling at the stump.
+        if self.fell(n.tx, n.ty, cutter) {
             n.cargo = Cargo::Wood;
             n.carry += WOOD_PER_TREE;
             // A woodcutter is a forester too: besides the sapling left at the
@@ -1234,7 +1235,7 @@ impl Game {
                 }
             }
         }
-        match self.tree_near(n.x, n.y) {
+        match self.tree_near(n.x, n.y, !cutter) {
             Some(spot) if n.carry < WOOD_CARRY => {
                 (n.tx, n.ty) = spot;
                 n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32 + planting;

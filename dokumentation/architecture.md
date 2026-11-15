@@ -48,9 +48,11 @@ and, at high levels, tree canopy — so forest trails become visible.
 Worn ground is cheaper to walk, which is the feedback loop that turns traffic into roads. Three
 measures keep it from degenerating into grid staircases or a star of separate lines:
 
-- Wear is blurred across neighbouring cells before it becomes a cost, so nearby trails merge.
-- Worn ground is at most twice as cheap as grass. More gives absurd detours.
-- Grid paths are replaced by straight chords wherever the chord costs no more (string pulling),
+- Wear is blurred over the cells two either way before it becomes a cost, so trails running
+  close together merge into one.
+- Worn ground is at most about three times as cheap as grass. More gives absurd detours.
+- A bridge costs ten times ordinary ground, so people cross one only when they must.
+- Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
   and each walker strays a pixel or two, so busy roads widen instead of becoming a 1-pixel line.
 
 Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star

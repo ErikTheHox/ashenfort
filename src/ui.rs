@@ -94,7 +94,7 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
     ),
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
-/// The building shown on each category's tab.
+/// The building whose picture each category's tab shows.
 const MENU_PICTURES: [Kind; 4] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse];
 
 /// What a button in the build menu does.
@@ -427,54 +427,280 @@ const ICONS: [Icon; GOODS] = [
     ),
 ];
 
-/// The colours a building is drawn in on its button: its main part, and the rest.
-fn kind_colours(kind: Kind) -> ([u8; 3], [u8; 3]) {
-    match kind {
-        Kind::TownHall => ([118, 60, 50], [150, 40, 38]),
-        Kind::House => ([146, 122, 76], [104, 80, 58]),
-        Kind::Farm => ([108, 88, 62], [200, 180, 132]),
-        Kind::FirePit => ([122, 118, 110], [255, 170, 60]),
-        Kind::Well => ([122, 118, 110], [70, 100, 130]),
-        Kind::Woodcutter => ([104, 80, 58], [158, 154, 146]),
-        Kind::Hunter => ([146, 122, 76], [188, 166, 132]),
-        Kind::Mine => ([122, 118, 110], [158, 154, 146]),
-        Kind::CoalMine => ([122, 118, 110], [50, 48, 52]),
-        Kind::IronMine => ([122, 118, 110], [176, 104, 66]),
-        Kind::Warehouse => ([108, 88, 62], [136, 100, 62]),
-        Kind::Tavern => ([146, 122, 76], [108, 88, 62]),
-        Kind::Mill => ([118, 60, 50], [188, 166, 132]),
-        Kind::Bakery => ([104, 80, 58], [255, 170, 60]),
-        Kind::Market => ([188, 166, 132], [150, 40, 38]),
-        Kind::Dock => ([104, 80, 58], [150, 120, 78]),
-        Kind::Smithy => ([108, 88, 62], [255, 150, 60]),
-        Kind::Bridge => ([150, 120, 78], [96, 70, 44]),
-    }
-}
-
-/// Draws a kind of building seen from above, its door downward, fitted into
-/// a square of `size` pixels: its own outline, so every kind is told apart.
-fn draw_kind(frame: &mut Frame, kind: Kind, x: i32, y: i32, size: i32) {
-    let pose = Pose { kind, x: 0.0, y: 0.0, dx: 0.0, dy: 1.0 };
-    let scale = (size as f32 - 3.0) / (2.0 * kind.radius());
-    let c = size as f32 / 2.0;
-    let (main, rest) = kind_colours(kind);
-    for j in 0..size {
-        for i in 0..size {
-            let (wx, wy) = ((i as f32 + 0.5 - c) / scale, (j as f32 + 0.5 - c) / scale);
-            let (u, v) = pose.local(wx, wy);
-            match kind.parts().iter().position(|p| p.holds(u, v, 0.0)) {
-                // Lit from the north-west, like everything in the world.
-                Some(part) => {
-                    let base = if part == 0 { main } else { rest };
-                    let lit = if wx + wy < 0.0 { 1.15 } else { 0.85 };
-                    frame.put(x + i, y + j, base.map(|k| (k as f32 * lit).min(255.0) as u8));
-                }
-                None if pose.contains(wx, wy, 1.2 / scale) => frame.put(x + i, y + j, [30, 24, 20]),
-                None => {}
-            }
-        }
-    }
-}
+/// A 12 x 12 picture for each building on the build menu: what it is for,
+/// not what it looks like. Made like the goods' icons.
+const BUILDING_ICONS: [(Option<Kind>, Icon); 15] = [
+    // A house.
+    (Some(Kind::House), (
+        [
+            "............",
+            ".....oo.....",
+            "....orro....",
+            "...orrrro...",
+            "..orrrrrro..",
+            ".orrrrrrrro.",
+            "oooooooooooo",
+            ".owwwwwwwwo.",
+            ".ownnwwddwo.",
+            ".ownnwwddwo.",
+            ".owwwwwddwo.",
+            ".oooooooooo.",
+        ],
+        &[(b'r', [176, 72, 52]), (b'w', [204, 172, 120]), (b'd', [96, 62, 40]), (b'n', [250, 210, 110])],
+    )),
+    // A bucket of water.
+    (Some(Kind::Well), (
+        [
+            "...oooooo...",
+            "..o......o..",
+            "..o......o..",
+            ".oooooooooo.",
+            ".owwwwwwwwo.",
+            ".obbbbbbbbo.",
+            ".occcccccco.",
+            "..obbbbbbo..",
+            "..obbbbbbo..",
+            "..occcccco..",
+            "...oooooo...",
+            "............",
+        ],
+        &[(b'w', [90, 150, 210]), (b'b', [150, 110, 64]), (b'c', [90, 90, 96])],
+    )),
+    // A fire.
+    (Some(Kind::FirePit), (
+        [
+            "......o.....",
+            ".....oro....",
+            ".....orro...",
+            "....orrro...",
+            "...orryrro..",
+            "..orryyrro..",
+            "..oryyyyro..",
+            "..oryyyyro..",
+            "...oryyro...",
+            "..oooooooo..",
+            ".obbbbbbbbo.",
+            "..oooooooo..",
+        ],
+        &[(b'r', [222, 84, 40]), (b'y', [255, 212, 92]), (b'b', [120, 84, 50])],
+    )),
+    // A mug of ale.
+    (Some(Kind::Tavern), (
+        [
+            "............",
+            "..ffffff....",
+            ".offfffffo..",
+            ".oaaaaaaaooo",
+            ".oabaaaaaa.o",
+            ".oabaaaaaa.o",
+            ".oabaaaaaa.o",
+            ".oaaaaaaaooo",
+            ".oaaaaaaao..",
+            ".oaaaaaaao..",
+            ".oooooooooo.",
+            "............",
+        ],
+        &[(b'f', [240, 236, 220]), (b'a', [200, 140, 50]), (b'b', [240, 190, 100])],
+    )),
+    // A stall under a striped awning.
+    (Some(Kind::Market), (
+        [
+            "............",
+            "oooooooooooo",
+            "orwrwrwrwrwo",
+            "orwrwrwrwrwo",
+            "oooooooooooo",
+            ".o........o.",
+            ".o.yy.gg..o.",
+            ".oooooooooo.",
+            ".obbbbbbbbo.",
+            ".obbbbbbbbo.",
+            ".oooooooooo.",
+            "............",
+        ],
+        &[(b'r', [170, 48, 44]), (b'w', [232, 220, 196]), (b'y', [232, 190, 80]), (b'g', [100, 160, 70]), (b'b', [140, 100, 60])],
+    )),
+    // A mushroom.
+    (Some(Kind::Hunter), (
+        [
+            "............",
+            "....oooo....",
+            "..oorrrroo..",
+            ".orrwrrrwro.",
+            ".orrrrrrrro.",
+            "oorwrrrrwroo",
+            ".oooooooooo.",
+            "....owwo....",
+            "....owwo....",
+            "....owwo....",
+            "...owwwwo...",
+            "...oooooo...",
+        ],
+        &[(b'r', [196, 64, 48]), (b'w', [236, 226, 206])],
+    )),
+    // A fish.
+    (Some(Kind::Dock), (
+        [
+            "............",
+            "............",
+            "........o...",
+            "...ooooooo.o",
+            ".oobbbbbbooo",
+            "obebbbbbbbbo",
+            "obbbbbbbbbbo",
+            ".oowwwwwwooo",
+            "...ooooooo.o",
+            "........o...",
+            "............",
+            "............",
+        ],
+        &[(b'b', [110, 150, 176]), (b'w', [200, 220, 232]), (b'e', [20, 20, 24])],
+    )),
+    // Windmill sails.
+    (Some(Kind::Mill), (
+        [
+            "s....s....s.",
+            ".s...s...s..",
+            "..s..s..s...",
+            "...s.s.s....",
+            "....sss.....",
+            "sssssbsssss.",
+            "....sss.....",
+            "...s.s.s....",
+            "..s..s..s...",
+            ".s...s...s..",
+            "s....s....s.",
+            "............",
+        ],
+        &[(b's', [226, 216, 196]), (b'b', [176, 90, 64])],
+    )),
+    // An axe.
+    (Some(Kind::Woodcutter), (
+        [
+            "..ooo.......",
+            ".oaaao......",
+            "oaaccao.....",
+            "oaacccho....",
+            "oaaccaoh....",
+            ".oaaao..h...",
+            "..ooo....h..",
+            "..........h.",
+            "...........h",
+            "............",
+            "............",
+            "............",
+        ],
+        &[(b'a', [160, 164, 176]), (b'c', [220, 224, 232]), (b'h', [150, 110, 64])],
+    )),
+    // A pickaxe.
+    (Some(Kind::Mine), (
+        [
+            ".oooooooooo.",
+            "oaaaaaaaaaao",
+            "oo...h....oo",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            "....ooo.....",
+            "............",
+        ],
+        &[(b'a', [160, 164, 176]), (b'h', [150, 110, 64])],
+    )),
+    // An anvil.
+    (Some(Kind::Smithy), (
+        [
+            "............",
+            "............",
+            "oooooooooo..",
+            "oaaaaaaaaaoo",
+            ".oaaaaaaaaao",
+            "..ooaaaaoo..",
+            "....oaao....",
+            "....oaao....",
+            "...oaaaao...",
+            "..oooooooo..",
+            "............",
+            "............",
+        ],
+        &[(b'a', [110, 112, 124])],
+    )),
+    // A crate.
+    (Some(Kind::Warehouse), (
+        [
+            "oooooooooooo",
+            "obbbbbbbbbbo",
+            "obcbbbbbbcbo",
+            "obbcbbbbcbbo",
+            "obbbcbbcbbbo",
+            "obbbbccbbbbo",
+            "obbbbccbbbbo",
+            "obbbcbbcbbbo",
+            "obbcbbbbcbbo",
+            "obcbbbbbbcbo",
+            "obbbbbbbbbbo",
+            "oooooooooooo",
+        ],
+        &[(b'b', [176, 130, 72]), (b'c', [110, 76, 42])],
+    )),
+    // A bridge over water.
+    (Some(Kind::Bridge), (
+        [
+            "............",
+            "............",
+            "............",
+            "............",
+            "...oooooo...",
+            "oooobbbboooo",
+            "obbbbbbbbbbo",
+            "obooo..ooobo",
+            "obo......obo",
+            "wwwwwwwwwwww",
+            "wvwwwwvwwwww",
+            "wwwwvwwwwwvw",
+        ],
+        &[(b'b', [150, 110, 64]), (b'w', [70, 120, 170]), (b'v', [140, 180, 220])],
+    )),
+    // A banner.
+    (Some(Kind::TownHall), (
+        [
+            "o...........",
+            "orrrrrrrro..",
+            "oryyrrrrro..",
+            "orrrryyrro..",
+            "orrrrrrrro..",
+            "orrrrrrro...",
+            "orrrrrro....",
+            "o...........",
+            "o...........",
+            "o...........",
+            "o...........",
+            "oo..........",
+        ],
+        &[(b'r', [170, 48, 44]), (b'y', [232, 190, 80])],
+    )),
+    // Clearing away.
+    (None, (
+        [
+            "............",
+            ".oo......oo.",
+            ".orro..orro.",
+            "..orro.orro.",
+            "...orrorro..",
+            "....orrro...",
+            "....orrro...",
+            "...orrorro..",
+            "..orro..orro",
+            ".orro....oro",
+            ".oo......oo.",
+            "............",
+        ],
+        &[(b'r', [214, 80, 64])],
+    )),
+];
 
 /// Breaks a line of text into lines no wider than `width`, at its " - "
 /// separators where it can, else between words.
@@ -509,12 +735,30 @@ fn wrap(line: &str, width: i32) -> Vec<String> {
 
 /// Draws one of the goods' icons with its top-left corner at (x, y).
 fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
-    let (rows, colours) = &ICONS[cargo];
+    draw_picture(frame, &ICONS[cargo], x, y, 1);
+}
+
+/// The picture for a building on the build menu (`None`: clearing away):
+/// its own, or that of the goods it makes.
+fn building_icon(kind: Option<Kind>) -> &'static Icon {
+    match kind {
+        Some(Kind::Farm) => &ICONS[Cargo::Grain as usize],
+        Some(Kind::Bakery) => &ICONS[Cargo::Bread as usize],
+        Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
+        Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
+        kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
+    }
+}
+
+/// Draws a 12 x 12 picture at (x, y), every pixel `scale` pixels square.
+fn draw_picture(frame: &mut Frame, (rows, colours): &Icon, x: i32, y: i32, scale: i32) {
     for (j, row) in rows.iter().enumerate() {
         for (i, ch) in row.bytes().enumerate() {
             let colour = if ch == b'o' { Some([24, 20, 18]) } else { colours.iter().find(|(c, _)| *c == ch).map(|(_, rgb)| *rgb) };
             if let Some(rgb) = colour {
-                frame.put(x + i as i32, y + j as i32, rgb);
+                for (sx, sy) in (0..scale * scale).map(|k| (k % scale, k / scale)) {
+                    frame.put(x + i as i32 * scale + sx, y + j as i32 * scale + sy, rgb);
+                }
             }
         }
     }
@@ -1262,20 +1506,20 @@ impl Session {
                     // A building: its picture, its key in the corner.
                     // Dimmed while the woodpile cannot pay for it.
                     Button::Pick(tool) => {
-                        match tool {
-                            Tool::Build(kind) => {
-                                draw_kind(frame, kind, bx, by, TILE);
-                                if kind.wood_cost() > g.wood {
-                                    frame.rect_blend(bx + 1, by + 1, w - 2, h - 2, [0, 0, 0], 130);
-                                }
-                            }
-                            _ => text(frame, bx + 10, by + 10, "X", WARN),
+                        let kind = match tool {
+                            Tool::Build(kind) => Some(kind),
+                            _ => None,
+                        };
+                        draw_picture(frame, building_icon(kind), bx, by, 2);
+                        frame.outline(bx, by, w, h, edge);
+                        if kind.is_some_and(|k| k.wood_cost() > g.wood) {
+                            frame.rect_blend(bx + 1, by + 1, w - 2, h - 2, [0, 0, 0], 130);
                         }
-                        text(frame, bx + 2, by + 2, &label[..1], if active { [250, 226, 170] } else { DIM });
+                        text_shadow(frame, bx + 2, by + 2, &label[..1], if active { [250, 226, 170] } else { INK });
                     }
-                    // A category: a building of its kind, and its name.
+                    // A category: a picture for it, and its name.
                     Button::Tab(c) => {
-                        draw_kind(frame, MENU_PICTURES[c], bx + 2, by + 1, 13);
+                        draw_picture(frame, building_icon(Some(MENU_PICTURES[c])), bx + 2, by + 2, 1);
                         text(frame, bx + 17, by + 5, label, if active { [250, 226, 170] } else { INK });
                     }
                 }

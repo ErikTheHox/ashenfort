@@ -181,7 +181,8 @@ impl Game {
     /// The nearest standing tree that can be reached from the hut. Looks along
     /// sixteen directions, turned a little each time, and takes the closest
     /// hit, so the cutting spreads evenly around the hut.
-    pub(super) fn find_tree(&self, from: (f32, f32), hut: u16) -> Option<(f32, f32)> {
+    /// A forester (`any` false) spares young trees; anyone else fells whatever stands.
+    pub(super) fn find_tree(&self, from: (f32, f32), hut: u16, any: bool) -> Option<(f32, f32)> {
         let field = self.fields.get(hut as usize)?.as_ref()?;
         let reach = (LODGE_RADIUS * CELL) as f32 - 8.0;
         // A small rotation without trigonometry: (1, t) normalised.
@@ -196,7 +197,7 @@ impl Game {
                 if !self.world.inside(x as i32, y as i32) {
                     break;
                 }
-                if self.grown_tree(x as i32, y as i32) && field.reaches(x, y) {
+                if self.tree_at(x as i32, y as i32, any) && field.reaches(x, y) {
                     best = Some((r, (x, y)));
                     break;
                 }
@@ -207,13 +208,13 @@ impl Game {
     }
 
     /// A standing tree within a few steps of a point.
-    pub(super) fn tree_near(&self, x: f32, y: f32) -> Option<(f32, f32)> {
+    pub(super) fn tree_near(&self, x: f32, y: f32, any: bool) -> Option<(f32, f32)> {
         let mut best: Option<(i32, (f32, f32))> = None;
         for dy in (-26i32..=26).step_by(2) {
             for dx in (-26i32..=26).step_by(2) {
                 let (px, py) = (x as i32 + dx, y as i32 + dy);
                 let d = dx * dx + dy * dy;
-                if self.grown_tree(px, py) && best.is_none_or(|(best_d, _)| d < best_d)
+                if self.tree_at(px, py, any) && best.is_none_or(|(best_d, _)| d < best_d)
                 {
                     best = Some((d, (px as f32 + 0.5, py as f32 + 0.5)));
                 }
@@ -222,8 +223,10 @@ impl Game {
         best.map(|(_, spot)| spot)
     }
 
-    /// Brings down the tree at a point. Returns false if there was none.
-    pub(super) fn fell(&mut self, x: f32, y: f32) -> bool {
+    /// Brings down the tree at a point, and with `replant` - a forester's
+    /// way - sets a sapling at the stump. Returns false if there was nothing
+    /// big enough to give wood.
+    pub(super) fn fell(&mut self, x: f32, y: f32, replant: bool) -> bool {
         let mut cleared = 0;
         for dy in -4i32..=4 {
             for dx in -4i32..=4 {
@@ -238,15 +241,22 @@ impl Game {
         if cleared > 0 {
             self.world.touch(x as usize, y as usize);
         }
-        // A woodcutter plants where he fells.
-        if cleared >= 5 {
+        if replant && cleared >= 5 {
             self.plant_sapling(x as i32, y as i32);
         }
         cleared >= 5
     }
 
-    /// Is there a tree here big enough to be worth felling? Saplings and
-    /// young trees, only a few pixels across, are left to grow.
+    /// Is there a tree here to fell? With `any`, whatever stands; without,
+    /// only one big enough to be worth it - saplings and young trees, a few
+    /// pixels across, are left to grow.
+    fn tree_at(&self, x: i32, y: i32, any: bool) -> bool {
+        if any {
+            return self.world.inside(x, y) && self.world.canopy[self.world.idx(x as usize, y as usize)] != 0;
+        }
+        self.grown_tree(x, y)
+    }
+
     fn grown_tree(&self, x: i32, y: i32) -> bool {
         let w = &self.world;
         [(0, 0), (2, 0), (-2, 0), (0, 2), (0, -2)].iter().all(|&(dx, dy)| w.inside(x + dx, y + dy) && w.canopy[w.idx((x + dx) as usize, (y + dy) as usize)] != 0)

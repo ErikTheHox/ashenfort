@@ -55,14 +55,17 @@ pub const WEAR_KILLS_CANOPY: u8 = 120;
 /// A cell is blocked when at least this many of its 16 pixels are built on.
 /// Lower and narrow gaps between houses seal shut; higher and people cut corners.
 pub const BLOCK_PIXELS: u32 = 7;
-pub const COST_ROAD: u32 = 8;
+pub const COST_ROAD: u32 = 6;
+/// A bridge costs ten times ordinary ground to cross, so people take one
+/// only when they must cross the water.
+pub const COST_BRIDGE: u32 = 200;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_MARSH: u32 = 56;
 pub const COST_FIELD: u32 = 32;
 pub const COST_FOREST: u32 = 34;
 /// Cell-average wear at which ground is as cheap as it gets.
-pub const WEAR_FULL_ROAD: u32 = 110;
+pub const WEAR_FULL_ROAD: u32 = 80;
 /// Fields are rebuilt this often (ticks) and installed INSTALL_DELAY ticks later.
 pub const NAV_REFRESH_TICKS: u64 = 120;
 pub const NAV_INSTALL_DELAY: u64 = 40;
@@ -80,7 +83,7 @@ pub const FAR_INSTALL_DELAY: u64 = 1200;
 /// Most windowed fields rebuilt per refresh round.
 pub const HUB_FIELDS_PER_ROUND: usize = 96;
 /// A straight chord replaces a grid path when it costs at most this factor more.
-pub const CHORD_SLACK: f32 = 1.02;
+pub const CHORD_SLACK: f32 = 1.05;
 
 // --- People ----------------------------------------------------------------
 /// Walking speed in pixels per tick.

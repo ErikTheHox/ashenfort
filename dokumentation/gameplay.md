@@ -97,7 +97,8 @@ house is most of a day's work for three people, and the trades' buildings, store
 take two to four times as long.
 
 The bottom of the screen is the build menu, on a panel of its own: a row of categories (homes,
-food, industry, town), each with a picture of one of its buildings; clicking one opens its
+food, industry, town), each with a picture; every building is shown by a picture of what it is
+for - a bucket for the well, a mug for the tavern, a fish for the dock, an anvil for the smithy; clicking one opens its
 buildings above it. A building the woodpile cannot pay for is dimmed. Pointing at one gives its
 name, its cost in wood and how many it employs. Every building also has its own key.
 
@@ -158,9 +159,10 @@ so the ground between is left for the town to grow into.
 Nobody with free hands sits idle while supplies are low: with less than about ten days of wood
 they fell the nearest trees, and with less than ten days of food per head they go foraging.
 
-A woodcutter is a forester too. Besides the sapling left at every stump, one is set on bare
-ground near by after each tree felled - which takes about as long again - so the forest spreads
-onto land that had none.
+A woodcutter is a forester too. Only foresters spare the young trees, and besides the sapling
+left at every stump they set one on bare ground near by after each tree felled - which takes
+about as long again - so the forest spreads onto land that had none. Anyone else who fells
+trees takes whatever stands and plants nothing.
 
 They do not open stone mines; stone has no use yet.
 
@@ -312,8 +314,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 
 The top bar shows the people (how many, children, free beds, without work, homeless, on their
 way) and every good in store as a small picture with a number; pointing at one names it and
-gives its limit and yesterday's coming and going. The build menu shows each building as its own
-shape seen from above, with its key in the corner; pointing at one names it.
+gives its limit and yesterday's coming and going. The build menu shows each building as a picture of
+what it is for, with its key in the corner; pointing at one names it.
 
 `Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
 trades from the one filled first to the one filled last, each with its hands at work out of the

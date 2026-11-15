@@ -54,7 +54,7 @@ pub struct Part {
 impl Part {
     /// Does the piece, grown by `margin`, hold the local point?
     #[inline]
-    pub fn holds(&self, u: f32, v: f32, margin: f32) -> bool {
+    fn holds(&self, u: f32, v: f32, margin: f32) -> bool {
         let (du, dv) = (u - self.u, v - self.v);
         match self.shape {
             Shape::Rect(hw, hd) => du.abs() <= hw + margin && dv.abs() <= hd + margin,

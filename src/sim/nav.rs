@@ -3,9 +3,11 @@
 //!
 //! Costs fall as ground wears, which is the feedback that turns foot traffic
 //! into roads. Three things keep the result from locking into grid staircases:
-//! wear is blurred across cells before it becomes a cost (nearby trails merge),
-//! worn ground is at most twice as cheap as grass (no absurd detours), and grid
-//! paths are replaced by straight chords wherever the chord costs no more.
+//! wear is blurred across cells two either way before it becomes a cost (nearby
+//! trails merge into one), worn ground is at most about three times as cheap as
+//! grass (no absurd detours), and grid paths are replaced by straight chords
+//! wherever the chord costs at most a little more. A bridge costs ten times
+//! ordinary ground, so it is crossed only when the water must be.
 
 use crate::config::*;
 use crate::rng::hash2;
@@ -61,7 +63,9 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     let half = (CELL * CELL / 2) as u32;
     let base = if building >= BLOCK_PIXELS || water >= half {
         0
-    } else if bridge > 0 || road * 4 >= CELL as u32 * CELL as u32 {
+    } else if bridge > 0 {
+        COST_BRIDGE
+    } else if road * 4 >= CELL as u32 * CELL as u32 {
         COST_ROAD
     } else if marsh >= half {
         COST_MARSH
@@ -79,31 +83,33 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
 
 fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     let b = base[cy * n + cx] as u32;
-    if b == 0 {
-        return 0;
+    // Nothing makes a bridge cheaper to cross.
+    if b == 0 || b == COST_BRIDGE {
+        return b as u8;
     }
-    const KERNEL: [u32; 9] = [1, 2, 1, 2, 4, 2, 1, 2, 1];
+    // Wear is blurred over the cells two either way, weighted toward the
+    // middle, so a trail pulls a parallel one onto it and they merge.
     let (mut sum, mut weight, mut beside_wall) = (0u32, 0u32, false);
-    for dy in -1i32..=1 {
-        for dx in -1i32..=1 {
+    for dy in -2i32..=2 {
+        for dx in -2i32..=2 {
             let (x, y) = (cx as i32 + dx, cy as i32 + dy);
             if x < 0 || y < 0 || x >= n as i32 || y >= n as i32 {
                 continue;
             }
             let j = y as usize * n + x as usize;
             if base[j] == 0 {
-                beside_wall |= dx == 0 || dy == 0;
+                beside_wall |= dx.abs() + dy.abs() == 1;
                 continue;
             }
-            let k = KERNEL[((dy + 1) * 3 + dx + 1) as usize];
+            let k = ((3 - dx.abs()) * (3 - dy.abs())) as u32;
             sum += wear[j] as u32 * k;
             weight += k;
         }
     }
     let w = (sum / weight).min(WEAR_FULL_ROAD);
     let mut c = b - b.saturating_sub(COST_ROAD) * w / WEAR_FULL_ROAD;
-    // A little fixed noise makes paths meander instead of running ruler-straight.
-    c = c * (93 + hash2(cx as u32, cy as u32, 11) % 15) / 100;
+    // A touch of fixed noise keeps paths from running ruler-straight.
+    c = c * (97 + hash2(cx as u32, cy as u32, 11) % 7) / 100;
     // Keep people from scraping along walls.
     if beside_wall {
         c += 5;
@@ -142,11 +148,11 @@ impl Nav {
                 (self.base[i], self.wear[i]) = (base, wear);
             }
         }
-        // Costs blur wear over neighbours, so include a one-cell border.
+        // Costs blur wear over the cells two either way, so include a two-cell border.
         let (base, wear) = (&self.base, &self.wear);
         let border = |c: usize| {
             let (x0, y0) = origin(c);
-            (x0.saturating_sub(1), (x0 + cells + 1).min(n), y0.saturating_sub(1), (y0 + cells + 1).min(n))
+            (x0.saturating_sub(2), (x0 + cells + 2).min(n), y0.saturating_sub(2), (y0 + cells + 2).min(n))
         };
         let costs: Vec<Vec<u8>> = dirty
             .par_iter()
@@ -192,8 +198,8 @@ impl Nav {
                 (self.base[i], self.wear[i]) = scan_cell(world, cx as usize, cy as usize);
             }
         }
-        for cy in (cy0 - 1).max(0)..=(cy1 + 1).min(n - 1) {
-            for cx in (cx0 - 1).max(0)..=(cx1 + 1).min(n - 1) {
+        for cy in (cy0 - 2).max(0)..=(cy1 + 2).min(n - 1) {
+            for cx in (cx0 - 2).max(0)..=(cx1 + 2).min(n - 1) {
                 self.cost[(cy * n + cx) as usize] = cell_cost(&self.base, &self.wear, self.n, cx as usize, cy as usize);
             }
         }
