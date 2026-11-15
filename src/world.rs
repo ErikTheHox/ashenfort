@@ -179,12 +179,14 @@ const RIVER_SWING: f32 = 1100.0;
 const RIVER_BEND: f32 = 1400.0;
 const RIVER_WIGGLE: (f32, f32) = (160.0, 280.0);
 const RIVER_PASS: f32 = 260.0;
-const RIVER_HALF_WIDTH: (f32, f32) = (6.0, 14.0);
+const RIVER_HALF_WIDTH: (f32, f32) = (4.8, 10.8);
 const RIVER_POOL: f32 = 48.0;
 /// How sharply the river turns is measured over this many pixels either way;
-/// a turn that bows this far out of line doubles its width.
+/// a turn that bows this far out of line doubles its width, and a sharper one
+/// up to triples it. Straight stretches stay narrow.
 const RIVER_BEND_SPAN: usize = 40;
-const RIVER_BEND_WIDEN: f32 = 12.0;
+const RIVER_BEND_WIDEN: f32 = 6.0;
+const RIVER_BEND_MOST: f32 = 2.0;
 
 /// Where a river runs: its centre across the map, at every step along it.
 /// It flows one way from edge to edge, never doubling back and never closing
@@ -220,7 +222,7 @@ impl River {
             let (a, b) = (t.saturating_sub(RIVER_BEND_SPAN), (t + RIVER_BEND_SPAN).min(size - 1));
             ((centre[a] + centre[b]) / 2.0 - centre[t]).abs()
         };
-        let main: Vec<(f32, f32)> = (0..size).map(|t| (centre[t], width(t as f32) * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(1.0)))).collect();
+        let main: Vec<(f32, f32)> = (0..size).map(|t| (centre[t], width(t as f32) * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(RIVER_BEND_MOST)))).collect();
         let mut channels = vec![main];
         // Two forks, each an arm that leaves the main stream - away from the
         // start - and draws further from it all the way to the edge of the map.

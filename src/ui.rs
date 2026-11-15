@@ -30,6 +30,8 @@ pub enum Key {
     Cancel,
     Help,
     People,
+    /// Turns the house tool's snapping into rows on or off.
+    Snap,
 }
 
 /// What the player did this frame. Mouse position is in framebuffer pixels.
@@ -212,7 +214,7 @@ fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
 
-const HELP: [&str; 20] = [
+const HELP: [&str; 21] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "",
@@ -229,6 +231,7 @@ const HELP: [&str; 20] = [
     "CLICK                        MARK THE SITE",
     "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
+    "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
@@ -255,6 +258,8 @@ pub struct Session {
     menu: Option<usize>,
     /// Zoomed in past 1:1: the window shows every framebuffer pixel twice as large.
     pub magnified: bool,
+    /// Whether a house in hand settles into the plot beside a house (J toggles).
+    snap: bool,
     /// Facing of the building being placed, in radians. It is the player's to
     /// set, and stays as set from one building to the next.
     angle: f32,
@@ -315,6 +320,7 @@ impl Session {
             people: false,
             menu: None,
             magnified: false,
+            snap: true,
             angle: std::f32::consts::FRAC_PI_2,
             anchor: None,
             message: String::new(),
@@ -369,6 +375,10 @@ impl Session {
                 Key::Cancel => self.tool = Tool::None,
                 Key::Help => self.help = !self.help,
                 Key::People => self.people = !self.people,
+                Key::Snap => {
+                    self.snap = !self.snap;
+                    self.say(if self.snap { "HOUSES SNAP INTO ROWS" } else { "HOUSES GO WHERE YOU PUT THEM" });
+                }
             }
         }
 
@@ -434,7 +444,7 @@ impl Session {
                 let free = Pose { kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
-                let pose = if kind == Kind::House && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
+                let pose = if kind == Kind::House && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(x, y).unwrap_or(free)
                 } else {
                     free
@@ -916,7 +926,12 @@ impl Session {
             // The name of the building under the cursor.
             centred(frame, layout.y - 9, &label[2..], INK);
         } else if matches!(self.tool, Tool::Build(_)) {
-            centred(frame, layout.y - 9, "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS", DIM);
+            let hint = if self.tool == Tool::Build(Kind::House) {
+                if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - SCROLL TO TURN - J: SNAP INTO ROWS" }
+            } else {
+                "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"
+            };
+            centred(frame, layout.y - 9, hint, DIM);
         }
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
             centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);

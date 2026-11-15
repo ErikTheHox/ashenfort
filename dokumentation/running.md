@@ -45,7 +45,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `X` | Remove a building or site |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
-| Placing a house | It settles into the free plot nearest the cursor beside a house: along its row, or across the street. Hold `Shift` to place it freely |
+| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, to any angle |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | `Space`, or the `II` button | Pause |

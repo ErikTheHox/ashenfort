@@ -28,7 +28,8 @@ differently.
 There is always an outcrop with coal and one with iron a short walk from the start.
 
 A river runs through the land, in at one edge of the map and out at the opposite one; it never
-loops back on itself. It sweeps in long curves with tighter bends on top, widens on its bends,
+loops back on itself. It sweeps in long curves with tighter bends on top, runs narrow on its
+straights and up to three times as wide on its bends,
 and here and there opens into a pool up to 96 pixels across. In places an arm forks off and runs
 to the edge on its own. It never runs through the starting glade but passes some 260 pixels
 from it. There are no fords: water is crossed by bridge or not at all. Fishing docks stand on

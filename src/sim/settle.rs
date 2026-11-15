@@ -291,9 +291,10 @@ impl Game {
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
     }
 
-    /// The free plot nearest (x, y) beside a house within reach: the next one
-    /// along its row (past a cross street if the row is full), or across the
-    /// street, door to door. For the player's house tool.
+    /// The free plot beside a house that (x, y) is close to - within
+    /// SNAP_REACH: the next one along its row (past a cross street if the row
+    /// is full), or across the street, door to door. For the player's house
+    /// tool; away from any such plot the house goes where it is put.
     pub fn plot_beside_house(&self, x: f32, y: f32) -> Option<Pose> {
         let near = |b: &&Building| b.kind() == Kind::House && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < (2.0 * ROW_STREET).powi(2);
         let mut best: Option<(f32, Pose)> = None;
@@ -310,7 +311,7 @@ impl Game {
                 }
             }
         }
-        best.map(|(_, pose)| pose)
+        best.filter(|(d, _)| *d < SNAP_REACH * SNAP_REACH).map(|(_, pose)| pose)
     }
 
     /// How many houses stand in the row this house is in, counting from it
@@ -503,7 +504,7 @@ impl Game {
         let mut free = true;
         // Houses may stand close: a neighbour's porch, woodbox or garden can
         // be a step away. Everything else keeps a wider berth.
-        let margin = if pose.kind == Kind::House { 2.0 } else { 5.0 };
+        let margin = if pose.kind == Kind::House { 1.0 } else { 5.0 };
         pose.pixels(margin, |x, y, _, _| {
             if self.world.inside(x, y) {
                 let i = self.world.idx(x as usize, y as usize);

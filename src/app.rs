@@ -68,6 +68,7 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::Escape, Key::Cancel),
         (KeyCode::F1, Key::Help),
         (KeyCode::Tab, Key::People),
+        (KeyCode::J, Key::Snap),
     ];
     for (code, key) in bindings {
         if is_key_pressed(code) {
