@@ -70,6 +70,31 @@ impl Pose {
         }
     }
 
+    /// True if the straight walk from `a` to `b` passes through the footprint
+    /// (treated as its bounding rectangle).
+    pub fn crosses(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let (hw, hd) = self.kind.half();
+        let (au, av) = self.local(a.0, a.1);
+        let (bu, bv) = self.local(b.0, b.1);
+        // Clip the segment against the two slabs of the rectangle.
+        let (mut t0, mut t1) = (0.0f32, 1.0f32);
+        for (p, d, h) in [(au, bu - au, hw), (av, bv - av, hd)] {
+            if d.abs() < 1e-6 {
+                if p.abs() > h {
+                    return false;
+                }
+            } else {
+                let (ta, tb) = ((-h - p) / d, (h - p) / d);
+                t0 = t0.max(ta.min(tb));
+                t1 = t1.min(ta.max(tb));
+                if t0 > t1 {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     /// Calls `f(x, y, u, v)` for every pixel whose centre lies inside the footprint
     /// grown by `margin`.
     pub fn pixels(&self, margin: f32, mut f: impl FnMut(i32, i32, f32, f32)) {

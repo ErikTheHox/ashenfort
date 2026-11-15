@@ -121,6 +121,7 @@ impl Farm {
                         continue;
                     }
                     world.cover[i] = C_SOWN;
+                    world.touch(x as usize, y as usize);
                     self.sown += 1;
                     self.front = here;
                     if self.sown >= FIELD_CAP {
@@ -138,6 +139,7 @@ impl Farm {
                         continue;
                     }
                     world.cover[i] = C_STUBBLE;
+                    world.touch(x as usize, y as usize);
                     self.front = here;
                     return true;
                 }

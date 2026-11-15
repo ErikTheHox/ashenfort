@@ -158,13 +158,26 @@ impl Game {
             self.fields[idx] = Some(self.hub_field(idx));
         }
 
-        // Nobody stays underneath a new building.
+        // Nobody stays underneath a new building, and anyone whose way led
+        // through it stops until the flow fields have been rebuilt around it.
         let door_px = (door.0 as f32, door.1 as f32);
         for n in self.npcs.iter_mut() {
-            if n.state != State::Home && pose.contains(n.x, n.y, 1.5) {
+            if n.state == State::Home {
+                continue;
+            }
+            let under = pose.contains(n.x, n.y, 1.5);
+            if under {
                 (n.x, n.y) = door_px;
+            }
+            let mut from = (n.x, n.y);
+            let blocked = n.path.iter().skip(n.next).any(|&to| {
+                let hit = pose.crosses(from, to);
+                from = to;
+                hit
+            });
+            if under || blocked {
                 n.state = State::Wait;
-                n.timer = 5;
+                n.timer = NAV_INSTALL_DELAY as u32 + 5;
                 n.at = NONE;
                 n.path.clear();
             }
@@ -174,18 +187,25 @@ impl Game {
             Kind::TownHall => {
                 self.hall = Some(idx as u16);
                 self.food = START_FOOD;
-                for k in 0..START_SETTLERS {
-                    let mut n = Npc::new(self.next_id, door_px.0 + (k % 3) as f32 - 1.0, door_px.1 + (k / 3) as f32 - 0.5);
-                    n.at = idx as u16;
-                    self.next_id += 1;
-                    self.npcs.push(n);
-                }
+                self.add_settlers(START_SETTLERS);
             }
             // A new fire may be closer: let everyone choose again.
             Kind::FirePit => self.npcs.iter_mut().for_each(|n| n.pit = NONE),
             _ => {}
         }
         Ok(idx as u16)
+    }
+
+    /// Adds villagers standing at the town hall door.
+    pub fn add_settlers(&mut self, count: u32) {
+        let Some(Some(hall)) = self.hall.map(|h| self.buildings[h as usize].as_ref()) else { return };
+        let (door, at) = (hall.door_px(), self.hall.unwrap_or(NONE));
+        for k in 0..count {
+            let mut n = Npc::new(self.next_id, door.0 + (k % 3) as f32 - 1.0, door.1 + (k / 3 % 3) as f32 - 1.0);
+            n.at = at;
+            self.next_id += 1;
+            self.npcs.push(n);
+        }
     }
 
     pub fn bulldoze(&mut self, x: f32, y: f32) -> Result<(), &'static str> {
@@ -269,7 +289,7 @@ impl Game {
 
     /// Refreshes costs from the world and starts rebuilding fields in the background.
     fn start_refresh(&mut self) {
-        self.nav.rebuild(&self.world);
+        self.nav.refresh(&mut self.world);
         self.nav_dirty = false;
         self.next_refresh = self.clock.tick + NAV_REFRESH_TICKS;
         let hubs: Vec<usize> =
@@ -348,10 +368,14 @@ impl Game {
             return;
         }
         let dist2 = |b: &Building, p: (f32, f32)| (b.pose.x - p.0).powi(2) + (b.pose.y - p.1).powi(2);
+        // Looking for work or a fire means checking every farm or pit, and in a
+        // big town most people find none: only an eighth of them look each time.
+        let pass = self.clock.tick / 40;
         for n in self.npcs.iter_mut() {
             if n.state == State::Arrive {
                 continue;
             }
+            let looking = (n.id as u64 + pass).is_multiple_of(8);
             if n.home == NONE && !houses.is_empty() {
                 let (mut best, mut best_d) = (0, f32::MAX);
                 for (k, &h) in houses.iter().enumerate() {
@@ -371,13 +395,14 @@ impl Game {
             }
             let Some(Some(home)) = self.buildings.get(n.home as usize) else {
                 // Homeless: sit by the nearest fire.
-                if n.pit == NONE {
+                if n.pit == NONE && looking {
                     n.pit = nearest(&pits, &self.buildings, &self.fields, (n.x, n.y)).map_or(NONE, |(_, p)| p);
                 }
                 continue;
             };
             let door = home.door_px();
             if n.job == NONE
+                && looking
                 && let Some((k, f)) = nearest(&farms, &self.buildings, &self.fields, door)
             {
                 let b = self.buildings[f as usize].as_mut().unwrap();
@@ -387,7 +412,7 @@ impl Game {
                     farms.swap_remove(k);
                 }
             }
-            if n.pit == NONE {
+            if n.pit == NONE && looking {
                 n.pit = nearest(&pits, &self.buildings, &self.fields, door).map_or(NONE, |(_, p)| p);
             }
         }

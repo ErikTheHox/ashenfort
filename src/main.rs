@@ -1,3 +1,6 @@
+// On Windows, do not open a console window next to the game.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod app;
 
 use final_defense::config::WORLD_SIZE;

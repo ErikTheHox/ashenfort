@@ -46,6 +46,9 @@ pub struct World {
     pub canopy: Vec<u8>,
     /// One flag per CHUNK x CHUNK block: true if any pixel in it may have wear.
     pub chunk_worn: Vec<bool>,
+    /// True if something that affects walking cost changed in the chunk since
+    /// navigation last looked at it.
+    pub chunk_dirty: Vec<bool>,
 }
 
 #[inline]
@@ -71,6 +74,7 @@ impl World {
             wear: vec![0; n],
             canopy: vec![0; n],
             chunk_worn: vec![false; chunks],
+            chunk_dirty: vec![false; chunks],
         }
     }
 
@@ -186,13 +190,21 @@ impl World {
         let i = y * self.size + x;
         let w = self.wear[i].saturating_add(amount);
         self.wear[i] = w;
-        self.chunk_worn[(y / CHUNK) * (self.size / CHUNK) + x / CHUNK] = true;
+        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+        self.chunk_worn[c] = true;
+        self.chunk_dirty[c] = true;
         if w > WEAR_KILLS_CROP && (self.cover[i] == C_SOWN || self.cover[i] == C_STUBBLE) {
             self.cover[i] = C_NONE;
         }
         if w > WEAR_KILLS_CANOPY && self.canopy[i] != 0 {
             self.canopy[i] = 0;
         }
+    }
+
+    /// Notes that the cover at a pixel changed (a field was sown or cut).
+    #[inline]
+    pub fn touch(&mut self, x: usize, y: usize) {
+        self.chunk_dirty[(y / CHUNK) * (self.size / CHUNK) + x / CHUNK] = true;
     }
 
     /// Wear left by one footstep: the pixel itself and a little on its neighbours.
@@ -230,6 +242,7 @@ impl World {
                     }
                 }
                 self.chunk_worn[c] = any;
+                self.chunk_dirty[c] = true;
             }
             c += WEAR_DECAY_TICKS as usize;
         }

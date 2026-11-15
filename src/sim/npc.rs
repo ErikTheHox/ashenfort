@@ -330,11 +330,6 @@ impl Game {
         } else {
             (n.x + dx / d * NPC_SPEED, n.y + dy / d * NPC_SPEED)
         };
-        if self.nav.cost_px(nx, ny) == 0 && self.nav.cost_px(n.x, n.y) != 0 {
-            // Something was built across the way: stop until the fields catch up.
-            self.wait(n);
-            return false;
-        }
         let before = (n.x as i32, n.y as i32);
         n.x = nx;
         n.y = ny;

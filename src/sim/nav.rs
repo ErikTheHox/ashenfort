@@ -47,7 +47,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
         }
     }
     let half = (CELL * CELL / 2) as u32;
-    let base = if building > 0 || water >= half {
+    let base = if building >= BLOCK_PIXELS || water >= half {
         0
     } else if canopy >= half {
         COST_FOREST
@@ -103,6 +103,51 @@ impl Nav {
         nav
     }
 
+    /// Recomputes the cells of every chunk in which wear or fields changed.
+    pub fn refresh(&mut self, world: &mut World) {
+        let n = self.n;
+        let per_row = world.size / CHUNK;
+        let cells = CHUNK / CELL;
+        let dirty: Vec<usize> = (0..world.chunk_dirty.len()).filter(|&c| world.chunk_dirty[c]).collect();
+        let origin = |c: usize| ((c % per_row) * cells, (c / per_row) * cells);
+
+        // Scanning pixels is the expensive part: do the chunks in parallel.
+        let scanned: Vec<Vec<(u8, u8)>> = dirty
+            .par_iter()
+            .map(|&c| {
+                let (x0, y0) = origin(c);
+                (0..cells * cells).map(|k| scan_cell(world, x0 + k % cells, y0 + k / cells)).collect()
+            })
+            .collect();
+        for (&c, chunk) in dirty.iter().zip(&scanned) {
+            let (x0, y0) = origin(c);
+            for (k, &(base, wear)) in chunk.iter().enumerate() {
+                let i = (y0 + k / cells) * n + x0 + k % cells;
+                (self.base[i], self.wear[i]) = (base, wear);
+            }
+        }
+        // Costs blur wear over neighbours, so include a one-cell border.
+        let (base, wear) = (&self.base, &self.wear);
+        let border = |c: usize| {
+            let (x0, y0) = origin(c);
+            (x0.saturating_sub(1), (x0 + cells + 1).min(n), y0.saturating_sub(1), (y0 + cells + 1).min(n))
+        };
+        let costs: Vec<Vec<u8>> = dirty
+            .par_iter()
+            .map(|&c| {
+                let (xa, xb, ya, yb) = border(c);
+                (ya..yb).flat_map(|cy| (xa..xb).map(move |cx| cell_cost(base, wear, n, cx, cy))).collect()
+            })
+            .collect();
+        for (&c, chunk) in dirty.iter().zip(&costs) {
+            let (xa, xb, ya, _) = border(c);
+            for (row, values) in chunk.chunks(xb - xa).enumerate() {
+                self.cost[(ya + row) * n + xa..(ya + row) * n + xb].copy_from_slice(values);
+            }
+            world.chunk_dirty[c] = false;
+        }
+    }
+
     /// Recomputes every cell from the world.
     pub fn rebuild(&mut self, world: &World) {
         let n = self.n;
@@ -141,12 +186,6 @@ impl Nav {
     #[inline]
     pub fn cost_at(&self, cx: i32, cy: i32) -> u8 {
         if cx < 0 || cy < 0 || cx >= self.n as i32 || cy >= self.n as i32 { 0 } else { self.cost[cy as usize * self.n + cx as usize] }
-    }
-
-    /// Cost of the cell under a pixel position; 0 = blocked.
-    #[inline]
-    pub fn cost_px(&self, x: f32, y: f32) -> u8 {
-        self.cost_at((x / CELL as f32).floor() as i32, (y / CELL as f32).floor() as i32)
     }
 
     /// Follows `field` from the cell under `start` to the field's goal and writes

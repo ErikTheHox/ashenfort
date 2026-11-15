@@ -42,6 +42,9 @@ pub const WEAR_NO_SOW: u8 = 36;
 pub const WEAR_KILLS_CANOPY: u8 = 120;
 
 // --- Navigation costs (per cell; 0 = blocked) ------------------------------
+/// A cell is blocked when at least this many of its 16 pixels are built on.
+/// Lower and narrow gaps between houses seal shut; higher and people cut corners.
+pub const BLOCK_PIXELS: u32 = 7;
 pub const COST_ROAD: u32 = 10;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 24;
@@ -63,7 +66,7 @@ pub const CHORD_SLACK: f32 = 1.02;
 /// Walking speed in pixels per tick.
 pub const NPC_SPEED: f32 = 0.7;
 pub const START_SETTLERS: u32 = 6;
-pub const START_FOOD: u32 = 200;
+pub const START_FOOD: u32 = 300;
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const FARM_SLOTS: u8 = 4;
 /// Days without food before a villager dies.
@@ -71,7 +74,7 @@ pub const STARVE_DAYS: u8 = 4;
 /// Immigrants are considered this often, and only come if stored food exceeds
 /// population x IMMIGRANT_FOOD_DAYS.
 pub const IMMIGRATION_TICKS: u64 = 300;
-pub const IMMIGRANT_FOOD_DAYS: u32 = 3;
+pub const IMMIGRANT_FOOD_DAYS: u32 = 6;
 
 // --- Farms -----------------------------------------------------------------
 /// Most pixels one farm sows per year, and how far from the barn it reaches.
@@ -80,7 +83,7 @@ pub const FIELD_RADIUS: i32 = 72;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 3;
 pub const HARVEST_TICKS: u32 = 2;
-pub const HARVEST_PX_PER_FOOD: u32 = 14;
+pub const HARVEST_PX_PER_FOOD: u32 = 10;
 /// Food a farmer carries before walking it to the town hall.
 pub const CARRY_MAX: u8 = 10;
 
