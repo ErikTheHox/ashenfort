@@ -6,7 +6,7 @@ use crate::render::font::{text, text_shadow, text_width};
 use crate::render::{Camera, Frame, Renderer};
 use crate::sim::building::{Building, Kind, Pose, NONE};
 use crate::sim::land::{water_bonus, Soil};
-use crate::sim::npc::Cargo;
+use crate::sim::npc::{recipe, Cargo};
 use crate::sim::{Command, Game};
 
 /// The town screen: its width for clicks, and the line its work order starts on.
@@ -701,6 +701,40 @@ const BUILDING_ICONS: [(Option<Kind>, Icon); 15] = [
         &[(b'r', [214, 80, 64])],
     )),
 ];
+
+/// What a building is for, in a line or two for its card on the build menu:
+/// what it makes, from what, and what else it does.
+fn kind_makes(kind: Kind) -> Vec<String> {
+    // Workshops: straight from their recipes, so the card cannot go stale.
+    if let Some((from, to, need, gives, _)) = recipe(kind) {
+        let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {gives} {} FROM {need} {}", to.name(), from.name()) };
+        let extra = match kind {
+            Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
+            Kind::Well => format!("ENOUGH FOR {WELL_HOUSES} HOUSES - {} AT THE WATER'S EDGE", WELL_HOUSES * SOURCE_FACTOR as usize),
+            Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
+            _ => String::new(),
+        };
+        return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
+    }
+    let lines: &[&str] = match kind {
+        Kind::TownHall => &["STORES GOODS - THE VILLAGE EATS HERE", "KEEPS THE NIGHT WATCH"],
+        Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN"],
+        Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MILK, MEAT AND HIDES - HONEY - YARN IN WINTER"],
+        Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
+        Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
+        Kind::Hunter => &["MAKES FOOD FROM GAME, MUSHROOMS AND BERRIES"],
+        Kind::Dock => &["MAKES FOOD FROM FISH - NOT IN WINTER", "THREE TIMES AS MUCH WHILE THE SALMON RUN"],
+        Kind::Mine => &["MAKES STONE"],
+        Kind::CoalMine => &["MAKES COAL - A LUMP HEATS LIKE 2 WOOD"],
+        Kind::IronMine => &["MAKES IRON - FOR THE SMITHY"],
+        Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
+        Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "TRAVELLERS REST HERE, AND STAY MORE OFTEN"],
+        Kind::Market => &["TRAVELLERS BUY PROVISIONS FOR COIN", "MINDED BY FARM CHILDREN"],
+        Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
+        _ => &[],
+    };
+    lines.iter().map(|l| l.to_string()).collect()
+}
 
 /// Breaks a line of text into lines no wider than `width`, at its " - "
 /// separators where it can, else between words.
@@ -1539,20 +1573,49 @@ impl Session {
         if self.message_time > 0.0 {
             centred(frame, layout.y - 9, &self.message, WARN);
         } else if let Some(label) = pointed_tool {
-            // The building under the cursor: its name, what it costs, who works there.
+            // A card for the building under the cursor: what it costs, who
+            // lives or works there, and what it makes.
             let kind = hover.and_then(|(_, i)| match rows[0][i].1 {
                 Button::Pick(Tool::Build(kind)) => Some(kind),
                 _ => None,
             });
-            let line = match kind {
-                Some(kind) if kind.wood_cost() > 0 => {
-                    let hands = if kind.jobs() > 0 { format!(" - WORK FOR {}", kind.jobs()) } else { String::new() };
-                    format!("{} - {} WOOD{hands}", &label[2..], kind.wood_cost())
+            let mut lines: Vec<(String, [u8; 3])> = vec![(label[2..].to_string(), [250, 226, 170])];
+            if let Some(kind) = kind {
+                let hours = kind.build_work() / (DAY_TICKS / 24);
+                let cost = format!("COSTS {} WOOD - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", kind.wood_cost(), kind.max_builders());
+                lines.push((cost, if kind.wood_cost() > g.wood { WARN } else { INK }));
+                let people = match kind {
+                    Kind::House => format!("HOUSES {HOUSE_ADULTS} ADULTS AND {} CHILDREN", HOUSE_CAPACITY - HOUSE_ADULTS),
+                    Kind::TownHall => format!("THE NIGHT WATCH: 1 FOR EVERY {WATCH_PER_PEOPLE} PEOPLE, UP TO {WATCH_MAX}"),
+                    k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
+                    _ => String::new(),
+                };
+                if !people.is_empty() {
+                    lines.push((people, INK));
                 }
-                _ => label[2..].to_string(),
-            };
-            let short = kind.is_some_and(|k| k.wood_cost() > g.wood);
-            centred(frame, layout.y - 9, &line, if short { WARN } else { INK });
+                lines.extend(kind_makes(kind).into_iter().map(|l| (l, DIM)));
+                if kind == Kind::Smithy {
+                    lines.push(("FORGES ONLY AS MANY TOOLS AS THERE ARE HANDS TO USE THEM".to_string(), DIM));
+                }
+                if kind == Kind::Farm {
+                    lines.push((format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
+                }
+                if kind.uses_tools() {
+                    let faster = (TOOL_BOOST * 100.0) as u32;
+                    lines.push((format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE EACH - 1 IN {TOOL_LIFE} WEARS OUT A DAY"), DIM));
+                }
+            } else {
+                lines.push(("REMOVES A BUILDING OR SITE".to_string(), DIM));
+            }
+            let lines: Vec<(String, [u8; 3])> = lines.into_iter().flat_map(|(l, c)| wrap(&l, fw - 16).into_iter().map(move |part| (part, c))).collect();
+            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 10;
+            let h = lines.len() as i32 * 8 + 6;
+            let (x, y) = ((fw - w) / 2, layout.y - 6 - h);
+            frame.rect_blend(x, y, w, h, PANEL, 236);
+            frame.outline(x, y, w, h, [110, 100, 86]);
+            for (k, (line, colour)) in lines.iter().enumerate() {
+                text(frame, x + 5, y + 4 + 8 * k as i32, line, *colour);
+            }
         } else if matches!(self.tool, Tool::Build(_)) {
             let hint = if self.tool == Tool::Build(Kind::House) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - SCROLL TO TURN - J: SNAP INTO ROWS" }
@@ -1569,6 +1632,7 @@ impl Session {
             centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);
             centred(frame, fh / 2 - 15, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);
             centred(frame, fh / 2 - 6, "F1 FOR HELP", DIM);
+            centred(frame, fh / 2 + 3, &format!("MAP {}", g.world.seed), DIM);
         }
 
         if self.help {

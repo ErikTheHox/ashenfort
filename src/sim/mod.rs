@@ -111,6 +111,8 @@ pub struct Game {
     pub order: Vec<Kind>,
     /// How much faster farmers, woodcutters and miners work for their tools (1.0 = none).
     pub(crate) tool_pace: f32,
+    /// How many tools are wanted: one for every farmer, woodcutter and miner.
+    pub(crate) tool_demand: u32,
     /// What travellers have paid at the market.
     pub coin: u32,
     /// Heat left over from a lump of coal that warmed more than one house needed.
@@ -201,6 +203,7 @@ impl Game {
             water: 0,
             order: TRADES.to_vec(),
             tool_pace: 1.0,
+            tool_demand: 0,
             coin: 0,
             embers: 0,
             game: Vec::new(),
@@ -317,6 +320,7 @@ impl Game {
             }
         }
         self.tool_pace = 1.0 + TOOL_BOOST * (self.tools as f32 / hands.max(1) as f32).min(1.0);
+        self.tool_demand = hands;
         // One tool in so many wears out each day.
         if self.clock.tick.is_multiple_of(DAY_TICKS as u64) {
             let worn = hands.div_ceil(TOOL_LIFE).min(self.tools);
@@ -1217,7 +1221,7 @@ impl Game {
                     }
                 }
                 Kind::TownHall if b.workers < watch => jobs[0].push(i as u16),
-                kind if b.workers < kind.jobs() => jobs[rank[kind as usize]].push(i as u16),
+                kind if b.workers < places(b) => jobs[rank[kind as usize]].push(i as u16),
                 _ => {}
             }
         }
@@ -1320,7 +1324,8 @@ impl Game {
                 let b = self.buildings[j as usize].as_mut().unwrap();
                 b.workers += 1;
                 n.job = j;
-                if b.workers >= if b.kind() == Kind::TownHall { watch } else { b.kind().jobs() } {
+                let room = if b.kind() == Kind::TownHall { watch } else { places(b) };
+                if b.workers >= room {
                     jobs[r].swap_remove(k);
                 }
             }
@@ -1406,6 +1411,13 @@ impl Game {
         let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4])];
         output_of(b).map(|cargo| (cargo, b.stored)).into_iter().chain(yard).filter(|&(_, amount)| amount > 0).collect()
     }
+}
+
+/// How many can work at a building just now: its jobs, and on a farm that is
+/// sowing or reaping, FARM_HELPERS more besides.
+fn places(b: &Building) -> u8 {
+    let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest));
+    b.kind().jobs() + if busy { FARM_HELPERS } else { 0 }
 }
 
 /// The nearest building in `list` whose flow field reaches `from`.

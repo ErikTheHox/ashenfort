@@ -99,8 +99,9 @@ take two to four times as long.
 The bottom of the screen is the build menu, on a panel of its own: a row of categories (homes,
 food, industry, town), each with a picture; every building is shown by a picture of what it is
 for - a bucket for the well, a mug for the tavern, a fish for the dock, an anvil for the smithy; clicking one opens its
-buildings above it. A building the woodpile cannot pay for is dimmed. Pointing at one gives its
-name, its cost in wood and how many it employs. Every building also has its own key.
+buildings above it. A building the woodpile cannot pay for is dimmed. Pointing at one opens its
+card: its cost in wood and in hours of labour, how many it houses or employs, what it makes and
+from what, and whether its workers use tools. Every building also has its own key.
 
 Each kind has its own outline so it can be recognised at a glance.
 
@@ -134,7 +135,8 @@ For the first two days after the town hall is marked they build only what you ma
 is time to lay the village out; a line above the build menu counts down the hours.
 
 One site at a time, never more than eight open, yours first, and nothing is started that the
-woodpile cannot pay for. In order of urgency:
+woodpile cannot pay for. Nor do they found another building of a kind while one of that kind is
+still a site (two, for houses). In order of urgency:
 
 | Need | Response |
 |---|---|
@@ -156,8 +158,11 @@ woodpile cannot pay for. In order of urgency:
 Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
 so the ground between is left for the town to grow into.
 
-Nobody with free hands sits idle while supplies are low: with less than about ten days of wood
-they fell the nearest trees, and with less than ten days of food per head they go foraging.
+Nobody with free hands sits idle: while the stores have room for wood they fell the nearest
+trees, and with less than ten days of food per head they go foraging. A farm that is sowing or
+reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields.
+Marking a site fells the trees close around it, which are its first timber. Builders go to a
+well or a woodcutter's site before any other.
 
 A woodcutter is a forester too. Only foresters spare the young trees, and besides the sapling
 left at every stump they set one on bare ground near by after each tree felled - which takes
@@ -182,7 +187,7 @@ does the same with flour and bread.
 
 Tools make farmers, woodcutters and miners work up to half as fast again: fully when there is
 a tool for every one of them, in proportion when there are fewer. One tool in sixteen wears out
-each day.
+each day. The smithy forges only as many as are wanted: one for every such worker.
 
 Coin is not kept in a store. It comes from travellers buying provisions at the market, and
 shows in the top bar once there is any. It has no use yet: it is for taxes and traders.

@@ -262,6 +262,8 @@ pub const MAX_OPEN_SITES: usize = 8;
 pub const GRACE_DAYS: u32 = 2;
 /// Villagers found another farm when there are more than this many of them per farm.
 pub const PEOPLE_PER_FARM: usize = 20;
+/// A farm that is sowing or reaping takes this many hands more than its jobs.
+pub const FARM_HELPERS: u8 = 4;
 /// Houses are founded in rows: the next plot along a row is this far on from
 /// the last house (wall to wall, a pixel apart), the row across the street
 /// this far over, door facing door.
@@ -340,12 +342,8 @@ pub const CARRY_MAX: u8 = 10;
 pub const CHOP_TICKS: u32 = 150;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const WOOD_CARRY: u8 = 6;
-/// Anyone with nothing else to do lends a hand when supplies run low: felling
-/// trees near by while the village has less wood than WOOD_SHORT plus
-/// WOOD_SHORT_PER_HEARTH for every house and fire (about ten days' worth), and
-/// foraging while there is less than FOOD_SHORT_DAYS of food per head.
-pub const WOOD_SHORT: u32 = 30;
-pub const WOOD_SHORT_PER_HEARTH: u32 = 10;
+/// Anyone with nothing else to do fells trees while the stores have room for
+/// wood, and forages while there is less than FOOD_SHORT_DAYS of food per head.
 pub const FOOD_SHORT_DAYS: u32 = 10;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.

@@ -34,11 +34,12 @@ impl Game {
         // How many there are of each kind, sites included; and how far the
         // houses reach from the hall. Farms and workshops are founded beyond
         // that, so the ground between is left for the town to grow into.
-        let mut count = [0usize; KINDS];
+        let (mut count, mut pending) = ([0usize; KINDS], [0usize; KINDS]);
         let mut spread = 0.0;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b else { continue };
             count[b.kind() as usize] += 1;
+            pending[b.kind() as usize] += !b.built as usize;
             if b.kind() == Kind::House {
                 spread += ((b.pose.x - centre.0).powi(2) + (b.pose.y - centre.1).powi(2)).sqrt();
             }
@@ -68,20 +69,23 @@ impl Game {
         let of = |kind: Kind| count[kind as usize];
         // Houses filling a disc lie two thirds of its radius out on average.
         let town = (spread / of(Kind::House).max(1) as f32 * 1.5).max(60.0);
-        let afford = |kind: Kind| spare >= kind.wood_cost();
+        // Nor is another of a kind founded while one is still a site - two,
+        // for houses: the blueprints out are built first.
+        let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { 2 } else { 1 };
+        let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind);
 
         // Timber first, because everything else is built of it: a woodcutter's
         // hut costs nothing and is always allowed. One to begin with, and more
         // while wood is short and there are hands for it.
         let short = spare < 24 + hearths as u32 * 2;
-        if short && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.found_lodge(Kind::Woodcutter, centre, town) {
+        if short && !waiting(Kind::Woodcutter) && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.found_lodge(Kind::Woodcutter, centre, town) {
             return;
         }
         // Beyond that, only while few sites are open: what has been started
         // (the player's sites included) comes first.
         // Then water, which people cannot do without for long: a well may
         // take wood already spoken for by other sites.
-        if self.wood >= Kind::Well.wood_cost() && self.found_well() {
+        if self.wood >= Kind::Well.wood_cost() && !waiting(Kind::Well) && self.found_well() {
             return;
         }
         if self.sites.len() >= MAX_OPEN_SITES {

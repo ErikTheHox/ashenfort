@@ -225,10 +225,11 @@ fn the_work_order_decides_who_works_where() {
     let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
     let mine = game.place_built(pose(Kind::Mine, 185.0, 185.0, 0.6, 0.8)).unwrap();
     let workers = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().workers;
-    // Six adults have a home: one keeps watch, the farm comes first.
+    // Six adults have a home: one keeps watch, and the farm - first in the
+    // order, and sowing, so with room for helpers too - takes the rest.
     run(&mut game, 1200);
-    assert_eq!(workers(&game, farm), 4, "the farm should be filled first");
-    assert_eq!(workers(&game, mine), 1);
+    assert_eq!(workers(&game, farm), 5, "the farm should be filled first");
+    assert_eq!(workers(&game, mine), 0);
     for _ in 0..game.order.len() {
         game.apply(final_defense::sim::Command::Promote(Kind::Mine)).unwrap();
     }

@@ -14,7 +14,8 @@ from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
-Options: `--seed N` (default 1) picks the map, `--size PIXELS` the map edge (default 16384;
+Options: `--seed N` picks the map (without it, a new map every game; its number shows on the
+start screen; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
 the map takes several seconds to generate and up to about 1.1 GB of memory at that size).
 
 ### Build output location

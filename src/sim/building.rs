@@ -678,8 +678,9 @@ impl Pose {
     /// ground). Returns how many pixels of canopy came down, which is wood for
     /// the village.
     pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) -> u32 {
+        // The trees close around it come down too, and are its first timber.
         let mut felled = 0;
-        self.pixels(2.5, |x, y, _, _| {
+        self.pixels(6.0, |x, y, _, _| {
             if world.inside(x, y) {
                 let i = world.idx(x as usize, y as usize);
                 felled += (world.canopy[i] != 0) as u32;

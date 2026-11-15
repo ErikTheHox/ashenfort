@@ -374,6 +374,9 @@ fn ui_shots(game: Game, args: &Args) {
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
     }
+    // The card for the first building on the open menu (Industry), pointed at.
+    let (tx, ty) = (135, 148);
+    snap(&mut session, Input { mx: tx, my: ty, ..Default::default() }, "card");
     session.tool = Tool::None;
     session.cam.zoom = 4;
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "zoomed_out");

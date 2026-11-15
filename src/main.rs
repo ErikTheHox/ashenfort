@@ -12,11 +12,14 @@ fn main() {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
 
     if flag("--help") {
-        println!("final-defense [--seed N] [--size PIXELS]");
+        println!("final-defense [--seed N] [--size PIXELS]   (no --seed: a new map every game)");
         println!("final-defense --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
-    let seed = value("--seed").and_then(|v| v.parse().ok()).unwrap_or(1);
+    // A new map every game, unless one is asked for; the headless scenarios
+    // keep to map 1 so their pictures can be compared.
+    let fresh = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 % 1_000_000 + 2);
+    let seed = value("--seed").and_then(|v| v.parse().ok()).unwrap_or(if flag("--headless") { 1 } else { fresh });
     let size: usize = value("--size").and_then(|v| v.parse().ok()).unwrap_or(WORLD_SIZE);
     if !size.is_multiple_of(64) || !(256..=16384).contains(&size) {
         eprintln!("--size must be a multiple of 64 between 256 and 16384");

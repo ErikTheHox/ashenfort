@@ -487,7 +487,9 @@ impl Game {
             Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
             // The river always gives, but not in winter, when it is frozen.
             Kind::Dock => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food),
-            Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well => self.can_process(b, recipe(b.kind())),
+            // The smithy forges only as many tools as there are hands to use them.
+            Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
+            Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             Kind::Market => true,
             _ => false,
         }
@@ -577,7 +579,7 @@ impl Game {
             && errand == NONE
             && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
         {
-            let (spot, state) = if self.wood_short() {
+            let (spot, state) = if self.wood_wanted() {
                 (self.find_tree(from, n.at, true), State::ToSpot)
             } else if self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
                 (self.find_forage(from, n.at), State::ToForage)
@@ -693,9 +695,10 @@ impl Game {
         self.haunts.get((roll >> 8) as usize % self.haunts.len().max(1)).copied().unwrap_or(hall)
     }
 
-    /// Is the village so short of wood that everyone should lend a hand?
-    fn wood_short(&self) -> bool {
-        self.wood < (WOOD_SHORT + self.hearths as u32 * WOOD_SHORT_PER_HEARTH).min(self.capacity(Cargo::Wood))
+    /// Is there room for wood in the stores? Then anyone with nothing else to
+    /// do fells trees.
+    fn wood_wanted(&self) -> bool {
+        self.wood < self.capacity(Cargo::Wood)
     }
 
     /// The errand this villager should run: the one already taken on, or else
@@ -712,8 +715,9 @@ impl Game {
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         for &s in &self.sites {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
-            // A well is wanted before anything: it counts as four times as near.
-            let d = if b.kind() == Kind::Well { dist2(b) / 16.0 } else { dist2(b) };
+            // A well, and a woodcutter's hut, are wanted before anything: they
+            // count as four times as near.
+            let d = if matches!(b.kind(), Kind::Well | Kind::Woodcutter) { dist2(b) / 16.0 } else { dist2(b) };
             if b.builders < b.kind().max_builders() && d < best_d {
                 (best, best_d) = (s, d);
             }
@@ -1207,7 +1211,7 @@ impl Game {
     fn chop(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         // A woodcutter cuts while the village wants wood; anyone else only while it is short.
         let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
-        let wanted = if cutter { self.has_work(n.job) } else { self.wood_short() };
+        let wanted = if cutter { self.has_work(n.job) } else { self.wood_wanted() };
         if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
         }
