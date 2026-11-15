@@ -234,9 +234,13 @@ pub const PEOPLE_PER_FARM: usize = 20;
 /// street this far over, door facing door.
 pub const ROW_PLOT: f32 = 16.0;
 pub const ROW_STREET: f32 = 30.0;
-/// How much a plot that continues or faces a row counts for, against foot
-/// traffic close by (the summed wear of 81 points around it).
-pub const ROW_WORTH: f32 = 2500.0;
+/// How much a plot that continues or faces a row counts for, and each house
+/// within NEIGHBOURHOOD pixels of it, against foot traffic close by (the
+/// summed wear of 81 points around it, at most about 20000): a plot in a row
+/// among other houses beats any plot on its own.
+pub const ROW_WORTH: f32 = 30000.0;
+pub const NEIGHBOURHOOD: f32 = 40.0;
+pub const NEIGHBOUR_WORTH: f32 = 2000.0;
 /// A fire pit is founded for homes with none within this many pixels: one
 /// for every eight houses or so. Each is a neighbourhood's own meeting place,
 /// and the paths between them are the town's cross streets.

@@ -119,7 +119,7 @@ woodpile cannot pay for. In order of urgency:
 | Food will not last to the harvest | A forager's hut where there is game |
 | 20 people (and every 20 more) | A fishing dock on a bank within 700 px |
 | More people than farms, docks and foragers can feed | A farm where the soil is good, else a forager's hut |
-| More homeless adults than free beds | A house in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the busiest paths |
+| More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house |
 | Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 60 people (and every 300 more) | A market where the village is busiest |

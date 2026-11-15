@@ -103,6 +103,14 @@ pub fn run(args: &Args) {
                     game.tick();
                 }
                 let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built).count();
+                // How close the houses stand: the mean distance to the nearest other house.
+                let homes: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).map(|b| (b.pose.x, b.pose.y)).collect();
+                let near: f32 = homes
+                    .iter()
+                    .map(|a| homes.iter().filter(|b| *b != a).map(|b| ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()).fold(f32::MAX, f32::min))
+                    .sum::<f32>()
+                    / homes.len().max(1) as f32;
+                println!("house spacing {near:.0}");
                 println!(
                     "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} wells {} dry {} bridges {} sites {}  edible {} bread {} wood {} coal {} iron {} tools {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
                     game.clock.day(),

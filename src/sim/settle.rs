@@ -271,7 +271,7 @@ impl Game {
                 Pose { kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
             } else {
                 let (ux, uy) = self.unit();
-                let r = clear + self.rng.range(0.0, 24.0);
+                let r = clear + self.rng.range(0.0, 8.0);
                 let (x, y) = ((anchor.x + ux * r).floor() + 0.5, (anchor.y + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
                 Pose { kind: Kind::House, x, y, dx, dy }
@@ -280,7 +280,8 @@ impl Game {
             // Foot traffic close by counts for most; being in a row for a
             // good deal; being near the middle of the village for a little.
             let far = ((x - centre.0).powi(2) + (y - centre.1).powi(2)).sqrt();
-            let worth = self.traffic(x, y) as f32 + if in_row { ROW_WORTH } else { 0.0 } - far * 2.0;
+            let neighbours = anchors.iter().filter(|(a, _)| (a.x - x).powi(2) + (a.y - y).powi(2) < NEIGHBOURHOOD * NEIGHBOURHOOD).count();
+            let worth = self.traffic(x, y) as f32 + if in_row { ROW_WORTH } else { 0.0 } + neighbours as f32 * NEIGHBOUR_WORTH - far * 2.0;
             if best.as_ref().is_none_or(|(most, _)| worth > *most) && self.free_ground(&pose) {
                 best = Some((worth, pose));
             }
@@ -460,7 +461,10 @@ impl Game {
             return false;
         }
         let mut free = true;
-        pose.pixels(5.0, |x, y, _, _| {
+        // Houses may stand close: a neighbour's porch, woodbox or garden can
+        // be a step away. Everything else keeps a wider berth.
+        let margin = if pose.kind == Kind::House { 2.0 } else { 5.0 };
+        pose.pixels(margin, |x, y, _, _| {
             if self.world.inside(x, y) {
                 let i = self.world.idx(x as usize, y as usize);
                 free &= self.world.cover[i] == C_NONE && self.world.wear[i] < 2 * WEAR_TRAMPLED;
