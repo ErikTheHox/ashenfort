@@ -82,6 +82,7 @@ fn read_input(scale: f32) -> Input {
         right_down: is_mouse_button_down(MouseButton::Right),
         middle_down: is_mouse_button_down(MouseButton::Middle),
         ctrl: held(KeyCode::LeftControl, KeyCode::RightControl),
+        shift: held(KeyCode::LeftShift, KeyCode::RightShift),
         // One step per notch: the raw value is +-1 on Linux and +-120 on Windows.
         wheel: (wheel > 0.0) as i32 - (wheel < 0.0) as i32,
         pan: (axis(held(KeyCode::A, KeyCode::Left), held(KeyCode::D, KeyCode::Right)), axis(held(KeyCode::W, KeyCode::Up), held(KeyCode::S, KeyCode::Down))),

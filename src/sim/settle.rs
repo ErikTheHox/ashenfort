@@ -291,6 +291,28 @@ impl Game {
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
     }
 
+    /// The free plot nearest (x, y) beside a house within reach: the next one
+    /// along its row (past a cross street if the row is full), or across the
+    /// street, door to door. For the player's house tool.
+    pub fn plot_beside_house(&self, x: f32, y: f32) -> Option<Pose> {
+        let near = |b: &&Building| b.kind() == Kind::House && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < (2.0 * ROW_STREET).powi(2);
+        let mut best: Option<(f32, Pose)> = None;
+        for b in self.buildings.iter().flatten().filter(near) {
+            let p = b.pose;
+            for (along, across) in [(ROW_PLOT, 0.0), (-ROW_PLOT, 0.0), (0.0, ROW_STREET)] {
+                let along = if along != 0.0 && self.row_length(&p, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
+                let (px, py) = p.world(along, across);
+                let turn = if across > 0.0 { -1.0 } else { 1.0 };
+                let pose = Pose { kind: Kind::House, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: p.dx * turn, dy: p.dy * turn };
+                let d = (pose.x - x).powi(2) + (pose.y - y).powi(2);
+                if best.as_ref().is_none_or(|(most, _)| d < *most) && self.check_place(&pose).is_ok() {
+                    best = Some((d, pose));
+                }
+            }
+        }
+        best.map(|(_, pose)| pose)
+    }
+
     /// How many houses stand in the row this house is in, counting from it
     /// toward `side` (+1 or -1 along its front) and the other way: neighbours
     /// a plot apart, facing the same way.

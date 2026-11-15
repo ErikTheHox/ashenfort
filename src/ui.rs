@@ -43,6 +43,8 @@ pub struct Input {
     pub middle_down: bool,
     /// Ctrl held: the wheel zooms even while a building is being placed.
     pub ctrl: bool,
+    /// Shift held: a house goes exactly where it is put, not into the row beside it.
+    pub shift: bool,
     /// +1 = zoom in one step, -1 = zoom out.
     pub wheel: i32,
     /// Direction held on the keyboard, each component -1, 0 or 1.
@@ -429,7 +431,14 @@ impl Session {
                 } else {
                     self.angle += input.rotate * 2.4 * dt;
                 }
-                let pose = Pose { kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
+                let free = Pose { kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
+                // A house in hand settles into the nearest free plot beside a
+                // house, unless Shift is held or it was aimed by dragging.
+                let pose = if kind == Kind::House && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
+                    self.game.plot_beside_house(x, y).unwrap_or(free)
+                } else {
+                    free
+                };
                 ghost = Some((pose, self.game.check_place(&pose).err()));
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
