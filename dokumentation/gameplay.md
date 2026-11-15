@@ -26,15 +26,20 @@ differently.
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
-Forest is slower to walk through and hides whoever is under the trees. Worn paths are faster
-than any ground. Trees grow back on land that is left alone.
+Forest is slower to walk through and hides whoever is under the trees. Ground that has been
+walked before is faster - 10% on a faint trail, 25% on a dirt path, 45% on a packed road - and
+routes are drawn to it, so paths that are used get used more.
+
+Trees grow back on land that is left alone, and woodcutters plant a sapling wherever they fell a
+tree. A sapling takes two years to become a full-grown tree; young trees are not cut.
 
 One light, in the north-west, lights the whole world: every roof face is shaded by the way it
 faces, and buildings and trees throw short shadows to the south-east.
 
 ## Buildings
 
-You mark a site at any position and any angle (press and drag to aim the door, or `Q`/`E`).
+You mark a site at any position and any angle: the mouse wheel turns the building in hand
+(Ctrl + wheel zooms), `Q`/`E` turn it smoothly, and pressing and dragging aims the door.
 Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
 the work stops. Trees felled to clear a site count toward its timber.
 
@@ -47,24 +52,24 @@ Each kind has its own outline so it can be recognised at a glance.
 | Farm | `F` | Barn and round silo | 4 | 10 | Sows and reaps the ground around it |
 | Fire pit | `P` | Ring of stones | — | 2 | Where people gather; burns a log a day |
 | Warehouse | `G` | Long beamed shed | — | 12 | Adds storage |
-| Apiary | `B` | Three hives | — | 2 | Bees make honey; farms nearby reap a fifth more |
-| Woodcutter | `L` | Cabin and log stack | 2 | 0 | Fells trees, as far away as it takes |
-| Forager | `U` | Cabin and drying shed | 2 | 4 | Roams the woods for game, mushrooms and berries |
+| Woodcutter | `L` | Cabin and round tower | 2 | 0 | Fells trees, as far away as it takes, and replants |
+| Forager | `U` | Round hut and tent | 2 | 4 | Roams the woods for game, mushrooms and berries |
 | Stone mine | `M` | Shaft house and yard | 3 | 8 | Quarries rock within reach |
 | Coal mine | `C` | Shaft house and yard | 3 | 8 | Quarries a coal seam within reach |
 | Iron mine | `I` | Shaft house and yard | 3 | 8 | Quarries an iron vein within reach |
 
 ### What the villagers do on their own
 
-One site at a time, never more than eight open, and yours come first:
+One site at a time, never more than eight open, yours first, and nothing is started that the
+woodpile cannot pay for. In order of urgency:
 
 | Need | Response |
 |---|---|
-| More homeless adults than free beds | A house next to existing ones, door toward the nearest path |
-| More people than farms and foragers can feed | A farm where the soil is good, else a forager's hut where there is game |
-| The woodpile low and too few woodcutters | A woodcutter at the forest's edge |
+| Wood running short | A woodcutter at the forest's edge (costs nothing, always allowed) |
+| Food will not last to the harvest | A forager's hut where there is game |
+| More people than farms and foragers can feed | A farm where the soil is good, else a forager's hut |
+| More homeless adults than free beds | A house beside the busiest paths, door toward the path |
 | Too little room for the harvest | A warehouse |
-| Farms without bees | An apiary |
 | A home with no fire within 200 px | A fire pit nearby |
 
 They do not found mines; those are yours to place.
@@ -114,6 +119,11 @@ people) with a surplus keeps pigs.
 | Sheep | A fenced pasture, white animals | Less milk and meat than cattle, but on the poorest land |
 | Pigs | A small pen | Meat only, and only while there is feed for them in the stores |
 
+Every farm, whatever it grows, also keeps a few animals in a small pen at the side of the barn,
+and once its fields have grown to a fair size it sets out three bee hives behind the barn. The
+bees make honey and the fields give up to 30% more; both count for more the closer the fields
+lie, on average, to the hives.
+
 A farm that turns to animals first fences its pasture, which costs wood (one unit per ten pixels
 of fence) and stops when there is none. Then the herd grows by one every four days up to its
 limit; once it is full, an animal is slaughtered every four days. Milk, meat and hides wait at
@@ -140,20 +150,34 @@ A year is 32 days: eight per season. A day is 3 minutes at speed ×1.
 
 ## People
 
-The village starts with 32 settlers.
+The village starts with 32 adults and 6 children, and wood for ten houses.
 
 - **Routine:** by day their job, else building or carrying goods, else sitting by a fire. In the
   evening they eat at the town hall and gather at the fire pit. Then home — to the porch, where
   they sit out the evening before going in.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.
-  They play around the house, do not work, grow up in a year, then leave to make a home of their
-  own.
+  They play around the house from first light until they are called in, do not work, grow up in
+  a year, then leave to make a home of their own.
 - **Old age** takes villagers after five to seven years.
 - **Hunger:** four days with nothing to eat kills.
 - **Cold:** winter nights without a home kill a grown villager after four; in a house with no fuel
   the cold builds slowly — a winter without fuel takes the children and the old.
 - **Newcomers** walk in from the map's edges when there is food to see everyone through to the
   next harvest. They do not wait for a bed.
+
+## Knowing how things stand
+
+The top bar shows the people (how many, children, free beds, without work, homeless, on their
+way) and every good in store as a coloured chip with a number; pointing at a chip names it and
+gives its limit and yesterday's coming and going.
+
+`Tab`, or a click on the town hall, opens the town screen: who does what, who has no work and
+whether they are building, carrying or idle; yesterday's food and wood, in and out; and the
+outlook for the year - people gained and lost, how many days the food will last against the days
+to harvest, and whether the wood will cover winter.
+
+While a mine is being placed, the view is tinted green where a mine would have enough to dig and
+red where it would not.
 
 ## Fuel and warmth
 

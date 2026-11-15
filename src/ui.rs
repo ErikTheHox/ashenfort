@@ -25,6 +25,7 @@ pub enum Key {
     Tool(Tool),
     Cancel,
     Help,
+    People,
 }
 
 /// What the player did this frame. Mouse position is in framebuffer pixels.
@@ -36,6 +37,8 @@ pub struct Input {
     pub left_down: bool,
     pub right_down: bool,
     pub middle_down: bool,
+    /// Ctrl held: the wheel zooms even while a building is being placed.
+    pub ctrl: bool,
     /// +1 = zoom in one step, -1 = zoom out.
     pub wheel: i32,
     /// Direction held on the keyboard, each component -1, 0 or 1.
@@ -46,13 +49,12 @@ pub struct Input {
 
 /// The build bar. Before there is a town hall it offers only that; afterwards
 /// everything else.
-const BAR: [(&str, Tool); 12] = [
+const BAR: [(&str, Tool); 11] = [
     ("T TOWN HALL", Tool::Build(Kind::TownHall)),
     ("H HOUSE", Tool::Build(Kind::House)),
     ("F FARM", Tool::Build(Kind::Farm)),
     ("P FIRE PIT", Tool::Build(Kind::FirePit)),
     ("G STORE", Tool::Build(Kind::Warehouse)),
-    ("B BEES", Tool::Build(Kind::Apiary)),
     ("L WOODCUT", Tool::Build(Kind::Woodcutter)),
     ("U FORAGER", Tool::Build(Kind::Hunter)),
     ("M STONE", Tool::Build(Kind::Mine)),
@@ -62,22 +64,38 @@ const BAR: [(&str, Tool); 12] = [
 ];
 const BUTTON_W: i32 = 46;
 const BUTTON_H: i32 = 11;
-const TOP_BAR: i32 = 30;
+const TOP_BAR: i32 = 18;
+/// The colour of each kind of goods in the top bar, in `Cargo` order.
+const CHIPS: [[u8; 3]; GOODS] = [
+    [214, 178, 84],
+    [136, 100, 62],
+    [158, 154, 146],
+    [70, 66, 72],
+    [176, 104, 66],
+    [70, 124, 96],
+    [174, 178, 78],
+    [240, 170, 60],
+    [176, 70, 60],
+    [232, 232, 224],
+    [188, 166, 132],
+];
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
 
-const HELP: [&str; 15] = [
+const HELP: [&str; 17] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
-    "MOUSE WHEEL                  ZOOM",
-    "H F P G B                    HOUSE, FARM, FIRE PIT, WAREHOUSE, BEES",
+    "MOUSE WHEEL                  ZOOM - OR TURN THE BUILDING IN HAND",
+    "CTRL + MOUSE WHEEL           ZOOM WHILE PLACING A BUILDING",
+    "TAB, OR CLICK THE TOWN HALL  SHOW OR HIDE WHO DOES WHAT",
+    "H F P G                      HOUSE, FARM, FIRE PIT, WAREHOUSE",
     "L U M C I                    WOODCUTTER, FORAGER, STONE, COAL, IRON",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK                        MARK THE SITE",
     "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
-    "Q  E                         TURN IT - ANY ANGLE YOU LIKE",
+    "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY",
     "SPACE  PAUSE                 1 2 3  SPEED X1 X2 X4",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
@@ -98,6 +116,8 @@ pub struct Session {
     pub paused: bool,
     pub speed: usize,
     pub help: bool,
+    /// Whether the list of who does what is showing.
+    pub people: bool,
     /// Facing of the building being placed, in radians. It is the player's to
     /// set, and stays as set from one building to the next.
     angle: f32,
@@ -111,6 +131,8 @@ pub struct Session {
     drag: Option<(i32, i32)>,
     dragged: bool,
     right_was_down: bool,
+    /// Where the mouse is, in framebuffer pixels.
+    mouse: (i32, i32),
     /// Deaths already reported: starved, frozen.
     seen: (u32, u32),
 }
@@ -150,6 +172,7 @@ impl Session {
             paused: false,
             speed: 0,
             help: false,
+            people: false,
             angle: std::f32::consts::FRAC_PI_2,
             anchor: None,
             message: String::new(),
@@ -158,6 +181,7 @@ impl Session {
             drag: None,
             dragged: false,
             right_was_down: false,
+            mouse: (0, 0),
             seen: (0, 0),
         }
     }
@@ -175,6 +199,7 @@ impl Session {
     /// One frame: handle input, advance the simulation, draw. `dt` in seconds.
     pub fn frame(&mut self, input: &Input, dt: f32, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
+        self.mouse = (input.mx, input.my);
         let bar = self.bar();
         for key in &input.keys {
             match *key {
@@ -189,6 +214,7 @@ impl Session {
                 Key::Cancel if self.help => self.help = false,
                 Key::Cancel => self.tool = Tool::None,
                 Key::Help => self.help = !self.help,
+                Key::People => self.people = !self.people,
             }
         }
 
@@ -212,7 +238,14 @@ impl Session {
             }
         }
 
-        self.move_camera(input, dt, fw, fh);
+        // While a building is being placed the wheel turns it, a twelfth of a
+        // quarter-turn a notch; with Ctrl, or with no building in hand, it zooms.
+        let placing = matches!(self.tool, Tool::Build(_));
+        let turning = placing && !input.ctrl;
+        if turning {
+            self.angle += input.wheel as f32 * std::f32::consts::PI / 24.0;
+        }
+        self.move_camera(input, if turning { 0 } else { input.wheel }, dt, fw, fh);
 
         // Tool under the cursor.
         let (wx, wy) = self.cam.to_world(fw, fh, input.mx, input.my);
@@ -247,6 +280,10 @@ impl Session {
                 if let Err(why) = self.game.apply(Command::Bulldoze(wx, wy)) {
                     self.say(why);
                 }
+            }
+            // A click on the town hall opens (or closes) the list of who does what.
+            Tool::None if input.left_pressed && !over_ui && self.game.hall.is_some() && self.game.building_at(wx, wy) == self.game.hall => {
+                self.people = !self.people;
             }
             _ => {}
         }
@@ -283,6 +320,9 @@ impl Session {
             if pose.kind == Kind::Farm {
                 self.draw_aura(pose.x, pose.y, None, frame);
             }
+            if let Some(ore) = pose.kind.quarries() {
+                self.draw_mine_map(ore, frame);
+            }
             self.draw_ghost(pose, problem.is_none(), frame);
             note = Some(match problem {
                 Some(why) => (why.to_string(), WARN),
@@ -305,7 +345,7 @@ impl Session {
         self.draw_hud(frame, &layout, hover, speed_x);
     }
 
-    fn move_camera(&mut self, input: &Input, dt: f32, fw: usize, fh: usize) {
+    fn move_camera(&mut self, input: &Input, wheel: i32, dt: f32, fw: usize, fh: usize) {
         let z = self.cam.zoom as f32;
         self.cam.x += input.pan.0 * 260.0 * z * dt;
         self.cam.y += input.pan.1 * 260.0 * z * dt;
@@ -332,9 +372,9 @@ impl Session {
         self.right_was_down = input.right_down;
 
         // Zoom toward the cursor.
-        if input.wheel != 0 {
+        if wheel != 0 {
             let i = ZOOMS.iter().position(|&z| z == self.cam.zoom).unwrap_or(0) as i32;
-            let j = (i - input.wheel).clamp(0, ZOOMS.len() as i32 - 1);
+            let j = (i - wheel).clamp(0, ZOOMS.len() as i32 - 1);
             if j != i {
                 let before = self.cam.to_world(fw, fh, input.mx, input.my);
                 self.cam.zoom = ZOOMS[j as usize];
@@ -360,7 +400,6 @@ impl Session {
             }
             Kind::Hunter => format!("GAME NEARBY: {:.0}", g.game_around(pose.x, pose.y)),
             Kind::Woodcutter => format!("FOREST NEARBY: {:.0}%", g.forest_around(pose.x, pose.y, 120) * 100.0),
-            Kind::Apiary => format!("OPEN GROUND FOR BEES: {:.0}%", (1.0 - g.forest_around(pose.x, pose.y, BEE_REACH as i32)) * 100.0),
             Kind::Mine => format!("STONE WITHIN REACH: {}", ore(G_ROCK)),
             Kind::CoalMine => format!("COAL WITHIN REACH: {}", ore(G_COAL)),
             Kind::IronMine => format!("IRON WITHIN REACH: {}", ore(G_IRON)),
@@ -395,7 +434,6 @@ impl Session {
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", g.game_around(b.pose.x, b.pose.y)),
             Kind::Mine | Kind::CoalMine | Kind::IronMine if b.sweep.as_ref().is_some_and(|s| s.exhausted) => format!("{workers} - WORKED OUT{held}"),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => format!("{workers}{held}"),
-            Kind::Apiary => format!("APIARY{held}"),
             Kind::TownHall | Kind::Warehouse => kind.name().to_string(),
             Kind::Woodcutter => workers,
         }
@@ -442,6 +480,78 @@ impl Session {
         }
     }
 
+    /// While a mine is being placed: tints the whole view by whether a mine
+    /// standing there would have enough to dig - green where it would, red
+    /// where it would not.
+    fn draw_mine_map(&self, ore: u8, frame: &mut Frame) {
+        const CELL: i32 = 4;
+        let (fw, fh) = (frame.w, frame.h);
+        if self.cam.zoom > 4 {
+            return;
+        }
+        for cy in 0..fh as i32 / CELL + 1 {
+            for cx in 0..fw as i32 / CELL + 1 {
+                let (wx, wy) = self.cam.to_world(fw, fh, cx * CELL + CELL / 2, cy * CELL + CELL / 2);
+                let rich = self.game.deposit_sampled(wx, wy, ore, 8) >= Game::MIN_DEPOSIT;
+                let color = if rich { [110, 214, 100] } else { [226, 70, 60] };
+                for fy in cy * CELL..cy * CELL + CELL {
+                    for fx in cx * CELL..cx * CELL + CELL {
+                        if (fx + fy) & 1 == 0 {
+                            frame.blend(fx, fy, color, if rich { 110 } else { 46 });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The list of who does what, down the left side.
+    fn draw_people(&self, frame: &mut Frame) {
+        let g = &self.game;
+        let c = g.census();
+        let job = |kind: Kind| c.by_job[kind as usize];
+        // Everything edible counts as food here: grain, meat, milk, honey.
+        let flow = &g.flow_yesterday;
+        let eaten = [Cargo::Food, Cargo::Meat, Cargo::Milk, Cargo::Honey].iter().fold([0, 0], |t, &c| [t[0] + flow[c as usize][0], t[1] + flow[c as usize][1]]);
+        let wood = flow[Cargo::Wood as usize];
+        // How the year looks: people, and whether food and wood will last.
+        let (came, died) = g.this_year();
+        let food_days = g.edible() / (g.npcs.len() as u32).max(1);
+        let harvest_in = g.days_to_harvest();
+        let food_outlook = if harvest_in == 0 {
+            format!(" FOOD FOR {food_days} DAYS - HARVEST IS ON")
+        } else {
+            format!(" FOOD FOR {food_days} DAYS - HARVEST IN {harvest_in}")
+        };
+        let (houses, _) = g.housing();
+        let winter_wood = houses as u32 * SEASON_DAYS;
+        let lines = [
+            (format!("PEOPLE {}", g.npcs.len()), INK),
+            (format!("CHILDREN {}", c.children), INK),
+            (format!("FARMERS {}", job(Kind::Farm)), INK),
+            (format!("WOODCUTTERS {}", job(Kind::Woodcutter)), INK),
+            (format!("FORAGERS {}", job(Kind::Hunter)), INK),
+            (format!("MINERS {}", job(Kind::Mine) + job(Kind::CoalMine) + job(Kind::IronMine)), INK),
+            (format!("WITHOUT WORK {}", c.no_job), if c.no_job > 0 { WARN } else { INK }),
+            (format!(" BUILDING {}", c.building), DIM),
+            (format!(" CARRYING {}", c.carrying), DIM),
+            (format!(" IDLE {}", c.no_job - c.building - c.carrying), DIM),
+            ("YESTERDAY".to_string(), INK),
+            (format!(" FOOD +{} -{}", eaten[0], eaten[1]), if eaten[1] > eaten[0] { WARN } else { GOOD }),
+            (format!(" WOOD +{} -{}", wood[0], wood[1]), if wood[1] > wood[0] { WARN } else { GOOD }),
+            ("THIS YEAR".to_string(), INK),
+            (format!(" PEOPLE +{came} -{died}"), if died > came { WARN } else { GOOD }),
+            (food_outlook, if food_days < harvest_in { WARN } else { GOOD }),
+            (format!(" WOOD {} - WINTER NEEDS {winter_wood}", g.wood), if g.wood < winter_wood { WARN } else { GOOD }),
+            ("TAB OR TOWN HALL: HIDE".to_string(), DIM),
+        ];
+        let w = lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8;
+        frame.rect_blend(0, TOP_BAR, w, lines.len() as i32 * 7 + 5, PANEL, 170);
+        for (i, (line, color)) in lines.iter().enumerate() {
+            text(frame, 4, TOP_BAR + 3 + i as i32 * 7, line, *color);
+        }
+    }
+
     /// Tints the footprint green (fits) or red (does not), and marks the door side.
     fn draw_ghost(&self, pose: &Pose, ok: bool, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
@@ -469,33 +579,46 @@ impl Session {
     fn draw_hud(&self, frame: &mut Frame, layout: &Layout, hover: Option<usize>, speed_x: impl Fn(i32) -> i32) {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
-        frame.rect_blend(0, 0, fw, TOP_BAR, PANEL, 184);
-
-        // Row 1: the people and where they sleep.
-        let (houses, free_beds) = g.housing();
+        frame.rect_blend(0, 0, fw, TOP_BAR, PANEL, 196);
         let put = |frame: &mut Frame, x: &mut i32, y: i32, s: String, c: [u8; 3]| {
             text(frame, *x, y, &s, c);
-            *x += text_width(&s) + 8;
+            *x += text_width(&s) + 7;
         };
+
+        // Row 1: the people.
+        let (_, free_beds) = g.housing();
+        let census = g.census();
         let mut x = 3;
         put(frame, &mut x, 2, format!("PEOPLE {}", g.npcs.len()), INK);
-        put(frame, &mut x, 2, format!("CHILDREN {}", g.children()), INK);
-        put(frame, &mut x, 2, format!("HOUSES {houses}"), INK);
+        put(frame, &mut x, 2, format!("KIDS {}", census.children), DIM);
         put(frame, &mut x, 2, format!("FREE BEDS {free_beds}"), if free_beds > 0 { GOOD } else { INK });
+        put(frame, &mut x, 2, format!("NO WORK {}", census.no_job), if census.no_job > 0 { INK } else { DIM });
         if g.homeless() > 0 {
             put(frame, &mut x, 2, format!("HOMELESS {}", g.homeless()), WARN);
         }
         if g.arriving() > 0 {
-            put(frame, &mut x, 2, format!("ARRIVING {}", g.arriving()), DIM);
+            put(frame, &mut x, 2, format!("COMING {}", g.arriving()), DIM);
         }
 
-        // Rows 2 and 3: what is in store, and how much there is room for.
+        // Row 2: the stores, as a row of coloured chips with a number each.
+        // Only what the village has (and always food and wood). A number turns
+        // amber when the store for it is nearly full. Pointing at a chip names it.
+        let mut x = 3;
+        let mut pointed: Option<String> = None;
         for (i, cargo) in Cargo::ALL.iter().enumerate() {
-            if i % 4 == 0 {
-                x = 3;
-            }
             let (have, room) = (g.stock(*cargo), g.capacity(*cargo));
-            put(frame, &mut x, 9 + (i as i32 / 4) * 7, format!("{} {have}/{room}", cargo.name()), if have >= room { WARN } else { INK });
+            if have == 0 && i > 1 {
+                continue;
+            }
+            let label = have.to_string();
+            let w = 5 + text_width(&label);
+            frame.rect(x, 11, 3, 5, CHIPS[i]);
+            text(frame, x + 5, 11, &label, if have * 10 >= room * 9 { WARN } else { INK });
+            if (x - 2..x + w + 3).contains(&self.mouse.0) && (9..TOP_BAR).contains(&self.mouse.1) {
+                let flow = g.flow_yesterday[i];
+                pointed = Some(format!("{} {have} OF {room} - YESTERDAY +{} -{}", cargo.name(), flow[0], flow[1]));
+            }
+            x += w + 6;
         }
 
         // Right: pause and speed buttons, the date below.
@@ -507,10 +630,25 @@ impl Session {
             text(frame, bx + (SPEED_W - text_width(&label)) / 2, 3, &label, if on { [250, 226, 170] } else { DIM });
         }
         let hours = g.clock.day_frac() * 24.0;
-        let date = format!("YEAR {} {} DAY {}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1);
-        text(frame, fw - text_width(&date) - 3, 16, &date, DIM);
-        let time = format!("{:02}:{:02}", hours as u32, (hours.fract() * 60.0) as u32);
-        text(frame, fw - text_width(&time) - 3, 23, &time, DIM);
+        let date = format!(
+            "Y{} {} {}  {:02}:{:02}",
+            g.clock.year() + 1,
+            SEASON_NAMES[g.clock.season()],
+            g.clock.day_of_season() + 1,
+            hours as u32,
+            (hours.fract() * 60.0) as u32
+        );
+        text(frame, fw - text_width(&date) - 3, 11, &date, DIM);
+        if let Some(line) = pointed {
+            let w = text_width(&line) + 6;
+            let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
+            frame.rect_blend(tx, TOP_BAR + 1, w, 9, PANEL, 230);
+            text(frame, tx + 3, TOP_BAR + 3, &line, INK);
+        }
+
+        if self.people && g.hall.is_some() {
+            self.draw_people(frame);
+        }
 
         // Build bar.
         for (i, (label, tool)) in self.bar().iter().enumerate() {
@@ -532,7 +670,7 @@ impl Session {
         if self.message_time > 0.0 {
             centred(frame, layout.y - 9, &self.message, WARN);
         } else if matches!(self.tool, Tool::Build(_)) {
-            centred(frame, layout.y - 9, "CLICK TO MARK - DRAG TO AIM THE DOOR - Q/E TURN", DIM);
+            centred(frame, layout.y - 9, "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS", DIM);
         }
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
             centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);

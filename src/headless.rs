@@ -104,7 +104,7 @@ pub fn run(args: &Args) {
                 }
                 let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built).count();
                 println!(
-                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} hives {} sites {}  food {} wood {} honey {}  born {} arrived {} old {} starved {} frozen {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} sites {}  food {} wood {} honey {}  born {} arrived {} old {} starved {} frozen {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.npcs.len(),
@@ -116,7 +116,6 @@ pub fn run(args: &Args) {
                     count(Kind::Woodcutter),
                     count(Kind::Hunter),
                     count(Kind::Warehouse),
-                    count(Kind::Apiary),
                     game.sites.len(),
                     game.food,
                     game.wood,
@@ -330,6 +329,9 @@ fn ui_shots(game: Game, args: &Args) {
         session.game.tick();
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
+    session.people = true;
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
+    session.people = false;
     // Hovering a house, wherever one ended up.
     if let Some(house) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == Kind::House) {
         let (fx, fy) = session.cam.to_frame(320, 180, house.pose.x, house.pose.y);
@@ -340,6 +342,7 @@ fn ui_shots(game: Game, args: &Args) {
         (Kind::Farm, 60, 120, "farm_aura_2"),
         (Kind::Hunter, 260, 120, "hunter"),
         (Kind::Mine, 200, 50, "mine"),
+        (Kind::CoalMine, 230, 120, "coal_mine"),
         (Kind::Warehouse, 100, 60, "warehouse"),
     ] {
         session.tool = Tool::Build(tool);
@@ -365,7 +368,7 @@ fn gallery(args: &Args) {
     let mut game = Game::with_world(world, args.seed);
     game.autonomy = false;
     let kinds = [
-        Kind::TownHall, Kind::House, Kind::Farm, Kind::FirePit, Kind::Warehouse, Kind::Apiary, Kind::Woodcutter, Kind::Hunter,
+        Kind::TownHall, Kind::House, Kind::Farm, Kind::FirePit, Kind::Warehouse, Kind::Woodcutter, Kind::Hunter,
     ];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {

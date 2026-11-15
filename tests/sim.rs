@@ -176,13 +176,13 @@ fn trades_bring_in_wood_game_and_stone() {
 fn households_have_children() {
     let mut game = bare_game(6);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    for x in [200.0, 256.0, 312.0] {
-        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    for (x, y) in [(200.0, 320.0), (256.0, 320.0), (312.0, 320.0), (200.0, 190.0), (256.0, 190.0), (312.0, 190.0), (150.0, 256.0), (360.0, 256.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
     game.food = 100_000;
     game.wood = 100_000;
     run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);
-    assert!(game.born > 0, "three households should have had a child in two years");
+    assert!(game.born > 0, "eight households should have had a child in two years");
     for house in game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House) {
         assert!(house.residents <= HOUSE_CAPACITY);
     }
@@ -279,7 +279,7 @@ fn poor_land_becomes_fenced_pasture() {
 }
 
 /// Forest is the land's default state: a patch cut bare grows trees again by
-/// itself when it is left alone.
+/// itself when it is left alone - slowly, from saplings.
 #[test]
 fn forest_grows_back() {
     let mut game = Game::new(512, 11);
@@ -299,8 +299,11 @@ fn forest_grows_back() {
         }
     }
     run(&mut game, YEAR_DAYS * DAY_TICKS);
+    let young = trees_in(&game, bx, by);
+    assert!(young > 20, "a year on, saplings should be up ({young} pixels of canopy)");
+    run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);
     let regrown = trees_in(&game, bx, by);
-    assert!(regrown > 150, "a year on, trees should be coming back ({regrown} pixels of canopy)");
+    assert!(regrown > young * 2, "they should keep growing into trees ({young} then {regrown} pixels)");
 }
 
 /// The same seed and the same actions give exactly the same world, although

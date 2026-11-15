@@ -382,10 +382,11 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         return;
     }
     for (i, b) in game.buildings.iter().enumerate() {
-        let Some(sweep) = b.as_ref().filter(|b| b.built).and_then(|b| b.sweep.as_ref()).filter(|s| s.fenced && s.crop >= CATTLE) else { continue };
+        let Some(sweep) = b.as_ref().filter(|b| b.built).and_then(|b| b.sweep.as_ref()).filter(|s| s.fenced) else { continue };
         let Some(b) = b else { continue };
-        let reach = if sweep.crop == PIGS { crate::config::PEN_RADIUS } else { crate::config::PASTURE_RADIUS } - 4.0;
-        let (body, spot): (Rgb, Rgb) = match sweep.crop {
+        let (cx, cy, radius) = sweep.ring_at;
+        let reach = radius - 3.0;
+        let (body, spot): (Rgb, Rgb) = match sweep.animals {
             CATTLE => ([104, 70, 48], [214, 206, 190]),
             SHEEP => ([222, 216, 200], [70, 64, 60]),
             _ => ([214, 150, 140], [170, 110, 104]),
@@ -393,14 +394,14 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         for k in 0..sweep.herd as u32 {
             let h = hash2(i as u32, k, 71);
             // A home spot in the pasture, and a slow circle around it.
-            let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, 9.0 + ((h >> 10) & 255) as f32 / 255.0 * (reach - 9.0));
+            let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, ((h >> 10) & 255) as f32 / 255.0 * (reach - 2.0));
             let t = time * 0.12 + (h >> 18) as f32;
-            let (x, y) = (b.pose.x + a.cos() * r + t.cos() * 2.5, b.pose.y + a.sin() * r + (t * 0.7).sin() * 2.5);
+            let (x, y) = (cx + a.cos() * r + t.cos() * 1.5, cy + a.sin() * r + (t * 0.7).sin() * 1.5);
             if !b.pose.contains(x, y, 2.0) {
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
                 frame.put(fx, fy, body);
                 if cam.zoom == 1 {
-                    frame.put(fx + 1, fy, if sweep.crop == SHEEP { body } else { spot });
+                    frame.put(fx + 1, fy, if sweep.animals == SHEEP { body } else { spot });
                     frame.put(fx + if t.cos() > 0.0 { 2 } else { -1 }, fy, spot);
                 }
             }

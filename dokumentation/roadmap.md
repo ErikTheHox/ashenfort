@@ -35,6 +35,10 @@ Not yet: sound, save and load.
 - Stone as a building material; paved and wooden roads laid where traffic is heaviest.
 - Taxes, and a government view with sliders for how they are spent.
 - Crystal mines.
+- Mill and bakery: wheat to flour ("mjöl") to bread, founded by the villagers themselves.
+- Market place, where farms sell: a farm's children can mind the stall, otherwise the grown
+  farmers must leave the fields to do it.
+- Rivers, and fishing docks on them.
 
 ## Milestone 3 — the threat
 

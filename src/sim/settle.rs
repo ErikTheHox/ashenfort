@@ -14,21 +14,26 @@ impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
     pub(super) fn settle(&mut self) {
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
-        // Sites are founded in working hours, and only while few are open: what
-        // has been started (the player's sites included) comes first.
+        // Sites are founded in working hours.
         let (rise, set) = self.clock.sun();
-        if self.sites.len() >= MAX_OPEN_SITES || !(rise..set - EVENING_BEFORE_SUNSET).contains(&self.clock.day_frac()) {
+        if !(rise..set - EVENING_BEFORE_SUNSET).contains(&self.clock.day_frac()) {
             return;
         }
         let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
 
         let day = self.clock.day();
+        let pop = self.npcs.len();
         let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && n.adult(day)).count();
         let adults = self.adults_by_home();
         let (mut beds, mut farms, mut hunters, mut cutters, mut hearths) = (0usize, 0usize, 0usize, 0usize, 0usize);
-        let (mut stores_coming, mut hives) = (0u32, 0usize);
+        let (mut stores_coming, mut promised) = (0u32, 0u32);
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b else { continue };
+            // Wood already spoken for by sites under way.
+            if !b.built {
+                let (cost, work) = (b.kind().wood_cost(), b.kind().build_work());
+                promised += cost - b.progress * cost / work;
+            }
             match b.kind() {
                 // Room for grown villagers: two to a house. Houses still being
                 // built count, since they are on their way.
@@ -41,62 +46,82 @@ impl Game {
                 Kind::Hunter => hunters += 1,
                 Kind::Woodcutter => cutters += 1,
                 Kind::Warehouse => stores_coming += !b.built as u32,
-                Kind::Apiary => hives += 1,
                 _ => {}
             }
         }
-        // Shelter first.
-        if homeless > beds && self.found_house(centre) {
+        // Wood nobody has a claim on yet. Nothing is started that the
+        // woodpile cannot pay for, or it would only stand half built.
+        let spare = self.wood.saturating_sub(promised);
+        let afford = |kind: Kind| spare >= kind.wood_cost();
+
+        // Timber first, because everything else is built of it: a woodcutter's
+        // hut costs nothing and is always allowed. One to begin with, and more
+        // while wood is short and there are hands for it.
+        let short = spare < 24 + hearths as u32 * 2;
+        if short && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.found_lodge(Kind::Woodcutter, centre) {
+            return;
+        }
+        // Beyond that, only while few sites are open: what has been started
+        // (the player's sites included) comes first.
+        if self.sites.len() >= MAX_OPEN_SITES {
             return;
         }
         // Then food. When the stores will not last to the harvest, a forager's
         // hut: the woods feed people now, a new field only next year.
-        let pop = self.npcs.len();
-        if self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre) {
+        if afford(Kind::Hunter) && self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre) {
             return;
         }
         // Otherwise a farm where the soil is good, else a forager where the forest is.
-        if pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER
+        if afford(Kind::Farm)
+            && pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER
             && (self.found_farm(centre, 0.45) || self.found_lodge(Kind::Hunter, centre) || self.found_farm(centre, 0.2))
         {
             return;
         }
-        // Then timber and fuel, when the woodpile runs low.
-        if hearths >= cutters * HEARTHS_PER_WOODCUTTER
-            && self.wood < hearths as u32 * WOOD_PER_HEARTH + 20
-            && self.found_lodge(Kind::Woodcutter, centre)
-        {
+        // Then shelter.
+        if afford(Kind::House) && homeless > beds && self.found_house(centre) {
             return;
         }
         // Room for the harvest: a warehouse before the stores overflow.
         let room = self.capacity(super::npc::Cargo::Food) + stores_coming * WAREHOUSE_STORE[0];
-        if room < self.npcs.len() as u32 * STORE_FOOD_DAYS && self.found_near_hall(Kind::Warehouse, centre) {
+        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse() {
             return;
         }
-        // Bees, once there are fields for them to work.
-        if farms >= (hives + 1) * FARMS_PER_APIARY && self.found_near_hall(Kind::Apiary, centre) {
-            return;
+        if afford(Kind::FirePit) {
+            self.found_fire();
         }
-        self.found_fire();
     }
 
-    /// A building somewhere in the village, not far from the hall.
-    fn found_near_hall(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
-        for _ in 0..24 {
+    /// A warehouse where it saves the most walking: by the places goods come
+    /// from (farms, mines, woodcutters, foragers), beside a well-used path,
+    /// and well away from the stores there already are.
+    fn found_warehouse(&mut self) -> bool {
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0).map(at).collect();
+        let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
+        if producers.is_empty() {
+            return false;
+        }
+        let mut best: Option<(f32, Pose)> = None;
+        for _ in 0..32 {
+            let (ax, ay) = producers[self.rng.below(producers.len() as u32) as usize];
             let (ux, uy) = self.unit();
-            let r = self.rng.range(36.0, 130.0);
-            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+            let r = self.rng.range(24.0, 60.0);
+            let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { kind, x, y, dx, dy };
-            if self.free_ground(&pose) {
-                return self.place(pose).is_ok();
+            let pose = Pose { kind: Kind::Warehouse, x, y, dx, dy };
+            let nearest_store = stores.iter().map(|s| ((s.0 - x).powi(2) + (s.1 - y).powi(2)).sqrt()).fold(f32::MAX, f32::min);
+            let worth = self.traffic(x, y) as f32 + nearest_store.min(300.0) * 4.0;
+            if best.as_ref().is_none_or(|(most, _)| worth > *most) && self.free_ground(&pose) {
+                best = Some((worth, pose));
             }
         }
-        false
+        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
     }
 
-    /// A house next to an existing one (or the hall), as close to the centre as
-    /// there is room, with its door toward the nearest path.
+    /// A house where people want to live: beside the most travelled paths,
+    /// with easy going to work and to everything else, and not far from the
+    /// houses already standing. Its door faces the path.
     fn found_house(&mut self, centre: (f32, f32)) -> bool {
         let anchors: Vec<(f32, f32, f32)> = self
             .buildings
@@ -106,19 +131,38 @@ impl Game {
             .map(|b| (b.pose.x, b.pose.y, if b.kind() == Kind::TownHall { 28.0 } else { 16.0 }))
             .collect();
         let mut best: Option<(f32, Pose)> = None;
-        for _ in 0..24 {
+        for _ in 0..32 {
             let (ax, ay, clear) = anchors[self.rng.below(anchors.len() as u32) as usize];
             let (ux, uy) = self.unit();
-            let r = clear + self.rng.range(0.0, 16.0);
+            let r = clear + self.rng.range(0.0, 24.0);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
             let pose = Pose { kind: Kind::House, x, y, dx, dy };
-            let d = (x - centre.0).powi(2) + (y - centre.1).powi(2);
-            if best.as_ref().is_none_or(|(best_d, _)| d < *best_d) && self.free_ground(&pose) {
-                best = Some((d, pose));
+            // Foot traffic close by counts for most; being near the middle of
+            // the village for a little.
+            let far = ((x - centre.0).powi(2) + (y - centre.1).powi(2)).sqrt();
+            let worth = self.traffic(x, y) as f32 - far * 2.0;
+            if best.as_ref().is_none_or(|(most, _)| worth > *most) && self.free_ground(&pose) {
+                best = Some((worth, pose));
             }
         }
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// How much walking goes on around a point: the wear of the ground in a
+    /// ring about a house's width away.
+    fn traffic(&self, x: f32, y: f32) -> u32 {
+        let w = &self.world;
+        let mut worn = 0;
+        for dy in (-16i32..=16).step_by(4) {
+            for dx in (-16i32..=16).step_by(4) {
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                if w.inside(px, py) && w.cover[w.idx(px as usize, py as usize)] < C_BUILDING {
+                    worn += w.wear[w.idx(px as usize, py as usize)] as u32;
+                }
+            }
+        }
+        worn
     }
 
     /// A farm where the land promises the most, not too far out. Open ground is

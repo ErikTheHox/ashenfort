@@ -22,7 +22,6 @@ pub enum Kind {
     CoalMine,
     IronMine,
     Warehouse,
-    Apiary,
 }
 
 #[derive(Clone, Copy)]
@@ -65,12 +64,12 @@ const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 5.5, 10.5), rect(0.0, 0.0, 14.5, 6.
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 5.5, 5.5)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), disc(10.0, -1.0, 3.5)];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
-const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), rect(0.0, -5.0, 6.5, 1.5)];
-const HUNTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 4.5), rect(6.0, 2.0, 2.5, 2.5)];
+// A cabin, with a round tower at its side.
+const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), disc(-7.0, -0.5, 3.5)];
+// A round hut, with a tent pitched beside it.
+const HUNTER: [Part; 2] = [disc(0.0, 0.0, 4.5), rect(7.0, 0.5, 2.5, 3.5)];
 const MINE: [Part; 2] = [rect(0.0, 0.0, 4.5, 4.5), rect(0.0, -7.0, 5.5, 2.5)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 5.5)];
-// Three hives in a row.
-const APIARY: [Part; 3] = [rect(0.0, 0.0, 1.5, 1.5), rect(-5.0, 0.0, 1.5, 1.5), rect(5.0, 0.0, 1.5, 1.5)];
 
 impl Kind {
     pub fn name(self) -> &'static str {
@@ -85,7 +84,6 @@ impl Kind {
             Kind::CoalMine => "COAL MINE",
             Kind::IronMine => "IRON MINE",
             Kind::Warehouse => "WAREHOUSE",
-            Kind::Apiary => "APIARY",
         }
     }
 
@@ -105,7 +103,6 @@ impl Kind {
             Kind::Hunter => &HUNTER,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::Warehouse => &WAREHOUSE,
-            Kind::Apiary => &APIARY,
         }
     }
 
@@ -145,7 +142,6 @@ impl Kind {
             Kind::FirePit => 160,
             Kind::Woodcutter | Kind::Hunter => 360,
             Kind::Warehouse => 800,
-            Kind::Apiary => 200,
         }
     }
 
@@ -155,7 +151,7 @@ impl Kind {
     pub fn wood_cost(self) -> u32 {
         match self {
             Kind::TownHall | Kind::Woodcutter => 0,
-            Kind::FirePit | Kind::Apiary => 2,
+            Kind::FirePit => 2,
             Kind::Hunter => 4,
             Kind::House | Kind::Mine | Kind::CoalMine | Kind::IronMine => 8,
             Kind::Farm => 10,
@@ -168,7 +164,7 @@ impl Kind {
         match self {
             Kind::TownHall => 6,
             Kind::Farm | Kind::Warehouse => 4,
-            Kind::FirePit | Kind::Apiary => 2,
+            Kind::FirePit => 2,
             _ => 3,
         }
     }
@@ -304,9 +300,6 @@ impl Pose {
             let at_door = in_body && v > self.kind.front() - 1.0 && u.abs() < if self.kind == Kind::House { 1.0 } else { 2.0 };
             return if self.kind == Kind::FirePit {
                 M_STONE
-            } else if self.kind == Kind::Apiary {
-                // Each hive is a pale box.
-                M_HIVE
             } else if at_door {
                 M_DOOR
             } else if mine && !in_body {
@@ -357,18 +350,27 @@ impl Pose {
                     M_SILO + !lit as u8
                 }
             }
-            // The cabin, and behind it the stack of logs seen end-on.
+            // The cabin, and beside it a round stone tower with a dark top.
             (Kind::Woodcutter, 0) => gable_u(1),
             (Kind::Woodcutter, _) => {
-                if (pu.round() as i32) & 1 == 0 {
-                    M_LOGS
+                if pu * pu + pv * pv < 1.5 {
+                    M_RIDGE
                 } else {
-                    M_FRAME
+                    M_SPOIL + !lit as u8
                 }
             }
-            // The cabin, and the shed where hides are stretched to dry.
-            (Kind::Hunter, 0) => pyramid(3),
-            (Kind::Hunter, _) => M_HIDE,
+            // The round hut under a cone of thatch, and the tent of hides.
+            (Kind::Hunter, 0) => {
+                let d = (pu * pu + pv * pv).sqrt();
+                if d < 0.8 { M_RIDGE } else { roof(0, (pu * right + pv * front) / d) }
+            }
+            (Kind::Hunter, _) => {
+                if pu.abs() < 0.5 {
+                    M_RIDGE
+                } else {
+                    M_HIDE
+                }
+            }
             // Stone walls around a black shaft.
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, 0) => {
                 if pu.abs() < 1.5 && pv.abs() < 1.5 {
@@ -393,7 +395,6 @@ impl Pose {
                 }
             }
             // A long shed: a plank roof crossed by beams.
-            (Kind::Apiary, _) => M_HIVE + 1,
             (Kind::Warehouse, _) => {
                 if (pu.round() as i32).rem_euclid(4) == 0 {
                     M_RIDGE
@@ -553,6 +554,36 @@ impl Pose {
         });
     }
 
+    /// Calls `f(x, y, lid)` for every pixel of a farm's three bee hives, which
+    /// stand in a row behind the barn: pale boxes with dark lids.
+    pub fn hives(&self, mut f: impl FnMut(i32, i32, bool)) {
+        let back = -(self.kind.front() + 4.0);
+        for box_u in [-5.0f32, 0.0, 5.0] {
+            for dv in -1..=1 {
+                for du in -1..=1 {
+                    let (u, v) = (box_u + du as f32, back + dv as f32);
+                    let (x, y) = (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy);
+                    f(x.floor() as i32, y.floor() as i32, du == 0 && dv == 0);
+                }
+            }
+        }
+    }
+
+    /// Sets a farm's hives out (or, with `out` false, takes them away).
+    pub fn set_hives(&self, world: &mut World, out: bool) {
+        self.hives(|x, y, lid| {
+            if world.inside(x, y) {
+                let i = world.idx(x as usize, y as usize);
+                if out && world.cover[i] < C_BUILDING {
+                    world.cover[i] = M_HIVE + lid as u8;
+                    world.canopy[i] = 0;
+                } else if !out && (world.cover[i] == M_HIVE || world.cover[i] == M_HIVE + 1) {
+                    world.cover[i] = C_NONE;
+                }
+            }
+        });
+    }
+
     /// A point on the porch, `along` (-1..=1) from one end to the other.
     pub fn porch_spot(&self, along: f32) -> (f32, f32) {
         let (u, v) = (along * 3.0, self.kind.front() + 2.0);
@@ -608,8 +639,9 @@ pub struct Building {
     pub heat: u8,
     /// What a mine has dug and not yet had carried away, in its storage slots.
     pub stored: u8,
-    /// What a farm's animals have given and nobody has fetched yet: milk, meat, hides.
-    pub yard: [u8; 3],
+    /// What a farm's animals and bees have given and nobody has fetched yet:
+    /// milk, meat, hides, honey.
+    pub yard: [u8; 4],
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }

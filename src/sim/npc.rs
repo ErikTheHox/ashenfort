@@ -189,7 +189,6 @@ pub fn output_of(kind: Kind) -> Option<Cargo> {
         Kind::Mine => Some(Cargo::Stone),
         Kind::CoalMine => Some(Cargo::Coal),
         Kind::IronMine => Some(Cargo::Iron),
-        Kind::Apiary => Some(Cargo::Honey),
         _ => None,
     }
 }
@@ -266,12 +265,20 @@ impl Game {
                 }
             }
             State::Play => {
-                // Children run about, never still for long.
+                // Children run about, never still for long, from first light
+                // until they are called in.
                 if self.drift(n, 0.8) {
                     self.pick_play_spot(n);
                 }
-                if my_turn && phase != Phase::Day {
-                    self.decide(n, phase, now.day);
+                if my_turn {
+                    if now.t >= now.bed + o || now.t < now.wake + o {
+                        if let Some(Some(home)) = self.buildings.get(n.home as usize) {
+                            (n.x, n.y) = home.door_px();
+                        }
+                        n.state = State::Home;
+                    } else if phase == Phase::Evening && n.fed_day != now.day {
+                        self.decide(n, phase, now.day);
+                    }
                 }
             }
             State::Wait => {
@@ -349,8 +356,9 @@ impl Game {
         }
         let fire = if n.pit != NONE { n.pit } else { hall };
         let adult = n.adult(day);
-        // A child's day is spent at play around the house.
-        if !adult && phase == Phase::Day && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
+        // A child's day is spent at play around the house, coming away only to eat.
+        let hungry = phase == Phase::Evening && n.fed_day != day;
+        if !adult && !hungry && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
             if n.state != State::Play {
                 n.state = State::Play;
                 n.at = NONE;
@@ -380,9 +388,10 @@ impl Game {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
                 } else if n.fed_day != day {
                     Want::Hub(hall, State::ToStore)
-                } else if n.pit != NONE || n.home == NONE {
+                } else if (n.pit != NONE && adult) || n.home == NONE {
                     Want::Loiter(fire)
                 } else {
+                    // Children go straight back to their play.
                     Want::Home
                 }
             }
@@ -499,7 +508,10 @@ impl Game {
     fn unload(&mut self, n: &mut Npc) {
         let room = self.capacity(n.cargo);
         let stock = self.stock_mut(n.cargo);
+        let before = *stock;
         *stock = (*stock + n.carry as u32).min(room.max(*stock));
+        let taken = *stock - before;
+        self.tally(n.cargo, taken, 0);
         n.carry = 0;
     }
 
@@ -514,6 +526,7 @@ impl Game {
         match [Cargo::Milk, Cargo::Meat, Cargo::Food, Cargo::Honey].into_iter().find(|&c| self.stock(c) > 0) {
             Some(c) => {
                 *self.stock_mut(c) -= 1;
+                self.tally(c, 0, 1);
                 n.hunger = 0;
             }
             None => n.hunger += 1,
@@ -593,9 +606,11 @@ impl Game {
         let wear = self.world.wear[i];
         let mut speed = NPC_SPEED
             * if wear >= WEAR_PACKED {
-                1.2
+                PATH_PACE[2]
             } else if wear >= WEAR_DIRT {
-                1.1
+                PATH_PACE[1]
+            } else if wear >= WEAR_TRAMPLED {
+                PATH_PACE[0]
             } else {
                 pace(self.world.ground[i]) * if self.world.canopy[i] != 0 { 0.85 } else { 1.0 }
             };
@@ -629,6 +644,9 @@ impl Game {
                 if let Some(Some(home)) = self.buildings.get(n.home as usize) {
                     (n.tx, n.ty) = home.pose.porch_spot((n.id % 7) as f32 / 3.0 - 1.0);
                 }
+                if !n.adult(day) {
+                    n.state = State::Play;
+                }
             }
             State::ToLoiter => {
                 n.at = n.dest;
@@ -659,6 +677,7 @@ impl Game {
                         Cargo::Milk => b.yard[0] -= take,
                         Cargo::Meat => b.yard[1] -= take,
                         Cargo::Hides => b.yard[2] -= take,
+                        Cargo::Honey => b.yard[3] -= take,
                         _ => {
                             b.stored -= take;
                             let b = &*b;
@@ -756,7 +775,7 @@ impl Game {
         if !n.work.is_multiple_of(every) {
             return;
         }
-        let (crop, bees) = (sweep.crop, sweep.bees);
+        let (crop, bee_bonus) = (sweep.crop, sweep.bee_bonus);
         match sweep.work(cx, cy, &mut self.world) {
             Step::Cleared => {
                 // The felled trees are wood for the village.
@@ -765,6 +784,7 @@ impl Game {
                 if n.reaped >= CANOPY_PER_WOOD {
                     n.reaped -= CANOPY_PER_WOOD;
                     self.wood += 1;
+                    self.tally(Cargo::Wood, 1, 0);
                 }
             }
             Step::Reaped(fertility) => {
@@ -772,7 +792,7 @@ impl Game {
                 // anywhere - and bees nearby a richer one.
                 n.cargo = [Cargo::Food, Cargo::Food, Cargo::Hemp, Cargo::Hops][crop as usize];
                 let soil = if crop == POTATO { fertility.max(85) } else { fertility };
-                n.reaped += soil * if bees { 120 } else { 100 } / 100;
+                n.reaped += soil * (100 + bee_bonus) / 100;
                 if n.reaped >= HARVEST_PX_PER_FOOD * 100 {
                     n.reaped -= HARVEST_PX_PER_FOOD * 100;
                     n.carry += 1;
@@ -794,6 +814,7 @@ impl Game {
                 n.reaped += 1;
                 if n.reaped >= FENCE_PX_PER_WOOD {
                     n.reaped = 0;
+                    self.tally(Cargo::Wood, 0, self.wood.min(1));
                     self.wood = self.wood.saturating_sub(1);
                 }
             }
@@ -881,6 +902,7 @@ impl Game {
                 return;
             }
             self.wood -= 1;
+            self.flow[Cargo::Wood as usize][1] += 1;
         }
         b.progress += 1;
         let stage = work / 8;

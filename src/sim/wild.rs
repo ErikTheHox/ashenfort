@@ -196,7 +196,7 @@ impl Game {
                 if !self.world.inside(x as i32, y as i32) {
                     break;
                 }
-                if self.world.canopy[self.world.idx(x as usize, y as usize)] != 0 && field.reaches(x, y) {
+                if self.grown_tree(x as i32, y as i32) && field.reaches(x, y) {
                     best = Some((r, (x, y)));
                     break;
                 }
@@ -213,9 +213,7 @@ impl Game {
             for dx in (-26i32..=26).step_by(2) {
                 let (px, py) = (x as i32 + dx, y as i32 + dy);
                 let d = dx * dx + dy * dy;
-                if self.world.inside(px, py)
-                    && self.world.canopy[self.world.idx(px as usize, py as usize)] != 0
-                    && best.is_none_or(|(best_d, _)| d < best_d)
+                if self.grown_tree(px, py) && best.is_none_or(|(best_d, _)| d < best_d)
                 {
                     best = Some((d, (px as f32 + 0.5, py as f32 + 0.5)));
                 }
@@ -240,10 +238,60 @@ impl Game {
         if cleared > 0 {
             self.world.touch(x as usize, y as usize);
         }
+        // A woodcutter plants where he fells.
+        if cleared >= 5 {
+            self.plant_sapling(x as i32, y as i32);
+        }
         cleared >= 5
     }
 
-    /// Daily: saplings take root on open ground that is left alone, wherever
+    /// Is there a tree here big enough to be worth felling? Saplings and
+    /// young trees, only a few pixels across, are left to grow.
+    fn grown_tree(&self, x: i32, y: i32) -> bool {
+        let w = &self.world;
+        [(0, 0), (2, 0), (-2, 0), (0, 2), (0, -2)].iter().all(|&(dx, dy)| w.inside(x + dx, y + dy) && w.canopy[w.idx((x + dx) as usize, (y + dy) as usize)] != 0)
+    }
+
+    /// Sets a sapling, if the ground is free. It shows at once as a speck of
+    /// green and takes TREE_GROW_DAYS to become a tree.
+    pub(super) fn plant_sapling(&mut self, x: i32, y: i32) -> bool {
+        let w = &self.world;
+        if !w.inside(x, y) {
+            return false;
+        }
+        let i = w.idx(x as usize, y as usize);
+        if w.canopy[i] != 0 || w.cover[i] != C_NONE || w.wear[i] != 0 || is_water(w.ground[i]) {
+            return false;
+        }
+        self.world.plant(x as f32 + 0.5, y as f32 + 0.5, 1.0);
+        self.saplings.push((x as u16, y as u16, self.clock.day() as i32));
+        true
+    }
+
+    /// Daily: saplings grow, a little every few days, until they are trees.
+    /// One that has been built over, sown or trodden down is gone.
+    pub(super) fn grow_saplings(&mut self) {
+        let day = self.clock.day() as i32;
+        let mut saplings = std::mem::take(&mut self.saplings);
+        saplings.retain(|&(x, y, planted)| {
+            let age = day - planted;
+            let i = self.world.idx(x as usize, y as usize);
+            if self.world.cover[i] != C_NONE || self.world.wear[i] > WEAR_TRAMPLED {
+                self.world.canopy[i] = 0;
+                return false;
+            }
+            if age % 8 == 0 || age >= TREE_GROW_DAYS {
+                let full = 3.6 + (hash2(x as u32, y as u32, 91) & 255) as f32 / 255.0 * 2.2;
+                let r = 1.0 + (full - 1.0) * (age as f32 / TREE_GROW_DAYS as f32).min(1.0);
+                self.world.plant(x as f32 + 0.5, y as f32 + 0.5, r);
+                self.world.touch(x as usize, y as usize);
+            }
+            age < TREE_GROW_DAYS
+        });
+        self.saplings = saplings;
+    }
+
+    /// Daily: seedlings take root on open ground that is left alone, wherever
     /// forest is the land's natural state. Paths, fields and the ground right
     /// by a building stay clear.
     pub(super) fn regrow_forest(&mut self) {
@@ -255,16 +303,14 @@ impl Game {
             let (x, y) = (self.rng.below(size as u32) as i32, self.rng.below(size as u32) as i32);
             let roll = self.rng.f32();
             let w = &self.world;
-            let i = w.idx(x as usize, y as usize);
-            if w.canopy[i] != 0 || w.cover[i] != C_NONE || w.wear[i] != 0 || roll >= w.forest_chance(x as f32, y as f32) {
+            if roll >= w.forest_chance(x as f32, y as f32) {
                 continue;
             }
             let crowded = [(6, 0), (-6, 0), (0, 6), (0, -6)]
                 .iter()
                 .any(|&(dx, dy)| w.inside(x + dx, y + dy) && w.cover[w.idx((x + dx) as usize, (y + dy) as usize)] >= C_BUILDING);
             if !crowded {
-                self.world.plant(x as f32, y as f32, 2.4 + roll * 6.0);
-                self.world.touch(x as usize, y as usize);
+                self.plant_sapling(x, y);
             }
         }
     }

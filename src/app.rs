@@ -55,10 +55,10 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::C, Key::Tool(Tool::Build(Kind::CoalMine))),
         (KeyCode::I, Key::Tool(Tool::Build(Kind::IronMine))),
         (KeyCode::G, Key::Tool(Tool::Build(Kind::Warehouse))),
-        (KeyCode::B, Key::Tool(Tool::Build(Kind::Apiary))),
         (KeyCode::X, Key::Tool(Tool::Bulldoze)),
         (KeyCode::Escape, Key::Cancel),
         (KeyCode::F1, Key::Help),
+        (KeyCode::Tab, Key::People),
     ];
     for (code, key) in bindings {
         if is_key_pressed(code) {
@@ -72,6 +72,7 @@ fn read_input(scale: f32) -> Input {
         left_down: is_mouse_button_down(MouseButton::Left),
         right_down: is_mouse_button_down(MouseButton::Right),
         middle_down: is_mouse_button_down(MouseButton::Middle),
+        ctrl: held(KeyCode::LeftControl, KeyCode::RightControl),
         // One step per notch: the raw value is +-1 on Linux and +-120 on Windows.
         wheel: (wheel > 0.0) as i32 - (wheel < 0.0) as i32,
         pan: (axis(held(KeyCode::A, KeyCode::Left), held(KeyCode::D, KeyCode::Right)), axis(held(KeyCode::W, KeyCode::Up), held(KeyCode::S, KeyCode::Down))),

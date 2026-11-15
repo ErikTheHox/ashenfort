@@ -56,13 +56,19 @@ pub struct Sweep {
     pub exhausted: bool,
     /// What a farm grows or keeps this year, and whether bees work its fields.
     pub crop: u8,
-    pub bees: bool,
+    /// How much more the fields give for the bees working them, in percent.
+    pub bee_bonus: u32,
     /// A livestock farm's fence, pixel by pixel in the order it is built; how
     /// much of it stands; and the animals inside once it is closed.
     ring: Vec<(u16, u16)>,
     ring_built: usize,
     pub fenced: bool,
     pub herd: u8,
+    /// Where the fence stands - centre and radius - and which animals it holds.
+    pub ring_at: (f32, f32, f32),
+    pub animals: u8,
+    /// Whether the farm has grown enough to keep bees: its hives are out.
+    pub hives: bool,
 }
 
 impl Sweep {
@@ -78,11 +84,14 @@ impl Sweep {
             harvest_day: 0,
             exhausted: false,
             crop: WHEAT,
-            bees: false,
+            bee_bonus: 0,
             ring: Vec::new(),
             ring_built: 0,
             fenced: false,
             herd: 0,
+            ring_at: (0.0, 0.0, 0.0),
+            animals: CATTLE,
+            hives: false,
         }
     }
 
@@ -99,14 +108,33 @@ impl Sweep {
         }
     }
 
-    /// Starts on the fence: a ring of posts around the barn, built in order.
-    pub fn begin_fence(&mut self, pose: &Pose, radius: f32) {
+    /// How well the bees at the barn reach this farm's fields, 0..=1: the
+    /// nearer the average sown pixel is to the hives, the better. A compact
+    /// field does more for them than a sprawling one.
+    pub fn bee_reach(&self) -> f32 {
+        if !self.hives {
+            return 0.0;
+        }
+        // A field of `sown` pixels around the barn is roughly a disc; its
+        // pixels lie on average two thirds of its radius away.
+        let average = (self.sown as f32 / std::f32::consts::PI).sqrt() * 2.0 / 3.0;
+        (1.0 - average / BEE_REACH).clamp(0.2, 1.0)
+    }
+
+    /// Is a fence being put up right now?
+    pub fn fencing(&self) -> bool {
+        self.task == Task::Fence
+    }
+
+    /// Starts on a fence: a ring of posts around (cx, cy), built in order.
+    pub fn begin_fence(&mut self, cx: f32, cy: f32, radius: f32) {
         let r = radius as i32 + 1;
+        self.ring_at = (cx, cy, radius);
         let mut ring: Vec<(f32, u16, u16)> = Vec::new();
         for dy in -r..=r {
             for dx in -r..=r {
                 let d = ((dx * dx + dy * dy) as f32).sqrt();
-                let (x, y) = (pose.x as i32 + dx, pose.y as i32 + dy);
+                let (x, y) = (cx as i32 + dx, cy as i32 + dy);
                 if (d - radius).abs() < 0.6 && x >= 0 && y >= 0 {
                     ring.push(((dy as f32).atan2(dx as f32), x as u16, y as u16));
                 }

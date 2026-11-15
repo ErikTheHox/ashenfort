@@ -36,14 +36,20 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
         let z = cam.zoom as f32;
         let t = game.clock.day_frac();
         let (rise, set) = game.clock.sun();
-        // Windows are lit in the evening and before dawn, dark in the dead of night.
-        let windows = (t > set - 0.12 && t < set + 0.2) || (t > rise - 0.06 && t < rise + 0.06);
+        // A lived-in house always shows some light at night: bright while its
+        // people are up, a low glow once they have gone to bed. Each house
+        // keeps its own hours, and the more live there the brighter it is.
+        let glow = |i: usize, residents: u8| {
+            let own = (hash2(i as u32, 0, 43) & 255) as f32 / 255.0;
+            let up = t > set - 0.12 && t < set + 0.12 + own * 0.16 || (t > rise - 0.03 - own * 0.07 && t < rise + 0.06);
+            (0.22 + residents as f32 * 0.11) * if up { 1.0 } else { 0.4 }
+        };
         for (i, b) in game.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             let (x, y, radius, strength) = match b.kind() {
                 Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 46.0, 1.15),
                 Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.8),
-                Kind::House if windows && b.residents > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, 0.6),
+                Kind::House if b.residents > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, glow(i, b.residents)),
                 _ => continue,
             };
             let (fx, fy) = cam.to_frame(fw, fh, x, y);

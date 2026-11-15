@@ -32,9 +32,11 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Input | Action |
 |---|---|
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
-| Mouse wheel | Zoom (1:1 out to 1:16, the whole map) |
+| Mouse wheel | Zoom (1:1 out to 1:16); with a building in hand, turn it |
+| `Ctrl` + mouse wheel | Zoom while a building is in hand |
+| `Tab`, or click the town hall | The town screen: who does what, and the outlook |
 | `T` | Mark the town hall (only until there is one) |
-| `H` `F` `P` `G` `B` | Mark a house, farm, fire pit, warehouse, apiary |
+| `H` `F` `P` `G` | Mark a house, farm, fire pit, warehouse |
 | `L` `U` `M` `C` `I` | Mark a woodcutter, forager, stone mine, coal mine, iron mine |
 | `X` | Remove a building or site |
 | Click | Mark the site (the tool stays active) |
@@ -47,7 +49,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F2` | Pixel size |
 | `F11` | Fullscreen |
 
-Start by marking the town hall. Thirty-two settlers arrive and build it. From then on they found
+Start by marking the town hall. Thirty-two settlers and six children arrive, and build it. From then on they found
 what they need themselves; anything you mark is built first. Point at a building to see who
 lives or works there.
 

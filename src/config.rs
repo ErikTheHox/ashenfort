@@ -50,7 +50,7 @@ pub const WEAR_KILLS_CANOPY: u8 = 120;
 /// A cell is blocked when at least this many of its 16 pixels are built on.
 /// Lower and narrow gaps between houses seal shut; higher and people cut corners.
 pub const BLOCK_PIXELS: u32 = 7;
-pub const COST_ROAD: u32 = 10;
+pub const COST_ROAD: u32 = 8;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_MARSH: u32 = 56;
@@ -80,9 +80,15 @@ pub const CHORD_SLACK: f32 = 1.02;
 // --- People ----------------------------------------------------------------
 /// Walking speed in pixels per tick.
 pub const NPC_SPEED: f32 = 0.7;
+/// How much faster walking is on ground others have walked before: lightly
+/// trodden, a dirt path, a packed road. Faster paths draw more feet, which
+/// wears them further.
+pub const PATH_PACE: [f32; 3] = [1.1, 1.25, 1.45];
 pub const START_SETTLERS: u32 = 32;
+pub const START_CHILDREN: u32 = 6;
 pub const START_FOOD: u32 = 800;
-pub const START_WOOD: u32 = 160;
+/// Wood for ten houses.
+pub const START_WOOD: u32 = 80;
 /// A house is one household: two adults and their children.
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
@@ -171,6 +177,8 @@ pub const WOOD_PER_HEARTH: u32 = 10;
 /// Canopy pixels that make one unit of wood when land is cleared for a
 /// building site or a field.
 pub const CANOPY_PER_WOOD: u32 = 30;
+/// A sapling takes this long to become a full-grown tree: two years.
+pub const TREE_GROW_DAYS: i32 = 2 * YEAR_DAYS as i32;
 /// Trees return to land left alone: saplings tried per day, per million pixels.
 pub const SAPLINGS_PER_MILLION: usize = 200;
 /// Game lives in the forest, counted per GAME_REGION-pixel square: at most
@@ -190,23 +198,27 @@ pub const FORAGE_FOOD: u8 = 2;
 /// it is brought in.
 pub const FORAGE_TICKS: u32 = 150;
 pub const PACK: u8 = 12;
-/// Bees work the open ground within this many pixels of their hives; a farm
-/// that close reaps a fifth more. Honey a day at most, in the warm seasons.
+/// Bees work best close to their hives and not at all beyond this many
+/// pixels. A farm's own fields give up to 30% more for them, the more the
+/// nearer they lie on average. Honey a day at most, in the warm seasons.
 pub const BEE_REACH: f32 = 90.0;
-pub const HONEY_PER_DAY: f32 = 3.0;
+pub const HONEY_PER_DAY: f32 = 4.0;
 /// Livestock: how far a pasture's fence stands from the barn (a pig pen is
 /// small), the fence pixels one unit of wood makes, and the largest herds.
 pub const PASTURE_RADIUS: f32 = 40.0;
 pub const PEN_RADIUS: f32 = 17.0;
 pub const FENCE_PX_PER_WOOD: u32 = 10;
 pub const HERD_MAX: [u8; 3] = [8, 12, 6];
+/// Every farm, whatever it grows, keeps a few animals in a small pen at its side.
+pub const SIDE_PEN_RADIUS: f32 = 9.0;
+pub const SIDE_PEN_HERD: u8 = 3;
 /// Once a herd is full, an animal is slaughtered every few days for its meat
 /// and its hide: meat from one head of cattle, one sheep, one pig.
 pub const MEAT_PER_HEAD: [u8; 3] = [6, 3, 4];
 /// Pigs are for a large village with food to spare: they eat from the stores.
 pub const PIGS_MIN_PEOPLE: usize = 150;
-/// Villagers set up hives when there are this many farms per apiary.
-pub const FARMS_PER_APIARY: usize = 3;
+/// A farm sets out its hives once it has sown this many pixels in a year.
+pub const HIVES_AT_FIELD: u32 = 1200;
 /// Villagers only found a hunter's hut where there is at least this much game about.
 pub const GAME_WORTH_HUNTING: f32 = 24.0;
 /// How far a mine reaches, ticks per pixel quarried, and pixels per unit.
