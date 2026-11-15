@@ -67,6 +67,9 @@ pub struct Game {
     pub hemp: u32,
     pub hops: u32,
     pub honey: u32,
+    pub meat: u32,
+    pub milk: u32,
+    pub hides: u32,
     /// Animals, and things to gather, in each GAME_REGION square of the map.
     pub game: Vec<f32>,
     pub forage: Vec<f32>,
@@ -120,6 +123,9 @@ impl Game {
             hemp: 0,
             hops: 0,
             honey: 0,
+            meat: 0,
+            milk: 0,
+            hides: 0,
             game: Vec::new(),
             forage: Vec::new(),
             arrived: 0,
@@ -197,7 +203,7 @@ impl Game {
             if b.kind().is_store() {
                 self.stores.push(i as u16);
             }
-            if b.stored >= SLOT_UNITS {
+            if b.stored >= SLOT_UNITS || b.yard.iter().any(|&y| y >= SLOT_UNITS) {
                 self.pickups.push(i as u16);
             }
         }
@@ -205,7 +211,8 @@ impl Game {
 
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
-        [self.food, self.wood, self.stone, self.coal, self.iron, self.hemp, self.hops, self.honey][cargo as usize]
+        let s = self;
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides][cargo as usize]
     }
 
     pub(crate) fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -218,7 +225,27 @@ impl Game {
             Cargo::Hemp => &mut self.hemp,
             Cargo::Hops => &mut self.hops,
             Cargo::Honey => &mut self.honey,
+            Cargo::Meat => &mut self.meat,
+            Cargo::Milk => &mut self.milk,
+            Cargo::Hides => &mut self.hides,
         }
+    }
+
+    /// Everything in store that can be eaten.
+    pub fn edible(&self) -> u32 {
+        self.food + self.meat + self.milk + self.honey
+    }
+
+    /// The load waiting at a building for someone to fetch: what a mine has
+    /// dug, an apiary's honey, or whichever of a farm's milk, meat and hides
+    /// there is most of - if there is a full load and a store has room for it.
+    pub(crate) fn waiting(&self, b: &Building) -> Option<(Cargo, u8)> {
+        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2])];
+        let own = output_of(b.kind()).map(|cargo| (cargo, b.stored));
+        own.into_iter()
+            .chain(yard)
+            .filter(|&(cargo, amount)| amount >= SLOT_UNITS && self.stock(cargo) < self.capacity(cargo))
+            .max_by_key(|&(_, amount)| amount)
     }
 
     /// How much of something the town hall and the warehouses can hold.
@@ -293,6 +320,7 @@ impl Game {
             builders: 0,
             heat: 0,
             stored: 0,
+            yard: [0; 3],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
                 kind if kind.quarries().is_some() => Some(Sweep::new(QUARRY_RADIUS)),
@@ -656,7 +684,7 @@ impl Game {
         let count = |kinds: &[u8]| kinds.iter().map(|&k| chosen[k as usize]).sum::<usize>();
         let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP, HOPS]));
         let pop = self.npcs.len();
-        let plenty = self.food > pop as u32 * (self.lean_days() + 10);
+        let plenty = self.edible() > pop as u32 * (self.lean_days() + 10);
         let poor = self.farm_potential(x, y, Some(farm)).poor;
         let choice = if plenty && pop >= PIGS_MIN_PEOPLE && chosen[PIGS as usize] * 60 < pop {
             PIGS
@@ -673,31 +701,43 @@ impl Game {
         choice
     }
 
-    /// Daily: herds grow behind their fences and give milk and meat, which
-    /// waits at the farm to be carried in. Pigs give the most, but only when
-    /// there is feed for them in the stores.
+    /// Daily: herds grow behind their fences. Cattle and sheep give milk every
+    /// day; once a herd is full, an animal is slaughtered every few days for
+    /// its meat and its hide. Pigs are kept for meat alone, and fatten only
+    /// when there is feed for them in the stores. It all waits at the farm to
+    /// be carried in.
     fn tend_herds(&mut self, day: u32) {
+        const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Farm) {
             let Some(sweep) = b.sweep.as_mut().filter(|s| s.fenced && s.crop >= CATTLE) else { continue };
             let kind = (sweep.crop - CATTLE) as usize;
-            if day.is_multiple_of(4) && sweep.herd < HERD_MAX[kind] {
-                sweep.herd += 1;
-            }
             let herd = sweep.herd as u32;
-            let food = match sweep.crop {
-                CATTLE => (herd * 3 + day % 5) / 5,
-                SHEEP => (herd + day % 3) / 3,
+            let (mut milk, mut meat, mut hides) = (0, 0, 0);
+            if day.is_multiple_of(4) {
+                if sweep.herd < HERD_MAX[kind] {
+                    sweep.herd += 1;
+                } else {
+                    meat = MEAT_PER_HEAD[kind];
+                    hides = 1;
+                }
+            }
+            match sweep.crop {
+                CATTLE => milk = ((herd * 3 + day % 5) / 5) as u8,
+                SHEEP => milk = ((herd + day % 3) / 3) as u8,
                 _ => {
+                    // Pigs: no milk, and no meat without feed.
                     let feed = (herd * 3).div_ceil(5);
-                    if self.food < feed {
-                        0
-                    } else {
+                    if self.food >= feed {
                         self.food -= feed;
-                        herd
+                        meat += (herd / 2) as u8;
+                    } else {
+                        (meat, hides) = (0, 0);
                     }
                 }
-            };
-            b.stored = (b.stored + food as u8).min(MINE_SLOTS * SLOT_UNITS);
+            }
+            for (held, more) in b.yard.iter_mut().zip([milk, meat, hides]) {
+                *held = (*held + more).min(FULL);
+            }
         }
     }
 
@@ -754,7 +794,7 @@ impl Game {
     /// A house with two adults, a free bed and a fed village may have a child;
     /// most are born in spring.
     fn births(&mut self, season: usize) {
-        if self.food <= self.npcs.len() as u32 * (self.lean_days() / 2) {
+        if self.edible() <= self.npcs.len() as u32 * (self.lean_days() / 2) {
             return;
         }
         for (i, &grown) in self.adults_by_home().iter().enumerate() {
@@ -911,7 +951,7 @@ impl Game {
         let pop = self.npcs.len();
         let eager = self.rng.f32() < IMMIGRATION_BY_SEASON[self.clock.season()];
         let unhoused = self.homeless() + self.arriving();
-        if !eager || !self.hall_built() || unhoused >= MAX_HOMELESS || self.food <= pop as u32 * self.lean_days() {
+        if !eager || !self.hall_built() || unhoused >= MAX_HOMELESS || self.edible() <= pop as u32 * self.lean_days() {
             return;
         }
         let size = self.world.size as f32;
@@ -947,9 +987,10 @@ impl Game {
         }
     }
 
-    /// What a building with storage slots holds, for the player's eye.
-    pub fn held(&self, b: &Building) -> Option<(Cargo, u8)> {
-        output_of(b.kind()).map(|cargo| (cargo, b.stored))
+    /// What is waiting at a building to be fetched, for the player's eye.
+    pub fn held(&self, b: &Building) -> Vec<(Cargo, u8)> {
+        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2])];
+        output_of(b.kind()).map(|cargo| (cargo, b.stored)).into_iter().chain(yard).filter(|&(_, amount)| amount > 0).collect()
     }
 }
 

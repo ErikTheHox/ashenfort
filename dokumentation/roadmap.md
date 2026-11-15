@@ -28,7 +28,10 @@ Not yet: sound, save and load.
 ## Milestone 2 — economy
 
 - Blacksmith turning iron and coal into weapons and tools, in a set proportion.
-- Brewery (hops), ropewalk or weaver (hemp): the first uses for those crops.
+- Brewery (hops), ropewalk or weaver (hemp), tanner (hides): the first uses for those goods.
+- Alcohol as a morale good for soldiers and traders; it lowers what trades cost by about 5%.
+- Traders: arrive at the end of spring, leave once about 80% of their stock is sold, or at the
+  end of summer at the latest. Barter or coin is still to be decided.
 - Stone as a building material; paved and wooden roads laid where traffic is heaviest.
 - Taxes, and a government view with sliders for how they are spent.
 - Crystal mines.

@@ -57,14 +57,28 @@ pub enum Cargo {
     Hemp,
     Hops,
     Honey,
+    Meat,
+    Milk,
+    Hides,
 }
 
 impl Cargo {
-    pub const ALL: [Cargo; GOODS] =
-        [Cargo::Food, Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron, Cargo::Hemp, Cargo::Hops, Cargo::Honey];
+    pub const ALL: [Cargo; GOODS] = [
+        Cargo::Food,
+        Cargo::Wood,
+        Cargo::Stone,
+        Cargo::Coal,
+        Cargo::Iron,
+        Cargo::Hemp,
+        Cargo::Hops,
+        Cargo::Honey,
+        Cargo::Meat,
+        Cargo::Milk,
+        Cargo::Hides,
+    ];
 
     pub fn name(self) -> &'static str {
-        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY"][self as usize]
+        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES"][self as usize]
     }
 }
 
@@ -176,8 +190,6 @@ pub fn output_of(kind: Kind) -> Option<Cargo> {
         Kind::CoalMine => Some(Cargo::Coal),
         Kind::IronMine => Some(Cargo::Iron),
         Kind::Apiary => Some(Cargo::Honey),
-        // Milk and meat from a farm that keeps animals.
-        Kind::Farm => Some(Cargo::Food),
         _ => None,
     }
 }
@@ -310,7 +322,7 @@ impl Game {
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || self.wood > 0),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => digging && b.stored < MINE_SLOTS * SLOT_UNITS,
             Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
-            Kind::Hunter => self.food < (self.pop as u32 * (self.lean_days() + 6)).min(self.capacity(Cargo::Food)),
+            Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
             _ => false,
         }
     }
@@ -430,7 +442,7 @@ impl Game {
     /// load waiting that a store has room for. NONE if there is nothing to do.
     fn claim_errand(&mut self, n: &mut Npc) -> u16 {
         if let Some(Some(b)) = self.buildings.get(n.site as usize)
-            && (!b.built || b.stored >= SLOT_UNITS)
+            && (!b.built || self.waiting(b).is_some())
         {
             return n.site;
         }
@@ -446,9 +458,9 @@ impl Game {
         if best == NONE {
             for &p in &self.pickups {
                 let Some(b) = self.buildings[p as usize].as_ref() else { continue };
-                let wanted = output_of(b.kind()).is_some_and(|c| self.stock(c) < self.capacity(c));
-                // One carrier per full slot.
-                if wanted && b.stored >= SLOT_UNITS * (b.builders + 1) && dist2(b) < best_d {
+                // One carrier per load waiting.
+                let loads = self.waiting(b).map_or(0, |(_, amount)| amount / SLOT_UNITS);
+                if loads > b.builders && dist2(b) < best_d {
                     (best, best_d) = (p, dist2(b));
                 }
             }
@@ -491,20 +503,20 @@ impl Game {
         n.carry = 0;
     }
 
-    /// At the town hall in the evening: eat. Honey will do when there is no food.
+    /// At the town hall in the evening: eat.
     fn eat(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         if (phase == Phase::Day && n.state != State::Arrive) || n.fed_day == day {
             return;
         }
         n.fed_day = day;
-        if self.food > 0 {
-            self.food -= 1;
-            n.hunger = 0;
-        } else if self.honey > 0 {
-            self.honey -= 1;
-            n.hunger = 0;
-        } else {
-            n.hunger += 1;
+        // What keeps least is eaten first: milk, then meat, then the grain
+        // store, and honey when there is nothing else.
+        match [Cargo::Milk, Cargo::Meat, Cargo::Food, Cargo::Honey].into_iter().find(|&c| self.stock(c) > 0) {
+            Some(c) => {
+                *self.stock_mut(c) -= 1;
+                n.hunger = 0;
+            }
+            None => n.hunger += 1,
         }
     }
 
@@ -637,15 +649,23 @@ impl Game {
             State::ToFetch => {
                 // Take one slot's worth, and carry it to a store.
                 n.at = n.dest;
+                let load = self.buildings.get(n.dest as usize).and_then(|b| b.as_ref()).and_then(|b| self.waiting(b));
                 if n.dest == n.site
+                    && let Some((cargo, amount)) = load
                     && let Some(Some(b)) = self.buildings.get_mut(n.dest as usize)
-                    && let Some(cargo) = output_of(b.kind())
                 {
-                    let take = b.stored.min(SLOT_UNITS);
-                    b.stored -= take;
+                    let take = amount.min(SLOT_UNITS);
+                    match cargo {
+                        Cargo::Milk => b.yard[0] -= take,
+                        Cargo::Meat => b.yard[1] -= take,
+                        Cargo::Hides => b.yard[2] -= take,
+                        _ => {
+                            b.stored -= take;
+                            let b = &*b;
+                            b.restamp(&mut self.world);
+                        }
+                    }
                     (n.cargo, n.carry) = (cargo, take);
-                    let b = &*b;
-                    b.restamp(&mut self.world);
                 }
                 self.leave_errand(n);
                 n.state = State::Wait;

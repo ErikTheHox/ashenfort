@@ -608,6 +608,8 @@ pub struct Building {
     pub heat: u8,
     /// What a mine has dug and not yet had carried away, in its storage slots.
     pub stored: u8,
+    /// What a farm's animals have given and nobody has fetched yet: milk, meat, hides.
+    pub yard: [u8; 3],
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }

@@ -52,7 +52,7 @@ impl Game {
         // Then food. When the stores will not last to the harvest, a forager's
         // hut: the woods feed people now, a new field only next year.
         let pop = self.npcs.len();
-        if self.food < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre) {
+        if self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre) {
             return;
         }
         // Otherwise a farm where the soil is good, else a forager where the forest is.

@@ -62,7 +62,7 @@ const BAR: [(&str, Tool); 12] = [
 ];
 const BUTTON_W: i32 = 46;
 const BUTTON_H: i32 = 11;
-const TOP_BAR: i32 = 23;
+const TOP_BAR: i32 = 30;
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
 
@@ -376,7 +376,7 @@ impl Session {
             return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / kind.build_work());
         }
         let workers = format!("{} {}/{}", kind.name(), b.workers, kind.jobs());
-        let held = g.held(b).map_or(String::new(), |(cargo, n)| format!(" - {n} {} WAITING", cargo.name()));
+        let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
         match kind {
             Kind::House if b.residents == 0 => "HOUSE - EMPTY".to_string(),
             Kind::House => {
@@ -508,9 +508,9 @@ impl Session {
         }
         let hours = g.clock.day_frac() * 24.0;
         let date = format!("YEAR {} {} DAY {}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1);
-        text(frame, fw - text_width(&date) - 3, 11, &date, DIM);
+        text(frame, fw - text_width(&date) - 3, 16, &date, DIM);
         let time = format!("{:02}:{:02}", hours as u32, (hours.fract() * 60.0) as u32);
-        text(frame, fw - text_width(&time) - 3, 17, &time, DIM);
+        text(frame, fw - text_width(&time) - 3, 23, &time, DIM);
 
         // Build bar.
         for (i, (label, tool)) in self.bar().iter().enumerate() {

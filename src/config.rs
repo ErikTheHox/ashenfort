@@ -95,11 +95,12 @@ pub const IMMIGRATION_TICKS: u64 = 300;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 8;
+pub const GOODS: usize = 11;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
-/// stone, coal, iron, hemp, hops, honey. What is brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80];
+/// stone, coal, iron, hemp, hops, honey, meat, milk, hides. What is brought
+/// in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80];
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;
@@ -199,6 +200,9 @@ pub const PASTURE_RADIUS: f32 = 40.0;
 pub const PEN_RADIUS: f32 = 17.0;
 pub const FENCE_PX_PER_WOOD: u32 = 10;
 pub const HERD_MAX: [u8; 3] = [8, 12, 6];
+/// Once a herd is full, an animal is slaughtered every few days for its meat
+/// and its hide: meat from one head of cattle, one sheep, one pig.
+pub const MEAT_PER_HEAD: [u8; 3] = [6, 3, 4];
 /// Pigs are for a large village with food to spare: they eat from the stores.
 pub const PIGS_MIN_PEOPLE: usize = 150;
 /// Villagers set up hives when there are this many farms per apiary.

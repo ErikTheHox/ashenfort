@@ -74,8 +74,9 @@ They do not found mines; those are yours to place.
 Goods are kept in the town hall and in warehouses, which set how much of each can be held. What
 is brought in beyond that is lost. People carry what they gather to the nearest store.
 
-Goods: food, wood, stone, coal, iron, hemp, hops, honey. Stone, iron, hemp and hops have no use
-yet; they are for later buildings (the blacksmith, the brewery).
+Goods: food, wood, stone, coal, iron, hemp, hops, honey, meat, milk, hides. People eat milk
+first, then meat, then food, and honey when there is nothing else. Stone, iron, hemp, hops and
+hides have no use yet; they are for later buildings (blacksmith, brewery, tanner).
 
 A mine keeps what it digs in three storage slots in its yard, each a square block that appears
 when full. Villagers with nothing else to do carry the blocks to a store. A mine with full slots
@@ -109,13 +110,14 @@ people) with a surplus keeps pigs.
 | Potatoes | Ridged rows with bare earth between | Food; grows well even in poor soil |
 | Hemp | Tall dark lines up and down | Hemp |
 | Hops | A grid of poles | Hops |
-| Cattle | A fenced pasture, brown animals | Food, every day |
-| Sheep | A fenced pasture, white animals | Food, a little, on the poorest land |
-| Pigs | A small pen | The most food, but they eat from the stores |
+| Cattle | A fenced pasture, brown animals | Milk every day; meat and a hide when one is slaughtered |
+| Sheep | A fenced pasture, white animals | Less milk and meat than cattle, but on the poorest land |
+| Pigs | A small pen | Meat only, and only while there is feed for them in the stores |
 
 A farm that turns to animals first fences its pasture, which costs wood (one unit per ten pixels
 of fence) and stops when there is none. Then the herd grows by one every four days up to its
-limit. What the animals give waits at the farm for someone to carry it to a store. A farm that
+limit; once it is full, an animal is slaughtered every four days. Milk, meat and hides wait at
+the farm for someone to carry them to a store. A farm that
 goes back to crops takes its fence down.
 
 A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
@@ -147,7 +149,7 @@ The village starts with 32 settlers.
   They play around the house, do not work, grow up in a year, then leave to make a home of their
   own.
 - **Old age** takes villagers after five to seven years.
-- **Hunger:** four days without food kills. Honey is eaten when there is no food.
+- **Hunger:** four days with nothing to eat kills.
 - **Cold:** winter nights without a home kill a grown villager after four; in a house with no fuel
   the cold builds slowly — a winter without fuel takes the children and the old.
 - **Newcomers** walk in from the map's edges when there is food to see everyone through to the

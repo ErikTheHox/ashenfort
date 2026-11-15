@@ -267,6 +267,15 @@ fn poor_land_becomes_fenced_pasture() {
     let fence = game.world.cover.iter().filter(|&&c| c == C_FENCE).count();
     assert!(fence > 150, "a fence should ring the pasture ({fence} pixels)");
     assert!(game.wood < 200, "the fence should have cost wood");
+
+    // The animals give milk every day, and it is carried to the store (where
+    // it is the first thing eaten, so watch for it arriving).
+    let mut most_milk_in_store = 0;
+    for _ in 0..8 * DAY_TICKS / 100 {
+        run(&mut game, 100);
+        most_milk_in_store = most_milk_in_store.max(game.milk);
+    }
+    assert!(most_milk_in_store > 0, "the herd's milk should have been carried to the store");
 }
 
 /// Forest is the land's default state: a patch cut bare grows trees again by
