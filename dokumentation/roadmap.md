@@ -36,6 +36,16 @@ fields meet roads; 90% daylight in summer and 40% in winter; six permanent old r
 bridges; two crops on a wheat farm; lamps at every door; buildings 2.5 times as costly in
 wood; travellers as the main source of new villagers; a closer zoom; mines with a headframe.
 
+Then: a map four times the area (16384 px across) with a further zoom-out step, winter yarn
+spinning on farms, pixel-art goods icons and building-shape menu tiles, simulated wind turning
+windmills (and setting their speed) and carrying smoke, rows of five houses with cross
+streets, lamp light trailing behind the watch, a larger tavern, forest farms that start with
+animals, lighter snow on roofs, longer piers, smaller quarries.
+
+Asked for and still to design: house levels that need space and resources to upgrade; stone
+circles and solstice festivals that boost those who take part for eight days; taxes from 100
+people, split between building, roads and bridges, and the military; fuller fishing.
+
 Not yet: sound, save and load.
 
 ## Milestone 2 — economy

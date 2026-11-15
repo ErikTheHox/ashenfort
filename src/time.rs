@@ -1,7 +1,7 @@
 //! Calendar derived from the tick counter.
 
 use crate::config::*;
-use crate::rng::smoothstep;
+use crate::rng::{smoothstep, vnoise};
 
 pub const SEASON_NAMES: [&str; 4] = ["SPRING", "SUMMER", "AUTUMN", "WINTER"];
 pub const SPRING: usize = 0;
@@ -77,6 +77,16 @@ impl Clock {
     pub fn snow(&self) -> f32 {
         let yf = self.year_frac();
         if yf > 0.5 { smoothstep(0.755, 0.86, yf) * (1.0 - smoothstep(0.90, 0.995, yf)) } else { 0.0 }
+    }
+
+    /// The wind: how hard it blows (0 = calm, 1 = a gale) and which way it
+    /// blows toward, as a fraction of a full turn. Both drift slowly and are
+    /// the same for every game at the same tick.
+    pub fn wind(&self) -> (f32, f32) {
+        let t = self.tick as f32 / WIND_TICKS;
+        let strength = smoothstep(0.2, 0.8, vnoise(t, 0.5, 0x51));
+        let toward = vnoise(t * 0.3, 1.5, 0x52) * 2.0;
+        (strength, toward.fract())
     }
 
     pub fn day_of_season(&self) -> u32 {

@@ -54,7 +54,7 @@ pub struct Part {
 impl Part {
     /// Does the piece, grown by `margin`, hold the local point?
     #[inline]
-    fn holds(&self, u: f32, v: f32, margin: f32) -> bool {
+    pub fn holds(&self, u: f32, v: f32, margin: f32) -> bool {
         let (du, dv) = (u - self.u, v - self.v);
         match self.shape {
             Shape::Rect(hw, hd) => du.abs() <= hw + margin && dv.abs() <= hd + margin,
@@ -86,8 +86,9 @@ const HUNTER: [Part; 2] = [disc(0.0, 0.0, 4.5), rect(7.0, 0.5, 2.5, 3.5)];
 // shaft with its winding wheel, and a tool shed at the other side.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 4.5, 4.5), rect(0.0, -7.0, 5.5, 2.5), disc(7.5, 1.0, 3.0), rect(-7.5, 1.0, 2.5, 3.5)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 5.5)];
-// A broad inn, and a storehouse for its barrels across the back: big and squarish.
-const TAVERN: [Part; 2] = [rect(0.0, 0.0, 9.5, 5.5), rect(0.0, -10.0, 9.5, 4.5)];
+// A great inn - the biggest house in the village - with a storehouse for its
+// barrels across the back and a stable at the side.
+const TAVERN: [Part; 3] = [rect(0.0, 0.0, 12.5, 7.0), rect(-2.5, -12.5, 10.0, 5.5), rect(11.0, -11.5, 3.5, 4.5)];
 // A round tower, and its sails: seen from above, a long bar across the back.
 const MILL: [Part; 2] = [disc(0.0, 0.0, 5.0), rect(0.0, -5.5, 9.5, 1.5)];
 // A house with a round oven behind it.
@@ -95,11 +96,12 @@ const BAKERY: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), disc(0.0, -7.5, 3.5)];
 // Three stalls in a row.
 const MARKET: [Part; 3] = [rect(0.0, 0.0, 3.0, 2.5), rect(-7.5, 0.0, 3.0, 2.5), rect(7.5, 0.0, 3.0, 2.5)];
 // A hut on the bank, and a pier out over the water behind it.
-const DOCK: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), rect(0.0, -9.5, 1.5, 6.0)];
+// The pier runs out about as far as a river is wide, a little less.
+const DOCK: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), rect(0.0, -11.5, 1.5, 8.0)];
 // A workshop with a square forge at its side.
 const SMITHY: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), rect(8.5, 0.0, 3.0, 3.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
-const PIER_TIP: (f32, f32) = (0.0, -15.0);
+const PIER_TIP: (f32, f32) = (0.0, -18.0);
 
 impl Kind {
     pub fn name(self) -> &'static str {
@@ -174,7 +176,7 @@ impl Kind {
         match self {
             Kind::House => Some((3.0, -3.0)),
             Kind::TownHall => Some((-9.0, -3.0)),
-            Kind::Tavern => Some((-4.0, -2.0)),
+            Kind::Tavern => Some((-6.0, -3.0)),
             Kind::Bakery => Some((0.0, -7.5)),
             Kind::Smithy => Some((8.5, 0.0)),
             Kind::FirePit => Some((0.0, 0.0)),
@@ -483,16 +485,18 @@ impl Pose {
                     }
                 }
             }
-            // Thatch, a chimney, and a red sign by the door.
+            // Thatch, two chimneys, and a red sign by the door.
             (Kind::Tavern, 0) => {
-                if (-5.0..-3.0).contains(&pu) && (-3.0..-1.0).contains(&pv) {
+                if ((-7.0..-5.0).contains(&pu) || (5.0..7.0).contains(&pu)) && (-4.0..-2.0).contains(&pv) {
                     M_CHIMNEY
-                } else if pu > 4.0 && pv > 1.0 {
+                } else if pu > 8.0 && pv > 2.5 {
                     M_BANNER
                 } else {
                     gable_u(0)
                 }
             }
+            // The stable: a plank roof with its ridge front to back.
+            (Kind::Tavern, 2) => gable_v(3),
             // The storehouse: a plank roof crossed by beams, a row of barrels along it.
             (Kind::Tavern, _) => {
                 if pv > 2.0 && (pu.round() as i32).rem_euclid(3) == 0 {
@@ -508,7 +512,8 @@ impl Pose {
                 let d = (pu * pu + pv * pv).sqrt();
                 if d < 0.8 { M_RIDGE } else { roof(2, (pu * right + pv * front) / d) }
             }
-            (Kind::Mill, _) => M_HIDE,
+            // The gallery around the foot of the tower; the sails are drawn turning.
+            (Kind::Mill, _) => M_FRAME,
             // The bakehouse, and the oven behind it with its fire showing.
             (Kind::Bakery, 0) => gable_u(1),
             (Kind::Bakery, _) => {

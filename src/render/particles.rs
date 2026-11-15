@@ -35,9 +35,11 @@ pub struct Particles {
 }
 
 /// Wind in pixels per second; it wanders slowly.
-fn wind(time: f32) -> (f32, f32) {
-    let angle = 0.6 + (time * 0.021).sin() * 1.2 + (time * 0.0047).sin() * 2.0;
-    let speed = 5.0 + (time * 0.05).sin() * 3.0;
+/// The game's wind as a drift in pixels per second.
+fn wind(game: &Game) -> (f32, f32) {
+    let (strength, toward) = game.clock.wind();
+    let angle = toward * std::f32::consts::TAU;
+    let speed = 2.0 + strength * 9.0;
     (angle.cos() * speed, angle.sin() * speed)
 }
 
@@ -57,7 +59,7 @@ impl Particles {
     /// Emits and moves smoke for the buildings in view. `dt` is in seconds.
     pub fn update(&mut self, game: &Game, cam: &Camera, fw: usize, fh: usize, dt: f32) {
         self.time += dt;
-        let (wx, wy) = wind(self.time);
+        let (wx, wy) = wind(game);
         let z = cam.zoom as f32;
         let (ox, oy) = cam.origin(fw, fh);
         let margin = 70.0;

@@ -39,6 +39,8 @@ pub enum Step {
     Quarried,
     /// A stretch of fence went up.
     Fenced,
+    /// A pen was closed and this many pixels of trees inside it felled.
+    Grazed(u32),
 }
 
 pub struct Sweep {
@@ -57,6 +59,9 @@ pub struct Sweep {
     pub exhausted: bool,
     /// What a farm grows or keeps this year, and whether bees work its fields.
     pub crop: u8,
+    /// How many springs the farm has chosen what to do: a farm in the forest
+    /// keeps animals its first year.
+    pub years: u32,
     /// A second crop grown on one side of the farm - the side that way from
     /// the barn - and the direction of that side.
     pub second: Option<(u8, f32, f32)>,
@@ -88,6 +93,7 @@ impl Sweep {
             harvest_day: 0,
             exhausted: false,
             crop: WHEAT,
+            years: 0,
             second: None,
             bonus: 0,
             ring: Vec::new(),
@@ -258,11 +264,28 @@ impl Sweep {
                 self.front = (x as f32 - cx).hypot(y as f32 - cy);
                 return Step::Fenced;
             }
-            // The ring is closed: the first animals are let in.
+            // The ring is closed: the trees inside are felled for grazing,
+            // and the first animals are let in.
+            let (rx, ry, radius) = self.ring_at;
+            let r = (radius * 0.9) as i32;
+            let mut felled = 0;
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    let (x, y) = (rx as i32 + dx, ry as i32 + dy);
+                    if dx * dx + dy * dy <= r * r && world.inside(x, y) {
+                        let i = world.idx(x as usize, y as usize);
+                        felled += (world.canopy[i] != 0) as u32;
+                        world.canopy[i] = 0;
+                    }
+                }
+            }
+            if felled > 0 {
+                world.touch(rx as usize, ry as usize);
+            }
             self.fenced = true;
             self.herd = 2;
             self.task = Task::Idle;
-            return Step::Done;
+            return Step::Grazed(felled);
         }
         let span = self.radius * 2 + 1;
         let (ox, oy) = (cx as i32 - self.radius, cy as i32 - self.radius);

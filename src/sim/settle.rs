@@ -261,11 +261,13 @@ impl Game {
             let in_row = anchor.kind == Kind::House && k % 3 != 0;
             let pose = if in_row {
                 // Along the row either way, or across the street, facing it.
+                // A row that is full goes on past a gap: a cross street.
                 let (along, across) = match self.rng.below(3) {
                     0 => (ROW_PLOT, 0.0),
                     1 => (-ROW_PLOT, 0.0),
                     _ => (0.0, ROW_STREET),
                 };
+                let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
                 let (x, y) = anchor.world(along, across);
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
                 Pose { kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
@@ -287,6 +289,20 @@ impl Game {
             }
         }
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// How many houses stand in the row this house is in, counting from it
+    /// toward `side` (+1 or -1 along its front) and the other way: neighbours
+    /// a plot apart, facing the same way.
+    fn row_length(&self, house: &Pose, side: f32) -> usize {
+        let at = |k: f32| {
+            let (x, y) = house.world(k * ROW_PLOT, 0.0);
+            self.buildings.iter().flatten().any(|b| {
+                b.kind() == Kind::House && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < 9.0 && b.pose.dx * house.dx + b.pose.dy * house.dy > 0.9
+            })
+        };
+        let count = |dir: f32| (1..ROW_LENGTH).take_while(|&k| at(dir * k as f32)).count();
+        1 + count(side) + count(-side)
     }
 
     /// How much walking goes on around a point: the wear of the ground in a
@@ -324,8 +340,10 @@ impl Game {
             if !self.free_ground(&pose) {
                 continue;
             }
+            // Forest is no worse than open land: a farm there keeps animals
+            // first and clears the trees as it goes.
             let land = self.farm_potential(x, y, None);
-            let promise = land.share * (1.0 - 0.6 * land.forest);
+            let promise = land.share;
             if best.as_ref().is_none_or(|(most, _)| promise > *most) {
                 best = Some((promise, pose));
             }

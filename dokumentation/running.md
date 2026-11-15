@@ -14,8 +14,8 @@ from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
-Options: `--seed N` (default 1) picks the map, `--size PIXELS` the map edge (default 8192;
-the map takes about two seconds to generate and 270 MB of memory at that size).
+Options: `--seed N` (default 1) picks the map, `--size PIXELS` the map edge (default 16384;
+the map takes several seconds to generate and up to about 1.1 GB of memory at that size).
 
 ### Build output location
 
@@ -32,7 +32,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Input | Action |
 |---|---|
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
-| Mouse wheel | Zoom (2:1 in to 1:16 out); with a building in hand, turn it |
+| Mouse wheel | Zoom (2:1 in to 1:32 out); with a building in hand, turn it |
 | `Ctrl` + mouse wheel | Zoom while a building is in hand |
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook |
 | `T` | Mark the town hall (only until there is one) |

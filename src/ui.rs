@@ -105,26 +105,108 @@ fn category(tool: Tool) -> Option<usize> {
 
 const BUTTON_W: i32 = 46;
 const BUTTON_H: i32 = 11;
+/// A building's button in the build menu: a square with its picture.
+const TILE: i32 = 24;
 const TOP_BAR: i32 = 18;
-/// The colour of each kind of goods in the top bar, in `Cargo` order.
-const CHIPS: [[u8; 3]; GOODS] = [
-    [214, 178, 84],
-    [136, 100, 62],
-    [158, 154, 146],
-    [70, 66, 72],
-    [176, 104, 66],
-    [70, 124, 96],
-    [174, 178, 78],
-    [240, 170, 60],
-    [176, 70, 60],
-    [232, 232, 224],
-    [188, 166, 132],
-    [226, 200, 110],
-    [236, 230, 214],
-    [176, 122, 64],
-    [120, 150, 176],
-    [200, 190, 160],
+/// A 7 x 7 pixel picture of each kind of goods for the top bar, in `Cargo`
+/// order: rows of pixels, `.` for none and `a`-`d` for the four colours.
+type Icon = ([&'static str; 7], [[u8; 3]; 4]);
+const ICONS: [Icon; GOODS] = [
+    // Food: a basket of berries and greens.
+    (["..r.g..", ".rrggg.", "bbbbbbb", ".bcbcb.", ".bbbbb.", "..bbb..", "......."], [[200, 60, 50], [150, 110, 60], [90, 60, 35], [90, 150, 60]]),
+    // Wood: a log end, its rings showing.
+    (["..bbb..", ".bcccb.", "bccaccb", "bcacacb", "bccaccb", ".bcccb.", "..bbb.."], [[150, 110, 64], [96, 66, 40], [196, 156, 100], [0, 0, 0]]),
+    // Stone.
+    ([".......", "...aa..", "..abba.", ".abbbca", "abbbbca", "acccccc", "......."], [[110, 106, 100], [170, 166, 158], [80, 76, 72], [0, 0, 0]]),
+    // Coal: black lumps with a glint.
+    ([".......", "..aa...", ".abaa..", ".aaaaa.", "aaaabaa", "aaaaaaa", "......."], [[44, 42, 46], [130, 130, 140], [0, 0, 0], [0, 0, 0]]),
+    // Iron: an ingot.
+    ([".......", "...bbbb", "..bbbba", ".aaaaaa", ".aaaaaa", ".ccccc.", "......."], [[150, 90, 64], [196, 140, 104], [96, 60, 46], [0, 0, 0]]),
+    // Hemp: a leaf of seven fingers.
+    (["...a...", ".a.a.a.", "..aaa..", "a.aaa.a", ".aaaaa.", "...b...", "...b..."], [[90, 140, 70], [110, 84, 50], [0, 0, 0], [0, 0, 0]]),
+    // Hops: a cone on its stem.
+    (["...b...", "..aaa..", ".acaca.", ".aaaaa.", ".acaca.", "..aaa..", "...a..."], [[170, 186, 80], [110, 84, 50], [120, 140, 50], [0, 0, 0]]),
+    // Honey: a jar under its lid.
+    ([".bbbbb.", "..aaa..", ".accca.", "accccca", "accccca", ".accca.", "..aaa.."], [[150, 120, 80], [110, 76, 44], [240, 176, 60], [0, 0, 0]]),
+    // Meat: a joint on the bone.
+    (["....aa.", "...aaaa", "..aaaaa", ".baaaa.", "bb.aa..", "cb.....", "c......"], [[176, 70, 60], [232, 224, 206], [200, 190, 172], [0, 0, 0]]),
+    // Milk: a jug.
+    (["..aa...", ".abba..", "abbbba.", "abbbbab", "abbbbab", "abbbba.", ".aaaa.."], [[130, 130, 136], [236, 236, 228], [0, 0, 0], [0, 0, 0]]),
+    // Hides: stretched on pegs.
+    (["a.....a", ".bbbbb.", "bbcbbbb", ".bbbcb.", ".bbbbb.", "bbbbbbb", "a.....a"], [[96, 70, 44], [196, 166, 124], [140, 110, 76], [0, 0, 0]]),
+    // Grain: a sheaf of wheat.
+    ([".a.a.a.", "..aaa..", ".a.a.a.", "..aaa..", "...b...", "..bbb..", ".b.b.b."], [[226, 190, 90], [176, 140, 70], [0, 0, 0], [0, 0, 0]]),
+    // Flour: a tied sack.
+    (["..b.b..", "...b...", ".aaaaa.", "aaaaaaa", "aacacaa", "aaaaaaa", ".aaaaa."], [[232, 226, 210], [140, 110, 70], [170, 160, 140], [0, 0, 0]]),
+    // Bread: a scored loaf.
+    ([".......", ".......", "..aaa..", ".ababa.", "aabbbaa", "ccccccc", "......."], [[196, 136, 70], [232, 190, 120], [140, 90, 50], [0, 0, 0]]),
+    // Tools: a hammer.
+    ([".aaaa..", ".aaaab.", "....b..", "...b...", "..b....", ".b.....", "b......"], [[150, 154, 166], [150, 110, 64], [0, 0, 0], [0, 0, 0]]),
+    // Yarn: a ball, its end loose.
+    (["..aaa..", ".abbaa.", "abaabba", "aabbaab", "abaabba", ".aabba.", "..aa..c"], [[214, 204, 176], [170, 156, 124], [214, 204, 176], [0, 0, 0]]),
 ];
+
+/// The colours a building is drawn in on its button: its main part, and the rest.
+fn kind_colours(kind: Kind) -> ([u8; 3], [u8; 3]) {
+    match kind {
+        Kind::TownHall => ([118, 60, 50], [150, 40, 38]),
+        Kind::House => ([146, 122, 76], [104, 80, 58]),
+        Kind::Farm => ([108, 88, 62], [200, 180, 132]),
+        Kind::FirePit => ([122, 118, 110], [255, 170, 60]),
+        Kind::Well => ([122, 118, 110], [70, 100, 130]),
+        Kind::Woodcutter => ([104, 80, 58], [158, 154, 146]),
+        Kind::Hunter => ([146, 122, 76], [188, 166, 132]),
+        Kind::Mine => ([122, 118, 110], [158, 154, 146]),
+        Kind::CoalMine => ([122, 118, 110], [50, 48, 52]),
+        Kind::IronMine => ([122, 118, 110], [176, 104, 66]),
+        Kind::Warehouse => ([108, 88, 62], [136, 100, 62]),
+        Kind::Tavern => ([146, 122, 76], [108, 88, 62]),
+        Kind::Mill => ([118, 60, 50], [188, 166, 132]),
+        Kind::Bakery => ([104, 80, 58], [255, 170, 60]),
+        Kind::Market => ([188, 166, 132], [150, 40, 38]),
+        Kind::Dock => ([104, 80, 58], [150, 120, 78]),
+        Kind::Smithy => ([108, 88, 62], [255, 150, 60]),
+        Kind::Bridge => ([150, 120, 78], [96, 70, 44]),
+    }
+}
+
+/// Draws a kind of building seen from above, its door downward, fitted into
+/// a square of `size` pixels: its own outline, so every kind is told apart.
+fn draw_kind(frame: &mut Frame, kind: Kind, x: i32, y: i32, size: i32) {
+    let pose = Pose { kind, x: 0.0, y: 0.0, dx: 0.0, dy: 1.0 };
+    let scale = (size as f32 - 3.0) / (2.0 * kind.radius());
+    let c = size as f32 / 2.0;
+    let (main, rest) = kind_colours(kind);
+    for j in 0..size {
+        for i in 0..size {
+            let (wx, wy) = ((i as f32 + 0.5 - c) / scale, (j as f32 + 0.5 - c) / scale);
+            let (u, v) = pose.local(wx, wy);
+            match kind.parts().iter().position(|p| p.holds(u, v, 0.0)) {
+                // Lit from the north-west, like everything in the world.
+                Some(part) => {
+                    let base = if part == 0 { main } else { rest };
+                    let lit = if wx + wy < 0.0 { 1.15 } else { 0.85 };
+                    frame.put(x + i, y + j, base.map(|k| (k as f32 * lit).min(255.0) as u8));
+                }
+                None if pose.contains(wx, wy, 1.2 / scale) => frame.put(x + i, y + j, [30, 24, 20]),
+                None => {}
+            }
+        }
+    }
+}
+
+/// Draws one of the goods' icons with its top-left corner at (x, y).
+fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
+    let (rows, colours) = &ICONS[cargo];
+    for (j, row) in rows.iter().enumerate() {
+        for (i, ch) in row.bytes().enumerate() {
+            if let Some(k) = b"abcd".iter().position(|&c| c == ch) {
+                frame.put(x + i as i32, y + j as i32, colours[k]);
+            }
+        }
+    }
+}
+
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
 
@@ -193,25 +275,27 @@ pub struct Session {
 /// Where a row of buttons goes: wrapped onto as many rows as it takes, the
 /// last ending just above `bottom`.
 struct Layout {
+    w: i32,
+    h: i32,
     per_row: i32,
     x: i32,
     y: i32,
 }
 
 impl Layout {
-    fn new(count: usize, fw: i32, bottom: i32) -> Layout {
-        let per_row = ((fw - 4) / (BUTTON_W + 2)).clamp(1, count.max(1) as i32);
+    fn new(count: usize, fw: i32, bottom: i32, (w, h): (i32, i32)) -> Layout {
+        let per_row = ((fw - 4) / (w + 2)).clamp(1, count.max(1) as i32);
         let rows = (count as i32 + per_row - 1) / per_row;
-        Layout { per_row, x: (fw - (per_row * (BUTTON_W + 2) - 2)) / 2, y: bottom - rows * (BUTTON_H + 2) }
+        Layout { w, h, per_row, x: (fw - (per_row * (w + 2) - 2)) / 2, y: bottom - rows * (h + 2) }
     }
 
     fn button(&self, i: usize) -> (i32, i32) {
-        (self.x + (i as i32 % self.per_row) * (BUTTON_W + 2), self.y + (i as i32 / self.per_row) * (BUTTON_H + 2))
+        (self.x + (i as i32 % self.per_row) * (self.w + 2), self.y + (i as i32 / self.per_row) * (self.h + 2))
     }
 
     fn hit(&self, i: usize, mx: i32, my: i32) -> bool {
         let (x, y) = self.button(i);
-        (x..x + BUTTON_W).contains(&mx) && (y..y + BUTTON_H).contains(&my)
+        (x..x + self.w).contains(&mx) && (y..y + self.h).contains(&my)
     }
 }
 
@@ -251,7 +335,7 @@ impl Session {
     /// the town hall, before there is one), then the categories.
     fn menu_rows(&self) -> [Vec<(&'static str, Button)>; 2] {
         if self.game.hall.is_none() {
-            return [Vec::new(), vec![(HALL_BUTTON.0, Button::Pick(HALL_BUTTON.1))]];
+            return [vec![(HALL_BUTTON.0, Button::Pick(HALL_BUTTON.1))], Vec::new()];
         }
         let items = self.menu.map_or(Vec::new(), |c| MENU[c].1.iter().map(|&(label, tool)| (label, Button::Pick(tool))).collect());
         [items, MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()]
@@ -288,8 +372,8 @@ impl Session {
 
         // Clicks on the build menu and on the speed buttons.
         let rows = self.menu_rows();
-        let tabs = Layout::new(rows[1].len(), fw as i32, fh as i32);
-        let items = Layout::new(rows[0].len(), fw as i32, tabs.y);
+        let tabs = Layout::new(rows[1].len(), fw as i32, fh as i32, (BUTTON_W, BUTTON_H));
+        let items = Layout::new(rows[0].len(), fw as i32, tabs.y, (TILE, TILE));
         let layouts = [&items, &tabs];
         let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
         let menu_top = if rows[0].is_empty() { tabs.y } else { items.y };
@@ -699,8 +783,12 @@ impl Session {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
         frame.rect_blend(0, 0, fw, TOP_BAR, PANEL, 196);
+        // Both rows stop short of the speed buttons and the date at the right.
+        let right = speed_x(0) - 6;
         let put = |frame: &mut Frame, x: &mut i32, y: i32, s: String, c: [u8; 3]| {
-            text(frame, *x, y, &s, c);
+            if *x + text_width(&s) <= right {
+                text(frame, *x, y, &s, c);
+            }
             *x += text_width(&s) + 7;
         };
 
@@ -736,9 +824,12 @@ impl Session {
                 continue;
             }
             let label = have.to_string();
-            let w = 5 + text_width(&label);
-            frame.rect(x, 11, 3, 5, CHIPS[i]);
-            text(frame, x + 5, 11, &label, if have * 10 >= room * 9 { WARN } else { INK });
+            let w = 9 + text_width(&label);
+            if x + w > right {
+                break;
+            }
+            draw_icon(frame, i, x, 10);
+            text(frame, x + 9, 11, &label, if have * 10 >= room * 9 { WARN } else { INK });
             if (x - 2..x + w + 3).contains(&self.mouse.0) && (9..TOP_BAR).contains(&self.mouse.1) {
                 let flow = g.flow_yesterday[i];
                 pointed = Some(format!("{} {have} OF {room} - YESTERDAY +{} -{}", cargo.name(), flow[0], flow[1]));
@@ -783,7 +874,8 @@ impl Session {
                     Button::Pick(tool) => self.tool == tool,
                     Button::Tab(c) => self.menu == Some(c),
                 };
-                frame.rect_blend(bx, by, BUTTON_W, BUTTON_H, if r == 1 { [30, 26, 24] } else { PANEL }, 210);
+                let (w, h) = (layouts[r].w, layouts[r].h);
+                frame.rect_blend(bx, by, w, h, if r == 1 { [30, 26, 24] } else { PANEL }, 210);
                 let edge = if active {
                     [226, 172, 88]
                 } else if hover == Some((r, i)) {
@@ -791,15 +883,29 @@ impl Session {
                 } else {
                     [70, 64, 58]
                 };
-                frame.outline(bx, by, BUTTON_W, BUTTON_H, edge);
-                text(frame, bx + (BUTTON_W - text_width(label)) / 2, by + 3, label, if active { [250, 226, 170] } else { INK });
+                frame.outline(bx, by, w, h, edge);
+                match *button {
+                    // A building: its picture, its key in the corner.
+                    Button::Pick(tool) => {
+                        match tool {
+                            Tool::Build(kind) => draw_kind(frame, kind, bx, by, TILE),
+                            _ => text(frame, bx + 6, by + 10, "X", WARN),
+                        }
+                        text(frame, bx + 2, by + 2, &label[..1], if active { [250, 226, 170] } else { DIM });
+                    }
+                    Button::Tab(_) => text(frame, bx + (w - text_width(label)) / 2, by + 3, label, if active { [250, 226, 170] } else { INK }),
+                }
             }
         }
         let layout = if rows[0].is_empty() { layouts[1] } else { layouts[0] };
 
         let centred = |frame: &mut Frame, y: i32, s: &str, c: [u8; 3]| text_shadow(frame, (fw - text_width(s)) / 2, y, s, c);
+        let pointed_tool = hover.filter(|&(r, _)| r == 0).map(|(_, i)| rows[0][i].0);
         if self.message_time > 0.0 {
             centred(frame, layout.y - 9, &self.message, WARN);
+        } else if let Some(label) = pointed_tool {
+            // The name of the building under the cursor.
+            centred(frame, layout.y - 9, &label[2..], INK);
         } else if matches!(self.tool, Tool::Build(_)) {
             centred(frame, layout.y - 9, "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS", DIM);
         }

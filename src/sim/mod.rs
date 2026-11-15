@@ -871,7 +871,15 @@ impl Game {
             let Some(b) = self.buildings[i].as_ref().filter(is_farm) else { continue };
             let (x, y) = (b.pose.x, b.pose.y);
             let choosing = b.sweep.as_ref().is_some_and(|s| s.unsown(year));
-            let choice = if choosing { Some(self.pick_crop(x, y, i as u16, &mut chosen)) } else { None };
+            // A farm in the forest keeps animals its first year, while it clears.
+            let first_in_forest = b.sweep.as_ref().is_some_and(|s| s.years == 0) && self.farm_potential(x, y, Some(i as u16)).forest > 0.5;
+            let choice = if !choosing {
+                None
+            } else if first_in_forest {
+                Some(CATTLE)
+            } else {
+                Some(self.pick_crop(x, y, i as u16, &mut chosen))
+            };
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
             // A farm whose fields have grown large enough sets out bee hives
@@ -888,6 +896,7 @@ impl Game {
                     sweep.unfence(&mut self.world);
                 }
                 sweep.crop = choice;
+                sweep.years += 1;
                 // A wheat farm grows potatoes too, on the side behind the barn.
                 sweep.second = (choice == WHEAT).then_some((POTATO, -b.pose.dx, -b.pose.dy));
             }

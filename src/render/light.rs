@@ -74,12 +74,20 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 stamp(buf, fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7);
             }
         }
-        // The night watch carry lamps.
+        // The night watch carry lamps: brightest on the walker, the light
+        // falling off along the way behind them.
         for n in game.npcs.iter().filter(|n| game.hall == Some(n.job) && n.visible()) {
             let (fx, fy) = cam.to_frame(fw, fh, n.x, n.y);
             let r = (15.0 / z).max(1.5);
-            if (fx as f32) > -r && (fy as f32) > -r && (fx as f32) < fw as f32 + r && (fy as f32) < fh as f32 + r {
-                stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 0.9 * dark.powf(0.7));
+            if (fx as f32) < -3.0 * r || (fy as f32) < -3.0 * r || (fx as f32) > fw as f32 + 3.0 * r || (fy as f32) > fh as f32 + 3.0 * r {
+                continue;
+            }
+            // Which way they are going: toward the next point on their way.
+            let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x, n.y));
+            let d = ((tx - n.x).powi(2) + (ty - n.y).powi(2)).sqrt().max(0.001);
+            let (bx, by) = ((n.x - tx) / d / z, (n.y - ty) / d / z);
+            for (back, strength) in [(0.0, 0.9), (6.0, 0.45), (12.0, 0.22)] {
+                stamp(buf, fw, fh, fx as f32 + 0.5 + bx * back, fy as f32 + 0.5 + by * back, r * (1.0 - back / 30.0), strength * dark.powf(0.7));
             }
         }
     }

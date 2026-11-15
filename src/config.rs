@@ -2,7 +2,7 @@
 
 // --- World -----------------------------------------------------------------
 /// World edge length in pixels (default map).
-pub const WORLD_SIZE: usize = 8192;
+pub const WORLD_SIZE: usize = 16384;
 /// Chunk edge in pixels; chunks carry the "has wear" flag.
 pub const CHUNK: usize = 64;
 /// Navigation cell edge in pixels.
@@ -75,8 +75,8 @@ pub const HALL_RADIUS: usize = 384;
 pub const LODGE_RADIUS: usize = 384;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
-pub const FAR_REFRESH_TICKS: u64 = 600;
-pub const FAR_INSTALL_DELAY: u64 = 240;
+pub const FAR_REFRESH_TICKS: u64 = 1800;
+pub const FAR_INSTALL_DELAY: u64 = 1200;
 /// Most windowed fields rebuilt per refresh round.
 pub const HUB_FIELDS_PER_ROUND: usize = 96;
 /// A straight chord replaces a grid path when it costs at most this factor more.
@@ -138,6 +138,11 @@ pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3]
 /// there is this much grain in store, a bakery for every mill, and a pair of
 /// them for every PEOPLE_PER_BAKERY people.
 pub const MILL_TICKS: u32 = 30;
+/// The wind changes over about this many ticks (some hours of a day). A
+/// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
+/// times as fast as in a calm, where it grinds WIND_MILL.0 times as fast.
+pub const WIND_TICKS: f32 = 900.0;
+pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// In winter, when the fields lie under snow, farmers spin yarn in the barn:
 /// a unit of hemp into a unit of yarn every SPIN_TICKS.
 pub const SPIN_TICKS: u32 = 120;
@@ -237,6 +242,10 @@ pub const PEOPLE_PER_FARM: usize = 20;
 /// street this far over, door facing door.
 pub const ROW_PLOT: f32 = 16.0;
 pub const ROW_STREET: f32 = 30.0;
+/// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
+/// cross street before the next row begins.
+pub const ROW_LENGTH: usize = 5;
+pub const ROW_GAP: f32 = 12.0;
 /// How much a plot that continues or faces a row counts for, and each house
 /// within NEIGHBOURHOOD pixels of it, against foot traffic close by (the
 /// summed wear of 81 points around it, at most about 20000): a plot in a row
@@ -369,7 +378,7 @@ pub const HIVES_AT_FIELD: u32 = 400;
 /// Villagers only found a hunter's hut where there is at least this much game about.
 pub const GAME_WORTH_HUNTING: f32 = 24.0;
 /// How far a mine reaches, ticks per pixel quarried, and pixels per unit.
-pub const QUARRY_RADIUS: i32 = 56;
+pub const QUARRY_RADIUS: i32 = 36;
 pub const QUARRY_TICKS: u32 = 12;
 pub const QUARRY_PX_PER_UNIT: u32 = 20;
 /// Villagers found a woodcutter when there are more hearths than this per hut,
@@ -381,5 +390,5 @@ pub const PEOPLE_PER_HUNTER: usize = 8;
 /// Screen pixels per framebuffer pixel (F2 cycles).
 pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
 /// World pixels per framebuffer pixel (mouse wheel).
-pub const ZOOMS: [i32; 5] = [1, 2, 4, 8, 16];
+pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
 pub const MAX_SMOKE: usize = 4000;

@@ -142,6 +142,7 @@ impl Renderer {
         let pal = Pal::new(&game.clock);
         world_pass(&game.world, cam, &pal, &self.noise, flicker, frame);
         animals_pass(game, cam, self.time, frame);
+        sails_pass(game, cam, self.time, frame);
         people_pass(game, cam, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
@@ -197,9 +198,9 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 pal.mat[cov as usize]
             } else if takes_snow(cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {
                 // Under a building the wear layer holds its warmth: a heated
-                // roof stays clear while a cold one is buried. Even then the
-                // roof shows through: it never looks like the ground.
-                palette::mix(pal.mat[cov as usize], snow, 0.55)
+                // roof stays clear while a cold one is dusted white. The roof
+                // and the shading of its faces always show through.
+                palette::mix(pal.mat[cov as usize], snow, 0.28)
             } else {
                 pal.mat[cov as usize]
             }
@@ -370,10 +371,10 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, fr
                 w.wear[sy as usize * w.size + sx as usize]
             } else {
                 // Thin paths must not vanish when zoomed out: take the block maximum.
-                // From very far out every other row is enough.
+                // From very far out every other row (or every fourth) is enough.
                 let (x0, x1) = (wx.max(0) as usize, (wx + z).min(size) as usize);
                 let mut m = 0u8;
-                for yy in (wy.max(0)..(wy + z).min(size)).step_by(if z > 8 { 2 } else { 1 }) {
+                for yy in (wy.max(0)..(wy + z).min(size)).step_by((z as usize / 8).max(1)) {
                     let r = yy as usize * w.size + x0..yy as usize * w.size + x1;
                     m = m.max(*w.wear[r.clone()].iter().max().unwrap_or(&0));
                     // An old road shows from afar like a worn one.
@@ -455,6 +456,36 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             frame.put(fx, fy, body);
         } else {
             frame.put(fx, fy, head);
+        }
+    }
+}
+
+/// Windmill sails: four arms turning over the tower, the cap turned into the
+/// wind, faster the harder it blows. A watermill's wheel needs no sails.
+fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let (strength, toward) = game.clock.wind();
+    // How far round the sails have gone: they creep in a calm and race in a gale.
+    let turn = time * (0.3 + strength * 3.0);
+    let z = cam.zoom as f32;
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Mill && b.water > crate::config::MILL_WATER) else { continue };
+        // The sails stand across the wind, so seen from above they sweep a
+        // line square to it; drawn as a turning cross, foreshortened along the wind.
+        let across = (toward + 0.25) * std::f32::consts::TAU;
+        let (ax, ay) = (across.cos(), across.sin());
+        let (wx, wy) = (-ay, ax);
+        for arm in 0..4 {
+            let a = turn + i as f32 + arm as f32 * std::f32::consts::FRAC_PI_2;
+            let (s, c) = a.sin_cos();
+            for k in 2..10 {
+                let r = k as f32;
+                let (x, y) = (b.pose.x + ax * c * r + wx * s * r * 0.35, b.pose.y + ay * c * r + wy * s * r * 0.35);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, if k < 4 || (k as f32 * z) as i32 % 3 == 0 { [70, 54, 40] } else { [214, 204, 180] });
+            }
         }
     }
 }

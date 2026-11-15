@@ -1017,7 +1017,7 @@ impl Game {
                 n.state = State::Work;
                 match kind {
                     // Out on the pier.
-                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -8.0 - (n.id % 2 * 5) as f32),
+                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -10.0 - (n.id % 2 * 6) as f32),
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
@@ -1051,8 +1051,16 @@ impl Game {
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
             return self.rethink(n, phase, day);
         };
-        // A mill on the water is driven by its wheel, twice as fast as by wind.
-        let ticks = if b.kind() == Kind::Mill && b.water <= MILL_WATER { ticks / 2 } else { ticks };
+        // A mill on the water is driven by its wheel, steady and fast; a
+        // windmill turns as fast as the wind lets it.
+        let ticks = match b.kind() {
+            Kind::Mill if b.water <= MILL_WATER => ticks / 2,
+            Kind::Mill => {
+                let (strength, _) = self.clock.wind();
+                (ticks as f32 / (WIND_MILL.0 + (WIND_MILL.1 - WIND_MILL.0) * strength)) as u32
+            }
+            _ => ticks,
+        };
         if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL {
             if n.carry == 0 && b.made() > 0 {
                 (n.cargo, n.carry) = (to, b.made().min(CARRY_MAX));
@@ -1166,6 +1174,12 @@ impl Game {
                     self.tally(Cargo::Wood, 0, self.wood.min(1));
                     self.wood = self.wood.saturating_sub(1);
                 }
+            }
+            Step::Grazed(felled) => {
+                // The felled trees are wood for the village.
+                let wood = felled / CANOPY_PER_WOOD;
+                self.wood += wood;
+                self.tally(Cargo::Wood, wood, 0);
             }
             Step::Sown | Step::Done => {}
         }

@@ -18,8 +18,8 @@ fn main() {
     }
     let seed = value("--seed").and_then(|v| v.parse().ok()).unwrap_or(1);
     let size: usize = value("--size").and_then(|v| v.parse().ok()).unwrap_or(WORLD_SIZE);
-    if !size.is_multiple_of(64) || !(256..=8192).contains(&size) {
-        eprintln!("--size must be a multiple of 64 between 256 and 8192");
+    if !size.is_multiple_of(64) || !(256..=16384).contains(&size) {
+        eprintln!("--size must be a multiple of 64 between 256 and 16384");
         std::process::exit(2);
     }
     if flag("--headless") {

@@ -8,7 +8,7 @@ The rules of the game are in [gameplay.md](gameplay.md); this file is about how 
 
 ## World
 
-A square pixel map (default 8192×8192) stored as four byte layers:
+A square pixel map (default 16384×16384) stored as four byte layers:
 
 | Layer | Holds |
 |---|---|
