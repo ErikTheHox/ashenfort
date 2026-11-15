@@ -1,0 +1,276 @@
+//! CPU renderer: composes the visible part of the world into a small framebuffer.
+
+pub mod font;
+pub mod palette;
+
+use crate::rng::hash2;
+use crate::sim::npc::State;
+use crate::sim::Game;
+use crate::world::*;
+use palette::{Pal, Rgb};
+use rayon::prelude::*;
+
+/// Alpha value marking a pixel that glows on its own and ignores darkness.
+const EMISSIVE: u8 = 254;
+
+pub struct Frame {
+    pub w: usize,
+    pub h: usize,
+    pub px: Vec<[u8; 4]>,
+}
+
+impl Frame {
+    pub fn new(w: usize, h: usize) -> Frame {
+        Frame { w, h, px: vec![[0, 0, 0, 255]; w * h] }
+    }
+
+    pub fn resize(&mut self, w: usize, h: usize) {
+        if w != self.w || h != self.h {
+            *self = Frame::new(w, h);
+        }
+    }
+
+    /// RGBA8 bytes, row-major, ready for a texture upload or a PNG.
+    pub fn bytes(&self) -> &[u8] {
+        self.px.as_flattened()
+    }
+
+    #[inline]
+    pub fn put(&mut self, x: i32, y: i32, c: Rgb) {
+        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
+            self.px[y as usize * self.w + x as usize] = [c[0], c[1], c[2], 255];
+        }
+    }
+
+    /// Alpha blend, `a` in 0..=256.
+    #[inline]
+    pub fn blend(&mut self, x: i32, y: i32, c: Rgb, a: u32) {
+        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
+            let p = &mut self.px[y as usize * self.w + x as usize];
+            for k in 0..3 {
+                p[k] = ((p[k] as u32 * (256 - a) + c[k] as u32 * a) >> 8) as u8;
+            }
+        }
+    }
+
+    pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
+        for yy in y.max(0)..(y + h).min(self.h as i32) {
+            for xx in x.max(0)..(x + w).min(self.w as i32) {
+                self.px[yy as usize * self.w + xx as usize] = [c[0], c[1], c[2], 255];
+            }
+        }
+    }
+
+    pub fn rect_blend(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb, a: u32) {
+        for yy in y..y + h {
+            for xx in x..x + w {
+                self.blend(xx, yy, c, a);
+            }
+        }
+    }
+
+    pub fn outline(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
+        self.rect(x, y, w, 1, c);
+        self.rect(x, y + h - 1, w, 1, c);
+        self.rect(x, y, 1, h, c);
+        self.rect(x + w - 1, y, 1, h, c);
+    }
+}
+
+/// Where the view is centred, and how many world pixels one framebuffer pixel covers.
+#[derive(Clone, Copy)]
+pub struct Camera {
+    pub x: f32,
+    pub y: f32,
+    pub zoom: i32,
+}
+
+impl Camera {
+    /// World coordinate of framebuffer pixel (0, 0), snapped to the zoom grid so
+    /// that zoomed-out sampling does not shimmer while panning.
+    pub fn origin(&self, fw: usize, fh: usize) -> (i32, i32) {
+        let z = self.zoom;
+        let ox = (self.x - (fw as i32 * z) as f32 / 2.0).floor() as i32;
+        let oy = (self.y - (fh as i32 * z) as f32 / 2.0).floor() as i32;
+        (ox.div_euclid(z) * z, oy.div_euclid(z) * z)
+    }
+
+    pub fn to_world(&self, fw: usize, fh: usize, fx: i32, fy: i32) -> (f32, f32) {
+        let (ox, oy) = self.origin(fw, fh);
+        let z = self.zoom as f32;
+        (ox as f32 + (fx as f32 + 0.5) * z, oy as f32 + (fy as f32 + 0.5) * z)
+    }
+
+    pub fn to_frame(&self, fw: usize, fh: usize, wx: f32, wy: f32) -> (i32, i32) {
+        let (ox, oy) = self.origin(fw, fh);
+        (((wx - ox as f32) / self.zoom as f32).floor() as i32, ((wy - oy as f32) / self.zoom as f32).floor() as i32)
+    }
+}
+
+pub struct Renderer {
+    /// Advances a few times per second; drives flicker.
+    pub flicker: u32,
+}
+
+impl Renderer {
+    pub fn new() -> Renderer {
+        Renderer { flicker: 0 }
+    }
+
+    pub fn render(&mut self, game: &Game, cam: &Camera, frame: &mut Frame) {
+        let pal = Pal::new(&game.clock);
+        world_pass(&game.world, cam, &pal, self.flicker, frame);
+        people_pass(game, cam, frame);
+        for p in frame.px.iter_mut() {
+            p[3] = 255;
+        }
+    }
+}
+
+impl Default for Renderer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Colour of one world pixel. `wear` is passed in because zoomed-out views use
+/// the maximum over the block they cover.
+#[inline]
+fn world_pixel(w: &World, pal: &Pal, x: usize, y: usize, wear: u8, flicker: u32) -> [u8; 4] {
+    let i = y * w.size + x;
+    let h = hash2(x as u32, y as u32, 7);
+    let roll = (h >> 8) & 255;
+    // Snow settles and melts in patches: mix a coarse hash into the roll.
+    let snow_roll = if pal.snow_ground > 0 { ((hash2(x as u32 >> 2, y as u32 >> 2, 9) & 255) * 3 + roll) >> 2 } else { 256 };
+    // Fields ripen pixel by pixel, but are snowed under in the same drifts as the ground.
+    let field_roll = if pal.snow_ground > 0 { snow_roll } else { roll };
+    let snow = pal.snow[((h >> 3) & 1) as usize];
+    let mut alpha = 255;
+    // Per-pixel grain.
+    let mut f = 236 + ((h >> 24) & 31);
+    let can = w.canopy[i];
+    let c: Rgb = if can != 0 {
+        if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
+    } else {
+        let cov = w.cover[i];
+        if cov >= C_BUILDING {
+            if cov == M_EMBER {
+                alpha = EMISSIVE;
+                pal.ember[((h >> 5).wrapping_add(flicker) % 3) as usize]
+            } else if cov == M_DOOR && pal.daylight < 0.5 {
+                alpha = EMISSIVE;
+                pal.mat[cov as usize]
+            } else if (M_ROOF..M_ROOF_END).contains(&cov) && snow_roll < pal.snow_roof {
+                snow
+            } else {
+                pal.mat[cov as usize]
+            }
+        } else if cov == C_SOWN {
+            // Furrows.
+            if y & 1 == 0 {
+                f = (f * 232) >> 8;
+            }
+            pal.wheat[(field_roll < pal.wheat_thr) as usize]
+        } else if cov == C_STUBBLE {
+            pal.stubble[(field_roll < pal.stubble_thr) as usize]
+        } else {
+            let g = w.ground[i];
+            if snow_roll < pal.snow_ground && wear < 40 && !is_water(g) {
+                snow
+            } else {
+                if wear < 24 && !is_water(g) {
+                    // Tufts and pebbles.
+                    if h & 63 == 0 {
+                        f = (f * 200) >> 8;
+                    } else if h & 127 == 3 {
+                        f = (f * 284) >> 8;
+                    }
+                }
+                // Dither between wear levels.
+                let lvl = ((wear as u32 + (h & 15)) >> 4).min(15);
+                pal.ground[g as usize][lvl as usize]
+            }
+        }
+    };
+    [
+        ((c[0] as u32 * f) >> 8).min(255) as u8,
+        ((c[1] as u32 * f) >> 8).min(255) as u8,
+        ((c[2] as u32 * f) >> 8).min(255) as u8,
+        alpha,
+    ]
+}
+
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, flicker: u32, frame: &mut Frame) {
+    let (ox, oy) = cam.origin(frame.w, frame.h);
+    let z = cam.zoom;
+    let size = w.size as i32;
+    let fw = frame.w;
+    frame.px.par_chunks_mut(fw).enumerate().for_each(|(fy, row)| {
+        let wy = oy + fy as i32 * z;
+        for (fx, px) in row.iter_mut().enumerate() {
+            let wx = ox + fx as i32 * z;
+            // Sample the middle of the block this framebuffer pixel covers.
+            let (sx, sy) = (wx + z / 2, wy + z / 2);
+            if sx < 0 || sy < 0 || sx >= size || sy >= size {
+                let v = 14 + (hash2(fx as u32, fy as u32, 3) & 3) as u8;
+                *px = [v, v - 2, v, 255];
+                continue;
+            }
+            let wear = if z == 1 {
+                w.wear[sy as usize * w.size + sx as usize]
+            } else {
+                // Thin paths must not vanish when zoomed out: take the block maximum.
+                let (x0, x1) = (wx.max(0) as usize, (wx + z).min(size) as usize);
+                let mut m = 0u8;
+                for yy in wy.max(0)..(wy + z).min(size) {
+                    let r = &w.wear[yy as usize * w.size + x0..yy as usize * w.size + x1];
+                    m = m.max(*r.iter().max().unwrap_or(&0));
+                }
+                m
+            };
+            *px = world_pixel(w, pal, sx as usize, sy as usize, wear, flicker);
+        }
+    });
+}
+
+/// Villagers: a head and a body at full zoom, a single pixel from afar. Anyone
+/// under the trees is hidden by the canopy.
+fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    let w = &game.world;
+    let z = cam.zoom;
+    for n in &game.npcs {
+        if !n.visible() || !w.inside(n.x as i32, n.y as i32) {
+            continue;
+        }
+        if w.canopy[w.idx(n.x as usize, n.y as usize)] != 0 {
+            continue;
+        }
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x, n.y);
+        if fx < -2 || fy < -2 || fx > frame.w as i32 + 1 || fy > frame.h as i32 + 1 {
+            continue;
+        }
+        let h = hash2(n.id, 0, 17);
+        let tint = (h & 15) as u8;
+        let (head, body): (Rgb, Rgb) = match n.state {
+            State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
+            State::Work | State::ToWork => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
+            _ => ([204, 164, 124], [86 + tint, 92 + tint, 112 + tint]),
+        };
+        if z == 1 {
+            // 2 x 2 with a shadow pixel to the south-east.
+            frame.blend(fx + 1, fy + 1, [0, 0, 0], 90);
+            frame.put(fx - 1, fy - 1, head);
+            frame.put(fx, fy - 1, head);
+            frame.put(fx - 1, fy, body);
+            frame.put(fx, fy, body);
+            if n.carry > 0 {
+                frame.put(fx + 1, fy, [222, 200, 140]);
+            }
+        } else if z == 2 {
+            frame.put(fx, fy - 1, head);
+            frame.put(fx, fy, body);
+        } else {
+            frame.put(fx, fy, head);
+        }
+    }
+}

@@ -1,0 +1,339 @@
+//! Navigation: a coarse cost grid, flow fields toward shared destinations, and
+//! path smoothing.
+//!
+//! Costs fall as ground wears, which is the feedback that turns foot traffic
+//! into roads. Three things keep the result from locking into grid staircases:
+//! wear is blurred across cells before it becomes a cost (nearby trails merge),
+//! worn ground is at most twice as cheap as grass (no absurd detours), and grid
+//! paths are replaced by straight chords wherever the chord costs no more.
+
+use crate::config::*;
+use crate::rng::hash2;
+use crate::world::*;
+use rayon::prelude::*;
+
+pub const DIRS: [(i32, i32); 8] = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
+pub const DIR_GOAL: u8 = 8;
+pub const DIR_NONE: u8 = 255;
+
+pub struct Nav {
+    /// Cells per side.
+    pub n: usize,
+    /// Cost of crossing each cell; 0 = blocked.
+    pub cost: Vec<u8>,
+    base: Vec<u8>,
+    wear: Vec<u8>,
+}
+
+/// One cell's base cost (0 = blocked) and average wear.
+fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
+    let (mut building, mut water, mut canopy, mut field, mut rough, mut wear) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    for y in cy * CELL..cy * CELL + CELL {
+        let row = y * world.size + cx * CELL;
+        for i in row..row + CELL {
+            let (g, c) = (world.ground[i], world.cover[i]);
+            if c >= C_BUILDING {
+                building += 1;
+            } else if c != C_NONE {
+                field += 1;
+            }
+            if is_water(g) {
+                water += 1;
+            } else if g == G_ROCK || g == G_SAND {
+                rough += 1;
+            }
+            canopy += (world.canopy[i] != 0) as u32;
+            wear += world.wear[i] as u32;
+        }
+    }
+    let half = (CELL * CELL / 2) as u32;
+    let base = if building > 0 || water >= half {
+        0
+    } else if canopy >= half {
+        COST_FOREST
+    } else if field >= half {
+        COST_FIELD
+    } else if rough >= half {
+        COST_ROUGH
+    } else {
+        COST_GRASS
+    };
+    (base as u8, (wear / (CELL * CELL) as u32) as u8)
+}
+
+fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
+    let b = base[cy * n + cx] as u32;
+    if b == 0 {
+        return 0;
+    }
+    const KERNEL: [u32; 9] = [1, 2, 1, 2, 4, 2, 1, 2, 1];
+    let (mut sum, mut weight, mut beside_wall) = (0u32, 0u32, false);
+    for dy in -1i32..=1 {
+        for dx in -1i32..=1 {
+            let (x, y) = (cx as i32 + dx, cy as i32 + dy);
+            if x < 0 || y < 0 || x >= n as i32 || y >= n as i32 {
+                continue;
+            }
+            let j = y as usize * n + x as usize;
+            if base[j] == 0 {
+                beside_wall |= dx == 0 || dy == 0;
+                continue;
+            }
+            let k = KERNEL[((dy + 1) * 3 + dx + 1) as usize];
+            sum += wear[j] as u32 * k;
+            weight += k;
+        }
+    }
+    let w = (sum / weight).min(WEAR_FULL_ROAD);
+    let mut c = b - b.saturating_sub(COST_ROAD) * w / WEAR_FULL_ROAD;
+    // A little fixed noise makes paths meander instead of running ruler-straight.
+    c = c * (93 + hash2(cx as u32, cy as u32, 11) % 15) / 100;
+    // Keep people from scraping along walls.
+    if beside_wall {
+        c += 5;
+    }
+    c.clamp(1, 255) as u8
+}
+
+impl Nav {
+    pub fn new(world: &World) -> Nav {
+        let n = world.size / CELL;
+        let mut nav = Nav { n, cost: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n] };
+        nav.rebuild(world);
+        nav
+    }
+
+    /// Recomputes every cell from the world.
+    pub fn rebuild(&mut self, world: &World) {
+        let n = self.n;
+        self.base.par_chunks_mut(n).zip(self.wear.par_chunks_mut(n)).enumerate().for_each(|(cy, (b, w))| {
+            for cx in 0..n {
+                (b[cx], w[cx]) = scan_cell(world, cx, cy);
+            }
+        });
+        let (base, wear) = (&self.base, &self.wear);
+        self.cost.par_chunks_mut(n).enumerate().for_each(|(cy, row)| {
+            for (cx, c) in row.iter_mut().enumerate() {
+                *c = cell_cost(base, wear, n, cx, cy);
+            }
+        });
+    }
+
+    /// Recomputes the cells touching a pixel rectangle (after building there).
+    pub fn rebuild_rect(&mut self, world: &World, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let n = self.n as i32;
+        let c = CELL as i32;
+        let (cx0, cy0) = ((x0 / c - 1).max(0), (y0 / c - 1).max(0));
+        let (cx1, cy1) = ((x1 / c + 1).min(n - 1), (y1 / c + 1).min(n - 1));
+        for cy in cy0..=cy1 {
+            for cx in cx0..=cx1 {
+                let i = (cy * n + cx) as usize;
+                (self.base[i], self.wear[i]) = scan_cell(world, cx as usize, cy as usize);
+            }
+        }
+        for cy in (cy0 - 1).max(0)..=(cy1 + 1).min(n - 1) {
+            for cx in (cx0 - 1).max(0)..=(cx1 + 1).min(n - 1) {
+                self.cost[(cy * n + cx) as usize] = cell_cost(&self.base, &self.wear, self.n, cx as usize, cy as usize);
+            }
+        }
+    }
+
+    #[inline]
+    pub fn cost_at(&self, cx: i32, cy: i32) -> u8 {
+        if cx < 0 || cy < 0 || cx >= self.n as i32 || cy >= self.n as i32 { 0 } else { self.cost[cy as usize * self.n + cx as usize] }
+    }
+
+    /// Cost of the cell under a pixel position; 0 = blocked.
+    #[inline]
+    pub fn cost_px(&self, x: f32, y: f32) -> u8 {
+        self.cost_at((x / CELL as f32).floor() as i32, (y / CELL as f32).floor() as i32)
+    }
+
+    /// Follows `field` from the cell under `start` to the field's goal and writes
+    /// smoothed pixel waypoints into `out`. With `reverse` the waypoints run the
+    /// other way, from the goal back to `start`. The last waypoint is `end`.
+    /// Returns false if there is no way, or the field is out of date.
+    pub fn route(&self, field: &Field, start: (f32, f32), end: (f32, f32), reverse: bool, seed: u32, out: &mut Vec<(f32, f32)>) -> bool {
+        out.clear();
+        let c = CELL as f32;
+        let (mut cx, mut cy) = ((start.0 / c).floor() as i32, (start.1 / c).floor() as i32);
+        if field.dir_at(cx, cy) == DIR_NONE {
+            // Standing on a cell the field does not reach (just pushed out of a
+            // new building, say): start from a neighbour that it does.
+            let Some(&(dx, dy)) = DIRS.iter().find(|(dx, dy)| field.dir_at(cx + dx, cy + dy) != DIR_NONE && self.cost_at(cx + dx, cy + dy) != 0)
+            else {
+                return false;
+            };
+            cx += dx;
+            cy += dy;
+        }
+
+        // Trace the cell path and its running cost.
+        let mut cells: Vec<(i32, i32)> = vec![(cx, cy)];
+        let mut cum: Vec<f32> = vec![0.0];
+        let limit = (field.w + field.h) * 4;
+        loop {
+            let d = field.dir_at(cx, cy);
+            if d == DIR_GOAL {
+                break;
+            }
+            if d == DIR_NONE || cells.len() > limit {
+                return false;
+            }
+            let (dx, dy) = DIRS[d as usize];
+            let c0 = self.cost_at(cx, cy) as f32;
+            cx += dx;
+            cy += dy;
+            let c1 = self.cost_at(cx, cy);
+            if c1 == 0 {
+                return false; // Built over since the field was made.
+            }
+            cum.push(cum[cum.len() - 1] + (c0 + c1 as f32) * if dx != 0 && dy != 0 { 7.0 } else { 5.0 });
+            cells.push((cx, cy));
+        }
+        if reverse {
+            cells.reverse();
+            let total = cum[cum.len() - 1];
+            cum = cum.iter().rev().map(|v| total - v).collect();
+        }
+
+        // String pulling: jump as far ahead as a straight chord stays no dearer
+        // than the grid path it replaces.
+        let last = cells.len() - 1;
+        let mut a = 0;
+        while a < last {
+            let mut best = a + 1;
+            let mut step = 2;
+            loop {
+                let b = (a + step).min(last);
+                if b <= best || !self.chord_ok(cells[a], cells[b], cum[b] - cum[a]) {
+                    break;
+                }
+                best = b;
+                if b == last {
+                    break;
+                }
+                step += (step / 2).max(1);
+            }
+            a = best;
+            if a < last {
+                // Each walker strays a little, so busy routes widen instead of
+                // becoming a one-pixel line.
+                let h = hash2(seed, a as u32, 21);
+                let jx = (h & 255) as f32 / 255.0 * 3.0 - 1.5;
+                let jy = ((h >> 8) & 255) as f32 / 255.0 * 3.0 - 1.5;
+                out.push((cells[a].0 as f32 * c + c / 2.0 + jx, cells[a].1 as f32 * c + c / 2.0 + jy));
+            }
+        }
+        out.push(end);
+        true
+    }
+
+    /// True if walking straight between two cell centres crosses nothing blocked
+    /// and costs at most slightly more than `grid_cost`.
+    fn chord_ok(&self, a: (i32, i32), b: (i32, i32), grid_cost: f32) -> bool {
+        let (ax, ay) = (a.0 as f32 + 0.5, a.1 as f32 + 0.5);
+        let (dx, dy) = ((b.0 - a.0) as f32, (b.1 - a.1) as f32);
+        let len = (dx * dx + dy * dy).sqrt();
+        let steps = (len * 2.0).ceil() as i32;
+        let mut sum = 0u32;
+        for s in 0..=steps {
+            let t = s as f32 / steps as f32;
+            let c = self.cost_at((ax + dx * t) as i32, (ay + dy * t) as i32);
+            if c == 0 {
+                return false;
+            }
+            sum += c as u32;
+        }
+        let chord = sum as f32 / (steps + 1) as f32 * len * 10.0;
+        chord <= grid_cost * CHORD_SLACK + 0.5
+    }
+}
+
+/// For every cell in a window, the direction of the next step toward the goal.
+pub struct Field {
+    pub x0: usize,
+    pub y0: usize,
+    pub w: usize,
+    pub h: usize,
+    pub dir: Vec<u8>,
+}
+
+impl Field {
+    #[inline]
+    pub fn dir_at(&self, cx: i32, cy: i32) -> u8 {
+        let (lx, ly) = (cx - self.x0 as i32, cy - self.y0 as i32);
+        if lx < 0 || ly < 0 || lx >= self.w as i32 || ly >= self.h as i32 { DIR_NONE } else { self.dir[ly as usize * self.w + lx as usize] }
+    }
+
+    /// Can the goal be reached from this pixel?
+    pub fn reaches(&self, x: f32, y: f32) -> bool {
+        self.dir_at((x / CELL as f32).floor() as i32, (y / CELL as f32).floor() as i32) != DIR_NONE
+    }
+}
+
+/// Dijkstra outward from `goal` over the cost grid (Dial's bucket queue: step
+/// costs are small integers). `radius` limits the field to a window of cells.
+pub fn build_field(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<usize>) -> Field {
+    let (x0, y0, x1, y1) = match radius {
+        Some(r) => (goal.0.saturating_sub(r), goal.1.saturating_sub(r), (goal.0 + r + 1).min(n), (goal.1 + r + 1).min(n)),
+        None => (0, 0, n, n),
+    };
+    let (w, h) = (x1 - x0, y1 - y0);
+    let mut dir = vec![DIR_NONE; w * h];
+    if cost[goal.1 * n + goal.0] == 0 {
+        return Field { x0, y0, w, h, dir };
+    }
+    // The largest step is (255 + 255) * 7 < BUCKETS, so a circular array suffices.
+    const BUCKETS: usize = 4096;
+    let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); BUCKETS];
+    let mut dist = vec![u32::MAX; w * h];
+    let g = (goal.1 - y0) * w + (goal.0 - x0);
+    dist[g] = 0;
+    dir[g] = DIR_GOAL;
+    buckets[0].push(g as u32);
+    let mut queued = 1usize;
+    let mut d = 0u32;
+    while queued > 0 {
+        let slot = d as usize & (BUCKETS - 1);
+        let mut items = std::mem::take(&mut buckets[slot]);
+        for &item in &items {
+            queued -= 1;
+            let i = item as usize;
+            if dist[i] != d {
+                continue;
+            }
+            let (lx, ly) = (i % w, i / w);
+            let (gx, gy) = (lx + x0, ly + y0);
+            let c0 = cost[gy * n + gx] as u32;
+            for (k, &(dx, dy)) in DIRS.iter().enumerate() {
+                let (nx, ny) = (lx as i32 + dx, ly as i32 + dy);
+                if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                    continue;
+                }
+                let (ngx, ngy) = (nx as usize + x0, ny as usize + y0);
+                let c1 = cost[ngy * n + ngx] as u32;
+                if c1 == 0 {
+                    continue;
+                }
+                let diagonal = dx != 0 && dy != 0;
+                // No cutting corners past blocked cells.
+                if diagonal && (cost[gy * n + ngx] == 0 || cost[ngy * n + gx] == 0) {
+                    continue;
+                }
+                let nd = d + (c0 + c1) * if diagonal { 7 } else { 5 };
+                let j = ny as usize * w + nx as usize;
+                if nd < dist[j] {
+                    dist[j] = nd;
+                    dir[j] = ((k + 4) % 8) as u8;
+                    buckets[nd as usize & (BUCKETS - 1)].push(j as u32);
+                    queued += 1;
+                }
+            }
+        }
+        items.clear();
+        buckets[slot] = items;
+        d += 1;
+    }
+    Field { x0, y0, w, h, dir }
+}

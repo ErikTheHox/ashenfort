@@ -1,0 +1,10 @@
+//! Final Defense. Everything here is free of windowing code, so the simulation
+//! and the renderer run the same with or without a window (see `headless`).
+
+pub mod config;
+pub mod headless;
+pub mod render;
+pub mod rng;
+pub mod sim;
+pub mod time;
+pub mod world;
