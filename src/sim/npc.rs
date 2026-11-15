@@ -1,10 +1,12 @@
 //! Villagers: a daily routine expressed as a small state machine.
 //!
-//! Day: work the farm (or sit by a fire if there is no work). Evening: carry the
-//! harvest to the town hall and eat, then gather at the fire pit. Night: home.
+//! Day: do the job (farm, mine, fell trees, hunt), or failing that build on a
+//! site, or failing that sit by a fire. Evening: carry what was gathered to the
+//! town hall and eat, then gather at the fire pit. Night: home. The day is as
+//! long as the daylight, so there is far more of it in summer than in winter.
 
 use super::building::*;
-use super::farm::FarmMode;
+use super::sweep::{Step, Task};
 use super::Game;
 use crate::config::*;
 use crate::rng::hash2;
@@ -15,7 +17,12 @@ pub enum State {
     /// Indoors, not drawn.
     Home,
     ToWork,
+    /// Working a farm's fields or a mine's rock face.
     Work,
+    /// On the way to a tree or a hunting ground.
+    ToSpot,
+    Chop,
+    Hunt,
     ToHall,
     ToLoiter,
     /// Standing around a fire pit or the town hall.
@@ -30,11 +37,30 @@ pub enum State {
     Wait,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Cargo {
+    Food,
+    Wood,
+    Stone,
+    Coal,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Phase {
     Day,
     Evening,
     Night,
+}
+
+/// The facts about this tick that every villager needs.
+pub(super) struct Now {
+    t: f32,
+    day: u32,
+    tick: u64,
+    wake: f32,
+    evening: f32,
+    sleep: f32,
+    deep_snow: bool,
 }
 
 pub struct Npc {
@@ -47,27 +73,33 @@ pub struct Npc {
     pub pit: u16,
     /// The building site this villager has taken on, if any.
     pub site: u16,
-    /// The hub (hall, pit or farm) the villager is standing at, if any.
+    /// The hub (hall, pit, workplace) the villager is standing at, if any.
     pub at: u16,
     /// The hub being walked to.
     pub dest: u16,
     pub path: Vec<(f32, f32)>,
     pub next: usize,
-    /// Food carried, days gone hungry, and the last day a meal was sought.
+    /// What is being carried, and how much of it.
+    pub cargo: Cargo,
     pub carry: u8,
+    /// Days gone hungry, cold built up over winter nights, last day a meal was sought.
     pub hunger: u8,
+    pub cold: u8,
     pub fed_day: u32,
+    /// Day of birth and day of death from old age.
+    pub born: i32,
+    pub dies: i32,
     pub timer: u32,
-    /// Work counters: ticks at work, and harvested pixels not yet a unit of food.
+    /// Work counters: ticks at work, and progress toward the next unit carried.
     pub work: u32,
     pub reaped: u32,
-    /// Where the villager is drifting to while working or loitering.
+    /// Where the villager is heading while working, hunting or loitering.
     pub tx: f32,
     pub ty: f32,
 }
 
 impl Npc {
-    pub fn new(id: u32, x: f32, y: f32) -> Npc {
+    pub fn new(id: u32, x: f32, y: f32, born: i32, dies: i32) -> Npc {
         Npc {
             id,
             x,
@@ -81,9 +113,13 @@ impl Npc {
             dest: NONE,
             path: Vec::new(),
             next: 0,
+            cargo: Cargo::Food,
             carry: 0,
             hunger: 0,
+            cold: 0,
             fed_day: u32::MAX,
+            born,
+            dies,
             timer: 0,
             work: 0,
             reaped: 0,
@@ -96,6 +132,11 @@ impl Npc {
         self.state != State::Home
     }
 
+    /// Children do not work; they grow up after CHILD_DAYS.
+    pub fn adult(&self, day: u32) -> bool {
+        day as i32 - self.born >= CHILD_DAYS
+    }
+
     /// Personal offset to the daily schedule, so the village does not move as one.
     fn stagger(&self) -> f32 {
         (self.id.wrapping_mul(2_654_435_761) >> 24) as f32 / 256.0 * T_STAGGER
@@ -104,11 +145,20 @@ impl Npc {
 
 impl Game {
     pub(super) fn step_npcs(&mut self) {
-        let (t, day, tick) = (self.clock.day_frac(), self.clock.day(), self.clock.tick);
+        let (rise, set) = self.clock.sun();
+        let now = Now {
+            t: self.clock.day_frac(),
+            day: self.clock.day(),
+            tick: self.clock.tick,
+            wake: rise - WAKE_BEFORE_SUNRISE,
+            evening: set - EVENING_BEFORE_SUNSET,
+            sleep: set + SLEEP_AFTER_SUNSET,
+            deep_snow: self.clock.snow() > 0.5,
+        };
         let mut npcs = std::mem::take(&mut self.npcs);
         let mut i = 0;
         while i < npcs.len() {
-            if self.step_npc(&mut npcs[i], t, day, tick) {
+            if self.step_npc(&mut npcs[i], &now) {
                 i += 1;
             } else {
                 let dead = npcs.swap_remove(i);
@@ -133,52 +183,67 @@ impl Game {
     }
 
     /// Returns false when the villager has starved.
-    fn step_npc(&mut self, n: &mut Npc, t: f32, day: u32, tick: u64) -> bool {
+    fn step_npc(&mut self, n: &mut Npc, now: &Now) -> bool {
         let o = n.stagger();
-        let phase = if t < T_WAKE + o || t >= T_SLEEP + o {
+        let phase = if now.t < now.wake + o || now.t >= now.sleep + o {
             Phase::Night
-        } else if t < T_EVENING + o {
+        } else if now.t < now.evening + o {
             Phase::Day
         } else {
             Phase::Evening
         };
-        let my_turn = (tick + n.id as u64).is_multiple_of(20);
+        let my_turn = (now.tick + n.id as u64).is_multiple_of(20);
         match n.state {
             State::Home => {
                 if phase != Phase::Night && my_turn {
-                    self.decide(n, phase, day);
+                    self.decide(n, phase, now.day);
                 }
             }
             State::Wait => {
                 if n.timer > 0 {
                     n.timer -= 1;
                 } else {
-                    self.decide(n, phase, day);
+                    self.decide(n, phase, now.day);
                 }
             }
-            State::Work => self.work(n, phase, day),
-            State::Build => self.build(n, phase, day, my_turn),
+            State::Work => self.work(n, phase, now.day),
+            State::Chop => self.chop(n, phase, now.day),
+            State::Hunt => self.hunt(n, phase, now.day),
+            State::Build => self.build(n, phase, now.day, my_turn),
             State::Loiter => {
                 self.drift(n, 0.25);
                 if my_turn {
                     if self.rng.below(24) == 0 {
                         self.pick_loiter_spot(n);
                     }
-                    self.decide(n, phase, day);
+                    self.decide(n, phase, now.day);
                 }
             }
             _ => {
-                if self.walk(n) {
-                    self.arrive(n, phase, day);
+                if self.walk(n, now.deep_snow) {
+                    self.arrive(n, phase, now.day);
                 }
             }
         }
         n.hunger < STARVE_DAYS
     }
 
+    fn kind_of(&self, building: u16) -> Option<Kind> {
+        self.buildings.get(building as usize)?.as_ref().map(|b| b.kind())
+    }
+
+    /// Is there anything to do at this workplace right now? Farms follow the
+    /// seasons and mines run out; woodcutters and hunters rest when the village
+    /// has plenty, so the forest is not emptied for nothing.
     pub(super) fn has_work(&self, job: u16) -> bool {
-        match self.buildings.get(job as usize) {
-            Some(Some(b)) => b.built && b.farm.as_ref().is_some_and(|f| f.mode != FarmMode::Idle),
+        let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
+        if !b.built {
+            return false;
+        }
+        match b.kind() {
+            Kind::Farm | Kind::Mine | Kind::CoalMine => b.sweep.as_ref().is_some_and(|s| s.task != Task::Idle),
+            Kind::Woodcutter => self.wood < self.hearths as u32 * WOOD_PER_HEARTH + 12,
+            Kind::Hunter => self.food < self.pop as u32 * HUNT_UNTIL_FOOD_DAYS,
             _ => false,
         }
     }
@@ -199,14 +264,16 @@ impl Game {
             Home,
         }
         let fire = if n.pit != NONE { n.pit } else { hall };
-        // Building is daytime work for whoever the farms do not need.
-        let free_to_build = phase == Phase::Day && n.carry == 0 && !self.has_work(n.job);
+        let adult = n.adult(day);
+        let working = adult && self.has_work(n.job);
+        // Building is daytime work for whoever has no job to do.
+        let free_to_build = phase == Phase::Day && adult && n.carry == 0 && !working;
         let site = if free_to_build { self.claim_site(n) } else { self.leave_site(n) };
         let want = match phase {
             Phase::Day => {
                 if n.carry > 0 {
                     Want::Hub(hall, State::ToHall)
-                } else if self.has_work(n.job) {
+                } else if working {
                     Want::Hub(n.job, State::ToWork)
                 } else if site != NONE {
                     Want::Hub(site, State::ToBuild)
@@ -305,50 +372,15 @@ impl Game {
         NONE
     }
 
-    /// One tick of building. Every builder adds a tick of labour; the building
-    /// rises in stages and is finished when the work is done.
-    fn build(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
-        if my_turn {
-            if self.rng.below(6) == 0 {
-                self.pick_site_spot(n);
-            }
-            // Evening, or the farm calls: `decide` gives up the site.
-            if phase != Phase::Day || self.has_work(n.job) {
-                self.decide(n, phase, day);
-                return;
-            }
-        }
-        self.drift(n, 0.3);
-        let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
-        b.progress += 1;
-        let (work, stage) = (b.kind().build_work(), b.kind().build_work() / 8);
-        if b.progress >= work {
-            self.finish(n.site);
-            n.site = NONE;
-            n.state = State::Wait;
-            n.timer = 0;
-        } else if b.progress.is_multiple_of(stage) {
-            let (pose, style, progress) = (b.pose, b.style, b.progress as f32 / work as f32);
-            pose.stamp(&mut self.world, style, progress);
-        }
-    }
-
-    /// A place to stand while building: somewhere by the door of the site.
-    fn pick_site_spot(&mut self, n: &mut Npc) {
-        let Some(Some(b)) = self.buildings.get(n.site as usize) else { return };
-        let door = b.door_px();
-        let (ux, uy) = self.unit();
-        let r = self.rng.range(0.5, 6.0);
-        let (tx, ty) = (door.0 + ux * r, door.1 + uy * r);
-        if self.open_px(tx, ty) {
-            n.tx = tx;
-            n.ty = ty;
-        }
-    }
-
-    /// At the town hall: hand in the harvest and, in the evening, eat.
+    /// At the town hall: hand in what was gathered and, in the evening, eat.
     fn hall_business(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        self.food += n.carry as u32;
+        let stock = match n.cargo {
+            Cargo::Food => &mut self.food,
+            Cargo::Wood => &mut self.wood,
+            Cargo::Stone => &mut self.stone,
+            Cargo::Coal => &mut self.coal,
+        };
+        *stock += n.carry as u32;
         n.carry = 0;
         if (phase != Phase::Day || n.state == State::Arrive) && n.fed_day != day {
             n.fed_day = day;
@@ -367,25 +399,25 @@ impl Game {
         n.path.clear();
     }
 
-    /// Plans a walk to a hub's door. Uses the hub's own field, or failing that
-    /// (the villager is outside the hub's window) the field of the hub it stands at.
+    /// Plans a walk to a hub's door: by the hub's own field, or (for the hall,
+    /// from far away) the map-wide one, or failing that backwards along the
+    /// field of the hub the villager stands at.
     pub(super) fn route_hub(&mut self, n: &mut Npc, hub: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(hub as usize) else { return false };
         let door = b.door_px();
         let seed = hash2(n.id, self.clock.tick as u32, 5);
         // Everyone ends on a slightly different pixel, so doorsteps do not wear to a point.
         let end = (door.0 + (seed & 3) as f32 - 1.5, door.1 + ((seed >> 2) & 3) as f32 - 1.5);
-        let mut ok = match self.fields.get(hub as usize) {
-            Some(Some(f)) => self.nav.route(f, (n.x, n.y), end, false, seed, &mut n.path),
-            _ => false,
-        };
-        if !ok
-            && n.at != NONE
-            && n.at != hub
-            && let Some(Some(f)) = self.fields.get(n.at as usize)
-        {
-            ok = self.nav.route(f, door, end, true, seed, &mut n.path);
-        }
+        let here = (n.x, n.y);
+        let hall = self.hall == Some(hub);
+        let at_hall = self.hall == Some(n.at);
+        let own = self.fields.get(hub as usize).and_then(|f| f.as_ref());
+        let stood_at = if n.at != hub { self.fields.get(n.at as usize).and_then(|f| f.as_ref()) } else { None };
+        let far = self.far.as_ref();
+        let ok = own.is_some_and(|f| self.nav.route(f, here, end, false, seed, &mut n.path))
+            || (hall && far.is_some_and(|f| self.nav.route(f, here, end, false, seed, &mut n.path)))
+            || stood_at.is_some_and(|f| self.nav.route(f, door, end, true, seed, &mut n.path))
+            || (at_hall && !hall && far.is_some_and(|f| self.nav.route(f, door, end, true, seed, &mut n.path)));
         if ok {
             n.dest = hub;
             n.at = NONE;
@@ -398,29 +430,58 @@ impl Game {
     /// home to that hub, walked backwards.
     fn route_home(&mut self, n: &mut Npc) -> bool {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
-        let Some(Some(f)) = self.fields.get(n.at as usize) else { return false };
         let door = home.door_px();
         let seed = hash2(n.id, self.clock.tick as u32, 6);
-        if self.nav.route(f, door, door, true, seed, &mut n.path) {
+        let stood_at = self.fields.get(n.at as usize).and_then(|f| f.as_ref());
+        let far = if self.hall == Some(n.at) { self.far.as_ref() } else { None };
+        let ok = stood_at.is_some_and(|f| self.nav.route(f, door, door, true, seed, &mut n.path))
+            || far.is_some_and(|f| self.nav.route(f, door, door, true, seed, &mut n.path));
+        if ok {
             n.dest = n.home;
             n.at = NONE;
             n.next = 0;
-            true
-        } else {
-            false
         }
+        ok
     }
 
-    /// Advances along the path, wearing the ground. Returns true on arrival.
-    fn walk(&mut self, n: &mut Npc) -> bool {
+    /// Plans the walk from the workplace out to a spot in the wild: the way
+    /// from that spot to the workplace, walked backwards.
+    fn route_spot(&mut self, n: &mut Npc, spot: (f32, f32)) -> bool {
+        let Some(Some(f)) = self.fields.get(n.job as usize) else { return false };
+        let seed = hash2(n.id, self.clock.tick as u32, 7);
+        if !self.nav.route(f, spot, spot, true, seed, &mut n.path) {
+            return false;
+        }
+        (n.tx, n.ty) = spot;
+        n.at = NONE;
+        n.next = 0;
+        true
+    }
+
+    /// Advances along the path, wearing the ground. Roads are quick, rough
+    /// ground and forest slow, and deep snow slower still. Returns true on arrival.
+    fn walk(&mut self, n: &mut Npc, deep_snow: bool) -> bool {
         let Some(&(tx, ty)) = n.path.get(n.next) else { return true };
+        let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
+        let wear = self.world.wear[i];
+        let mut speed = NPC_SPEED
+            * if wear >= WEAR_PACKED {
+                1.2
+            } else if wear >= WEAR_DIRT {
+                1.1
+            } else {
+                pace(self.world.ground[i]) * if self.world.canopy[i] != 0 { 0.85 } else { 1.0 }
+            };
+        if deep_snow && wear < WEAR_TRAMPLED {
+            speed *= SNOW_PACE;
+        }
         let (dx, dy) = (tx - n.x, ty - n.y);
         let d = (dx * dx + dy * dy).sqrt();
-        let (nx, ny) = if d <= NPC_SPEED {
+        let (nx, ny) = if d <= speed {
             n.next += 1;
             (tx, ty)
         } else {
-            (n.x + dx / d * NPC_SPEED, n.y + dy / d * NPC_SPEED)
+            (n.x + dx / d * speed, n.y + dy / d * speed)
         };
         let before = (n.x as i32, n.y as i32);
         n.x = nx;
@@ -462,6 +523,20 @@ impl Game {
                     n.timer = 0;
                 }
             }
+            State::ToSpot => match self.kind_of(n.job) {
+                Some(Kind::Woodcutter) => {
+                    n.state = State::Chop;
+                    n.timer = CHOP_TICKS;
+                }
+                Some(Kind::Hunter) => {
+                    n.state = State::Hunt;
+                    n.timer = HUNT_TICKS;
+                }
+                _ => {
+                    n.state = State::Wait;
+                    n.timer = 0;
+                }
+            },
             State::ToHall | State::Arrive => {
                 n.at = n.dest;
                 if n.state == State::Arrive {
@@ -476,42 +551,168 @@ impl Game {
         }
     }
 
+    /// At the workplace: get to it. Farmers and miners work the ground around
+    /// the building; woodcutters and hunters head out into the wild.
     fn start_work(&mut self, n: &mut Npc) {
-        n.state = State::Work;
         n.work = 0;
-        self.pick_field_spot(n);
+        n.reaped = 0;
+        n.timer = 0;
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.wait(n) };
+        let (kind, from) = (b.kind(), (b.pose.x, b.pose.y));
+        let spot = match kind {
+            Kind::Woodcutter => self.find_tree(from, n.job),
+            Kind::Hunter => self.find_game(from, n.job),
+            _ => {
+                n.state = State::Work;
+                self.pick_field_spot(n);
+                return;
+            }
+        };
+        match spot {
+            Some(spot) if self.route_spot(n, spot) => n.state = State::ToSpot,
+            // Nothing within reach just now.
+            _ => self.wait(n),
+        }
     }
 
-    /// One tick of farm work.
+    /// Stops what the villager was doing out in the open and thinks again.
+    fn rethink(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        n.at = NONE;
+        n.state = State::Wait;
+        n.timer = 0;
+        self.decide(n, phase, day);
+    }
+
+    /// One tick of work on a farm or in a mine.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
-            // Out in the field, not at any hub.
-            n.at = NONE;
-            n.state = State::Wait;
-            n.timer = 0;
-            self.decide(n, phase, day);
-            return;
+        let mining = matches!(self.kind_of(n.job), Some(Kind::Mine | Kind::CoalMine));
+        let load = if mining { CARRY_MAX / 2 } else { CARRY_MAX };
+        if phase != Phase::Day || n.carry >= load || !self.has_work(n.job) {
+            return self.rethink(n, phase, day);
         }
         if self.drift(n, 0.4) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);
         }
         n.work += 1;
+        if n.timer > 0 {
+            // Still busy clearing trees.
+            n.timer -= 1;
+            return;
+        }
         let Some(b) = self.buildings[n.job as usize].as_mut() else { return };
-        let (cx, cy) = (b.pose.x, b.pose.y);
-        let Some(farm) = b.farm.as_mut() else { return };
-        let harvesting = farm.mode == FarmMode::Harvest;
-        let every = if harvesting { HARVEST_TICKS } else { SOW_TICKS };
-        if n.work.is_multiple_of(every) && farm.work(cx, cy, &mut self.world) && harvesting {
-            n.reaped += 1;
-            if n.reaped >= HARVEST_PX_PER_FOOD {
-                n.reaped = 0;
-                n.carry += 1;
+        let (cx, cy, kind) = (b.pose.x, b.pose.y, b.kind());
+        let Some(sweep) = b.sweep.as_mut() else { return };
+        let every = match sweep.task {
+            Task::Sow => SOW_TICKS,
+            Task::Harvest => HARVEST_TICKS,
+            _ => QUARRY_TICKS,
+        };
+        if !n.work.is_multiple_of(every) {
+            return;
+        }
+        match sweep.work(cx, cy, &mut self.world) {
+            Step::Cleared => n.timer = SOW_TICKS * CLEARING_WORK,
+            Step::Reaped(fertility) => {
+                // Poor soil gives a thinner crop.
+                n.cargo = Cargo::Food;
+                n.reaped += fertility;
+                if n.reaped >= HARVEST_PX_PER_FOOD * 100 {
+                    n.reaped -= HARVEST_PX_PER_FOOD * 100;
+                    n.carry += 1;
+                }
             }
+            Step::Quarried => {
+                n.cargo = if kind == Kind::CoalMine { Cargo::Coal } else { Cargo::Stone };
+                n.reaped += 1;
+                if n.reaped >= QUARRY_PX_PER_UNIT {
+                    n.reaped = 0;
+                    n.carry += 1;
+                }
+            }
+            Step::Sown | Step::Done => {}
         }
     }
 
-    /// Moves straight toward the drift target without wearing the ground.
-    /// Returns true once there (or if the way is blocked).
+    /// One tick of a woodcutter at a tree: walk up to it, chop, and when it
+    /// falls move on to the next until the load is full.
+    fn chop(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if phase != Phase::Day || !self.has_work(n.job) {
+            return self.rethink(n, phase, day);
+        }
+        if !self.drift(n, 0.5) {
+            return;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            return;
+        }
+        if self.fell(n.tx, n.ty) {
+            n.cargo = Cargo::Wood;
+            n.carry += WOOD_PER_TREE;
+        }
+        match self.tree_near(n.x, n.y) {
+            Some(spot) if n.carry < WOOD_CARRY => {
+                (n.tx, n.ty) = spot;
+                n.timer = CHOP_TICKS;
+            }
+            // A full load goes to the hall; with no tree close by, back to the hut to look again.
+            _ => self.rethink(n, phase, day),
+        }
+    }
+
+    /// One tick of a hunter stalking: after a while the hunt succeeds if there
+    /// is still game in this part of the forest.
+    fn hunt(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if phase != Phase::Day {
+            return self.rethink(n, phase, day);
+        }
+        if self.drift(n, 0.3) && n.timer.is_multiple_of(50) {
+            let (ux, uy) = self.unit();
+            let (tx, ty) = (n.x + ux * 12.0, n.y + uy * 12.0);
+            if self.open_px(tx, ty) {
+                (n.tx, n.ty) = (tx, ty);
+            }
+        }
+        n.timer = n.timer.saturating_sub(1);
+        if n.timer == 0 {
+            if self.take_game(n.x, n.y) {
+                n.cargo = Cargo::Food;
+                n.carry = GAME_FOOD;
+            }
+            self.rethink(n, phase, day);
+        }
+    }
+
+    /// One tick of building. Every builder adds a tick of labour; the building
+    /// rises in stages and is finished when the work is done.
+    fn build(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
+        if my_turn {
+            if self.rng.below(6) == 0 {
+                self.pick_site_spot(n);
+            }
+            // Evening, or the job calls: `decide` gives up the site.
+            if phase != Phase::Day || self.has_work(n.job) {
+                self.decide(n, phase, day);
+                return;
+            }
+        }
+        self.drift(n, 0.3);
+        let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
+        b.progress += 1;
+        let (work, stage) = (b.kind().build_work(), b.kind().build_work() / 8);
+        if b.progress >= work {
+            self.finish(n.site);
+            n.site = NONE;
+            n.state = State::Wait;
+            n.timer = 0;
+        } else if b.progress.is_multiple_of(stage) {
+            let (pose, style, progress) = (b.pose, b.style, b.progress as f32 / work as f32);
+            pose.stamp(&mut self.world, style, progress);
+        }
+    }
+
+    /// Moves straight toward the target without wearing the ground. Returns
+    /// true once there (or if the way is blocked).
     fn drift(&mut self, n: &mut Npc, speed: f32) -> bool {
         let (dx, dy) = (n.tx - n.x, n.ty - n.y);
         let d = (dx * dx + dy * dy).sqrt();
@@ -530,7 +731,7 @@ impl Game {
     }
 
     /// True if a pixel can be stood on.
-    fn open_px(&self, x: f32, y: f32) -> bool {
+    pub(super) fn open_px(&self, x: f32, y: f32) -> bool {
         if !self.world.inside(x as i32, y as i32) {
             return false;
         }
@@ -550,14 +751,27 @@ impl Game {
         }
     }
 
-    /// Somewhere near the edge of the field, where the work is.
+    /// Somewhere near the edge of the worked ground, where the work is.
     fn pick_field_spot(&mut self, n: &mut Npc) {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
         let (cx, cy) = (b.pose.x, b.pose.y);
-        let front = b.farm.as_ref().map_or(10.0, |f| f.front);
+        let front = b.sweep.as_ref().map_or(10.0, |s| s.front);
         let (ux, uy) = self.unit();
         let r = (front + self.rng.range(-5.0, 3.0)).clamp(9.0, FIELD_RADIUS as f32);
         let (tx, ty) = (cx + ux * r, cy + uy * r);
+        if self.open_px(tx, ty) {
+            n.tx = tx;
+            n.ty = ty;
+        }
+    }
+
+    /// A place to stand while building: somewhere by the door of the site.
+    fn pick_site_spot(&mut self, n: &mut Npc) {
+        let Some(Some(b)) = self.buildings.get(n.site as usize) else { return };
+        let door = b.door_px();
+        let (ux, uy) = self.unit();
+        let r = self.rng.range(0.5, 6.0);
+        let (tx, ty) = (door.0 + ux * r, door.1 + uy * r);
         if self.open_px(tx, ty) {
             n.tx = tx;
             n.ty = ty;

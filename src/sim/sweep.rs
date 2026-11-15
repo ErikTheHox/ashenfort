@@ -1,0 +1,219 @@
+//! Work that spreads outward from a building, pixel by pixel: sowing and
+//! reaping a farm's fields, and quarrying a mine's rock.
+//!
+//! A sweep is a best-first flood from the building, ordered by distance bent
+//! with noise, so the worked area grows as a ragged shape that flows around
+//! obstacles. Sowing claims free ground up to a yearly cap (clearing forest as
+//! it goes, slowly); reaping takes what has ripened; quarrying turns rock to gravel.
+
+use super::building::Pose;
+use crate::config::*;
+use crate::rng::{hash2, vnoise};
+use crate::time::{AUTUMN, SPRING, SUMMER};
+use crate::world::*;
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Task {
+    Idle,
+    Sow,
+    Harvest,
+    /// Dig out the given ground type.
+    Quarry(u8),
+}
+
+/// What one unit of work achieved.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Step {
+    /// Nothing left to do.
+    Done,
+    Sown,
+    /// Trees were cleared to make room; that takes a while.
+    Cleared,
+    /// A ripe pixel was cut; carries the soil's fertility (1..=100).
+    Reaped(u32),
+    Quarried,
+}
+
+pub struct Sweep {
+    pub task: Task,
+    radius: i32,
+    heap: BinaryHeap<Reverse<(u32, u32)>>,
+    seen: Vec<bool>,
+    /// Pixels sown this year.
+    pub sown: u32,
+    /// Distance from the building at which work is currently happening.
+    pub front: f32,
+    /// Year (+1) of the last sowing, and day (+1) of the last harvest sweep.
+    sow_year: u32,
+    harvest_day: u32,
+    /// A quarry sweep runs once; when it ends the mine is worked out.
+    pub exhausted: bool,
+}
+
+impl Sweep {
+    pub fn new(radius: i32) -> Sweep {
+        Sweep {
+            task: Task::Idle,
+            radius,
+            heap: BinaryHeap::new(),
+            seen: Vec::new(),
+            sown: 0,
+            front: 8.0,
+            sow_year: 0,
+            harvest_day: 0,
+            exhausted: false,
+        }
+    }
+
+    /// A farm's year: one sowing sweep from spring into early summer, then a
+    /// reaping sweep every day until winter, taking whatever has ripened.
+    pub fn farm_calendar(&mut self, pose: &Pose, world: &World, season: usize, year: u32, day: u32, year_frac: f32) {
+        if season == SPRING || (season == SUMMER && year_frac < 0.40) {
+            if self.sow_year != year + 1 {
+                self.sow_year = year + 1;
+                self.sown = 0;
+                self.begin(Task::Sow, pose, world);
+            }
+        } else if season == SUMMER || season == AUTUMN {
+            if self.task == Task::Sow {
+                self.task = Task::Idle;
+            }
+            if self.task == Task::Idle && self.harvest_day != day + 1 {
+                self.harvest_day = day + 1;
+                self.begin(Task::Harvest, pose, world);
+            }
+        } else {
+            self.task = Task::Idle;
+        }
+    }
+
+    /// Starts a sweep outward from the building.
+    pub fn begin(&mut self, task: Task, pose: &Pose, world: &World) {
+        let span = (self.radius * 2 + 1) as usize;
+        self.task = task;
+        self.heap.clear();
+        self.seen.clear();
+        self.seen.resize(span * span, false);
+        self.front = 8.0;
+        // Seed with the ring of pixels just outside the building.
+        pose.pixels(1.6, |x, y, _, _| {
+            if !pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) {
+                self.push(pose.x, pose.y, x, y, world);
+            }
+        });
+    }
+
+    fn push(&mut self, cx: f32, cy: f32, x: i32, y: i32, world: &World) {
+        if !world.inside(x, y) {
+            return;
+        }
+        let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+        let d2 = dx * dx + dy * dy;
+        if d2 > ((self.radius - 1) * (self.radius - 1)) as f32 {
+            return;
+        }
+        // Distance, bent by smooth noise so the worked area grows in lobes
+        // rather than a perfect disc, plus a little grain for a ragged edge.
+        let lobes = 0.62 + 0.76 * vnoise(x as f32 / 17.0, y as f32 / 17.0, 31);
+        let prio = (d2.sqrt() * lobes * 8.0) as u32 + hash2(x as u32, y as u32, 31) % 28;
+        self.heap.push(Reverse((prio, (y as u32) << 16 | x as u32)));
+    }
+
+    /// Does one unit of work.
+    pub fn work(&mut self, cx: f32, cy: f32, world: &mut World) -> Step {
+        let span = self.radius * 2 + 1;
+        let (ox, oy) = (cx as i32 - self.radius, cy as i32 - self.radius);
+        while let Some(Reverse((prio, packed))) = self.heap.pop() {
+            let (x, y) = ((packed & 0xFFFF) as i32, (packed >> 16) as i32);
+            let (lx, ly) = (x - ox, y - oy);
+            if lx < 0 || ly < 0 || lx >= span || ly >= span {
+                continue;
+            }
+            let s = (ly * span + lx) as usize;
+            if self.seen[s] {
+                continue;
+            }
+            let i = world.idx(x as usize, y as usize);
+            let (ground, cover) = (world.ground[i], world.cover[i]);
+            if cover >= C_BUILDING || is_water(ground) {
+                self.seen[s] = true;
+                continue;
+            }
+            // How far from the building this pixel is: where the workers gather.
+            let here = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
+            match self.task {
+                Task::Sow => {
+                    // Fields stop at bare rock and at worn ground, which is a path.
+                    if !is_arable(ground) || world.wear[i] >= WEAR_NO_SOW {
+                        self.seen[s] = true;
+                        continue;
+                    }
+                    if world.canopy[i] != 0 {
+                        // Forest: clear a patch, and come back to sow it.
+                        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                            if world.inside(x + dx, y + dy) {
+                                let j = world.idx((x + dx) as usize, (y + dy) as usize);
+                                world.canopy[j] = 0;
+                            }
+                        }
+                        world.touch(x as usize, y as usize);
+                        self.heap.push(Reverse((prio, packed)));
+                        self.front = here;
+                        return Step::Cleared;
+                    }
+                    self.seen[s] = true;
+                    self.spread(cx, cy, x, y, world);
+                    if is_crop(cover) {
+                        continue;
+                    }
+                    world.set_field(x as usize, y as usize, C_SOWN);
+                    self.sown += 1;
+                    self.front = here;
+                    if self.sown >= FIELD_CAP {
+                        self.task = Task::Idle;
+                        self.heap.clear();
+                    }
+                    return Step::Sown;
+                }
+                Task::Harvest => {
+                    self.seen[s] = true;
+                    if !is_field(cover) {
+                        continue;
+                    }
+                    self.spread(cx, cy, x, y, world);
+                    if cover != C_RIPE {
+                        continue;
+                    }
+                    world.set_field(x as usize, y as usize, C_STUBBLE);
+                    self.front = here;
+                    return Step::Reaped(fertility(ground));
+                }
+                Task::Quarry(target) => {
+                    self.seen[s] = true;
+                    self.spread(cx, cy, x, y, world);
+                    if ground != target || cover != C_NONE {
+                        continue;
+                    }
+                    world.ground[i] = G_GRAVEL;
+                    world.canopy[i] = 0;
+                    world.touch(x as usize, y as usize);
+                    self.front = here;
+                    return Step::Quarried;
+                }
+                Task::Idle => return Step::Done,
+            }
+        }
+        self.exhausted = matches!(self.task, Task::Quarry(_));
+        self.task = Task::Idle;
+        Step::Done
+    }
+
+    fn spread(&mut self, cx: f32, cy: f32, x: i32, y: i32, world: &World) {
+        self.push(cx, cy, x + 1, y, world);
+        self.push(cx, cy, x - 1, y, world);
+        self.push(cx, cy, x, y + 1, world);
+        self.push(cx, cy, x, y - 1, world);
+    }
+}

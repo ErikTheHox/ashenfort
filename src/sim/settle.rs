@@ -1,6 +1,7 @@
 //! What villagers build on their own. The player marks sites, but nobody waits
-//! for orders: people without a roof found a house, a growing village founds
-//! another farm, and homes far from any fire get a fire pit.
+//! for orders: people without a roof found a house, a hungry village a farm or
+//! a hunter's hut, a cold one a woodcutter, and homes far from any fire get a
+//! fire pit.
 
 use super::building::*;
 use super::nav::DIRS;
@@ -15,25 +16,47 @@ impl Game {
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
         // Sites are founded in working hours, and only while few are open: what
         // has been started (the player's sites included) comes first.
-        if self.sites.len() >= MAX_OPEN_SITES || !(T_WAKE..T_EVENING).contains(&self.clock.day_frac()) {
+        let (rise, set) = self.clock.sun();
+        if self.sites.len() >= MAX_OPEN_SITES || !(rise..set - EVENING_BEFORE_SUNSET).contains(&self.clock.day_frac()) {
             return;
         }
         let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
 
-        let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive).count();
-        let (mut beds, mut farms) = (0usize, 0usize);
-        for b in self.buildings.iter().flatten() {
+        let day = self.clock.day();
+        let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && n.adult(day)).count();
+        let adults = self.adults_by_home();
+        let (mut beds, mut farms, mut hunters, mut cutters, mut hearths) = (0usize, 0usize, 0usize, 0usize, 0usize);
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b else { continue };
             match b.kind() {
-                // Beds in houses still being built count: they are on their way.
-                Kind::House => beds += HOUSE_CAPACITY as usize - if b.built { b.residents as usize } else { 0 },
+                // Room for grown villagers: two to a house. Houses still being
+                // built count, since they are on their way.
+                Kind::House => {
+                    beds += HOUSE_ADULTS.saturating_sub(adults[i]) as usize;
+                    hearths += 1;
+                }
+                Kind::FirePit => hearths += 1,
                 Kind::Farm => farms += 1,
+                Kind::Hunter => hunters += 1,
+                Kind::Woodcutter => cutters += 1,
                 _ => {}
             }
         }
+        // Shelter first.
         if homeless > beds && self.found_house(centre) {
             return;
         }
-        if self.npcs.len() > farms * PEOPLE_PER_FARM && self.found_farm(centre) {
+        // Then food: a farm where the soil is good, else a hunter where the forest is.
+        if self.npcs.len() > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER
+            && (self.found_farm(centre, 0.45) || self.found_lodge(Kind::Hunter, centre) || self.found_farm(centre, 0.2))
+        {
+            return;
+        }
+        // Then fuel, when the woodpile runs low.
+        if hearths > cutters * HEARTHS_PER_WOODCUTTER
+            && self.wood < hearths as u32 * WOOD_PER_HEARTH
+            && self.found_lodge(Kind::Woodcutter, centre)
+        {
             return;
         }
         self.found_fire();
@@ -65,14 +88,13 @@ impl Game {
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
     }
 
-    /// A farm where there is the most open ground to sow, not too far out and
-    /// not on top of another farm's fields.
-    fn found_farm(&mut self, centre: (f32, f32)) -> bool {
-        let farms: Vec<(f32, f32)> =
-            self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Farm).map(|b| (b.pose.x, b.pose.y)).collect();
+    /// A farm where the land promises the most, not too far out. Open ground is
+    /// preferred to forest, which must be cleared before it can be sown.
+    fn found_farm(&mut self, centre: (f32, f32), at_least: f32) -> bool {
+        let farms = self.other_farms(None);
         let reach = ((HUB_RADIUS * CELL) as f32 * 0.8).min(180.0 + 14.0 * farms.len() as f32);
-        let mut best: Option<(u32, Pose)> = None;
-        for _ in 0..24 {
+        let mut best: Option<(f32, Pose)> = None;
+        for _ in 0..16 {
             let (ux, uy) = self.unit();
             let r = self.rng.range(100.0, reach);
             let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
@@ -83,23 +105,44 @@ impl Game {
             if !self.free_ground(&pose) {
                 continue;
             }
-            // Sample the ground the field could cover.
-            let mut open = 0;
-            for sy in (-60i32..=60).step_by(12) {
-                for sx in (-60i32..=60).step_by(12) {
-                    let (px, py) = (x as i32 + sx, y as i32 + sy);
-                    if sx * sx + sy * sy < FIELD_RADIUS * FIELD_RADIUS && self.world.inside(px, py) {
-                        let i = self.world.idx(px as usize, py as usize);
-                        let w = &self.world;
-                        open += (is_arable(w.ground[i]) && w.cover[i] == C_NONE && w.canopy[i] == 0 && w.wear[i] < WEAR_NO_SOW) as u32;
-                    }
-                }
-            }
-            if best.as_ref().is_none_or(|(most, _)| open > *most) {
-                best = Some((open, pose));
+            let land = self.farm_potential(x, y, None);
+            let promise = land.share * (1.0 - 0.6 * land.forest);
+            if best.as_ref().is_none_or(|(most, _)| promise > *most) {
+                best = Some((promise, pose));
             }
         }
-        best.is_some_and(|(open, pose)| open >= 40 && self.place(pose).is_ok())
+        best.is_some_and(|(promise, pose)| promise >= at_least && self.place(pose).is_ok())
+    }
+
+    /// A woodcutter's or hunter's hut at the forest's edge: as near the village
+    /// as there are trees around. Its people will walk as far as they must, but
+    /// every step out is time not spent working.
+    fn found_lodge(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
+        let mut fallback: Option<Pose> = None;
+        for (near, far) in [(70.0, 200.0), (200.0, 380.0), (380.0, 600.0), (600.0, 900.0)] {
+            let mut best: Option<(f32, Pose)> = None;
+            for _ in 0..10 {
+                let (ux, uy) = self.unit();
+                let r = self.rng.range(near, far);
+                let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+                let pose = Pose { kind, x, y, dx: -ux, dy: -uy };
+                if !self.free_ground(&pose) {
+                    continue;
+                }
+                fallback.get_or_insert(pose);
+                let forest = self.forest_around(x, y, 100);
+                if best.as_ref().is_none_or(|(most, _)| forest > *most) {
+                    best = Some((forest, pose));
+                }
+            }
+            if let Some((forest, pose)) = best
+                && forest >= 0.25
+            {
+                return self.place(pose).is_ok();
+            }
+        }
+        // No forest anywhere near: build close by and let them walk.
+        fallback.is_some_and(|pose| self.place(pose).is_ok())
     }
 
     /// A fire pit near a home that has none within reach.
@@ -127,7 +170,8 @@ impl Game {
     }
 
     /// True if the building fits and would stand on open ground: clear of other
-    /// buildings, fields and paths, with room to walk around it.
+    /// buildings, fields and paths, with room to walk around it. Trees do not
+    /// count; they are felled to make room.
     fn free_ground(&self, pose: &Pose) -> bool {
         if self.check_place(pose).is_err() {
             return false;
@@ -154,7 +198,8 @@ impl Game {
             let mut worn = 0u32;
             for r in [8.0, 12.0, 16.0, 20.0] {
                 let (px, py) = ((x + ux * r) as i32, (y + uy * r) as i32);
-                if self.world.inside(px, py) {
+                // Under a building the wear layer holds warmth, not traffic.
+                if self.world.inside(px, py) && self.world.cover[self.world.idx(px as usize, py as usize)] < C_BUILDING {
                     worn += self.world.wear[self.world.idx(px as usize, py as usize)] as u32;
                 }
             }

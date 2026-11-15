@@ -3,36 +3,39 @@
 A straight top-down, extremely pixelated, gritty end-of-the-world city builder. The last
 community against the demon horde. Written in Rust.
 
-**Status:** milestone 1, *the living village*. No combat, no deep economy yet.
+**Status:** milestone 1, *the living village*, plus the first resources. No combat yet.
 
 The player is a god, not a ruler: you mark where buildings should stand, the villagers build
-them — and build for themselves when they lack a roof, food or a fire.
+them — and build for themselves when they lack a roof, food, fuel or a fire.
 
 ## Contents
 
 | File | What it covers |
 |---|---|
 | [running.md](running.md) | Building, running, controls, headless scenarios, tests |
-| [architecture.md](architecture.md) | How the world, simulation, navigation and renderer work |
-| [roadmap.md](roadmap.md) | Decisions taken and what comes after milestone 1 |
+| [gameplay.md](gameplay.md) | The rules of the world: land, seasons, people, buildings |
+| [architecture.md](architecture.md) | How the code works |
+| [roadmap.md](roadmap.md) | Decisions taken and what comes next |
 
 ## Source layout
 
 ```
 src/main.rs            argument parsing: window or --headless
 src/app.rs             the window (the only code that uses macroquad)
-src/ui.rs              camera, build tools, HUD
+src/ui.rs              camera, build tools, auras, HUD
 src/headless.rs        scripted scenarios that write PNG screenshots
 src/config.rs          every tunable number
-src/world.rs           pixel layers and map generation
-src/time.rs            calendar
+src/world.rs           pixel layers, ground types, map generation, crop growth
+src/time.rs            calendar, daylight, snow
 src/rng.rs             deterministic random numbers and noise
-src/sim/mod.rs         game state, tick, placing and removing buildings
-src/sim/building.rs    building kinds, footprints, staged construction
-src/sim/npc.rs         villagers: daily routine, walking, building
-src/sim/farm.rs        fields: sowing and harvest sweeps
-src/sim/nav.rs         cost grid, flow fields, path smoothing
+src/sim/mod.rs         game state, tick, placing buildings, births, deaths, fuel
+src/sim/building.rs    building kinds, footprints, staged construction, heat
+src/sim/npc.rs         villagers: daily routine, jobs, walking, building
+src/sim/sweep.rs       work spreading out from a building: sowing, reaping, quarrying
+src/sim/wild.rs        forest regrowth, game, finding trees and hunting grounds
+src/sim/land.rs        what a spot promises a farm, a hunter, a mine
 src/sim/settle.rs      what villagers found on their own
+src/sim/nav.rs         cost grid, flow fields, path smoothing
 src/render/            compositor, palettes, light, smoke, font
-tests/sim.rs           five integration tests
+tests/sim.rs           eight integration tests
 ```

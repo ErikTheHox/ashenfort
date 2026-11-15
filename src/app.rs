@@ -50,6 +50,10 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::H, Key::Tool(Tool::Build(Kind::House))),
         (KeyCode::F, Key::Tool(Tool::Build(Kind::Farm))),
         (KeyCode::P, Key::Tool(Tool::Build(Kind::FirePit))),
+        (KeyCode::L, Key::Tool(Tool::Build(Kind::Woodcutter))),
+        (KeyCode::U, Key::Tool(Tool::Build(Kind::Hunter))),
+        (KeyCode::M, Key::Tool(Tool::Build(Kind::Mine))),
+        (KeyCode::C, Key::Tool(Tool::Build(Kind::CoalMine))),
         (KeyCode::X, Key::Tool(Tool::Bulldoze)),
         (KeyCode::Escape, Key::Cancel),
         (KeyCode::F1, Key::Help),
@@ -64,6 +68,7 @@ fn read_input(scale: f32) -> Input {
         mx: (mx * dpi / scale) as i32,
         my: (my * dpi / scale) as i32,
         left_pressed: is_mouse_button_pressed(MouseButton::Left),
+        left_down: is_mouse_button_down(MouseButton::Left),
         right_down: is_mouse_button_down(MouseButton::Right),
         middle_down: is_mouse_button_down(MouseButton::Middle),
         // One step per notch: the raw value is +-1 on Linux and +-120 on Windows.

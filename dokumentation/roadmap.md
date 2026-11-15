@@ -15,17 +15,20 @@
 ## Milestone 1 — the living village (done)
 
 Map, town hall, houses, farms, fire pits, villagers with a daily routine, immigrants, roads worn
-in by foot traffic, wheat fields, food, four seasons, day and night, smoke, construction by
-villagers, self-founded buildings.
+in by foot traffic, crops that grow in stages, food, four seasons with consequences, day and
+night, smoke, construction by villagers, self-founded buildings, births and old age.
 
-Not in milestone 1: sound, save and load, building costs.
+Brought forward from milestone 2 at the player's request: woodcutters, hunters, stone and coal
+mines, wood and coal as fuel, heated houses.
+
+Not yet: sound, save and load, building costs.
 
 ## Milestone 2 — economy
 
-- Woodcutters; mines for stone, iron, coal and crystal.
-- Blacksmith producing weapons and tools in a set proportion.
+- Iron and crystal mines.
+- Blacksmith producing weapons and tools in a set proportion; coal as its fuel.
 - Taxes, and a government view with sliders for how they are spent.
-- Buildings cost materials, which villagers carry to the site.
+- Buildings cost materials, which villagers carry to the site. Stone gets its first use here.
 - Paved and wooden roads, laid where traffic is heaviest, funded from taxes.
 
 ## Milestone 3 — the threat
@@ -46,4 +49,5 @@ Not in milestone 1: sound, save and load, building costs.
 
 - How much should villagers decide for themselves once there is an economy — do they also found
   workshops and mines, or only what they personally lack?
-- Should unmet needs have consequences beyond hunger (cold, fear, unrest)?
+- Should hunger, cold and crowding also cause unrest, or only death?
+- Stone has no use yet. Building costs, walls or paved roads first?

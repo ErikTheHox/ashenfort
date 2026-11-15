@@ -1,0 +1,225 @@
+//! The wild: trees that come back, the game that lives among them, and the
+//! search for the nearest of either. Woodcutters and hunters have no fixed
+//! reach - as the forest near the village thins they simply walk further.
+
+use super::nav::Field;
+use super::Game;
+use crate::config::*;
+use crate::rng::hash2;
+use crate::world::*;
+
+/// Sixteen directions around the compass.
+const RAYS: [(f32, f32); 16] = [
+    (1.0, 0.0),
+    (0.924, 0.383),
+    (0.707, 0.707),
+    (0.383, 0.924),
+    (0.0, 1.0),
+    (-0.383, 0.924),
+    (-0.707, 0.707),
+    (-0.924, 0.383),
+    (-1.0, 0.0),
+    (-0.924, -0.383),
+    (-0.707, -0.707),
+    (-0.383, -0.924),
+    (0.0, -1.0),
+    (0.383, -0.924),
+    (0.707, -0.707),
+    (0.924, -0.383),
+];
+
+impl Game {
+    fn region_of(&self, x: f32, y: f32) -> usize {
+        let per_row = self.world.size / GAME_REGION;
+        let (rx, ry) = ((x as usize / GAME_REGION).min(per_row - 1), (y as usize / GAME_REGION).min(per_row - 1));
+        ry * per_row + rx
+    }
+
+    /// Share of a region that is under trees, from an 8 x 8 sample.
+    fn forest_share(&self, region: usize) -> f32 {
+        let per_row = self.world.size / GAME_REGION;
+        let (x0, y0) = ((region % per_row) * GAME_REGION, (region / per_row) * GAME_REGION);
+        let step = GAME_REGION / 8;
+        let mut trees = 0;
+        for j in 0..8 {
+            for i in 0..8 {
+                trees += (self.world.canopy[self.world.idx(x0 + i * step + step / 2, y0 + j * step + step / 2)] != 0) as u32;
+            }
+        }
+        trees as f32 / 64.0
+    }
+
+    /// Fills the forest with as much game as it can hold.
+    pub(super) fn stock_game(&mut self) {
+        let regions = (self.world.size / GAME_REGION).pow(2);
+        self.game = (0..regions).map(|r| self.forest_share(r) * GAME_MAX).collect();
+    }
+
+    /// Daily: game breeds back toward what the forest can hold - and leaves
+    /// where the forest has been cut down.
+    pub(super) fn breed_game(&mut self) {
+        for r in 0..self.game.len() {
+            let share = self.forest_share(r);
+            self.game[r] = (self.game[r] + share * GAME_REGROWTH).min(share * GAME_MAX);
+        }
+    }
+
+    /// Animals within about three regions of a point: what a hunter there can
+    /// count on without long marches.
+    pub fn game_around(&self, x: f32, y: f32) -> f32 {
+        let per_row = (self.world.size / GAME_REGION) as i32;
+        let (cx, cy) = (x as i32 / GAME_REGION as i32, y as i32 / GAME_REGION as i32);
+        let mut sum = 0.0;
+        for ry in (cy - 3).max(0)..=(cy + 3).min(per_row - 1) {
+            for rx in (cx - 3).max(0)..=(cx + 3).min(per_row - 1) {
+                sum += self.game[(ry * per_row + rx) as usize];
+            }
+        }
+        sum
+    }
+
+    /// Takes one animal from the forest around a point, if there is one.
+    pub(super) fn take_game(&mut self, x: f32, y: f32) -> bool {
+        let r = self.region_of(x, y);
+        let found = self.game[r] >= 1.0;
+        if found {
+            self.game[r] -= 1.0;
+        }
+        found
+    }
+
+    /// The nearest stretch of forest with game in it that can be reached from
+    /// the hut: a spot under the trees to walk to.
+    pub(super) fn find_game(&self, from: (f32, f32), hut: u16) -> Option<(f32, f32)> {
+        let field = self.fields.get(hut as usize)?.as_ref()?;
+        let per_row = (self.world.size / GAME_REGION) as i32;
+        let (cx, cy) = (from.0 as i32 / GAME_REGION as i32, from.1 as i32 / GAME_REGION as i32);
+        let reach = (LODGE_RADIUS * CELL / GAME_REGION) as i32;
+        // Ring by ring outward; within a ring, the closest spot.
+        for ring in 0..=reach {
+            let mut best: Option<(f32, (f32, f32))> = None;
+            for dy in -ring..=ring {
+                for dx in -ring..=ring {
+                    let (rx, ry) = (cx + dx, cy + dy);
+                    if dx.abs().max(dy.abs()) != ring || rx < 0 || ry < 0 || rx >= per_row || ry >= per_row {
+                        continue;
+                    }
+                    if self.game[(ry * per_row + rx) as usize] < 1.0 {
+                        continue;
+                    }
+                    let Some(spot) = self.spot_under_trees(rx as usize, ry as usize, field) else { continue };
+                    let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
+                    if best.is_none_or(|(best_d, _)| d < best_d) {
+                        best = Some((d, spot));
+                    }
+                }
+            }
+            if let Some((_, spot)) = best {
+                return Some(spot);
+            }
+        }
+        None
+    }
+
+    /// A reachable point under trees somewhere in a region.
+    fn spot_under_trees(&self, rx: usize, ry: usize, field: &Field) -> Option<(f32, f32)> {
+        let tick = self.clock.tick as u32;
+        (0..8u32).find_map(|k| {
+            let h = hash2(rx as u32 * 64 + k, ry as u32, tick);
+            let (x, y) = (rx * GAME_REGION + (h as usize & 127), ry * GAME_REGION + ((h >> 8) as usize & 127));
+            let under_trees = self.world.canopy[self.world.idx(x, y)] != 0;
+            (under_trees && field.reaches(x as f32, y as f32)).then_some((x as f32 + 0.5, y as f32 + 0.5))
+        })
+    }
+
+    /// The nearest standing tree that can be reached from the hut. Looks along
+    /// sixteen directions, turned a little each time, and takes the closest
+    /// hit, so the cutting spreads evenly around the hut.
+    pub(super) fn find_tree(&self, from: (f32, f32), hut: u16) -> Option<(f32, f32)> {
+        let field = self.fields.get(hut as usize)?.as_ref()?;
+        let reach = (LODGE_RADIUS * CELL) as f32 - 8.0;
+        // A small rotation without trigonometry: (1, t) normalised.
+        let t = (hash2(from.0 as u32, from.1 as u32, self.clock.tick as u32) & 255) as f32 / 255.0 * 0.38 - 0.19;
+        let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
+        let mut best: Option<(f32, (f32, f32))> = None;
+        for (rx, ry) in RAYS {
+            let (ux, uy) = (rx * c - ry * s, rx * s + ry * c);
+            let mut r = 6.0;
+            while r < best.map_or(reach, |(best_r, _)| best_r) {
+                let (x, y) = (from.0 + ux * r, from.1 + uy * r);
+                if !self.world.inside(x as i32, y as i32) {
+                    break;
+                }
+                if self.world.canopy[self.world.idx(x as usize, y as usize)] != 0 && field.reaches(x, y) {
+                    best = Some((r, (x, y)));
+                    break;
+                }
+                r += 3.0;
+            }
+        }
+        best.map(|(_, spot)| spot)
+    }
+
+    /// A standing tree within a few steps of a point.
+    pub(super) fn tree_near(&self, x: f32, y: f32) -> Option<(f32, f32)> {
+        let mut best: Option<(i32, (f32, f32))> = None;
+        for dy in (-26i32..=26).step_by(2) {
+            for dx in (-26i32..=26).step_by(2) {
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                let d = dx * dx + dy * dy;
+                if self.world.inside(px, py)
+                    && self.world.canopy[self.world.idx(px as usize, py as usize)] != 0
+                    && best.is_none_or(|(best_d, _)| d < best_d)
+                {
+                    best = Some((d, (px as f32 + 0.5, py as f32 + 0.5)));
+                }
+            }
+        }
+        best.map(|(_, spot)| spot)
+    }
+
+    /// Brings down the tree at a point. Returns false if there was none.
+    pub(super) fn fell(&mut self, x: f32, y: f32) -> bool {
+        let mut cleared = 0;
+        for dy in -4i32..=4 {
+            for dx in -4i32..=4 {
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                if dx * dx + dy * dy <= 13 && self.world.inside(px, py) {
+                    let i = self.world.idx(px as usize, py as usize);
+                    cleared += (self.world.canopy[i] != 0) as u32;
+                    self.world.canopy[i] = 0;
+                }
+            }
+        }
+        if cleared > 0 {
+            self.world.touch(x as usize, y as usize);
+        }
+        cleared >= 5
+    }
+
+    /// Daily: saplings take root on open ground that is left alone, wherever
+    /// forest is the land's natural state. Paths, fields and the ground right
+    /// by a building stay clear.
+    pub(super) fn regrow_forest(&mut self) {
+        if !self.world.natural_forest {
+            return;
+        }
+        let size = self.world.size;
+        for _ in 0..size * size / 1_000_000 * SAPLINGS_PER_MILLION {
+            let (x, y) = (self.rng.below(size as u32) as i32, self.rng.below(size as u32) as i32);
+            let roll = self.rng.f32();
+            let w = &self.world;
+            let i = w.idx(x as usize, y as usize);
+            if w.canopy[i] != 0 || w.cover[i] != C_NONE || w.wear[i] != 0 || roll >= w.forest_chance(x as f32, y as f32) {
+                continue;
+            }
+            let crowded = [(6, 0), (-6, 0), (0, 6), (0, -6)]
+                .iter()
+                .any(|&(dx, dy)| w.inside(x + dx, y + dy) && w.cover[w.idx((x + dx) as usize, (y + dy) as usize)] >= C_BUILDING);
+            if !crowded {
+                self.world.plant(x as f32, y as f32, 2.4 + roll * 6.0);
+                self.world.touch(x as usize, y as usize);
+            }
+        }
+    }
+}

@@ -14,7 +14,8 @@ from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
-Options: `--seed N` (default 1) picks the map, `--size PIXELS` the map edge (default 4096).
+Options: `--seed N` (default 1) picks the map, `--size PIXELS` the map edge (default 8192;
+the map takes about two seconds to generate and 270 MB of memory at that size).
 
 ### Build output location
 
@@ -31,12 +32,15 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Input | Action |
 |---|---|
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
-| Mouse wheel | Zoom (1:1 out to 1:8) |
-| `T` `H` `F` `P` | Mark a town hall, house, farm, fire pit |
+| Mouse wheel | Zoom (1:1 out to 1:16, the whole map) |
+| `T` | Mark the town hall (only until there is one) |
+| `H` `F` `P` | Mark a house, farm, fire pit |
+| `L` `U` `M` `C` | Mark a woodcutter, hunter, stone mine, coal mine |
 | `X` | Remove a building or site |
+| Click | Mark the site (the tool stays active) |
+| Press and drag | Aim the door, release to mark |
 | `Q` `E` | Turn the building being placed |
 | `R` | Let it face the town hall again |
-| Left click | Mark the site (the tool stays active) |
 | Right click, `Esc` | Put the tool away |
 | `Space` | Pause |
 | `1` `2` `3` `4` | Speed ×1, ×2, ×4, ×8 |
@@ -44,8 +48,10 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F2` | Pixel size |
 | `F11` | Fullscreen |
 
-Start by marking the town hall. Six settlers arrive and build it. From then on they found
-houses, farms and fire pits themselves when they need them; anything you mark is built first.
+Start by marking the town hall. Six settlers arrive and build it. From then on they found what
+they need themselves; anything you mark is built first. Point at a building to see who lives or
+works there. The top bar shows people, children, houses (and how many stand empty), the
+homeless, newcomers on the road, and the stores.
 
 ## Headless scenarios
 
@@ -58,6 +64,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
+| `ui` | The player's view: HUD, farm aura, hover notes |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
 
 `final-defense --selftest FILE.png` opens the window, runs for 240 frames, saves what is on
@@ -65,20 +72,26 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs five integration tests (`tests/sim.rs`):
+`cargo test` runs eight integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
-2. Wheat spreads only within reach and gives way to a building.
-3. Routes go around buildings; a newcomer reaches the town hall.
-4. Villagers build what is marked, and found a house and a farm on their own.
-5. The same seed and actions give the same world.
+2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
+3. The land is read correctly for the farm aura: soil, a neighbouring farm, rock.
+4. Routes go around buildings; a newcomer reaches the town hall.
+5. Villagers build what is marked, and found a house and a farm on their own.
+6. Woodcutters, hunters and miners bring wood, game and stone to the town hall; a mine needs rock in reach.
+7. Households have children; houses hold at most two adults; children do not work.
+8. The same seed and actions give the same world.
 
 ## Measured performance
 
-Development machine (24 threads), `--scenario bench`, 10,185 villagers, paced at speed ×8:
+Development machine (24 threads), `--scenario bench`, 10,290 villagers on the 8192×8192 map,
+paced at speed ×8:
 
 | | |
 |---|---|
-| Simulation tick | mean 1.0 ms, 99th percentile 5 ms, worst 25 ms |
+| Simulation tick | mean 1.05 ms, 99th percentile 4.2 ms, worst 65 ms (once, at set-up) |
 | Needed at ×8 and 60 fps | 2.7 ticks per frame |
-| Frame at 480×270 | 5–8 ms depending on zoom (smoke is the largest part) |
+| Frame at 480×270 | 5–7 ms depending on zoom (smoke is the largest part) |
+| Map generation | about 2 s |
+| Map-wide flow field | about 450 ms, on a background thread, every 30 s of game time |

@@ -35,12 +35,13 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
     if dark > 0.03 {
         let z = cam.zoom as f32;
         let t = game.clock.day_frac();
+        let (rise, set) = game.clock.sun();
         // Windows are lit in the evening and before dawn, dark in the dead of night.
-        let windows = (t > 0.60 && t < 0.96) || (t > 0.19 && t < 0.32);
+        let windows = (t > set - 0.12 && t < set + 0.2) || (t > rise - 0.06 && t < rise + 0.06);
         for (i, b) in game.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             let (x, y, radius, strength) = match b.kind() {
-                Kind::FirePit => (b.pose.x, b.pose.y, 46.0, 1.15),
+                Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 46.0, 1.15),
                 Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.8),
                 Kind::House if windows && b.residents > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, 0.6),
                 _ => continue,

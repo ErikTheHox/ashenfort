@@ -1,6 +1,6 @@
 //! Buildings: rotated rectangles rasterised once into the world's cover layer.
 
-use super::farm::Farm;
+use super::sweep::Sweep;
 use crate::config::*;
 use crate::rng::hash01;
 use crate::world::*;
@@ -14,6 +14,10 @@ pub enum Kind {
     House,
     Farm,
     FirePit,
+    Woodcutter,
+    Hunter,
+    Mine,
+    CoalMine,
 }
 
 impl Kind {
@@ -23,6 +27,10 @@ impl Kind {
             Kind::House => "HOUSE",
             Kind::Farm => "FARM",
             Kind::FirePit => "FIRE PIT",
+            Kind::Woodcutter => "WOODCUTTER",
+            Kind::Hunter => "HUNTER",
+            Kind::Mine => "STONE MINE",
+            Kind::CoalMine => "COAL MINE",
         }
     }
 
@@ -33,6 +41,8 @@ impl Kind {
             Kind::House => (6.5, 4.5),
             Kind::Farm => (8.0, 5.5),
             Kind::FirePit => (3.5, 3.5),
+            Kind::Woodcutter | Kind::Hunter => (5.5, 4.0),
+            Kind::Mine | Kind::CoalMine => (6.5, 5.0),
         }
     }
 
@@ -43,6 +53,8 @@ impl Kind {
             Kind::House => 500,
             Kind::Farm => 700,
             Kind::FirePit => 160,
+            Kind::Woodcutter | Kind::Hunter => 360,
+            Kind::Mine | Kind::CoalMine => 700,
         }
     }
 
@@ -50,15 +62,43 @@ impl Kind {
     pub fn max_builders(self) -> u8 {
         match self {
             Kind::TownHall => 6,
-            Kind::House => 3,
             Kind::Farm => 4,
             Kind::FirePit => 2,
+            _ => 3,
+        }
+    }
+
+    /// How many villagers it employs once built.
+    pub fn jobs(self) -> u8 {
+        match self {
+            Kind::Farm => 4,
+            Kind::Mine | Kind::CoalMine => 3,
+            Kind::Woodcutter | Kind::Hunter => 2,
+            _ => 0,
+        }
+    }
+
+    /// The ground a mine digs out, if this is a mine.
+    pub fn quarries(self) -> Option<u8> {
+        match self {
+            Kind::Mine => Some(G_ROCK),
+            Kind::CoalMine => Some(G_COAL),
+            _ => None,
         }
     }
 
     /// Hubs are destinations many villagers share; each gets a flow field.
     pub fn is_hub(self) -> bool {
         self != Kind::House
+    }
+
+    /// How far (in cells) a hub's flow field reaches.
+    pub fn field_radius(self) -> usize {
+        match self {
+            Kind::TownHall => HALL_RADIUS,
+            Kind::Woodcutter | Kind::Hunter => LODGE_RADIUS,
+            _ => HUB_RADIUS,
+        }
     }
 }
 
@@ -174,6 +214,36 @@ impl Pose {
                     M_ROOF + style * 3 + shade(front * v.signum())
                 }
             }
+            Kind::Woodcutter | Kind::Hunter => {
+                if v > hd - 1.0 && u.abs() < 1.0 {
+                    M_DOOR
+                } else if edge {
+                    M_EDGE
+                } else if u > hw - 4.0 {
+                    // A stack of logs, or hides stretched to dry.
+                    if self.kind == Kind::Woodcutter { M_LOGS } else { M_HIDE }
+                } else if v.abs() < 0.5 {
+                    M_RIDGE
+                } else {
+                    M_ROOF + if self.kind == Kind::Woodcutter { 3 } else { 9 } + shade(front * v.signum())
+                }
+            }
+            Kind::Mine | Kind::CoalMine => {
+                if v > hd - 1.0 && u.abs() < 1.5 {
+                    M_DOOR
+                } else if edge {
+                    M_EDGE
+                } else if u.abs() > hw - 2.0 || v.abs() > hd - 2.0 {
+                    M_STONE
+                } else if u < -1.0 {
+                    // The shaft.
+                    M_ASH
+                } else if self.kind == Kind::CoalMine {
+                    M_ORE
+                } else {
+                    M_ROOF + 9 + shade(front * v.signum())
+                }
+            }
             Kind::Farm => {
                 if v > hd - 1.0 && u.abs() < 2.0 {
                     M_DOOR
@@ -249,6 +319,8 @@ impl Pose {
             let i = world.idx(x as usize, y as usize);
             if is_water(world.ground[i]) {
                 reason = Some("CANNOT BUILD ON WATER");
+            } else if !can_build(world.ground[i]) {
+                reason = Some("TOO WET TO BUILD HERE");
             } else if world.cover[i] >= C_BUILDING {
                 reason = Some("SOMETHING IS IN THE WAY");
             }
@@ -312,6 +384,18 @@ impl Pose {
         });
     }
 
+    /// Records how warm the building is (0 = cold) in the wear layer beneath
+    /// it, where the renderer reads it: a warm roof sheds snow, and a fire
+    /// without fuel shows dead embers.
+    pub fn set_heat(&self, world: &mut World, heat: u8) {
+        self.pixels(0.0, |x, y, _, _| {
+            let i = world.idx(x as usize, y as usize);
+            if world.cover[i] >= C_BUILDING {
+                world.wear[i] = heat;
+            }
+        });
+    }
+
     /// Removes the building, leaving bare earth that grows over as its wear decays.
     pub fn unstamp(&self, world: &mut World) {
         self.pixels(0.0, |x, y, _, _| {
@@ -338,7 +422,10 @@ pub struct Building {
     pub built: bool,
     pub progress: u32,
     pub builders: u8,
-    pub farm: Option<Farm>,
+    /// Warmth: a house with fuel in winter, a fire pit with wood. 0 = cold.
+    pub heat: u8,
+    /// Fields of a farm, or the rock face of a mine.
+    pub sweep: Option<Sweep>,
 }
 
 impl Building {

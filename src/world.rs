@@ -2,22 +2,45 @@
 
 use crate::config::*;
 use crate::rng::{fbm, hash01, hash2};
+use crate::time::WINTER;
 use rayon::prelude::*;
 
-// Ground types.
-pub const G_GRASS: u8 = 0;
-pub const G_GRASS_DRY: u8 = 1;
-pub const G_DIRT: u8 = 2;
-pub const G_ROCK: u8 = 3;
-pub const G_SAND: u8 = 4;
-pub const G_WATER: u8 = 5;
-pub const G_DEEP: u8 = 6;
-pub const GROUND_KINDS: usize = 7;
+// Ground types. Each behaves differently: see `fertility`, `pace`, `can_build`.
+pub const G_GRASS: u8 = 0; // lush: the best farmland
+pub const G_GRASS_DRY: u8 = 1; // poor soil
+pub const G_DIRT: u8 = 2; // bare earth: middling soil
+pub const G_ROCK: u8 = 3; // grows nothing, slow going; mines quarry it for stone
+pub const G_COAL: u8 = 4; // a coal seam in the rock
+pub const G_SAND: u8 = 5; // grows nothing, slower still
+pub const G_GRAVEL: u8 = 6; // what a quarry leaves behind
+pub const G_MARSH: u8 = 7; // very slow, and too wet to build on
+pub const G_WATER: u8 = 8;
+pub const G_DEEP: u8 = 9;
+pub const GROUND_KINDS: usize = 10;
 
-// Cover: fields, then building materials.
+/// How well crops do on this ground, 0..=100. Zero: nothing grows.
+#[inline]
+pub fn fertility(g: u8) -> u32 {
+    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0][g as usize]
+}
+
+/// Walking speed on this ground relative to grass.
+#[inline]
+pub fn pace(g: u8) -> f32 {
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3][g as usize]
+}
+
+#[inline]
+pub fn can_build(g: u8) -> bool {
+    g < G_MARSH
+}
+
+// Cover: fields, then building materials. Crops grow through the stages
+// C_SOWN..=C_RIPE; reaped or dead they are C_STUBBLE.
 pub const C_NONE: u8 = 0;
 pub const C_SOWN: u8 = 1;
-pub const C_STUBBLE: u8 = 2;
+pub const C_RIPE: u8 = 7;
+pub const C_STUBBLE: u8 = 8;
 /// Everything from here up is part of a building and blocks movement.
 pub const C_BUILDING: u8 = 16;
 pub const M_EDGE: u8 = 16;
@@ -35,7 +58,20 @@ pub const M_ASH: u8 = 36;
 /// A building site: bare earth inside a timber frame.
 pub const M_SITE: u8 = 37;
 pub const M_FRAME: u8 = 38;
-pub const MATERIALS: usize = 40;
+pub const M_LOGS: u8 = 39;
+pub const M_HIDE: u8 = 40;
+pub const M_ORE: u8 = 41;
+pub const MATERIALS: usize = 44;
+
+#[inline]
+pub fn is_crop(c: u8) -> bool {
+    (C_SOWN..=C_RIPE).contains(&c)
+}
+
+#[inline]
+pub fn is_field(c: u8) -> bool {
+    (C_SOWN..=C_STUBBLE).contains(&c)
+}
 
 // Canopy: 0 = none, then three shades (lit, mid, dark) each of two deciduous
 // species (1-3, 4-6) and conifers (7-9).
@@ -52,7 +88,16 @@ pub struct World {
     /// True if something that affects walking cost changed in the chunk since
     /// navigation last looked at it.
     pub chunk_dirty: Vec<bool>,
+    /// True if the chunk may hold growing crops.
+    pub chunk_crop: Vec<bool>,
+    /// Seed of the generated map; 0 and `natural_forest` false for a blank world.
+    pub seed: u32,
+    /// Whether forest is this land's natural state, so trees return when it is left alone.
+    pub natural_forest: bool,
 }
+
+/// How readily trees grow on each ground type.
+const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 0.9, 0.9, 0.25, 0.25, 0.0, 0.0, 0.4, 0.0, 0.0];
 
 #[inline]
 pub fn is_water(g: u8) -> bool {
@@ -61,7 +106,7 @@ pub fn is_water(g: u8) -> bool {
 
 #[inline]
 pub fn is_arable(g: u8) -> bool {
-    g <= G_DIRT
+    fertility(g) > 0
 }
 
 impl World {
@@ -78,24 +123,30 @@ impl World {
             canopy: vec![0; n],
             chunk_worn: vec![false; chunks],
             chunk_dirty: vec![false; chunks],
+            chunk_crop: vec![false; chunks],
+            seed: 0,
+            natural_forest: false,
         }
     }
 
-    /// A clearing in the middle, forest thickening toward the edges, lakes and rock.
+    /// Forest is the default state of the land. The game starts in a clearing in
+    /// the middle; beyond it lie lakes ringed with marsh, rocky highlands, and
+    /// glades and plains of lush or dry grass.
     pub fn generate(size: usize, seed: u64) -> World {
         let mut w = World::blank(size);
         let s = seed as u32 ^ (seed >> 32) as u32;
         let half = size as f32 / 2.0;
+        w.seed = s;
+        w.natural_forest = true;
 
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
-                let d = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt() / half;
-                // Per-pixel jitter turns hard patch borders into dithered ones.
+                // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
+                let home = (1.0 - ((fx - half).powi(2) + (fy - half).powi(2)).sqrt() / 700.0).max(0.0);
+                // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
-                // Keep the starting area dry.
-                let dry = (0.30 - d).max(0.0) * 0.5;
-                let lake = fbm(fx / 420.0, fy / 420.0, 4, s ^ 0x11) + dry;
+                let lake = fbm(fx / 420.0, fy / 420.0, 4, s ^ 0x11) + home * 0.2;
                 *g = if lake < 0.275 {
                     G_DEEP
                 } else if lake < 0.305 {
@@ -103,13 +154,21 @@ impl World {
                 } else if lake + j * 0.3 < 0.32 {
                     G_SAND
                 } else {
-                    let rock = fbm(fx / 150.0, fy / 150.0, 4, s ^ 0x22) + j;
-                    let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x33) + j;
-                    if rock > 0.715 {
-                        G_ROCK
-                    } else if patch > 0.70 {
+                    let wet = fbm(fx / 110.0, fy / 110.0, 2, s ^ 0x12) + j;
+                    let hill = fbm(fx / 560.0, fy / 560.0, 4, s ^ 0x22) + j * 0.6 - home * 0.2;
+                    let stone = fbm(fx / 150.0, fy / 150.0, 4, s ^ 0x23) + j;
+                    // Wetter near water; large dry regions elsewhere.
+                    let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (0.40 - lake).max(0.0) * 1.5 + home * 0.15;
+                    let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x34) + j;
+                    if lake < 0.352 && wet > 0.47 {
+                        G_MARSH
+                    } else if (hill > 0.665 && stone + j * 6.0 > 0.50) || stone > 0.725 {
+                        // Rocky ground is a mottle of stone and thin grass, not a slab.
+                        // Here and there a seam of coal runs through it.
+                        if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j > 0.69 { G_COAL } else { G_ROCK }
+                    } else if patch > 0.71 {
                         G_DIRT
-                    } else if patch < 0.40 {
+                    } else if moist < 0.47 || hill > 0.62 {
                         G_GRASS_DRY
                     } else {
                         G_GRASS
@@ -125,21 +184,9 @@ impl World {
                 let (ux, uy) = (gx as u32, gy as u32);
                 let tx = (gx * STEP) as f32 + hash01(ux, uy, s ^ 0x44) * STEP as f32;
                 let ty = (gy * STEP) as f32 + hash01(ux, uy, s ^ 0x55) * STEP as f32;
-                let g = w.ground[(ty as usize).min(size - 1) * size + (tx as usize).min(size - 1)];
-                if is_water(g) || g == G_SAND {
-                    continue;
+                if hash01(ux, uy, s ^ 0x66) < w.forest_chance(tx, ty) {
+                    w.plant(tx, ty, 2.8 + hash01(ux, uy, s ^ 0x77) * 3.4);
                 }
-                let mut p = forest_density(tx, ty, half, s);
-                if g == G_ROCK {
-                    p *= 0.15;
-                }
-                if hash01(ux, uy, s ^ 0x66) >= p {
-                    continue;
-                }
-                let r = 2.6 + hash01(ux, uy, s ^ 0x77) * 3.2;
-                let conifer = hash01(ux, uy, s ^ 0x88) < fbm(tx / 300.0, ty / 300.0, 2, s ^ 0x99) * 1.3 - 0.35;
-                let species = if conifer { 2 } else { (hash2(ux, uy, s ^ 0xDD) % 5 < 2) as u8 };
-                w.stamp_tree(tx, ty, r, species);
             }
         }
         w
@@ -153,6 +200,21 @@ impl World {
     #[inline]
     pub fn inside(&self, x: i32, y: i32) -> bool {
         x >= 0 && y >= 0 && (x as usize) < self.size && (y as usize) < self.size
+    }
+
+    /// Chance of a tree at a point: the forest's natural density there, less on
+    /// rock, in marsh and on dry ground, none on sand or water.
+    pub fn forest_chance(&self, x: f32, y: f32) -> f32 {
+        let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
+        forest_density(x, y, self.size as f32 / 2.0, self.seed) * TREE_FACTOR[g as usize]
+    }
+
+    /// Grows a tree of the given crown radius; its species follows the region.
+    pub fn plant(&mut self, x: f32, y: f32, r: f32) {
+        let (ux, uy, s) = (x as u32, y as u32, self.seed);
+        let conifer = hash01(ux, uy, s ^ 0x88) < fbm(x / 300.0, y / 300.0, 2, s ^ 0x99) * 1.3 - 0.35;
+        let species = if conifer { 2 } else { (hash2(ux, uy, s ^ 0xDD) % 5 < 2) as u8 };
+        self.stamp_tree(x, y, r, species);
     }
 
     fn stamp_tree(&mut self, cx: f32, cy: f32, r: f32, species: u8) {
@@ -191,12 +253,16 @@ impl World {
     #[inline]
     pub fn add_wear(&mut self, x: usize, y: usize, amount: u8) {
         let i = y * self.size + x;
+        if self.cover[i] >= C_BUILDING {
+            // Under a building the wear layer holds its warmth instead.
+            return;
+        }
         let w = self.wear[i].saturating_add(amount);
         self.wear[i] = w;
         let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
         self.chunk_worn[c] = true;
         self.chunk_dirty[c] = true;
-        if w > WEAR_KILLS_CROP && (self.cover[i] == C_SOWN || self.cover[i] == C_STUBBLE) {
+        if w > WEAR_KILLS_CROP && is_field(self.cover[i]) {
             self.cover[i] = C_NONE;
         }
         if w > WEAR_KILLS_CANOPY && self.canopy[i] != 0 {
@@ -204,10 +270,57 @@ impl World {
         }
     }
 
-    /// Notes that the cover at a pixel changed (a field was sown or cut).
+    /// Notes that something affecting walking cost changed at a pixel.
     #[inline]
     pub fn touch(&mut self, x: usize, y: usize) {
         self.chunk_dirty[(y / CHUNK) * (self.size / CHUNK) + x / CHUNK] = true;
+    }
+
+    /// Sets the field cover of a pixel (sown, or reaped to stubble).
+    #[inline]
+    pub fn set_field(&mut self, x: usize, y: usize, cover: u8) {
+        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+        self.cover[y * self.size + x] = cover;
+        self.chunk_dirty[c] = true;
+        self.chunk_crop[c] |= is_crop(cover);
+    }
+
+    /// Lets crops grow in a slice of the chunks that hold any: every such chunk
+    /// gets its turn once per GROW_TICKS. Each crop pixel moves on a stage with
+    /// some probability, a little faster on better soil, so a field ripens pixel
+    /// by pixel. In winter whatever still stands dies back to stubble.
+    pub fn grow_crops(&mut self, tick: u64, season: usize) {
+        let per_row = self.size / CHUNK;
+        let round = (tick / GROW_TICKS as u64) as u32;
+        // Chance out of 256 per turn on the best soil: spring, summer, autumn.
+        let chance = [30u32, 38, 18, 0][season];
+        let mut c = (tick % GROW_TICKS as u64) as usize;
+        while c < per_row * per_row {
+            if self.chunk_crop[c] {
+                let (cx, cy) = (c % per_row, c / per_row);
+                let mut any = false;
+                for y in cy * CHUNK..(cy + 1) * CHUNK {
+                    for x in cx * CHUNK..(cx + 1) * CHUNK {
+                        let i = y * self.size + x;
+                        let cover = self.cover[i];
+                        if !is_crop(cover) {
+                            continue;
+                        }
+                        any = true;
+                        let roll = hash2(x as u32, y as u32, round) & 255;
+                        if season == WINTER {
+                            if roll < 80 {
+                                self.cover[i] = C_STUBBLE;
+                            }
+                        } else if cover < C_RIPE && roll < chance * (60 + fertility(self.ground[i]) * 2 / 5) / 100 {
+                            self.cover[i] = cover + 1;
+                        }
+                    }
+                }
+                self.chunk_crop[c] = any;
+            }
+            c += GROW_TICKS as usize;
+        }
     }
 
     /// Wear left by one footstep: the pixel itself and a little on its neighbours.
@@ -270,13 +383,15 @@ impl World {
     }
 }
 
-/// Chance of a tree at a point: ~0 in the central clearing, ~1 near the edges,
-/// with glades cut by low-frequency noise.
+/// Chance of a tree at a point. Forest is the rule; the exceptions are the
+/// clearing around the start and the glades that noise opens up.
 fn forest_density(x: f32, y: f32, half: f32, seed: u32) -> f32 {
-    let d = ((x - half).powi(2) + (y - half).powi(2)).sqrt() / half;
-    let f = fbm(x / 380.0, y / 380.0, 4, seed ^ 0xAA);
-    let v = f + (d - 0.46) * 0.85 - 0.5;
+    let d = ((x - half).powi(2) + (y - half).powi(2)).sqrt();
+    let f = fbm(x / 480.0, y / 480.0, 4, seed ^ 0xAA);
+    // Open within ~420 px of the start, thinning forest out to ~940.
+    let clearing = (1.0 - (d - 420.0) / 520.0).clamp(0.0, 1.0);
+    let v = f - 0.33 - clearing * 0.5;
     // A few lone trees everywhere.
     let lone = if hash2(x as u32 / 24, y as u32 / 24, seed ^ 0xBB).is_multiple_of(7) { 0.035 } else { 0.004 };
-    (v * 7.0).clamp(lone, 0.93)
+    (v * 10.0).clamp(lone, 0.97)
 }

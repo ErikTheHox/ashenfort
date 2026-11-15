@@ -64,21 +64,24 @@ impl Particles {
         let (x0, y0) = (ox as f32 - margin, oy as f32 - margin);
         let (x1, y1) = (ox as f32 + fw as f32 * z + margin, oy as f32 + fh as f32 * z + margin);
 
-        // Hearths burn in the evening and morning, and all day when it is cold.
+        // Smoke rises wherever something burns: lit fire pits, the hall, and
+        // houses - a wisp at mealtimes when someone is home, a steady plume
+        // while they are being heated.
         let t = game.clock.day_frac();
-        let yf = game.clock.year_frac();
-        let cold = 0.15 + 0.85 * smoothstep(0.55, 0.78, yf).max(1.0 - smoothstep(0.0, 0.15, yf));
-        let mealtime = if !(0.30..=0.62).contains(&t) { 1.0 } else { 0.25 };
+        let (rise, set) = game.clock.sun();
+        let mealtime = t < rise + 0.06 || t > set - 0.12;
         for b in game.buildings.iter().flatten().filter(|b| b.built) {
             let p = &b.pose;
             if p.x < x0 || p.y < y0 || p.x > x1 || p.y > y1 {
                 continue;
             }
             // Emission point in local (u, v) coordinates, and puffs per second.
+            let (hw, hd) = p.kind.half();
             let (u, v, rate) = match b.kind() {
-                Kind::FirePit => (0.0, 0.0, 9.0),
+                Kind::FirePit if b.heat > 0 => (0.0, 0.0, 9.0),
                 Kind::TownHall => (-8.0, -4.0, 3.0),
-                Kind::House if b.residents > 0 => (p.kind.half().0 * 0.45 + 1.0, -p.kind.half().1 * 0.55 + 1.0, 2.4 * cold.max(mealtime * 0.6)),
+                Kind::House if b.heat > 0 => (hw * 0.45 + 1.0, -hd * 0.55 + 1.0, 2.6),
+                Kind::House if b.residents > 0 && mealtime => (hw * 0.45 + 1.0, -hd * 0.55 + 1.0, 1.0),
                 _ => continue,
             };
             if self.puffs.len() < MAX_SMOKE && self.rng.f32() < rate * dt / z {

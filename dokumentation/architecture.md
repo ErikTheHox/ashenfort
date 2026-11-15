@@ -4,23 +4,25 @@ One cargo package: a library with everything, and a small binary. Only `src/app.
 macroquad, so the simulation and the renderer run the same with or without a window. That is
 what makes headless screenshots and tests possible.
 
+The rules of the game are in [gameplay.md](gameplay.md); this file is about how the code does it.
+
 ## World
 
-A square pixel map (default 4096×4096) stored as four byte layers:
+A square pixel map (default 8192×8192) stored as four byte layers:
 
 | Layer | Holds |
 |---|---|
-| `ground` | grass, dry grass, bare dirt, rock, sand, water |
-| `cover` | fields (sown, stubble) and building materials |
-| `wear` | how trodden each pixel is, 0–255 |
+| `ground` | grass, dry grass, bare earth, rock, coal, sand, gravel, marsh, water |
+| `cover` | crops by growth stage, stubble, and building materials |
+| `wear` | how trodden each pixel is, 0–255; under a building, its warmth instead |
 | `canopy` | tree crowns: species and shade |
 
 Nothing follows a tile grid. Buildings are rotated rectangles rasterised into `cover`; a house
-placed on a field simply overwrites the wheat. Seasons never rewrite the world: they only change
+placed on a field simply overwrites the crop. Seasons never rewrite the world: they only change
 the palette the renderer uses.
 
-The map is cut into 64×64 chunks carrying two flags: *worn* (wear decay only visits these) and
-*dirty* (navigation costs need recomputing).
+The map is cut into 64×64 chunks carrying three flags: *worn* (wear decay only visits these),
+*dirty* (navigation costs need recomputing) and *crop* (growth only visits these).
 
 ## Simulation
 
@@ -29,7 +31,9 @@ The simulation is single-threaded and deterministic: the same seed and the same 
 give the same world (`Game::checksum`, tested). Player actions are applied between ticks, so
 building works while paused.
 
-A day is 3,600 ticks (3 minutes at ×1), a season 3 days, a year 12 days.
+A day is 3,600 ticks (3 minutes at ×1), a season 3 days, a year 12 days. Once a day, at dawn,
+`Game::new_day` does the slow things: old age and cold, coming of age, births, fuel, forest
+regrowth, game breeding.
 
 ## Roads
 
@@ -50,15 +54,19 @@ measures keep it from degenerating into grid staircases or a star of separate li
 
 A cost grid of 4×4-pixel cells. A cell is blocked when 7 or more of its 16 pixels are built on.
 
-Every shared destination — the town hall, each fire pit, each farm — has a **flow field**: for
-each cell, the direction of the next step toward it (one Dijkstra with a bucket queue). The town
-hall's field covers the whole map; the others a window of 144 cells around them. Fields are
-rebuilt on a fixed cadence on background threads from a snapshot of the cost grid and installed
-at a fixed later tick, which keeps the simulation deterministic.
+Every shared destination — the town hall, each fire pit, each workplace — has a **flow field**:
+for each cell, the direction of the next step toward it (one Dijkstra with a bucket queue).
+Fields cover a window around their building: 144 cells for farms, pits and mines, 384 for the
+town hall and for woodcutters' and hunters' huts, whose people range far. The town hall has a
+second field covering the whole map, for newcomers walking in; it is large (4 million cells,
+about half a second to build), so it runs on its own slow schedule. All fields are built on
+background threads from a snapshot of the cost grid and installed at a fixed later tick, which
+keeps the simulation deterministic.
 
 Houses have no field. The walk home from a hub is that hub's field traced from the house door
-and reversed. So every trip a villager makes is a short trace through an existing field; there
-is no per-villager pathfinding. *(The original plan had A\* for home↔farm trips. Windowed fields
+and reversed; the walk from a hut out to a tree or a hunting ground is the hut's field traced
+from that spot and reversed. So every trip a villager makes is a short trace through an existing
+field; there is no per-villager pathfinding. *(The original plan had A\* for home↔farm trips. Windowed fields
 for farms made it unnecessary, which is simpler and cheaper.)*
 
 When a building is placed, villagers whose remaining path crosses it stop and re-plan once the
@@ -66,40 +74,39 @@ fields have been rebuilt around it.
 
 ## Villagers
 
-A small state machine per villager (`sim/npc.rs`):
+A small state machine per villager (`sim/npc.rs`), driven by three phases of the day that follow
+sunrise and sunset. `decide` picks what to do and can be called at any time: if the villager is
+already doing the right thing, nothing changes.
 
-| Time | What they do |
-|---|---|
-| Day | Work their farm if it has work; otherwise build on a site; otherwise sit by a fire |
-| Evening | Carry the harvest to the town hall, eat, gather at the fire pit |
-| Night | Home (the homeless stay by the fire) |
+Jobs are of two kinds. Farmers and miners work a **sweep** (`sim/sweep.rs`): a best-first flood
+outward from the building, ordered by distance bent with noise, so the worked ground grows as a
+ragged shape that flows around obstacles and stops at paths. Sowing, reaping and quarrying are
+the same sweep with a different action. Woodcutters and hunters go out into the wild
+(`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game is counted per
+128-pixel square of forest, and the hunter heads for the nearest square that has any.
 
-Goods are carried physically. A villager who finds no food grows hungry and starves after four
-days.
+## Crops
 
-## Building — a god, not a ruler
+A sown pixel's `cover` value is its growth stage. Chunks holding crops get a growth turn every
+300 ticks, in which each crop pixel advances with a probability that depends on season and soil.
+That is what makes a field ripen pixel by pixel instead of all at once.
 
-Placing a building only marks a **site**. Villagers with nothing more urgent walk to the nearest
-site and add one tick of labour each per tick; the building rises in stages and starts working
-when finished.
+## Building and settling
 
-Villagers also found sites themselves (`sim/settle.rs`), one at a time and never more than four
-open at once, so the player's sites come first:
+Placing a building only marks a **site**, stamped as bare earth in a timber frame. Each builder
+adds a tick of labour per tick; the footprint is re-stamped in stages as it rises.
 
-| Need | Response |
-|---|---|
-| More homeless than beds | A house next to existing ones, close to the centre, door toward the nearest path |
-| More than 20 people per farm | A farm where there is the most open ground |
-| A home with no fire within 200 px | A fire pit nearby |
+`sim/settle.rs` lets villagers found sites themselves, and `sim/land.rs` gives the numbers both
+they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground up to
+the yearly cap, weighted by fertility, halved where another farm reaches), forest share, game,
+and mineral deposits.
 
-They keep clear of fields, paths and other buildings. Newcomers arrive from the map edges
-whenever there is food to spare, without waiting for a bed.
+## Warmth
 
-## Farms
-
-Each spring a farm sweeps outward from the barn, best-first by distance bent with noise, sowing
-free ground up to a yearly cap. In autumn the same sweep harvests. The sweep stops at worn
-ground, so paths bound fields, and a busy footpath tramples a lane through one.
+A building's warmth is written into the `wear` layer under its footprint — a layer that is
+otherwise unused there. The renderer reads it per pixel: a warm roof sheds snow, and the embers
+of a fire pit with no wood are drawn as ash. No separate layer or per-pixel building lookup is
+needed.
 
 ## Renderer
 

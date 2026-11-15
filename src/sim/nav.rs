@@ -27,19 +27,22 @@ pub struct Nav {
 
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
-    let (mut building, mut water, mut canopy, mut field, mut rough, mut wear) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
             let (g, c) = (world.ground[i], world.cover[i]);
             if c >= C_BUILDING {
+                // Under a building the wear layer holds warmth, not traffic.
                 building += 1;
-            } else if c != C_NONE {
-                field += 1;
+                continue;
             }
+            field += (c != C_NONE) as u32;
             if is_water(g) {
                 water += 1;
-            } else if g == G_ROCK || g == G_SAND {
+            } else if g == G_MARSH {
+                marsh += 1;
+            } else if matches!(g, G_ROCK | G_COAL | G_SAND | G_GRAVEL) {
                 rough += 1;
             }
             canopy += (world.canopy[i] != 0) as u32;
@@ -49,6 +52,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     let half = (CELL * CELL / 2) as u32;
     let base = if building >= BLOCK_PIXELS || water >= half {
         0
+    } else if marsh >= half {
+        COST_MARSH
     } else if canopy >= half {
         COST_FOREST
     } else if field >= half {

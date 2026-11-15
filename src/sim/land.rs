@@ -1,0 +1,127 @@
+//! Reading the land: what a farm, a hunter or a mine could expect from a spot.
+//! The player sees this as an aura while placing; villagers use the same
+//! numbers when they choose where to found something themselves.
+
+use super::building::*;
+use super::Game;
+use crate::config::*;
+use crate::world::*;
+
+/// What a pixel is worth to a farm.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Soil {
+    /// Nothing can be grown here: rock, sand, water, a path, a building.
+    Barren,
+    /// Would grow crops of this fertility (1..=100) once the trees are cleared.
+    Forest(u32),
+    /// Open ground of this fertility.
+    Open(u32),
+}
+
+/// What a farm at some spot could come to.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Potential {
+    /// 0..=1: how full and how fertile the field would be, compared with a
+    /// full field on the best soil.
+    pub share: f32,
+    /// How many people that would feed.
+    pub feeds: u32,
+    /// 0..=1: how much of the field is forest that must be cleared first.
+    pub forest: f32,
+}
+
+impl Game {
+    pub fn soil(&self, x: i32, y: i32) -> Soil {
+        let w = &self.world;
+        if !w.inside(x, y) {
+            return Soil::Barren;
+        }
+        let i = w.idx(x as usize, y as usize);
+        let f = fertility(w.ground[i]);
+        if f == 0 || w.cover[i] >= C_BUILDING || w.wear[i] >= WEAR_NO_SOW {
+            Soil::Barren
+        } else if w.canopy[i] != 0 {
+            Soil::Forest(f)
+        } else {
+            Soil::Open(f)
+        }
+    }
+
+    /// Where the other farms stand (built or still sites), leaving out `except`.
+    pub fn other_farms(&self, except: Option<u16>) -> Vec<(f32, f32)> {
+        self.buildings
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| Some(*i as u16) != except)
+            .filter_map(|(_, b)| b.as_ref())
+            .filter(|b| b.kind() == Kind::Farm)
+            .map(|b| (b.pose.x, b.pose.y))
+            .collect()
+    }
+
+    /// What a farm standing at (x, y) could come to. A farm sows the nearest
+    /// free ground first, up to its yearly cap, so this looks at exactly that
+    /// ground: poor soil counts for less, and ground another farm also reaches
+    /// counts half.
+    pub fn farm_potential(&self, x: f32, y: f32, except: Option<u16>) -> Potential {
+        const STEP: i32 = 3;
+        let others = self.other_farms(except);
+        let reach2 = (FIELD_RADIUS * FIELD_RADIUS) as f32;
+        let mut ground: Vec<(i32, u32, bool)> = Vec::new();
+        for dy in (-FIELD_RADIUS..=FIELD_RADIUS).step_by(STEP as usize) {
+            for dx in (-FIELD_RADIUS..=FIELD_RADIUS).step_by(STEP as usize) {
+                let d2 = dx * dx + dy * dy;
+                if d2 >= (FIELD_RADIUS - 1) * (FIELD_RADIUS - 1) {
+                    continue;
+                }
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                let (worth, forest) = match self.soil(px, py) {
+                    Soil::Barren => continue,
+                    Soil::Forest(f) => (f, true),
+                    Soil::Open(f) => (f, false),
+                };
+                let shared = others.iter().any(|o| (o.0 - px as f32).powi(2) + (o.1 - py as f32).powi(2) < reach2);
+                ground.push((d2, if shared { worth / 2 } else { worth }, forest));
+            }
+        }
+        ground.sort_unstable();
+        let full = (FIELD_CAP / (STEP * STEP) as u32) as usize;
+        let field = &ground[..ground.len().min(full)];
+        let worth: u32 = field.iter().map(|g| g.1).sum();
+        let share = worth as f32 / (full * 100) as f32;
+        Potential {
+            share,
+            feeds: (share * FIELD_CAP as f32 / HARVEST_PX_PER_FOOD as f32 / YEAR_DAYS as f32) as u32,
+            forest: field.iter().filter(|g| g.2).count() as f32 / full as f32,
+        }
+    }
+
+    /// Share of the ground within `radius` of a point that is under trees.
+    pub fn forest_around(&self, x: f32, y: f32, radius: i32) -> f32 {
+        let (mut trees, mut all) = (0, 0);
+        for dy in (-radius..=radius).step_by(6) {
+            for dx in (-radius..=radius).step_by(6) {
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                if dx * dx + dy * dy <= radius * radius && self.world.inside(px, py) {
+                    all += 1;
+                    trees += (self.world.canopy[self.world.idx(px as usize, py as usize)] != 0) as u32;
+                }
+            }
+        }
+        trees as f32 / all.max(1) as f32
+    }
+
+    /// Pixels of the given ground type within a mine's reach of a point.
+    pub fn deposit(&self, x: f32, y: f32, target: u8) -> u32 {
+        let mut found = 0;
+        for dy in (-QUARRY_RADIUS..=QUARRY_RADIUS).step_by(2) {
+            for dx in (-QUARRY_RADIUS..=QUARRY_RADIUS).step_by(2) {
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                if dx * dx + dy * dy < QUARRY_RADIUS * QUARRY_RADIUS && self.world.inside(px, py) {
+                    found += (self.world.ground[self.world.idx(px as usize, py as usize)] == target) as u32 * 4;
+                }
+            }
+        }
+        found
+    }
+}

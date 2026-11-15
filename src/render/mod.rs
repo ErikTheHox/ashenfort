@@ -7,6 +7,7 @@ mod particles;
 
 use crate::config::{WEAR_DIRT, WEAR_TRAMPLED};
 use crate::rng::{hash2, tile_noise};
+use crate::sim::building::Kind;
 use crate::sim::npc::State;
 use crate::sim::Game;
 use crate::world::*;
@@ -174,22 +175,29 @@ fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8,
         let cov = w.cover[i];
         if cov >= C_BUILDING {
             if cov == M_EMBER {
-                alpha = EMISSIVE;
-                pal.ember[((h >> 5).wrapping_add(flicker) % 3) as usize]
+                // A fire with no wood is cold ash.
+                if w.wear[i] == 0 {
+                    pal.mat[M_ASH as usize]
+                } else {
+                    alpha = EMISSIVE;
+                    pal.ember[((h >> 5).wrapping_add(flicker) % 3) as usize]
+                }
             } else if cov == M_DOOR && pal.daylight < 0.5 {
                 alpha = EMISSIVE;
                 pal.mat[cov as usize]
-            } else if (M_ROOF..M_ROOF_END).contains(&cov) && snow_roll < pal.snow_roof {
+            } else if (M_ROOF..M_ROOF_END).contains(&cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {
+                // Under a building the wear layer holds its warmth: a heated
+                // roof stays clear while a cold one is buried.
                 snow
             } else {
                 pal.mat[cov as usize]
             }
-        } else if cov == C_SOWN {
+        } else if is_crop(cov) {
             // Furrows.
             if y & 1 == 0 {
                 f = (f * 232) >> 8;
             }
-            pal.wheat[(field_roll < pal.wheat_thr) as usize]
+            pal.crop[cov as usize]
         } else if cov == C_STUBBLE {
             pal.stubble[(field_roll < pal.stubble_thr) as usize]
         } else {
@@ -208,7 +216,15 @@ fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8,
                 }
                 // Dither between wear levels.
                 let lvl = ((wear as u32 + (h & 15)) >> 4).min(15);
-                pal.ground[g as usize][lvl as usize]
+                if (g == G_ROCK || g == G_COAL) && wear < 24 && (h >> 16) & 7 < 3 {
+                    // Scrub between the stones.
+                    pal.scrub
+                } else if g == G_MARSH && (h >> 16) & 31 < 3 {
+                    // Standing water.
+                    pal.ground[G_WATER as usize][0]
+                } else {
+                    pal.ground[g as usize][lvl as usize]
+                }
             }
         }
     };
@@ -240,9 +256,10 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, fr
                 w.wear[sy as usize * w.size + sx as usize]
             } else {
                 // Thin paths must not vanish when zoomed out: take the block maximum.
+                // From very far out every other row is enough.
                 let (x0, x1) = (wx.max(0) as usize, (wx + z).min(size) as usize);
                 let mut m = 0u8;
-                for yy in wy.max(0)..(wy + z).min(size) {
+                for yy in (wy.max(0)..(wy + z).min(size)).step_by(if z > 8 { 2 } else { 1 }) {
                     let r = &w.wear[yy as usize * w.size + x0..yy as usize * w.size + x1];
                     m = m.max(*r.iter().max().unwrap_or(&0));
                 }
@@ -258,6 +275,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, fr
 fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
+    let day = game.clock.day();
     for n in &game.npcs {
         if !n.visible() || !w.inside(n.x as i32, n.y as i32) {
             continue;
@@ -269,14 +287,29 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         if fx < -2 || fy < -2 || fx > frame.w as i32 + 1 || fy > frame.h as i32 + 1 {
             continue;
         }
-        let h = hash2(n.id, 0, 17);
-        let tint = (h & 15) as u8;
+        let tint = (hash2(n.id, 0, 17) & 15) as u8;
+        let skin: Rgb = [204, 164, 124];
+        let trade = game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
         let (head, body): (Rgb, Rgb) = match n.state {
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
-            State::Work | State::ToWork => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
-            State::Build | State::ToBuild => ([204, 164, 124], [128 + tint, 104 + tint, 70]),
-            _ => ([204, 164, 124], [86 + tint, 92 + tint, 112 + tint]),
+            State::Build | State::ToBuild => (skin, [128 + tint, 104 + tint, 70]),
+            State::Work | State::ToWork | State::ToSpot | State::Chop | State::Hunt => match trade {
+                // Straw hats in the fields, red for the axe, green for the bow, grey dust for the mines.
+                Some(Kind::Woodcutter) => (skin, [132 + tint, 62 + tint, 50]),
+                Some(Kind::Hunter) => (skin, [62 + tint, 92 + tint, 58]),
+                Some(Kind::Mine | Kind::CoalMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
+                _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
+            },
+            _ => (skin, [86 + tint, 92 + tint, 112 + tint]),
         };
+        if !n.adult(day) {
+            // Children are half the size.
+            frame.put(fx, fy - (z == 1) as i32, head);
+            if z == 1 {
+                frame.put(fx, fy, body);
+            }
+            continue;
+        }
         if z == 1 {
             // 2 x 2 with a shadow pixel to the south-east.
             frame.blend(fx + 1, fy + 1, [0, 0, 0], 90);
