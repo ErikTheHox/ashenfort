@@ -1,0 +1,163 @@
+//! Smoke from fires and chimneys, and flecks of ash and snow in the air. Purely
+//! visual: none of this feeds back into the simulation.
+
+use super::{Camera, Frame};
+use crate::config::MAX_SMOKE;
+use crate::rng::{hash2, smoothstep, Rng};
+use crate::sim::building::Kind;
+use crate::sim::Game;
+
+struct Puff {
+    x: f32,
+    y: f32,
+    vx: f32,
+    vy: f32,
+    age: f32,
+    life: f32,
+    seed: u32,
+}
+
+/// A speck drifting across the screen (framebuffer coordinates).
+struct Fleck {
+    x: f32,
+    y: f32,
+    speed: f32,
+}
+
+const ASH: usize = 36;
+const FLECKS: usize = 300;
+
+pub struct Particles {
+    puffs: Vec<Puff>,
+    flecks: Vec<Fleck>,
+    rng: Rng,
+    time: f32,
+}
+
+/// Wind in pixels per second; it wanders slowly.
+fn wind(time: f32) -> (f32, f32) {
+    let angle = 0.6 + (time * 0.021).sin() * 1.2 + (time * 0.0047).sin() * 2.0;
+    let speed = 5.0 + (time * 0.05).sin() * 3.0;
+    (angle.cos() * speed, angle.sin() * speed)
+}
+
+/// How hard it is snowing, 0..1: flurries through the winter.
+fn snowfall(year_frac: f32, time: f32) -> f32 {
+    let season = smoothstep(0.75, 0.78, year_frac) * (1.0 - smoothstep(0.90, 0.96, year_frac));
+    season * (0.55 + 0.45 * (time * 0.03).sin())
+}
+
+impl Particles {
+    pub fn new() -> Particles {
+        let mut rng = Rng::new(0x5EED);
+        let flecks = (0..FLECKS).map(|_| Fleck { x: rng.f32(), y: rng.f32(), speed: rng.range(0.6, 1.4) }).collect();
+        Particles { puffs: Vec::new(), flecks, rng, time: 0.0 }
+    }
+
+    /// Emits and moves smoke for the buildings in view. `dt` is in seconds.
+    pub fn update(&mut self, game: &Game, cam: &Camera, fw: usize, fh: usize, dt: f32) {
+        self.time += dt;
+        let (wx, wy) = wind(self.time);
+        let z = cam.zoom as f32;
+        let (ox, oy) = cam.origin(fw, fh);
+        let margin = 70.0;
+        let (x0, y0) = (ox as f32 - margin, oy as f32 - margin);
+        let (x1, y1) = (ox as f32 + fw as f32 * z + margin, oy as f32 + fh as f32 * z + margin);
+
+        // Hearths burn in the evening and morning, and all day when it is cold.
+        let t = game.clock.day_frac();
+        let yf = game.clock.year_frac();
+        let cold = 0.15 + 0.85 * smoothstep(0.55, 0.78, yf).max(1.0 - smoothstep(0.0, 0.15, yf));
+        let mealtime = if !(0.30..=0.62).contains(&t) { 1.0 } else { 0.25 };
+        for b in game.buildings.iter().flatten() {
+            let p = &b.pose;
+            if p.x < x0 || p.y < y0 || p.x > x1 || p.y > y1 {
+                continue;
+            }
+            // Emission point in local (u, v) coordinates, and puffs per second.
+            let (u, v, rate) = match b.kind() {
+                Kind::FirePit => (0.0, 0.0, 9.0),
+                Kind::TownHall => (-8.0, -4.0, 3.0),
+                Kind::House if b.residents > 0 => (p.kind.half().0 * 0.45 + 1.0, -p.kind.half().1 * 0.55 + 1.0, 2.4 * cold.max(mealtime * 0.6)),
+                _ => continue,
+            };
+            if self.puffs.len() < MAX_SMOKE && self.rng.f32() < rate * dt / z {
+                let (x, y) = (p.x - u * p.dy + v * p.dx, p.y + u * p.dx + v * p.dy);
+                self.puffs.push(Puff {
+                    x,
+                    y,
+                    vx: self.rng.range(-1.5, 1.5),
+                    vy: self.rng.range(-1.5, 1.5),
+                    age: 0.0,
+                    life: self.rng.range(6.0, 13.0),
+                    seed: self.rng.next_u64() as u32,
+                });
+            }
+        }
+        for p in self.puffs.iter_mut() {
+            p.age += dt;
+            // Puffs pick up the wind as they rise.
+            let pickup = (p.age * 0.6).min(1.0);
+            p.x += (p.vx + wx * pickup) * dt;
+            p.y += (p.vy + wy * pickup) * dt;
+        }
+        self.puffs.retain(|p| p.age < p.life);
+
+        // Flecks live in screen space: ash drifts on the wind, snow falls.
+        let (sx, sy) = (wx / fw as f32 / z, wy / fh as f32 / z);
+        for (i, f) in self.flecks.iter_mut().enumerate() {
+            if i < ASH {
+                f.x += sx * 1.5 * f.speed * dt;
+                f.y += (sy * 1.5 + 0.01) * f.speed * dt;
+            } else {
+                f.x += (sx * 2.0 + 0.01 * (self.time * f.speed + i as f32).sin()) * dt;
+                f.y += 0.11 * f.speed * dt;
+            }
+            f.x = f.x.rem_euclid(1.0);
+            f.y = f.y.rem_euclid(1.0);
+        }
+    }
+
+    pub fn draw(&self, game: &Game, cam: &Camera, frame: &mut Frame) {
+        let z = cam.zoom as f32;
+        for p in &self.puffs {
+            let t = p.age / p.life;
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, p.x, p.y);
+            let r = ((1.2 + t * 5.5) / z).max(0.6);
+            let alpha = ((1.0 - t).powf(1.3) * 150.0) as u32;
+            // Dark where it leaves the fire, paler as it thins.
+            let g = 56.0 + t.sqrt() * 84.0;
+            let color = [g as u8, (g * 0.97) as u8, (g * 0.94) as u8];
+            let ir = r.ceil() as i32;
+            for dy in -ir..=ir {
+                for dx in -ir..=ir {
+                    let d2 = (dx * dx + dy * dy) as f32;
+                    if d2 > r * r {
+                        continue;
+                    }
+                    // Ragged rim.
+                    if d2 > r * r * 0.4 && hash2((fx + dx) as u32, (fy + dy) as u32, p.seed) & 1 == 0 {
+                        continue;
+                    }
+                    frame.blend(fx + dx, fy + dy, color, alpha);
+                }
+            }
+        }
+        let snowing = snowfall(game.clock.year_frac(), self.time);
+        let snow_count = ((FLECKS - ASH) as f32 * snowing) as usize;
+        for (i, f) in self.flecks.iter().enumerate().take(ASH + snow_count) {
+            let (x, y) = ((f.x * frame.w as f32) as i32, (f.y * frame.h as f32) as i32);
+            if i < ASH {
+                frame.blend(x, y, [176, 170, 162], 84);
+            } else {
+                frame.blend(x, y, [236, 240, 244], 200);
+            }
+        }
+    }
+}
+
+impl Default for Particles {
+    fn default() -> Self {
+        Self::new()
+    }
+}

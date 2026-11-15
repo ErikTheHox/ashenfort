@@ -1,9 +1,12 @@
 //! CPU renderer: composes the visible part of the world into a small framebuffer.
 
 pub mod font;
+mod light;
 pub mod palette;
+mod particles;
 
-use crate::rng::hash2;
+use crate::config::{WEAR_DIRT, WEAR_TRAMPLED};
+use crate::rng::{hash2, tile_noise};
 use crate::sim::npc::State;
 use crate::sim::Game;
 use crate::world::*;
@@ -11,7 +14,7 @@ use palette::{Pal, Rgb};
 use rayon::prelude::*;
 
 /// Alpha value marking a pixel that glows on its own and ignores darkness.
-const EMISSIVE: u8 = 254;
+pub(crate) const EMISSIVE: u8 = 254;
 
 pub struct Frame {
     pub w: usize,
@@ -107,22 +110,38 @@ impl Camera {
     }
 }
 
+/// Edge of the tiling noise texture; a power of two.
+const NOISE: usize = 256;
+
 pub struct Renderer {
-    /// Advances a few times per second; drives flicker.
-    pub flicker: u32,
+    time: f32,
+    noise: Vec<u8>,
+    light: Vec<f32>,
+    particles: particles::Particles,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { flicker: 0 }
+        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new() }
     }
 
-    pub fn render(&mut self, game: &Game, cam: &Camera, frame: &mut Frame) {
+    /// Draws the world as seen by `cam`. `dt` is the visual time step in
+    /// seconds: it moves smoke and flicker, and is zero while paused.
+    pub fn render(&mut self, game: &Game, cam: &Camera, frame: &mut Frame, dt: f32) {
+        self.time += dt;
+        let flicker = (self.time * 9.0) as u32;
         let pal = Pal::new(&game.clock);
-        world_pass(&game.world, cam, &pal, self.flicker, frame);
+        world_pass(&game.world, cam, &pal, &self.noise, flicker, frame);
         people_pass(game, cam, frame);
-        for p in frame.px.iter_mut() {
-            p[3] = 255;
+        self.particles.update(game, cam, frame.w, frame.h, dt);
+        self.particles.draw(game, cam, frame);
+        light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
+    }
+
+    /// Lets smoke build up before a still picture is taken.
+    pub fn warm_up(&mut self, game: &Game, cam: &Camera, frame: &Frame) {
+        for _ in 0..360 {
+            self.particles.update(game, cam, frame.w, frame.h, 1.0 / 30.0);
         }
     }
 }
@@ -136,18 +155,18 @@ impl Default for Renderer {
 /// Colour of one world pixel. `wear` is passed in because zoomed-out views use
 /// the maximum over the block they cover.
 #[inline]
-fn world_pixel(w: &World, pal: &Pal, x: usize, y: usize, wear: u8, flicker: u32) -> [u8; 4] {
+fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8, flicker: u32) -> [u8; 4] {
     let i = y * w.size + x;
     let h = hash2(x as u32, y as u32, 7);
     let roll = (h >> 8) & 255;
-    // Snow settles and melts in patches: mix a coarse hash into the roll.
-    let snow_roll = if pal.snow_ground > 0 { ((hash2(x as u32 >> 2, y as u32 >> 2, 9) & 255) * 3 + roll) >> 2 } else { 256 };
-    // Fields ripen pixel by pixel, but are snowed under in the same drifts as the ground.
-    let field_roll = if pal.snow_ground > 0 { snow_roll } else { roll };
+    // Smooth noise, so that snow, ripening and ground tone come in patches.
+    let patch = noise[(y & (NOISE - 1)) * NOISE + (x & (NOISE - 1))] as u32;
+    let snow_roll = if pal.snow_ground > 0 { (patch * 3 + roll) >> 2 } else { 256 };
+    let field_roll = (patch * 3 + roll) >> 2;
     let snow = pal.snow[((h >> 3) & 1) as usize];
     let mut alpha = 255;
-    // Per-pixel grain.
-    let mut f = 236 + ((h >> 24) & 31);
+    // Per-pixel grain on top of a slow drift in tone.
+    let mut f = 222 + ((h >> 24) & 31) + (patch >> 3);
     let can = w.canopy[i];
     let c: Rgb = if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
@@ -175,8 +194,9 @@ fn world_pixel(w: &World, pal: &Pal, x: usize, y: usize, wear: u8, flicker: u32)
             pal.stubble[(field_roll < pal.stubble_thr) as usize]
         } else {
             let g = w.ground[i];
-            if snow_roll < pal.snow_ground && wear < 40 && !is_water(g) {
-                snow
+            if snow_roll < pal.snow_ground && wear < WEAR_DIRT && !is_water(g) {
+                // Paths stay dark through the snow; light traffic only packs it down.
+                if wear >= WEAR_TRAMPLED { pal.snow_trodden } else { snow }
             } else {
                 if wear < 24 && !is_water(g) {
                     // Tufts and pebbles.
@@ -200,7 +220,7 @@ fn world_pixel(w: &World, pal: &Pal, x: usize, y: usize, wear: u8, flicker: u32)
     ]
 }
 
-fn world_pass(w: &World, cam: &Camera, pal: &Pal, flicker: u32, frame: &mut Frame) {
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, frame: &mut Frame) {
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
     let size = w.size as i32;
@@ -228,7 +248,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, flicker: u32, frame: &mut Fram
                 }
                 m
             };
-            *px = world_pixel(w, pal, sx as usize, sy as usize, wear, flicker);
+            *px = world_pixel(w, pal, noise, sx as usize, sy as usize, wear, flicker);
         }
     });
 }

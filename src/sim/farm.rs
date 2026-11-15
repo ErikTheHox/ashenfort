@@ -6,7 +6,7 @@
 
 use super::building::Pose;
 use crate::config::*;
-use crate::rng::hash2;
+use crate::rng::{hash2, vnoise};
 use crate::time::{AUTUMN, SPRING, SUMMER};
 use crate::world::*;
 use std::cmp::Reverse;
@@ -81,8 +81,10 @@ impl Farm {
         if d2 > ((FIELD_RADIUS - 1) * (FIELD_RADIUS - 1)) as f32 {
             return;
         }
-        // Distance plus a little noise, so the field edge is ragged.
-        let prio = (d2.sqrt() * 8.0) as u32 + hash2(x as u32, y as u32, 31) % 28;
+        // Distance, bent by smooth noise so fields grow in lobes rather than
+        // perfect discs, plus a little grain for a ragged edge.
+        let lobes = 0.62 + 0.76 * vnoise(x as f32 / 17.0, y as f32 / 17.0, 31);
+        let prio = (d2.sqrt() * lobes * 8.0) as u32 + hash2(x as u32, y as u32, 31) % 28;
         self.heap.push(Reverse((prio, (y as u32) << 16 | x as u32)));
     }
 
@@ -90,8 +92,10 @@ impl Farm {
     /// there was nothing left to do.
     pub fn work(&mut self, cx: f32, cy: f32, world: &mut World) -> bool {
         let (ox, oy) = (cx as i32 - FIELD_RADIUS, cy as i32 - FIELD_RADIUS);
-        while let Some(Reverse((prio, packed))) = self.heap.pop() {
+        while let Some(Reverse((_, packed))) = self.heap.pop() {
             let (x, y) = ((packed & 0xFFFF) as i32, (packed >> 16) as i32);
+            // How far from the barn this pixel is: where the farmers gather.
+            let here = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
             let (lx, ly) = (x - ox, y - oy);
             if lx < 0 || ly < 0 || lx >= SPAN || ly >= SPAN {
                 continue;
@@ -118,7 +122,7 @@ impl Farm {
                     }
                     world.cover[i] = C_SOWN;
                     self.sown += 1;
-                    self.front = prio as f32 / 8.0;
+                    self.front = here;
                     if self.sown >= FIELD_CAP {
                         self.mode = FarmMode::Idle;
                         self.heap.clear();
@@ -134,7 +138,7 @@ impl Farm {
                         continue;
                     }
                     world.cover[i] = C_STUBBLE;
-                    self.front = prio as f32 / 8.0;
+                    self.front = here;
                     return true;
                 }
                 FarmMode::Idle => return false,

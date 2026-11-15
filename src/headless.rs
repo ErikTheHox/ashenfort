@@ -37,7 +37,8 @@ pub fn save_png(frame: &Frame, path: &Path, scale: usize) {
 pub fn shot(game: &Game, renderer: &mut Renderer, x: f32, y: f32, zoom: i32, name: &str, out: &str) {
     let mut frame = Frame::new(480, 270);
     let cam = Camera { x, y, zoom };
-    renderer.render(game, &cam, &mut frame);
+    renderer.warm_up(game, &cam, &frame);
+    renderer.render(game, &cam, &mut frame, 1.0 / 30.0);
     save_png(&frame, &Path::new(out).join(format!("{name}.png")), 2);
 }
 
@@ -82,6 +83,26 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, c, c, 1, &format!("village_{k}_z1"), &args.out);
                 shot(&game, &mut renderer, c, c, 2, &format!("village_{k}_z2"), &args.out);
             }
+        }
+        "look" => {
+            // The village at chosen moments of the day and year.
+            build_village(&mut game, c, c);
+            for (day, frac, name) in [
+                (2, 0.50, "spring_noon"),
+                (2, 0.77, "spring_dusk"),
+                (2, 0.93, "spring_night"),
+                (5, 0.50, "summer_noon"),
+                (7, 0.50, "autumn_noon"),
+                (9, 0.74, "winter_dusk"),
+                (10, 0.50, "winter_noon"),
+            ] {
+                let target = day as u64 * DAY_TICKS as u64 + (frac * DAY_TICKS as f32) as u64;
+                while game.clock.tick < target {
+                    game.tick();
+                }
+                shot(&game, &mut renderer, c, c, 1, &format!("look_{name}"), &args.out);
+            }
+            shot(&game, &mut renderer, c, c, 4, "look_winter_noon_z4", &args.out);
         }
         other => {
             eprintln!("unknown scenario '{other}'");

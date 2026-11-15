@@ -7,4 +7,5 @@ pub mod render;
 pub mod rng;
 pub mod sim;
 pub mod time;
+pub mod ui;
 pub mod world;

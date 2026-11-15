@@ -85,3 +85,31 @@ pub fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
+
+/// A square of smooth fractal noise that tiles seamlessly, as bytes. Used by
+/// the renderer for anything that should come in patches rather than specks.
+pub fn tile_noise(size: usize, seed: u32) -> Vec<u8> {
+    let lattice = |x: i32, y: i32, period: i32, s: u32| hash01(x.rem_euclid(period) as u32, y.rem_euclid(period) as u32, s);
+    let mut out = vec![0u8; size * size];
+    for y in 0..size {
+        for x in 0..size {
+            let (mut sum, mut norm, mut amp) = (0.0f32, 0.0f32, 1.0f32);
+            // Octaves with 8, 16 and 32 cells across the tile.
+            for (o, cells) in [8i32, 16, 32].iter().enumerate() {
+                let (fx, fy) = (x as f32 * *cells as f32 / size as f32, y as f32 * *cells as f32 / size as f32);
+                let (ix, iy) = (fx.floor() as i32, fy.floor() as i32);
+                let (tx, ty) = (fx - ix as f32, fy - iy as f32);
+                let (sx, sy) = (tx * tx * (3.0 - 2.0 * tx), ty * ty * (3.0 - 2.0 * ty));
+                let s = seed.wrapping_add(o as u32 * 977);
+                let top = lattice(ix, iy, *cells, s) + (lattice(ix + 1, iy, *cells, s) - lattice(ix, iy, *cells, s)) * sx;
+                let bot = lattice(ix, iy + 1, *cells, s) + (lattice(ix + 1, iy + 1, *cells, s) - lattice(ix, iy + 1, *cells, s)) * sx;
+                sum += (top + (bot - top) * sy) * amp;
+                norm += amp;
+                amp *= 0.5;
+            }
+            // Stretch the middle of the range so the bytes use most of 0..255.
+            out[y * size + x] = (((sum / norm - 0.5) * 2.2 + 0.5).clamp(0.0, 1.0) * 255.0) as u8;
+        }
+    }
+    out
+}

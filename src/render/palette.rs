@@ -15,6 +15,8 @@ pub struct Pal {
     pub mat: [Rgb; MATERIALS],
     pub ember: [Rgb; 3],
     pub snow: [Rgb; 2],
+    /// Snow that has been walked on.
+    pub snow_trodden: Rgb,
     /// Hash thresholds (0..=256): a pixel shows snow when its hash byte is below.
     pub snow_ground: u32,
     pub snow_roof: u32,
@@ -154,12 +156,12 @@ impl Pal {
         let soil: Rgb = [88, 68, 50];
         let (wheat, wheat_thr) = if yf < 0.25 {
             // Spring: shoots come up through the soil.
-            ([soil, [108, 138, 64]], (40.0 + yf / 0.25 * 190.0) as u32)
+            ([soil, [104, 130, 64]], (30.0 + yf / 0.25 * 200.0) as u32)
         } else if yf < 0.5 {
             // Summer: green turns to gold.
-            ([[104, 136, 60], [200, 168, 78]], (smoothstep(0.30, 0.48, yf) * 256.0) as u32)
+            ([[100, 128, 60], [184, 156, 78]], (smoothstep(0.30, 0.48, yf) * 256.0) as u32)
         } else if yf < 0.75 {
-            ([[204, 170, 78], [178, 144, 62]], 90)
+            ([[188, 158, 78], [164, 134, 64]], 110)
         } else {
             // Left standing into winter: dead, then snowed under.
             ([[124, 110, 84], [214, 220, 226]], (snow * 225.0) as u32)
@@ -171,7 +173,7 @@ impl Pal {
 
         // --- Light ----------------------------------------------------------
         let sun = key([[255, 255, 246], [255, 252, 238], [255, 242, 220], [232, 240, 255]], yf);
-        let night: [f32; 3] = [0.17, 0.20, 0.33];
+        let night: [f32; 3] = [0.24, 0.28, 0.43];
         // Warm tint while the sun is low.
         let low = day * (1.0 - day) * 4.0;
         let ambient = [
@@ -187,8 +189,9 @@ impl Pal {
             mat,
             ember: [[255, 150, 40], [255, 214, 96], [224, 92, 30]],
             snow: [[214, 220, 226], [194, 202, 214]],
+            snow_trodden: mix([204, 210, 218], dirt, 0.4),
             snow_ground: sc(0.97),
-            snow_roof: sc(0.80),
+            snow_roof: sc(0.58),
             snow_canopy: [0, sc(0.45), sc(0.28), sc(0.12), sc(0.45), sc(0.28), sc(0.12), sc(0.62), sc(0.30), sc(0.08)],
             wheat,
             wheat_thr,

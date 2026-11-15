@@ -16,8 +16,6 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::TownHall, Kind::House, Kind::Farm, Kind::FirePit];
-
     pub fn name(self) -> &'static str {
         match self {
             Kind::TownHall => "TOWN HALL",

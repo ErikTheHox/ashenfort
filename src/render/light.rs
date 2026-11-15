@@ -1,0 +1,79 @@
+//! Night and firelight. Fires add warm light into a per-pixel buffer; the result
+//! is cut into a few dithered bands so the glow reads as pixel art, then
+//! multiplied into the picture together with the ambient light and a vignette.
+
+use super::palette::Pal;
+use super::{Camera, Frame, EMISSIVE};
+use crate::rng::hash2;
+use crate::sim::building::Kind;
+use crate::sim::Game;
+
+const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
+const WARM: [f32; 3] = [1.0, 0.62, 0.28];
+const BANDS: f32 = 7.0;
+
+/// Adds one light's falloff into the buffer. Position and radius in framebuffer pixels.
+fn stamp(buf: &mut [f32], fw: usize, fh: usize, cx: f32, cy: f32, radius: f32, strength: f32) {
+    let (x0, x1) = ((cx - radius).floor().max(0.0) as usize, ((cx + radius).ceil() as i32).clamp(0, fw as i32) as usize);
+    let (y0, y1) = ((cy - radius).floor().max(0.0) as usize, ((cy + radius).ceil() as i32).clamp(0, fh as i32) as usize);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+            let d = (dx * dx + dy * dy).sqrt() / radius;
+            if d < 1.0 {
+                buf[y * fw + x] += (1.0 - d) * (1.0 - d) * strength;
+            }
+        }
+    }
+}
+
+pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut Vec<f32>, frame: &mut Frame) {
+    let (fw, fh) = (frame.w, frame.h);
+    buf.clear();
+    buf.resize(fw * fh, 0.0);
+    let dark = 1.0 - pal.daylight;
+    if dark > 0.03 {
+        let z = cam.zoom as f32;
+        let t = game.clock.day_frac();
+        // Windows are lit in the evening and before dawn, dark in the dead of night.
+        let windows = (t > 0.60 && t < 0.96) || (t > 0.19 && t < 0.32);
+        for (i, b) in game.buildings.iter().enumerate() {
+            let Some(b) = b else { continue };
+            let (x, y, radius, strength) = match b.kind() {
+                Kind::FirePit => (b.pose.x, b.pose.y, 46.0, 1.15),
+                Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.8),
+                Kind::House if windows && b.residents > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, 0.6),
+                _ => continue,
+            };
+            let (fx, fy) = cam.to_frame(fw, fh, x, y);
+            let r = (radius / z).max(1.5);
+            if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
+                continue;
+            }
+            // Each fire flickers on its own.
+            let f = 0.86 + (hash2(i as u32, flicker, 41) & 255) as f32 / 255.0 * 0.14;
+            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, strength * f * dark.powf(0.7));
+        }
+    }
+
+    let (hx, hy) = (fw as f32 / 2.0, fh as f32 / 2.0);
+    for y in 0..fh {
+        for x in 0..fw {
+            let p = &mut frame.px[y * fw + x];
+            if p[3] == EMISSIVE {
+                p[3] = 255;
+                continue;
+            }
+            let dither = BAYER[(y & 3) * 4 + (x & 3)] / 16.0;
+            let glow = ((buf[y * fw + x].min(1.2) * BANDS + dither).floor() / BANDS).max(0.0);
+            // Vignette: the corners fall away into murk.
+            let (dx, dy) = ((x as f32 - hx) / hx, (y as f32 - hy) / hy);
+            let edge = ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0);
+            let vignette = 1.0 - ((edge * 12.0 + dither).floor() / 12.0).min(0.5);
+            for k in 0..3 {
+                let m = (pal.ambient[k] + WARM[k] * glow) * vignette;
+                p[k] = (p[k] as f32 * m).min(255.0) as u8;
+            }
+        }
+    }
+}

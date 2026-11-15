@@ -1,0 +1,135 @@
+//! The window: the only code that touches macroquad. It turns keyboard and
+//! mouse into an `Input`, lets the `Session` draw a small framebuffer, and
+//! shows that framebuffer enlarged with hard pixel edges.
+
+use final_defense::config::*;
+use final_defense::headless::build_village;
+use final_defense::render::Frame;
+use final_defense::sim::building::Kind;
+use final_defense::ui::{Input, Key, Session, Tool};
+use macroquad::color::{BLACK, WHITE};
+use macroquad::input::{is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
+use macroquad::math::vec2;
+use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams, FilterMode, Texture2D};
+use macroquad::time::get_frame_time;
+use macroquad::window::{clear_background, next_frame, screen_dpi_scale, screen_height, screen_width, set_fullscreen, Conf};
+use std::time::{Duration, Instant};
+
+const FRAME_TIME: Duration = Duration::from_micros(16_600);
+
+/// Opens the window and runs until it is closed. With `selftest`, builds a
+/// village, lets it run for a moment, saves what is on screen to that path and quits.
+pub fn run(size: usize, seed: u64, selftest: Option<String>) {
+    let conf = Conf {
+        window_title: "Final Defense".to_string(),
+        window_width: 1280,
+        window_height: 720,
+        high_dpi: true,
+        ..Default::default()
+    };
+    macroquad::Window::from_config(conf, main_loop(size, seed, selftest));
+}
+
+fn held(a: KeyCode, b: KeyCode) -> bool {
+    is_key_down(a) || is_key_down(b)
+}
+
+fn read_input(scale: f32) -> Input {
+    let dpi = screen_dpi_scale();
+    let (mx, my) = mouse_position();
+    let wheel = mouse_wheel().1;
+    let axis = |neg: bool, pos: bool| pos as i32 as f32 - neg as i32 as f32;
+    let mut keys = Vec::new();
+    let bindings = [
+        (KeyCode::Space, Key::Pause),
+        (KeyCode::Key1, Key::Speed(0)),
+        (KeyCode::Key2, Key::Speed(1)),
+        (KeyCode::Key3, Key::Speed(2)),
+        (KeyCode::Key4, Key::Speed(3)),
+        (KeyCode::T, Key::Tool(Tool::Build(Kind::TownHall))),
+        (KeyCode::H, Key::Tool(Tool::Build(Kind::House))),
+        (KeyCode::F, Key::Tool(Tool::Build(Kind::Farm))),
+        (KeyCode::P, Key::Tool(Tool::Build(Kind::FirePit))),
+        (KeyCode::X, Key::Tool(Tool::Bulldoze)),
+        (KeyCode::Escape, Key::Cancel),
+        (KeyCode::F1, Key::Help),
+        (KeyCode::R, Key::FaceHall),
+    ];
+    for (code, key) in bindings {
+        if is_key_pressed(code) {
+            keys.push(key);
+        }
+    }
+    Input {
+        mx: (mx * dpi / scale) as i32,
+        my: (my * dpi / scale) as i32,
+        left_pressed: is_mouse_button_pressed(MouseButton::Left),
+        right_down: is_mouse_button_down(MouseButton::Right),
+        middle_down: is_mouse_button_down(MouseButton::Middle),
+        // One step per notch: the raw value is +-1 on Linux and +-120 on Windows.
+        wheel: (wheel > 0.0) as i32 - (wheel < 0.0) as i32,
+        pan: (axis(held(KeyCode::A, KeyCode::Left), held(KeyCode::D, KeyCode::Right)), axis(held(KeyCode::W, KeyCode::Up), held(KeyCode::S, KeyCode::Down))),
+        rotate: axis(is_key_down(KeyCode::Q), is_key_down(KeyCode::E)),
+        keys,
+    }
+}
+
+async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
+    let mut session = Session::new(size, seed);
+    let mut frame = Frame::new(1, 1);
+    let mut texture: Option<Texture2D> = None;
+    let mut scale_ix = 0;
+    let mut fullscreen = false;
+    let mut frames = 0u32;
+    if selftest.is_some() {
+        let c = size as f32 / 2.0;
+        build_village(&mut session.game, c, c);
+        session.speed = SPEEDS.len() - 1;
+    }
+    loop {
+        let started = Instant::now();
+        if is_key_pressed(KeyCode::F2) {
+            scale_ix = (scale_ix + 1) % PIXEL_SCALES.len();
+        }
+        if is_key_pressed(KeyCode::F11) {
+            fullscreen = !fullscreen;
+            set_fullscreen(fullscreen);
+        }
+
+        // The framebuffer covers the window at `scale` screen pixels per pixel.
+        let dpi = screen_dpi_scale();
+        let scale = PIXEL_SCALES[scale_ix] as f32;
+        let fw = ((screen_width() * dpi / scale).ceil() as usize).clamp(160, 2048);
+        let fh = ((screen_height() * dpi / scale).ceil() as usize).clamp(90, 2048);
+        if frame.w != fw || frame.h != fh {
+            frame.resize(fw, fh);
+            texture = None;
+        }
+
+        session.frame(&read_input(scale), get_frame_time().min(0.1), &mut frame);
+
+        let tex = texture.get_or_insert_with(|| {
+            let t = Texture2D::from_rgba8(fw as u16, fh as u16, frame.bytes());
+            t.set_filter(FilterMode::Nearest);
+            t
+        });
+        tex.update_from_bytes(fw as u32, fh as u32, frame.bytes());
+        clear_background(BLACK);
+        let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);
+        draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
+
+        frames += 1;
+        if let Some(path) = &selftest
+            && frames == 240
+        {
+            get_screen_data().export_png(path);
+            println!("selftest: {} frames, {} villagers, wrote {path}", frames, session.game.npcs.len());
+            return;
+        }
+        next_frame().await;
+        // Vsync is only a hint, so cap the frame rate ourselves as well.
+        if let Some(rest) = FRAME_TIME.checked_sub(started.elapsed()) {
+            std::thread::sleep(rest);
+        }
+    }
+}

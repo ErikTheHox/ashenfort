@@ -1,3 +1,5 @@
+mod app;
+
 use final_defense::config::WORLD_SIZE;
 use final_defense::headless;
 
@@ -6,6 +8,11 @@ fn main() {
     let flag = |name: &str| args.iter().any(|a| a == name);
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
 
+    if flag("--help") {
+        println!("final-defense [--seed N] [--size PIXELS]");
+        println!("final-defense --headless --scenario map|village|look [--ticks N] [--out DIR]");
+        return;
+    }
     let seed = value("--seed").and_then(|v| v.parse().ok()).unwrap_or(1);
     let size: usize = value("--size").and_then(|v| v.parse().ok()).unwrap_or(WORLD_SIZE);
     if !size.is_multiple_of(64) || !(256..=8192).contains(&size) {
@@ -22,5 +29,5 @@ fn main() {
         });
         return;
     }
-    eprintln!("windowed mode is not built yet; use --headless");
+    app::run(size, seed, value("--selftest"));
 }
