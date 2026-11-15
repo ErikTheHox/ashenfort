@@ -149,6 +149,8 @@ impl Pal {
         mat[M_HAY as usize] = [192, 162, 82];
         mat[M_BANNER as usize] = [150, 40, 38];
         mat[M_ASH as usize] = [44, 40, 40];
+        mat[M_SITE as usize] = [104, 86, 62];
+        mat[M_FRAME as usize] = [150, 120, 78];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
 

@@ -60,8 +60,13 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, c + 1250.0, c + 200.0, 1, &format!("forest_{name}"), &args.out);
             }
         }
-        "village" => {
-            build_village(&mut game, c, c);
+        "village" | "settle" => {
+            if args.scenario == "village" {
+                build_village(&mut game, c, c);
+            } else {
+                // Only the town hall is marked: everything else is up to the villagers.
+                let _ = game.place(Pose { kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+            }
             let total = if args.ticks == 0 { YEAR_TICKS as u64 } else { args.ticks };
             let shots = 8;
             let t0 = Instant::now();
@@ -69,19 +74,25 @@ pub fn run(args: &Args) {
                 while game.clock.tick - Clock::new().tick < total * k / shots {
                     game.tick();
                 }
+                let count = |kind: Kind, built: bool| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built == built).count();
                 println!(
-                    "day {:>3} {:<6} {:>4.0}%  pop {:>4}  food {:>5}  arrived {:>4}  starved {:>3}  ({:.3} ms/tick)",
+                    "day {:>3} {:<6} {:>4.0}%  pop {:>4}  homeless {:>2}  houses {:>3}  farms {:>2}  fires {:>2}  sites {:>2}  food {:>5}  arrived {:>4}  starved {:>3}  ({:.3} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.clock.day_frac() * 100.0,
                     game.npcs.len(),
+                    game.homeless(),
+                    count(Kind::House, true),
+                    count(Kind::Farm, true),
+                    count(Kind::FirePit, true),
+                    game.sites.len(),
                     game.food,
                     game.arrived,
                     game.starved,
                     t0.elapsed().as_secs_f64() * 1000.0 / (total * k / shots) as f64
                 );
-                shot(&game, &mut renderer, c, c, 1, &format!("village_{k}_z1"), &args.out);
-                shot(&game, &mut renderer, c, c, 2, &format!("village_{k}_z2"), &args.out);
+                shot(&game, &mut renderer, c, c, 1, &format!("{}_{k}_z1", args.scenario), &args.out);
+                shot(&game, &mut renderer, c, c, 2, &format!("{}_{k}_z2", args.scenario), &args.out);
             }
         }
         "look" => {
@@ -112,8 +123,8 @@ pub fn run(args: &Args) {
     }
 }
 
-/// A small scripted town around (cx, cy): hall, a ring of houses facing it,
-/// farms further out and two fire pits.
+/// Marks out a small town around (cx, cy) for the villagers to build: hall, a
+/// ring of houses facing it, farms further out and two fire pits.
 pub fn build_village(game: &mut Game, cx: f32, cy: f32) {
     let mut place = |kind: Kind, angle: f32, radius: f32, turn: f32| {
         let (s, c) = angle.to_radians().sin_cos();
@@ -142,7 +153,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     let c = game.world.size as f32 / 2.0;
     let place = |game: &mut Game, kind: Kind, angle: f32, radius: f32| {
         let (s, co) = angle.sin_cos();
-        game.place(Pose { kind, x: c + co * radius, y: c + s * radius, dx: -co, dy: -s }).is_ok()
+        game.place_built(Pose { kind, x: c + co * radius, y: c + s * radius, dx: -co, dy: -s }).is_ok()
     };
     place(game, Kind::TownHall, 0.0, 0.0);
     let (mut houses, mut farms, mut pits) = (0, 0, 0);
@@ -168,6 +179,9 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
         }
         farm_radius += 150.0;
     }
+    // A ready-made town: nothing left for the villagers to found themselves.
+    game.autonomy = false;
+    game.npcs.clear();
     game.add_settlers(houses * HOUSE_CAPACITY as u32);
     game.food = 1_000_000;
     println!("town: {houses} houses, {pits} fire pits, {farms} farms, {} villagers, radius {radius:.0} px", game.npcs.len());

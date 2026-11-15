@@ -71,10 +71,22 @@ pub const HOUSE_CAPACITY: u8 = 5;
 pub const FARM_SLOTS: u8 = 4;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants are considered this often, and only come if stored food exceeds
-/// population x IMMIGRANT_FOOD_DAYS.
+/// Immigrants are considered this often. They come if stored food exceeds
+/// population x IMMIGRANT_FOOD_DAYS and not too many are already homeless.
 pub const IMMIGRATION_TICKS: u64 = 300;
 pub const IMMIGRANT_FOOD_DAYS: u32 = 6;
+
+// --- Building --------------------------------------------------------------
+/// The player marks sites; villagers do the building. Left to themselves they
+/// also found what they lack, but never more than this many sites at once, so
+/// what has been started (the player's sites included) is finished first.
+pub const MAX_OPEN_SITES: usize = 4;
+/// Villagers found another farm when there are more than this many of them per farm.
+pub const PEOPLE_PER_FARM: usize = 20;
+/// A fire pit is founded for homes with none within this many pixels.
+pub const FIRE_REACH: f32 = 200.0;
+/// Newcomers stop arriving while this many people have no roof.
+pub const MAX_HOMELESS: usize = 8;
 
 // --- Farms -----------------------------------------------------------------
 /// Most pixels one farm sows per year, and how far from the barn it reaches.

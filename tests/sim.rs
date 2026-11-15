@@ -3,12 +3,20 @@
 
 use final_defense::config::*;
 use final_defense::headless::build_village;
-use final_defense::sim::building::{Kind, Pose};
+use final_defense::sim::building::{Kind, Pose, NONE};
+use final_defense::sim::npc::State;
 use final_defense::sim::Game;
 use final_defense::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { kind, x, y, dx, dy }
+}
+
+/// A flat grass world where only what the test places gets built.
+fn bare_game(seed: u64) -> Game {
+    let mut game = Game::with_world(World::blank(512), seed);
+    game.autonomy = false;
+    game
 }
 
 fn run(game: &mut Game, ticks: u32) {
@@ -21,10 +29,10 @@ fn run(game: &mut Game, ticks: u32) {
 /// continuous and narrow: traffic consolidates instead of smearing.
 #[test]
 fn foot_traffic_wears_a_consolidated_path() {
-    let mut game = Game::with_world(World::blank(512), 1);
-    game.place(pose(Kind::TownHall, 110.0, 256.0, 1.0, 0.0)).unwrap();
+    let mut game = bare_game(1);
+    game.place_built(pose(Kind::TownHall, 110.0, 256.0, 1.0, 0.0)).unwrap();
     for y in [226.0, 256.0, 286.0] {
-        game.place(pose(Kind::House, 400.0, y, -1.0, 0.0)).unwrap();
+        game.place_built(pose(Kind::House, 400.0, y, -1.0, 0.0)).unwrap();
     }
     run(&mut game, 5 * DAY_TICKS);
 
@@ -47,10 +55,10 @@ fn foot_traffic_wears_a_consolidated_path() {
 /// replaces the wheat beneath it.
 #[test]
 fn wheat_spreads_and_yields_to_buildings() {
-    let mut game = Game::with_world(World::blank(512), 2);
-    game.place(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
-    game.place(pose(Kind::House, 250.0, 220.0, 0.0, 1.0)).unwrap();
-    game.place(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    let mut game = bare_game(2);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 250.0, 220.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
     run(&mut game, 2 * DAY_TICKS);
 
     let sown = |game: &Game| game.world.cover.iter().filter(|&&c| c == C_SOWN).count();
@@ -83,11 +91,11 @@ fn wheat_spreads_and_yields_to_buildings() {
 /// the town hall.
 #[test]
 fn people_find_their_way() {
-    let mut game = Game::with_world(World::blank(512), 3);
-    let hall = game.place(pose(Kind::TownHall, 110.0, 256.0, 1.0, 0.0)).unwrap();
+    let mut game = bare_game(3);
+    let hall = game.place_built(pose(Kind::TownHall, 110.0, 256.0, 1.0, 0.0)).unwrap();
     // A house standing askew, squarely in the way.
     let obstacle = pose(Kind::House, 220.0, 256.0, 0.866, 0.5);
-    game.place(obstacle).unwrap();
+    game.place_built(obstacle).unwrap();
     // Let the flow fields be rebuilt around it.
     run(&mut game, NAV_INSTALL_DELAY as u32 + 5);
 
@@ -106,10 +114,28 @@ fn people_find_their_way() {
     let straight = ((door.0 - start.0).powi(2) + (door.1 - start.1).powi(2)).sqrt();
     assert!(length < straight * 1.3, "the detour is too long: {length:.0} px for {straight:.0} px");
 
-    let before = game.arrived;
     game.spawn_immigrant(506.0, 40.0);
+    let newcomer = game.npcs.last().expect("a newcomer at the edge of the map").id;
+    assert_eq!(game.npcs.last().unwrap().state, State::Arrive);
     run(&mut game, 1200);
-    assert_eq!(game.arrived, before + 1, "the newcomer should have reached the hall");
+    let now = game.npcs.iter().find(|n| n.id == newcomer).expect("the newcomer is still alive");
+    assert_ne!(now.state, State::Arrive, "the newcomer should have reached the hall");
+}
+
+/// The player only marks a site. Villagers build it, and then provide for
+/// themselves: houses for the homeless, a farm to eat from.
+#[test]
+fn villagers_build_what_is_marked_and_what_they_lack() {
+    let mut game = Game::with_world(World::blank(512), 4);
+    let hall = game.place(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    assert!(!game.buildings[hall as usize].as_ref().unwrap().built, "a marked site is not yet a building");
+    run(&mut game, 2 * DAY_TICKS);
+
+    let built = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).count();
+    assert_eq!(built(Kind::TownHall), 1, "the settlers should have built the hall");
+    assert!(built(Kind::House) >= 1, "the homeless should have built themselves a house");
+    assert!(game.buildings.iter().flatten().any(|b| b.kind() == Kind::Farm), "they should have founded a farm");
+    assert!(game.npcs.iter().any(|n| n.home != NONE), "someone should have moved in");
 }
 
 /// The same seed and the same actions give exactly the same world, although

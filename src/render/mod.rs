@@ -274,6 +274,7 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let (head, body): (Rgb, Rgb) = match n.state {
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
             State::Work | State::ToWork => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
+            State::Build | State::ToBuild => ([204, 164, 124], [128 + tint, 104 + tint, 70]),
             _ => ([204, 164, 124], [86 + tint, 92 + tint, 112 + tint]),
         };
         if z == 1 {

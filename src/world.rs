@@ -32,6 +32,9 @@ pub const M_EMBER: u8 = 33;
 pub const M_HAY: u8 = 34;
 pub const M_BANNER: u8 = 35;
 pub const M_ASH: u8 = 36;
+/// A building site: bare earth inside a timber frame.
+pub const M_SITE: u8 = 37;
+pub const M_FRAME: u8 = 38;
 pub const MATERIALS: usize = 40;
 
 // Canopy: 0 = none, then three shades (lit, mid, dark) each of two deciduous

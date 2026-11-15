@@ -38,7 +38,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
         // Windows are lit in the evening and before dawn, dark in the dead of night.
         let windows = (t > 0.60 && t < 0.96) || (t > 0.19 && t < 0.32);
         for (i, b) in game.buildings.iter().enumerate() {
-            let Some(b) = b else { continue };
+            let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             let (x, y, radius, strength) = match b.kind() {
                 Kind::FirePit => (b.pose.x, b.pose.y, 46.0, 1.15),
                 Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.8),

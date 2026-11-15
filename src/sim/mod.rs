@@ -9,6 +9,7 @@ pub mod building;
 pub mod farm;
 pub mod nav;
 pub mod npc;
+mod settle;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -44,6 +45,10 @@ pub struct Game {
     pub fields: Vec<Option<Field>>,
     pub npcs: Vec<Npc>,
     pub hall: Option<u16>,
+    /// Buildings still under construction.
+    pub sites: Vec<u16>,
+    /// Whether villagers found buildings on their own when they lack something.
+    pub autonomy: bool,
     pub food: u32,
     /// Totals since the start.
     pub arrived: u32,
@@ -73,6 +78,8 @@ impl Game {
             fields: Vec::new(),
             npcs: Vec::new(),
             hall: None,
+            sites: Vec::new(),
+            autonomy: true,
             food: 0,
             arrived: 0,
             starved: 0,
@@ -104,6 +111,9 @@ impl Game {
         if tick % IMMIGRATION_TICKS == 11 {
             self.immigrate();
         }
+        if tick % 100 == 53 && self.autonomy {
+            self.settle();
+        }
         self.step_npcs();
         self.world.decay_wear(tick);
         self.clock.tick += 1;
@@ -128,16 +138,23 @@ impl Game {
         pose.can_place(&self.world, &self.buildings)
     }
 
+    /// Marks out a building site. It becomes a building once villagers have
+    /// built it; until then it only occupies the ground.
     pub fn place(&mut self, pose: Pose) -> Result<u16, &'static str> {
         let door = self.check_place(&pose)?;
         let style = (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8;
-        pose.stamp(&mut self.world, style, door);
+        pose.clear_ground(&mut self.world, door);
+        pose.stamp(&mut self.world, style, 0.0);
         let building = Building {
             pose,
             door,
             residents: 0,
             workers: 0,
             serial: self.next_serial,
+            style,
+            built: false,
+            progress: 0,
+            builders: 0,
             farm: (pose.kind == Kind::Farm).then(Farm::new),
         };
         self.next_serial += 1;
@@ -183,17 +200,46 @@ impl Game {
             }
         }
 
-        match pose.kind {
-            Kind::TownHall => {
-                self.hall = Some(idx as u16);
-                self.food = START_FOOD;
-                self.add_settlers(START_SETTLERS);
-            }
-            // A new fire may be closer: let everyone choose again.
-            Kind::FirePit => self.npcs.iter_mut().for_each(|n| n.pit = NONE),
-            _ => {}
+        self.sites.push(idx as u16);
+        if pose.kind == Kind::TownHall {
+            // The first settlers arrive with what food they carry, and start building.
+            self.hall = Some(idx as u16);
+            self.food = START_FOOD;
+            self.add_settlers(START_SETTLERS);
         }
         Ok(idx as u16)
+    }
+
+    /// Places a building already standing (for scripted set-ups and tests).
+    pub fn place_built(&mut self, pose: Pose) -> Result<u16, &'static str> {
+        let idx = self.place(pose)?;
+        self.finish(idx);
+        Ok(idx)
+    }
+
+    /// Turns a site into a working building and sends its builders on their way.
+    pub(crate) fn finish(&mut self, idx: u16) {
+        let Some(b) = self.buildings[idx as usize].as_mut() else { return };
+        b.built = true;
+        b.progress = b.kind().build_work();
+        b.builders = 0;
+        let (pose, style, kind) = (b.pose, b.style, b.kind());
+        pose.stamp(&mut self.world, style, 1.0);
+        self.sites.retain(|&s| s != idx);
+        for n in self.npcs.iter_mut() {
+            if n.site == idx {
+                n.site = NONE;
+                if matches!(n.state, State::Build | State::ToBuild) {
+                    n.state = State::Wait;
+                    n.timer = 0;
+                    n.path.clear();
+                }
+            }
+            // A new fire may be closer: let everyone choose again.
+            if kind == Kind::FirePit {
+                n.pit = NONE;
+            }
+        }
     }
 
     /// Adds villagers standing at the town hall door.
@@ -215,6 +261,7 @@ impl Game {
         }
         let Some(b) = self.buildings[idx as usize].take() else { return Ok(()) };
         self.fields[idx as usize] = None;
+        self.sites.retain(|&s| s != idx);
         b.pose.unstamp(&mut self.world);
         self.rebuild_nav_around(&b.pose);
         for n in self.npcs.iter_mut() {
@@ -227,6 +274,9 @@ impl Game {
             }
             if n.pit == idx {
                 n.pit = NONE;
+            }
+            if n.site == idx {
+                n.site = NONE;
             }
             if n.at == idx || walking_there || (n.state == State::Home && n.home == NONE) {
                 n.at = NONE;
@@ -242,8 +292,13 @@ impl Game {
         self.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.pose.contains(x, y, 1.0))).map(|i| i as u16)
     }
 
-    pub fn capacity(&self) -> usize {
-        self.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).count() * HOUSE_CAPACITY as usize
+    /// Villagers with no home (newcomers still on the road included).
+    pub fn homeless(&self) -> usize {
+        self.npcs.iter().filter(|n| n.home == NONE).count()
+    }
+
+    fn hall_built(&self) -> bool {
+        self.hall.is_some_and(|h| self.buildings[h as usize].as_ref().is_some_and(|b| b.built))
     }
 
     /// Digest of everything that matters, for the determinism test.
@@ -343,7 +398,7 @@ impl Game {
 
     fn update_farms(&mut self) {
         let (season, year, yf) = (self.clock.season(), self.clock.year(), self.clock.year_frac());
-        for b in self.buildings.iter_mut().flatten() {
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built) {
             if let Some(farm) = b.farm.as_mut() {
                 farm.season_tick(&b.pose, &self.world, season, year, yf);
             }
@@ -356,7 +411,7 @@ impl Game {
         let mut farms: Vec<u16> = Vec::new();
         let mut pits: Vec<u16> = Vec::new();
         for (i, b) in self.buildings.iter().enumerate() {
-            let Some(b) = b else { continue };
+            let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             match b.kind() {
                 Kind::House if b.residents < HOUSE_CAPACITY => houses.push(i as u16),
                 Kind::Farm if b.workers < FARM_SLOTS => farms.push(i as u16),
@@ -418,12 +473,12 @@ impl Game {
         }
     }
 
-    /// Now and then, people walk in from the edge of the map - if there are
-    /// beds for them and food to spare.
+    /// Now and then, people walk in from the edge of the map - if there is food
+    /// to spare. They do not wait for a bed: they will build their own.
     fn immigrate(&mut self) {
         let Some(hall) = self.hall else { return };
-        let (pop, capacity) = (self.npcs.len(), self.capacity());
-        if pop >= capacity || self.food <= pop as u32 * IMMIGRANT_FOOD_DAYS {
+        let pop = self.npcs.len();
+        if !self.hall_built() || self.homeless() >= MAX_HOMELESS || self.food <= pop as u32 * IMMIGRANT_FOOD_DAYS {
             return;
         }
         let size = self.world.size as f32;
@@ -438,8 +493,7 @@ impl Game {
             if !self.fields[hall as usize].as_ref().is_some_and(|f| f.reaches(x, y)) {
                 continue;
             }
-            let group = (1 + self.rng.below(3)).min((capacity - pop) as u32);
-            for _ in 0..group {
+            for _ in 0..1 + self.rng.below(3) {
                 let (ox, oy) = (self.rng.range(-3.0, 3.0), self.rng.range(-3.0, 3.0));
                 self.spawn_immigrant(x + ox, y + oy);
             }

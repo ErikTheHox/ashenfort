@@ -2,6 +2,7 @@
 
 use super::farm::Farm;
 use crate::config::*;
+use crate::rng::hash01;
 use crate::world::*;
 
 /// "No building" in the u16 references villagers keep.
@@ -32,6 +33,26 @@ impl Kind {
             Kind::House => (6.5, 4.5),
             Kind::Farm => (8.0, 5.5),
             Kind::FirePit => (3.5, 3.5),
+        }
+    }
+
+    /// Ticks of labour it takes to build one.
+    pub fn build_work(self) -> u32 {
+        match self {
+            Kind::TownHall => 900,
+            Kind::House => 500,
+            Kind::Farm => 700,
+            Kind::FirePit => 160,
+        }
+    }
+
+    /// How many villagers can work on one site at a time.
+    pub fn max_builders(self) -> u8 {
+        match self {
+            Kind::TownHall => 6,
+            Kind::House => 3,
+            Kind::Farm => 4,
+            Kind::FirePit => 2,
         }
     }
 
@@ -254,19 +275,14 @@ impl Pose {
         Ok(door)
     }
 
-    /// Writes the building into the world: materials, a cleared margin in the
-    /// trees and a patch of bare earth at the door.
-    pub fn stamp(&self, world: &mut World, style: u8, door: (u16, u16)) {
+    /// Prepares the ground for a new site: the trees around it are cleared and
+    /// a patch of bare earth marks the door.
+    pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) {
         self.pixels(2.5, |x, y, _, _| {
             if world.inside(x, y) {
                 let i = world.idx(x as usize, y as usize);
                 world.canopy[i] = 0;
             }
-        });
-        self.pixels(0.0, |x, y, u, v| {
-            let i = world.idx(x as usize, y as usize);
-            world.cover[i] = self.material(style, u, v);
-            world.wear[i] = 0;
         });
         for dy in -2i32..=2 {
             for dx in -2i32..=2 {
@@ -276,6 +292,24 @@ impl Pose {
                 }
             }
         }
+    }
+
+    /// Writes the building into the world. `progress` (0..=1) is how much of it
+    /// stands: the rest shows as bare earth inside a timber frame.
+    pub fn stamp(&self, world: &mut World, style: u8, progress: f32) {
+        let (hw, hd) = self.kind.half();
+        self.pixels(0.0, |x, y, u, v| {
+            let i = world.idx(x as usize, y as usize);
+            let rim = if self.kind == Kind::FirePit { u * u + v * v > 5.3 } else { u.abs() > hw - 1.0 || v.abs() > hd - 1.0 };
+            world.cover[i] = if hash01(x as u32, y as u32, 57) < progress {
+                self.material(style, u, v)
+            } else if rim {
+                M_FRAME
+            } else {
+                M_SITE
+            };
+            world.wear[i] = 0;
+        });
     }
 
     /// Removes the building, leaving bare earth that grows over as its wear decays.
@@ -299,6 +333,11 @@ pub struct Building {
     pub workers: u8,
     /// Unique per building ever placed; slots in the building list are reused.
     pub serial: u32,
+    pub style: u8,
+    /// A site until the villagers have put in `Kind::build_work` ticks of labour.
+    pub built: bool,
+    pub progress: u32,
+    pub builders: u8,
     pub farm: Option<Farm>,
 }
 

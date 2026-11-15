@@ -69,7 +69,7 @@ impl Particles {
         let yf = game.clock.year_frac();
         let cold = 0.15 + 0.85 * smoothstep(0.55, 0.78, yf).max(1.0 - smoothstep(0.0, 0.15, yf));
         let mealtime = if !(0.30..=0.62).contains(&t) { 1.0 } else { 0.25 };
-        for b in game.buildings.iter().flatten() {
+        for b in game.buildings.iter().flatten().filter(|b| b.built) {
             let p = &b.pose;
             if p.x < x0 || p.y < y0 || p.x > x1 || p.y > y1 {
                 continue;

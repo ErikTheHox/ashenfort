@@ -52,11 +52,14 @@ const BUTTON_W: i32 = 40;
 const BUTTON_H: i32 = 11;
 const TOP_BAR: i32 = 9;
 
-const HELP: [&str; 9] = [
+const HELP: [&str; 12] = [
+    "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
+    "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
+    "",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM",
-    "T  H  F  P                   BUILD HALL, HOUSE, FARM, FIRE PIT",
-    "X                            REMOVE A BUILDING",
+    "T  H  F  P                   MARK HALL, HOUSE, FARM, FIRE PIT",
+    "X                            REMOVE A BUILDING OR SITE",
     "Q  E                         TURN THE BUILDING",
     "R                            FACE THE TOWN HALL AGAIN",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY",
@@ -293,9 +296,9 @@ impl Session {
         frame.rect_blend(0, 0, fw, TOP_BAR, PANEL, 176);
         let hours = g.clock.day_frac() * 24.0;
         let status = format!(
-            "POP {}/{}  FOOD {}  YEAR {} {} DAY {}  {:02}:{:02}",
+            "POP {}  HOMELESS {}  FOOD {}  YEAR {} {} DAY {}  {:02}:{:02}",
             g.npcs.len(),
-            g.capacity(),
+            g.homeless(),
             g.food,
             g.clock.year() + 1,
             SEASON_NAMES[g.clock.season()],
@@ -329,7 +332,7 @@ impl Session {
         }
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
             centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);
-            centred(frame, fh / 2 - 15, "PRESS T AND PLACE THE TOWN HALL", INK);
+            centred(frame, fh / 2 - 15, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);
             centred(frame, fh / 2 - 6, "F1 FOR HELP", DIM);
         }
 

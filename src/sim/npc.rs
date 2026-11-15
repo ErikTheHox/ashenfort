@@ -21,6 +21,9 @@ pub enum State {
     /// Standing around a fire pit or the town hall.
     Loiter,
     ToHome,
+    ToBuild,
+    /// Working on a building site.
+    Build,
     /// An immigrant on the way in from the edge of the map.
     Arrive,
     /// Could not find a way; tries again when the timer runs out.
@@ -42,6 +45,8 @@ pub struct Npc {
     pub home: u16,
     pub job: u16,
     pub pit: u16,
+    /// The building site this villager has taken on, if any.
+    pub site: u16,
     /// The hub (hall, pit or farm) the villager is standing at, if any.
     pub at: u16,
     /// The hub being walked to.
@@ -71,6 +76,7 @@ impl Npc {
             home: NONE,
             job: NONE,
             pit: NONE,
+            site: NONE,
             at: NONE,
             dest: NONE,
             path: Vec::new(),
@@ -113,8 +119,11 @@ impl Game {
         self.npcs = npcs;
     }
 
-    /// Frees the villager's bed and job.
+    /// Frees the villager's bed, job and place on a building site.
     pub(super) fn release(&mut self, n: &Npc) {
+        if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
+            b.builders = b.builders.saturating_sub(1);
+        }
         if let Some(Some(b)) = self.buildings.get_mut(n.home as usize) {
             b.residents = b.residents.saturating_sub(1);
         }
@@ -148,6 +157,7 @@ impl Game {
                 }
             }
             State::Work => self.work(n, phase, day),
+            State::Build => self.build(n, phase, day, my_turn),
             State::Loiter => {
                 self.drift(n, 0.25);
                 if my_turn {
@@ -168,7 +178,7 @@ impl Game {
 
     pub(super) fn has_work(&self, job: u16) -> bool {
         match self.buildings.get(job as usize) {
-            Some(Some(b)) => b.farm.as_ref().is_some_and(|f| f.mode != FarmMode::Idle),
+            Some(Some(b)) => b.built && b.farm.as_ref().is_some_and(|f| f.mode != FarmMode::Idle),
             _ => false,
         }
     }
@@ -189,12 +199,17 @@ impl Game {
             Home,
         }
         let fire = if n.pit != NONE { n.pit } else { hall };
+        // Building is daytime work for whoever the farms do not need.
+        let free_to_build = phase == Phase::Day && n.carry == 0 && !self.has_work(n.job);
+        let site = if free_to_build { self.claim_site(n) } else { self.leave_site(n) };
         let want = match phase {
             Phase::Day => {
                 if n.carry > 0 {
                     Want::Hub(hall, State::ToHall)
                 } else if self.has_work(n.job) {
                     Want::Hub(n.job, State::ToWork)
+                } else if site != NONE {
+                    Want::Hub(site, State::ToBuild)
                 } else {
                     Want::Loiter(fire)
                 }
@@ -245,12 +260,89 @@ impl Game {
             Want::Hub(hub, state) => {
                 if state == State::ToWork && n.at == hub && n.state != State::Home {
                     self.start_work(n);
+                } else if state == State::ToBuild && n.state == State::Build {
+                    // Already at it.
                 } else if self.route_hub(n, hub) {
                     n.state = state;
+                } else if hub != hall && n.at != hall && self.route_hub(n, hall) {
+                    // No direct way known from here: the hall knows the way to everything.
+                    n.state = State::ToHall;
                 } else {
                     self.wait(n);
                 }
             }
+        }
+    }
+
+    /// The site this villager should work on: the one already taken on, or else
+    /// the nearest that still needs hands. NONE if there is nothing to build.
+    fn claim_site(&mut self, n: &mut Npc) -> u16 {
+        if self.buildings.get(n.site as usize).is_some_and(|b| b.as_ref().is_some_and(|b| !b.built)) {
+            return n.site;
+        }
+        n.site = NONE;
+        let (mut best, mut best_d) = (NONE, f32::MAX);
+        for &s in &self.sites {
+            let Some(b) = self.buildings[s as usize].as_ref() else { continue };
+            let d = (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
+            if b.builders < b.kind().max_builders() && d < best_d {
+                (best, best_d) = (s, d);
+            }
+        }
+        if let Some(Some(b)) = self.buildings.get_mut(best as usize) {
+            b.builders += 1;
+            n.site = best;
+        }
+        best
+    }
+
+    /// Gives up the villager's place on a site, if any. Returns NONE.
+    fn leave_site(&mut self, n: &mut Npc) -> u16 {
+        if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
+            b.builders = b.builders.saturating_sub(1);
+        }
+        n.site = NONE;
+        NONE
+    }
+
+    /// One tick of building. Every builder adds a tick of labour; the building
+    /// rises in stages and is finished when the work is done.
+    fn build(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
+        if my_turn {
+            if self.rng.below(6) == 0 {
+                self.pick_site_spot(n);
+            }
+            // Evening, or the farm calls: `decide` gives up the site.
+            if phase != Phase::Day || self.has_work(n.job) {
+                self.decide(n, phase, day);
+                return;
+            }
+        }
+        self.drift(n, 0.3);
+        let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
+        b.progress += 1;
+        let (work, stage) = (b.kind().build_work(), b.kind().build_work() / 8);
+        if b.progress >= work {
+            self.finish(n.site);
+            n.site = NONE;
+            n.state = State::Wait;
+            n.timer = 0;
+        } else if b.progress.is_multiple_of(stage) {
+            let (pose, style, progress) = (b.pose, b.style, b.progress as f32 / work as f32);
+            pose.stamp(&mut self.world, style, progress);
+        }
+    }
+
+    /// A place to stand while building: somewhere by the door of the site.
+    fn pick_site_spot(&mut self, n: &mut Npc) {
+        let Some(Some(b)) = self.buildings.get(n.site as usize) else { return };
+        let door = b.door_px();
+        let (ux, uy) = self.unit();
+        let r = self.rng.range(0.5, 6.0);
+        let (tx, ty) = (door.0 + ux * r, door.1 + uy * r);
+        if self.open_px(tx, ty) {
+            n.tx = tx;
+            n.ty = ty;
         }
     }
 
@@ -350,6 +442,17 @@ impl Game {
                 n.state = State::Loiter;
                 self.pick_loiter_spot(n);
             }
+            State::ToBuild => {
+                // A house site is no hub; the others are.
+                n.at = if self.fields.get(n.dest as usize).is_some_and(|f| f.is_some()) { n.dest } else { NONE };
+                if n.dest == n.site {
+                    n.state = State::Build;
+                    self.pick_site_spot(n);
+                } else {
+                    n.state = State::Wait;
+                    n.timer = 0;
+                }
+            }
             State::ToWork => {
                 n.at = n.dest;
                 if n.dest == n.job && self.has_work(n.job) {
@@ -436,7 +539,7 @@ impl Game {
     }
 
     /// A random unit vector, without trigonometry (keeps the simulation portable).
-    fn unit(&mut self) -> (f32, f32) {
+    pub(super) fn unit(&mut self) -> (f32, f32) {
         loop {
             let (x, y) = (self.rng.range(-1.0, 1.0), self.rng.range(-1.0, 1.0));
             let d2 = x * x + y * y;
