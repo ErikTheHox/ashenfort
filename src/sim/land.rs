@@ -28,6 +28,8 @@ pub struct Potential {
     pub feeds: u32,
     /// 0..=1: how much of the field is forest that must be cleared first.
     pub forest: f32,
+    /// 0..=1: how much of the field is poor soil.
+    pub poor: f32,
 }
 
 impl Game {
@@ -38,7 +40,7 @@ impl Game {
         }
         let i = w.idx(x as usize, y as usize);
         let f = fertility(w.ground[i]);
-        if f == 0 || w.cover[i] >= C_BUILDING || w.wear[i] >= WEAR_NO_SOW {
+        if f == 0 || w.cover[i] >= C_PORCH || w.wear[i] >= WEAR_NO_SOW {
             Soil::Barren
         } else if w.canopy[i] != 0 {
             Soil::Forest(f)
@@ -67,7 +69,7 @@ impl Game {
         const STEP: i32 = 3;
         let others = self.other_farms(except);
         let reach2 = (FIELD_RADIUS * FIELD_RADIUS) as f32;
-        let mut ground: Vec<(i32, u32, bool)> = Vec::new();
+        let mut ground: Vec<(i32, u32, bool, bool)> = Vec::new();
         for dy in (-FIELD_RADIUS..=FIELD_RADIUS).step_by(STEP as usize) {
             for dx in (-FIELD_RADIUS..=FIELD_RADIUS).step_by(STEP as usize) {
                 let d2 = dx * dx + dy * dy;
@@ -81,7 +83,7 @@ impl Game {
                     Soil::Open(f) => (f, false),
                 };
                 let shared = others.iter().any(|o| (o.0 - px as f32).powi(2) + (o.1 - py as f32).powi(2) < reach2);
-                ground.push((d2, if shared { worth / 2 } else { worth }, forest));
+                ground.push((d2, if shared { worth / 2 } else { worth }, forest, worth < 60));
             }
         }
         ground.sort_unstable();
@@ -93,6 +95,7 @@ impl Game {
             share,
             feeds: (share * FIELD_CAP as f32 / HARVEST_PX_PER_FOOD as f32 / YEAR_DAYS as f32) as u32,
             forest: field.iter().filter(|g| g.2).count() as f32 / full as f32,
+            poor: field.iter().filter(|g| g.3).count() as f32 / field.len().max(1) as f32,
         }
     }
 

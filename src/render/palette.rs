@@ -14,6 +14,7 @@ pub struct Pal {
     /// What shows between the stones of rocky ground.
     pub scrub: Rgb,
     pub canopy: [Rgb; CANOPY_KINDS],
+    /// Colour of every cover value at or above C_BUILDING, by that value.
     pub mat: [Rgb; MATERIALS],
     pub ember: [Rgb; 3],
     pub snow: [Rgb; 2],
@@ -23,9 +24,11 @@ pub struct Pal {
     pub snow_ground: u32,
     pub snow_roof: u32,
     pub snow_canopy: [u32; CANOPY_KINDS],
-    /// Crop colour by growth stage (index = cover value): bare soil when sown,
-    /// through greens, to gold when ripe.
-    pub crop: [Rgb; 9],
+    /// Crop colour by crop and growth stage: bare soil when sown, greens while
+    /// growing, the crop's own colour when ripe.
+    pub crop: [[Rgb; 8]; CROPS],
+    /// Tilled soil, as it shows between rows.
+    pub soil: Rgb,
     /// Stubble: a pixel uses [1] when its hash byte is below the threshold.
     pub stubble: [Rgb; 2],
     pub stubble_thr: u32,
@@ -33,6 +36,8 @@ pub struct Pal {
     pub daylight: f32,
     /// Light multiplier applied to everything that is not lit by a fire.
     pub ambient: [f32; 3],
+    /// Brightness (0..=256) of ground in the shadow of a building or a tree.
+    pub shadow: u32,
 }
 
 pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
@@ -42,6 +47,10 @@ pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
         (a[1] as f32 + (b[1] as f32 - a[1] as f32) * t) as u8,
         (a[2] as f32 + (b[2] as f32 - a[2] as f32) * t) as u8,
     ]
+}
+
+fn scale(c: Rgb, f: f32) -> Rgb {
+    [(c[0] as f32 * f).min(255.0) as u8, (c[1] as f32 * f).min(255.0) as u8, (c[2] as f32 * f).min(255.0) as u8]
 }
 
 fn key(keys: [Rgb; 4], yf: f32) -> Rgb {
@@ -70,6 +79,7 @@ impl Pal {
         // Stone is weathered and mossy, close in tone to the land around it.
         let rock = key([[112, 110, 100], [118, 114, 102], [112, 106, 98], [116, 118, 120]], yf);
         let coal = [50, 48, 52];
+        let iron = [134, 84, 60];
         let sand = key([[146, 132, 100], [156, 142, 106], [146, 130, 98], [150, 146, 136]], yf);
         let gravel = key([[118, 108, 94], [126, 116, 100], [118, 106, 92], [120, 116, 112]], yf);
         let marsh = key([[58, 76, 58], [62, 78, 54], [72, 70, 52], [86, 92, 90]], yf);
@@ -96,6 +106,7 @@ impl Pal {
             ground[G_DIRT as usize][lvl] = ramp(bare);
             ground[G_ROCK as usize][lvl] = mix(rock, mix(rock, packed, 0.4), w / 160.0);
             ground[G_COAL as usize][lvl] = mix(coal, [78, 72, 70], w / 200.0);
+            ground[G_IRON as usize][lvl] = mix(iron, [150, 116, 92], w / 200.0);
             ground[G_SAND as usize][lvl] = mix(sand, mix(sand, dirt, 0.5), w / 160.0);
             ground[G_GRAVEL as usize][lvl] = mix(gravel, packed, w / 200.0);
             // Trodden marsh is black mud.
@@ -124,21 +135,18 @@ impl Pal {
         // --- Building materials (not seasonal; snow is added per pixel) -------
         let mut mat = [[255u8, 0, 255]; MATERIALS];
         mat[M_EDGE as usize] = [46, 40, 36];
-        let roofs: [[Rgb; 3]; 4] = [
-            [[170, 144, 90], [146, 120, 74], [110, 90, 58]], // thatch
-            [[126, 98, 72], [100, 76, 56], [72, 54, 42]],    // wood shingle
-            [[142, 74, 60], [112, 56, 48], [80, 42, 40]],    // town hall tile
-            [[130, 106, 74], [104, 84, 58], [76, 60, 44]],   // barn planks
-        ];
-        for (style, shades) in roofs.iter().enumerate() {
-            for (shade, c) in shades.iter().enumerate() {
-                mat[M_ROOF as usize + style * 3 + shade] = *c;
+        // Thatch, wood shingle, town hall tile, barn planks: five shades each,
+        // from the face turned full toward the light to the one turned away.
+        let roofs: [Rgb; 4] = [[146, 122, 76], [104, 80, 58], [118, 60, 50], [108, 88, 62]];
+        for (style, base) in roofs.iter().enumerate() {
+            for (shade, f) in [1.24, 1.10, 0.96, 0.80, 0.64].iter().enumerate() {
+                mat[M_ROOF as usize + style * ROOF_SHADES as usize + shade] = scale(*base, *f);
             }
         }
         mat[M_RIDGE as usize] = [56, 46, 40];
         mat[M_CHIMNEY as usize] = [156, 150, 142];
         mat[M_STONE as usize] = [122, 118, 110];
-        mat[M_HAY as usize] = [192, 162, 82];
+        mat[M_HAY as usize] = [214, 178, 84];
         mat[M_BANNER as usize] = [150, 40, 38];
         mat[M_ASH as usize] = [44, 40, 40];
         mat[M_SITE as usize] = [104, 86, 62];
@@ -146,21 +154,34 @@ impl Pal {
         mat[M_LOGS as usize] = [136, 100, 62];
         mat[M_HIDE as usize] = [188, 166, 132];
         mat[M_ORE as usize] = [34, 32, 36];
+        mat[M_SILO as usize] = [200, 180, 132];
+        mat[M_SILO as usize + 1] = [150, 130, 94];
+        mat[M_SPOIL as usize] = [158, 154, 146];
+        mat[M_SPOIL as usize + 1] = [108, 104, 100];
+        mat[M_RUST as usize] = [176, 104, 66];
+        mat[M_RUST as usize + 1] = [124, 70, 50];
+        mat[M_HIVE as usize] = [222, 190, 96];
+        mat[M_HIVE as usize + 1] = [120, 92, 56];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
 
         // --- Fields ---------------------------------------------------------
-        // The colour tells how far along the crop is.
+        // The colour tells how far along the crop is: soil, shoots, greens,
+        // then the crop's own colour as it ripens.
+        let soil: Rgb = [90, 68, 48];
+        let shoots: Rgb = [104, 96, 58];
+        let grown = |young: Rgb, full: Rgb, turning: Rgb, ripe: Rgb| -> [Rgb; 8] {
+            [[0; 3], soil, shoots, young, mix(young, full, 0.5), full, turning, ripe]
+        };
         let crop = [
-            [0, 0, 0],
-            [90, 68, 48],   // sown: tilled soil
-            [104, 96, 58],  // first shoots
-            [112, 126, 66], // light green
-            [98, 132, 60],  // green
-            [84, 122, 52],  // deep green
-            [146, 144, 64], // turning
-            [196, 164, 80], // ripe: gold
-            [0, 0, 0],
+            // Wheat: green to gold.
+            grown([112, 126, 66], [84, 122, 52], [146, 144, 64], [196, 164, 80]),
+            // Potatoes: low dark leaves, flowering pale when ready.
+            grown([86, 112, 60], [58, 96, 52], [70, 104, 60], [96, 124, 84]),
+            // Hemp: tall and blue-green.
+            grown([84, 124, 84], [50, 104, 78], [44, 96, 74], [58, 112, 96]),
+            // Hops: bright bines turning yellow-green with cones.
+            grown([118, 142, 70], [102, 148, 58], [140, 160, 64], [174, 178, 78]),
         ];
         let stubble_a = key([[98, 80, 56], [108, 100, 62], [152, 134, 86], [122, 110, 90]], yf);
         let stubble_b = key([[108, 90, 62], [96, 80, 56], [98, 82, 58], [100, 90, 76]], yf);
@@ -192,10 +213,13 @@ impl Pal {
             snow_roof: sc(0.94),
             snow_canopy: [0, sc(0.45), sc(0.28), sc(0.12), sc(0.45), sc(0.28), sc(0.12), sc(0.62), sc(0.30), sc(0.08)],
             crop,
+            soil,
             stubble,
             stubble_thr,
             daylight: day,
             ambient,
+            // Shadows are deepest under a high sun and gone by night.
+            shadow: 256 - (76.0 * day) as u32,
         }
     }
 }

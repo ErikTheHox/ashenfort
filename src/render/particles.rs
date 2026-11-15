@@ -75,13 +75,13 @@ impl Particles {
             if p.x < x0 || p.y < y0 || p.x > x1 || p.y > y1 {
                 continue;
             }
-            // Emission point in local (u, v) coordinates, and puffs per second.
-            let (hw, hd) = p.kind.half();
-            let (u, v, rate) = match b.kind() {
-                Kind::FirePit if b.heat > 0 => (0.0, 0.0, 9.0),
-                Kind::TownHall => (-8.0, -4.0, 3.0),
-                Kind::House if b.heat > 0 => (hw * 0.45 + 1.0, -hd * 0.55 + 1.0, 2.6),
-                Kind::House if b.residents > 0 && mealtime => (hw * 0.45 + 1.0, -hd * 0.55 + 1.0, 1.0),
+            // Where the smoke rises, in local (u, v) coordinates, and puffs per second.
+            let Some((u, v)) = b.kind().chimney() else { continue };
+            let rate = match b.kind() {
+                Kind::FirePit if b.heat > 0 => 9.0,
+                Kind::TownHall => 3.0,
+                Kind::House if b.heat > 0 => 2.6,
+                Kind::House if b.residents > 0 && mealtime => 1.0,
                 _ => continue,
             };
             if self.puffs.len() < MAX_SMOKE && self.rng.f32() < rate * dt / z {

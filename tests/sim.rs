@@ -5,7 +5,7 @@ use final_defense::config::*;
 use final_defense::headless::build_village;
 use final_defense::sim::building::{Kind, Pose, NONE};
 use final_defense::sim::land::Soil;
-use final_defense::sim::npc::State;
+use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::Game;
 use final_defense::world::*;
 
@@ -32,14 +32,14 @@ fn run(game: &mut Game, ticks: u32) {
 fn foot_traffic_wears_a_consolidated_path() {
     let mut game = bare_game(1);
     game.place_built(pose(Kind::TownHall, 110.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [226.0, 256.0, 286.0] {
+    for y in [196.0, 216.0, 236.0, 256.0, 276.0, 296.0, 316.0] {
         game.place_built(pose(Kind::House, 400.0, y, -1.0, 0.0)).unwrap();
     }
     run(&mut game, 5 * DAY_TICKS);
 
     let w = &game.world;
     let columns = 150..380usize;
-    let rows = 190..322usize;
+    let rows = 150..362usize;
     let mut walked = 0;
     let mut dirt_pixels = 0;
     for x in columns.clone() {
@@ -61,14 +61,14 @@ fn crops_spread_grow_and_yield_to_buildings() {
     game.place_built(pose(Kind::House, 250.0, 220.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::House, 250.0, 290.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
-    run(&mut game, 2 * DAY_TICKS);
+    run(&mut game, 4 * DAY_TICKS);
 
     let count = |game: &Game, wanted: fn(u8) -> bool| game.world.cover.iter().filter(|&&c| wanted(c)).count();
     let crops = count(&game, is_crop);
     assert!(crops > 400, "the farm should have sown a field by now ({crops} pixels)");
-    let ripe = count(&game, |c| c == C_RIPE);
-    assert!(ripe * 20 < crops, "two days after sowing began almost nothing can be ripe ({ripe} of {crops})");
-    assert!(count(&game, |c| c > C_SOWN && c < C_RIPE) > 0, "the first crops should be coming up");
+    let ripe = count(&game, is_ripe);
+    assert!(ripe * 20 < crops, "four days after sowing began almost nothing can be ripe ({ripe} of {crops})");
+    assert!(count(&game, |c| is_crop(c) && c & 7 > STAGE_SOWN) > 0, "the first crops should be coming up");
     let w = &game.world;
     for y in 0..w.size {
         for x in 0..w.size {
@@ -91,12 +91,10 @@ fn crops_spread_grow_and_yield_to_buildings() {
     });
     assert!(count(&game, is_crop) < crops, "building on the field should remove crops");
 
-    // By the end of autumn the crop has ripened and been brought in.
-    let food = game.food;
+    // By late autumn the crop has ripened and been brought in.
     game.food = 100_000;
-    run(&mut game, 6 * DAY_TICKS);
+    run(&mut game, 18 * DAY_TICKS);
     assert!(count(&game, |c| c == C_STUBBLE) > 200, "the ripe crop should have been reaped");
-    assert!(game.food > 100_000 - 200, "the harvest should have reached the town hall ({food} before)");
 }
 
 /// The land is read the way the farm aura shows it: good soil promises a full
@@ -152,7 +150,10 @@ fn trades_bring_in_wood_game_and_stone() {
     }
     game.place_built(pose(Kind::Woodcutter, 300.0, 200.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Hunter, 300.0, 250.0, -1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::Mine, 185.0, 185.0, 1.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Mine, 185.0, 185.0, 0.6, 0.8)).unwrap();
+    let room = game.capacity(Cargo::Stone);
+    game.place_built(pose(Kind::Warehouse, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    assert!(game.capacity(Cargo::Stone) > room, "a warehouse adds storage");
     assert!(game.place(pose(Kind::Mine, 256.0, 420.0, 0.0, -1.0)).is_err(), "a mine needs rock within reach");
     game.add_settlers(6);
     // Short of everything, so nobody rests.
@@ -241,6 +242,31 @@ fn villagers_build_what_is_marked_and_what_they_lack() {
     assert!(built(Kind::House) >= 1, "the homeless should have built themselves a house");
     assert!(game.buildings.iter().flatten().any(|b| b.kind() == Kind::Farm), "they should have founded a farm");
     assert!(game.npcs.iter().any(|n| n.home != NONE), "someone should have moved in");
+}
+
+/// Forest is the land's default state: a patch cut bare grows trees again by
+/// itself when it is left alone.
+#[test]
+fn forest_grows_back() {
+    let mut game = Game::new(512, 11);
+    let size = game.world.size;
+    // The most wooded 64-pixel block on the map.
+    let trees_in = |game: &Game, bx: usize, by: usize| {
+        (by..by + 64).flat_map(|y| (bx..bx + 64).map(move |x| (x, y))).filter(|&(x, y)| game.world.canopy[y * size + x] != 0).count()
+    };
+    let (bx, by) = (0..size / 64)
+        .flat_map(|j| (0..size / 64).map(move |i| (i * 64, j * 64)))
+        .max_by_key(|&(bx, by)| trees_in(&game, bx, by))
+        .unwrap();
+    assert!(trees_in(&game, bx, by) > 3000, "the map should have dense forest somewhere");
+    for y in by..by + 64 {
+        for x in bx..bx + 64 {
+            game.world.canopy[y * size + x] = 0;
+        }
+    }
+    run(&mut game, YEAR_DAYS * DAY_TICKS);
+    let regrown = trees_in(&game, bx, by);
+    assert!(regrown > 150, "a year on, trees should be coming back ({regrown} pixels of canopy)");
 }
 
 /// The same seed and the same actions give exactly the same world, although

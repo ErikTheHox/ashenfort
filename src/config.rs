@@ -12,11 +12,12 @@ pub const CELL: usize = 4;
 pub const TICKS_PER_SEC: u32 = 20;
 /// One day = 3 minutes at speed x1.
 pub const DAY_TICKS: u32 = 3600;
-pub const SEASON_DAYS: u32 = 3;
+/// Eight days to a season, thirty-two to a year.
+pub const SEASON_DAYS: u32 = 8;
 pub const YEAR_DAYS: u32 = SEASON_DAYS * 4;
 pub const YEAR_TICKS: u32 = YEAR_DAYS * DAY_TICKS;
-/// Simulation speeds selectable with keys 1-4.
-pub const SPEEDS: [u32; 4] = [1, 2, 4, 8];
+/// Simulation speeds, picked with the keys 1-3 or the buttons in the top bar.
+pub const SPEEDS: [u32; 3] = [1, 2, 4];
 
 // --- Daily schedule (fractions of a day) --------------------------------------
 // Work follows the light: people rise just before sunrise, stop work a while
@@ -24,6 +25,8 @@ pub const SPEEDS: [u32; 4] = [1, 2, 4, 8];
 pub const WAKE_BEFORE_SUNRISE: f32 = 0.01;
 pub const EVENING_BEFORE_SUNSET: f32 = 0.09;
 pub const SLEEP_AFTER_SUNSET: f32 = 0.13;
+/// How long people sit on their porches before going in for the night.
+pub const PORCH_TIME: f32 = 0.09;
 /// Each villager shifts the schedule by up to this much, so they do not move as one.
 pub const T_STAGGER: f32 = 0.05;
 
@@ -77,24 +80,40 @@ pub const CHORD_SLACK: f32 = 1.02;
 // --- People ----------------------------------------------------------------
 /// Walking speed in pixels per tick.
 pub const NPC_SPEED: f32 = 0.7;
-pub const START_SETTLERS: u32 = 6;
-pub const START_FOOD: u32 = 300;
-pub const START_WOOD: u32 = 60;
+pub const START_SETTLERS: u32 = 32;
+pub const START_FOOD: u32 = 800;
+pub const START_WOOD: u32 = 160;
 /// A house is one household: two adults and their children.
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants are considered this often. They come if stored food exceeds
-/// population x IMMIGRANT_FOOD_DAYS and not too many are already homeless.
+/// Immigrants are considered this often. They come if there is food in store
+/// to see everyone through to the next harvest, and not too many are already
+/// without a roof.
 pub const IMMIGRATION_TICKS: u64 = 300;
-pub const IMMIGRANT_FOOD_DAYS: u32 = 6;
+
+// --- Stores ----------------------------------------------------------------
+/// How many kinds of goods there are (see `sim::npc::Cargo`).
+pub const GOODS: usize = 8;
+/// What the town hall can hold, and what each warehouse adds: food, wood,
+/// stone, coal, iron, hemp, hops, honey. What is brought in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80];
+/// Villagers found another warehouse while there is room for less than this
+/// many days of food per head.
+pub const STORE_FOOD_DAYS: u32 = 22;
+/// A mine keeps what it digs (and an apiary its honey) in MINE_SLOTS storage
+/// slots of SLOT_UNITS each, until someone carries it to a store, one slot's
+/// worth at a time.
+pub const MINE_SLOTS: u8 = 3;
+pub const SLOT_UNITS: u8 = 5;
 
 // --- Building --------------------------------------------------------------
 /// The player marks sites; villagers do the building. Left to themselves they
 /// also found what they lack, but never more than this many sites at once, so
 /// what has been started (the player's sites included) is finished first.
-pub const MAX_OPEN_SITES: usize = 4;
+pub const MAX_OPEN_SITES: usize = 8;
 /// Villagers found another farm when there are more than this many of them per farm.
 pub const PEOPLE_PER_FARM: usize = 20;
 /// A fire pit is founded for homes with none within this many pixels.
@@ -104,24 +123,22 @@ pub const MAX_HOMELESS: usize = 8;
 
 // --- Life ------------------------------------------------------------------
 /// Days of childhood (a year): children do not work.
-pub const CHILD_DAYS: i32 = 12;
-/// Villagers die of old age somewhere between these ages, in days.
-pub const LIFE_DAYS: (u32, u32) = (60, 84);
+pub const CHILD_DAYS: i32 = YEAR_DAYS as i32;
+/// Villagers die of old age somewhere between these ages, in days (5-7 years).
+pub const LIFE_DAYS: (u32, u32) = (5 * YEAR_DAYS, 7 * YEAR_DAYS);
 /// Chance per day that a house with two adults, a free bed and a fed village
 /// has a child, by season: spring, summer, autumn, winter.
-pub const BIRTH_CHANCE: [f32; 4] = [0.14, 0.07, 0.03, 0.01];
-/// Children are only born while stored food exceeds population x this.
-pub const BIRTH_FOOD_DAYS: u32 = 3;
+pub const BIRTH_CHANCE: [f32; 4] = [0.05, 0.026, 0.011, 0.004];
 /// Cold builds up each winter night: fast without a home, slowly in a home
 /// with no fuel. A warm night clears it. At COLD_LIMIT a grown villager
 /// freezes to death; children and the very old at COLD_LIMIT_FRAIL, so a
 /// winter without fuel takes the weakest rather than everyone.
 pub const COLD_HOMELESS: u8 = 3;
 pub const COLD_UNHEATED: u8 = 1;
-pub const COLD_LIMIT: u8 = 6;
-pub const COLD_LIMIT_FRAIL: u8 = 3;
+pub const COLD_LIMIT: u8 = 10;
+pub const COLD_LIMIT_FRAIL: u8 = 5;
 /// The last days of a life count as old age.
-pub const FRAIL_DAYS: i32 = 10;
+pub const FRAIL_DAYS: i32 = 24;
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
 pub const SNOW_PACE: f32 = 0.7;
 /// How eagerly newcomers arrive, by season.
@@ -138,7 +155,7 @@ pub const FIELD_RADIUS: i32 = 72;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 3;
 pub const HARVEST_TICKS: u32 = 2;
-pub const HARVEST_PX_PER_FOOD: u32 = 10;
+pub const HARVEST_PX_PER_FOOD: u32 = 4;
 /// Food a farmer carries before walking it to the town hall.
 pub const CARRY_MAX: u8 = 10;
 
@@ -149,19 +166,37 @@ pub const CHOP_TICKS: u32 = 150;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const WOOD_CARRY: u8 = 6;
 /// Woodcutters rest while the village has this much wood per house and fire.
-pub const WOOD_PER_HEARTH: u32 = 6;
+pub const WOOD_PER_HEARTH: u32 = 10;
+/// Canopy pixels that make one unit of wood when land is cleared for a
+/// building site or a field.
+pub const CANOPY_PER_WOOD: u32 = 30;
 /// Trees return to land left alone: saplings tried per day, per million pixels.
-pub const SAPLINGS_PER_MILLION: usize = 500;
+pub const SAPLINGS_PER_MILLION: usize = 200;
 /// Game lives in the forest, counted per GAME_REGION-pixel square: at most
 /// GAME_MAX animals where it is all trees, growing back by GAME_REGROWTH a day.
 pub const GAME_REGION: usize = 128;
 pub const GAME_MAX: f32 = 4.0;
 pub const GAME_REGROWTH: f32 = 0.5;
-/// Ticks spent stalking, and food from one kill.
-pub const HUNT_TICKS: u32 = 300;
+/// Food from one kill.
 pub const GAME_FOOD: u8 = 5;
-/// Hunters rest while the village has this many days of food.
-pub const HUNT_UNTIL_FOOD_DAYS: u32 = 10;
+/// The woods also give mushrooms, berries and roots: at most FORAGE_MAX
+/// gatherings per region where it is all trees, growing back by
+/// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.
+pub const FORAGE_MAX: f32 = 6.0;
+pub const FORAGE_REGROWTH: f32 = 1.5;
+pub const FORAGE_FOOD: u8 = 2;
+/// Ticks a forager spends at each spot, and how much the pack holds before
+/// it is brought in.
+pub const FORAGE_TICKS: u32 = 150;
+pub const PACK: u8 = 12;
+/// Bees work the open ground within this many pixels of their hives; a farm
+/// that close reaps a fifth more. Honey a day at most, in the warm seasons.
+pub const BEE_REACH: f32 = 90.0;
+pub const HONEY_PER_DAY: f32 = 3.0;
+/// Villagers set up hives when there are this many farms per apiary.
+pub const FARMS_PER_APIARY: usize = 3;
+/// Villagers only found a hunter's hut where there is at least this much game about.
+pub const GAME_WORTH_HUNTING: f32 = 24.0;
 /// How far a mine reaches, ticks per pixel quarried, and pixels per unit.
 pub const QUARRY_RADIUS: i32 = 56;
 pub const QUARRY_TICKS: u32 = 12;

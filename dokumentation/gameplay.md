@@ -2,10 +2,14 @@
 
 Every number here lives in `src/config.rs`.
 
+You are a god, not a ruler. You mark where buildings should stand; the villagers build them, and
+found what they lack themselves. They choose their own crops, jobs and errands.
+
 ## The land
 
-Forest is the land's default state: about two thirds of it is under trees. The game starts in
-a clearing in the middle of an 8192×8192 pixel map. Each kind of ground behaves differently.
+Forest is the land's default state: dense, closed forest covers more than half of the 8192×8192
+pixel map, right up to the small glade where the game starts. Each kind of ground behaves
+differently.
 
 | Ground | Farming | Walking | Notes |
 |---|---|---|---|
@@ -13,45 +17,71 @@ a clearing in the middle of an 8192×8192 pixel map. Each kind of ground behaves
 | Dry grass | Poor soil (50%) | Normal | Large dry regions |
 | Bare earth | Middling soil (75%) | Normal | |
 | Rock | Nothing grows | Slower | Stone mines quarry it |
-| Coal seam | Nothing grows | Slower | Dark veins in rocky ground; coal mines quarry it |
+| Coal seam | Nothing grows | Slower | Black veins in rocky ground |
+| Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground |
 | Sand | Nothing grows | Slow | Lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
 | Marsh | Nothing grows | Very slow | Too wet to build on |
 | Water | — | Impassable | |
 
+There is always an outcrop with coal and one with iron a short walk from the start.
+
 Forest is slower to walk through and hides whoever is under the trees. Worn paths are faster
-than any ground. Trees grow back on land that is left alone — not on paths, fields or right next
-to buildings — over a few years.
+than any ground. Trees grow back on land that is left alone.
+
+One light, in the north-west, lights the whole world: every roof face is shaded by the way it
+faces, and buildings and trees throw short shadows to the south-east.
 
 ## Buildings
 
-You mark a site (any position, any angle); villagers build it in stages.
+You mark a site at any position and any angle (press and drag to aim the door, or `Q`/`E`).
+Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
+the work stops. Trees felled to clear a site count toward its timber.
 
-| Building | Key | Workers | What it does |
-|---|---|---|---|
-| Town hall | `T` | — | The centre: stores everything, people eat here. Only one; the button disappears once it is marked. |
-| House | `H` | — | One household: two adults and up to three children |
-| Farm | `F` | 4 | Sows and reaps the ground around it |
-| Fire pit | `P` | — | Where people gather; burns a log a day |
-| Woodcutter | `L` | 2 | Fells trees for wood, as far away as it takes |
-| Hunter | `U` | 2 | Hunts game in the forest, as far away as it takes |
-| Stone mine | `M` | 3 | Quarries rock within reach; needs rock nearby |
-| Coal mine | `C` | 3 | Quarries a coal seam within reach |
+Each kind has its own outline so it can be recognised at a glance.
+
+| Building | Key | Shape | Workers | Wood | What it does |
+|---|---|---|---|---|---|
+| Town hall | `T` | Cross | — | 0 | The centre: a store, and where people eat. Only one. |
+| House | `H` | Square, with a porch | — | 8 | One household: two adults, up to three children |
+| Farm | `F` | Barn and round silo | 4 | 10 | Sows and reaps the ground around it |
+| Fire pit | `P` | Ring of stones | — | 2 | Where people gather; burns a log a day |
+| Warehouse | `G` | Long beamed shed | — | 12 | Adds storage |
+| Apiary | `B` | Three hives | — | 2 | Bees make honey; farms nearby reap a fifth more |
+| Woodcutter | `L` | Cabin and log stack | 2 | 0 | Fells trees, as far away as it takes |
+| Forager | `U` | Cabin and drying shed | 2 | 4 | Roams the woods for game, mushrooms and berries |
+| Stone mine | `M` | Shaft house and yard | 3 | 8 | Quarries rock within reach |
+| Coal mine | `C` | Shaft house and yard | 3 | 8 | Quarries a coal seam within reach |
+| Iron mine | `I` | Shaft house and yard | 3 | 8 | Quarries an iron vein within reach |
 
 ### What the villagers do on their own
 
-One site at a time, never more than four open, and only after yours:
+One site at a time, never more than eight open, and yours come first:
 
 | Need | Response |
 |---|---|
-| More homeless adults than room in houses | A house next to existing ones, door toward the nearest path |
-| More people than farms and hunters can feed | A farm where the soil is good, else a hunter at the forest's edge |
+| More homeless adults than free beds | A house next to existing ones, door toward the nearest path |
+| More people than farms and foragers can feed | A farm where the soil is good, else a forager's hut where there is game |
 | The woodpile low and too few woodcutters | A woodcutter at the forest's edge |
+| Too little room for the harvest | A warehouse |
+| Farms without bees | An apiary |
 | A home with no fire within 200 px | A fire pit nearby |
 
 They do not found mines; those are yours to place.
 
-## Farms and the aura
+## Stores
+
+Goods are kept in the town hall and in warehouses, which set how much of each can be held. What
+is brought in beyond that is lost. People carry what they gather to the nearest store.
+
+Goods: food, wood, stone, coal, iron, hemp, hops, honey. Stone, iron, hemp and hops have no use
+yet; they are for later buildings (the blacksmith, the brewery).
+
+A mine keeps what it digs in three storage slots in its yard, each a square block that appears
+when full. Villagers with nothing else to do carry the blocks to a store. A mine with full slots
+stops digging; an apiary keeps its honey the same way.
+
+## Farms
 
 While you place a farm (or point at one), the ground it can reach is tinted:
 
@@ -65,21 +95,32 @@ While you place a farm (or point at one), the ground it can reach is tinted:
 | Thin tint | Forest: good land once cleared, which is slow |
 
 A line under the cursor gives the sum: how good the field would be, how many people it would
-feed, and how much forest stands in the way. Hunters, woodcutters and mines show a similar line.
+feed, and how much forest stands in the way.
 
-Crops are sown pixel by pixel in spring, then each pixel grows on its own through visible
-stages — tilled soil, shoots, greens, turning, gold — a little faster on better soil. From
-midsummer the farmers reap whatever has ripened, every day until winter. What still stands in
-winter dies. Poor soil gives a thinner harvest.
+Each farm chooses its own crop every spring. Food comes first: potatoes where the soil is poor,
+wheat where it is good. Once the village has food to spare, up to a third of the farms turn to
+hemp and hops, whichever there is less of.
+
+| Crop | Looks like | Gives |
+|---|---|---|
+| Wheat | Close furrows, turning gold | Food |
+| Potatoes | Ridged rows with bare earth between | Food; grows well even in poor soil |
+| Hemp | Tall dark lines up and down | Hemp |
+| Hops | A grid of poles | Hops |
+
+A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
+field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.
+What still stands in winter dies.
 
 ## Seasons
 
-A year is 12 days: three per season. A day is 3 minutes at speed ×1.
+A year is 32 days: eight per season. A day is 3 minutes at speed ×1.
 
 | | Spring | Summer | Autumn | Winter |
 |---|---|---|---|---|
 | Daylight (work hours) | Medium | Long | Medium | Short |
 | Fields | Sowing | Growing, first reaping | Reaping | Nothing; standing crops die |
+| Woods | Forage | Forage | Forage | Game only |
 | Births | Most | Some | Few | Rare |
 | Newcomers | Normal | Normal | Normal | Few |
 | Fuel | — | — | — | Every lived-in house burns one a day |
@@ -87,21 +128,26 @@ A year is 12 days: three per season. A day is 3 minutes at speed ×1.
 
 ## People
 
-- **Routine:** work by day (their job, else building, else sitting by a fire), eat at the town
-  hall in the evening, gather at the fire pit, sleep at home.
+The village starts with 32 settlers.
+
+- **Routine:** by day their job, else building or carrying goods, else sitting by a fire. In the
+  evening they eat at the town hall and gather at the fire pit. Then home — to the porch, where
+  they sit out the evening before going in.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.
-  They do not work, grow up in a year, then leave to make a home of their own.
+  They play around the house, do not work, grow up in a year, then leave to make a home of their
+  own.
 - **Old age** takes villagers after five to seven years.
-- **Hunger:** four days without food kills.
-- **Cold:** winter nights without a home kill a grown villager after two; in a house with no fuel
-  the cold builds slowly — a whole winter without fuel takes the children and the old.
+- **Hunger:** four days without food kills. Honey is eaten when there is no food.
+- **Cold:** winter nights without a home kill a grown villager after four; in a house with no fuel
+  the cold builds slowly — a winter without fuel takes the children and the old.
+- **Newcomers** walk in from the map's edges when there is food to see everyone through to the
+  next harvest. They do not wait for a bed.
 
 ## Fuel and warmth
 
 Houses burn coal if there is any, otherwise wood. A heated house keeps its roof clear of snow
-and its chimney smoking; an empty or unheated one is buried white. That is how to read at a
-glance which houses are lived in. A fire pit without wood goes dark.
+and its chimney smoking; an empty or unheated one is buried white. A fire pit without wood goes
+dark.
 
-Woodcutters and hunters rest when the village has plenty, so the forest is not emptied for
-nothing. Game lives in the forest, is depleted by hunting and breeds back; where the forest is
-cut down it leaves.
+Woodcutters and foragers rest when the village has plenty. Game and forage live in the forest,
+are used up and come back; where the forest is cut down they are gone.

@@ -49,19 +49,64 @@ impl Game {
         trees as f32 / 64.0
     }
 
-    /// Fills the forest with as much game as it can hold.
-    pub(super) fn stock_game(&mut self) {
+    /// Fills the forest with as much game, and as much to gather, as it can hold.
+    pub(super) fn stock_wild(&mut self) {
         let regions = (self.world.size / GAME_REGION).pow(2);
-        self.game = (0..regions).map(|r| self.forest_share(r) * GAME_MAX).collect();
+        let shares: Vec<f32> = (0..regions).map(|r| self.forest_share(r)).collect();
+        self.game = shares.iter().map(|s| s * GAME_MAX).collect();
+        self.forage = shares.iter().map(|s| s * FORAGE_MAX).collect();
     }
 
     /// Daily: game breeds back toward what the forest can hold - and leaves
-    /// where the forest has been cut down.
-    pub(super) fn breed_game(&mut self) {
+    /// where the forest has been cut down. Mushrooms, berries and roots come
+    /// back too, except in winter, when there is nothing to gather.
+    pub(super) fn renew_wild(&mut self, winter: bool) {
         for r in 0..self.game.len() {
             let share = self.forest_share(r);
             self.game[r] = (self.game[r] + share * GAME_REGROWTH).min(share * GAME_MAX);
+            self.forage[r] = if winter { 0.0 } else { (self.forage[r] + share * FORAGE_REGROWTH).min(share * FORAGE_MAX) };
         }
+    }
+
+    /// Gathers what grows around a point: food, or nothing if it has been picked clean.
+    pub(super) fn gather(&mut self, x: f32, y: f32) -> u8 {
+        let r = self.region_of(x, y);
+        if self.forage[r] < 1.0 {
+            return 0;
+        }
+        self.forage[r] -= 1.0;
+        FORAGE_FOOD
+    }
+
+    /// Where a forager at (x, y) goes next: the best of the regions around
+    /// (most game and most to gather), if any is worth the walk and still
+    /// within reach of the hut.
+    pub(super) fn roam(&self, x: f32, y: f32, hut: u16, id: u32) -> Option<(f32, f32)> {
+        let home = self.buildings.get(hut as usize)?.as_ref().map(|b| (b.pose.x, b.pose.y))?;
+        let per_row = (self.world.size / GAME_REGION) as i32;
+        let (cx, cy) = (x as i32 / GAME_REGION as i32, y as i32 / GAME_REGION as i32);
+        let reach = (LODGE_RADIUS * CELL) as f32 - GAME_REGION as f32;
+        let tick = self.clock.tick as u32;
+        let mut best: Option<(f32, (f32, f32))> = None;
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let (rx, ry) = (cx + dx, cy + dy);
+                if rx < 0 || ry < 0 || rx >= per_row || ry >= per_row {
+                    continue;
+                }
+                let r = (ry * per_row + rx) as usize;
+                // A little chance in the choice, so two foragers do not shadow each other.
+                let worth = self.game[r].floor() * GAME_FOOD as f32 + self.forage[r].floor() * FORAGE_FOOD as f32;
+                let luck = (hash2(id, r as u32, tick) & 255) as f32 / 256.0;
+                let h = hash2(r as u32, id, tick);
+                let spot = ((rx as usize * GAME_REGION + (h as usize & 127)) as f32, (ry as usize * GAME_REGION + ((h >> 8) as usize & 127)) as f32);
+                let near_home = (spot.0 - home.0).powi(2) + (spot.1 - home.1).powi(2) < reach * reach;
+                if worth >= 1.0 && near_home && self.open_px(spot.0, spot.1) && best.is_none_or(|(most, _)| worth + luck > most) {
+                    best = Some((worth + luck, spot));
+                }
+            }
+        }
+        best.map(|(_, spot)| spot)
     }
 
     /// Animals within about three regions of a point: what a hunter there can
@@ -88,9 +133,9 @@ impl Game {
         found
     }
 
-    /// The nearest stretch of forest with game in it that can be reached from
-    /// the hut: a spot under the trees to walk to.
-    pub(super) fn find_game(&self, from: (f32, f32), hut: u16) -> Option<(f32, f32)> {
+    /// The nearest stretch of forest with game in it, or something to gather,
+    /// that can be reached from the hut: a spot under the trees to walk to.
+    pub(super) fn find_forage(&self, from: (f32, f32), hut: u16) -> Option<(f32, f32)> {
         let field = self.fields.get(hut as usize)?.as_ref()?;
         let per_row = (self.world.size / GAME_REGION) as i32;
         let (cx, cy) = (from.0 as i32 / GAME_REGION as i32, from.1 as i32 / GAME_REGION as i32);
@@ -104,7 +149,8 @@ impl Game {
                     if dx.abs().max(dy.abs()) != ring || rx < 0 || ry < 0 || rx >= per_row || ry >= per_row {
                         continue;
                     }
-                    if self.game[(ry * per_row + rx) as usize] < 1.0 {
+                    let r = (ry * per_row + rx) as usize;
+                    if self.game[r] < 1.0 && self.forage[r] < 1.0 {
                         continue;
                     }
                     let Some(spot) = self.spot_under_trees(rx as usize, ry as usize, field) else { continue };
@@ -205,7 +251,7 @@ impl Game {
             return;
         }
         let size = self.world.size;
-        for _ in 0..size * size / 1_000_000 * SAPLINGS_PER_MILLION {
+        for _ in 0..size * size * SAPLINGS_PER_MILLION / 1_000_000 {
             let (x, y) = (self.rng.below(size as u32) as i32, self.rng.below(size as u32) as i32);
             let roll = self.rng.f32();
             let w = &self.world;

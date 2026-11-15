@@ -26,6 +26,7 @@ impl Game {
         let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && n.adult(day)).count();
         let adults = self.adults_by_home();
         let (mut beds, mut farms, mut hunters, mut cutters, mut hearths) = (0usize, 0usize, 0usize, 0usize, 0usize);
+        let (mut stores_coming, mut hives) = (0u32, 0usize);
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b else { continue };
             match b.kind() {
@@ -39,6 +40,8 @@ impl Game {
                 Kind::Farm => farms += 1,
                 Kind::Hunter => hunters += 1,
                 Kind::Woodcutter => cutters += 1,
+                Kind::Warehouse => stores_coming += !b.built as u32,
+                Kind::Apiary => hives += 1,
                 _ => {}
             }
         }
@@ -52,14 +55,38 @@ impl Game {
         {
             return;
         }
-        // Then fuel, when the woodpile runs low.
-        if hearths > cutters * HEARTHS_PER_WOODCUTTER
-            && self.wood < hearths as u32 * WOOD_PER_HEARTH
+        // Then timber and fuel, when the woodpile runs low.
+        if hearths >= cutters * HEARTHS_PER_WOODCUTTER
+            && self.wood < hearths as u32 * WOOD_PER_HEARTH + 20
             && self.found_lodge(Kind::Woodcutter, centre)
         {
             return;
         }
+        // Room for the harvest: a warehouse before the stores overflow.
+        let room = self.capacity(super::npc::Cargo::Food) + stores_coming * WAREHOUSE_STORE[0];
+        if room < self.npcs.len() as u32 * STORE_FOOD_DAYS && self.found_near_hall(Kind::Warehouse, centre) {
+            return;
+        }
+        // Bees, once there are fields for them to work.
+        if farms >= (hives + 1) * FARMS_PER_APIARY && self.found_near_hall(Kind::Apiary, centre) {
+            return;
+        }
         self.found_fire();
+    }
+
+    /// A building somewhere in the village, not far from the hall.
+    fn found_near_hall(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
+        for _ in 0..24 {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(36.0, 130.0);
+            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+            let (dx, dy) = self.face_path(x, y);
+            let pose = Pose { kind, x, y, dx, dy };
+            if self.free_ground(&pose) {
+                return self.place(pose).is_ok();
+            }
+        }
+        false
     }
 
     /// A house next to an existing one (or the hall), as close to the centre as
@@ -78,7 +105,7 @@ impl Game {
             let (ux, uy) = self.unit();
             let r = clear + self.rng.range(0.0, 16.0);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
-            let (dx, dy) = self.face_path(x, y, centre);
+            let (dx, dy) = self.face_path(x, y);
             let pose = Pose { kind: Kind::House, x, y, dx, dy };
             let d = (x - centre.0).powi(2) + (y - centre.1).powi(2);
             if best.as_ref().is_none_or(|(best_d, _)| d < *best_d) && self.free_ground(&pose) {
@@ -101,7 +128,8 @@ impl Game {
             if farms.iter().any(|f| (f.0 - x).powi(2) + (f.1 - y).powi(2) < 110.0 * 110.0) {
                 continue;
             }
-            let pose = Pose { kind: Kind::Farm, x, y, dx: -ux, dy: -uy };
+            let (dx, dy) = self.face_path(x, y);
+            let pose = Pose { kind: Kind::Farm, x, y, dx, dy };
             if !self.free_ground(&pose) {
                 continue;
             }
@@ -125,8 +153,10 @@ impl Game {
                 let (ux, uy) = self.unit();
                 let r = self.rng.range(near, far);
                 let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
-                let pose = Pose { kind, x, y, dx: -ux, dy: -uy };
-                if !self.free_ground(&pose) {
+                let (dx, dy) = self.face_path(x, y);
+                let pose = Pose { kind, x, y, dx, dy };
+                // A hunter's hut is no use where the game has been hunted out.
+                if !self.free_ground(&pose) || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
                     continue;
                 }
                 fallback.get_or_insert(pose);
@@ -161,7 +191,7 @@ impl Game {
         for _ in 0..16 {
             let (ux, uy) = self.unit();
             let r = self.rng.range(16.0, 30.0);
-            let pose = Pose { kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: -ux, dy: -uy };
+            let pose = Pose { kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
             if self.free_ground(&pose) {
                 return self.place(pose).is_ok();
             }
@@ -189,8 +219,9 @@ impl Game {
     }
 
     /// The direction a door at (x, y) should face: toward the most worn ground
-    /// close by, or toward the centre of the village if there is no path.
-    fn face_path(&self, x: f32, y: f32, centre: (f32, f32)) -> (f32, f32) {
+    /// close by, or any which way if there is no path. Nothing is lined up on
+    /// the town hall.
+    fn face_path(&mut self, x: f32, y: f32) -> (f32, f32) {
         let mut best = (2 * WEAR_DIRT as u32, None);
         for (dx, dy) in DIRS {
             let len = ((dx * dx + dy * dy) as f32).sqrt();
@@ -207,10 +238,9 @@ impl Game {
                 best = (worn, Some((ux, uy)));
             }
         }
-        best.1.unwrap_or_else(|| {
-            let (dx, dy) = (centre.0 - x, centre.1 - y);
-            let len = (dx * dx + dy * dy).sqrt().max(1.0);
-            (dx / len, dy / len)
-        })
+        match best.1 {
+            Some(toward_path) => toward_path,
+            None => self.unit(),
+        }
     }
 }

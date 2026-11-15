@@ -156,7 +156,8 @@ impl Default for Renderer {
 /// Colour of one world pixel. `wear` is passed in because zoomed-out views use
 /// the maximum over the block they cover.
 #[inline]
-fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8, flicker: u32) -> [u8; 4] {
+fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
+    let Scene { w, pal, noise, flicker, shadows } = *scene;
     let i = y * w.size + x;
     let h = hash2(x as u32, y as u32, 7);
     let roll = (h >> 8) & 255;
@@ -185,7 +186,7 @@ fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8,
             } else if cov == M_DOOR && pal.daylight < 0.5 {
                 alpha = EMISSIVE;
                 pal.mat[cov as usize]
-            } else if (M_ROOF..M_ROOF_END).contains(&cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {
+            } else if takes_snow(cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {
                 // Under a building the wear layer holds its warmth: a heated
                 // roof stays clear while a cold one is buried.
                 snow
@@ -193,11 +194,32 @@ fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8,
                 pal.mat[cov as usize]
             }
         } else if is_crop(cov) {
-            // Furrows.
-            if y & 1 == 0 {
-                f = (f * 232) >> 8;
+            // Each crop is laid out its own way, so fields can be told apart:
+            // wheat in close furrows, potatoes in ridged rows with bare earth
+            // between, hemp in tall lines up and down, hops on a grid of poles.
+            let (crop, stage) = (crop_of(cov), (cov & 7) as usize);
+            let color = pal.crop[crop as usize][stage];
+            let up = stage > 2;
+            match crop {
+                POTATO if up && y.is_multiple_of(3) => pal.soil,
+                HEMP if up && x & 1 == 0 => {
+                    f = (f * 200) >> 8;
+                    color
+                }
+                HOPS if up && x.is_multiple_of(3) && y.is_multiple_of(3) => pal.mat[M_RIDGE as usize],
+                HOPS if up && (x.is_multiple_of(3) || y.is_multiple_of(3)) => pal.soil,
+                WHEAT if y & 1 == 0 => {
+                    f = (f * 232) >> 8;
+                    color
+                }
+                _ => color,
             }
-            pal.crop[cov as usize]
+        } else if cov == C_PORCH {
+            // Planks.
+            if (x + y) & 1 == 0 {
+                f = (f * 226) >> 8;
+            }
+            pal.mat[M_FRAME as usize]
         } else if cov == C_STUBBLE {
             pal.stubble[(field_roll < pal.stubble_thr) as usize]
         } else {
@@ -216,7 +238,7 @@ fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8,
                 }
                 // Dither between wear levels.
                 let lvl = ((wear as u32 + (h & 15)) >> 4).min(15);
-                if (g == G_ROCK || g == G_COAL) && wear < 24 && (h >> 16) & 7 < 3 {
+                if g == G_ROCK && wear < 24 && (h >> 16) & 7 < 3 {
                     // Scrub between the stones.
                     pal.scrub
                 } else if g == G_MARSH && (h >> 16) & 31 < 3 {
@@ -228,6 +250,14 @@ fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8,
             }
         }
     };
+    // One light for the whole world, in the north-west: whatever stands up
+    // from the ground throws a short shadow to the south-east.
+    if shadows && can == 0 && w.cover[i] < C_BUILDING && x >= 2 && y >= 2 {
+        let (near, far) = (i - w.size - 1, i - 2 * w.size - 2);
+        if w.cover[near] >= C_BUILDING || w.cover[far] >= C_BUILDING || w.canopy[near] != 0 {
+            f = (f * pal.shadow) >> 8;
+        }
+    }
     [
         ((c[0] as u32 * f) >> 8).min(255) as u8,
         ((c[1] as u32 * f) >> 8).min(255) as u8,
@@ -236,7 +266,19 @@ fn world_pixel(w: &World, pal: &Pal, noise: &[u8], x: usize, y: usize, wear: u8,
     ]
 }
 
+/// What every pixel of the world pass needs to know.
+#[derive(Clone, Copy)]
+struct Scene<'a> {
+    w: &'a World,
+    pal: &'a Pal,
+    noise: &'a [u8],
+    flicker: u32,
+    /// From far out, shadows two pixels long would only be noise.
+    shadows: bool,
+}
+
 fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, frame: &mut Frame) {
+    let scene = Scene { w, pal, noise, flicker, shadows: cam.zoom <= 2 };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
     let size = w.size as i32;
@@ -265,7 +307,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, fr
                 }
                 m
             };
-            *px = world_pixel(w, pal, noise, sx as usize, sy as usize, wear, flicker);
+            *px = world_pixel(&scene, sx as usize, sy as usize, wear);
         }
     });
 }
@@ -293,11 +335,11 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let (head, body): (Rgb, Rgb) = match n.state {
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
             State::Build | State::ToBuild => (skin, [128 + tint, 104 + tint, 70]),
-            State::Work | State::ToWork | State::ToSpot | State::Chop | State::Hunt => match trade {
+            State::Work | State::ToWork | State::ToSpot | State::Chop | State::Forage => match trade {
                 // Straw hats in the fields, red for the axe, green for the bow, grey dust for the mines.
                 Some(Kind::Woodcutter) => (skin, [132 + tint, 62 + tint, 50]),
                 Some(Kind::Hunter) => (skin, [62 + tint, 92 + tint, 58]),
-                Some(Kind::Mine | Kind::CoalMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
+                Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
             _ => (skin, [86 + tint, 92 + tint, 112 + tint]),

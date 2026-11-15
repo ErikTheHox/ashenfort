@@ -6,6 +6,7 @@ use crate::sim::building::{Kind, Pose};
 use crate::sim::Game;
 use crate::ui::{Input, Session, Tool};
 use crate::time::{Clock, SEASON_NAMES};
+use crate::world::{World, G_COAL, G_IRON, G_ROCK};
 use std::path::Path;
 use std::time::Instant;
 
@@ -69,10 +70,23 @@ pub fn run(args: &Args) {
                 trees += (w.canopy[i] != 0) as usize;
             }
             let total = ground.iter().sum::<usize>() as f32 / 100.0;
-            let names = ["lush", "dry", "dirt", "rock", "coal", "sand", "gravel", "marsh", "water", "deep"];
-            let parts: Vec<String> = names.iter().zip(ground).map(|(n, g)| format!("{n} {:.1}%", g as f32 / total)).collect();
+            let parts: Vec<String> = crate::world::GROUND_NAMES.iter().zip(ground).map(|(n, g)| format!("{n} {:.1}%", g as f32 / total)).collect();
             println!("ground: {}", parts.join("  "));
-            println!("under trees: {:.1}%", trees as f32 / total);
+            // Dense forest: 64-pixel blocks at least nine tenths under trees.
+            let blocks = w.size / 64;
+            let mut dense = 0;
+            for by in 0..blocks {
+                for bx in 0..blocks {
+                    let mut covered = 0;
+                    for y in (by * 64..by * 64 + 64).step_by(4) {
+                        for x in (bx * 64..bx * 64 + 64).step_by(4) {
+                            covered += (w.canopy[y * w.size + x] != 0) as usize;
+                        }
+                    }
+                    dense += (covered * 10 >= 256 * 9) as usize;
+                }
+            }
+            println!("under trees: {:.1}% of the map; dense forest: {:.1}% of the map", trees as f32 / total, dense as f32 * 100.0 / (blocks * blocks) as f32);
         }
         "village" | "settle" => {
             if args.scenario == "village" {
@@ -90,7 +104,7 @@ pub fn run(args: &Args) {
                 }
                 let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built).count();
                 println!(
-                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} hunters {} sites {}  food {} wood {}  born {} arrived {} old {} starved {} frozen {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} hives {} sites {}  food {} wood {} honey {}  born {} arrived {} old {} starved {} frozen {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.npcs.len(),
@@ -101,9 +115,12 @@ pub fn run(args: &Args) {
                     count(Kind::FirePit),
                     count(Kind::Woodcutter),
                     count(Kind::Hunter),
+                    count(Kind::Warehouse),
+                    count(Kind::Apiary),
                     game.sites.len(),
                     game.food,
                     game.wood,
+                    game.honey,
                     game.born,
                     game.arrived,
                     game.died_old,
@@ -119,13 +136,13 @@ pub fn run(args: &Args) {
             // The village at chosen moments of the day and year.
             build_village(&mut game, c, c);
             for (day, frac, name) in [
-                (2, 0.50, "spring_noon"),
-                (2, 0.77, "spring_dusk"),
-                (2, 0.93, "spring_night"),
-                (5, 0.50, "summer_noon"),
-                (7, 0.50, "autumn_noon"),
-                (9, 0.74, "winter_dusk"),
-                (10, 0.50, "winter_noon"),
+                (3, 0.50, "spring_noon"),
+                (3, 0.77, "spring_dusk"),
+                (3, 0.93, "spring_night"),
+                (12, 0.50, "summer_noon"),
+                (19, 0.50, "autumn_noon"),
+                (26, 0.72, "winter_dusk"),
+                (27, 0.50, "winter_noon"),
             ] {
                 let target = day as u64 * DAY_TICKS as u64 + (frac * DAY_TICKS as f32) as u64;
                 while game.clock.tick < target {
@@ -137,6 +154,7 @@ pub fn run(args: &Args) {
         }
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
+        "gallery" => gallery(args),
         other => {
             eprintln!("unknown scenario '{other}'");
             std::process::exit(2);
@@ -303,6 +321,7 @@ fn ui_shots(game: Game, args: &Args) {
         (Kind::Farm, 60, 120, "farm_aura_2"),
         (Kind::Hunter, 260, 120, "hunter"),
         (Kind::Mine, 200, 50, "mine"),
+        (Kind::Warehouse, 100, 60, "warehouse"),
     ] {
         session.tool = Tool::Build(tool);
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
@@ -310,4 +329,56 @@ fn ui_shots(game: Game, args: &Args) {
     session.tool = Tool::None;
     session.cam.zoom = 4;
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "zoomed_out");
+}
+
+/// One of every building, at several angles, on open ground: to see that each
+/// can be told apart and that roofs are lit from one side whatever way they turn.
+fn gallery(args: &Args) {
+    let mut world = World::blank(512);
+    // Rock, coal and iron for the mines to stand by.
+    for (x0, ground) in [(40, G_ROCK), (150, G_COAL), (260, G_IRON)] {
+        for y in 300..360 {
+            for x in x0..x0 + 80 {
+                world.ground[y * 512 + x] = ground;
+            }
+        }
+    }
+    let mut game = Game::with_world(world, args.seed);
+    game.autonomy = false;
+    let kinds = [
+        Kind::TownHall, Kind::House, Kind::Farm, Kind::FirePit, Kind::Warehouse, Kind::Apiary, Kind::Woodcutter, Kind::Hunter,
+    ];
+    for (i, kind) in kinds.iter().enumerate() {
+        for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
+            let (s, c) = degrees.to_radians().sin_cos();
+            let pose = Pose { kind: *kind, x: 48.0 + i as f32 * 56.0 + 0.5, y: 60.0 + row as f32 * 54.0 + 0.5, dx: c, dy: s };
+            if let Err(e) = game.place_built(pose) {
+                println!("  could not place {}: {e}", kind.name());
+            }
+        }
+    }
+    for (i, kind) in [Kind::Mine, Kind::CoalMine, Kind::IronMine].iter().enumerate() {
+        for (k, degrees) in [90.0f32, 300.0].iter().enumerate() {
+            let (s, c) = degrees.to_radians().sin_cos();
+            let pose = Pose { kind: *kind, x: 60.0 + i as f32 * 110.0 + k as f32 * 40.0 + 0.5, y: 390.0 + k as f32 * 6.0, dx: c, dy: s };
+            match game.place_built(pose) {
+                Ok(idx) => {
+                    // Fill some of the storage slots, to see the blocks.
+                    if let Some(b) = game.buildings[idx as usize].as_mut() {
+                        b.stored = SLOT_UNITS * (k as u8 + 1);
+                        let b = &*b;
+                        b.restamp(&mut game.world);
+                    }
+                }
+                Err(e) => println!("  could not place {}: {e}", kind.name()),
+            }
+        }
+    }
+    game.clock.tick = DAY_TICKS as u64 / 2;
+    let mut renderer = Renderer::new();
+    for (name, x, y) in [("gallery_top", 240.0, 135.0), ("gallery_mines", 240.0, 360.0)] {
+        let mut frame = Frame::new(480, 270);
+        renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+        save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
+    }
 }

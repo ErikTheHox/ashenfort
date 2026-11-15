@@ -6,8 +6,10 @@ use crate::render::font::{text, text_shadow, text_width};
 use crate::render::{Camera, Frame, Renderer};
 use crate::sim::building::{Building, Kind, Pose};
 use crate::sim::land::Soil;
+use crate::sim::npc::Cargo;
 use crate::sim::{Command, Game};
 use crate::time::SEASON_NAMES;
+use crate::world::{CROP_NAMES, G_COAL, G_IRON, G_ROCK};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
@@ -23,7 +25,6 @@ pub enum Key {
     Tool(Tool),
     Cancel,
     Help,
-    FaceHall,
 }
 
 /// What the player did this frame. Mouse position is in framebuffer pixels.
@@ -45,40 +46,48 @@ pub struct Input {
 
 /// The build bar. Before there is a town hall it offers only that; afterwards
 /// everything else.
-const BAR: [(&str, Tool); 9] = [
+const BAR: [(&str, Tool); 12] = [
     ("T TOWN HALL", Tool::Build(Kind::TownHall)),
     ("H HOUSE", Tool::Build(Kind::House)),
     ("F FARM", Tool::Build(Kind::Farm)),
-    ("P FIRE", Tool::Build(Kind::FirePit)),
-    ("L WOOD", Tool::Build(Kind::Woodcutter)),
-    ("U HUNT", Tool::Build(Kind::Hunter)),
-    ("M MINE", Tool::Build(Kind::Mine)),
+    ("P FIRE PIT", Tool::Build(Kind::FirePit)),
+    ("G STORE", Tool::Build(Kind::Warehouse)),
+    ("B BEES", Tool::Build(Kind::Apiary)),
+    ("L WOODCUT", Tool::Build(Kind::Woodcutter)),
+    ("U FORAGER", Tool::Build(Kind::Hunter)),
+    ("M STONE", Tool::Build(Kind::Mine)),
     ("C COAL", Tool::Build(Kind::CoalMine)),
+    ("I IRON", Tool::Build(Kind::IronMine)),
     ("X CLEAR", Tool::Bulldoze),
 ];
+const BUTTON_W: i32 = 46;
 const BUTTON_H: i32 = 11;
-const TOP_BAR: i32 = 16;
+const TOP_BAR: i32 = 23;
+/// Pause and the speeds, at the right of the top bar.
+const SPEED_W: i32 = 13;
 
-const HELP: [&str; 14] = [
+const HELP: [&str; 15] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM",
-    "H F P L U M C                HOUSE, FARM, FIRE PIT, WOODCUTTER,",
-    "                             HUNTER, STONE MINE, COAL MINE",
+    "H F P G B                    HOUSE, FARM, FIRE PIT, WAREHOUSE, BEES",
+    "L U M C I                    WOODCUTTER, FORAGER, STONE, COAL, IRON",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK                        MARK THE SITE",
     "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
-    "Q  E                         TURN IT      R  FACE THE TOWN HALL",
+    "Q  E                         TURN IT - ANY ANGLE YOU LIKE",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY",
-    "SPACE  PAUSE                 1 2 3 4  SPEED",
+    "SPACE  PAUSE                 1 2 3  SPEED X1 X2 X4",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
+    "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
 ];
 
 const INK: [u8; 3] = [222, 214, 196];
 const DIM: [u8; 3] = [150, 142, 128];
 const WARN: [u8; 3] = [255, 190, 120];
+const GOOD: [u8; 3] = [170, 220, 150];
 const PANEL: [u8; 3] = [18, 16, 16];
 
 pub struct Session {
@@ -89,9 +98,9 @@ pub struct Session {
     pub paused: bool,
     pub speed: usize,
     pub help: bool,
-    /// Facing of the building being placed, in radians; follows the hall until turned by hand.
+    /// Facing of the building being placed, in radians. It is the player's to
+    /// set, and stays as set from one building to the next.
     angle: f32,
-    face_hall: bool,
     /// Where the mouse went down with a build tool: the building goes there,
     /// and dragging away from it aims the door.
     anchor: Option<(f32, f32)>,
@@ -106,6 +115,30 @@ pub struct Session {
     seen: (u32, u32),
 }
 
+/// Where the build bar's buttons go: wrapped onto as many rows as it takes.
+struct Layout {
+    per_row: i32,
+    x: i32,
+    y: i32,
+}
+
+impl Layout {
+    fn new(count: usize, fw: i32, fh: i32) -> Layout {
+        let per_row = ((fw - 4) / (BUTTON_W + 2)).clamp(1, count as i32);
+        let rows = (count as i32 + per_row - 1) / per_row;
+        Layout { per_row, x: (fw - (per_row * (BUTTON_W + 2) - 2)) / 2, y: fh - rows * (BUTTON_H + 2) }
+    }
+
+    fn button(&self, i: usize) -> (i32, i32) {
+        (self.x + (i as i32 % self.per_row) * (BUTTON_W + 2), self.y + (i as i32 / self.per_row) * (BUTTON_H + 2))
+    }
+
+    fn hit(&self, i: usize, mx: i32, my: i32) -> bool {
+        let (x, y) = self.button(i);
+        (x..x + BUTTON_W).contains(&mx) && (y..y + BUTTON_H).contains(&my)
+    }
+}
+
 impl Session {
     pub fn new(size: usize, seed: u64) -> Session {
         let centre = size as f32 / 2.0;
@@ -118,7 +151,6 @@ impl Session {
             speed: 0,
             help: false,
             angle: std::f32::consts::FRAC_PI_2,
-            face_hall: true,
             anchor: None,
             message: String::new(),
             message_time: 0.0,
@@ -157,23 +189,27 @@ impl Session {
                 Key::Cancel if self.help => self.help = false,
                 Key::Cancel => self.tool = Tool::None,
                 Key::Help => self.help = !self.help,
-                Key::FaceHall => self.face_hall = true,
             }
         }
 
-        // Build bar: buttons as wide as the window allows.
-        let button_w = ((fw as i32 - 4) / bar.len() as i32 - 2).min(if bar.len() == 1 { 52 } else { 38 });
-        let bar_x = (fw as i32 - (bar.len() as i32 * (button_w + 2) - 2)) / 2;
-        let bar_y = fh as i32 - BUTTON_H - 2;
-        let hover = (0..bar.len()).find(|&i| {
-            let x = bar_x + i as i32 * (button_w + 2);
-            (x..x + button_w).contains(&input.mx) && (bar_y..bar_y + BUTTON_H).contains(&input.my)
-        });
+        // Clicks on the build bar and on the speed buttons.
+        let layout = Layout::new(bar.len(), fw as i32, fh as i32);
+        let hover = (0..bar.len()).find(|&i| layout.hit(i, input.mx, input.my));
+        let speed_x = |k: i32| fw as i32 - 3 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1);
+        let speed_hover = (0..=SPEEDS.len() as i32).find(|&k| (speed_x(k)..speed_x(k) + SPEED_W).contains(&input.mx) && (1..9).contains(&input.my));
         let over_ui = hover.is_some() || input.my < TOP_BAR;
-        if input.left_pressed
-            && let Some(i) = hover
-        {
-            self.tool = if self.tool == bar[i].1 { Tool::None } else { bar[i].1 };
+        if input.left_pressed {
+            if let Some(i) = hover {
+                self.tool = if self.tool == bar[i].1 { Tool::None } else { bar[i].1 };
+            }
+            match speed_hover {
+                Some(0) => self.paused = !self.paused,
+                Some(k) => {
+                    self.speed = k as usize - 1;
+                    self.paused = false;
+                }
+                None => {}
+            }
         }
 
         self.move_camera(input, dt, fw, fh);
@@ -187,23 +223,14 @@ impl Session {
                     self.anchor = Some((wx, wy));
                 }
                 // The building stands where the mouse went down; dragging away
-                // from there aims its door.
+                // from there aims its door. Otherwise it keeps the angle it
+                // was last given - it is never turned for the player.
                 let (x, y) = self.anchor.unwrap_or((wx, wy));
                 let (ax, ay) = (wx - x, wy - y);
-                let aiming = ax * ax + ay * ay > (3 * self.cam.zoom).pow(2) as f32;
-                if aiming {
-                    self.face_hall = false;
+                if ax * ax + ay * ay > (3 * self.cam.zoom).pow(2) as f32 {
                     self.angle = ay.atan2(ax);
-                } else if input.rotate != 0.0 {
-                    self.face_hall = false;
+                } else {
                     self.angle += input.rotate * 2.4 * dt;
-                } else if self.face_hall
-                    && let Some(Some(hall)) = self.game.hall.map(|h| self.game.buildings[h as usize].as_ref())
-                {
-                    let (dx, dy) = (hall.pose.x - x, hall.pose.y - y);
-                    if dx * dx + dy * dy > 4.0 {
-                        self.angle = dy.atan2(dx);
-                    }
                 }
                 let pose = Pose { kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 ghost = Some((pose, self.game.check_place(&pose).err()));
@@ -271,11 +298,11 @@ impl Session {
         }
         if let Some((line, color)) = note {
             let x = (input.mx - text_width(&line) / 2).clamp(2, (fw as i32 - text_width(&line) - 2).max(2));
-            text_shadow(frame, x, (input.my + 14).min(bar_y - 8), &line, color);
+            text_shadow(frame, x, (input.my + 14).min(layout.y - 16), &line, color);
         }
 
         self.message_time = (self.message_time - dt).max(0.0);
-        self.draw_hud(frame, bar_x, bar_y, button_w, hover);
+        self.draw_hud(frame, &layout, hover, speed_x);
     }
 
     fn move_camera(&mut self, input: &Input, dt: f32, fw: usize, fh: usize) {
@@ -324,6 +351,7 @@ impl Session {
     /// What the land promises a building placed here.
     fn promise(&self, pose: &Pose) -> String {
         let g = &self.game;
+        let ore = |ground: u8| g.deposit(pose.x, pose.y, ground) / QUARRY_PX_PER_UNIT;
         match pose.kind {
             Kind::Farm => {
                 let land = g.farm_potential(pose.x, pose.y, None);
@@ -332,32 +360,42 @@ impl Session {
             }
             Kind::Hunter => format!("GAME NEARBY: {:.0}", g.game_around(pose.x, pose.y)),
             Kind::Woodcutter => format!("FOREST NEARBY: {:.0}%", g.forest_around(pose.x, pose.y, 120) * 100.0),
-            Kind::Mine => format!("STONE WITHIN REACH: {}", g.deposit(pose.x, pose.y, crate::world::G_ROCK) / QUARRY_PX_PER_UNIT),
-            Kind::CoalMine => format!("COAL WITHIN REACH: {}", g.deposit(pose.x, pose.y, crate::world::G_COAL) / QUARRY_PX_PER_UNIT),
+            Kind::Apiary => format!("OPEN GROUND FOR BEES: {:.0}%", (1.0 - g.forest_around(pose.x, pose.y, BEE_REACH as i32)) * 100.0),
+            Kind::Mine => format!("STONE WITHIN REACH: {}", ore(G_ROCK)),
+            Kind::CoalMine => format!("COAL WITHIN REACH: {}", ore(G_COAL)),
+            Kind::IronMine => format!("IRON WITHIN REACH: {}", ore(G_IRON)),
             kind => kind.name().to_string(),
         }
     }
 
     /// A line about a building: who lives or works there, and how it fares.
     fn describe(&self, b: &Building, index: Option<u16>) -> String {
-        let kind = b.kind();
+        let (g, kind) = (&self.game, b.kind());
         if !b.built {
-            return format!("{} SITE {}% - {} BUILDING", kind.name(), b.progress * 100 / kind.build_work(), b.builders);
+            let waiting = if kind.wood_cost() > 0 && g.wood == 0 { " - WAITING FOR WOOD" } else { "" };
+            return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / kind.build_work());
         }
         let workers = format!("{} {}/{}", kind.name(), b.workers, kind.jobs());
+        let held = g.held(b).map_or(String::new(), |(cargo, n)| format!(" - {n} {} WAITING", cargo.name()));
         match kind {
             Kind::House if b.residents == 0 => "HOUSE - EMPTY".to_string(),
             Kind::House => {
-                let adults = index.map_or(0, |i| self.game.adults_by_home()[i as usize]);
+                let adults = index.map_or(0, |i| g.adults_by_home()[i as usize]);
                 let children = b.residents.saturating_sub(adults);
-                format!("HOUSE - {adults} ADULTS, {children} CHILDREN{}", if b.heat > 0 { " - WARM" } else { "" })
+                let warm = if b.heat > 0 { " - WARM" } else { "" };
+                format!("HOUSE - {adults}/{HOUSE_ADULTS} ADULTS, {children}/{} CHILDREN{warm}", HOUSE_CAPACITY - HOUSE_ADULTS)
             }
-            Kind::Farm => format!("{workers} - FEEDS {}", self.game.farm_potential(b.pose.x, b.pose.y, index).feeds),
+            Kind::Farm => {
+                let crop = b.sweep.as_ref().map_or("", |s| CROP_NAMES[s.crop as usize]);
+                format!("{workers} - {crop} - FEEDS {}", g.farm_potential(b.pose.x, b.pose.y, index).feeds)
+            }
             Kind::FirePit => format!("FIRE PIT - {}", if b.heat > 0 { "BURNING" } else { "NO WOOD" }),
-            Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", self.game.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine if b.sweep.as_ref().is_some_and(|s| s.exhausted) => format!("{workers} - WORKED OUT"),
-            Kind::TownHall => kind.name().to_string(),
-            _ => workers,
+            Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", g.game_around(b.pose.x, b.pose.y)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine if b.sweep.as_ref().is_some_and(|s| s.exhausted) => format!("{workers} - WORKED OUT{held}"),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => format!("{workers}{held}"),
+            Kind::Apiary => format!("APIARY{held}"),
+            Kind::TownHall | Kind::Warehouse => kind.name().to_string(),
+            Kind::Woodcutter => workers,
         }
     }
 
@@ -407,8 +445,8 @@ impl Session {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
         let color = if ok { [120, 220, 120] } else { [230, 80, 70] };
-        let (hw, hd) = pose.kind.half();
-        let r = (((hw * hw + hd * hd).sqrt() + 6.0) / z).ceil() as i32 + 1;
+        let front = pose.kind.front();
+        let r = ((pose.kind.radius() + 6.0) / z).ceil() as i32 + 1;
         let (cx, cy) = self.cam.to_frame(fw, fh, pose.x, pose.y);
         for fy in cy - r..=cy + r {
             for fx in cx - r..=cx + r {
@@ -418,7 +456,7 @@ impl Session {
                 } else {
                     // A short stub out of the front shows where the door will be.
                     let (u, v) = pose.local(wx, wy);
-                    if u.abs() < z.max(1.0) && v > hd && v < hd + 5.0 {
+                    if u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
                 }
@@ -426,45 +464,57 @@ impl Session {
         }
     }
 
-    fn draw_hud(&self, frame: &mut Frame, bar_x: i32, bar_y: i32, button_w: i32, hover: Option<usize>) {
+    fn draw_hud(&self, frame: &mut Frame, layout: &Layout, hover: Option<usize>, speed_x: impl Fn(i32) -> i32) {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
+        frame.rect_blend(0, 0, fw, TOP_BAR, PANEL, 184);
 
-        // Status: the people and their houses first, then the stores and the date.
-        frame.rect_blend(0, 0, fw, TOP_BAR, PANEL, 176);
-        let (lived_in, houses) = g.homes();
-        let homeless = g.homeless();
-        let people = format!("PEOPLE {}  CHILDREN {}  HOUSES {} ({} EMPTY)", g.npcs.len(), g.children(), houses, houses - lived_in);
-        text(frame, 3, 2, &people, INK);
-        let mut x = 3 + text_width(&people) + 8;
-        if homeless > 0 {
-            let line = format!("HOMELESS {homeless}");
-            text(frame, x, 2, &line, WARN);
-            x += text_width(&line) + 8;
+        // Row 1: the people and where they sleep.
+        let (houses, free_beds) = g.housing();
+        let put = |frame: &mut Frame, x: &mut i32, y: i32, s: String, c: [u8; 3]| {
+            text(frame, *x, y, &s, c);
+            *x += text_width(&s) + 8;
+        };
+        let mut x = 3;
+        put(frame, &mut x, 2, format!("PEOPLE {}", g.npcs.len()), INK);
+        put(frame, &mut x, 2, format!("CHILDREN {}", g.children()), INK);
+        put(frame, &mut x, 2, format!("HOUSES {houses}"), INK);
+        put(frame, &mut x, 2, format!("FREE BEDS {free_beds}"), if free_beds > 0 { GOOD } else { INK });
+        if g.homeless() > 0 {
+            put(frame, &mut x, 2, format!("HOMELESS {}", g.homeless()), WARN);
         }
         if g.arriving() > 0 {
-            text(frame, x, 2, &format!("ARRIVING {}", g.arriving()), DIM);
+            put(frame, &mut x, 2, format!("ARRIVING {}", g.arriving()), DIM);
         }
-        let stores = format!("FOOD {}  WOOD {}  STONE {}  COAL {}", g.food, g.wood, g.stone, g.coal);
-        text(frame, 3, 9, &stores, INK);
+
+        // Rows 2 and 3: what is in store, and how much there is room for.
+        for (i, cargo) in Cargo::ALL.iter().enumerate() {
+            if i % 4 == 0 {
+                x = 3;
+            }
+            let (have, room) = (g.stock(*cargo), g.capacity(*cargo));
+            put(frame, &mut x, 9 + (i as i32 / 4) * 7, format!("{} {have}/{room}", cargo.name()), if have >= room { WARN } else { INK });
+        }
+
+        // Right: pause and speed buttons, the date below.
+        for k in 0..=SPEEDS.len() as i32 {
+            let label = if k == 0 { "II".to_string() } else { format!("X{}", SPEEDS[k as usize - 1]) };
+            let on = if k == 0 { self.paused } else { !self.paused && self.speed == k as usize - 1 };
+            let bx = speed_x(k);
+            frame.outline(bx, 1, SPEED_W, 8, if on { [226, 172, 88] } else { [70, 64, 58] });
+            text(frame, bx + (SPEED_W - text_width(&label)) / 2, 3, &label, if on { [250, 226, 170] } else { DIM });
+        }
         let hours = g.clock.day_frac() * 24.0;
-        let date = format!(
-            "YEAR {} {} DAY {}  {:02}:{:02}",
-            g.clock.year() + 1,
-            SEASON_NAMES[g.clock.season()],
-            g.clock.day_of_season() + 1,
-            hours as u32,
-            (hours.fract() * 60.0) as u32
-        );
-        text(frame, fw - text_width(&date) - 3, 9, &date, DIM);
-        let speed = if self.paused { "PAUSED".to_string() } else { format!("SPEED X{}", SPEEDS[self.speed]) };
-        text(frame, fw - text_width(&speed) - 3, 2, &speed, if self.paused { [240, 170, 90] } else { DIM });
+        let date = format!("YEAR {} {} DAY {}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1);
+        text(frame, fw - text_width(&date) - 3, 11, &date, DIM);
+        let time = format!("{:02}:{:02}", hours as u32, (hours.fract() * 60.0) as u32);
+        text(frame, fw - text_width(&time) - 3, 17, &time, DIM);
 
         // Build bar.
         for (i, (label, tool)) in self.bar().iter().enumerate() {
-            let x = bar_x + i as i32 * (button_w + 2);
+            let (bx, by) = layout.button(i);
             let active = self.tool == *tool;
-            frame.rect_blend(x, bar_y, button_w, BUTTON_H, PANEL, 200);
+            frame.rect_blend(bx, by, BUTTON_W, BUTTON_H, PANEL, 200);
             let edge = if active {
                 [226, 172, 88]
             } else if hover == Some(i) {
@@ -472,15 +522,15 @@ impl Session {
             } else {
                 [70, 64, 58]
             };
-            frame.outline(x, bar_y, button_w, BUTTON_H, edge);
-            text(frame, x + (button_w - text_width(label)) / 2, bar_y + 3, label, if active { [250, 226, 170] } else { INK });
+            frame.outline(bx, by, BUTTON_W, BUTTON_H, edge);
+            text(frame, bx + (BUTTON_W - text_width(label)) / 2, by + 3, label, if active { [250, 226, 170] } else { INK });
         }
 
         let centred = |frame: &mut Frame, y: i32, s: &str, c: [u8; 3]| text_shadow(frame, (fw - text_width(s)) / 2, y, s, c);
         if self.message_time > 0.0 {
-            centred(frame, bar_y - 9, &self.message, WARN);
+            centred(frame, layout.y - 9, &self.message, WARN);
         } else if matches!(self.tool, Tool::Build(_)) {
-            centred(frame, bar_y - 9, "CLICK TO MARK - DRAG TO AIM THE DOOR - Q/E TURN", DIM);
+            centred(frame, layout.y - 9, "CLICK TO MARK - DRAG TO AIM THE DOOR - Q/E TURN", DIM);
         }
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
             centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);
@@ -491,11 +541,11 @@ impl Session {
         if self.help {
             let w = HELP.iter().map(|l| text_width(l)).max().unwrap_or(0) + 12;
             let h = HELP.len() as i32 * 8 + 10;
-            let (x, y) = ((fw - w) / 2, (fh - h) / 2);
-            frame.rect_blend(x, y, w, h, PANEL, 226);
-            frame.outline(x, y, w, h, [110, 100, 86]);
+            let (hx, hy) = ((fw - w) / 2, (fh - h) / 2);
+            frame.rect_blend(hx, hy, w, h, PANEL, 226);
+            frame.outline(hx, hy, w, h, [110, 100, 86]);
             for (i, line) in HELP.iter().enumerate() {
-                text(frame, x + 6, y + 6 + i as i32 * 8, line, INK);
+                text(frame, hx + 6, hy + 6 + i as i32 * 8, line, INK);
             }
         }
     }

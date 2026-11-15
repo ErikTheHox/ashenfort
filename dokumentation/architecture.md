@@ -12,13 +12,16 @@ A square pixel map (default 8192×8192) stored as four byte layers:
 
 | Layer | Holds |
 |---|---|
-| `ground` | grass, dry grass, bare earth, rock, coal, sand, gravel, marsh, water |
-| `cover` | crops by growth stage, stubble, and building materials |
+| `ground` | grass, dry grass, bare earth, rock, coal, iron, sand, gravel, marsh, water |
+| `cover` | crops (which crop and how far grown), stubble, porches, and building materials |
 | `wear` | how trodden each pixel is, 0–255; under a building, its warmth instead |
 | `canopy` | tree crowns: species and shade |
 
-Nothing follows a tile grid. Buildings are rotated rectangles rasterised into `cover`; a house
-placed on a field simply overwrites the crop. Seasons never rewrite the world: they only change
+Nothing follows a tile grid. A building's footprint is a few rectangles and discs in its own
+rotated coordinates (`Kind::parts`), rasterised into `cover`; a house placed on a field simply
+overwrites the crop. Each roof pixel's material encodes one of five shades, chosen by how
+squarely that face of the roof looks toward the world's one light, so shading stays consistent
+whatever way a building is turned. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
 the palette the renderer uses.
 
 The map is cut into 64×64 chunks carrying three flags: *worn* (wear decay only visits these),
@@ -87,7 +90,8 @@ the same sweep with a different action. Woodcutters and hunters go out into the 
 
 ## Crops
 
-A sown pixel's `cover` value is its growth stage. Chunks holding crops get a growth turn every
+A crop pixel's `cover` value is `crop * 8 + stage`: which of the four crops it is, and how far
+it has grown. Chunks holding crops get a growth turn every
 300 ticks, in which each crop pixel advances with a probability that depends on season and soil.
 That is what makes a field ripen pixel by pixel instead of all at once.
 
@@ -100,6 +104,13 @@ adds a tick of labour per tick; the footprint is re-stamped in stages as it rise
 they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground up to
 the yearly cap, weighted by fertility, halved where another farm reaches), forest share, game,
 and mineral deposits.
+
+## Stores and carrying
+
+The village's goods are eight counters on `Game`, capped by `Game::capacity` (the town hall plus
+each warehouse). Villagers carrying something walk to the nearest store. Mines and apiaries keep
+their output in `Building::stored`; idle villagers claim one slot's worth as an errand, fetch it
+and carry it to a store. Errands and building sites share the same claim mechanism.
 
 ## Warmth
 

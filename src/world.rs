@@ -11,23 +11,25 @@ pub const G_GRASS_DRY: u8 = 1; // poor soil
 pub const G_DIRT: u8 = 2; // bare earth: middling soil
 pub const G_ROCK: u8 = 3; // grows nothing, slow going; mines quarry it for stone
 pub const G_COAL: u8 = 4; // a coal seam in the rock
-pub const G_SAND: u8 = 5; // grows nothing, slower still
-pub const G_GRAVEL: u8 = 6; // what a quarry leaves behind
-pub const G_MARSH: u8 = 7; // very slow, and too wet to build on
-pub const G_WATER: u8 = 8;
-pub const G_DEEP: u8 = 9;
-pub const GROUND_KINDS: usize = 10;
+pub const G_IRON: u8 = 5; // a vein of iron ore in the rock
+pub const G_SAND: u8 = 6; // grows nothing, slower still
+pub const G_GRAVEL: u8 = 7; // what a quarry leaves behind
+pub const G_MARSH: u8 = 8; // very slow, and too wet to build on
+pub const G_WATER: u8 = 9;
+pub const G_DEEP: u8 = 10;
+pub const GROUND_KINDS: usize = 11;
+pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep"];
 
 /// How well crops do on this ground, 0..=100. Zero: nothing grows.
 #[inline]
 pub fn fertility(g: u8) -> u32 {
-    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0][g as usize]
+    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
 }
 
 /// Walking speed on this ground relative to grass.
 #[inline]
 pub fn pace(g: u8) -> f32 {
-    [1.0, 1.0, 1.0, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3][g as usize]
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3][g as usize]
 }
 
 #[inline]
@@ -35,42 +37,86 @@ pub fn can_build(g: u8) -> bool {
     g < G_MARSH
 }
 
-// Cover: fields, then building materials. Crops grow through the stages
-// C_SOWN..=C_RIPE; reaped or dead they are C_STUBBLE.
-pub const C_NONE: u8 = 0;
-pub const C_SOWN: u8 = 1;
-pub const C_RIPE: u8 = 7;
-pub const C_STUBBLE: u8 = 8;
-/// Everything from here up is part of a building and blocks movement.
-pub const C_BUILDING: u8 = 16;
-pub const M_EDGE: u8 = 16;
-/// Four roof styles, three shades each (lit, mid, dark): M_ROOF + style * 3 + shade.
-pub const M_ROOF: u8 = 17;
-pub const M_ROOF_END: u8 = 29;
-pub const M_RIDGE: u8 = 29;
-pub const M_CHIMNEY: u8 = 30;
-pub const M_DOOR: u8 = 31;
-pub const M_STONE: u8 = 32;
-pub const M_EMBER: u8 = 33;
-pub const M_HAY: u8 = 34;
-pub const M_BANNER: u8 = 35;
-pub const M_ASH: u8 = 36;
-/// A building site: bare earth inside a timber frame.
-pub const M_SITE: u8 = 37;
-pub const M_FRAME: u8 = 38;
-pub const M_LOGS: u8 = 39;
-pub const M_HIDE: u8 = 40;
-pub const M_ORE: u8 = 41;
-pub const MATERIALS: usize = 44;
+/// Rock of any kind: stone, coal or iron.
+#[inline]
+pub fn is_rocky(g: u8) -> bool {
+    (G_ROCK..=G_IRON).contains(&g)
+}
 
+// Cover: fields, then building materials. A crop pixel holds which crop it is
+// and how far it has grown: crop * 8 + stage, stage 1 (just sown) to 7 (ripe).
+// Reaped or dead it is C_STUBBLE.
+pub const C_NONE: u8 = 0;
+pub const CROPS: usize = 4;
+pub const WHEAT: u8 = 0;
+pub const POTATO: u8 = 1;
+pub const HEMP: u8 = 2;
+pub const HOPS: u8 = 3;
+pub const CROP_NAMES: [&str; CROPS] = ["WHEAT", "POTATOES", "HEMP", "HOPS"];
+pub const STAGE_SOWN: u8 = 1;
+pub const STAGE_RIPE: u8 = 7;
+pub const C_STUBBLE: u8 = 32;
+/// The planks in front of a house door: walked on, never sown.
+pub const C_PORCH: u8 = 33;
+/// Everything from here up is part of a building and blocks movement.
+pub const C_BUILDING: u8 = 40;
+pub const M_EDGE: u8 = 40;
+/// Four roof styles, five shades each from brightest to darkest:
+/// M_ROOF + style * ROOF_SHADES + shade. The shade is how squarely that face
+/// of the roof looks toward the world's one light, in the north-west.
+pub const M_ROOF: u8 = 41;
+pub const ROOF_SHADES: u8 = 5;
+pub const M_ROOF_END: u8 = 61;
+pub const M_RIDGE: u8 = 61;
+pub const M_CHIMNEY: u8 = 62;
+pub const M_DOOR: u8 = 63;
+pub const M_STONE: u8 = 64;
+pub const M_EMBER: u8 = 65;
+pub const M_HAY: u8 = 66;
+pub const M_BANNER: u8 = 67;
+pub const M_ASH: u8 = 68;
+/// A building site: bare earth inside a timber frame.
+pub const M_SITE: u8 = 69;
+pub const M_FRAME: u8 = 70;
+// From here on, things that lie open to the sky.
+pub const M_LOGS: u8 = 71;
+pub const M_HIDE: u8 = 72;
+pub const M_ORE: u8 = 73;
+/// A silo's wall, a stone mine's spoil heap and an iron mine's ore heap, each
+/// as lit side then dark side.
+pub const M_SILO: u8 = 74;
+pub const M_SPOIL: u8 = 76;
+pub const M_RUST: u8 = 78;
+/// Bee hives: the box, and its lid.
+pub const M_HIVE: u8 = 80;
+pub const MATERIALS: usize = 82;
+
+/// Materials that lie open to the sky, so snow settles on them.
+#[inline]
+pub fn takes_snow(m: u8) -> bool {
+    (M_ROOF..M_ROOF_END).contains(&m) || (M_LOGS..=M_HIVE + 1).contains(&m)
+}
+
+/// A growing (or ripe) crop of any kind.
 #[inline]
 pub fn is_crop(c: u8) -> bool {
-    (C_SOWN..=C_RIPE).contains(&c)
+    c < C_STUBBLE && c & 7 != 0
+}
+
+#[inline]
+pub fn is_ripe(c: u8) -> bool {
+    c < C_STUBBLE && c & 7 == STAGE_RIPE
+}
+
+/// Which crop a crop pixel is.
+#[inline]
+pub fn crop_of(c: u8) -> u8 {
+    c >> 3
 }
 
 #[inline]
 pub fn is_field(c: u8) -> bool {
-    (C_SOWN..=C_STUBBLE).contains(&c)
+    is_crop(c) || c == C_STUBBLE
 }
 
 // Canopy: 0 = none, then three shades (lit, mid, dark) each of two deciduous
@@ -97,7 +143,7 @@ pub struct World {
 }
 
 /// How readily trees grow on each ground type.
-const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 0.9, 0.9, 0.25, 0.25, 0.0, 0.0, 0.4, 0.0, 0.0];
+const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.5, 0.0, 0.0];
 
 #[inline]
 pub fn is_water(g: u8) -> bool {
@@ -129,9 +175,10 @@ impl World {
         }
     }
 
-    /// Forest is the default state of the land. The game starts in a clearing in
-    /// the middle; beyond it lie lakes ringed with marsh, rocky highlands, and
-    /// glades and plains of lush or dry grass.
+    /// Forest is the default state of the land: dense, closed forest over more
+    /// than half the map, right up to the small glade in the middle where the
+    /// game starts. In it lie lakes ringed with marsh, rocky highlands, and
+    /// glades of lush or dry grass.
     pub fn generate(size: usize, seed: u64) -> World {
         let mut w = World::blank(size);
         let s = seed as u32 ^ (seed >> 32) as u32;
@@ -164,8 +211,14 @@ impl World {
                         G_MARSH
                     } else if (hill > 0.665 && stone + j * 6.0 > 0.50) || stone > 0.725 {
                         // Rocky ground is a mottle of stone and thin grass, not a slab.
-                        // Here and there a seam of coal runs through it.
-                        if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j > 0.69 { G_COAL } else { G_ROCK }
+                        // Here and there a seam of coal or a vein of iron runs through it.
+                        if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j > 0.69 {
+                            G_COAL
+                        } else if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x25) + j > 0.70 {
+                            G_IRON
+                        } else {
+                            G_ROCK
+                        }
                     } else if patch > 0.71 {
                         G_DIRT
                     } else if moist < 0.47 || hill > 0.62 {
@@ -177,15 +230,24 @@ impl World {
             }
         });
 
+        // Whatever the noise gave, there is always coal and iron near the start:
+        // two outcrops a short walk from the middle, in different directions.
+        let turn = hash01(s, 1, 0x26) * std::f32::consts::TAU;
+        for (k, vein) in [(0.0f32, G_COAL), (1.0, G_IRON)] {
+            let angle = turn + k * (2.0 + hash01(s, 2, 0x26) * 2.2);
+            let reach = 230.0 + hash01(s, 3 + k as u32, 0x26) * 70.0;
+            w.outcrop(half + angle.cos() * reach, half + angle.sin() * reach, vein, s);
+        }
+
         // Trees on a jittered grid; later trees overlap earlier ones.
-        const STEP: usize = 6;
+        const STEP: usize = 5;
         for gy in 0..size / STEP {
             for gx in 0..size / STEP {
                 let (ux, uy) = (gx as u32, gy as u32);
                 let tx = (gx * STEP) as f32 + hash01(ux, uy, s ^ 0x44) * STEP as f32;
                 let ty = (gy * STEP) as f32 + hash01(ux, uy, s ^ 0x55) * STEP as f32;
                 if hash01(ux, uy, s ^ 0x66) < w.forest_chance(tx, ty) {
-                    w.plant(tx, ty, 2.8 + hash01(ux, uy, s ^ 0x77) * 3.4);
+                    w.plant(tx, ty, 3.4 + hash01(ux, uy, s ^ 0x77) * 3.2);
                 }
             }
         }
@@ -200,6 +262,26 @@ impl World {
     #[inline]
     pub fn inside(&self, x: i32, y: i32) -> bool {
         x >= 0 && y >= 0 && (x as usize) < self.size && (y as usize) < self.size
+    }
+
+    /// Raises a rocky outcrop around a point, with a seam of `vein` through it.
+    fn outcrop(&mut self, cx: f32, cy: f32, vein: u8, seed: u32) {
+        for y in (cy - 70.0) as i32..(cy + 70.0) as i32 {
+            for x in (cx - 70.0) as i32..(cx + 70.0) as i32 {
+                if !self.inside(x, y) {
+                    continue;
+                }
+                let i = self.idx(x as usize, y as usize);
+                // A ragged blob of rock about 45 px across, the seam at its heart.
+                let d = ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt();
+                let ragged = 0.55 + 0.9 * fbm(x as f32 / 40.0, y as f32 / 40.0, 3, seed ^ 0x27);
+                let grain = hash01(x as u32, y as u32, seed ^ 0x28) * 4.0;
+                if is_water(self.ground[i]) || d + grain > 46.0 * ragged {
+                    continue;
+                }
+                self.ground[i] = if d + grain < 22.0 * ragged { vein } else { G_ROCK };
+            }
+        }
     }
 
     /// Chance of a tree at a point: the forest's natural density there, less on
@@ -293,7 +375,7 @@ impl World {
         let per_row = self.size / CHUNK;
         let round = (tick / GROW_TICKS as u64) as u32;
         // Chance out of 256 per turn on the best soil: spring, summer, autumn.
-        let chance = [30u32, 38, 18, 0][season];
+        let chance = [12u32, 16, 8, 0][season];
         let mut c = (tick % GROW_TICKS as u64) as usize;
         while c < per_row * per_row {
             if self.chunk_crop[c] {
@@ -312,7 +394,7 @@ impl World {
                             if roll < 80 {
                                 self.cover[i] = C_STUBBLE;
                             }
-                        } else if cover < C_RIPE && roll < chance * (60 + fertility(self.ground[i]) * 2 / 5) / 100 {
+                        } else if !is_ripe(cover) && roll < chance * (60 + fertility(self.ground[i]) * 2 / 5) / 100 {
                             self.cover[i] = cover + 1;
                         }
                     }
@@ -383,15 +465,16 @@ impl World {
     }
 }
 
-/// Chance of a tree at a point. Forest is the rule; the exceptions are the
-/// clearing around the start and the glades that noise opens up.
+/// Chance of a tree at a point. Forest is the rule: where the noise is above
+/// its middle the canopy is closed, a narrow band below that is open woodland,
+/// and only the rest - and a small glade around the start - is open ground.
 fn forest_density(x: f32, y: f32, half: f32, seed: u32) -> f32 {
     let d = ((x - half).powi(2) + (y - half).powi(2)).sqrt();
     let f = fbm(x / 480.0, y / 480.0, 4, seed ^ 0xAA);
-    // Open within ~420 px of the start, thinning forest out to ~940.
-    let clearing = (1.0 - (d - 420.0) / 520.0).clamp(0.0, 1.0);
-    let v = f - 0.33 - clearing * 0.5;
+    // Open within ~130 px of the start, thinning forest out to ~260.
+    let glade = (1.0 - (d - 130.0) / 130.0).clamp(0.0, 1.0);
+    let v = f - 0.36 - glade * 0.6;
     // A few lone trees everywhere.
     let lone = if hash2(x as u32 / 24, y as u32 / 24, seed ^ 0xBB).is_multiple_of(7) { 0.035 } else { 0.004 };
-    (v * 10.0).clamp(lone, 0.97)
+    (v * 20.0).clamp(lone, 1.0)
 }

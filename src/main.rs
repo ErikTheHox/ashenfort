@@ -13,7 +13,7 @@ fn main() {
 
     if flag("--help") {
         println!("final-defense [--seed N] [--size PIXELS]");
-        println!("final-defense --headless --scenario map|village|settle|look|bench [--ticks N] [--out DIR]");
+        println!("final-defense --headless --scenario map|village|settle|look|ui|gallery|bench [--ticks N] [--out DIR]");
         return;
     }
     let seed = value("--seed").and_then(|v| v.parse().ok()).unwrap_or(1);

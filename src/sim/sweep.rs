@@ -50,6 +50,9 @@ pub struct Sweep {
     harvest_day: u32,
     /// A quarry sweep runs once; when it ends the mine is worked out.
     pub exhausted: bool,
+    /// What a farm grows this year, and whether bees work its fields.
+    pub crop: u8,
+    pub bees: bool,
 }
 
 impl Sweep {
@@ -64,7 +67,14 @@ impl Sweep {
             sow_year: 0,
             harvest_day: 0,
             exhausted: false,
+            crop: WHEAT,
+            bees: false,
         }
+    }
+
+    /// True if this year's sowing has not begun yet: the moment to choose a crop.
+    pub fn unsown(&self, year: u32) -> bool {
+        self.sow_year != year + 1
     }
 
     /// A farm's year: one sowing sweep from spring into early summer, then a
@@ -137,7 +147,7 @@ impl Sweep {
             }
             let i = world.idx(x as usize, y as usize);
             let (ground, cover) = (world.ground[i], world.cover[i]);
-            if cover >= C_BUILDING || is_water(ground) {
+            if cover >= C_PORCH || is_water(ground) {
                 self.seen[s] = true;
                 continue;
             }
@@ -168,7 +178,7 @@ impl Sweep {
                     if is_crop(cover) {
                         continue;
                     }
-                    world.set_field(x as usize, y as usize, C_SOWN);
+                    world.set_field(x as usize, y as usize, self.crop * 8 + STAGE_SOWN);
                     self.sown += 1;
                     self.front = here;
                     if self.sown >= FIELD_CAP {
@@ -183,7 +193,7 @@ impl Sweep {
                         continue;
                     }
                     self.spread(cx, cy, x, y, world);
-                    if cover != C_RIPE {
+                    if !is_ripe(cover) {
                         continue;
                     }
                     world.set_field(x as usize, y as usize, C_STUBBLE);

@@ -1,4 +1,6 @@
-//! Buildings: rotated rectangles rasterised once into the world's cover layer.
+//! Buildings: shapes made of rotated rectangles and discs, rasterised into the
+//! world's cover layer. Every kind has its own outline, so they can be told
+//! apart at a glance.
 
 use super::sweep::Sweep;
 use crate::config::*;
@@ -18,7 +20,57 @@ pub enum Kind {
     Hunter,
     Mine,
     CoalMine,
+    IronMine,
+    Warehouse,
+    Apiary,
 }
+
+#[derive(Clone, Copy)]
+pub enum Shape {
+    /// Half width (along u) and half depth (along v).
+    Rect(f32, f32),
+    /// Radius.
+    Disc(f32),
+}
+
+/// One piece of a footprint, centred at local (u, v).
+#[derive(Clone, Copy)]
+pub struct Part {
+    pub u: f32,
+    pub v: f32,
+    pub shape: Shape,
+}
+
+impl Part {
+    /// Does the piece, grown by `margin`, hold the local point?
+    #[inline]
+    fn holds(&self, u: f32, v: f32, margin: f32) -> bool {
+        let (du, dv) = (u - self.u, v - self.v);
+        match self.shape {
+            Shape::Rect(hw, hd) => du.abs() <= hw + margin && dv.abs() <= hd + margin,
+            Shape::Disc(r) => r + margin > 0.0 && du * du + dv * dv <= (r + margin) * (r + margin),
+        }
+    }
+}
+
+const fn rect(u: f32, v: f32, hw: f32, hd: f32) -> Part {
+    Part { u, v, shape: Shape::Rect(hw, hd) }
+}
+
+const fn disc(u: f32, v: f32, r: f32) -> Part {
+    Part { u, v, shape: Shape::Disc(r) }
+}
+
+const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 5.5, 10.5), rect(0.0, 0.0, 14.5, 6.5)];
+const HOUSE: [Part; 1] = [rect(0.0, 0.0, 5.5, 5.5)];
+const FARM: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), disc(10.0, -1.0, 3.5)];
+const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
+const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), rect(0.0, -5.0, 6.5, 1.5)];
+const HUNTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 4.5), rect(6.0, 2.0, 2.5, 2.5)];
+const MINE: [Part; 2] = [rect(0.0, 0.0, 4.5, 4.5), rect(0.0, -7.0, 5.5, 2.5)];
+const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 5.5)];
+// Three hives in a row.
+const APIARY: [Part; 3] = [rect(0.0, 0.0, 1.5, 1.5), rect(-5.0, 0.0, 1.5, 1.5), rect(5.0, 0.0, 1.5, 1.5)];
 
 impl Kind {
     pub fn name(self) -> &'static str {
@@ -31,18 +83,56 @@ impl Kind {
             Kind::Hunter => "HUNTER",
             Kind::Mine => "STONE MINE",
             Kind::CoalMine => "COAL MINE",
+            Kind::IronMine => "IRON MINE",
+            Kind::Warehouse => "WAREHOUSE",
+            Kind::Apiary => "APIARY",
         }
     }
 
-    /// Half extents in pixels: (along the front edge, front to back).
-    pub fn half(self) -> (f32, f32) {
+    /// The footprint: one or more parts in local coordinates (u along the
+    /// front, v toward the door), the first being the main body with the door
+    /// in its front edge. Square houses; a barn with a round silo; a hunter's
+    /// cabin with a drying shed; a woodcutter's hut with a log stack behind
+    /// it; mines with a yard of storage slots; a long warehouse; and a
+    /// cross-shaped town hall.
+    pub fn parts(self) -> &'static [Part] {
         match self {
-            Kind::TownHall => (15.0, 10.0),
-            Kind::House => (6.5, 4.5),
-            Kind::Farm => (8.0, 5.5),
-            Kind::FirePit => (3.5, 3.5),
-            Kind::Woodcutter | Kind::Hunter => (5.5, 4.0),
-            Kind::Mine | Kind::CoalMine => (6.5, 5.0),
+            Kind::TownHall => &TOWN_HALL,
+            Kind::House => &HOUSE,
+            Kind::Farm => &FARM,
+            Kind::FirePit => &FIRE_PIT,
+            Kind::Woodcutter => &WOODCUTTER,
+            Kind::Hunter => &HUNTER,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
+            Kind::Warehouse => &WAREHOUSE,
+            Kind::Apiary => &APIARY,
+        }
+    }
+
+    /// How far the front edge, where the door is, lies from the centre.
+    pub fn front(self) -> f32 {
+        match self.parts()[0].shape {
+            Shape::Rect(_, hd) => hd,
+            Shape::Disc(r) => r,
+        }
+    }
+
+    /// Radius of a circle around the centre that holds the whole footprint.
+    pub fn radius(self) -> f32 {
+        let reach = |p: &Part| match p.shape {
+            Shape::Rect(hw, hd) => ((p.u.abs() + hw).powi(2) + (p.v.abs() + hd).powi(2)).sqrt(),
+            Shape::Disc(r) => (p.u * p.u + p.v * p.v).sqrt() + r,
+        };
+        self.parts().iter().map(reach).fold(0.0, f32::max)
+    }
+
+    /// Where its smoke rises, in local coordinates, if it has a fire.
+    pub fn chimney(self) -> Option<(f32, f32)> {
+        match self {
+            Kind::House => Some((3.0, -3.0)),
+            Kind::TownHall => Some((-9.0, -3.0)),
+            Kind::FirePit => Some((0.0, 0.0)),
+            _ => None,
         }
     }
 
@@ -51,10 +141,25 @@ impl Kind {
         match self {
             Kind::TownHall => 900,
             Kind::House => 500,
-            Kind::Farm => 700,
+            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 700,
             Kind::FirePit => 160,
             Kind::Woodcutter | Kind::Hunter => 360,
-            Kind::Mine | Kind::CoalMine => 700,
+            Kind::Warehouse => 800,
+            Kind::Apiary => 200,
+        }
+    }
+
+    /// Wood it takes to build one. The town hall is raised from what the first
+    /// settlers bring, and a woodcutter's hut from what lies around, so neither
+    /// can be stopped by an empty woodpile.
+    pub fn wood_cost(self) -> u32 {
+        match self {
+            Kind::TownHall | Kind::Woodcutter => 0,
+            Kind::FirePit | Kind::Apiary => 2,
+            Kind::Hunter => 4,
+            Kind::House | Kind::Mine | Kind::CoalMine | Kind::IronMine => 8,
+            Kind::Farm => 10,
+            Kind::Warehouse => 12,
         }
     }
 
@@ -62,8 +167,8 @@ impl Kind {
     pub fn max_builders(self) -> u8 {
         match self {
             Kind::TownHall => 6,
-            Kind::Farm => 4,
-            Kind::FirePit => 2,
+            Kind::Farm | Kind::Warehouse => 4,
+            Kind::FirePit | Kind::Apiary => 2,
             _ => 3,
         }
     }
@@ -72,7 +177,7 @@ impl Kind {
     pub fn jobs(self) -> u8 {
         match self {
             Kind::Farm => 4,
-            Kind::Mine | Kind::CoalMine => 3,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
             Kind::Woodcutter | Kind::Hunter => 2,
             _ => 0,
         }
@@ -83,8 +188,14 @@ impl Kind {
         match self {
             Kind::Mine => Some(G_ROCK),
             Kind::CoalMine => Some(G_COAL),
+            Kind::IronMine => Some(G_IRON),
             _ => None,
         }
+    }
+
+    /// Goods are kept in the town hall and in warehouses.
+    pub fn is_store(self) -> bool {
+        matches!(self, Kind::TownHall | Kind::Warehouse)
     }
 
     /// Hubs are destinations many villagers share; each gets a flow field.
@@ -123,44 +234,43 @@ impl Pose {
     #[inline]
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
         let (u, v) = self.local(px, py);
-        let (hw, hd) = self.kind.half();
-        if self.kind == Kind::FirePit {
-            u * u + v * v <= (hw + margin) * (hw + margin)
-        } else {
-            u.abs() <= hw + margin && v.abs() <= hd + margin
-        }
+        self.kind.parts().iter().any(|p| p.holds(u, v, margin))
     }
 
     /// True if the straight walk from `a` to `b` passes through the footprint
-    /// (treated as its bounding rectangle).
+    /// (round parts are treated as their bounding squares).
     pub fn crosses(&self, a: (f32, f32), b: (f32, f32)) -> bool {
-        let (hw, hd) = self.kind.half();
         let (au, av) = self.local(a.0, a.1);
         let (bu, bv) = self.local(b.0, b.1);
-        // Clip the segment against the two slabs of the rectangle.
-        let (mut t0, mut t1) = (0.0f32, 1.0f32);
-        for (p, d, h) in [(au, bu - au, hw), (av, bv - av, hd)] {
-            if d.abs() < 1e-6 {
-                if p.abs() > h {
-                    return false;
-                }
-            } else {
-                let (ta, tb) = ((-h - p) / d, (h - p) / d);
-                t0 = t0.max(ta.min(tb));
-                t1 = t1.min(ta.max(tb));
-                if t0 > t1 {
-                    return false;
+        self.kind.parts().iter().any(|part| {
+            let (hw, hd) = match part.shape {
+                Shape::Rect(hw, hd) => (hw, hd),
+                Shape::Disc(r) => (r, r),
+            };
+            // Clip the segment against the two slabs of the rectangle.
+            let (mut t0, mut t1) = (0.0f32, 1.0f32);
+            for (p, d, h) in [(au - part.u, bu - au, hw), (av - part.v, bv - av, hd)] {
+                if d.abs() < 1e-6 {
+                    if p.abs() > h {
+                        return false;
+                    }
+                } else {
+                    let (ta, tb) = ((-h - p) / d, (h - p) / d);
+                    t0 = t0.max(ta.min(tb));
+                    t1 = t1.min(ta.max(tb));
+                    if t0 > t1 {
+                        return false;
+                    }
                 }
             }
-        }
-        true
+            true
+        })
     }
 
     /// Calls `f(x, y, u, v)` for every pixel whose centre lies inside the footprint
     /// grown by `margin`.
     pub fn pixels(&self, margin: f32, mut f: impl FnMut(i32, i32, f32, f32)) {
-        let (hw, hd) = self.kind.half();
-        let r = (hw * hw + hd * hd).sqrt() + margin + 1.0;
+        let r = self.kind.radius() + margin + 1.0;
         for py in (self.y - r).floor() as i32..=(self.y + r).ceil() as i32 {
             for px in (self.x - r).floor() as i32..=(self.x + r).ceil() as i32 {
                 let (cx, cy) = (px as f32 + 0.5, py as f32 + 0.5);
@@ -172,108 +282,140 @@ impl Pose {
         }
     }
 
-    /// Material of the footprint pixel at local (u, v). Roof slopes are shaded by
-    /// how much they face the light, which comes from the north-west.
-    fn material(&self, style: u8, u: f32, v: f32) -> u8 {
-        let (hw, hd) = self.kind.half();
+    /// Material of the footprint pixel at local (u, v). `slots` is how many of
+    /// a mine's storage slots are full.
+    ///
+    /// The whole world is lit by one light in the north-west. Every roof face
+    /// is shaded by how squarely it looks toward that light, whatever way the
+    /// building is turned, in five steps from brightest to darkest.
+    fn material(&self, style: u8, slots: u8, u: f32, v: f32) -> u8 {
         use std::f32::consts::FRAC_1_SQRT_2;
         const L: (f32, f32) = (-FRAC_1_SQRT_2, -FRAC_1_SQRT_2);
+        // How much the building's front and its right-hand side face the light.
         let front = self.dx * L.0 + self.dy * L.1;
         let right = -self.dy * L.0 + self.dx * L.1;
-        let shade = |facing: f32| -> u8 {
-            if facing > 0.25 {
-                0
-            } else if facing < -0.25 {
-                2
+        let roof = |style: u8, facing: f32| M_ROOF + style * ROOF_SHADES + ((1.0 - facing) * 2.0).round().clamp(0.0, 4.0) as u8;
+        let parts = self.kind.parts();
+        let mine = self.kind.quarries().is_some();
+
+        // The outline runs around the whole shape, and between its parts.
+        if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
+            let in_body = parts[0].holds(u, v, 0.0);
+            let at_door = in_body && v > self.kind.front() - 1.0 && u.abs() < if self.kind == Kind::House { 1.0 } else { 2.0 };
+            return if self.kind == Kind::FirePit {
+                M_STONE
+            } else if self.kind == Kind::Apiary {
+                // Each hive is a pale box.
+                M_HIVE
+            } else if at_door {
+                M_DOOR
+            } else if mine && !in_body {
+                // The storage yard is fenced with timber.
+                M_FRAME
             } else {
-                1
+                M_EDGE
+            };
+        }
+        // Which part this pixel belongs to, and where in it.
+        let part = parts.iter().position(|p| p.holds(u, v, -1.0)).unwrap_or(0);
+        let (pu, pv) = (u - parts[part].u, v - parts[part].v);
+        // A roof with its ridge along u, one with it along v, and one rising to a point.
+        let gable_u = |style: u8| if pv.abs() < 0.5 { M_RIDGE } else { roof(style, front * pv.signum()) };
+        let gable_v = |style: u8| if pu.abs() < 0.5 { M_RIDGE } else { roof(style, right * pu.signum()) };
+        let pyramid = |style: u8| {
+            if pu.abs() < 0.5 && pv.abs() < 0.5 {
+                M_RIDGE
+            } else if pu.abs() > pv.abs() {
+                roof(style, right * pu.signum())
+            } else {
+                roof(style, front * pv.signum())
             }
         };
-        let edge = u.abs() > hw - 1.0 || v.abs() > hd - 1.0;
-        match self.kind {
-            Kind::FirePit => {
-                let d = (u * u + v * v).sqrt();
-                if d > 2.3 {
-                    M_STONE
-                } else if d < 1.3 {
+        // A round thing: bright on the side toward the light, dark on the other.
+        let lit = (pu * right + pv * front) > 0.0;
+        match (self.kind, part) {
+            (Kind::FirePit, _) => {
+                if pu * pu + pv * pv < 1.7 {
                     M_EMBER
                 } else {
                     M_ASH
                 }
             }
-            Kind::House => {
-                if v > hd - 1.0 && u.abs() < 1.0 {
-                    M_DOOR
-                } else if edge {
-                    M_EDGE
-                } else if (hw * 0.45..hw * 0.45 + 2.0).contains(&u) && (-hd * 0.55..-hd * 0.55 + 2.0).contains(&v) {
+            (Kind::House, _) => {
+                if (2.0..4.0).contains(&pu) && (-4.0..-2.0).contains(&pv) {
                     M_CHIMNEY
-                } else if v.abs() < 0.5 {
-                    M_RIDGE
                 } else {
-                    M_ROOF + style * 3 + shade(front * v.signum())
+                    pyramid(style)
                 }
             }
-            Kind::Woodcutter | Kind::Hunter => {
-                if v > hd - 1.0 && u.abs() < 1.0 {
-                    M_DOOR
-                } else if edge {
-                    M_EDGE
-                } else if u > hw - 4.0 {
-                    // A stack of logs, or hides stretched to dry.
-                    if self.kind == Kind::Woodcutter { M_LOGS } else { M_HIDE }
-                } else if v.abs() < 0.5 {
-                    M_RIDGE
-                } else {
-                    M_ROOF + if self.kind == Kind::Woodcutter { 3 } else { 9 } + shade(front * v.signum())
-                }
-            }
-            Kind::Mine | Kind::CoalMine => {
-                if v > hd - 1.0 && u.abs() < 1.5 {
-                    M_DOOR
-                } else if edge {
-                    M_EDGE
-                } else if u.abs() > hw - 2.0 || v.abs() > hd - 2.0 {
-                    M_STONE
-                } else if u < -1.0 {
-                    // The shaft.
-                    M_ASH
-                } else if self.kind == Kind::CoalMine {
-                    M_ORE
-                } else {
-                    M_ROOF + 9 + shade(front * v.signum())
-                }
-            }
-            Kind::Farm => {
-                if v > hd - 1.0 && u.abs() < 2.0 {
-                    M_DOOR
-                } else if edge {
-                    M_EDGE
-                } else if u > hw - 4.5 {
-                    // Open hay store at one end of the barn.
+            // The barn, and beside it the silo with its golden cap.
+            (Kind::Farm, 0) => gable_u(3),
+            (Kind::Farm, _) => {
+                if pu * pu + pv * pv < 1.5 {
                     M_HAY
-                } else if v.abs() < 0.5 {
-                    M_RIDGE
                 } else {
-                    M_ROOF + 9 + shade(front * v.signum())
+                    M_SILO + !lit as u8
                 }
             }
-            Kind::TownHall => {
-                if v > hd - 1.0 && u.abs() < 1.5 {
-                    M_DOOR
-                } else if edge {
-                    M_EDGE
-                } else if u.abs() > hw - 2.0 || v.abs() > hd - 2.0 {
+            // The cabin, and behind it the stack of logs seen end-on.
+            (Kind::Woodcutter, 0) => gable_u(1),
+            (Kind::Woodcutter, _) => {
+                if (pu.round() as i32) & 1 == 0 {
+                    M_LOGS
+                } else {
+                    M_FRAME
+                }
+            }
+            // The cabin, and the shed where hides are stretched to dry.
+            (Kind::Hunter, 0) => pyramid(3),
+            (Kind::Hunter, _) => M_HIDE,
+            // Stone walls around a black shaft.
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 0) => {
+                if pu.abs() < 1.5 && pv.abs() < 1.5 {
+                    M_ASH
+                } else {
                     M_STONE
-                } else if u.abs() < 1.5 && v.abs() < 1.5 {
-                    M_BANNER
-                } else if u.abs() < 4.5 {
-                    // Cross gable over the entrance.
-                    if u.abs() < 0.5 { M_RIDGE } else { M_ROOF + 6 + shade(right * u.signum()) }
-                } else if v.abs() < 0.5 {
+                }
+            }
+            // The yard: three slots, each a square block of what was dug once it is full.
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => {
+                let slot = ((pu + 4.5) / 3.0).floor().clamp(0.0, 2.0);
+                let middle = (pu - (slot * 3.0 - 3.0)).abs() < 0.5 && pv.abs() < 0.5;
+                if slot as u8 >= slots {
+                    M_SITE
+                } else {
+                    match self.kind {
+                        Kind::Mine => M_SPOIL + !middle as u8,
+                        Kind::IronMine => M_RUST + !middle as u8,
+                        _ if middle => M_ORE,
+                        _ => M_ASH,
+                    }
+                }
+            }
+            // A long shed: a plank roof crossed by beams.
+            (Kind::Apiary, _) => M_HIVE + 1,
+            (Kind::Warehouse, _) => {
+                if (pu.round() as i32).rem_euclid(4) == 0 {
                     M_RIDGE
                 } else {
-                    M_ROOF + 6 + shade(front * v.signum())
+                    gable_u(3)
+                }
+            }
+            // A cross: the wing with the entrance, and the long hall across it.
+            (Kind::TownHall, 0) => {
+                if pu.abs() < 1.5 && pv.abs() < 1.5 {
+                    M_BANNER
+                } else if pu.abs() > 3.5 || pv.abs() > 8.5 {
+                    M_STONE
+                } else {
+                    gable_v(2)
+                }
+            }
+            (Kind::TownHall, _) => {
+                if pu.abs() > 12.5 || pv.abs() > 4.5 {
+                    M_STONE
+                } else {
+                    gable_u(2)
                 }
             }
         }
@@ -282,10 +424,10 @@ impl Pose {
     /// The centre of the first navigation cell in front of the door that is
     /// entirely free of this building, other buildings and water.
     pub fn find_door(&self, world: &World) -> Option<(u16, u16)> {
-        let (_, hd) = self.kind.half();
+        let front = self.kind.front();
         let c = CELL as i32;
-        let mut t = hd + 2.5;
-        while t < hd + 16.0 {
+        let mut t = front + 2.5;
+        while t < front + 16.0 {
             let (px, py) = (self.x + self.dx * t, self.y + self.dy * t);
             let (cx, cy) = ((px / c as f32).floor() as i32, (py / c as f32).floor() as i32);
             let mut free = true;
@@ -309,7 +451,7 @@ impl Pose {
 
     /// Checks that the building fits here; returns its door point.
     pub fn can_place(&self, world: &World, buildings: &[Option<Building>]) -> Result<(u16, u16), &'static str> {
-        let edge = 24.0;
+        let edge = 32.0;
         let s = world.size as f32;
         if self.x < edge || self.y < edge || self.x > s - edge || self.y > s - edge {
             return Err("TOO CLOSE TO THE EDGE");
@@ -348,11 +490,14 @@ impl Pose {
     }
 
     /// Prepares the ground for a new site: the trees around it are cleared and
-    /// a patch of bare earth marks the door.
-    pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) {
+    /// a patch of bare earth marks the door. Returns how many pixels of canopy
+    /// came down, which is wood for the village.
+    pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) -> u32 {
+        let mut felled = 0;
         self.pixels(2.5, |x, y, _, _| {
             if world.inside(x, y) {
                 let i = world.idx(x as usize, y as usize);
+                felled += (world.canopy[i] != 0) as u32;
                 world.canopy[i] = 0;
             }
         });
@@ -364,17 +509,19 @@ impl Pose {
                 }
             }
         }
+        felled
     }
 
     /// Writes the building into the world. `progress` (0..=1) is how much of it
-    /// stands: the rest shows as bare earth inside a timber frame.
-    pub fn stamp(&self, world: &mut World, style: u8, progress: f32) {
-        let (hw, hd) = self.kind.half();
+    /// stands: the rest shows as bare earth inside a timber frame. `slots` is
+    /// how many of a mine's storage slots are full.
+    pub fn stamp(&self, world: &mut World, style: u8, progress: f32, slots: u8) {
+        let parts = self.kind.parts();
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
-            let rim = if self.kind == Kind::FirePit { u * u + v * v > 5.3 } else { u.abs() > hw - 1.0 || v.abs() > hd - 1.0 };
+            let rim = !parts.iter().any(|p| p.holds(u, v, -1.0));
             world.cover[i] = if hash01(x as u32, y as u32, 57) < progress {
-                self.material(style, u, v)
+                self.material(style, slots, u, v)
             } else if rim {
                 M_FRAME
             } else {
@@ -382,6 +529,34 @@ impl Pose {
             };
             world.wear[i] = 0;
         });
+        if progress >= 1.0 {
+            self.porch(|x, y| {
+                let i = world.idx(x as usize, y as usize);
+                if world.cover[i] < C_BUILDING {
+                    world.cover[i] = C_PORCH;
+                }
+            });
+        }
+    }
+
+    /// Calls `f(x, y)` for every pixel of the porch: the planks before a
+    /// house door, where people sit out the evening. Other kinds have none.
+    pub fn porch(&self, mut f: impl FnMut(i32, i32)) {
+        if self.kind != Kind::House {
+            return;
+        }
+        let front = self.kind.front();
+        self.pixels(4.0, |x, y, u, v| {
+            if u.abs() < 4.0 && v > front && v < front + 3.5 {
+                f(x, y);
+            }
+        });
+    }
+
+    /// A point on the porch, `along` (-1..=1) from one end to the other.
+    pub fn porch_spot(&self, along: f32) -> (f32, f32) {
+        let (u, v) = (along * 3.0, self.kind.front() + 2.0);
+        (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 
     /// Records how warm the building is (0 = cold) in the wear layer beneath
@@ -406,13 +581,19 @@ impl Pose {
                 world.add_wear(x as usize, y as usize, 150);
             }
         });
+        self.porch(|x, y| {
+            let i = world.idx(x as usize, y as usize);
+            if world.cover[i] == C_PORCH {
+                world.cover[i] = C_NONE;
+            }
+        });
     }
 }
 
 pub struct Building {
     pub pose: Pose,
     pub door: (u16, u16),
-    /// Villagers living here (houses) or working here (farms).
+    /// Villagers living here (houses) or working here.
     pub residents: u8,
     pub workers: u8,
     /// Unique per building ever placed; slots in the building list are reused.
@@ -421,9 +602,12 @@ pub struct Building {
     /// A site until the villagers have put in `Kind::build_work` ticks of labour.
     pub built: bool,
     pub progress: u32,
+    /// Villagers building it, or - once built - on their way to fetch from it.
     pub builders: u8,
     /// Warmth: a house with fuel in winter, a fire pit with wood. 0 = cold.
     pub heat: u8,
+    /// What a mine has dug and not yet had carried away, in its storage slots.
+    pub stored: u8,
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }
@@ -435,5 +619,15 @@ impl Building {
 
     pub fn door_px(&self) -> (f32, f32) {
         (self.door.0 as f32, self.door.1 as f32)
+    }
+
+    /// How many of a mine's storage slots are full.
+    pub fn slots(&self) -> u8 {
+        self.stored / SLOT_UNITS
+    }
+
+    /// Redraws the building as it stands (after its storage slots changed).
+    pub fn restamp(&self, world: &mut World) {
+        self.pose.stamp(world, self.style, 1.0, self.slots());
     }
 }

@@ -18,18 +18,20 @@ Map, town hall, houses, farms, fire pits, villagers with a daily routine, immigr
 in by foot traffic, crops that grow in stages, food, four seasons with consequences, day and
 night, smoke, construction by villagers, self-founded buildings, births and old age.
 
-Brought forward from milestone 2 at the player's request: woodcutters, hunters, stone and coal
-mines, wood and coal as fuel, heated houses.
+Brought forward at the player's request: woodcutters, foragers, stone, coal and iron mines with
+storage slots, warehouses and store capacity, wood as building material and fuel, heated houses,
+four crops chosen by the farms themselves, bees and honey, porches, playing children, one
+world light with shadows.
 
-Not yet: sound, save and load, building costs.
+Not yet: sound, save and load.
 
 ## Milestone 2 — economy
 
-- Iron and crystal mines.
-- Blacksmith producing weapons and tools in a set proportion; coal as its fuel.
+- Blacksmith turning iron and coal into weapons and tools, in a set proportion.
+- Brewery (hops), ropewalk or weaver (hemp): the first uses for those crops.
+- Stone as a building material; paved and wooden roads laid where traffic is heaviest.
 - Taxes, and a government view with sliders for how they are spent.
-- Buildings cost materials, which villagers carry to the site. Stone gets its first use here.
-- Paved and wooden roads, laid where traffic is heaviest, funded from taxes.
+- Crystal mines.
 
 ## Milestone 3 — the threat
 
@@ -47,7 +49,7 @@ Not yet: sound, save and load, building costs.
 
 ## Open questions
 
-- How much should villagers decide for themselves once there is an economy — do they also found
-  workshops and mines, or only what they personally lack?
+- Stone, iron, hemp and hops pile up with no use yet. Which consumer first: blacksmith, brewery,
+  stone buildings or roads?
 - Should hunger, cold and crowding also cause unrest, or only death?
-- Stone has no use yet. Building costs, walls or paved roads first?
+- Should villagers found mines and workshops on their own too?

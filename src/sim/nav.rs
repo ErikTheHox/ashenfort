@@ -37,12 +37,12 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 building += 1;
                 continue;
             }
-            field += (c != C_NONE) as u32;
+            field += is_field(c) as u32;
             if is_water(g) {
                 water += 1;
             } else if g == G_MARSH {
                 marsh += 1;
-            } else if matches!(g, G_ROCK | G_COAL | G_SAND | G_GRAVEL) {
+            } else if is_rocky(g) || g == G_SAND || g == G_GRAVEL {
                 rough += 1;
             }
             canopy += (world.canopy[i] != 0) as u32;
