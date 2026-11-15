@@ -673,9 +673,10 @@ impl Pose {
         Ok(door)
     }
 
-    /// Prepares the ground for a new site: the trees around it are cleared and
-    /// a patch of bare earth marks the door. Returns how many pixels of canopy
-    /// came down, which is wood for the village.
+    /// Prepares the ground for a new site: the trees around it are cleared,
+    /// and a patch of bare earth marks the door (a house starts on clean
+    /// ground). Returns how many pixels of canopy came down, which is wood for
+    /// the village.
     pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) -> u32 {
         let mut felled = 0;
         self.pixels(2.5, |x, y, _, _| {
@@ -685,8 +686,9 @@ impl Pose {
                 world.canopy[i] = 0;
             }
         });
-        for dy in -2i32..=2 {
-            for dx in -2i32..=2 {
+        let patch = if self.kind == Kind::House { -1 } else { 2 };
+        for dy in -patch..=patch {
+            for dx in -patch..=patch {
                 let (x, y) = (door.0 as i32 + dx, door.1 as i32 + dy);
                 if dx * dx + dy * dy <= 6 && world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
                     world.add_wear(x as usize, y as usize, 150);
@@ -771,7 +773,7 @@ impl Pose {
         }
         let front = self.kind.front();
         self.pixels(4.0, |x, y, u, v| {
-            if u.abs() < 4.0 && v > front && v < front + 3.5 {
+            if u.abs() < 4.0 && v > front && v < front + 2.0 {
                 f(x, y);
             }
         });
@@ -809,7 +811,7 @@ impl Pose {
 
     /// A point on the porch, `along` (-1..=1) from one end to the other.
     pub fn porch_spot(&self, along: f32) -> (f32, f32) {
-        let (u, v) = (along * 3.0, self.kind.front() + 2.0);
+        let (u, v) = (along * 3.0, self.kind.front() + 1.0);
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 

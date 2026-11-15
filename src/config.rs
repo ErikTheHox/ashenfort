@@ -263,7 +263,7 @@ pub const PEOPLE_PER_FARM: usize = 20;
 /// the last house (wall to wall, a pixel apart), the row across the street
 /// this far over, door facing door.
 pub const ROW_PLOT: f32 = 12.0;
-pub const ROW_STREET: f32 = 24.0;
+pub const ROW_STREET: f32 = 20.0;
 /// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
 /// cross street before the next row begins.
 pub const ROW_LENGTH: usize = 5;

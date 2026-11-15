@@ -1316,10 +1316,9 @@ impl Session {
                 "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"
             };
             centred(frame, layout.y - 9, hint, DIM);
-        }
-        let grace = g.grace_left();
-        if grace > 0 && self.message_time <= 0.0 && !matches!(self.tool, Tool::Build(_)) {
-            let hours = grace * 24 / DAY_TICKS as u64 + 1;
+        } else if g.grace_left() > 0 {
+            // One line at a time above the menu: this one only when nothing else has it.
+            let hours = g.grace_left() * 24 / DAY_TICKS as u64 + 1;
             centred(frame, layout.y - 9, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
         }
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
