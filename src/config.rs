@@ -181,6 +181,8 @@ pub const WELL_TICKS: u32 = 100;
 pub const WELL_SOURCE: f32 = 30.0;
 pub const SOURCE_FACTOR: u32 = 3;
 pub const WELL_HOUSES: usize = 10;
+/// A water source is looked for only by docks and bridges this close to the hall.
+pub const WELL_SEARCH: f32 = 300.0;
 pub const THIRST_DAYS: u8 = 10;
 pub const THIRST_DAYS_FRAIL: u8 = 6;
 /// How far out water is looked for, at most.

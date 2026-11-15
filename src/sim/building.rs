@@ -86,9 +86,9 @@ const HUNTER: [Part; 2] = [disc(0.0, 0.0, 4.5), rect(7.0, 0.5, 2.5, 3.5)];
 // shaft with its winding wheel, and a tool shed at the other side.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 4.5, 4.5), rect(0.0, -7.0, 5.5, 2.5), disc(7.5, 1.0, 3.0), rect(-7.5, 1.0, 2.5, 3.5)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 5.5)];
-// A great inn - the biggest house in the village - with a storehouse for its
-// barrels across the back and a stable at the side.
-const TAVERN: [Part; 3] = [rect(0.0, 0.0, 12.5, 7.0), rect(-2.5, -12.5, 10.0, 5.5), rect(11.0, -11.5, 3.5, 4.5)];
+// A great inn - the longest house in the village - with a storehouse for its
+// barrels behind one end and a stable behind the other.
+const TAVERN: [Part; 3] = [rect(0.0, 0.0, 16.5, 6.0), rect(-9.0, -10.0, 7.5, 4.0), rect(11.5, -9.5, 4.0, 3.5)];
 // A round tower, and its sails: seen from above, a long bar across the back.
 const MILL: [Part; 2] = [disc(0.0, 0.0, 5.0), rect(0.0, -5.5, 9.5, 1.5)];
 // A house with a round oven behind it.
@@ -490,7 +490,7 @@ impl Pose {
             (Kind::Tavern, 0) => {
                 if ((-7.0..-5.0).contains(&pu) || (5.0..7.0).contains(&pu)) && (-4.0..-2.0).contains(&pv) {
                     M_CHIMNEY
-                } else if pu > 8.0 && pv > 2.5 {
+                } else if pu > 12.0 && pv > 2.0 {
                     M_BANNER
                 } else {
                     gable_u(0)

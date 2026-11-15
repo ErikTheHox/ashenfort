@@ -71,8 +71,8 @@ salmon run, and every dock lands three times as much. The rest of the year, dock
 Six old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in
 to the edge of the starting glade.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
-them, and nothing is built or sown on them. Where one crosses water an old wooden bridge carries
-it over. Travellers come in by one road and leave by another, and newcomers arrive by them too,
+them, and nothing is built or sown on them. Where one meets water an old wooden bridge carries
+it straight across to the other bank; roads never run through water. Travellers come in by one road and leave by another, and newcomers arrive by them too,
 so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been
@@ -110,7 +110,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Farm | `F` | Barn and round silo | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Ring of stones | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long beamed shed | — | 30 | Adds storage; people eat at the nearest store |
-| Tavern | `K` | The largest house in the village: a thatched inn with two chimneys and a red sign, a storehouse with barrels behind, a stable at the side | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
+| Tavern | `K` | The longest house in the village: a thatched inn with two chimneys and a red sign, a storehouse with barrels behind one end, a stable behind the other | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
 | Market | `R` | Three striped stalls | 2 | 20 | Travellers buy provisions here: coin for the village |
 | Mill | `N` | Round tower, sails across the back | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
@@ -149,7 +149,7 @@ woodpile cannot pay for. In order of urgency:
 | 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
 | Iron in store | A smithy; one for every 150 people |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
-| More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber: at the water's edge if it can be, else among the houses |
+| More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
 
 Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
@@ -204,6 +204,8 @@ While you place a farm (or point at one), the ground it can reach is tinted:
 
 A line under the cursor gives the sum: how good the field would be, how many people it would
 feed, and how much forest stands in the way.
+
+Villagers found buildings only where they can walk to.
 
 Each farm chooses for itself what to grow or keep, and chooses again every spring, so farms
 change as the village and the land around them change. Food comes first, but not all of one

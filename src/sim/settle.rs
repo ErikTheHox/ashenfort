@@ -79,8 +79,9 @@ impl Game {
         }
         // Beyond that, only while few sites are open: what has been started
         // (the player's sites included) comes first.
-        // Then water, which people cannot do without for long.
-        if afford(Kind::Well) && self.found_well() {
+        // Then water, which people cannot do without for long: a well may
+        // take wood already spoken for by other sites.
+        if self.wood >= Kind::Well.wood_cost() && self.found_well() {
             return;
         }
         if self.sites.len() >= MAX_OPEN_SITES {
@@ -174,7 +175,6 @@ impl Game {
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
             let pose = Pose { kind, x, y, dx, dy };
-            // A mill goes on the water if it can: a wheel beats the wind.
             // A mill, and a well, go on the water if they can.
             let wheel = matches!(kind, Kind::Mill | Kind::Well) && self.water_distance(x, y, MILL_WATER + 1.0) <= MILL_WATER.min(WELL_SOURCE);
             let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
@@ -433,8 +433,17 @@ impl Game {
         if needing <= serve {
             return false;
         }
-        let anchors: Vec<(f32, f32)> =
-            self.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::Dock | Kind::Bridge | Kind::TownHall)).map(at).collect();
+        // Among the houses - or at the water by a dock or bridge, if that is
+        // close to the village: a well far out would be slow to build and to serve.
+        let Some(hall) = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(at) else { return false };
+        let close = |b: &&Building| (b.pose.x - hall.0).powi(2) + (b.pose.y - hall.1).powi(2) < WELL_SEARCH * WELL_SEARCH;
+        let anchors: Vec<(f32, f32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| matches!(b.kind(), Kind::House | Kind::TownHall) || (matches!(b.kind(), Kind::Dock | Kind::Bridge) && close(b)))
+            .map(at)
+            .collect();
         self.found_at(Kind::Well, &anchors, (14.0, 60.0))
     }
 
@@ -518,6 +527,10 @@ impl Game {
     /// count; they are felled to make room.
     fn free_ground(&self, pose: &Pose) -> bool {
         if self.check_place(pose).is_err() {
+            return false;
+        }
+        // Somewhere the villagers can walk to - not across water they cannot cross.
+        if !self.far.as_ref().is_some_and(|f| f.reaches(pose.x, pose.y)) {
             return false;
         }
         let mut free = true;

@@ -418,37 +418,72 @@ impl World {
             // It ends a little way out from the start, where the town will reach it.
             let length = len - 110.0;
             let steps = (length / 1.5) as usize;
-            for k in 0..=steps {
-                let t = k as f32 / steps as f32;
-                let along = t * length;
+            // The road's course, point by point.
+            let course: Vec<(f32, f32)> = (0..=steps)
+                .map(|k| {
+                    let along = k as f32 / steps as f32 * length;
                 // Wide sweeps, with tighter bends on top. The sweeps settle
                 // over the first and last stretch so the road meets its gate
                 // and the glade; the bends go on winding almost to the end.
                 let sweep = (fbm(along / 520.0, road as f32 * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 400.0;
                 let bend = (fbm(along / 110.0, road as f32 * 5.3, 2, self.seed ^ 0x33) - 0.5) * 2.0 * 70.0;
                 let fade = |span: f32| (along / span).min(1.0) * ((length - along) / span).clamp(0.0, 1.0);
-                let swing = sweep * fade(600.0) + bend * fade(40.0);
-                let (cx, cy) = (from.0 + ux * along - uy * swing, from.1 + uy * along + ux * swing);
-                let i = self.idx((cx as usize).min(self.size - 1), (cy as usize).min(self.size - 1));
-                if is_water(self.ground[i]) {
-                    // A deck seven planks wide, railed at its sides.
-                    for o in -3i32..=3 {
-                        let (x, y) = ((cx - uy * o as f32) as i32, (cy + ux * o as f32) as i32);
-                        if self.inside(x, y) {
-                            let j = self.idx(x as usize, y as usize);
-                            self.cover[j] = if o.abs() == 3 { C_RAIL } else { C_BRIDGE };
-                        }
-                    }
+                    let swing = sweep * fade(600.0) + bend * fade(40.0);
+                    (from.0 + ux * along - uy * swing, from.1 + uy * along + ux * swing)
+                })
+                .collect();
+            let wet = |w: &World, (x, y): (f32, f32)| is_water(w.ground[w.idx((x as usize).min(w.size - 1), (y as usize).min(w.size - 1))]);
+            let mut k = 0;
+            while k < course.len() {
+                if !wet(self, course[k]) {
+                    self.lay_road(course[k]);
+                    k += 1;
                     continue;
                 }
-                for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)] {
-                    let (x, y) = (cx as i32 + ox, cy as i32 + oy);
-                    if self.inside(x, y) {
-                        let i = self.idx(x as usize, y as usize);
-                        if !is_water(self.ground[i]) {
-                            self.ground[i] = G_ROAD;
-                        }
-                    }
+                // Water: an old bridge carries the road straight across, from
+                // the last point on this bank to the first on the far one.
+                let start = course[k.saturating_sub(1)];
+                let mut end = k;
+                while end < course.len() - 1 && wet(self, course[end]) {
+                    end += 1;
+                }
+                self.lay_old_bridge(start, course[end]);
+                k = end;
+            }
+        }
+    }
+
+    /// One step of an old road: a few pixels of packed earth.
+    fn lay_road(&mut self, (cx, cy): (f32, f32)) {
+        for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)] {
+            let (x, y) = (cx as i32 + ox, cy as i32 + oy);
+            if self.inside(x, y) {
+                let i = self.idx(x as usize, y as usize);
+                if !is_water(self.ground[i]) {
+                    self.ground[i] = G_ROAD;
+                }
+            }
+        }
+    }
+
+    /// An old wooden bridge in a straight line from one bank to the other: a
+    /// deck seven planks wide, railed at its sides, the road running on to it.
+    fn lay_old_bridge(&mut self, from: (f32, f32), to: (f32, f32)) {
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        let len = (dx * dx + dy * dy).sqrt().max(1.0);
+        let (ux, uy) = (dx / len, dy / len);
+        for k in 0..=(len * 2.0) as i32 {
+            let (cx, cy) = (from.0 + ux * k as f32 / 2.0, from.1 + uy * k as f32 / 2.0);
+            let i = self.idx((cx as usize).min(self.size - 1), (cy as usize).min(self.size - 1));
+            if !is_water(self.ground[i]) {
+                self.lay_road((cx, cy));
+                continue;
+            }
+            for o in -3i32..=3 {
+                let (x, y) = ((cx - uy * o as f32) as i32, (cy + ux * o as f32) as i32);
+                if self.inside(x, y) {
+                    let j = self.idx(x as usize, y as usize);
+                    self.cover[j] = if o.abs() == 3 { C_RAIL } else { C_BRIDGE };
                 }
             }
         }

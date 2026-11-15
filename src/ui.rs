@@ -476,6 +476,37 @@ fn draw_kind(frame: &mut Frame, kind: Kind, x: i32, y: i32, size: i32) {
     }
 }
 
+/// Breaks a line of text into lines no wider than `width`, at its " - "
+/// separators where it can, else between words.
+fn wrap(line: &str, width: i32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for piece in line.split(" - ").flat_map(|p| {
+        // A single piece too wide is broken between words.
+        let mut parts: Vec<String> = vec![String::new()];
+        for word in p.split(' ') {
+            let last = parts.last_mut().unwrap();
+            if !last.is_empty() && text_width(&format!("{last} {word}")) > width {
+                parts.push(word.to_string());
+            } else if last.is_empty() {
+                last.push_str(word);
+            } else {
+                last.push(' ');
+                last.push_str(word);
+            }
+        }
+        parts
+    }) {
+        match lines.last_mut() {
+            Some(last) if text_width(&format!("{last} - {piece}")) <= width => {
+                last.push_str(" - ");
+                last.push_str(&piece);
+            }
+            _ => lines.push(piece),
+        }
+    }
+    lines
+}
+
 /// Draws one of the goods' icons with its top-left corner at (x, y).
 fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     let (rows, colours) = &ICONS[cargo];
@@ -701,7 +732,7 @@ impl Session {
         let placing = matches!(self.tool, Tool::Build(_));
         let turning = placing && !input.ctrl;
         if turning {
-            self.angle += input.wheel as f32 * std::f32::consts::PI / 24.0;
+            self.angle += input.wheel as f32 * std::f32::consts::PI / 8.0;
         }
         self.move_camera(input, if turning { 0 } else { input.wheel }, dt, fw, fh);
 
@@ -724,7 +755,7 @@ impl Session {
                 if ax * ax + ay * ay > (3 * self.cam.zoom).pow(2) as f32 {
                     self.angle = ay.atan2(ax);
                 } else {
-                    self.angle += input.rotate * 2.4 * dt;
+                    self.angle += input.rotate * 7.0 * dt;
                 }
                 let free = Pose { kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
@@ -827,8 +858,13 @@ impl Session {
         }
         self.zoomed = zoomed;
         if let Some((line, color)) = note {
-            let x = (input.mx - text_width(&line) / 2).clamp(2, (fw as i32 - text_width(&line) - 2).max(2));
-            text_shadow(frame, x, (input.my + 14).min(menu_top - 16), &line, color);
+            // Too long for the screen, it is broken into lines at its dashes.
+            let lines = wrap(&line, fw as i32 - 8);
+            let y = (input.my + 14).min(menu_top - 10 - 8 * lines.len() as i32);
+            for (k, part) in lines.iter().enumerate() {
+                let x = (input.mx - text_width(part) / 2).clamp(2, (fw as i32 - text_width(part) - 2).max(2));
+                text_shadow(frame, x, y + 8 * k as i32, part, color);
+            }
         }
 
         self.message_time = (self.message_time - dt).max(0.0);
@@ -1247,7 +1283,14 @@ impl Session {
         }
         let layout = if rows[0].is_empty() { layouts[1] } else { layouts[0] };
 
-        let centred = |frame: &mut Frame, y: i32, s: &str, c: [u8; 3]| text_shadow(frame, (fw - text_width(s)) / 2, y, s, c);
+        // A centred line above the menu; if too long for the screen, broken
+        // into lines that rise from there.
+        let centred = |frame: &mut Frame, y: i32, s: &str, c: [u8; 3]| {
+            let lines = wrap(s, fw - 8);
+            for (k, part) in lines.iter().enumerate() {
+                text_shadow(frame, (fw - text_width(part)) / 2, y - 8 * (lines.len() - 1 - k) as i32, part, c);
+            }
+        };
         let pointed_tool = hover.filter(|&(r, _)| r == 0).map(|(_, i)| rows[0][i].0);
         if self.message_time > 0.0 {
             centred(frame, layout.y - 9, &self.message, WARN);

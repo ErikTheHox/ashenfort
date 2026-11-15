@@ -712,8 +712,10 @@ impl Game {
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         for &s in &self.sites {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
-            if b.builders < b.kind().max_builders() && dist2(b) < best_d {
-                (best, best_d) = (s, dist2(b));
+            // A well is wanted before anything: it counts as four times as near.
+            let d = if b.kind() == Kind::Well { dist2(b) / 16.0 } else { dist2(b) };
+            if b.builders < b.kind().max_builders() && d < best_d {
+                (best, best_d) = (s, d);
             }
         }
         if best == NONE {
