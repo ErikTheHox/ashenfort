@@ -48,6 +48,9 @@ Not yet: sound, save and load.
   garden (tomatoes, cucumbers, hemp), town houses do not.
 - A pagan religion: stone circles and holy places in nature, not churches.
 - Bridges over the river.
+- Wooden roads laid by the town on its key streets when there is wood to spare.
+- Fences between roads and farmland.
+- A town settings screen (what the town spends wood on, job priorities).
 
 ## Milestone 3 — the threat
 
