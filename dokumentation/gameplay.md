@@ -82,7 +82,8 @@ as far as it goes. Routes are drawn to it, so paths that are used get used more.
 Trees grow back on land that is left alone, and woodcutters plant a sapling wherever they fell a
 tree. A sapling takes two years to become a full-grown tree; young trees are not cut.
 
-Every roof face is shaded by the way it faces a light in the north-west. Buildings and trees
+The land rises and falls: slopes are shaded faintly, lit from the north-west, and snow settles
+on the heights first and lies there longest. Every roof face is shaded by the way it faces a light in the north-west. Buildings and trees
 throw shadows that follow the clock like an hour hand: north at noon, south at six in the
 morning, west at nine, east at three in the afternoon; long when the sun is low, short at
 midday, none at night.
@@ -326,7 +327,7 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **Travellers** walk in by the old roads outside winter, rest a night at the tavern (the town
-  hall if there is none), buy provisions at the market if a stall is minded and the village has
+  hall if there is none) - in one of its 20 beds, at 2 coin a night, while there are beds free - buy provisions at the market if a stall is minded and the village has
   food to spare, and walk on. Some stay for good: 3% in a hungry village, 10% in a fed one, 20%
   in a fed one with a tavern. They are now the main way people come to live in the village.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.

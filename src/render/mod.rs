@@ -174,7 +174,9 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     let roll = (h >> 8) & 255;
     // Smooth noise, so that snow, ripening and ground tone come in patches.
     let patch = noise[(y & (NOISE - 1)) * NOISE + (x & (NOISE - 1))] as u32;
-    let snow_roll = if pal.snow_ground.max(pal.snow_wall) > 0 { (patch * 3 + roll) >> 2 } else { 256 };
+    // The lie of the land: snow comes first to the heights and leaves them last.
+    let hill = w.height(x as f32, y as f32);
+    let snow_roll = if pal.snow_ground.max(pal.snow_wall) > 0 { (((patch * 3 + roll) >> 2) as f32 * (1.3 - 0.6 * hill)) as u32 } else { 256 };
     let field_roll = (patch * 3 + roll) >> 2;
     let snow = pal.snow[((h >> 3) & 1) as usize];
     let mut alpha = 255;
@@ -292,6 +294,9 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             }
         }
     };
+    // Faint shading of the slopes, lit from the north-west, to give the land shape.
+    let slope = w.height(x as f32 - 12.0, y as f32 - 12.0) - w.height(x as f32 + 12.0, y as f32 + 12.0);
+    f = (f as f32 * (1.0 + (slope * 2.5).clamp(-0.12, 0.12))) as u32;
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.

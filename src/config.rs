@@ -124,6 +124,9 @@ pub const OLD_ROAD_PACE: f32 = 1.6;
 /// Villagers found a tavern for every this many people (the player may build
 /// one sooner).
 pub const PEOPLE_PER_TAVERN: usize = 200;
+/// A tavern lodges up to TAVERN_BEDS travellers a night, at TAVERN_NIGHT coin each.
+pub const TAVERN_BEDS: u8 = 20;
+pub const TAVERN_NIGHT: u32 = 2;
 /// Travellers are considered this often (outside winter), and come this likely.
 pub const TRAVELLER_TICKS: u64 = 900;
 pub const TRAVELLER_CHANCE: f32 = 0.7;

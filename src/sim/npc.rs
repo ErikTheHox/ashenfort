@@ -395,6 +395,17 @@ impl Game {
     /// What a traveller does: rest at the tavern (or the town hall if there is
     /// none), and the morning after either stay for good or walk on.
     fn decide_guest(&mut self, n: &mut Npc, phase: Phase, day: u32, hall: u16) {
+        // A night in a tavern bed: up in the morning, the bed given back.
+        if n.state == State::Home {
+            if phase == Phase::Night {
+                return;
+            }
+            if let Some(Some(inn)) = self.buildings.get_mut(n.at as usize) {
+                inn.residents = inn.residents.saturating_sub(1);
+                (n.x, n.y) = inn.door_px();
+            }
+            n.state = State::Wait;
+        }
         if day >= n.leave_day && phase == Phase::Day {
             // Most pass through. A few like what they see - more if people
             // here are fed, more again if there is a tavern.
@@ -432,6 +443,18 @@ impl Game {
             return;
         }
         let inn = self.taverns.first().copied().unwrap_or(hall);
+        // At the tavern after dark: a bed for the night, if there is one free.
+        if n.at == inn
+            && phase == Phase::Night
+            && let Some(Some(b)) = self.buildings.get_mut(inn as usize)
+            && b.kind() == Kind::Tavern
+            && b.residents < TAVERN_BEDS
+        {
+            b.residents += 1;
+            self.coin += TAVERN_NIGHT;
+            n.state = State::Home;
+            return;
+        }
         if n.at == inn {
             if n.state != State::Loiter {
                 n.state = State::Loiter;

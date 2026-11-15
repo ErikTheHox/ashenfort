@@ -165,6 +165,9 @@ pub struct World {
     pub chunk_dirty: Vec<bool>,
     /// True if the chunk may hold growing crops.
     pub chunk_crop: Vec<bool>,
+    /// The lie of the land: a height 0..=255 for every RELIEF_CELL square,
+    /// for shading slopes and for where snow settles first.
+    pub relief: Vec<u8>,
     /// Seed of the generated map; 0 and `natural_forest` false for a blank world.
     pub seed: u32,
     /// Whether forest is this land's natural state, so trees return when it is left alone.
@@ -268,6 +271,9 @@ impl River {
     }
 }
 
+/// Edge of the squares the land's height is kept for.
+pub const RELIEF_CELL: usize = 16;
+
 /// How readily trees grow on each ground type.
 const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0];
 
@@ -296,6 +302,7 @@ impl World {
             chunk_worn: vec![false; chunks],
             chunk_dirty: vec![false; chunks],
             chunk_crop: vec![false; chunks],
+            relief: vec![0; (size / RELIEF_CELL) * (size / RELIEF_CELL)],
             seed: 0,
             natural_forest: false,
             nodes: Vec::new(),
@@ -378,6 +385,17 @@ impl World {
             w.outcrop(half + angle.cos() * reach, half + angle.sin() * reach, vein, s);
         }
 
+        // The lie of the land, from the same noise that raises the rock and
+        // dries the grass on the heights.
+        let cells = size / RELIEF_CELL;
+        w.relief.par_chunks_mut(cells).enumerate().for_each(|(cy, row)| {
+            for (cx, h) in row.iter_mut().enumerate() {
+                let (fx, fy) = (((cx as f32) + 0.5) * RELIEF_CELL as f32, ((cy as f32) + 0.5) * RELIEF_CELL as f32);
+                let home = (1.0 - ((fx - half).powi(2) + (fy - half).powi(2)).sqrt() / 700.0).max(0.0);
+                let hill = fbm(fx / 560.0, fy / 560.0, 4, s ^ 0x22) - home * 0.2;
+                *h = (((hill - 0.3) / 0.45).clamp(0.0, 1.0) * 255.0) as u8;
+            }
+        });
         w.lay_old_roads();
 
         // Trees on a jittered grid; later trees overlap earlier ones.
@@ -528,6 +546,20 @@ impl World {
                 self.nodes.push((x, y, ore));
             }
         }
+    }
+
+    /// The height of the land at a point, 0..=1, smoothly between cells.
+    #[inline]
+    pub fn height(&self, x: f32, y: f32) -> f32 {
+        let cells = self.size / RELIEF_CELL;
+        let (gx, gy) = ((x / RELIEF_CELL as f32 - 0.5).max(0.0), (y / RELIEF_CELL as f32 - 0.5).max(0.0));
+        let (x0, y0) = ((gx as usize).min(cells - 1), (gy as usize).min(cells - 1));
+        let (x1, y1) = ((x0 + 1).min(cells - 1), (y0 + 1).min(cells - 1));
+        let (tx, ty) = (gx - x0 as f32, gy - y0 as f32);
+        let at = |cx: usize, cy: usize| self.relief[cy * cells + cx] as f32;
+        let top = at(x0, y0) + (at(x1, y0) - at(x0, y0)) * tx;
+        let bottom = at(x0, y1) + (at(x1, y1) - at(x0, y1)) * tx;
+        (top + (bottom - top) * ty) / 255.0
     }
 
     #[inline]

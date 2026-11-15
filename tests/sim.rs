@@ -274,9 +274,14 @@ fn travellers_pass_through_and_buy_at_the_market() {
     }
     game.place_built(pose(Kind::Farm, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::Market, 256.0, 310.0, 0.0, -1.0)).unwrap();
-    game.place_built(pose(Kind::Tavern, 320.0, 290.0, -1.0, 0.0)).unwrap();
+    let tavern = game.place_built(pose(Kind::Tavern, 320.0, 290.0, -1.0, 0.0)).unwrap();
     game.food = 3000;
-    run(&mut game, 6 * DAY_TICKS);
+    let mut lodged = 0;
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        lodged = lodged.max(game.buildings[tavern as usize].as_ref().unwrap().residents);
+    }
+    assert!(lodged > 0, "travellers should have slept in the tavern");
     assert!(game.visitors > 0, "travellers should have come by");
     assert!(game.visitors as usize > game.guests() + game.stayed as usize, "most should have walked on");
     assert!(game.coin > 0, "they should have bought provisions at the market");
