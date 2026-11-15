@@ -73,8 +73,10 @@ as far as it goes. Routes are drawn to it, so paths that are used get used more.
 Trees grow back on land that is left alone, and woodcutters plant a sapling wherever they fell a
 tree. A sapling takes two years to become a full-grown tree; young trees are not cut.
 
-One light, in the north-west, lights the whole world: every roof face is shaded by the way it
-faces, and buildings and trees throw short shadows to the south-east.
+Every roof face is shaded by the way it faces a light in the north-west. Buildings and trees
+throw shadows that follow the clock like an hour hand: north at noon, south at six in the
+morning, west at nine, east at three in the afternoon; long when the sun is low, short at
+midday, none at night.
 
 ## Buildings
 

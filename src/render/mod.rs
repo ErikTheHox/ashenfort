@@ -140,7 +140,7 @@ impl Renderer {
         self.time += dt;
         let flicker = (self.time * 9.0) as u32;
         let pal = Pal::new(&game.clock);
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, frame);
+        world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
         animals_pass(game, cam, self.time, frame);
         sails_pass(game, cam, self.time, frame);
         people_pass(game, cam, frame);
@@ -167,7 +167,7 @@ impl Default for Renderer {
 /// the maximum over the block they cover.
 #[inline]
 fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
-    let Scene { w, pal, noise, flicker, shadows } = *scene;
+    let Scene { w, pal, noise, flicker, shadow } = *scene;
     let i = y * w.size + x;
     let h = hash2(x as u32, y as u32, 7);
     let roll = (h >> 8) & 255;
@@ -291,11 +291,18 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             }
         }
     };
-    // One light for the whole world, in the north-west: whatever stands up
-    // from the ground throws a short shadow to the south-east.
-    if shadows && can == 0 && w.cover[i] < C_BUILDING && x >= 2 && y >= 2 {
-        let (near, far) = (i - w.size - 1, i - 2 * w.size - 2);
-        if w.cover[near] >= C_BUILDING || w.cover[far] >= C_BUILDING || w.canopy[near] != 0 {
+    // Whatever stands up from the ground throws a shadow the way the clock's
+    // hour hand points: the pixels toward the light, a step or a few away,
+    // are the ones that can shade this one. Trees cast only a short one.
+    if can == 0 && w.cover[i] < C_BUILDING {
+        let shaded = shadow.iter().take_while(|s| s.0 != 0 || s.1 != 0).enumerate().any(|(k, &(dx, dy))| {
+            let (sx, sy) = (x as i32 + dx, y as i32 + dy);
+            w.inside(sx, sy) && {
+                let j = sy as usize * w.size + sx as usize;
+                w.cover[j] >= C_BUILDING || (k == 0 && w.canopy[j] != 0)
+            }
+        });
+        if shaded {
             f = (f * pal.shadow) >> 8;
         }
     }
@@ -346,12 +353,36 @@ struct Scene<'a> {
     pal: &'a Pal,
     noise: &'a [u8],
     flicker: u32,
-    /// From far out, shadows two pixels long would only be noise.
-    shadows: bool,
+    /// Where to look for whatever casts a shadow onto a pixel: offsets toward
+    /// the light, nearest first, ending at the first (0, 0). All (0, 0) at
+    /// night and from far out, where a shadow a few pixels long is only noise.
+    shadow: [(i32, i32); 4],
 }
 
-fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, frame: &mut Frame) {
-    let scene = Scene { w, pal, noise, flicker, shadows: cam.zoom <= 2 };
+/// The shadow offsets for this moment. Shadows fall the way the hour hand
+/// points - north at noon, south at six in the morning, west at nine, east at
+/// three - long when the sun is low and short at midday.
+fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 4] {
+    let mut steps = [(0, 0); 4];
+    let (rise, set) = clock.sun();
+    let t = clock.day_frac();
+    if zoom > 2 || t <= rise || t >= set {
+        return steps;
+    }
+    let hour = (t * 24.0) % 12.0;
+    let a = hour / 12.0 * std::f32::consts::TAU;
+    let (fall_x, fall_y) = (a.sin(), -a.cos());
+    let height = ((t - rise) / (set - rise) * std::f32::consts::PI).sin();
+    let length = (4.0 - 3.0 * height).round() as usize;
+    for (k, step) in steps.iter_mut().enumerate().take(length.clamp(1, 4)) {
+        let r = (k + 1) as f32;
+        *step = ((-fall_x * r).round() as i32, (-fall_y * r).round() as i32);
+    }
+    steps
+}
+
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, shadow: [(i32, i32); 4], frame: &mut Frame) {
+    let scene = Scene { w, pal, noise, flicker, shadow };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
     let size = w.size as i32;

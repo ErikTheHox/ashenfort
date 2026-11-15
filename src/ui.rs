@@ -111,43 +111,300 @@ const BUTTON_W: i32 = 46;
 const BUTTON_H: i32 = 11;
 /// A building's button in the build menu: a square with its picture.
 const TILE: i32 = 24;
-const TOP_BAR: i32 = 18;
-/// A 7 x 7 pixel picture of each kind of goods for the top bar, in `Cargo`
-/// order: rows of pixels, `.` for none and `a`-`d` for the four colours.
-type Icon = ([&'static str; 7], [[u8; 3]; 4]);
+const TOP_BAR: i32 = 28;
+/// A 12 x 12 pixel picture of each kind of goods for the top bar, in `Cargo`
+/// order: rows of pixels (`.` for none, `o` for the dark outline) and the
+/// colour of every other letter used.
+type Icon = ([&'static str; 12], &'static [(u8, [u8; 3])]);
 const ICONS: [Icon; GOODS] = [
     // Food: a basket of berries and greens.
-    (["..r.g..", ".rrggg.", "bbbbbbb", ".bcbcb.", ".bbbbb.", "..bbb..", "......."], [[200, 60, 50], [150, 110, 60], [90, 60, 35], [90, 150, 60]]),
-    // Wood: a log end, its rings showing.
-    (["..bbb..", ".bcccb.", "bccaccb", "bcacacb", "bccaccb", ".bcccb.", "..bbb.."], [[150, 110, 64], [96, 66, 40], [196, 156, 100], [0, 0, 0]]),
-    // Stone.
-    ([".......", "...aa..", "..abba.", ".abbbca", "abbbbca", "acccccc", "......."], [[110, 106, 100], [170, 166, 158], [80, 76, 72], [0, 0, 0]]),
-    // Coal: black lumps with a glint.
-    ([".......", "..aa...", ".abaa..", ".aaaaa.", "aaaabaa", "aaaaaaa", "......."], [[44, 42, 46], [130, 130, 140], [0, 0, 0], [0, 0, 0]]),
+    (
+        [
+            "............",
+            "...gg..rr...",
+            "..gggg.rrr..",
+            ".ggrrgrrrrr.",
+            "oooooooooooo",
+            "obbbbbbbbbbo",
+            "obcbcbcbcbbo",
+            ".obbbbbbbbo.",
+            ".obcbcbcbbo.",
+            "..obbbbbbo..",
+            "...oooooo...",
+            "............",
+        ],
+        &[(b'g', [96, 156, 64]), (b'r', [206, 62, 52]), (b'b', [176, 130, 72]), (b'c', [112, 78, 42])],
+    ),
+    // Wood: two logs, their cut ends showing.
+    (
+        [
+            "............",
+            ".ooooooooooo",
+            "occcbbdbbdbo",
+            "ocecbbbbdbbo",
+            "occcbdbbbbdo",
+            ".ooooooooooo",
+            "occcbbbdbbdo",
+            "ocecbdbbbbbo",
+            "occcbbbbdbbo",
+            ".ooooooooooo",
+            "............",
+            "............",
+        ],
+        &[(b'b', [120, 84, 50]), (b'd', [84, 58, 36]), (b'c', [206, 164, 104]), (b'e', [150, 110, 64])],
+    ),
+    // Stone: a faceted boulder.
+    (
+        [
+            "............",
+            "............",
+            "....ooooo...",
+            "...obbbbbo..",
+            "..obaabbbbo.",
+            ".obaabbbbcbo",
+            ".obabbbbccco",
+            "obbbbbbcccco",
+            "obbbbbccccco",
+            ".occcccccco.",
+            "..oooooooo..",
+            "............",
+        ],
+        &[(b'a', [204, 200, 190]), (b'b', [150, 146, 138]), (b'c', [96, 92, 88])],
+    ),
+    // Coal: a heap of black lumps with a glint.
+    (
+        [
+            "............",
+            "............",
+            "....oooo....",
+            "...oaabao...",
+            "..oaaaaaaoo.",
+            ".oaabaaaaabo",
+            ".oaaaaaaaaao",
+            "oaaaaabaaaao",
+            "oaaaaaaaaaco",
+            ".occcaaaccco",
+            "..oooooooooo",
+            "............",
+        ],
+        &[(b'a', [50, 48, 54]), (b'b', [150, 150, 166]), (b'c', [30, 28, 32])],
+    ),
     // Iron: an ingot.
-    ([".......", "...bbbb", "..bbbba", ".aaaaaa", ".aaaaaa", ".ccccc.", "......."], [[150, 90, 64], [196, 140, 104], [96, 60, 46], [0, 0, 0]]),
+    (
+        [
+            "............",
+            "............",
+            "............",
+            "...oooooooo.",
+            "..obbbbbbbao",
+            ".obbbbbbbaao",
+            "occccccccaao",
+            "occcccccccao",
+            "occcccccccao",
+            "oooooooooooo",
+            "............",
+            "............",
+        ],
+        &[(b'b', [214, 158, 118]), (b'a', [150, 90, 64]), (b'c', [176, 108, 74])],
+    ),
     // Hemp: a leaf of seven fingers.
-    (["...a...", ".a.a.a.", "..aaa..", "a.aaa.a", ".aaaaa.", "...b...", "...b..."], [[90, 140, 70], [110, 84, 50], [0, 0, 0], [0, 0, 0]]),
+    (
+        [
+            ".....a......",
+            "..a..a..a...",
+            "...a.a.a....",
+            "a...aaa...a.",
+            ".aa.aca.aa..",
+            "..aaacaaa...",
+            "....aca.....",
+            ".....b......",
+            ".....b......",
+            ".....b......",
+            "............",
+            "............",
+        ],
+        &[(b'a', [104, 160, 76]), (b'c', [64, 110, 52]), (b'b', [110, 84, 50])],
+    ),
     // Hops: a cone on its stem.
-    (["...b...", "..aaa..", ".acaca.", ".aaaaa.", ".acaca.", "..aaa..", "...a..."], [[170, 186, 80], [110, 84, 50], [120, 140, 50], [0, 0, 0]]),
-    // Honey: a jar under its lid.
-    ([".bbbbb.", "..aaa..", ".accca.", "accccca", "accccca", ".accca.", "..aaa.."], [[150, 120, 80], [110, 76, 44], [240, 176, 60], [0, 0, 0]]),
+    (
+        [
+            ".....b......",
+            "....bb......",
+            "....oooo....",
+            "...oaaaao...",
+            "..oacaacao..",
+            "..oaaaaaao..",
+            "..oacaacao..",
+            "..oaaaaaao..",
+            "...oacaao...",
+            "....oaao....",
+            ".....oo.....",
+            "............",
+        ],
+        &[(b'a', [176, 196, 88]), (b'c', [126, 150, 56]), (b'b', [110, 84, 50])],
+    ),
+    // Honey: a jar under a cloth lid.
+    (
+        [
+            "............",
+            "...oooooo...",
+            "...obbbbo...",
+            "..oooooooo..",
+            ".oaccccccao.",
+            "oaccdcccccao",
+            "oacdccccccao",
+            "oaccccccccao",
+            "oaccccccccao",
+            ".oaccccccao.",
+            "..oooooooo..",
+            "............",
+        ],
+        &[(b'a', [200, 170, 110]), (b'b', [170, 60, 50]), (b'c', [236, 172, 56]), (b'd', [255, 230, 150])],
+    ),
     // Meat: a joint on the bone.
-    (["....aa.", "...aaaa", "..aaaaa", ".baaaa.", "bb.aa..", "cb.....", "c......"], [[176, 70, 60], [232, 224, 206], [200, 190, 172], [0, 0, 0]]),
-    // Milk: a jug.
-    (["..aa...", ".abba..", "abbbba.", "abbbbab", "abbbbab", "abbbba.", ".aaaa.."], [[130, 130, 136], [236, 236, 228], [0, 0, 0], [0, 0, 0]]),
-    // Hides: stretched on pegs.
-    (["a.....a", ".bbbbb.", "bbcbbbb", ".bbbcb.", ".bbbbb.", "bbbbbbb", "a.....a"], [[96, 70, 44], [196, 166, 124], [140, 110, 76], [0, 0, 0]]),
-    // Grain: a sheaf of wheat.
-    ([".a.a.a.", "..aaa..", ".a.a.a.", "..aaa..", "...b...", "..bbb..", ".b.b.b."], [[226, 190, 90], [176, 140, 70], [0, 0, 0], [0, 0, 0]]),
-    // Flour: a tied sack.
-    (["..b.b..", "...b...", ".aaaaa.", "aaaaaaa", "aacacaa", "aaaaaaa", ".aaaaa."], [[232, 226, 210], [140, 110, 70], [170, 160, 140], [0, 0, 0]]),
+    (
+        [
+            "......oooo..",
+            ".....oaaaao.",
+            "....oaacaaao",
+            "...oaaaaacao",
+            "...oaacaaaao",
+            "..ooaaaaaao.",
+            ".obboaaaoo..",
+            "obbo.ooo....",
+            "obbo........",
+            ".oo.........",
+            "............",
+            "............",
+        ],
+        &[(b'a', [184, 74, 60]), (b'c', [230, 170, 150]), (b'b', [236, 228, 210])],
+    ),
+    // Milk: a jug, full.
+    (
+        [
+            "............",
+            "...oooo.....",
+            "..oddddo....",
+            "..obbbbo....",
+            ".obbbbbboo..",
+            "obbbbbbcobo.",
+            "obbbbbbco.o.",
+            "obbbbbbcobo.",
+            "obbbbbbcoo..",
+            "obbbbbbco...",
+            ".oooooooo...",
+            "............",
+        ],
+        &[(b'b', [220, 220, 214]), (b'c', [170, 170, 170]), (b'd', [250, 250, 245])],
+    ),
+    // Hides: a skin stretched on its frame.
+    (
+        [
+            "o..........o",
+            ".o........o.",
+            "..oooooooo..",
+            ".obbbbbbbbo.",
+            "obbcbbbbbbbo",
+            ".obbbbbcbbo.",
+            ".obbbbbbbbo.",
+            "obbbbcbbbbbo",
+            ".obbbbbbbbo.",
+            "..oooooooo..",
+            ".o........o.",
+            "o..........o",
+        ],
+        &[(b'b', [200, 170, 126]), (b'c', [150, 116, 80])],
+    ),
+    // Grain: a sheaf of wheat, tied.
+    (
+        [
+            "..c.c.c.c...",
+            ".acacacaca..",
+            ".aaaaaaaaa..",
+            "..aaaaaaa...",
+            "...ababa....",
+            "....bbb.....",
+            "...ooooo....",
+            "....bbb.....",
+            "...b.b.b....",
+            "..b..b..b...",
+            ".b...b...b..",
+            "............",
+        ],
+        &[(b'a', [230, 192, 92]), (b'c', [250, 226, 150]), (b'b', [180, 146, 72])],
+    ),
+    // Flour: a tied sack, dusted white.
+    (
+        [
+            "............",
+            "....o..o....",
+            ".....oo.....",
+            "....oddo....",
+            "...obbbbo...",
+            "..obbbbbbo..",
+            ".obbcbbcbbo.",
+            ".obbbccbbbo.",
+            "obbbbbbbbbbo",
+            "obbbbbbbbbbo",
+            ".oooooooooo.",
+            "............",
+        ],
+        &[(b'b', [226, 218, 198]), (b'c', [170, 150, 120]), (b'd', [250, 248, 240])],
+    ),
     // Bread: a scored loaf.
-    ([".......", ".......", "..aaa..", ".ababa.", "aabbbaa", "ccccccc", "......."], [[196, 136, 70], [232, 190, 120], [140, 90, 50], [0, 0, 0]]),
+    (
+        [
+            "............",
+            "............",
+            "............",
+            "...oooooo...",
+            ".ooaaaaaaoo.",
+            "oaabaabaabao",
+            "oaaabaabaaao",
+            "oaaaaaaaaaao",
+            "occcccccccco",
+            ".oooooooooo.",
+            "............",
+            "............",
+        ],
+        &[(b'a', [204, 140, 72]), (b'b', [240, 200, 130]), (b'c', [150, 96, 52])],
+    ),
     // Tools: a hammer.
-    ([".aaaa..", ".aaaab.", "....b..", "...b...", "..b....", ".b.....", "b......"], [[150, 154, 166], [150, 110, 64], [0, 0, 0], [0, 0, 0]]),
+    (
+        [
+            "............",
+            ".oooooo.....",
+            "oaaaaaao....",
+            "oacaaaao....",
+            ".oooho......",
+            "....oho.....",
+            ".....oho....",
+            "......oho...",
+            ".......oho..",
+            "........oho.",
+            ".........oo.",
+            "............",
+        ],
+        &[(b'a', [160, 164, 176]), (b'c', [220, 224, 232]), (b'h', [150, 110, 64])],
+    ),
     // Yarn: a ball, its end loose.
-    (["..aaa..", ".abbaa.", "abaabba", "aabbaab", "abaabba", ".aabba.", "..aa..c"], [[214, 204, 176], [170, 156, 124], [214, 204, 176], [0, 0, 0]]),
+    (
+        [
+            "............",
+            "....oooo....",
+            "..ooaabaoo..",
+            ".oaabaabaao.",
+            ".obaaabaabo.",
+            "oaabaabaaabo",
+            "oabaabaabaao",
+            "oaaabaabaabo",
+            ".oabaaabaao.",
+            "..ooaabaoo..",
+            "....oooo..cc",
+            "..........c.",
+        ],
+        &[(b'a', [218, 208, 180]), (b'b', [168, 150, 118]), (b'c', [218, 208, 180])],
+    ),
 ];
 
 /// The colours a building is drawn in on its button: its main part, and the rest.
@@ -204,8 +461,9 @@ fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     let (rows, colours) = &ICONS[cargo];
     for (j, row) in rows.iter().enumerate() {
         for (i, ch) in row.bytes().enumerate() {
-            if let Some(k) = b"abcd".iter().position(|&c| c == ch) {
-                frame.put(x + i as i32, y + j as i32, colours[k]);
+            let colour = if ch == b'o' { Some([24, 20, 18]) } else { colours.iter().find(|(c, _)| *c == ch).map(|(_, rgb)| *rgb) };
+            if let Some(rgb) = colour {
+                frame.put(x + i as i32, y + j as i32, rgb);
             }
         }
     }
@@ -843,12 +1101,12 @@ impl Session {
                 continue;
             }
             let label = have.to_string();
-            let w = 9 + text_width(&label);
+            let w = 14 + text_width(&label);
             if x + w > right {
                 break;
             }
-            draw_icon(frame, i, x, 10);
-            text(frame, x + 9, 11, &label, if have * 10 >= room * 9 { WARN } else { INK });
+            draw_icon(frame, i, x, 13);
+            text(frame, x + 14, 17, &label, if have * 10 >= room * 9 { WARN } else { INK });
             if (x - 2..x + w + 3).contains(&self.mouse.0) && (9..TOP_BAR).contains(&self.mouse.1) {
                 let flow = g.flow_yesterday[i];
                 pointed = Some(format!("{} {have} OF {room} - YESTERDAY +{} -{}", cargo.name(), flow[0], flow[1]));
@@ -873,7 +1131,7 @@ impl Session {
             hours as u32,
             (hours.fract() * 60.0) as u32
         );
-        text(frame, fw - text_width(&date) - 3, 11, &date, DIM);
+        text(frame, fw - text_width(&date) - 3, 17, &date, DIM);
         if let Some(line) = pointed {
             let w = text_width(&line) + 6;
             let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
