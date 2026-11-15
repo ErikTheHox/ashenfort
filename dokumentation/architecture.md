@@ -34,7 +34,8 @@ The simulation is single-threaded and deterministic: the same seed and the same 
 give the same world (`Game::checksum`, tested). Player actions are applied between ticks, so
 building works while paused.
 
-A day is 3,600 ticks (3 minutes at ×1), a season 3 days, a year 12 days. Once a day, at dawn,
+A day is 7,200 ticks (6 minutes at ×1), a season 8 days, a year 32 days. Rates of work are
+set per tick so that a day's work is the same whatever the day's length. Once a day, at midnight,
 `Game::new_day` does the slow things: old age and cold, coming of age, births, fuel, forest
 regrowth, game breeding.
 

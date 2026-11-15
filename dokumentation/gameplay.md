@@ -267,7 +267,7 @@ What still stands in winter dies.
 
 ## Seasons
 
-A year is 32 days: eight per season. A day is 3 minutes at speed ×1.
+A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year is a little over three hours.
 
 | | Spring | Summer | Autumn | Winter |
 |---|---|---|---|---|

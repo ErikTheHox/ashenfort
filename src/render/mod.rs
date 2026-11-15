@@ -356,14 +356,14 @@ struct Scene<'a> {
     /// Where to look for whatever casts a shadow onto a pixel: offsets toward
     /// the light, nearest first, ending at the first (0, 0). All (0, 0) at
     /// night and from far out, where a shadow a few pixels long is only noise.
-    shadow: [(i32, i32); 4],
+    shadow: [(i32, i32); 8],
 }
 
 /// The shadow offsets for this moment. Shadows fall the way the hour hand
 /// points - north at noon, south at six in the morning, west at nine, east at
 /// three - long when the sun is low and short at midday.
-fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 4] {
-    let mut steps = [(0, 0); 4];
+fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
+    let mut steps = [(0, 0); 8];
     let (rise, set) = clock.sun();
     let t = clock.day_frac();
     if zoom > 2 || t <= rise || t >= set {
@@ -373,15 +373,15 @@ fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 4] {
     let a = hour / 12.0 * std::f32::consts::TAU;
     let (fall_x, fall_y) = (a.sin(), -a.cos());
     let height = ((t - rise) / (set - rise) * std::f32::consts::PI).sin();
-    let length = (4.0 - 3.0 * height).round() as usize;
-    for (k, step) in steps.iter_mut().enumerate().take(length.clamp(1, 4)) {
+    let length = (8.0 - 6.0 * height).round() as usize;
+    for (k, step) in steps.iter_mut().enumerate().take(length.clamp(2, 8)) {
         let r = (k + 1) as f32;
         *step = ((-fall_x * r).round() as i32, (-fall_y * r).round() as i32);
     }
     steps
 }
 
-fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, shadow: [(i32, i32); 4], frame: &mut Frame) {
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, shadow: [(i32, i32); 8], frame: &mut Frame) {
     let scene = Scene { w, pal, noise, flicker, shadow };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;

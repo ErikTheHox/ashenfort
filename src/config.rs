@@ -10,8 +10,9 @@ pub const CELL: usize = 4;
 
 // --- Time ------------------------------------------------------------------
 pub const TICKS_PER_SEC: u32 = 20;
-/// One day = 3 minutes at speed x1.
-pub const DAY_TICKS: u32 = 3600;
+/// One day = 6 minutes at speed x1. Every rate of work below is set so that a
+/// day's work comes to the same whatever the day's length.
+pub const DAY_TICKS: u32 = 7200;
 /// Eight days to a season, thirty-two to a year.
 pub const SEASON_DAYS: u32 = 8;
 pub const YEAR_DAYS: u32 = SEASON_DAYS * 4;
@@ -40,7 +41,7 @@ pub const T_STAGGER: f32 = 0.05;
 pub const WEAR_STEP: u8 = 7;
 pub const WEAR_SPILL: u8 = 2;
 /// Every pixel of a worn chunk decays once per this many ticks, by max(1, wear/32).
-pub const WEAR_DECAY_TICKS: u32 = 400;
+pub const WEAR_DECAY_TICKS: u32 = 800;
 /// Wear levels at which the ground changes look.
 pub const WEAR_TRAMPLED: u8 = 24;
 pub const WEAR_DIRT: u8 = 80;
@@ -109,7 +110,7 @@ pub const STARVE_DAYS: u8 = 4;
 /// travellers who liked what they saw. They come if there is food in store
 /// to see everyone through to the next harvest, and not too many are already
 /// without a roof.
-pub const IMMIGRATION_TICKS: u64 = 1200;
+pub const IMMIGRATION_TICKS: u64 = 2400;
 
 // --- Old roads -------------------------------------------------------------------
 /// Roads laid long ago run from this many gates at the map's edges in toward
@@ -124,7 +125,7 @@ pub const OLD_ROAD_PACE: f32 = 1.6;
 /// one sooner).
 pub const PEOPLE_PER_TAVERN: usize = 200;
 /// Travellers are considered this often (outside winter), and come this likely.
-pub const TRAVELLER_TICKS: u64 = 450;
+pub const TRAVELLER_TICKS: u64 = 900;
 pub const TRAVELLER_CHANCE: f32 = 0.7;
 /// The chance that a traveller stays for good after a night: in a village
 /// that is short of food, in one that is fed, and what a tavern adds.
@@ -142,23 +143,23 @@ pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3,
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
 /// them for every PEOPLE_PER_BAKERY people.
-pub const MILL_TICKS: u32 = 30;
+pub const MILL_TICKS: u32 = 60;
 /// The wind changes over about this many ticks (some hours of a day). A
 /// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
 /// times as fast as in a calm, where it grinds WIND_MILL.0 times as fast.
-pub const WIND_TICKS: f32 = 900.0;
+pub const WIND_TICKS: f32 = 1800.0;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// In winter, when the fields lie under snow, farmers spin yarn in the barn:
 /// a unit of hemp into a unit of yarn every SPIN_TICKS.
-pub const SPIN_TICKS: u32 = 120;
-pub const BAKE_TICKS: u32 = 60;
+pub const SPIN_TICKS: u32 = 240;
+pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;
 /// A fisher lands FISH_CATCH food every FISH_TICKS, except in winter when the
 /// water is frozen, and fishes whenever the stores have room. Villagers found
 /// a dock for every PEOPLE_PER_DOCK of them, on a bank within DOCK_SEARCH
 /// pixels of the hall.
-pub const FISH_TICKS: u32 = 150;
+pub const FISH_TICKS: u32 = 300;
 pub const FISH_CATCH: u8 = 1;
 /// Docks closer than DOCK_SPACING share the fish: a dock with k others that
 /// close lands a catch only one time in k + 1. Except while the salmon run
@@ -180,7 +181,7 @@ pub const WELL_REACH: f32 = 120.0;
 /// WELL_SOURCE pixels of open water is a water source and draws SOURCE_FACTOR
 /// times as fast. Villagers dig a well for every WELL_HOUSES houses that need
 /// one (a source counts SOURCE_FACTOR times).
-pub const WELL_TICKS: u32 = 100;
+pub const WELL_TICKS: u32 = 200;
 pub const WELL_SOURCE: f32 = 30.0;
 pub const SOURCE_FACTOR: u32 = 3;
 pub const WELL_HOUSES: usize = 10;
@@ -214,7 +215,7 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// TOOL_LIFE wears out each day. Villagers found a smithy once there is this
 /// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
 /// coal mine and an iron mine themselves once they are this many.
-pub const TOOL_TICKS: u32 = 240;
+pub const TOOL_TICKS: u32 = 480;
 pub const TOOL_BOOST: f32 = 0.5;
 pub const TOOL_LIFE: u32 = 16;
 pub const SMITHY_MIN_IRON: u32 = 10;
@@ -323,15 +324,15 @@ pub const IMMIGRATION_BY_SEASON: [f32; 4] = [1.0, 1.0, 1.0, 0.3];
 
 // --- Farms -----------------------------------------------------------------
 /// Every chunk with crops gets a growth turn once per this many ticks.
-pub const GROW_TICKS: u32 = 300;
+pub const GROW_TICKS: u32 = 600;
 /// Sowing a pixel under trees means clearing it first: this many times the work.
 pub const CLEARING_WORK: u32 = 5;
 /// Most pixels one farm sows per year, and how far from the barn it reaches.
 pub const FIELD_CAP: u32 = 3000;
 pub const FIELD_RADIUS: i32 = 72;
 /// Ticks of work per pixel sown / harvested, per farmer.
-pub const SOW_TICKS: u32 = 3;
-pub const HARVEST_TICKS: u32 = 2;
+pub const SOW_TICKS: u32 = 6;
+pub const HARVEST_TICKS: u32 = 4;
 pub const HARVEST_PX_PER_FOOD: u32 = 4;
 /// Food a farmer carries before walking it to the town hall.
 pub const CARRY_MAX: u8 = 10;
@@ -339,7 +340,7 @@ pub const CARRY_MAX: u8 = 10;
 // --- Forest, game and stone ------------------------------------------------
 /// Ticks to fell one tree, the wood it gives, and how much is carried before
 /// walking it to the hall.
-pub const CHOP_TICKS: u32 = 150;
+pub const CHOP_TICKS: u32 = 300;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const WOOD_CARRY: u8 = 6;
 /// Anyone with nothing else to do fells trees while the stores have room for
@@ -347,7 +348,7 @@ pub const WOOD_CARRY: u8 = 6;
 pub const FOOD_SHORT_DAYS: u32 = 10;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
-pub const PLANT_TICKS: u32 = 100;
+pub const PLANT_TICKS: u32 = 200;
 /// Woodcutters rest while the village has this much wood per house and fire.
 pub const WOOD_PER_HEARTH: u32 = 20;
 /// Canopy pixels that make one unit of wood when land is cleared for a
@@ -372,7 +373,7 @@ pub const FORAGE_REGROWTH: f32 = 1.5;
 pub const FORAGE_FOOD: u8 = 2;
 /// Ticks a forager spends at each spot, and how much the pack holds before
 /// it is brought in.
-pub const FORAGE_TICKS: u32 = 150;
+pub const FORAGE_TICKS: u32 = 300;
 pub const PACK: u8 = 12;
 /// Bees work best close to their hives and not at all beyond this many
 /// pixels. A farm's own fields give up to 30% more for them, the more the
@@ -404,7 +405,7 @@ pub const HIVES_AT_FIELD: u32 = 400;
 pub const GAME_WORTH_HUNTING: f32 = 24.0;
 /// How far a mine reaches, ticks per pixel quarried, and pixels per unit.
 pub const QUARRY_RADIUS: i32 = 36;
-pub const QUARRY_TICKS: u32 = 12;
+pub const QUARRY_TICKS: u32 = 24;
 pub const QUARRY_PX_PER_UNIT: u32 = 20;
 /// Villagers found a woodcutter when there are more hearths than this per hut,
 /// and a hunter when farms and hunters together cannot feed everyone.

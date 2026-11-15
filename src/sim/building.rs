@@ -188,17 +188,17 @@ impl Kind {
     /// the trades' buildings, the stores and the bridges take a long time.
     pub fn build_work(self) -> u32 {
         match self {
-            Kind::TownHall => 3600,
-            Kind::House => 2000,
-            Kind::FirePit => 640,
-            Kind::Well => 800,
-            Kind::Woodcutter | Kind::Hunter => 1440,
-            Kind::Tavern => 7200,
-            Kind::Warehouse | Kind::Mill => 6400,
-            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 5600,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge => 4800,
-            Kind::Dock => 4000,
-            Kind::Market => 3200,
+            Kind::TownHall => 7200,
+            Kind::House => 4000,
+            Kind::FirePit => 1280,
+            Kind::Well => 1600,
+            Kind::Woodcutter | Kind::Hunter => 2880,
+            Kind::Tavern => 14400,
+            Kind::Warehouse | Kind::Mill => 12800,
+            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge => 9600,
+            Kind::Dock => 8000,
+            Kind::Market => 6400,
         }
     }
 
