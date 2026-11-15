@@ -90,7 +90,9 @@ const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 5.5)];
 // barrels behind one end and a stable behind the other.
 const TAVERN: [Part; 3] = [rect(0.0, 0.0, 16.5, 6.0), rect(-9.0, -10.0, 7.5, 4.0), rect(11.5, -9.5, 4.0, 3.5)];
 // A round tower, and its sails: seen from above, a long bar across the back.
-const MILL: [Part; 2] = [disc(0.0, 0.0, 5.0), rect(0.0, -5.5, 9.5, 1.5)];
+// A round tower with a shed beside it; a windmill's sails, or a
+// watermill's wheel, are drawn turning at its other side.
+const MILL: [Part; 2] = [disc(0.0, 0.0, 5.0), rect(-8.0, 1.0, 2.5, 3.0)];
 // A house with a round oven behind it.
 const BAKERY: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), disc(0.0, -7.5, 3.5)];
 // Three stalls in a row.
@@ -513,8 +515,7 @@ impl Pose {
                 let d = (pu * pu + pv * pv).sqrt();
                 if d < 0.8 { M_RIDGE } else { roof(2, (pu * right + pv * front) / d) }
             }
-            // The gallery around the foot of the tower; the sails are drawn turning.
-            (Kind::Mill, _) => M_FRAME,
+            (Kind::Mill, _) => gable_v(1),
             // The bakehouse, and the oven behind it with its fire showing.
             (Kind::Bakery, 0) => gable_u(1),
             (Kind::Bakery, _) => {
@@ -890,6 +891,8 @@ pub struct Building {
     pub made: [u32; 2],
     /// A market's own stock, by `Cargo`.
     pub goods: [u16; GOODS],
+    /// Where a woodcutter's or forager's people have worked lately.
+    pub trail: Vec<(u16, u16)>,
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
     pub yard: [u8; 5],
@@ -914,6 +917,14 @@ impl Building {
 
     pub fn made_mut(&mut self) -> &mut u8 {
         if self.kind() == Kind::Farm { &mut self.yard[4] } else { &mut self.stored }
+    }
+
+    /// Notes a place its people worked, keeping the last TRAIL_LENGTH.
+    pub fn note_work(&mut self, x: f32, y: f32) {
+        if self.trail.len() >= TRAIL_LENGTH {
+            self.trail.remove(0);
+        }
+        self.trail.push((x as u16, y as u16));
     }
 
     /// How many of a mine's storage slots are full.

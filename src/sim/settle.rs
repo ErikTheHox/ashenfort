@@ -150,13 +150,11 @@ impl Game {
         // Once there is grain to grind, a mill out by the farms, and for
         // every mill a bakery in the village.
         let (mills, bakeries) = (of(Kind::Mill), of(Kind::Bakery));
-        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop {
-            let farms: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Farm).map(at).collect();
-            if self.found_at(Kind::Mill, &farms, (30.0, 70.0)) {
-                return;
-            }
+        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_at(Kind::Mill, &stores, (20.0, 70.0)) {
+            return;
         }
-        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &homes, (18.0, 50.0)) {
+        // Workshops stand by the stores they draw on.
+        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (20.0, 60.0)) {
             return;
         }
         // A village of some size opens a coal mine and an iron mine, where
@@ -166,7 +164,7 @@ impl Game {
                 return;
             }
         }
-        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &homes, (18.0, 50.0)) {
+        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (20.0, 60.0)) {
             return;
         }
         if afford(Kind::FirePit) {
@@ -229,11 +227,24 @@ impl Game {
             if docks.iter().any(|d| (d.0 - x).powi(2) + (d.1 - y).powi(2) < DOCK_SPACING * DOCK_SPACING) {
                 continue;
             }
-            // Which way is the water?
-            for (dx, dy) in DIRS {
-                let len = ((dx * dx + dy * dy) as f32).sqrt();
-                let pose = Pose { kind: Kind::Dock, x, y, dx: -dx as f32 / len, dy: -dy as f32 / len };
-                if self.free_ground(&pose) {
+            // Pier straight out from the shore: the way with the most water
+            // along it, door turned to the land.
+            let mut ways: Vec<(usize, f32, f32)> = DIRS
+                .iter()
+                .map(|&(dx, dy)| {
+                    let len = ((dx * dx + dy * dy) as f32).sqrt();
+                    let (ux, uy) = (dx as f32 / len, dy as f32 / len);
+                    let wet = (4..22).filter(|&r| {
+                        let (px, py) = ((x + ux * r as f32) as i32, (y + uy * r as f32) as i32);
+                        self.world.inside(px, py) && is_water(self.world.ground[self.world.idx(px as usize, py as usize)])
+                    });
+                    (wet.count(), ux, uy)
+                })
+                .collect();
+            ways.sort_by_key(|w| std::cmp::Reverse(w.0));
+            for (wet, ux, uy) in ways {
+                let pose = Pose { kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
+                if wet > 0 && self.free_ground(&pose) {
                     return self.place(pose).is_ok();
                 }
             }
@@ -399,7 +410,23 @@ impl Game {
                 best = Some((promise, pose));
             }
         }
-        best.is_some_and(|(promise, pose)| promise >= at_least && self.place(pose).is_ok())
+        let Some((_, farm)) = best.filter(|(promise, _)| *promise >= at_least) else { return false };
+        if self.place(farm).is_err() {
+            return false;
+        }
+        // The farmhouse, a few steps from the barn door and set at its own angle.
+        let turn = self.rng.range(0.4, 1.1) * if self.rng.below(2) == 0 { 1.0 } else { -1.0 };
+        let (c, s) = (turn.cos(), turn.sin());
+        let (dx, dy) = (farm.dx * c - farm.dy * s, farm.dx * s + farm.dy * c);
+        for (u, v) in [(12.0, 9.0), (-12.0, 9.0), (15.0, 15.0), (-15.0, 15.0), (0.0, 18.0)] {
+            let (x, y) = farm.world(u, farm.kind.front() + v);
+            let house = Pose { kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
+            if self.free_ground(&house) {
+                let _ = self.place(house);
+                break;
+            }
+        }
+        true
     }
 
     /// A woodcutter's or hunter's hut at the forest's edge: outside the town,

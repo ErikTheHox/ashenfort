@@ -502,21 +502,53 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     // How far round the sails have gone: they creep in a calm and race in a gale.
     let turn = time * (0.3 + strength * 3.0);
     let z = cam.zoom as f32;
+    let w = &game.world;
     for (i, b) in game.buildings.iter().enumerate() {
-        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Mill && b.water > crate::config::MILL_WATER) else { continue };
-        // The sails stand across the wind, so seen from above they sweep a
-        // line square to it; drawn as a turning cross, foreshortened along the wind.
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Mill) else { continue };
+        if b.water <= crate::config::MILL_WATER {
+            // A watermill: its wheel on the side toward the water, turning
+            // steadily, the water stirring white around it.
+            let toward = crate::sim::nav::DIRS.iter().map(|&(dx, dy)| {
+                let len = ((dx * dx + dy * dy) as f32).sqrt();
+                let (ux, uy) = (dx as f32 / len, dy as f32 / len);
+                let near = (6..40).find(|&r| {
+                    let (x, y) = ((b.pose.x + ux * r as f32) as i32, (b.pose.y + uy * r as f32) as i32);
+                    w.inside(x, y) && is_water(w.ground[w.idx(x as usize, y as usize)])
+                });
+                (near.unwrap_or(99), ux, uy)
+            });
+            let Some((_, ux, uy)) = toward.min_by_key(|t| t.0) else { continue };
+            let (hx, hy) = (b.pose.x + ux * 7.0, b.pose.y + uy * 7.0);
+            let spin = time * 2.0 + i as f32;
+            for k in 0..6 {
+                let (s, c) = (spin + k as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
+                for r in 1..5 {
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + c * r as f32, hy + s * r as f32 * 0.5);
+                    frame.put(fx, fy, if r == 4 { [150, 112, 66] } else { [96, 70, 44] });
+                }
+            }
+            for k in 0..10u32 {
+                let h = crate::rng::hash2(i as u32, k, (time * 6.0) as u32);
+                let (ox, oy) = ((h & 15) as f32 / 2.0 - 4.0, ((h >> 4) & 7) as f32 / 2.0);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + ux * 4.0 + ox, hy + uy * 4.0 + oy);
+                frame.put(fx, fy, [210, 228, 240]);
+            }
+            continue;
+        }
+        // A windmill: its sails at the side of the tower, standing across
+        // the wind - seen from above, a turning white cross, foreshortened.
+        let (hx, hy) = b.pose.world(6.5, 0.0);
         let across = (toward + 0.25) * std::f32::consts::TAU;
         let (ax, ay) = (across.cos(), across.sin());
         let (wx, wy) = (-ay, ax);
         for arm in 0..4 {
             let a = turn + i as f32 + arm as f32 * std::f32::consts::FRAC_PI_2;
             let (s, c) = a.sin_cos();
-            for k in 2..10 {
+            for k in 1..9 {
                 let r = k as f32;
-                let (x, y) = (b.pose.x + ax * c * r + wx * s * r * 0.35, b.pose.y + ay * c * r + wy * s * r * 0.35);
+                let (x, y) = (hx + ax * c * r + wx * s * r * 0.35, hy + ay * c * r + wy * s * r * 0.35);
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-                frame.put(fx, fy, if k < 4 || (k as f32 * z) as i32 % 3 == 0 { [70, 54, 40] } else { [214, 204, 180] });
+                frame.put(fx, fy, if k < 2 { [70, 54, 40] } else if (k as f32 * z) as i32 % 3 == 0 { [196, 190, 176] } else { [238, 234, 226] });
             }
         }
     }

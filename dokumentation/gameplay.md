@@ -114,7 +114,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Warehouse | `G` | Long beamed shed | — | 30 | Adds storage; people eat at the nearest store |
 | Tavern | `K` | The longest house in the village: a thatched inn with two chimneys and a red sign, a storehouse with barrels behind one end, a stable behind the other | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
 | Market | `R` | Three striped stalls, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; carters stock it from the stores; travellers buy provisions here for coin |
-| Mill | `N` | Round tower, sails across the back | 2 | 30 | Grinds grain to flour |
+| Mill | `N` | Round tower with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a pier about as long as a river is wide | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
 | Smithy | `Y` | Workshop with a glowing forge at its side | 2 | 25 | Forges two tools from a unit of iron |
@@ -139,7 +139,8 @@ houses run together along the streets and round the houses, each a little apart 
 Pointing at a building opens a card: who lives or works there and how it fares, and below,
 what it has made this year and last and about how much it would make in a year with a full crew
 (farms by their fields; mines, wells, docks and workshops by their rates, a workshop's if it
-never lacks what it works on). A store's card gives the room it adds and what the village holds.
+never lacks what it works on). A store's card gives the room it adds and what the village holds. Pointing at a woodcutter or forager also marks the
+places its people have worked lately.
 
 ### What the villagers do on their own
 
@@ -154,15 +155,15 @@ still a site (two, for houses). In order of urgency:
 |---|---|
 | Wood running short | A woodcutter at the forest's edge (costs nothing, always allowed) |
 | Food will not last to the harvest | A forager's hut where there is game |
-| 20 people (and every 20 more) | A fishing dock on a bank within 700 px |
+| 20 people (and every 20 more) | A fishing dock on a bank within 700 px, its pier straight out into the water |
 | More people than farms, docks and foragers can feed | A farm where the soil is good, else a forager's hut |
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds five houses, then a gap is left for a cross street |
 | Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A market in the busiest spot of a neighbourhood with none within 250 px |
-| Grain in store | A mill out by the farms, then a bakery in the village; a pair for every 100 people |
+| Grain in store | A mill by the stores (on the water if it can be), then a bakery by the stores; a pair for every 100 people |
 | 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
-| Iron in store | A smithy; one for every 150 people |
+| Iron in store | A smithy by the stores; one for every 150 people |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
@@ -271,6 +272,10 @@ A farm in the forest is as good as one on open land: in its first year it keeps 
 once the pasture's fence is closed the trees inside it are felled (they are wood for the
 village); after that it chooses like any farm, and clears more forest as it sows.
 
+Every farm grows a crop: one that keeps cattle, sheep or pigs sows potatoes round its pasture.
+Each farm the villagers found gets a farmhouse a few steps from the barn door, set at an angle
+of its own; whoever lives there takes the farm's jobs.
+
 A farm that turns to animals first fences its pasture, which costs wood (one unit per ten pixels
 of fence) and stops when there is none. Then the herd grows by one every four days up to its
 limit; once it is full, an animal is slaughtered every four days. Milk, meat and hides wait at
@@ -337,7 +342,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 ## Knowing how things stand
 
 The top bar shows the people (how many, children, free beds, without work, homeless, on their
-way) and every good in store as a small picture with a number; pointing at one names it and
+way; pointing at the number lists grown-ups and children, who works and who does not, and the
+travellers) and every good in store as a small picture with a number; pointing at one names it and
 gives its limit and yesterday's coming and going. The build menu shows each building as a picture of
 what it is for, with its key in the corner; pointing at one names it.
 
@@ -359,7 +365,8 @@ coal if there is any, otherwise wood, and a lump of coal gives twice the heat of
 house keeps its roof clear of snow and its chimney smoking; an empty or unheated one is dusted
 white - lightly, so the roof's colour and the shading of its faces still show. A fire pit without wood goes dark.
 
-At night every door shows a lamp, and light spills from it a little way down the path; the tavern is never dark, a
+A house's windows light up only while someone is in, so the town lights up house by house as
+its people come home. At night every door shows a lamp, and light spills from it a little way down the path; the tavern is never dark, a
 baker's oven burns through the night, and the watch carry their lamps, the light brightest on
 them and trailing off behind.
 

@@ -1158,6 +1158,14 @@ impl Session {
                     self.draw_ghost(&b.pose, false, target);
                 } else if b.kind() == Kind::Farm {
                     self.draw_aura(b.pose.x, b.pose.y, hovered, target);
+                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Hunter) {
+                    // Where its people have worked lately: a mark at each place.
+                    for &(x, y) in &b.trail {
+                        let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
+                        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                            target.blend(fx + dx, fy + dy, [250, 220, 120], 200);
+                        }
+                    }
                 }
                 note = Some((self.describe(b, hovered), INK));
                 details = self.details(b, hovered);
@@ -1527,7 +1535,9 @@ impl Session {
         let (_, free_beds) = g.housing();
         let census = g.census();
         let mut x = 3;
+        let people_x = x;
         put(frame, &mut x, 2, format!("PEOPLE {}", g.villagers()), INK);
+        let people_hover = (people_x..x).contains(&self.mouse.0) && (0..9).contains(&self.mouse.1);
         put(frame, &mut x, 2, format!("KIDS {}", census.children), DIM);
         put(frame, &mut x, 2, format!("FREE BEDS {free_beds}"), if free_beds > 0 { GOOD } else { INK });
         put(frame, &mut x, 2, format!("NO WORK {}", census.no_job), if census.no_job > 0 { INK } else { DIM });
@@ -1594,7 +1604,23 @@ impl Session {
             (hours.fract() * 60.0) as u32
         );
         text(frame, fw - text_width(&date) - 3, 17, &date, DIM);
-        if larder {
+        if people_hover {
+            // Who the village is: grown-ups and children, who works and who does not.
+            let adults = g.villagers() - census.children;
+            let lines = [
+                format!("GROWN-UPS {adults} - CHILDREN {}", census.children),
+                format!("AT WORK {}", adults - census.no_job),
+                format!("WITHOUT WORK {}: BUILDING {}, CARRYING {}, IDLE {}", census.no_job, census.building, census.carrying, census.no_job - census.building - census.carrying),
+                format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
+            ];
+            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 8;
+            let h = lines.len() as i32 * 8 + 4;
+            frame.rect_blend(2, TOP_BAR + 1, w, h, PANEL, 236);
+            frame.outline(2, TOP_BAR + 1, w, h, [110, 100, 86]);
+            for (k, line) in lines.iter().enumerate() {
+                text(frame, 6, TOP_BAR + 4 + 8 * k as i32, line, INK);
+            }
+        } else if larder {
             // Every kind of food in store, each with its icon.
             let lines: Vec<(usize, String)> = Cargo::EDIBLE
                 .iter()

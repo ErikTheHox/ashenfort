@@ -107,13 +107,6 @@ impl Sweep {
     }
 
     /// A livestock farm has no sowing: this marks the year's choice as made.
-    pub fn keep_animals(&mut self, year: u32) {
-        self.sow_year = year + 1;
-        if !matches!(self.task, Task::Fence) {
-            self.task = Task::Idle;
-        }
-    }
-
     /// How well the bees at the barn reach this farm's fields, 0..=1: the
     /// nearer the average sown pixel is to the hives, the better. A compact
     /// field does more for them than a sprawling one.
@@ -304,8 +297,11 @@ impl Sweep {
             let here = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
             match self.task {
                 Task::Sow => {
-                    // Fields stop at bare rock and at worn ground, which is a path.
-                    if !is_arable(ground) || world.wear[i] >= WEAR_NO_SOW {
+                    // Fields stop at bare rock and at worn ground, which is a
+                    // path - and a farm that keeps animals sows round its pasture.
+                    let (rx, ry, rr) = self.ring_at;
+                    let pasture = self.crop >= CATTLE && (x as f32 - rx).powi(2) + (y as f32 - ry).powi(2) < (rr * 1.3).powi(2);
+                    if !is_arable(ground) || world.wear[i] >= WEAR_NO_SOW || pasture {
                         self.seen[s] = true;
                         continue;
                     }
@@ -341,6 +337,8 @@ impl Sweep {
                     }
                     let crop = match self.second {
                         Some((other, dx, dy)) if (x as f32 - cx) * dx + (y as f32 - cy) * dy > 0.0 => other,
+                        // Round a pasture, potatoes.
+                        _ if self.crop >= CATTLE => POTATO,
                         _ => self.crop,
                     };
                     world.set_field(x as usize, y as usize, crop * 8 + STAGE_SOWN);

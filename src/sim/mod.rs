@@ -537,6 +537,7 @@ impl Game {
             since: 0,
             made: [0; 2],
             goods: [0; GOODS],
+            trail: Vec::new(),
             yard: [0; 5],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
@@ -971,11 +972,8 @@ impl Game {
                 sweep.begin_fence(want.0, want.1, want.2, gate);
                 continue;
             }
-            if sweep.crop >= CATTLE {
-                sweep.keep_animals(year);
-            } else {
-                sweep.farm_calendar(&b.pose, &self.world, season, year, day, yf);
-            }
+            // Every farm grows a crop, those that keep animals too.
+            sweep.farm_calendar(&b.pose, &self.world, season, year, day, yf);
         }
     }
 

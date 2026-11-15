@@ -437,6 +437,8 @@ pub const WORK_SHARE: f32 = 0.45;
 /// and a hunter when farms and hunters together cannot feed everyone.
 pub const HEARTHS_PER_WOODCUTTER: usize = 10;
 pub const PEOPLE_PER_HUNTER: usize = 8;
+/// A woodcutter or forager remembers this many of the places worked lately.
+pub const TRAIL_LENGTH: usize = 40;
 
 // --- Rendering -------------------------------------------------------------
 /// Screen pixels per framebuffer pixel (F2 cycles).

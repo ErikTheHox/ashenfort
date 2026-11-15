@@ -6,6 +6,7 @@ use super::palette::Pal;
 use super::{Camera, Frame, EMISSIVE};
 use crate::rng::hash2;
 use crate::sim::building::Kind;
+use crate::sim::npc::State;
 use crate::sim::Game;
 
 const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
@@ -44,6 +45,14 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             let up = t > set - 0.12 && t < set + 0.12 + own * 0.16 || (t > rise - 0.03 - own * 0.07 && t < rise + 0.06);
             (0.22 + residents as f32 * 0.11) * if up { 1.0 } else { 0.4 }
         };
+        // Who is at home, house by house: a house lights up as its people
+        // come in, so the town's windows come on one by one.
+        let mut home = vec![0u8; game.buildings.len()];
+        for n in game.npcs.iter().filter(|n| matches!(n.state, State::Home | State::Porch)) {
+            if let Some(count) = home.get_mut(n.home as usize) {
+                *count = count.saturating_add(1);
+            }
+        }
         for (i, b) in game.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             let (x, y, radius, strength) = match b.kind() {
@@ -54,7 +63,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 // A baker's oven burns through the night.
                 Kind::Bakery => (b.pose.x - b.pose.dx * 7.5, b.pose.y - b.pose.dy * 7.5, 14.0, 0.7),
                 Kind::Smithy => (b.pose.x - b.pose.dy * 8.5, b.pose.y + b.pose.dx * 8.5, 14.0, 0.8),
-                Kind::House if b.residents > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, glow(i, b.residents)),
+                Kind::House if home[i] > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, glow(i, home[i])),
                 // Nothing to light on a cold fire, a well, a bridge or an empty house.
                 Kind::FirePit | Kind::Well | Kind::Bridge | Kind::House => continue,
                 // Every other door shows a lamp.

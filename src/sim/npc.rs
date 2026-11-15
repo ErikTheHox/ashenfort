@@ -1342,6 +1342,7 @@ impl Game {
             n.carry += WOOD_PER_TREE;
             if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.made[0] += WOOD_PER_TREE as u32;
+                b.note_work(n.tx, n.ty);
             }
             // A woodcutter is a forester too: besides the sapling left at the
             // stump, one is set on bare ground near by, so the forest spreads
@@ -1387,6 +1388,7 @@ impl Game {
             n.carry += found;
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.made[0] += found as u32;
+                b.note_work(n.x, n.y);
             }
         }
         // On to wherever there is more to find.
