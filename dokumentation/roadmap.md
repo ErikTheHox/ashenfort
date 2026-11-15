@@ -23,6 +23,11 @@ storage slots, warehouses and store capacity, wood as building material and fuel
 four crops chosen by the farms themselves, bees and honey, porches, playing children, one
 world light with shadows.
 
+Also brought forward: taverns and travellers, a market with coin, mill and bakery, a river with
+fords and fishing docks, a night watch with lamps, heating by season with coal worth two logs,
+speed ×8, neighbourhood fire pits and evening strolls (for cross streets), old roads to the
+map's edges, farms and lodges founded outside the town.
+
 Not yet: sound, save and load.
 
 ## Milestone 2 — economy
@@ -35,10 +40,14 @@ Not yet: sound, save and load.
 - Stone as a building material; paved and wooden roads laid where traffic is heaviest.
 - Taxes, and a government view with sliders for how they are spent.
 - Crystal mines.
-- Mill and bakery: wheat to flour ("mjöl") to bread, founded by the villagers themselves.
-- Market place, where farms sell: a farm's children can mind the stall, otherwise the grown
-  farmers must leave the fields to do it.
-- Rivers, and fishing docks on them.
+- Tool workshop: iron and wood into tools that make farmers, woodcutters and miners faster -
+  work for idle hands now, and the start of war production later.
+- Job priorities: the player ranks the trades, and people are assigned in that order.
+- Moving resources between stores (asked for; what exactly is to be decided).
+- Houses in at least four layouts, and higher levels of house; level-one houses get a kitchen
+  garden (tomatoes, cucumbers, hemp), town houses do not.
+- A pagan religion: stone circles and holy places in nature, not churches.
+- Bridges over the river.
 
 ## Milestone 3 — the threat
 
@@ -60,3 +69,5 @@ Not yet: sound, save and load.
   stone buildings or roads?
 - Should hunger, cold and crowding also cause unrest, or only death?
 - Should villagers found mines and workshops on their own too?
+- Traders: barter or coin? (Travellers already pay coin at the market.)
+- What should "moving resources" cover: stores with their own stock and carters between them?

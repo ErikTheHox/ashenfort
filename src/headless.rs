@@ -104,7 +104,7 @@ pub fn run(args: &Args) {
                 }
                 let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built).count();
                 println!(
-                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} sites {}  food {} wood {} honey {}  born {} arrived {} old {} starved {} frozen {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} sites {}  edible {} bread {} wood {} coal {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.npcs.len(),
@@ -116,12 +116,21 @@ pub fn run(args: &Args) {
                     count(Kind::Woodcutter),
                     count(Kind::Hunter),
                     count(Kind::Warehouse),
+                    count(Kind::Tavern),
+                    count(Kind::Market),
+                    count(Kind::Mill),
+                    count(Kind::Bakery),
+                    count(Kind::Dock),
                     game.sites.len(),
-                    game.food,
+                    game.edible(),
+                    game.bread,
                     game.wood,
-                    game.honey,
+                    game.coal,
+                    game.coin,
                     game.born,
                     game.arrived,
+                    game.visitors,
+                    game.stayed,
                     game.died_old,
                     game.starved,
                     game.frozen,
@@ -398,7 +407,23 @@ fn gallery(args: &Args) {
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
     let mut renderer = Renderer::new();
-    for (name, x, y) in [("gallery_top", 240.0, 135.0), ("gallery_mines", 240.0, 360.0)] {
+    // The newer kinds on a row of their own, the dock with its pier in a pond.
+    let w = &mut game.world;
+    for y in 468..512 {
+        for x in 250..330 {
+            w.ground[y * 512 + x] = crate::world::G_WATER;
+        }
+    }
+    for (i, kind) in [Kind::Tavern, Kind::Mill, Kind::Bakery, Kind::Market, Kind::Dock].iter().enumerate() {
+        for (k, degrees) in [270.0f32, 30.0].iter().enumerate() {
+            let (s, c) = degrees.to_radians().sin_cos();
+            let pose = Pose { kind: *kind, x: 40.0 + i as f32 * 62.0 + 0.5, y: 462.5 - k as f32 * 36.0, dx: c, dy: s };
+            if let Err(e) = game.place_built(pose) {
+                println!("  could not place {}: {e}", kind.name());
+            }
+        }
+    }
+    for (name, x, y) in [("gallery_top", 240.0, 135.0), ("gallery_mines", 240.0, 360.0), ("gallery_new", 180.0, 440.0)] {
         let mut frame = Frame::new(480, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);

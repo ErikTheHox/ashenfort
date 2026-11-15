@@ -170,6 +170,61 @@ fn trades_bring_in_wood_game_and_stone() {
     assert!(game.game.iter().sum::<f32>() < game_before, "game should have been taken");
 }
 
+/// Grain is carried to the mill, flour to the bakery, and bread comes back to
+/// the stores; fishers bring in food from the pier; the hall keeps a watch.
+#[test]
+fn workshops_and_docks_feed_the_village() {
+    let mut world = World::blank(512);
+    for y in 330..400 {
+        for x in 100..400 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 4);
+    game.autonomy = false;
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Mill, 180.0, 250.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Bakery, 330.0, 250.0, 0.0, -1.0)).unwrap();
+    assert!(game.place(pose(Kind::Dock, 256.0, 120.0, 0.0, -1.0)).is_err(), "a dock needs water under its pier");
+    game.place_built(pose(Kind::Dock, 256.0, 318.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.food = 20;
+    game.grain = 150;
+    let (mut baked, mut fish_in) = (0, 0);
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        baked = baked.max(game.bread);
+        fish_in = fish_in.max(game.flow[Cargo::Food as usize][0]);
+    }
+    assert!(game.grain < 150, "grain should have gone to the mill");
+    assert!(baked > 0, "bread should have reached the stores");
+    assert!(fish_in > 0, "the fishers should have brought in their catch");
+    assert!(game.buildings[hall as usize].as_ref().unwrap().workers >= 1, "the hall should keep a night watch");
+}
+
+/// Travellers walk in by the old roads, rest a night, buy provisions at the
+/// market if a stall is minded, and walk on.
+#[test]
+fn travellers_pass_through_and_buy_at_the_market() {
+    let mut game = bare_game(6);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 300.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Farm, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Market, 256.0, 310.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Tavern, 320.0, 290.0, -1.0, 0.0)).unwrap();
+    game.food = 3000;
+    run(&mut game, 6 * DAY_TICKS);
+    assert!(game.visitors > 0, "travellers should have come by");
+    assert!(game.visitors as usize > game.guests() + game.stayed as usize, "most should have walked on");
+    assert!(game.coin > 0, "they should have bought provisions at the market");
+    assert_eq!(game.starved, 0);
+}
+
 /// Two adults with a house of their own and food in store have children, who
 /// grow up without working.
 #[test]

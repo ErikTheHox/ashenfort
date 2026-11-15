@@ -79,7 +79,7 @@ impl Particles {
             let Some((u, v)) = b.kind().chimney() else { continue };
             let rate = match b.kind() {
                 Kind::FirePit if b.heat > 0 => 9.0,
-                Kind::TownHall => 3.0,
+                Kind::TownHall | Kind::Tavern | Kind::Bakery => 3.0,
                 Kind::House if b.heat > 0 => 2.6,
                 Kind::House if b.residents > 0 && mealtime => 1.0,
                 _ => continue,

@@ -11,6 +11,7 @@ use super::sweep::{Step, Task};
 use super::Game;
 use crate::config::*;
 use crate::rng::hash2;
+use crate::time::WINTER;
 use crate::world::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -24,8 +25,9 @@ pub enum State {
     ToWork,
     /// Working a farm's fields or a mine's rock face.
     Work,
-    /// On the way to a tree or into the woods.
+    /// On the way to a tree to fell, or into the woods to forage.
     ToSpot,
+    ToForage,
     Chop,
     /// Roaming the woods: hunting and foraging.
     Forage,
@@ -40,8 +42,12 @@ pub enum State {
     ToBuild,
     /// Working on a building site.
     Build,
-    /// An immigrant on the way in from the edge of the map.
+    /// Someone on the way in from the edge of the map: an immigrant, or a traveller.
     Arrive,
+    /// A traveller walking on, out of the map.
+    Leave,
+    /// Left the map: to be taken off the roll.
+    Gone,
     /// Could not find a way; tries again when the timer runs out.
     Wait,
 }
@@ -60,6 +66,9 @@ pub enum Cargo {
     Meat,
     Milk,
     Hides,
+    Grain,
+    Flour,
+    Bread,
 }
 
 impl Cargo {
@@ -75,10 +84,13 @@ impl Cargo {
         Cargo::Meat,
         Cargo::Milk,
         Cargo::Hides,
+        Cargo::Grain,
+        Cargo::Flour,
+        Cargo::Bread,
     ];
 
     pub fn name(self) -> &'static str {
-        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES"][self as usize]
+        ["FOOD", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "GRAIN", "FLOUR", "BREAD"][self as usize]
     }
 }
 
@@ -136,6 +148,15 @@ pub struct Npc {
     /// Where the villager is heading while working, foraging or loitering.
     pub tx: f32,
     pub ty: f32,
+    /// A traveller passing through: not one of the village. They rest a night
+    /// and on `leave_day` walk on toward `exit` - unless they choose to stay.
+    /// Once they have made up their mind to go, `leave_day` is 0.
+    pub guest: bool,
+    pub leave_day: u32,
+    pub exit: (f32, f32),
+    /// The neighbouring fire, tavern or market this villager has wandered
+    /// over to this evening, if any.
+    pub stroll: u16,
 }
 
 impl Npc {
@@ -165,6 +186,10 @@ impl Npc {
             reaped: 0,
             tx: x,
             ty: y,
+            guest: false,
+            leave_day: 0,
+            exit: (x, y),
+            stroll: NONE,
         }
     }
 
@@ -189,9 +214,24 @@ pub fn output_of(kind: Kind) -> Option<Cargo> {
         Kind::Mine => Some(Cargo::Stone),
         Kind::CoalMine => Some(Cargo::Coal),
         Kind::IronMine => Some(Cargo::Iron),
+        Kind::Mill => Some(Cargo::Flour),
+        Kind::Bakery => Some(Cargo::Bread),
         _ => None,
     }
 }
+
+/// What a workshop makes of what: (goods in, goods out, units in, units out,
+/// ticks of work per batch).
+pub fn recipe(kind: Kind) -> Option<(Cargo, Cargo, u8, u8, u32)> {
+    match kind {
+        Kind::Mill => Some((Cargo::Grain, Cargo::Flour, 1, 1, MILL_TICKS)),
+        Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
+        _ => None,
+    }
+}
+
+/// As much as a building's storage slots hold.
+const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 
 impl Game {
     pub(super) fn step_npcs(&mut self) {
@@ -212,9 +252,10 @@ impl Game {
             if self.step_npc(&mut npcs[i], &now) {
                 i += 1;
             } else {
-                let dead = npcs.swap_remove(i);
-                self.release(&dead);
-                self.starved += 1;
+                let gone = npcs.swap_remove(i);
+                self.release(&gone);
+                // A traveller who walked on is no loss.
+                self.starved += (gone.state != State::Gone) as u32;
             }
         }
         self.npcs = npcs;
@@ -244,16 +285,18 @@ impl Game {
             Phase::Evening
         };
         let my_turn = (now.tick + n.id as u64).is_multiple_of(20);
+        // The night watch is up when everyone else is abed.
+        let watch = self.hall == Some(n.job);
         match n.state {
             State::Home => {
-                if phase != Phase::Night && my_turn {
+                if (phase != Phase::Night || watch) && my_turn {
                     self.decide(n, phase, now.day);
                 }
             }
             State::Porch => {
                 self.drift(n, 0.2);
                 if my_turn {
-                    if phase != Phase::Night {
+                    if phase != Phase::Night || watch {
                         self.decide(n, phase, now.day);
                     } else if now.t >= now.bed + o || now.t < now.wake + o {
                         // Late: in for the night.
@@ -276,7 +319,8 @@ impl Game {
                             (n.x, n.y) = home.door_px();
                         }
                         n.state = State::Home;
-                    } else if phase == Phase::Evening && n.fed_day != now.day {
+                    } else if (phase == Phase::Evening && n.fed_day != now.day) || (phase == Phase::Day && n.job != NONE) {
+                        // Supper - or a market stall to mind.
                         self.decide(n, phase, now.day);
                     }
                 }
@@ -307,17 +351,86 @@ impl Game {
                 }
             }
         }
-        n.hunger < STARVE_DAYS
+        n.hunger < STARVE_DAYS && n.state != State::Gone
     }
 
-    fn kind_of(&self, building: u16) -> Option<Kind> {
+    /// What a traveller does: rest at the tavern (or the town hall if there is
+    /// none), and the morning after either stay for good or walk on.
+    fn decide_guest(&mut self, n: &mut Npc, phase: Phase, day: u32, hall: u16) {
+        if day >= n.leave_day && phase == Phase::Day {
+            // Most pass through. A few like what they see - more if people
+            // here are fed, more again if there is a tavern.
+            let fed = self.edible() > self.pop as u32 * self.lean_days() / 2;
+            let chance = if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] };
+            if n.leave_day != 0 && self.rng.f32() < chance {
+                n.guest = false;
+                self.arrived += 1;
+                self.stayed += 1;
+                return self.decide(n, phase, day);
+            }
+            // Decided: on the road again - by the market for provisions, if
+            // someone is minding a stall, and then the hall, which knows the way out.
+            n.leave_day = 0;
+            if let Some(market) = self.market.filter(|_| n.fed_day != day) {
+                if n.at != market && self.route_hub(n, market) {
+                    n.state = State::ToStore;
+                    return;
+                }
+                if n.at == market {
+                    self.sell(n);
+                }
+                n.fed_day = day;
+            }
+            let seed = hash2(n.id, self.clock.tick as u32, 8);
+            if n.at == hall && self.far.as_ref().is_some_and(|f| self.nav.route(f, n.exit, n.exit, true, seed, &mut n.path)) {
+                n.state = State::Leave;
+                n.at = NONE;
+                n.next = 0;
+            } else if n.at != hall && self.route_hub(n, hall) {
+                n.state = State::ToStore;
+            } else {
+                self.wait(n);
+            }
+            return;
+        }
+        let inn = self.taverns.first().copied().unwrap_or(hall);
+        if n.at == inn {
+            if n.state != State::Loiter {
+                n.state = State::Loiter;
+                self.pick_loiter_spot(n);
+            }
+        } else if self.route_hub(n, inn) || (inn != hall && self.route_hub(n, hall)) {
+            n.state = State::ToLoiter;
+        } else {
+            self.wait(n);
+        }
+    }
+
+    /// A traveller buys provisions for the road, one each of the best there
+    /// is - if the village has food to spare. The coin stays in the village.
+    fn sell(&mut self, n: &mut Npc) {
+        if self.edible() <= self.pop as u32 * self.lean_days() / 2 {
+            return;
+        }
+        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Honey, Cargo::Food] {
+            if n.carry < PROVISIONS && self.stock(cargo) > 0 {
+                *self.stock_mut(cargo) -= 1;
+                self.tally(cargo, 0, 1);
+                self.coin += PRICE[cargo as usize];
+                (n.cargo, n.carry) = (cargo, n.carry + 1);
+            }
+        }
+    }
+
+    pub(super) fn kind_of(&self, building: u16) -> Option<Kind> {
         self.buildings.get(building as usize)?.as_ref().map(|b| b.kind())
     }
 
     /// Is there anything to do at this workplace right now? Farms follow the
     /// seasons; mines stop when their slots are full or the rock is gone;
-    /// woodcutters and foragers rest when the village has plenty, so the
-    /// forest is not emptied for nothing.
+    /// woodcutters, foragers and fishers rest when the village has plenty, so
+    /// the land is not emptied for nothing; a mill or bakery needs something
+    /// to work on and room for what it makes.
     pub(super) fn has_work(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
         if !b.built {
@@ -327,9 +440,18 @@ impl Game {
         match b.kind() {
             // Fencing needs wood.
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || self.wood > 0),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => digging && b.stored < MINE_SLOTS * SLOT_UNITS,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => digging && b.stored < SLOTS_FULL,
             Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
-            Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
+            Kind::Hunter | Kind::Dock => {
+                // The water is frozen in winter.
+                (b.kind() == Kind::Hunter || self.clock.season() != WINTER)
+                    && self.food < self.capacity(Cargo::Food)
+                    && self.edible() < self.pop as u32 * (self.lean_days() + 6)
+            }
+            Kind::Mill | Kind::Bakery => recipe(b.kind()).is_some_and(|(from, to, need, gives, _)| {
+                b.stored + gives <= SLOTS_FULL && self.stock(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0)
+            }),
+            Kind::Market => true,
             _ => false,
         }
     }
@@ -341,24 +463,42 @@ impl Game {
             self.wait(n);
             return;
         };
-        if n.state != State::Home {
-            if self.kind_of(n.at).is_some_and(Kind::is_store) {
-                self.unload(n);
-            }
-            if n.at == hall {
-                self.eat(n, phase, day);
-            }
+        if n.guest {
+            return self.decide_guest(n, phase, day, hall);
+        }
+        // At a store - the hall or a warehouse, whichever was nearest: hand in
+        // what was gathered, and eat.
+        let at_store = n.state != State::Home && self.kind_of(n.at).is_some_and(Kind::is_store);
+        if at_store {
+            self.unload(n);
+            self.eat(n, phase, day);
         }
         enum Want {
             Hub(u16, State),
             Loiter(u16),
             Home,
         }
-        let fire = if n.pit != NONE { n.pit } else { hall };
         let adult = n.adult(day);
-        // A child's day is spent at play around the house, coming away only to eat.
+        let trade = self.kind_of(n.job);
+        // The night watch sleep by day; a market stall is minded by day, by a child if may be.
+        let watch = adult && n.job == hall;
+        let keeper = trade == Some(Kind::Market);
+        if phase == Phase::Day {
+            n.stroll = NONE;
+        }
+        // Of an evening a third of the grown villagers go to the tavern, if
+        // there is one; the rest to their fire. From there they may wander
+        // over to a neighbouring one - which is what wears the cross streets.
+        let tavern = self.taverns.first().copied().filter(|_| adult && n.id.is_multiple_of(3) && phase == Phase::Evening);
+        let own_fire = tavern.unwrap_or(if n.pit != NONE { n.pit } else { hall });
+        if phase == Phase::Evening && adult && n.state == State::Loiter && hash2(n.id, self.clock.tick as u32, 12).is_multiple_of(STROLL_ODDS) {
+            n.stroll = self.neighbour(n).unwrap_or(n.stroll);
+        }
+        let fire = if n.stroll != NONE { n.stroll } else { own_fire };
+        // A child's day is spent at play around the house, coming away only to
+        // eat - or to mind a stall.
         let hungry = phase == Phase::Evening && n.fed_day != day;
-        if !adult && !hungry && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
+        if !adult && !hungry && !(keeper && phase == Phase::Day) && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
             if n.state != State::Play {
                 n.state = State::Play;
                 n.at = NONE;
@@ -366,29 +506,68 @@ impl Game {
             }
             return;
         }
-        let working = adult && self.has_work(n.job);
+        let working = (adult || keeper) && !watch && self.has_work(n.job);
+        // A miller or baker at a store takes a sack of what the workshop
+        // needs, and goes for one whenever the workshop has run out.
+        let input = trade.and_then(recipe).filter(|_| working);
+        if let Some((from, ..)) = input
+            && at_store
+            && n.carry == 0
+        {
+            let sack = self.stock(from).min(CARRY_MAX as u32);
+            *self.stock_mut(from) -= sack;
+            self.tally(from, 0, sack);
+            (n.cargo, n.carry) = (from, sack as u8);
+        }
+        let hauling = n.carry > 0 && input.is_some_and(|(from, ..)| from == n.cargo);
+        let short = !hauling && input.is_some_and(|(.., need, _, _)| self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need));
         // Building and carrying are daytime work for whoever has no job to do.
-        let free = phase == Phase::Day && adult && n.carry == 0 && !working;
+        let resting = watch && n.home != NONE;
+        let free = phase == Phase::Day && adult && n.carry == 0 && !working && !resting;
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
+        // With nothing else to do, idle hands help out when supplies are low:
+        // felling the nearest trees - which near a town is how the ground gets
+        // cleared - or foraging in the woods.
+        if free
+            && errand == NONE
+            && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
+        {
+            let (spot, state) = if self.wood_short() {
+                (self.find_tree(from, n.at), State::ToSpot)
+            } else if self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
+                (self.find_forage(from, n.at), State::ToForage)
+            } else {
+                (None, State::Wait)
+            };
+            if let Some(spot) = spot
+                && self.route_spot(n, n.at, spot)
+            {
+                n.state = state;
+                return;
+            }
+        }
         let want = match phase {
             Phase::Day => {
-                if n.carry > 0 {
+                // To a store with a load, or for a sack the workshop is out of.
+                if (n.carry > 0 && !hauling) || (working && short) {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
                 } else if working {
                     Want::Hub(n.job, State::ToWork)
+                } else if resting {
+                    Want::Home
                 } else if errand != NONE {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
                     Want::Hub(errand, if built { State::ToFetch } else { State::ToBuild })
                 } else {
-                    Want::Loiter(fire)
+                    // Nothing to do: to the fire - or, for some, the market.
+                    Want::Loiter(self.market.filter(|_| n.id % 3 == 1).unwrap_or(own_fire))
                 }
             }
             Phase::Evening => {
-                if n.carry > 0 {
+                // To a store: with what was gathered, and for supper.
+                if n.carry > 0 || n.fed_day != day {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
-                } else if n.fed_day != day {
-                    Want::Hub(hall, State::ToStore)
-                } else if (n.pit != NONE && adult) || n.home == NONE {
+                } else if ((n.pit != NONE || tavern.is_some()) && adult) || n.home == NONE {
                     Want::Loiter(fire)
                 } else {
                     // Children go straight back to their play.
@@ -396,7 +575,9 @@ impl Game {
                 }
             }
             Phase::Night => {
-                if n.home != NONE {
+                if watch {
+                    Want::Loiter(self.beat(n, hall))
+                } else if n.home != NONE {
                     Want::Home
                 } else {
                     Want::Loiter(fire)
@@ -444,6 +625,32 @@ impl Game {
                 }
             }
         }
+    }
+
+    /// A fire, tavern or market near the one the villager stands at, to
+    /// wander over to.
+    fn neighbour(&self, n: &Npc) -> Option<u16> {
+        let k = self.haunts.len();
+        let start = hash2(n.id, self.clock.tick as u32, 13) as usize;
+        (0..k).map(|j| self.haunts[(start + j) % k]).find(|&h| {
+            let Some(Some(b)) = self.buildings.get(h as usize) else { return false };
+            h != n.at && !b.kind().is_store() && (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2) < STROLL_REACH * STROLL_REACH
+        })
+    }
+
+    /// The night watch's beat: from one of the village's gathering places to
+    /// another, standing a while at each.
+    fn beat(&self, n: &Npc, hall: u16) -> u16 {
+        let roll = hash2(n.id, self.clock.tick as u32 / 20, 9);
+        if n.state == State::Loiter && n.at != NONE && !roll.is_multiple_of(5) {
+            return n.at;
+        }
+        self.haunts.get((roll >> 8) as usize % self.haunts.len().max(1)).copied().unwrap_or(hall)
+    }
+
+    /// Is the village so short of wood that everyone should lend a hand?
+    fn wood_short(&self) -> bool {
+        self.wood < (WOOD_SHORT + self.hearths as u32 * WOOD_SHORT_PER_HEARTH).min(self.capacity(Cargo::Wood))
     }
 
     /// The errand this villager should run: the one already taken on, or else
@@ -515,15 +722,16 @@ impl Game {
         n.carry = 0;
     }
 
-    /// At the town hall in the evening: eat.
+    /// At a store in the evening: eat.
     fn eat(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         if (phase == Phase::Day && n.state != State::Arrive) || n.fed_day == day {
             return;
         }
         n.fed_day = day;
-        // What keeps least is eaten first: milk, then meat, then the grain
-        // store, and honey when there is nothing else.
-        match [Cargo::Milk, Cargo::Meat, Cargo::Food, Cargo::Honey].into_iter().find(|&c| self.stock(c) > 0) {
+        // What keeps least is eaten first: milk, then meat, then bread, then
+        // whatever else is in store - grain and flour as porridge - and honey
+        // when there is nothing else.
+        match [Cargo::Milk, Cargo::Meat, Cargo::Bread, Cargo::Food, Cargo::Grain, Cargo::Flour, Cargo::Honey].into_iter().find(|&c| self.stock(c) > 0) {
             Some(c) => {
                 *self.stock_mut(c) -= 1;
                 self.tally(c, 0, 1);
@@ -584,15 +792,17 @@ impl Game {
         ok
     }
 
-    /// Plans the walk from the workplace out to a spot in the wild: the way
-    /// from that spot to the workplace, walked backwards.
-    fn route_spot(&mut self, n: &mut Npc, spot: (f32, f32)) -> bool {
-        let Some(Some(f)) = self.fields.get(n.job as usize) else { return false };
+    /// Plans the walk from a hub out to a spot in the wild: the way from that
+    /// spot to the hub, walked backwards.
+    fn route_spot(&mut self, n: &mut Npc, hub: u16, spot: (f32, f32)) -> bool {
+        let Some(Some(f)) = self.fields.get(hub as usize) else { return false };
         let seed = hash2(n.id, self.clock.tick as u32, 7);
         if !self.nav.route(f, spot, spot, true, seed, &mut n.path) {
             return false;
         }
         (n.tx, n.ty) = spot;
+        // The hub set out from: a forager keeps within reach of it.
+        n.dest = hub;
         n.at = NONE;
         n.next = 0;
         true
@@ -605,12 +815,9 @@ impl Game {
         let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
         let wear = self.world.wear[i];
         let mut speed = NPC_SPEED
-            * if wear >= WEAR_PACKED {
-                PATH_PACE[2]
-            } else if wear >= WEAR_DIRT {
-                PATH_PACE[1]
-            } else if wear >= WEAR_TRAMPLED {
-                PATH_PACE[0]
+            * if wear >= WEAR_TRAMPLED {
+                // The more a path has been walked, the faster it is.
+                1.0 + (ROAD_PACE - 1.0) * wear as f32 / 255.0
             } else {
                 pace(self.world.ground[i]) * if self.world.canopy[i] != 0 { 0.85 } else { 1.0 }
             };
@@ -680,8 +887,11 @@ impl Game {
                         Cargo::Honey => b.yard[3] -= take,
                         _ => {
                             b.stored -= take;
-                            let b = &*b;
-                            b.restamp(&mut self.world);
+                            // A mine's yard shows how many blocks are left.
+                            if b.kind().quarries().is_some() {
+                                let b = &*b;
+                                b.restamp(&mut self.world);
+                            }
                         }
                     }
                     (n.cargo, n.carry) = (cargo, take);
@@ -693,6 +903,15 @@ impl Game {
             }
             State::ToWork => {
                 n.at = n.dest;
+                // A sack brought for the workshop is set down inside.
+                if n.dest == n.job
+                    && n.carry > 0
+                    && self.kind_of(n.job).and_then(recipe).is_some_and(|(from, ..)| from == n.cargo)
+                    && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+                {
+                    b.input = b.input.saturating_add(n.carry);
+                    n.carry = 0;
+                }
                 if n.dest == n.job && self.has_work(n.job) {
                     self.start_work(n);
                 } else {
@@ -701,12 +920,21 @@ impl Game {
                 }
             }
             State::ToSpot => {
-                n.state = if self.kind_of(n.job) == Some(Kind::Woodcutter) { State::Chop } else { State::Forage };
-                n.timer = if n.state == State::Chop { CHOP_TICKS } else { FORAGE_TICKS };
+                n.state = State::Chop;
+                n.timer = CHOP_TICKS;
             }
+            State::ToForage => {
+                n.state = State::Forage;
+                n.timer = FORAGE_TICKS;
+            }
+            State::Leave => n.state = State::Gone,
             State::ToStore | State::Arrive => {
                 n.at = n.dest;
-                if n.state == State::Arrive {
+                if n.state == State::Arrive && n.guest {
+                    // A night's rest, then on.
+                    n.leave_day = day + 1;
+                    self.visitors += 1;
+                } else if n.state == State::Arrive {
                     self.arrived += 1;
                     self.eat(n, phase, day);
                 }
@@ -725,18 +953,24 @@ impl Game {
         n.reaped = 0;
         n.timer = 0;
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.wait(n) };
-        let (kind, from) = (b.kind(), (b.pose.x, b.pose.y));
+        let (kind, from, pose) = (b.kind(), (b.pose.x, b.pose.y), b.pose);
         let spot = match kind {
             Kind::Woodcutter => self.find_tree(from, n.job),
             Kind::Hunter => self.find_forage(from, n.job),
             _ => {
                 n.state = State::Work;
-                self.pick_field_spot(n);
+                match kind {
+                    // Out on the pier.
+                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -8.0 - (n.id % 2 * 5) as f32),
+                    Kind::Mill | Kind::Bakery | Kind::Market => {}
+                    _ => return self.pick_field_spot(n),
+                }
+                (n.tx, n.ty) = (n.x, n.y);
                 return;
             }
         };
         match spot {
-            Some(spot) if self.route_spot(n, spot) => n.state = State::ToSpot,
+            Some(spot) if self.route_spot(n, n.job, spot) => n.state = if kind == Kind::Hunter { State::ToForage } else { State::ToSpot },
             // Nothing within reach just now.
             _ => self.wait(n),
         }
@@ -750,8 +984,55 @@ impl Game {
         self.decide(n, phase, day);
     }
 
-    /// One tick of work on a farm or in a mine.
+    /// One tick at a mill or a bakery: a batch is done every so often while
+    /// there is something to work on and room for what is made. When there is
+    /// not, the worker takes what is ready to a store - and comes back with
+    /// another sack.
+    fn process(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        let made = self.kind_of(n.job).and_then(recipe);
+        let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
+            return self.rethink(n, phase, day);
+        };
+        if phase != Phase::Day || b.input < need || b.stored + gives > SLOTS_FULL {
+            if n.carry == 0 && b.stored > 0 {
+                (n.cargo, n.carry) = (to, b.stored.min(CARRY_MAX));
+                b.stored -= n.carry;
+            }
+            return self.rethink(n, phase, day);
+        }
+        n.work += 1;
+        if n.work.is_multiple_of(ticks) {
+            b.input -= need;
+            b.stored += gives;
+        }
+    }
+
+    /// One tick of fishing from the pier.
+    fn fish(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
+            // Back ashore.
+            if let Some(Some(b)) = self.buildings.get(n.job as usize) {
+                (n.x, n.y) = b.door_px();
+            }
+            return self.rethink(n, phase, day);
+        }
+        n.work += 1;
+        if n.work.is_multiple_of(FISH_TICKS) {
+            n.cargo = Cargo::Food;
+            n.carry += FISH_CATCH;
+        }
+    }
+
+    /// One tick of work on a farm or in a mine - or at a workshop, a dock or
+    /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        match self.kind_of(n.job) {
+            Some(Kind::Mill | Kind::Bakery) => return self.process(n, phase, day),
+            Some(Kind::Dock) => return self.fish(n, phase, day),
+            // A stall is minded until evening.
+            Some(Kind::Market) if phase == Phase::Day => return,
+            _ => {}
+        }
         if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
             return self.rethink(n, phase, day);
         }
@@ -790,7 +1071,7 @@ impl Game {
             Step::Reaped(fertility) => {
                 // Poor soil gives a thinner crop - except potatoes, which grow
                 // anywhere - and bees nearby a richer one.
-                n.cargo = [Cargo::Food, Cargo::Food, Cargo::Hemp, Cargo::Hops][crop as usize];
+                n.cargo = [Cargo::Grain, Cargo::Food, Cargo::Hemp, Cargo::Hops][crop as usize];
                 let soil = if crop == POTATO { fertility.max(85) } else { fertility };
                 n.reaped += soil * (100 + bee_bonus) / 100;
                 if n.reaped >= HARVEST_PX_PER_FOOD * 100 {
@@ -825,7 +1106,10 @@ impl Game {
     /// One tick of a woodcutter at a tree: walk up to it, chop, and when it
     /// falls move on to the next until the load is full.
     fn chop(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if phase != Phase::Day || !self.has_work(n.job) {
+        // A woodcutter cuts while the village wants wood; anyone else only while it is short.
+        let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
+        let wanted = if cutter { self.has_work(n.job) } else { self.wood_short() };
+        if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
         }
         if !self.drift(n, 0.5) {
@@ -835,14 +1119,26 @@ impl Game {
             n.timer -= 1;
             return;
         }
+        let mut planting = 0;
         if self.fell(n.tx, n.ty) {
             n.cargo = Cargo::Wood;
             n.carry += WOOD_PER_TREE;
+            // A woodcutter is a forester too: besides the sapling left at the
+            // stump, one is set on bare ground near by, so the forest spreads
+            // onto land that had none.
+            for _ in 0..if cutter { 6 } else { 0 } {
+                let (ux, uy) = self.unit();
+                let r = self.rng.range(10.0, 36.0);
+                if self.plant_sapling((n.x + ux * r) as i32, (n.y + uy * r) as i32) {
+                    planting = PLANT_TICKS;
+                    break;
+                }
+            }
         }
         match self.tree_near(n.x, n.y) {
             Some(spot) if n.carry < WOOD_CARRY => {
                 (n.tx, n.ty) = spot;
-                n.timer = CHOP_TICKS;
+                n.timer = CHOP_TICKS + planting;
             }
             // A full load goes to a store; with no tree close by, back to the hut to look again.
             _ => self.rethink(n, phase, day),
@@ -871,7 +1167,7 @@ impl Game {
             n.carry += found;
         }
         // On to wherever there is more to find.
-        match self.roam(n.x, n.y, n.job, n.id) {
+        match self.roam(n.x, n.y, n.dest, n.id) {
             Some(spot) => {
                 (n.tx, n.ty) = spot;
                 n.timer = FORAGE_TICKS;

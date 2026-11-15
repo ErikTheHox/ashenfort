@@ -49,12 +49,17 @@ pub struct Input {
 
 /// The build bar. Before there is a town hall it offers only that; afterwards
 /// everything else.
-const BAR: [(&str, Tool); 11] = [
+const BAR: [(&str, Tool); 16] = [
     ("T TOWN HALL", Tool::Build(Kind::TownHall)),
     ("H HOUSE", Tool::Build(Kind::House)),
     ("F FARM", Tool::Build(Kind::Farm)),
     ("P FIRE PIT", Tool::Build(Kind::FirePit)),
     ("G STORE", Tool::Build(Kind::Warehouse)),
+    ("K TAVERN", Tool::Build(Kind::Tavern)),
+    ("R MARKET", Tool::Build(Kind::Market)),
+    ("N MILL", Tool::Build(Kind::Mill)),
+    ("B BAKERY", Tool::Build(Kind::Bakery)),
+    ("O DOCK", Tool::Build(Kind::Dock)),
     ("L WOODCUT", Tool::Build(Kind::Woodcutter)),
     ("U FORAGER", Tool::Build(Kind::Hunter)),
     ("M STONE", Tool::Build(Kind::Mine)),
@@ -78,11 +83,14 @@ const CHIPS: [[u8; 3]; GOODS] = [
     [176, 70, 60],
     [232, 232, 224],
     [188, 166, 132],
+    [226, 200, 110],
+    [236, 230, 214],
+    [176, 122, 64],
 ];
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
 
-const HELP: [&str; 17] = [
+const HELP: [&str; 18] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "",
@@ -90,14 +98,15 @@ const HELP: [&str; 17] = [
     "MOUSE WHEEL                  ZOOM - OR TURN THE BUILDING IN HAND",
     "CTRL + MOUSE WHEEL           ZOOM WHILE PLACING A BUILDING",
     "TAB, OR CLICK THE TOWN HALL  SHOW OR HIDE WHO DOES WHAT",
-    "H F P G                      HOUSE, FARM, FIRE PIT, WAREHOUSE",
+    "H F P G K                    HOUSE, FARM, FIRE PIT, WAREHOUSE, TAVERN",
     "L U M C I                    WOODCUTTER, FORAGER, STONE, COAL, IRON",
+    "R N B O                      MARKET, MILL, BAKERY, FISHING DOCK",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK                        MARK THE SITE",
     "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY",
-    "SPACE  PAUSE                 1 2 3  SPEED X1 X2 X4",
+    "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
     "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
 ];
@@ -270,7 +279,8 @@ impl Session {
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
-                        Ok(()) if kind == Kind::TownHall => self.tool = Tool::None,
+                        // One town hall, and one mine to a deposit: the tool is put away.
+                        Ok(()) if kind == Kind::TownHall || kind.quarries().is_some() => self.tool = Tool::None,
                         Ok(()) => {}
                         Err(why) => self.say(why),
                     }
@@ -434,14 +444,20 @@ impl Session {
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", g.game_around(b.pose.x, b.pose.y)),
             Kind::Mine | Kind::CoalMine | Kind::IronMine if b.sweep.as_ref().is_some_and(|s| s.exhausted) => format!("{workers} - WORKED OUT{held}"),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => format!("{workers}{held}"),
-            Kind::TownHall | Kind::Warehouse => kind.name().to_string(),
-            Kind::Woodcutter => workers,
+            Kind::Tavern => format!("TAVERN - {} TRAVELLERS IN THE VILLAGE", g.guests()),
+            Kind::TownHall => format!("TOWN HALL - NIGHT WATCH {}", b.workers),
+            Kind::Warehouse => kind.name().to_string(),
+            Kind::Mill | Kind::Bakery => format!("{workers} - {} TO WORK ON{held}", b.input),
+            Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
+            Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
+            Kind::Woodcutter | Kind::Dock => workers,
         }
     }
 
     /// Tints the ground a farm at (x, y) could reach by what it is worth:
     /// nothing where nothing grows, red for poor soil, yellow for middling,
-    /// green for good, orange where another farm already reaches. Forest is
+    /// green for good, and a faint orange where another farm already reaches
+    /// (faint, because neighbours can work such ground together). Forest is
     /// tinted thinly: good land, once the trees are cleared.
     fn draw_aura(&self, x: f32, y: f32, except: Option<u16>, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
@@ -475,7 +491,7 @@ impl Session {
                 } else {
                     [110, 214, 100]
                 };
-                frame.blend(fx, fy, color, 120);
+                frame.blend(fx, fy, color, if shared { 60 } else { 120 });
             }
         }
     }
@@ -510,9 +526,9 @@ impl Session {
         let g = &self.game;
         let c = g.census();
         let job = |kind: Kind| c.by_job[kind as usize];
-        // Everything edible counts as food here: grain, meat, milk, honey.
+        // Everything edible counts as food here.
         let flow = &g.flow_yesterday;
-        let eaten = [Cargo::Food, Cargo::Meat, Cargo::Milk, Cargo::Honey].iter().fold([0, 0], |t, &c| [t[0] + flow[c as usize][0], t[1] + flow[c as usize][1]]);
+        let eaten = [Cargo::Food, Cargo::Meat, Cargo::Milk, Cargo::Honey, Cargo::Grain, Cargo::Flour, Cargo::Bread].iter().fold([0, 0], |t, &c| [t[0] + flow[c as usize][0], t[1] + flow[c as usize][1]]);
         let wood = flow[Cargo::Wood as usize];
         // How the year looks: people, and whether food and wood will last.
         let (came, died) = g.this_year();
@@ -524,14 +540,21 @@ impl Session {
             format!(" FOOD FOR {food_days} DAYS - HARVEST IN {harvest_in}")
         };
         let (houses, _) = g.housing();
-        let winter_wood = houses as u32 * SEASON_DAYS;
+        // Fuel in logs' worth, and what the houses burn through a winter.
+        let fuel = g.wood + g.coal * COAL_HEAT;
+        let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3];
         let lines = [
-            (format!("PEOPLE {}", g.npcs.len()), INK),
+            (format!("PEOPLE {}", g.villagers()), INK),
+            (format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed), DIM),
             (format!("CHILDREN {}", c.children), INK),
             (format!("FARMERS {}", job(Kind::Farm)), INK),
             (format!("WOODCUTTERS {}", job(Kind::Woodcutter)), INK),
             (format!("FORAGERS {}", job(Kind::Hunter)), INK),
             (format!("MINERS {}", job(Kind::Mine) + job(Kind::CoalMine) + job(Kind::IronMine)), INK),
+            (format!("FISHERS {}", job(Kind::Dock)), INK),
+            (format!("MILLERS AND BAKERS {}", job(Kind::Mill) + job(Kind::Bakery)), INK),
+            (format!("AT THE MARKET {}", job(Kind::Market)), INK),
+            (format!("NIGHT WATCH {}", job(Kind::TownHall)), INK),
             (format!("WITHOUT WORK {}", c.no_job), if c.no_job > 0 { WARN } else { INK }),
             (format!(" BUILDING {}", c.building), DIM),
             (format!(" CARRYING {}", c.carrying), DIM),
@@ -542,7 +565,7 @@ impl Session {
             ("THIS YEAR".to_string(), INK),
             (format!(" PEOPLE +{came} -{died}"), if died > came { WARN } else { GOOD }),
             (food_outlook, if food_days < harvest_in { WARN } else { GOOD }),
-            (format!(" WOOD {} - WINTER NEEDS {winter_wood}", g.wood), if g.wood < winter_wood { WARN } else { GOOD }),
+            (format!(" FUEL {fuel} - WINTER NEEDS {winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }),
             ("TAB OR TOWN HALL: HIDE".to_string(), DIM),
         ];
         let w = lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8;
@@ -568,7 +591,8 @@ impl Session {
                 } else {
                     // A short stub out of the front shows where the door will be.
                     let (u, v) = pose.local(wx, wy);
-                    if u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
+                    // (A fire pit is round: it has no front.)
+                    if pose.kind != Kind::FirePit && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
                 }
@@ -589,12 +613,15 @@ impl Session {
         let (_, free_beds) = g.housing();
         let census = g.census();
         let mut x = 3;
-        put(frame, &mut x, 2, format!("PEOPLE {}", g.npcs.len()), INK);
+        put(frame, &mut x, 2, format!("PEOPLE {}", g.villagers()), INK);
         put(frame, &mut x, 2, format!("KIDS {}", census.children), DIM);
         put(frame, &mut x, 2, format!("FREE BEDS {free_beds}"), if free_beds > 0 { GOOD } else { INK });
         put(frame, &mut x, 2, format!("NO WORK {}", census.no_job), if census.no_job > 0 { INK } else { DIM });
         if g.homeless() > 0 {
             put(frame, &mut x, 2, format!("HOMELESS {}", g.homeless()), WARN);
+        }
+        if g.coin > 0 {
+            put(frame, &mut x, 2, format!("COIN {}", g.coin), [240, 208, 110]);
         }
         if g.arriving() > 0 {
             put(frame, &mut x, 2, format!("COMING {}", g.arriving()), DIM);

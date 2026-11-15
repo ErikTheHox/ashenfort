@@ -49,6 +49,10 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             let (x, y, radius, strength) = match b.kind() {
                 Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 46.0, 1.15),
                 Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.8),
+                // The tavern is never dark.
+                Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 22.0, 1.0),
+                // A baker's oven burns through the night.
+                Kind::Bakery => (b.pose.x - b.pose.dx * 7.5, b.pose.y - b.pose.dy * 7.5, 14.0, 0.7),
                 Kind::House if b.residents > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, glow(i, b.residents)),
                 _ => continue,
             };
@@ -60,6 +64,19 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             // Each fire flickers on its own.
             let f = 0.86 + (hash2(i as u32, flicker, 41) & 255) as f32 / 255.0 * 0.14;
             stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, strength * f * dark.powf(0.7));
+            // Light spills out of an open door, a little way down the path.
+            if !matches!(b.kind(), Kind::FirePit | Kind::Bakery) {
+                let (sx, sy) = (fx as f32 + 0.5 + b.pose.dx * 6.0 / z, fy as f32 + 0.5 + b.pose.dy * 6.0 / z);
+                stamp(buf, fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7);
+            }
+        }
+        // The night watch carry lamps.
+        for n in game.npcs.iter().filter(|n| game.hall == Some(n.job) && n.visible()) {
+            let (fx, fy) = cam.to_frame(fw, fh, n.x, n.y);
+            let r = (15.0 / z).max(1.5);
+            if (fx as f32) > -r && (fy as f32) > -r && (fx as f32) < fw as f32 + r && (fy as f32) < fh as f32 + r {
+                stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 0.9 * dark.powf(0.7));
+            }
         }
     }
 

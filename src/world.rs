@@ -17,19 +17,20 @@ pub const G_GRAVEL: u8 = 7; // what a quarry leaves behind
 pub const G_MARSH: u8 = 8; // very slow, and too wet to build on
 pub const G_WATER: u8 = 9;
 pub const G_DEEP: u8 = 10;
-pub const GROUND_KINDS: usize = 11;
-pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep"];
+pub const G_FORD: u8 = 11; // a river's shallows: slow going, but the way across
+pub const GROUND_KINDS: usize = 12;
+pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "ford"];
 
 /// How well crops do on this ground, 0..=100. Zero: nothing grows.
 #[inline]
 pub fn fertility(g: u8) -> u32 {
-    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
+    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
 }
 
 /// Walking speed on this ground relative to grass.
 #[inline]
 pub fn pace(g: u8) -> f32 {
-    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3][g as usize]
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, 0.5][g as usize]
 }
 
 #[inline]
@@ -65,6 +66,8 @@ pub const C_STUBBLE: u8 = 32;
 pub const C_PORCH: u8 = 33;
 /// A pasture fence: low enough to step over, but nothing is sown across it.
 pub const C_FENCE: u8 = 34;
+/// A house's kitchen garden: rows of vegetables behind the back wall.
+pub const C_GARDEN: u8 = 35;
 /// Everything from here up is part of a building and blocks movement.
 pub const C_BUILDING: u8 = 40;
 pub const M_EDGE: u8 = 40;
@@ -149,12 +152,17 @@ pub struct World {
     pub natural_forest: bool,
 }
 
+/// The river: the scale of the noise it follows, and half its width in units
+/// of that noise (a few pixels where the land falls steeply, a pool where it is flat).
+const RIVER_SCALE: f32 = 1100.0;
+const RIVER_WIDTH: f32 = 0.004;
+
 /// How readily trees grow on each ground type.
-const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.5, 0.0, 0.0];
+const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0];
 
 #[inline]
 pub fn is_water(g: u8) -> bool {
-    g >= G_WATER
+    g == G_WATER || g == G_DEEP
 }
 
 #[inline]
@@ -185,19 +193,29 @@ impl World {
     /// Forest is the default state of the land: dense, closed forest over more
     /// than half the map, right up to the small glade in the middle where the
     /// game starts. In it lie lakes ringed with marsh, rocky highlands, and
-    /// glades of lush or dry grass.
+    /// glades of lush or dry grass, and through it winds a river: too deep to
+    /// wade except at its fords.
     pub fn generate(size: usize, seed: u64) -> World {
         let mut w = World::blank(size);
         let s = seed as u32 ^ (seed >> 32) as u32;
         let half = size as f32 / 2.0;
         w.seed = s;
         w.natural_forest = true;
+        // The river runs where a slow noise crosses a level. The level is
+        // chosen a little off what the noise is at the start, and the noise is
+        // pushed further off it there, so the river never runs through the
+        // start but is never far from it.
+        let river_at = |x: f32, y: f32| fbm(x / RIVER_SCALE, y / RIVER_SCALE, 3, s ^ 0x77);
+        let side = if river_at(half, half) > 0.5 { 1.0 } else { -1.0 };
+        let level = river_at(half, half) - side * 0.05;
 
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
-                let home = (1.0 - ((fx - half).powi(2) + (fy - half).powi(2)).sqrt() / 700.0).max(0.0);
+                let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
+                let home = (1.0 - from_start / 700.0).max(0.0);
+                let river = (river_at(fx, fy) + side * 0.12 * (1.0 - from_start / 420.0).max(0.0) - level).abs();
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
                 let lake = fbm(fx / 420.0, fy / 420.0, 4, s ^ 0x11) + home * 0.2;
@@ -205,6 +223,14 @@ impl World {
                     G_DEEP
                 } else if lake < 0.305 {
                     G_WATER
+                } else if river < RIVER_WIDTH {
+                    if fbm(fx / 140.0, fy / 140.0, 2, s ^ 0x78) > 0.6 {
+                        G_FORD
+                    } else if river < RIVER_WIDTH * 0.5 {
+                        G_DEEP
+                    } else {
+                        G_WATER
+                    }
                 } else if lake + j * 0.3 < 0.32 {
                     G_SAND
                 } else {
@@ -478,9 +504,13 @@ impl World {
 fn forest_density(x: f32, y: f32, half: f32, seed: u32) -> f32 {
     let d = ((x - half).powi(2) + (y - half).powi(2)).sqrt();
     let f = fbm(x / 480.0, y / 480.0, 4, seed ^ 0xAA);
-    // Open within ~130 px of the start, thinning forest out to ~260.
-    let glade = (1.0 - (d - 130.0) / 130.0).clamp(0.0, 1.0);
-    let v = f - 0.36 - glade * 0.6;
+    // Open within ~80 px of the start, thinning forest out to ~190: the first
+    // houses are built of the trees that stand where the town will be.
+    let glade = (1.0 - (d - 80.0) / 110.0).clamp(0.0, 1.0);
+    // Whatever the noise says, there are woods around the start: thickest
+    // some 350 px out, where the town's timber will come from.
+    let home_woods = (1.0 - (d - 350.0).abs() / 350.0).max(0.0);
+    let v = f - 0.36 - glade * 0.6 + home_woods * 0.22;
     // A few lone trees everywhere.
     let lone = if hash2(x as u32 / 24, y as u32 / 24, seed ^ 0xBB).is_multiple_of(7) { 0.035 } else { 0.004 };
     (v * 20.0).clamp(lone, 1.0)

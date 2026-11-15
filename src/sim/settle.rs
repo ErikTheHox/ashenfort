@@ -22,13 +22,22 @@ impl Game {
         let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
 
         let day = self.clock.day();
-        let pop = self.npcs.len();
-        let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && n.adult(day)).count();
+        let pop = self.villagers();
+        let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && !n.guest && n.adult(day)).count();
         let adults = self.adults_by_home();
         let (mut beds, mut farms, mut hunters, mut cutters, mut hearths) = (0usize, 0usize, 0usize, 0usize, 0usize);
         let (mut stores_coming, mut promised) = (0u32, 0u32);
+        // How many there are of each kind, sites included; and how far the
+        // houses reach from the hall. Farms and workshops are founded beyond
+        // that, so the ground between is left for the town to grow into.
+        let mut count = [0usize; KINDS];
+        let mut spread = 0.0;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b else { continue };
+            count[b.kind() as usize] += 1;
+            if b.kind() == Kind::House {
+                spread += ((b.pose.x - centre.0).powi(2) + (b.pose.y - centre.1).powi(2)).sqrt();
+            }
             // Wood already spoken for by sites under way.
             if !b.built {
                 let (cost, work) = (b.kind().wood_cost(), b.kind().build_work());
@@ -52,13 +61,16 @@ impl Game {
         // Wood nobody has a claim on yet. Nothing is started that the
         // woodpile cannot pay for, or it would only stand half built.
         let spare = self.wood.saturating_sub(promised);
+        let of = |kind: Kind| count[kind as usize];
+        // Houses filling a disc lie two thirds of its radius out on average.
+        let town = (spread / of(Kind::House).max(1) as f32 * 1.5).max(60.0);
         let afford = |kind: Kind| spare >= kind.wood_cost();
 
         // Timber first, because everything else is built of it: a woodcutter's
         // hut costs nothing and is always allowed. One to begin with, and more
         // while wood is short and there are hands for it.
         let short = spare < 24 + hearths as u32 * 2;
-        if short && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.found_lodge(Kind::Woodcutter, centre) {
+        if short && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.found_lodge(Kind::Woodcutter, centre, town) {
             return;
         }
         // Beyond that, only while few sites are open: what has been started
@@ -68,13 +80,18 @@ impl Game {
         }
         // Then food. When the stores will not last to the harvest, a forager's
         // hut: the woods feed people now, a new field only next year.
-        if afford(Kind::Hunter) && self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre) {
+        if afford(Kind::Hunter) && self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre, town) {
             return;
         }
-        // Otherwise a farm where the soil is good, else a forager where the forest is.
+        // Otherwise a farm where the soil is good, else a dock if there is
+        // water near, else a forager where the forest is.
+        let docks = of(Kind::Dock);
         if afford(Kind::Farm)
-            && pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER
-            && (self.found_farm(centre, 0.45) || self.found_lodge(Kind::Hunter, centre) || self.found_farm(centre, 0.2))
+            && pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER + docks * PEOPLE_PER_DOCK
+            && (self.found_farm(centre, town, 0.45)
+                || (docks * 60 < pop + 60 && self.found_dock(centre))
+                || self.found_lodge(Kind::Hunter, centre, town)
+                || self.found_farm(centre, town, 0.2))
         {
             return;
         }
@@ -87,9 +104,69 @@ impl Game {
         if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse() {
             return;
         }
+        // A tavern for every two hundred people and a market for a village
+        // of some size, both where it is busiest.
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::TownHall)).map(at).collect();
+        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (18.0, 50.0)) {
+            return;
+        }
+        if afford(Kind::Market) && pop >= MARKET_MIN_PEOPLE + of(Kind::Market) * PEOPLE_PER_MARKET && self.found_at(Kind::Market, &homes, (18.0, 50.0)) {
+            return;
+        }
+        // Once there is grain to grind, a mill out by the farms, and for
+        // every mill a bakery in the village.
+        let (mills, bakeries) = (of(Kind::Mill), of(Kind::Bakery));
+        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop {
+            let farms: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Farm).map(at).collect();
+            if self.found_at(Kind::Mill, &farms, (30.0, 70.0)) {
+                return;
+            }
+        }
+        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &homes, (18.0, 50.0)) {
+            return;
+        }
         if afford(Kind::FirePit) {
             self.found_fire();
         }
+    }
+
+    /// Marks out a building near one of the anchors, `reach` pixels from it,
+    /// on the busiest ground that still has room for it: door to the path.
+    fn found_at(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32)) -> bool {
+        let mut best: Option<(u32, Pose)> = None;
+        for _ in 0..48.min(anchors.len() * 48) {
+            let (ax, ay) = anchors[self.rng.below(anchors.len() as u32) as usize];
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(reach.0, reach.1);
+            let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
+            let (dx, dy) = self.face_path(x, y);
+            let pose = Pose { kind, x, y, dx, dy };
+            let busy = self.traffic(x, y);
+            if best.as_ref().is_none_or(|(most, _)| busy > *most) && self.free_ground(&pose) {
+                best = Some((busy, pose));
+            }
+        }
+        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// A fishing dock on the nearest bank that can be found: the hut on dry
+    /// land, the pier out over the water.
+    fn found_dock(&mut self, centre: (f32, f32)) -> bool {
+        for _ in 0..60 {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(60.0, DOCK_SEARCH);
+            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+            // Which way is the water?
+            for (dx, dy) in DIRS {
+                let len = ((dx * dx + dy * dy) as f32).sqrt();
+                let pose = Pose { kind: Kind::Dock, x, y, dx: -dx as f32 / len, dy: -dy as f32 / len };
+                if self.free_ground(&pose) {
+                    return self.place(pose).is_ok();
+                }
+            }
+        }
+        false
     }
 
     /// A warehouse where it saves the most walking: by the places goods come
@@ -165,15 +242,16 @@ impl Game {
         worn
     }
 
-    /// A farm where the land promises the most, not too far out. Open ground is
+    /// A farm where the land promises the most: outside the town (`town` is
+    /// how far its houses reach), but not too far out. Open ground is
     /// preferred to forest, which must be cleared before it can be sown.
-    fn found_farm(&mut self, centre: (f32, f32), at_least: f32) -> bool {
+    fn found_farm(&mut self, centre: (f32, f32), town: f32, at_least: f32) -> bool {
         let farms = self.other_farms(None);
-        let reach = ((HUB_RADIUS * CELL) as f32 * 0.8).min(180.0 + 14.0 * farms.len() as f32);
+        let reach = (130.0 + 14.0 * farms.len() as f32).min(500.0);
         let mut best: Option<(f32, Pose)> = None;
         for _ in 0..16 {
             let (ux, uy) = self.unit();
-            let r = self.rng.range(100.0, reach);
+            let r = self.rng.range(town + 50.0, town + 50.0 + reach);
             let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
             if farms.iter().any(|f| (f.0 - x).powi(2) + (f.1 - y).powi(2) < 110.0 * 110.0) {
                 continue;
@@ -192,16 +270,17 @@ impl Game {
         best.is_some_and(|(promise, pose)| promise >= at_least && self.place(pose).is_ok())
     }
 
-    /// A woodcutter's or hunter's hut at the forest's edge: as near the village
-    /// as there are trees around. Its people will walk as far as they must, but
-    /// every step out is time not spent working.
-    fn found_lodge(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
+    /// A woodcutter's or hunter's hut at the forest's edge: outside the town,
+    /// and as near it as there are trees around. Its people will walk as far
+    /// as they must, but every step out is time not spent working.
+    fn found_lodge(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
         let mut fallback: Option<Pose> = None;
+        let out = town - 60.0;
         for (near, far) in [(70.0, 200.0), (200.0, 380.0), (380.0, 600.0), (600.0, 900.0)] {
             let mut best: Option<(f32, Pose)> = None;
             for _ in 0..10 {
                 let (ux, uy) = self.unit();
-                let r = self.rng.range(near, far);
+                let r = self.rng.range(near + out, far + out);
                 let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
                 let pose = Pose { kind, x, y, dx, dy };

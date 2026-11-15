@@ -22,6 +22,11 @@ pub struct Pal {
     pub snow_trodden: Rgb,
     /// Hash thresholds (0..=256): a pixel shows snow when its hash byte is below.
     pub snow_ground: u32,
+    /// The same beside a well-worn road, and against a wall: snow comes to
+    /// the open land first and creeps in toward roads and buildings. In the
+    /// thaw the roads clear first, and the drifts against the walls go last.
+    pub snow_road: u32,
+    pub snow_wall: u32,
     pub snow_roof: u32,
     pub snow_canopy: [u32; CANOPY_KINDS],
     /// Crop colour by crop and growth stage: bare soil when sown, greens while
@@ -113,6 +118,8 @@ impl Pal {
             ground[G_MARSH as usize][lvl] = mix(marsh, [52, 44, 38], w / 140.0);
             ground[G_WATER as usize][lvl] = water;
             ground[G_DEEP as usize][lvl] = deep;
+            // A ford: pale shallows over stones.
+            ground[G_FORD as usize][lvl] = mix(mix(water, sand, 0.45), sand, w / 220.0);
         }
 
         // --- Trees ----------------------------------------------------------
@@ -200,6 +207,8 @@ impl Pal {
         ];
 
         let sc = |f: f32| (snow * f * 256.0) as u32;
+        let lying = |ahead: f32, behind: f32| ((snow * ahead - behind).clamp(0.0, 1.0) * 0.97 * 256.0) as u32;
+        let thaw = yf > 0.9;
         Pal {
             ground,
             scrub: mix(grass_dry, grass, 0.4),
@@ -208,7 +217,9 @@ impl Pal {
             ember: [[255, 150, 40], [255, 214, 96], [224, 92, 30]],
             snow: [[214, 220, 226], [194, 202, 214]],
             snow_trodden: mix([204, 210, 218], dirt, 0.4),
-            snow_ground: sc(0.97),
+            snow_ground: lying(2.0, 0.0),
+            snow_road: lying(2.0, 1.0),
+            snow_wall: if thaw { lying(4.0, 0.0) } else { lying(2.0, 1.0) },
             // A cold roof is all but buried; heat from within keeps it clear.
             snow_roof: sc(0.94),
             snow_canopy: [0, sc(0.45), sc(0.28), sc(0.12), sc(0.45), sc(0.28), sc(0.12), sc(0.62), sc(0.30), sc(0.08)],

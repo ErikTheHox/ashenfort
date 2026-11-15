@@ -37,5 +37,5 @@ src/sim/land.rs        what a spot promises a farm, a hunter, a mine
 src/sim/settle.rs      what villagers found on their own
 src/sim/nav.rs         cost grid, flow fields, path smoothing
 src/render/            compositor, palettes, light, smoke, font
-tests/sim.rs           ten integration tests
+tests/sim.rs           twelve integration tests
 ```

@@ -53,6 +53,12 @@ measures keep it from degenerating into grid staircases or a star of separate li
 - Grid paths are replaced by straight chords wherever the chord costs no more (string pulling),
   and each walker strays a pixel or two, so busy roads widen instead of becoming a 1-pixel line.
 
+Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
+around the town hall is where people walk *between*: they eat at the nearest store, each
+neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
+neighbouring one (`Game::neighbour`), as does the night watch on its beat (`Game::beat`).
+Travellers always use the same four gates at the map's edges (`Game::gate`).
+
 ## Navigation
 
 A cost grid of 4×4-pixel cells. A cell is blocked when 7 or more of its 16 pixels are built on.
@@ -88,6 +94,12 @@ the same sweep with a different action. Woodcutters and hunters go out into the 
 (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game is counted per
 128-pixel square of forest, and the hunter heads for the nearest square that has any.
 
+Workshops (`npc::recipe`: mill, bakery) turn one good into another. Their workers carry both
+ways: a sack of input from a store into `Building::input`, a batch per so many ticks into
+`Building::stored`, and the output back to the store on the way to the next sack. Fishers stand
+on the pier and land a catch every so often. A market stall is a job for a farm family's child
+(`Game::assign`). The night watch is a job at the town hall, worked at night.
+
 ## Crops
 
 A crop pixel's `cover` value is `crop * 8 + stage`: which of the four crops it is, and how far
@@ -107,9 +119,9 @@ and mineral deposits.
 
 ## Stores and carrying
 
-The village's goods are eight counters on `Game`, capped by `Game::capacity` (the town hall plus
-each warehouse). Villagers carrying something walk to the nearest store. Mines and apiaries keep
-their output in `Building::stored`; idle villagers claim one slot's worth as an errand, fetch it
+The village's goods are fourteen counters on `Game` (plus coin, which is not stored), capped by `Game::capacity` (the town hall plus
+each warehouse). Villagers carrying something walk to the nearest store. Mines, mills and
+bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an errand, fetch it
 and carry it to a store. Errands and building sites share the same claim mechanism.
 
 ## Warmth
@@ -118,6 +130,10 @@ A building's warmth is written into the `wear` layer under its footprint — a l
 otherwise unused there. The renderer reads it per pixel: a warm roof sheds snow, and the embers
 of a fire pit with no wood are drawn as ash. No separate layer or per-pixel building lookup is
 needed.
+
+Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
+the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and
+any building found on two small rings of samples around the pixel.
 
 ## Renderer
 
@@ -129,8 +145,8 @@ Per frame:
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
 2. **People** — a head and a body; hidden under tree canopy.
 3. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind; ash; snowfall.
-4. **Light** — ambient day/night colour, plus warm glow from fires and doors cut into dithered
-   bands, plus a vignette. Embers and lit doors ignore darkness.
+4. **Light** — ambient day/night colour, plus warm glow from fires, doors (with a spill down
+   the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.
 5. **HUD** — drawn last, in a 3×5 pixel font.
 
 ## Tunables

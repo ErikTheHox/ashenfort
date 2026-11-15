@@ -8,7 +8,8 @@ found what they lack themselves. They choose their own crops, jobs and errands.
 ## The land
 
 Forest is the land's default state: dense, closed forest covers more than half of the 8192×8192
-pixel map, right up to the small glade where the game starts. Each kind of ground behaves
+pixel map, right up to the small glade where the game starts - small enough that the first
+houses are built of the trees standing where the town will be. Each kind of ground behaves
 differently.
 
 | Ground | Farming | Walking | Notes |
@@ -22,13 +23,22 @@ differently.
 | Sand | Nothing grows | Slow | Lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
 | Marsh | Nothing grows | Very slow | Too wet to build on |
-| Water | — | Impassable | |
+| Water | — | Impassable | Lakes, and the river |
+| Ford | Nothing grows | Slow | The river's shallows: the only way across |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
+A river winds through the land. It never runs through the starting glade but is never far from
+it. It is too deep to wade except at its fords, so paths gather there. Fishing docks stand on
+its banks, or on a lake's.
+
+Four old roads reach the edges of the map, one on each side. Travellers come in by one and leave
+by another, and most newcomers arrive by them too, so the same ways are walked again and again
+and wear into real roads early.
+
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been
-walked before is faster - 10% on a faint trail, 25% on a dirt path, 45% on a packed road - and
-routes are drawn to it, so paths that are used get used more.
+walked before is faster, and the more it has been walked the faster: up to 70% on a road worn
+as far as it goes. Routes are drawn to it, so paths that are used get used more.
 
 Trees grow back on land that is left alone, and woodcutters plant a sapling wherever they fell a
 tree. A sapling takes two years to become a full-grown tree; young trees are not cut.
@@ -41,22 +51,31 @@ faces, and buildings and trees throw short shadows to the south-east.
 You mark a site at any position and any angle: the mouse wheel turns the building in hand
 (Ctrl + wheel zooms), `Q`/`E` turn it smoothly, and pressing and dragging aims the door.
 Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
-the work stops. Trees felled to clear a site count toward its timber.
+the work stops. Trees felled to clear a site count toward its timber. Building takes time: a
+house is most of a day's work for three people.
 
 Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
-| Town hall | `T` | Cross | — | 0 | The centre: a store, and where people eat. Only one. |
-| House | `H` | Square, with a porch | — | 8 | One household: two adults, up to three children |
+| Town hall | `T` | Cross | Night watch | 0 | The centre and the first store. Only one. |
+| House | `H` | Square, with a porch, a firewood box and a kitchen garden | — | 8 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
 | Farm | `F` | Barn and round silo | 4 | 10 | Sows and reaps the ground around it |
-| Fire pit | `P` | Ring of stones | — | 2 | Where people gather; burns a log a day |
-| Warehouse | `G` | Long beamed shed | — | 12 | Adds storage |
+| Fire pit | `P` | Ring of stones | — | 2 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
+| Warehouse | `G` | Long beamed shed | — | 12 | Adds storage; people eat at the nearest store |
+| Tavern | `K` | L-shaped, thatched, red sign | — | 14 | Where a third of the grown villagers spend the evening, and travellers rest |
+| Market | `R` | Three striped stalls | 2 | 8 | Travellers buy provisions here: coin for the village |
+| Mill | `N` | Round tower, sails across the back | 2 | 12 | Grinds grain to flour |
+| Bakery | `B` | House with a glowing oven behind | 2 | 10 | Bakes two of flour into three loaves |
+| Fishing dock | `O` | Hut with a pier | 2 | 8 | Food from the water, except in winter. The pier must reach open water |
 | Woodcutter | `L` | Cabin and round tower | 2 | 0 | Fells trees, as far away as it takes, and replants |
 | Forager | `U` | Round hut and tent | 2 | 4 | Roams the woods for game, mushrooms and berries |
 | Stone mine | `M` | Shaft house and yard | 3 | 8 | Quarries rock within reach |
 | Coal mine | `C` | Shaft house and yard | 3 | 8 | Quarries a coal seam within reach |
 | Iron mine | `I` | Shaft house and yard | 3 | 8 | Quarries an iron vein within reach |
+
+One mine is enough for a deposit: a second of the same kind cannot be placed within reach of
+the first, and the tool is put away once a mine is marked.
 
 ### What the villagers do on their own
 
@@ -67,10 +86,23 @@ woodpile cannot pay for. In order of urgency:
 |---|---|
 | Wood running short | A woodcutter at the forest's edge (costs nothing, always allowed) |
 | Food will not last to the harvest | A forager's hut where there is game |
-| More people than farms and foragers can feed | A farm where the soil is good, else a forager's hut |
+| More people than farms, docks and foragers can feed | A farm where the soil is good, else a dock on a bank within reach, else a forager's hut |
 | More homeless adults than free beds | A house beside the busiest paths, door toward the path |
 | Too little room for the harvest | A warehouse |
-| A home with no fire within 200 px | A fire pit nearby |
+| 200 people (and every 200 more) | A tavern where the village is busiest |
+| 60 people (and every 300 more) | A market where the village is busiest |
+| Grain in store | A mill out by the farms, then a bakery in the village; a pair for every 100 people |
+| A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
+
+Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
+so the ground between is left for the town to grow into.
+
+Nobody with free hands sits idle while supplies are low: with less than about ten days of wood
+they fell the nearest trees, and with less than ten days of food per head they go foraging.
+
+A woodcutter is a forester too. Besides the sapling left at every stump, one is set on bare
+ground near by after each tree felled - which takes about as long again - so the forest spreads
+onto land that had none.
 
 They do not found mines; those are yours to place.
 
@@ -79,13 +111,21 @@ They do not found mines; those are yours to place.
 Goods are kept in the town hall and in warehouses, which set how much of each can be held. What
 is brought in beyond that is lost. People carry what they gather to the nearest store.
 
-Goods: food, wood, stone, coal, iron, hemp, hops, honey, meat, milk, hides. People eat milk
-first, then meat, then food, and honey when there is nothing else. Stone, iron, hemp, hops and
-hides have no use yet; they are for later buildings (blacksmith, brewery, tanner).
+Goods: food, wood, stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
+bread. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
+and honey when there is nothing else. Stone, iron, hemp, hops and hides have no use yet; they
+are for later buildings (blacksmith, brewery, tanner).
+
+Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes half as far
+again: a miller carries a sack of grain from a store to the mill and brings back flour; a baker
+does the same with flour and bread.
+
+Coin is not kept in a store. It comes from travellers buying provisions at the market, and
+shows in the top bar once there is any. It has no use yet: it is for taxes and traders.
 
 A mine keeps what it digs in three storage slots in its yard, each a square block that appears
 when full. Villagers with nothing else to do carry the blocks to a store. A mine with full slots
-stops digging; an apiary keeps its honey the same way.
+stops digging; a mill and a bakery keep what they make the same way.
 
 ## Farms
 
@@ -97,30 +137,32 @@ While you place a farm (or point at one), the ground it can reach is tinted:
 | Red | Poor soil |
 | Yellow | Middling soil |
 | Green | Good soil |
-| Orange | Another farm already reaches this ground |
+| Faint orange | Another farm already reaches this ground (neighbours can work it together) |
 | Thin tint | Forest: good land once cleared, which is slow |
 
 A line under the cursor gives the sum: how good the field would be, how many people it would
 feed, and how much forest stands in the way.
 
 Each farm chooses for itself what to grow or keep, and chooses again every spring, so farms
-change as the village and the land around them change. Food comes first. Good soil grows wheat;
-poor soil is shared between potatoes and grazing. Once the village has food to spare, up to a
-third of the farms turn to hemp and hops, whichever there is less of. A large village (150
-people) with a surplus keeps pigs.
+change as the village and the land around them change. Food comes first, but not all of one
+kind: good soil grows wheat, with a farm of potatoes for every two of wheat; poor soil is
+shared between potatoes and grazing. While the village is not short of food, up to a third of
+the farms turn to hemp and hops, whichever there is less of. A large village (150 people) with
+a surplus keeps pigs.
 
 | Crop | Looks like | Gives |
 |---|---|---|
-| Wheat | Close furrows, turning gold | Food |
+| Wheat | Close furrows, turning gold | Grain |
 | Potatoes | Ridged rows with bare earth between | Food; grows well even in poor soil |
 | Hemp | Tall dark lines up and down | Hemp |
 | Hops | A grid of poles | Hops |
 | Cattle | A fenced pasture, brown animals | Milk every day; meat and a hide when one is slaughtered |
 | Sheep | A fenced pasture, white animals | Less milk and meat than cattle, but on the poorest land |
-| Pigs | A small pen | Meat only, and only while there is feed for them in the stores |
+| Pigs | A small pen | Meat only, and only while there is grain or food for them in the stores |
 
-Every farm, whatever it grows, also keeps a few animals in a small pen at the side of the barn,
-and once its fields have grown to a fair size it sets out three bee hives behind the barn. The
+Every farm, whatever it grows, also keeps a few animals in a fenced pen at the side of the barn
+(30 to 38 pixels across, differing from farm to farm, and clear of the fields),
+and as soon as its first fields are sown it sets out three bee hives behind the barn. The
 bees make honey and the fields give up to 30% more; both count for more the closer the fields
 lie, on average, to the hives.
 
@@ -145,16 +187,33 @@ A year is 32 days: eight per season. A day is 3 minutes at speed ×1.
 | Woods | Forage | Forage | Forage | Game only |
 | Births | Most | Some | Few | Rare |
 | Newcomers | Normal | Normal | Normal | Few |
-| Fuel | — | — | — | Every lived-in house burns one a day |
+| Fuel per lived-in house | — | — | One log's worth a day | Two a day |
+| Fishing | Yes | Yes | Yes | The water is frozen |
+| Travellers | Yes | Yes | Yes | None |
 | Snow | — | — | — | Slows anyone off the trodden paths |
+
+Snow comes to the open land first and creeps in toward roads and buildings, which it reaches
+last. In the thaw the roads clear first, and the drifts against the walls are the last to go.
 
 ## People
 
 The village starts with 32 adults and 6 children, and wood for ten houses.
 
-- **Routine:** by day their job, else building or carrying goods, else sitting by a fire. In the
-  evening they eat at the town hall and gather at the fire pit. Then home — to the porch, where
-  they sit out the evening before going in.
+- **Routine:** by day their job, else building or carrying goods, else felling trees or
+  foraging if wood or food is short, else sitting by a fire or standing about the market. In the evening they eat at the
+  nearest store and gather at their fire pit - a third of them at the tavern. From there they
+  may wander over to a neighbouring fire, tavern or market: it is these walks between
+  neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
+  where they sit out the evening before going in.
+- **The night watch:** the town hall keeps one watchman for every 50 people (one to six). They
+  rest by day and walk the town by night from one gathering place to another, each with a lamp
+  that lights the way.
+- **Market stalls** are minded by the children of farming families. If no farm has a child, a
+  farmer must leave the field to do it, and goes back once there is a child for it.
+- **Travellers** walk in by the old roads outside winter, rest a night at the tavern (the town
+  hall if there is none), buy provisions at the market if a stall is minded and the village has
+  food to spare, and walk on. A few stay for good: 1% in a hungry village, 4% in a fed one, 8%
+  in a fed one with a tavern.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.
   They play around the house from first light until they are called in, do not work, grow up in
   a year, then leave to make a home of their own.
@@ -181,9 +240,13 @@ red where it would not.
 
 ## Fuel and warmth
 
-Houses burn coal if there is any, otherwise wood. A heated house keeps its roof clear of snow
-and its chimney smoking; an empty or unheated one is buried white. A fire pit without wood goes
-dark.
+From autumn on houses must be heated: a log's worth a day in autumn, two in winter. They burn
+coal if there is any, otherwise wood, and a lump of coal gives twice the heat of a log. A heated
+house keeps its roof clear of snow and its chimney smoking; an empty or unheated one is buried
+white. A fire pit without wood goes dark.
+
+At night light spills from open doors a little way down the path; the tavern is never dark, a
+baker's oven burns through the night, and the watch carry their lamps.
 
 Woodcutters and foragers rest when the village has plenty. Game and forage live in the forest,
 are used up and come back; where the forest is cut down they are gone.

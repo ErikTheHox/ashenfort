@@ -38,13 +38,14 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `T` | Mark the town hall (only until there is one) |
 | `H` `F` `P` `G` | Mark a house, farm, fire pit, warehouse |
 | `L` `U` `M` `C` `I` | Mark a woodcutter, forager, stone mine, coal mine, iron mine |
+| `K` `R` `N` `B` `O` | Mark a tavern, market, mill, bakery, fishing dock |
 | `X` | Remove a building or site |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
 | `Q` `E` | Turn the building being placed, to any angle |
 | Right click, `Esc` | Put the tool away |
 | `Space`, or the `II` button | Pause |
-| `1` `2` `3`, or the buttons | Speed ×1, ×2, ×4 |
+| `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
 | `F1` | Help |
 | `F2` | Pixel size |
 | `F11` | Fullscreen |
@@ -78,7 +79,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs ten integration tests (`tests/sim.rs`):
+`cargo test` runs twelve integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -90,6 +91,8 @@ screen and quits. It proves the window path works on a given machine.
 8. On poor land a farm fences a pasture by itself, pays for it in wood, and stocks it.
 9. A patch of forest cut bare grows back by itself.
 10. The same seed and actions give the same world.
+11. Grain goes to the mill and comes back as bread; fishers land a catch; a dock needs water; the hall keeps a watch.
+12. Travellers come by, most walk on, and they buy at the market.
 
 ## Measured performance
 

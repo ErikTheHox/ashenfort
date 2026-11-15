@@ -14,8 +14,8 @@ pub mod sweep;
 mod wild;
 
 use crate::config::*;
-use crate::rng::{hash2, Rng};
-use crate::time::{Clock, WINTER};
+use crate::rng::{hash01, hash2, Rng};
+use crate::time::{Clock, AUTUMN, SUMMER, WINTER};
 use crate::world::*;
 use building::*;
 use nav::{build_field, Field, Nav};
@@ -27,7 +27,7 @@ use sweep::{Sweep, Task};
 /// A head count by occupation.
 #[derive(Default)]
 pub struct Census {
-    pub by_job: [usize; 11],
+    pub by_job: [usize; KINDS],
     pub no_job: usize,
     pub building: usize,
     pub carrying: usize,
@@ -80,6 +80,13 @@ pub struct Game {
     pub meat: u32,
     pub milk: u32,
     pub hides: u32,
+    pub grain: u32,
+    pub flour: u32,
+    pub bread: u32,
+    /// What travellers have paid at the market.
+    pub coin: u32,
+    /// Heat left over from a lump of coal that warmed more than one house needed.
+    embers: u32,
     /// Animals, and things to gather, in each GAME_REGION square of the map.
     pub game: Vec<f32>,
     pub forage: Vec<f32>,
@@ -95,6 +102,9 @@ pub struct Game {
     pub starved: u32,
     pub frozen: u32,
     pub died_old: u32,
+    /// Travellers who have come by, and those of them who stayed.
+    pub visitors: u32,
+    pub stayed: u32,
     /// The same totals as they stood when this year began: [came, died].
     pub year_start: [u32; 2],
     /// Refreshed each tick for the villagers: head count, houses plus fire
@@ -103,6 +113,12 @@ pub struct Game {
     pub(crate) hearths: usize,
     pub(crate) stores: Vec<u16>,
     pub(crate) pickups: Vec<u16>,
+    pub(crate) taverns: Vec<u16>,
+    /// Where people gather and the night watch passes: fires, taverns,
+    /// markets, bakeries, stores.
+    pub(crate) haunts: Vec<u16>,
+    /// A market with someone minding a stall.
+    pub(crate) market: Option<u16>,
     next_id: u32,
     next_serial: u32,
     refresh: Option<Refresh>,
@@ -144,6 +160,11 @@ impl Game {
             meat: 0,
             milk: 0,
             hides: 0,
+            grain: 0,
+            flour: 0,
+            bread: 0,
+            coin: 0,
+            embers: 0,
             game: Vec::new(),
             forage: Vec::new(),
             flow: [[0; 2]; GOODS],
@@ -154,11 +175,16 @@ impl Game {
             starved: 0,
             frozen: 0,
             died_old: 0,
+            visitors: 0,
+            stayed: 0,
             year_start: [0; 2],
             pop: 0,
             hearths: 0,
             stores: Vec::new(),
             pickups: Vec::new(),
+            taverns: Vec::new(),
+            haunts: Vec::new(),
+            market: None,
             next_id: 0,
             next_serial: 1,
             refresh: None,
@@ -204,6 +230,9 @@ impl Game {
         if tick % 100 == 53 && self.autonomy {
             self.settle();
         }
+        if tick % TRAVELLER_TICKS == 401 {
+            self.visit();
+        }
         // The day turns at midnight, and with it everyone's age.
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
@@ -220,11 +249,23 @@ impl Game {
         self.hearths = 0;
         self.stores.clear();
         self.pickups.clear();
+        self.taverns.clear();
+        self.haunts.clear();
+        self.market = None;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             self.hearths += matches!(b.kind(), Kind::House | Kind::FirePit) as usize;
             if b.kind().is_store() {
                 self.stores.push(i as u16);
+            }
+            if b.kind() == Kind::Tavern {
+                self.taverns.push(i as u16);
+            }
+            if b.kind().is_store() || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
+                self.haunts.push(i as u16);
+            }
+            if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {
+                self.market = Some(i as u16);
             }
             if b.stored >= SLOT_UNITS || b.yard.iter().any(|&y| y >= SLOT_UNITS) {
                 self.pickups.push(i as u16);
@@ -235,7 +276,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread][cargo as usize]
     }
 
     pub(crate) fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -251,6 +292,9 @@ impl Game {
             Cargo::Meat => &mut self.meat,
             Cargo::Milk => &mut self.milk,
             Cargo::Hides => &mut self.hides,
+            Cargo::Grain => &mut self.grain,
+            Cargo::Flour => &mut self.flour,
+            Cargo::Bread => &mut self.bread,
         }
     }
 
@@ -279,13 +323,14 @@ impl Game {
         self.flow[cargo as usize][1] += used;
     }
 
-    /// Everything in store that can be eaten.
+    /// Everything in store that can be eaten. Grain and flour will do as
+    /// porridge, but a bakery makes three loaves of two measures of flour.
     pub fn edible(&self) -> u32 {
-        self.food + self.meat + self.milk + self.honey
+        self.food + self.meat + self.milk + self.honey + self.grain + self.flour + self.bread
     }
 
     /// The load waiting at a building for someone to fetch: what a mine has
-    /// dug, an apiary's honey, or whichever of a farm's milk, meat and hides
+    /// dug, a mill ground or a bakery baked, or whichever of a farm's milk, meat and hides
     /// there is most of - if there is a full load and a store has room for it.
     pub(crate) fn waiting(&self, b: &Building) -> Option<(Cargo, u8)> {
         let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3])];
@@ -335,15 +380,19 @@ impl Game {
             _ => {}
         }
         let door = pose.can_place(&self.world, &self.buildings)?;
-        // A mine is no use away from what it digs.
-        if let Some(target) = pose.kind.quarries()
-            && self.deposit(pose.x, pose.y, target) < Game::MIN_DEPOSIT
-        {
-            return Err(match pose.kind {
-                Kind::CoalMine => "NO COAL WITHIN REACH",
-                Kind::IronMine => "NO IRON WITHIN REACH",
-                _ => "NO STONE WITHIN REACH",
-            });
+        // A mine is no use away from what it digs, and one is enough for a deposit.
+        if let Some(target) = pose.kind.quarries() {
+            if self.deposit(pose.x, pose.y, target) < Game::MIN_DEPOSIT {
+                return Err(match pose.kind {
+                    Kind::CoalMine => "NO COAL WITHIN REACH",
+                    Kind::IronMine => "NO IRON WITHIN REACH",
+                    _ => "NO STONE WITHIN REACH",
+                });
+            }
+            let reach = (2 * QUARRY_RADIUS) as f32;
+            if self.buildings.iter().flatten().any(|b| b.kind() == pose.kind && (b.pose.x - pose.x).powi(2) + (b.pose.y - pose.y).powi(2) < reach * reach) {
+                return Err("ONE MINE IS ENOUGH HERE");
+            }
         }
         Ok(door)
     }
@@ -370,6 +419,7 @@ impl Game {
             builders: 0,
             heat: 0,
             stored: 0,
+            input: 0,
             yard: [0; 4],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
@@ -459,8 +509,9 @@ impl Game {
         if let (Some(target), Some(sweep)) = (kind.quarries(), b.sweep.as_mut()) {
             sweep.begin(Task::Quarry(target), &pose, &self.world);
         }
-        // A new fire is lit at once if there is wood for it.
-        if kind == Kind::FirePit && self.wood > 0 {
+        // A new fire is lit at once if there is wood for it, and a baker's
+        // oven is never let go cold.
+        if (kind == Kind::FirePit && self.wood > 0) || kind == Kind::Bakery {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
         }
@@ -521,6 +572,13 @@ impl Game {
             }
             if n.job == idx {
                 n.job = NONE;
+                // Nobody is left standing out on a pier that is gone.
+                if n.state == State::Work {
+                    (n.x, n.y) = b.door_px();
+                }
+            }
+            if n.stroll == idx {
+                n.stroll = NONE;
             }
             if n.pit == idx {
                 n.pit = NONE;
@@ -544,12 +602,22 @@ impl Game {
 
     /// Villagers in the village with no home.
     pub fn homeless(&self) -> usize {
-        self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive).count()
+        self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && !n.guest).count()
+    }
+
+    /// Travellers resting in the village or on the road through it.
+    pub fn guests(&self) -> usize {
+        self.npcs.iter().filter(|n| n.guest).count()
+    }
+
+    /// Villagers: everyone but the travellers passing through.
+    pub fn villagers(&self) -> usize {
+        self.npcs.len() - self.guests()
     }
 
     /// Newcomers still on the road in.
     pub fn arriving(&self) -> usize {
-        self.npcs.iter().filter(|n| n.state == State::Arrive).count()
+        self.npcs.iter().filter(|n| n.state == State::Arrive && !n.guest).count()
     }
 
     pub fn children(&self) -> usize {
@@ -563,7 +631,7 @@ impl Game {
     pub fn census(&self) -> Census {
         let day = self.clock.day();
         let mut c = Census::default();
-        for n in &self.npcs {
+        for n in self.npcs.iter().filter(|n| !n.guest) {
             if !n.adult(day) {
                 c.children += 1;
             } else if let Some(Some(b)) = self.buildings.get(n.job as usize) {
@@ -746,14 +814,17 @@ impl Game {
                 }
                 sweep.crop = choice;
             }
-            // Every farm keeps animals. One that grows a crop has a small pen
-            // at the side of the barn; one that lives by its animals fences
-            // the whole pasture around it.
+            // Every farm keeps animals. One that grows a crop has a pen at
+            // the side of the barn, away from the silo and standing clear of
+            // the barn, so the fields flow around it; one that lives by its
+            // animals fences the whole pasture around it.
             let p = &b.pose;
+            let pen = SIDE_PEN_RADIUS + (hash2(i as u32, 0, 91) % SIDE_PEN_SPREAD) as f32;
+            let (px, py) = p.world(-(9.5 + pen), -1.0);
             let want = match sweep.crop {
                 CATTLE | SHEEP => (p.x, p.y, PASTURE_RADIUS),
                 PIGS => (p.x, p.y, PEN_RADIUS),
-                _ => (p.x + 13.5 * p.dy - p.dx, p.y - 13.5 * p.dx - p.dy, SIDE_PEN_RADIUS),
+                _ => (px, py, pen),
             };
             if sweep.fencing() {
                 continue;
@@ -772,24 +843,26 @@ impl Game {
         }
     }
 
-    /// What a farm should do this year. Food comes first. Good soil grows
+    /// What a farm should do this year. Food comes first, but not all of one
+    /// kind: good soil grows wheat, with a farm of potatoes for every two of
     /// wheat; poor soil is shared between potatoes and grazing - cattle, or
-    /// sheep where it is poorest. Once the village has food to spare, up to a
-    /// third of the farms turn to hemp and hops, whichever there is less of;
-    /// and a large village with a surplus keeps pigs, which eat from the stores.
+    /// sheep where it is poorest. While the village is not short of food, up
+    /// to a third of the farms turn to hemp and hops, whichever there is less
+    /// of; and a large village with a surplus keeps pigs, which eat from the stores.
     fn pick_crop(&self, x: f32, y: f32, farm: u16, chosen: &mut [usize; FARM_KINDS]) -> u8 {
         let count = |kinds: &[u8]| kinds.iter().map(|&k| chosen[k as usize]).sum::<usize>();
         let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP, HOPS]));
         let pop = self.npcs.len();
         let plenty = self.edible() > pop as u32 * (self.lean_days() + 10);
+        let fed = self.edible() > pop as u32 * self.lean_days();
         let poor = self.farm_potential(x, y, Some(farm)).poor;
         let choice = if plenty && pop >= PIGS_MIN_PEOPLE && chosen[PIGS as usize] * 60 < pop {
             PIGS
-        } else if plenty && cash_farms * 2 < food_farms {
+        } else if fed && food_farms >= 2 && cash_farms * 2 < food_farms {
             if self.hemp <= self.hops { HEMP } else { HOPS }
         } else if poor > 0.5 && count(&[CATTLE, SHEEP]) <= chosen[POTATO as usize] {
             if poor > 0.8 { SHEEP } else { CATTLE }
-        } else if poor > 0.5 {
+        } else if poor > 0.5 || chosen[POTATO as usize] * 2 < chosen[WHEAT as usize] {
             POTATO
         } else {
             WHEAT
@@ -826,9 +899,10 @@ impl Game {
                 _ => {
                     // Pigs: no milk, and no meat without feed.
                     let feed = (herd * 3).div_ceil(5);
-                    if self.food >= feed {
-                        self.food -= feed;
-                        self.flow[Cargo::Food as usize][1] += feed;
+                    let (bin, cargo) = if self.grain >= feed { (&mut self.grain, Cargo::Grain) } else { (&mut self.food, Cargo::Food) };
+                    if *bin >= feed {
+                        *bin -= feed;
+                        self.flow[cargo as usize][1] += feed;
                         meat += (herd / 2) as u8;
                     } else {
                         (meat, hides) = (0, 0);
@@ -860,7 +934,7 @@ impl Game {
             let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref());
             if !winter_night || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
-            } else if n.state != State::Arrive {
+            } else if n.state != State::Arrive && !n.guest {
                 n.cold += if home.is_some() { COLD_UNHEATED } else { COLD_HOMELESS };
             }
             let frail = !n.adult(day) || n.dies - day as i32 <= FRAIL_DAYS;
@@ -889,8 +963,16 @@ impl Game {
 
         self.births(season);
         self.fuel_houses(season);
-        self.fuel_fires();
+        self.fuel_fires(season);
         self.make_honey(season);
+        // Kitchen gardens: a little from behind every lived-in house, in the
+        // warm half of the year.
+        if (season == SUMMER || season == AUTUMN) && day.is_multiple_of(GARDEN_DAYS) {
+            let homes = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0).count() as u32;
+            let grown = homes.min(self.capacity(Cargo::Food).saturating_sub(self.food));
+            self.food += grown;
+            self.tally(Cargo::Food, grown, 0);
+        }
         self.tend_herds(day);
         self.grow_saplings();
         self.regrow_forest();
@@ -927,35 +1009,47 @@ impl Game {
         self.born += 1;
     }
 
-    /// In winter every lived-in house, and the town hall, burns a unit of fuel
-    /// a day - coal if there is any, else wood. A house with a fire is warm;
-    /// without one it cools, and so does a house nobody lives in.
+    /// From autumn on every lived-in house, and the town hall, must be heated:
+    /// a log a day in autumn, two in winter. Coal is burnt first if there is
+    /// any, and a lump of it gives twice the heat of a log; what one house does
+    /// not need of it warms the next. A house with a fire is warm; without
+    /// one it cools, and so does a house nobody lives in.
     fn fuel_houses(&mut self, season: usize) {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::House | Kind::TownHall)) {
             let before = b.heat;
-            let burning = if self.coal > 0 { Cargo::Coal } else { Cargo::Wood };
-            let fuel = if self.coal > 0 { &mut self.coal } else { &mut self.wood };
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
-            if season == WINTER && in_use && *fuel > 0 {
-                *fuel -= 1;
-                self.flow[burning as usize][1] += 1;
-                b.heat = 230;
-            } else {
-                b.heat = b.heat.saturating_sub(120);
+            let wanted = if in_use { HEAT_BY_SEASON[season] } else { 0 };
+            let mut need = wanted;
+            while need > 0 {
+                if self.embers > 0 {
+                    self.embers -= 1;
+                } else if self.coal > 0 {
+                    self.coal -= 1;
+                    self.embers += COAL_HEAT - 1;
+                    self.flow[Cargo::Coal as usize][1] += 1;
+                } else if self.wood > 0 {
+                    self.wood -= 1;
+                    self.flow[Cargo::Wood as usize][1] += 1;
+                } else {
+                    break;
+                }
+                need -= 1;
             }
+            b.heat = if wanted > 0 && need == 0 { 230 } else { b.heat.saturating_sub(120) };
             if b.heat != before {
                 b.pose.set_heat(&mut self.world, b.heat);
             }
         }
     }
 
-    /// Every fire pit burns a log a day. Without wood it goes dark.
-    fn fuel_fires(&mut self) {
+    /// Every fire pit burns a log a day, two in autumn and winter. Without
+    /// wood it goes dark.
+    fn fuel_fires(&mut self, season: usize) {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::FirePit) {
-            let lit = self.wood > 0;
-            self.wood -= lit as u32;
-            self.flow[Cargo::Wood as usize][1] += lit as u32;
-            b.heat = if lit { 255 } else { 0 };
+            let burnt = FIRE_LOGS[season].min(self.wood);
+            self.wood -= burnt;
+            self.flow[Cargo::Wood as usize][1] += burnt;
+            b.heat = if burnt > 0 { 255 } else { 0 };
             b.pose.set_heat(&mut self.world, b.heat);
         }
     }
@@ -982,33 +1076,54 @@ impl Game {
         let mut houses: Vec<u16> = Vec::new();
         let mut jobs: Vec<u16> = Vec::new();
         let mut pits: Vec<u16> = Vec::new();
+        // A market with a stall nobody minds, if there is one.
+        let (mut stall, mut markets) = (NONE, 0);
+        let watch = (self.pop / WATCH_PER_PEOPLE).clamp(1, WATCH_MAX) as u8;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             match b.kind() {
                 Kind::House if b.residents < HOUSE_CAPACITY => houses.push(i as u16),
                 Kind::FirePit => pits.push(i as u16),
+                Kind::Market => {
+                    markets += 1;
+                    if b.workers < Kind::Market.jobs() {
+                        stall = i as u16;
+                    }
+                }
+                Kind::TownHall if b.workers < watch => jobs.push(i as u16),
                 kind if b.workers < kind.jobs() => jobs.push(i as u16),
                 _ => {}
             }
         }
-        if houses.is_empty() && jobs.is_empty() && pits.is_empty() {
+        if houses.is_empty() && jobs.is_empty() && pits.is_empty() && markets == 0 {
             return;
         }
         let dist2 = |b: &Building, p: (f32, f32)| (b.pose.x - p.0).powi(2) + (b.pose.y - p.1).powi(2);
+        let kind_at = |buildings: &[Option<Building>], i: u16| buildings.get(i as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
         let mut adults = self.adults_by_home();
         // Looking for work or a fire means checking every workplace or pit, and
         // in a big town most people find none: only an eighth look each time.
         let pass = self.clock.tick / 40;
         let day = self.clock.day();
+        // A market's stalls are minded by the children of farming families.
+        // If no farm has a child, a farmer must leave the field to sell.
+        let mut farm_home = vec![false; self.buildings.len()];
+        let mut farm_children = 0;
+        if markets > 0 {
+            for n in self.npcs.iter().filter(|n| n.home != NONE && kind_at(&self.buildings, n.job) == Some(Kind::Farm)) {
+                farm_home[n.home as usize] = true;
+            }
+            farm_children = self.npcs.iter().filter(|n| n.home != NONE && farm_home[n.home as usize] && !n.adult(day)).count();
+        }
         for n in self.npcs.iter_mut() {
-            if n.state == State::Arrive {
+            if n.state == State::Arrive || n.guest {
                 continue;
             }
             let looking = (n.id as u64 + pass).is_multiple_of(8);
+            let grown = n.adult(day);
             if n.home == NONE {
                 // A house is one household: two adults at most, the other beds
                 // are for their children (or an orphan).
-                let grown = n.adult(day);
                 let (mut best, mut best_d) = (None, f32::MAX);
                 for (k, &h) in houses.iter().enumerate() {
                     let d = dist2(self.buildings[h as usize].as_ref().unwrap(), (n.x, n.y));
@@ -1036,15 +1151,36 @@ impl Game {
                 continue;
             };
             let door = home.door_px();
+            let trade = kind_at(&self.buildings, n.job);
+            if grown && trade == Some(Kind::Market) && farm_children > 0 {
+                // A grown-up at the stall goes back to work once there is a child for it.
+                let b = self.buildings[n.job as usize].as_mut().unwrap();
+                b.workers = b.workers.saturating_sub(1);
+                stall = n.job;
+                n.job = NONE;
+            } else if stall != NONE
+                && (if grown { trade == Some(Kind::Farm) && farm_children == 0 && self.market.is_none() } else { n.job == NONE && farm_home[n.home as usize] })
+            {
+                if let Some(Some(farm)) = self.buildings.get_mut(n.job as usize) {
+                    farm.workers = farm.workers.saturating_sub(1);
+                }
+                let b = self.buildings[stall as usize].as_mut().unwrap();
+                b.workers += 1;
+                n.job = stall;
+                // One farmer is enough; children fill every stall.
+                if grown || b.workers >= Kind::Market.jobs() {
+                    stall = NONE;
+                }
+            }
             if n.job == NONE
                 && looking
-                && n.adult(day)
+                && grown
                 && let Some((k, j)) = nearest(&jobs, &self.buildings, &self.fields, door)
             {
                 let b = self.buildings[j as usize].as_mut().unwrap();
                 b.workers += 1;
                 n.job = j;
-                if b.workers >= b.kind().jobs() {
+                if b.workers >= if b.kind() == Kind::TownHall { watch } else { b.kind().jobs() } {
                     jobs.swap_remove(k);
                 }
             }
@@ -1065,9 +1201,12 @@ impl Game {
             return;
         }
         let size = self.world.size as f32;
-        for _ in 0..12 {
+        for attempt in 0..12 {
+            // Most come by the old roads; failing that, from anywhere.
             let along = self.rng.range(8.0, size - 8.0);
-            let (x, y) = match self.rng.below(4) {
+            let side = self.rng.below(4);
+            let (x, y) = match side {
+                _ if attempt == 0 => self.gate(side),
                 0 => (along, 6.0),
                 1 => (along, size - 6.0),
                 2 => (6.0, along),
@@ -1081,6 +1220,45 @@ impl Game {
                 self.spawn_immigrant(x + ox, y + oy);
             }
             return;
+        }
+    }
+
+    /// Where the old road reaches one edge of the map (0-3: north, south,
+    /// west, east). Travellers, and later traders, come and go by these four
+    /// gates; where exactly they lie depends on the map.
+    pub fn gate(&self, side: u32) -> (f32, f32) {
+        let size = self.world.size as f32;
+        let along = size * (0.3 + 0.4 * hash01(self.world.seed, side, 0x31));
+        match side {
+            0 => (along, 6.0),
+            1 => (along, size - 6.0),
+            2 => (6.0, along),
+            _ => (size - 6.0, along),
+        }
+    }
+
+    /// Now and then, outside winter, travellers come walking through: in by
+    /// one of the old roads, by way of the village, and out by another.
+    fn visit(&mut self) {
+        if self.clock.season() == WINTER || !self.hall_built() || self.rng.f32() >= TRAVELLER_CHANCE {
+            return;
+        }
+        // They keep to the old roads: in by one gate and out by another, so
+        // that the same ways are walked again and again and wear into roads.
+        let side = self.rng.below(4);
+        let other = (side + 1 + self.rng.below(3)) % 4;
+        let (from, to) = (self.gate(side), self.gate(other));
+        if !self.far.as_ref().is_some_and(|f| f.reaches(from.0, from.1) && f.reaches(to.0, to.1)) {
+            return;
+        }
+        for _ in 0..1 + self.rng.below(3) {
+            let (ox, oy) = (self.rng.range(-3.0, 3.0), self.rng.range(-3.0, 3.0));
+            let before = self.npcs.len();
+            self.spawn_immigrant(from.0 + ox, from.1 + oy);
+            if let Some(n) = self.npcs.get_mut(before) {
+                n.guest = true;
+                n.exit = to;
+            }
         }
     }
 

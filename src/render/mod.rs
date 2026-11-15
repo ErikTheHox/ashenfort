@@ -47,6 +47,14 @@ impl Frame {
     }
 
     /// Alpha blend, `a` in 0..=256.
+    /// A pixel that shines by its own light: night does not darken it.
+    #[inline]
+    pub fn glow(&mut self, x: i32, y: i32, c: Rgb) {
+        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
+            self.px[y as usize * self.w + x as usize] = [c[0], c[1], c[2], EMISSIVE];
+        }
+    }
+
     #[inline]
     pub fn blend(&mut self, x: i32, y: i32, c: Rgb, a: u32) {
         if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
@@ -164,7 +172,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     let roll = (h >> 8) & 255;
     // Smooth noise, so that snow, ripening and ground tone come in patches.
     let patch = noise[(y & (NOISE - 1)) * NOISE + (x & (NOISE - 1))] as u32;
-    let snow_roll = if pal.snow_ground > 0 { (patch * 3 + roll) >> 2 } else { 256 };
+    let snow_roll = if pal.snow_ground.max(pal.snow_wall) > 0 { (patch * 3 + roll) >> 2 } else { 256 };
     let field_roll = (patch * 3 + roll) >> 2;
     let snow = pal.snow[((h >> 3) & 1) as usize];
     let mut alpha = 255;
@@ -224,11 +232,23 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 f = (f * 226) >> 8;
             }
             pal.mat[M_FRAME as usize]
+        } else if cov == C_GARDEN {
+            // Rows of green on dark earth, with something red or yellow
+            // ripening here and there; bare under the snow.
+            if snow_roll < pal.snow_wall {
+                snow
+            } else if (x + y).is_multiple_of(3) {
+                pal.soil
+            } else if h & 7 == 0 {
+                [[190, 60, 44], [214, 178, 84]][((h >> 4) & 1) as usize]
+            } else {
+                pal.crop[POTATO as usize][5]
+            }
         } else if cov == C_STUBBLE {
             pal.stubble[(field_roll < pal.stubble_thr) as usize]
         } else {
             let g = w.ground[i];
-            if snow_roll < pal.snow_ground && wear < WEAR_DIRT && !is_water(g) {
+            if wear < WEAR_DIRT && !is_water(g) && snow_lies(w, pal, x, y, snow_roll) {
                 // Paths stay dark through the snow; light traffic only packs it down.
                 if wear >= WEAR_TRAMPLED { pal.snow_trodden } else { snow }
             } else {
@@ -268,6 +288,38 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
         ((c[2] as u32 * f) >> 8).min(255) as u8,
         alpha,
     ]
+}
+
+/// Does snow lie on this pixel of open ground? Out in the open it comes
+/// first; near a worn road or a building it comes late.
+#[inline]
+fn snow_lies(w: &World, pal: &Pal, x: usize, y: usize, roll: u32) -> bool {
+    let (ground, road, wall) = (pal.snow_ground, pal.snow_road, pal.snow_wall);
+    // Most of the time the answer is the same wherever the pixel is.
+    if roll >= ground.max(wall) {
+        return false;
+    }
+    if roll < road.min(wall) {
+        return true;
+    }
+    // The heaviest wear close by (the further ring counts half), and whether
+    // a building stands within a few pixels.
+    const RING: [(i32, i32); 16] =
+        [(3, 0), (-3, 0), (0, 3), (0, -3), (2, 2), (-2, 2), (2, -2), (-2, -2), (7, 0), (-7, 0), (0, 7), (0, -7), (5, 5), (-5, 5), (5, -5), (-5, -5)];
+    let (mut worn, mut built) = (w.wear[y * w.size + x] as u32, false);
+    for (k, (dx, dy)) in RING.iter().enumerate() {
+        let (px, py) = (x as i32 + dx, y as i32 + dy);
+        if w.inside(px, py) {
+            let j = py as usize * w.size + px as usize;
+            if w.cover[j] >= C_BUILDING {
+                built = true;
+            } else {
+                worn = worn.max(w.wear[j] as u32 >> (k / 8));
+            }
+        }
+    }
+    let sheltered = (worn * 2).min(255);
+    roll < if built { wall } else { (ground * (255 - sheltered) + road * sheltered) / 255 }
 }
 
 /// What every pixel of the world pass needs to know.
@@ -336,14 +388,22 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let tint = (hash2(n.id, 0, 17) & 15) as u8;
         let skin: Rgb = [204, 164, 124];
         let trade = game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
+        let watch = game.hall == Some(n.job);
         let (head, body): (Rgb, Rgb) = match n.state {
+            // Travellers: a grey-green cloak. The watch: a dark coat.
+            _ if n.guest => ([176, 150, 116], [84 + tint, 100 + tint, 84]),
+            _ if watch => (skin, [50 + tint, 52 + tint, 78]),
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
             State::Build | State::ToBuild => (skin, [128 + tint, 104 + tint, 70]),
-            State::Work | State::ToWork | State::ToSpot | State::Chop | State::Forage => match trade {
+            State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage => match trade {
                 // Straw hats in the fields, red for the axe, green for the bow, grey dust for the mines.
                 Some(Kind::Woodcutter) => (skin, [132 + tint, 62 + tint, 50]),
                 Some(Kind::Hunter) => (skin, [62 + tint, 92 + tint, 58]),
                 Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
+                // Floury aprons, a fisher's blue, a stall-keeper's red.
+                Some(Kind::Mill | Kind::Bakery) => (skin, [214 + tint, 208 + tint, 196]),
+                Some(Kind::Dock) => (skin, [62 + tint, 96 + tint, 124]),
+                Some(Kind::Market) => (skin, [150 + tint, 70 + tint, 60]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
             _ => (skin, [86 + tint, 92 + tint, 112 + tint]),
@@ -365,6 +425,9 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             frame.put(fx, fy, body);
             if n.carry > 0 {
                 frame.put(fx + 1, fy, [222, 200, 140]);
+            }
+            if watch {
+                frame.glow(fx + 1, fy - 1, [255, 214, 120]);
             }
         } else if z == 2 {
             frame.put(fx, fy - 1, head);

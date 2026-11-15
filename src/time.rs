@@ -62,7 +62,7 @@ impl Clock {
     /// gone by spring.
     pub fn snow(&self) -> f32 {
         let yf = self.year_frac();
-        if yf > 0.5 { smoothstep(0.755, 0.83, yf) * (1.0 - smoothstep(0.93, 0.995, yf)) } else { 0.0 }
+        if yf > 0.5 { smoothstep(0.755, 0.86, yf) * (1.0 - smoothstep(0.90, 0.995, yf)) } else { 0.0 }
     }
 
     pub fn day_of_season(&self) -> u32 {

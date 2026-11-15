@@ -40,7 +40,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
             field += is_field(c) as u32;
             if is_water(g) {
                 water += 1;
-            } else if g == G_MARSH {
+            } else if g == G_MARSH || g == G_FORD {
                 marsh += 1;
             } else if is_rocky(g) || g == G_SAND || g == G_GRAVEL {
                 rough += 1;
