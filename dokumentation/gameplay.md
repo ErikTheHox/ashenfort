@@ -123,6 +123,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a pier about as long as a river is wide | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
 | Town house | `7` | Two-storey row house as wide as two cottages, two chimneys | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
+| Horse farm | `8` | Stable with a fenced paddock behind it | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer horses than mines; a horse walks the capstan beside a mine, which then digs half again as fast |
 | Brewery | `6` | Brewhouse with two copper vats | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes; ale is drunk at the tavern first |
 | Smithy | `Y` | Workshop with a glowing forge at its side | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of stones around dark water | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
@@ -173,6 +174,7 @@ still a site (two, for houses). In order of urgency:
 | Iron in store | A smithy by the stores; one for every 150 people |
 | 60 people, and barley, honey or potatoes to brew | A brewery by the stores |
 | 80 people | A stone mine on a stone node |
+| 70 people and a mine | A horse farm by the stores |
 | 100 people, and 20 stone | Town houses instead of cottages |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |

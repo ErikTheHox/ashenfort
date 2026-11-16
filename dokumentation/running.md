@@ -43,6 +43,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `L` `M` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
 | `6` | Mark a brewery |
 | `7` | Mark a town house |
+| `8` | Mark a horse farm |
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
 | `X` | Remove a building or site |

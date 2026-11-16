@@ -160,6 +160,10 @@ impl Game {
         if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (20.0, 60.0)) {
             return;
         }
+        // A horse farm, once there is a mine for its horses to work.
+        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (30.0, 80.0)) {
+            return;
+        }
         // A brewery, once there are people to drink and something to brew.
         if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_at(Kind::Brewery, &stores, (20.0, 60.0)) {
             return;

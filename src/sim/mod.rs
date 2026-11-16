@@ -45,7 +45,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 11] = [
+pub const TRADES: [Kind; 13] = [
     Kind::Farm,
     Kind::Well,
     Kind::Hunter,
@@ -57,6 +57,8 @@ pub const TRADES: [Kind; 11] = [
     Kind::IronMine,
     Kind::Smithy,
     Kind::Mine,
+    Kind::Stable,
+    Kind::Brewery,
 ];
 
 /// Marks the town hall's map-wide field among the results of a refresh.
@@ -110,6 +112,8 @@ pub struct Game {
     pub potatoes: u32,
     pub barley: u32,
     pub ale: u32,
+    /// Horses raised: each one powers a mine.
+    pub horses: u32,
     /// The share of the grown-ups who had ale yesterday: it cheers the work.
     pub(crate) cheer: f32,
     /// The work order: trades from the one filled first to the one filled
@@ -215,6 +219,7 @@ impl Game {
             potatoes: 0,
             barley: 0,
             ale: 0,
+            horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
             tool_pace: 1.0,

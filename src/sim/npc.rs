@@ -548,6 +548,7 @@ impl Game {
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             Kind::Brewery => self.can_process(b, self.recipe_of(job)),
+            Kind::Stable => (self.horses as usize) < self.mines().count(),
             Kind::Market => true,
             _ => false,
         }
@@ -1210,7 +1211,7 @@ impl Game {
                 match kind {
                     // Out on the pier.
                     Kind::Dock => (n.x, n.y) = pose.world(0.0, -10.0 - (n.id % 2 * 6) as f32),
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
                     _ => return self.pick_field_spot(n),
@@ -1293,6 +1294,26 @@ impl Game {
         }
     }
 
+    /// One tick of tending horses, until one more is raised.
+    fn breed(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if phase != Phase::Day || !self.has_work(n.job) {
+            return self.rethink(n, phase, day);
+        }
+        // The farm keeps count of the care given (in `stored`, by the 60
+        // ticks), since nobody's day is long enough to raise a horse alone.
+        n.work += 1;
+        if n.work.is_multiple_of(60)
+            && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+        {
+            b.stored += 1;
+            if b.stored as u32 >= HORSE_TICKS / 60 {
+                b.stored = 0;
+                b.made[0] += 1;
+                self.horses += 1;
+            }
+        }
+    }
+
     /// One tick of fishing from the pier.
     fn fish(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
@@ -1335,6 +1356,7 @@ impl Game {
             Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well | Kind::Brewery) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
+            Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             Some(Kind::Market) if phase == Phase::Day => return,

@@ -88,6 +88,7 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
             ("C COAL", Tool::Build(Kind::CoalMine)),
             ("I IRON", Tool::Build(Kind::IronMine)),
             ("Y SMITHY", Tool::Build(Kind::Smithy)),
+            ("8 HORSES", Tool::Build(Kind::Stable)),
         ],
     ),
     (
@@ -501,6 +502,25 @@ const ICONS: [Icon; GOODS] = [
     ),
 ];
 
+/// A horse's head, for the horse farm.
+const HORSE_ICON: Icon = (
+    [
+        "......o.o...",
+        ".....obobo..",
+        "....obbbbo..",
+        "...obbbbbbo.",
+        "..obbwbbbbo.",
+        ".obbbbbbbbbo",
+        "obbbbbbmbbbo",
+        "obnbbbbmmbbo",
+        ".ooobbbmmbo.",
+        "....obbbmbo.",
+        "....obbbbbo.",
+        "....oooooo..",
+    ],
+    &[(b'b', [128, 84, 52]), (b'm', [52, 36, 28]), (b'w', [240, 230, 210]), (b'n', [40, 30, 26])],
+);
+
 /// A 12 x 12 picture for each building on the build menu: what it is for,
 /// not what it looks like. Made like the goods' icons.
 const BUILDING_ICONS: [(Option<Kind>, Icon); 15] = [
@@ -806,6 +826,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, CARRIED UP FROM THE STORES", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
+        Kind::Stable => &["RAISES HORSES, ONE FOR EACH MINE", "A HORSE AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         _ => &[],
     };
@@ -856,6 +877,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Bakery) => &ICONS[Cargo::Bread as usize],
         Some(Kind::TownHouse) => &BUILDING_ICONS[0].1,
         Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
+        Some(Kind::Stable) => &HORSE_ICON,
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
@@ -1350,7 +1372,11 @@ impl Session {
             },
             Kind::FirePit => format!("FIRE PIT - {}", if b.heat > 0 { "BURNING" } else { "NO WOOD" }),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", g.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{held}", g.mine_yield(b) * 100.0),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+                let horse = if g.horsed(b) { " - HORSE-POWERED" } else { "" };
+                format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
+            }
+            Kind::Stable => format!("{workers} - {} HORSES FOR {} MINES", g.horses, g.mines().count()),
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
             Kind::TownHall => format!("TOWN HALL - NIGHT WATCH {}", b.workers),
             Kind::Warehouse => kind.name().to_string(),

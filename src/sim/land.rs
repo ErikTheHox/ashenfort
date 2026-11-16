@@ -207,6 +207,16 @@ impl Game {
     /// after MINE_DECLINE_YEARS, and never less.
     pub fn mine_yield(&self, b: &Building) -> f32 {
         let age = self.clock.day().saturating_sub(b.since) as f32 / (MINE_DECLINE_YEARS * YEAR_DAYS) as f32;
-        1.0 - 0.5 * age.min(1.0)
+        (1.0 - 0.5 * age.min(1.0)) * if self.horsed(b) { HORSE_BOOST } else { 1.0 }
+    }
+
+    /// The finished mines, oldest first.
+    pub fn mines(&self) -> impl Iterator<Item = &Building> {
+        self.buildings.iter().flatten().filter(|m| m.built && m.kind().quarries().is_some())
+    }
+
+    /// Does a horse walk this mine's capstan? The horses go to the oldest mines.
+    pub fn horsed(&self, b: &Building) -> bool {
+        self.mines().take(self.horses as usize).any(|m| std::ptr::eq(m, b))
     }
 }

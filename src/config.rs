@@ -173,6 +173,13 @@ pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// grown-ups who had ale the evening before makes everyone's work up to
 /// ALE_CHEER faster.
 pub const BREW_TICKS: u32 = 480;
+/// A horse farm raises a horse every HORSE_TICKS of work, while there are
+/// fewer horses than mines. Each horse walks the capstan of one mine, which
+/// then digs HORSE_BOOST times as fast. Villagers found a horse farm by the
+/// stores once they have a mine and HORSE_PEOPLE people.
+pub const HORSE_TICKS: u32 = 4800;
+pub const HORSE_BOOST: f32 = 1.5;
+pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
 pub const ALE_RESERVE: u32 = 20;
 pub const ALE_CHEER: f32 = 0.1;

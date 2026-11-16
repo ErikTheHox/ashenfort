@@ -171,6 +171,7 @@ impl Pal {
         mat[M_HIVE as usize + 1] = [120, 92, 56];
         mat[M_WELL as usize] = [40, 62, 84];
         mat[M_VAT as usize] = [184, 110, 64];
+        mat[M_PADDOCK as usize] = [112, 104, 64];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
 

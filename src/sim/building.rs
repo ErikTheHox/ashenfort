@@ -32,10 +32,11 @@ pub enum Kind {
     Bridge,
     Brewery,
     TownHouse,
+    Stable,
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 20;
+pub const KINDS: usize = 21;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -80,6 +81,8 @@ const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 11.5, 6.0)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), disc(10.0, -1.0, 3.5)];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
 const WELL: [Part; 1] = [disc(0.0, 0.0, 3.0)];
+// A stable with a fenced paddock behind it.
+const STABLE: [Part; 2] = [rect(0.0, 0.0, 6.0, 4.0), disc(0.0, -11.0, 7.0)];
 // A brewhouse with two round copper vats beside it.
 const BREWERY: [Part; 3] = [rect(0.0, 0.0, 6.5, 5.0), disc(9.5, -1.5, 3.0), disc(9.5, 4.5, 2.5)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
@@ -134,6 +137,7 @@ impl Kind {
             Kind::Well => "WELL",
             Kind::Bridge => "BRIDGE",
             Kind::Brewery => "BREWERY",
+            Kind::Stable => "HORSE FARM",
         }
     }
 
@@ -163,6 +167,7 @@ impl Kind {
             Kind::Well => &WELL,
             Kind::Bridge => &BRIDGE,
             Kind::Brewery => &BREWERY,
+            Kind::Stable => &STABLE,
         }
     }
 
@@ -211,7 +216,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable => 9600,
             Kind::Dock => 8000,
             Kind::Market => 6400,
         }
@@ -227,7 +232,7 @@ impl Kind {
             Kind::Well => 8,
             Kind::Hunter => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable => 25,
             Kind::Warehouse | Kind::Mill => 30,
             Kind::Tavern => 35,
             Kind::Bridge => 50,
@@ -272,7 +277,7 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
-            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery => 2,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable => 2,
             Kind::Well => 1,
             _ => 0,
         }
@@ -416,7 +421,7 @@ impl Pose {
                 M_STONE
             } else if at_door {
                 M_DOOR
-            } else if (mine || self.kind == Kind::Dock) && !in_body {
+            } else if (mine || matches!(self.kind, Kind::Dock | Kind::Stable)) && !in_body {
                 // A mine's storage yard is fenced with timber; a pier is timber.
                 M_FRAME
             } else {
@@ -583,6 +588,9 @@ impl Pose {
                     gable_u(3)
                 }
             }
+            // The stable, and its paddock.
+            (Kind::Stable, 0) => gable_u(1),
+            (Kind::Stable, _) => M_PADDOCK,
             // The brewhouse, and its copper vats.
             (Kind::Brewery, 0) => gable_u(3),
             (Kind::Brewery, _) => {

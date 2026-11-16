@@ -142,6 +142,7 @@ impl Renderer {
         let pal = Pal::new(&game.clock);
         world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
         animals_pass(game, cam, self.time, frame);
+        horses_pass(game, cam, self.time, frame);
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
         boats_pass(game, cam, self.time, frame);
@@ -618,6 +619,39 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             frame.put(fx - 1, fy - 1, [96, 70, 44]);
             frame.put(fx + 1, fy - 1, [96, 70, 44]);
             frame.put(fx, fy - 1, [62, 96, 124]);
+        }
+    }
+}
+
+/// Horses: the spare ones in their paddock, and one walking the capstan
+/// beside each horse-powered mine.
+fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| {
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+        let (hx, hy) = (a.cos().round() as i32, a.sin().round() as i32);
+        frame.put(fx, fy, [128, 84, 52]);
+        frame.put(fx - hx, fy - hy, [118, 76, 46]);
+        frame.put(fx + hx, fy + hy, [52, 36, 28]);
+    };
+    let at_work: Vec<_> = game.mines().take(game.horses as usize).collect();
+    for b in &at_work {
+        let (cx, cy) = b.pose.world(-(b.kind().radius() + 4.0), 0.0);
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, cx, cy);
+        frame.put(fx, fy, [70, 52, 36]);
+        let a = time * 0.6;
+        horse(frame, cx + a.cos() * 3.0, cy + a.sin() * 3.0, a + std::f32::consts::FRAC_PI_2);
+    }
+    let spare = game.horses as usize - at_work.len();
+    for (i, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).enumerate() {
+        for k in (0..spare).skip(i * 4).take(4) {
+            let h = hash2(k as u32, 7, 33);
+            let a = (h & 1023) as f32 / 1023.0 * std::f32::consts::TAU + time * 0.05;
+            let r = 2.0 + ((h >> 10) & 3) as f32;
+            let (x, y) = b.pose.world(a.cos() * r, -11.0 + a.sin() * r);
+            horse(frame, x, y, a + std::f32::consts::FRAC_PI_2);
         }
     }
 }

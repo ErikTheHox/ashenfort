@@ -117,7 +117,9 @@ pub const M_HIVE: u8 = 88;
 pub const M_WELL: u8 = 90;
 /// A brewery's copper vats.
 pub const M_VAT: u8 = 91;
-pub const MATERIALS: usize = 92;
+/// A horse paddock's trodden earth.
+pub const M_PADDOCK: u8 = 92;
+pub const MATERIALS: usize = 93;
 
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]
