@@ -1234,12 +1234,16 @@ impl Session {
             }
         }
 
-        // While a building is being placed the wheel turns it, a twelfth of a
-        // quarter-turn a notch; with Ctrl, or with no building in hand, it zooms.
+        // While a building is being placed the wheel turns it, a sixteenth of a
+        // turn a notch, onto those steps - so after Q/E or a drag one notch
+        // squares it up again; with Ctrl, or with no building in hand, it zooms.
         let placing = matches!(self.tool, Tool::Build(_));
         let turning = placing && !input.ctrl;
-        if turning {
-            self.angle += input.wheel as f32 * std::f32::consts::PI / 8.0;
+        if turning && input.wheel != 0 {
+            let step = std::f32::consts::PI / 8.0;
+            let a = self.angle / step;
+            let base = if input.wheel > 0 { (a + 1e-3).floor() } else { (a - 1e-3).ceil() };
+            self.angle = (base + input.wheel as f32) * step;
         }
         self.move_camera(input, if turning { 0 } else { input.wheel }, dt, fw, fh);
 
