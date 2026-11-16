@@ -409,7 +409,7 @@ fn gallery(args: &Args) {
     for (x0, ground) in [(40, G_ROCK), (150, G_COAL), (260, G_IRON)] {
         for y in 300..360 {
             for x in x0..x0 + 80 {
-                world.ground[y * 512 + x] = ground;
+                world.ground[y * world.size + x] = ground;
             }
         }
     }
@@ -450,7 +450,7 @@ fn gallery(args: &Args) {
     let w = &mut game.world;
     for y in 468..512 {
         for x in 250..330 {
-            w.ground[y * 512 + x] = crate::world::G_WATER;
+            w.ground[y * w.size + x] = crate::world::G_WATER;
         }
     }
     for (i, kind) in [Kind::Tavern, Kind::Mill, Kind::Bakery, Kind::Market, Kind::Dock, Kind::Smithy, Kind::Well].iter().enumerate() {
