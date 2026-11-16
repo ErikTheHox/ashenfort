@@ -134,6 +134,13 @@ Also in this phase:
 - **Storage yard:** a fenced yard of trodden earth at the right of the small-buildings picture above (key `5`). It holds wood, stone, coal and iron, drawn as piles in four bays, each as high as the village's stock of it is full. Villagers found one beside a woodcutter or mine that is far from any store.
 - **Loose stones:** they lie on rock, gravel and poor ground. Villagers with nothing better to do pick them up, and once gathered they're gone for good. In the village pictures the stones near the town have mostly been gathered by spring.
 
+## Economy, phase 4: every store holds its own goods (2026-11-16)
+
+- **Own goods:** the town hall, warehouses and storage yards each hold their own goods. The village's figures are the sum.
+- **Where people go:** they hand in what they gather at the nearest store with room for it, eat at the nearest store that has food, and fetch sacks and fuel where there are some.
+- **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
+- **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
+
 ## What to look at
 
 - **Villager size (4×3):**
