@@ -441,7 +441,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, sh
 }
 
 /// A storage yard's piles: logs, stone, coal and iron in four bays, each as
-/// high as the village's stores of it are full.
+/// high as the yard is full of it.
 fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
@@ -449,7 +449,7 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     let piles = [(Cargo::Wood, [126, 92, 58], [96, 70, 44]), (Cargo::Stone, [158, 154, 146], [108, 104, 100]), (Cargo::Coal, [44, 42, 46], [28, 26, 30]), (Cargo::Iron, [150, 92, 64], [110, 66, 48])];
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::StorageYard) {
         for (k, &(cargo, top, side)) in piles.iter().enumerate() {
-            let full = game.stock(cargo) as f32 / game.capacity(cargo).max(1) as f32;
+            let full = b.goods[cargo as usize] as f32 / b.kind().store_room(cargo as usize).max(1) as f32;
             // A bay of 4 x 12 pixels, filled from the back as the stock grows.
             let rows = (full.min(1.0) * 12.0).round() as i32;
             let u0 = -10.0 + k as f32 * 5.5;
@@ -662,7 +662,7 @@ fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     const RING: [(f32, f32); 8] = [(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (0.0, 1.4), (0.0, -1.4), (-1.4, 0.0), (1.4, 0.0)];
     let z = cam.zoom;
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Market) {
-        let held = b.goods.iter().map(|&g| g as u32).sum::<u32>();
+        let held = b.goods.iter().sum::<u32>();
         let stalls = (1 + held / 12).min(8) as usize;
         for (k, (u, v)) in RING.iter().enumerate().take(stalls) {
             let (x, y) = b.pose.world(u * 32.0, v * 26.0);

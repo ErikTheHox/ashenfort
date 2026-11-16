@@ -1336,8 +1336,9 @@ pub struct Building {
     pub since: u32,
     /// What it has made: so far this year, and all of last year.
     pub made: [u32; 2],
-    /// A market's own stock, by `Cargo`.
-    pub goods: [u16; GOODS],
+    /// What a store or a market holds, by `Cargo`. A store's goods add up,
+    /// over all stores, to the village's stock (`Game::stock`).
+    pub goods: [u32; GOODS],
     /// The middle of the water a dock last fished, where its boats go out to.
     pub fishing_at: (f32, f32),
     /// Where a woodcutter's or forager's people have worked lately.

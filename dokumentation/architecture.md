@@ -144,11 +144,24 @@ once the map is picked clean; a chunk whose stones were built over is found out 
 
 ## Stores and carrying
 
-The village's goods are counters on `Game` (plus coin, which is not stored), capped by `Game::capacity`: the town hall plus each
-built store's `Kind::store_room` (warehouses take everything, storage yards only wood, stone, coal and iron).
-Villagers carrying something walk to the nearest store that takes it (`nearest_store` by cargo). Mines, mills and
-bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an errand, fetch it
-and carry it to a store. Errands and building sites share the same claim mechanism.
+Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
+to its `Kind::store_room` of each (warehouses take everything, storage yards only wood, stone, coal
+and iron). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
+over the stores; `Game::capacity` is the sum of their room. Every change goes through four helpers:
+`put` and `take` at one store, and `put_near` and `take_near` at the stores nearest a point, for
+what nobody carries - a site's timber and building materials, wood a farm clears or fences with, a
+house's daily water, kitchen gardens, pigs' feed, the hall's heating, fire pits' logs, ale at the
+tavern, tools wearing out. `set_stock` puts an amount into the hall, for tests and scenarios. A
+bulldozed store's goods are lost.
+
+Villagers go to the nearest store that serves what they need (`nearest_store` with a `Need`): room
+for what they carry, the good a workshop or market wants, something to eat, or fuel. Mines, mills
+and bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an
+errand, fetch it and carry it to a store. Every 20 ticks `plan_transfers` lists loads to move
+between stores - a good from a store nine-tenths full of it to the nearest other store with room,
+and food to a store that has run under a tenth of its room for it - and idle villagers claim those
+too, the store to take the load to kept in `Npc::drop`. Errands and building sites share the same
+claim mechanism.
 
 ## Warmth
 

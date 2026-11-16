@@ -109,7 +109,7 @@ Decided 2026-11-16, in this order:
 3. Loose stone lies on the ground, a one-time resource. A storage yard holds wood, stone, coal
    and iron, with one founded beside remote woodcutters and mines. *(done)*
 4. Every store holds its own stock. Goods go to the nearest store with room, people eat where
-   there is food, and carriers even out the stores.
+   there is food, and carriers even out the stores. *(done)*
 5. Hay, mowed from meadow and given as straw by wheat, feeds horses (grain if there is no hay).
    Mines work two horses on a fenced capstan, with a feeding pen. The horse farm has a pen.
 6. A carpenter makes barrels, carts and horse carts from wood. Barrels go to the brewery, add

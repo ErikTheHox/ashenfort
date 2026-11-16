@@ -211,9 +211,14 @@ They do not open stone mines; stone has no use yet.
 
 ## Stores
 
-Goods are kept in the town hall, in warehouses and in storage yards, which set how much of each
-can be held; a storage yard takes only wood, stone, coal and iron. What is brought in beyond that
-is lost. People carry what they gather to the nearest store that takes it.
+Goods are kept in the town hall, in warehouses and in storage yards. Each store holds its own
+goods, up to its room for each; a storage yard takes only wood, stone, coal and iron. People carry
+what they gather to the nearest store with room for it, eat at the nearest store that has food,
+and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
+Idle villagers even the stores out: a store nearly full of something passes it on to the nearest
+store with room, and one that has run low on food is brought some from the store with most.
+Fires, building sites and the like draw on the stores nearest them. Pointing at a store shows
+what it holds, and what the village holds in all.
 
 Loose stones lie about on the ground - most on rock and gravel, a few on poor ground. Anyone with
 nothing better to do picks them up (four pixels make a unit of stone) while the stores have room

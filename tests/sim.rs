@@ -97,7 +97,7 @@ fn crops_spread_grow_and_yield_to_buildings() {
     assert!(count(&game, is_crop) < crops, "building on the field should remove crops");
 
     // By late autumn the crop has ripened and been brought in.
-    game.food = 100_000;
+    game.set_stock(Cargo::Food, 100_000);
     run(&mut game, 18 * DAY_TICKS);
     assert!(count(&game, |c| c == C_STUBBLE) > 200, "the ripe crop should have been reaped");
 }
@@ -169,8 +169,8 @@ fn trades_bring_in_wood_game_and_stone() {
     assert!(game.place(pose(Kind::Mine, nx + 6.0, ny + 6.0, 0.0, -1.0)).is_err(), "one mine to a node");
     game.add_settlers(6);
     // Short of everything, so nobody rests.
-    game.wood = 0;
-    game.food = 30;
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Food, 30);
     let (trees_before, rock_before, game_before) = (trees(&game), rock(&game), game.game.iter().sum::<f32>());
     assert!(game_before > 1.0, "there should be game in the wood");
     run(&mut game, 3 * DAY_TICKS);
@@ -203,8 +203,8 @@ fn workshops_and_docks_feed_the_village() {
     assert!(game.place(pose(Kind::Dock, 256.0, 120.0, 0.0, -1.0)).is_err(), "a dock needs water under its pier");
     game.place_built(pose(Kind::Dock, 256.0, 318.0, 0.0, -1.0)).unwrap();
     game.add_settlers(8);
-    game.food = 20;
-    game.grain = 150;
+    game.set_stock(Cargo::Food, 20);
+    game.set_stock(Cargo::Grain, 150);
     let (mut baked, mut fish_in) = (0, 0);
     for _ in 0..3 * DAY_TICKS {
         game.tick();
@@ -262,9 +262,9 @@ fn farmers_spin_yarn_in_winter() {
     }
     game.place_built(pose(Kind::Well, 256.0, 330.0, 0.0, -1.0)).unwrap();
     let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
-    game.food = 5000;
-    game.wood = 5000;
-    game.hemp = 40;
+    game.set_stock(Cargo::Food, 5000);
+    game.set_stock(Cargo::Wood, 5000);
+    game.set_stock(Cargo::Hemp, 40);
     run(&mut game, 2 * DAY_TICKS);
     let spun = game.yarn + game.buildings[farm as usize].as_ref().unwrap().yard[4] as u32;
     assert!(spun > 0, "the farmers should have spun yarn");
@@ -283,7 +283,7 @@ fn travellers_pass_through_and_buy_at_the_market() {
     game.place_built(pose(Kind::Farm, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::Market, 256.0, 310.0, 0.0, -1.0)).unwrap();
     let tavern = game.place_built(pose(Kind::Tavern, 320.0, 290.0, -1.0, 0.0)).unwrap();
-    game.food = 3000;
+    game.set_stock(Cargo::Food, 3000);
     let mut lodged = 0;
     for _ in 0..6 * DAY_TICKS {
         game.tick();
@@ -334,8 +334,8 @@ fn households_need_water() {
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::House, 150.0, 256.0, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::House, 380.0, 200.0, -1.0, 0.0)).unwrap();
-    game.food = 100_000;
-    game.water = 0;
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Water, 0);
     run(&mut game, 11 * DAY_TICKS);
     assert_eq!(game.dry, 1, "only the house far from the water should be dry");
     assert!(game.parched > 0, "people in the dry house should have died of thirst");
@@ -360,8 +360,8 @@ fn households_have_children() {
     // No water on this map but what the wells give.
     game.place_built(pose(Kind::Well, 212.0, 256.0, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Well, 300.0, 256.0, 1.0, 0.0)).unwrap();
-    game.food = 100_000;
-    game.wood = 100_000;
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 100_000);
     run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);
     assert!(game.born > 0, "eight households should have had a child in two years");
     for house in game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House) {
@@ -438,7 +438,7 @@ fn poor_land_becomes_fenced_pasture() {
         game.place_built(pose(Kind::House, 250.0, y, 1.0, 0.0)).unwrap();
     }
     let farm = game.place_built(pose(Kind::Farm, 350.0, 256.0, -1.0, 0.0)).unwrap();
-    game.wood = 200;
+    game.set_stock(Cargo::Wood, 200);
     run(&mut game, 6 * DAY_TICKS);
 
     let sweep = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
@@ -521,7 +521,7 @@ fn boats_fish_far_out() {
     }
     let dock = game.place_built(pose(Kind::Dock, 256.0, 318.0, 0.0, -1.0)).unwrap();
     game.add_settlers(6);
-    game.food = 20;
+    game.set_stock(Cargo::Food, 20);
     // Fish only in the water two regions west of the pier's region.
     let per_row = 512 / GAME_REGION;
     let far = 3 * per_row;
@@ -575,8 +575,8 @@ fn farms_side_by_side_share_the_land() {
     let (_, radius) = game.farm_land(330.0, 256.0, Some(a));
     assert!(radius > FIELD_RADIUS, "a farm with a neighbour reaches further ({radius})");
     game.add_settlers(16);
-    game.food = 100_000;
-    game.wood = 100_000;
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 100_000);
     run(&mut game, (YEAR_TICKS as f32 * 0.4) as u32);
     let sown = |i: u16| game.buildings[i as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
     assert_eq!((sown(a), sown(b)), (FIELD_CAP, FIELD_CAP), "both farms should sow a full field");
@@ -601,7 +601,7 @@ fn farms_clear_forest_off_season() {
         game.place_built(pose(Kind::House, 80.0, y, 1.0, 0.0)).unwrap();
     }
     game.add_settlers(8);
-    game.food = 100_000;
+    game.set_stock(Cargo::Food, 100_000);
     game.clock.tick = (YEAR_TICKS as f32 * 0.45) as u64;
     game.place_built(pose(Kind::Farm, 256.0, 256.0, 1.0, 0.0)).unwrap();
     let trees = |game: &Game| (190..330).flat_map(|y| (295..345).map(move |x| (x, y))).filter(|&(x, y)| game.world.canopy[game.world.idx(x, y)] != 0).count();
@@ -621,8 +621,8 @@ fn loose_stones_are_gathered_once() {
         game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
     }
     game.add_settlers(8);
-    game.food = 100_000;
-    game.wood = 300;
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 300);
     // 160 pixels of stones in a patch east of the hall: forty units.
     for y in 240..260 {
         for x in 300..308 {
@@ -654,12 +654,38 @@ fn remote_woodcutter_gets_a_storage_yard() {
     game.place_built(pose(Kind::Well, 120.0, 180.0, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Woodcutter, 400.0, 256.0, -1.0, 0.0)).unwrap();
     game.add_settlers(8);
-    game.food = 100_000;
-    game.wood = 300;
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 300);
     run(&mut game, 4 * DAY_TICKS);
     let yards: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::StorageYard).map(|b| (b.pose.x, b.pose.y)).collect();
     assert!(yards.iter().any(|&(x, y)| (x - 400.0).hypot(y - 256.0) < 100.0), "a storage yard should stand by the woodcutter: {yards:?}");
     // Farms founded out there may get a warehouse of their own, but not beside the woodcutter.
     let beside = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Warehouse).any(|b| (b.pose.x - 400.0).hypot(b.pose.y - 256.0) < 100.0);
     assert!(!beside, "the woodcutter gets a yard, not a warehouse");
+}
+
+/// Every store keeps its own goods, and what they hold adds up to the
+/// village's stock. A store full of something passes it on to one with room,
+/// and one that has run out of food is brought some.
+#[test]
+fn stores_keep_their_own_goods() {
+    let mut game = bare_game(15);
+    let hall = game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let store = game.place_built(pose(Kind::Warehouse, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, HALL_STORE[Cargo::Food as usize]);
+    game.set_stock(Cargo::Wood, HALL_STORE[Cargo::Wood as usize]);
+    let held = |game: &Game, i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().goods[c as usize];
+    assert_eq!(held(&game, store, Cargo::Wood), 0);
+    run(&mut game, DAY_TICKS);
+    for c in Cargo::ALL {
+        let sum: u32 = game.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(|b| b.goods[c as usize]).sum();
+        assert_eq!(sum, game.stock(c), "the stores' {} should add up to the village's", c.name());
+    }
+    assert!(held(&game, store, Cargo::Wood) > 0, "wood from the full hall should have gone to the warehouse");
+    assert!(held(&game, store, Cargo::Food) > 0, "the empty warehouse should have been brought food");
+    assert!(held(&game, hall, Cargo::Food) < HALL_STORE[Cargo::Food as usize]);
 }

@@ -212,8 +212,8 @@ pub fn run(args: &Args) {
                 let _ = game.place_built(Pose { span: 0, kind: Kind::Farm, x, y: 384.5, dx: -1.0, dy: 0.0 });
             }
             game.add_settlers(20);
-            game.food = 100_000;
-            game.wood = 1_000;
+            game.set_stock(Cargo::Food, 100_000);
+            game.set_stock(Cargo::Wood, 1_000);
             for (frac, name) in [(0.40, "farms_sown"), (0.55, "farms_summer")] {
                 while game.clock.tick < (YEAR_TICKS as f32 * frac) as u64 {
                     game.tick();
@@ -234,7 +234,7 @@ pub fn run(args: &Args) {
                 let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 210.5, y, dx: 1.0, dy: 0.0 });
             }
             let _ = game.place_built(Pose { span: 0, kind: Kind::Farm, x: 330.5, y: 256.5, dx: -1.0, dy: 0.0 });
-            game.wood = 300;
+            game.set_stock(Cargo::Wood, 300);
             for _ in 0..7 * DAY_TICKS + DAY_TICKS / 4 {
                 game.tick();
             }
@@ -316,8 +316,8 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
             }
         }
     }
-    game.food = 1_000_000;
-    game.wood = 1_000_000;
+    game.set_stock(Cargo::Food, 1_000_000);
+    game.set_stock(Cargo::Wood, 1_000_000);
     println!("town: {houses} houses, {pits} fire pits, {farms} farms, {} villagers, radius {radius:.0} px", game.npcs.len());
 
     // Paced like real play at the top speed, so background work has the same
@@ -520,7 +520,12 @@ fn gallery(args: &Args) {
         }
     }
     // Something in store, for the storage yards' piles to show.
-    (game.wood, game.stone, game.coal, game.iron) = (game.capacity(Cargo::Wood) * 3 / 4, game.capacity(Cargo::Stone) / 2, game.capacity(Cargo::Coal) / 3, game.capacity(Cargo::Iron) / 4);
+    let yards: Vec<u16> = (0..game.buildings.len() as u16).filter(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::StorageYard)).collect();
+    for (cargo, share) in [(Cargo::Wood, 0.75), (Cargo::Stone, 0.5), (Cargo::Coal, 0.33), (Cargo::Iron, 0.25)] {
+        for &y in &yards {
+            game.put(y, cargo, (Kind::StorageYard.store_room(cargo as usize) as f32 * share) as u32);
+        }
+    }
     for (name, x, y) in [("gallery_top", 240.0, 135.0)] {
         let mut frame = Frame::new(480, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);

@@ -1441,12 +1441,9 @@ impl Session {
         }
         if b.kind().is_store() {
             let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-            let adds: Vec<String> = main.iter().filter(|&&c| b.kind().store_room(c as usize) > 0).map(|&c| format!("{} {}", b.kind().store_room(c as usize), c.name())).collect();
-            let holds: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
-            return vec![
-                format!("ROOM FOR {}", adds.join(", ")),
-                format!("THE STORES ARE SHARED - THE VILLAGE HOLDS {}", holds.join(", ")),
-            ];
+            let here: Vec<String> = main.iter().filter(|&&c| b.kind().store_room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.kind().store_room(c as usize), c.name())).collect();
+            let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
+            return vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
         }
         let product = match b.kind() {
             Kind::Farm if b.sweep.as_ref().is_some_and(|s| s.crop >= CATTLE) => "MILK, MEAT AND HIDES",
