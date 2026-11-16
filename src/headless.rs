@@ -192,6 +192,36 @@ pub fn run(args: &Args) {
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
         "gallery" => gallery(args),
+        "farms" => {
+            // Three farms side by side, sharing the land between them, at the
+            // end of sowing and again in summer as the fields ripen.
+            let mut world = World::blank(768);
+            for y in (40..200).step_by(5) {
+                for x in (380..740).step_by(5) {
+                    world.plant(x as f32, y as f32, 4.0);
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 150.5, y: 384.5, dx: 1.0, dy: 0.0 });
+            for y in [270.5, 300.5, 330.5, 440.5, 470.5, 500.5, 530.5, 560.5] {
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 90.5, y, dx: 1.0, dy: 0.0 });
+            }
+            for x in [420.5, 450.5, 480.5] {
+                let _ = game.place_built(Pose { span: 0, kind: Kind::Farm, x, y: 384.5, dx: -1.0, dy: 0.0 });
+            }
+            game.add_settlers(20);
+            game.food = 100_000;
+            game.wood = 1_000;
+            for (frac, name) in [(0.40, "farms_sown"), (0.55, "farms_summer")] {
+                while game.clock.tick < (YEAR_TICKS as f32 * frac) as u64 {
+                    game.tick();
+                }
+                let mut frame = Frame::new(480, 270);
+                renderer.render(&game, &Camera { x: 450.0, y: 384.0, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
+            }
+        }
         "pasture" => {
             // A farm on poor ground, a week on: the fence and the herd.
             let mut world = World::blank(512);

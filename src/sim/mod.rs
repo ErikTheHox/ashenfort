@@ -988,14 +988,15 @@ impl Game {
         // What the farms that have already chosen this year are doing.
         let mut chosen = [0usize; FARM_KINDS];
         for b in self.buildings.iter().flatten().filter(is_farm) {
-            if let Some(s) = b.sweep.as_ref().filter(|s| !s.unsown(year)) {
+            if let Some(s) = b.sweep.as_ref().filter(|s| !s.choosing(year)) {
                 chosen[s.crop as usize] += 1;
             }
         }
         for i in 0..self.buildings.len() {
             let Some(b) = self.buildings[i].as_ref().filter(is_farm) else { continue };
             let (x, y) = (b.pose.x, b.pose.y);
-            let choosing = b.sweep.as_ref().is_some_and(|s| s.unsown(year));
+            // Once a year, not again while the fence goes up or sowing waits for spring.
+            let choosing = b.sweep.as_ref().is_some_and(|s| s.choosing(year));
             // A farm in the forest keeps animals its first year, while it clears.
             let first_in_forest = b.sweep.as_ref().is_some_and(|s| s.years == 0) && self.farm_potential(x, y, Some(i as u16)).forest > 0.5;
             let choice = if !choosing {
@@ -1005,6 +1006,7 @@ impl Game {
             } else {
                 Some(self.pick_crop(x, y, i as u16, &mut chosen))
             };
+            let land = self.farm_land(x, y, Some(i as u16));
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
             // A farm whose fields have grown large enough sets out bee hives
@@ -1022,6 +1024,7 @@ impl Game {
                 }
                 sweep.crop = choice;
                 sweep.years += 1;
+                sweep.chosen(year);
                 // A wheat farm grows potatoes too, on the side behind the barn.
                 sweep.second = (choice == WHEAT).then_some((POTATO, -b.pose.dx, -b.pose.dy));
             }
@@ -1049,7 +1052,7 @@ impl Game {
                 continue;
             }
             // Every farm grows a crop, those that keep animals too.
-            sweep.farm_calendar(&b.pose, &self.world, season, year, day, yf);
+            sweep.farm_calendar(&b.pose, &self.world, land, season, year, day, yf);
         }
     }
 
@@ -1347,6 +1350,20 @@ impl Game {
     /// higher up is taken before one lower down, and also draws people away
     /// from the trades below it.
     fn assign(&mut self) {
+        // A farm done sowing or reaping lets its extra hands go: free to
+        // fetch and carry, or to take other work.
+        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && b.kind() == Kind::Farm).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
+        if over.iter().any(|&o| o > 0) {
+            for n in self.npcs.iter_mut() {
+                if let Some(o) = over.get_mut(n.job as usize).filter(|o| **o > 0) {
+                    *o -= 1;
+                    if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                        b.workers = b.workers.saturating_sub(1);
+                    }
+                    n.job = NONE;
+                }
+            }
+        }
         let mut houses: Vec<u16> = Vec::new();
         // Workplaces with room, by rank in the work order.
         let mut jobs: Vec<Vec<u16>> = vec![Vec::new(); self.order.len() + 1];

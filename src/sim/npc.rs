@@ -540,6 +540,11 @@ impl Game {
     /// woodcutters, foragers and fishers rest when the village has plenty, so
     /// the land is not emptied for nothing; a mill or bakery needs something
     /// to work on and room for what it makes.
+    /// Is this farm clearing forest?
+    fn clearing(&self, job: u16) -> bool {
+        self.buildings.get(job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref()).is_some_and(|s| s.task == Task::Clear)
+    }
+
     pub(super) fn has_work(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
         if !b.built {
@@ -549,7 +554,9 @@ impl Game {
         match b.kind() {
             // Fencing needs wood.
             // Under the winter snow the farmers spin, if there is hemp.
-            Kind::Farm if self.clock.season() == WINTER => self.can_process(b, self.recipe_of(job)),
+            // Under the winter snow the farmers spin, if there is hemp, or
+            // clear forest for next year's fields.
+            Kind::Farm if self.clock.season() == WINTER => self.clearing(job) || self.can_process(b, self.recipe_of(job)),
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || self.wood > 0),
             // A mine never runs out; it stops only while its yard is full.
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL,
@@ -1392,7 +1399,7 @@ impl Game {
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
             Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well | Kind::Brewery) => return self.process(n, phase, day),
-            Some(Kind::Farm) if self.clock.season() == WINTER => return self.process(n, phase, day),
+            Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),

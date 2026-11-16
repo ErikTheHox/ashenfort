@@ -1,12 +1,17 @@
-//! Work that spreads outward from a building, pixel by pixel: sowing and
-//! reaping a farm's fields, and quarrying a mine's rock.
+//! Work that spreads outward from a farm, pixel by pixel: sowing and reaping
+//! its fields, and clearing forest for more.
 //!
-//! A sweep is a best-first flood from the building, ordered by distance bent
-//! with noise, so the worked area grows as a ragged shape that flows around
-//! obstacles. Sowing claims free ground up to a yearly cap (clearing forest as
-//! it goes, slowly); reaping takes what has ripened; quarrying turns rock to gravel.
+//! A sweep is a best-first flood from the barn, ordered by distance bent with
+//! noise, so the worked area grows as a ragged shape that flows around
+//! obstacles. It keeps to the farm's own land - what lies nearer its barn
+//! than any other - so farms side by side share the ground between them and
+//! no pixel is worked twice. Sowing claims free ground up to a yearly cap
+//! (clearing forest as it goes, slowly); reaping takes what has ripened;
+//! clearing, in autumn and winter, fells forest a farm short of land will
+//! sow next year.
 
 use super::building::Pose;
+use super::land::owns;
 use crate::config::*;
 use crate::rng::{hash01, hash2, vnoise};
 use crate::time::{AUTUMN, SPRING, SUMMER};
@@ -19,7 +24,8 @@ pub enum Task {
     Idle,
     Sow,
     Harvest,
-    /// Dig out the given ground type.
+    /// Fell forest on the farm's land, for next year's fields.
+    Clear,
     /// Put up the fence around a pasture.
     Fence,
 }
@@ -43,16 +49,24 @@ pub enum Step {
 
 pub struct Sweep {
     pub task: Task,
+    /// How far the farm's land reaches, and the barns of the farms that
+    /// share it; both taken anew whenever a sweep begins.
     radius: i32,
+    others: Vec<(f32, f32)>,
     heap: BinaryHeap<Reverse<(u32, u32)>>,
     seen: Vec<bool>,
     /// Pixels sown this year.
     pub sown: u32,
     /// Distance from the building at which work is currently happening.
     pub front: f32,
-    /// Year (+1) of the last sowing, and day (+1) of the last harvest sweep.
+    /// Year (+1) of the last sowing, and day (+1) of the last harvest and clearing sweeps.
     sow_year: u32,
     harvest_day: u32,
+    clear_day: u32,
+    /// Pixels of forest cleared since this year's sowing.
+    cleared: u32,
+    /// Year (+1) the farm last chose what to grow.
+    chose_year: u32,
     /// What a farm grows or keeps this year, and whether bees work its fields.
     pub crop: u8,
     /// How many springs the farm has chosen what to do: a farm in the forest
@@ -81,12 +95,16 @@ impl Sweep {
         Sweep {
             task: Task::Idle,
             radius,
+            others: Vec::new(),
             heap: BinaryHeap::new(),
             seen: Vec::new(),
             sown: 0,
             front: 8.0,
             sow_year: 0,
             harvest_day: 0,
+            clear_day: 0,
+            cleared: 0,
+            chose_year: 0,
             crop: WHEAT,
             years: 0,
             second: None,
@@ -101,9 +119,20 @@ impl Sweep {
         }
     }
 
-    /// True if this year's sowing has not begun yet: the moment to choose a crop.
-    pub fn unsown(&self, year: u32) -> bool {
-        self.sow_year != year + 1
+    /// True if the farm has yet to choose what to grow this year.
+    pub fn choosing(&self, year: u32) -> bool {
+        self.chose_year != year + 1
+    }
+
+    /// Marks this year's choice as made.
+    pub fn chosen(&mut self, year: u32) {
+        self.chose_year = year + 1;
+    }
+
+    /// A crop farm whose land could not hold a full field this year: it
+    /// clears forest for next year's, until there is room for one.
+    fn short_of_land(&self) -> bool {
+        self.crop < CATTLE && self.sown + self.cleared < FIELD_CAP
     }
 
     /// A livestock farm has no sowing: this marks the year's choice as made.
@@ -182,12 +211,16 @@ impl Sweep {
 
     /// A farm's year: one sowing sweep from spring into early summer, then a
     /// reaping sweep every day until winter, taking whatever has ripened.
-    pub fn farm_calendar(&mut self, pose: &Pose, world: &World, season: usize, year: u32, day: u32, year_frac: f32) {
+    /// A farm short of land clears forest on it in autumn, once the day's
+    /// reaping is done, and through the winter. `land` is the farm's land
+    /// (`Game::farm_land`), taken up when a sweep begins.
+    pub fn farm_calendar(&mut self, pose: &Pose, world: &World, land: (Vec<(f32, f32)>, i32), season: usize, year: u32, day: u32, year_frac: f32) {
         if season == SPRING || (season == SUMMER && year_frac < 0.40) {
             if self.sow_year != year + 1 {
                 self.sow_year = year + 1;
                 self.sown = 0;
-                self.begin(Task::Sow, pose, world);
+                self.cleared = 0;
+                self.begin(Task::Sow, pose, world, land);
             }
         } else if season == SUMMER || season == AUTUMN {
             if self.task == Task::Sow {
@@ -195,15 +228,23 @@ impl Sweep {
             }
             if self.task == Task::Idle && self.harvest_day != day + 1 {
                 self.harvest_day = day + 1;
-                self.begin(Task::Harvest, pose, world);
+                self.begin(Task::Harvest, pose, world, land);
+            } else if season == AUTUMN && self.task == Task::Idle && self.short_of_land() && self.clear_day != day + 1 {
+                self.clear_day = day + 1;
+                self.begin(Task::Clear, pose, world, land);
             }
-        } else {
+        } else if self.task != Task::Clear && self.short_of_land() && self.clear_day != day + 1 {
+            self.clear_day = day + 1;
+            self.begin(Task::Clear, pose, world, land);
+        } else if self.task != Task::Clear {
             self.task = Task::Idle;
         }
     }
 
-    /// Starts a sweep outward from the building.
-    pub fn begin(&mut self, task: Task, pose: &Pose, world: &World) {
+    /// Starts a sweep outward from the building, over the farm's land.
+    pub fn begin(&mut self, task: Task, pose: &Pose, world: &World, (others, radius): (Vec<(f32, f32)>, i32)) {
+        self.others = others;
+        self.radius = radius;
         let span = (self.radius * 2 + 1) as usize;
         self.task = task;
         self.heap.clear();
@@ -224,7 +265,7 @@ impl Sweep {
         }
         let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
         let d2 = dx * dx + dy * dy;
-        if d2 > ((self.radius - 1) * (self.radius - 1)) as f32 {
+        if d2 > ((self.radius - 1) * (self.radius - 1)) as f32 || !owns(cx, cy, &self.others, x as f32 + 0.5, y as f32 + 0.5) {
             return;
         }
         // Distance, bent by smooth noise so the worked area grows in lobes
@@ -371,6 +412,31 @@ impl Sweep {
                     world.set_field(x as usize, y as usize, C_STUBBLE);
                     self.front = here;
                     return Step::Reaped(fertility(ground), crop_of(cover));
+                }
+                Task::Clear => {
+                    self.seen[s] = true;
+                    if !is_arable(ground) {
+                        continue;
+                    }
+                    self.spread(cx, cy, x, y, world);
+                    if world.canopy[i] == 0 {
+                        continue;
+                    }
+                    for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                        if world.inside(x + dx, y + dy) {
+                            let j = world.idx((x + dx) as usize, (y + dy) as usize);
+                            self.cleared += (world.canopy[j] != 0) as u32;
+                            world.canopy[j] = 0;
+                        }
+                    }
+                    world.touch(x as usize, y as usize);
+                    self.front = here;
+                    // Enough for a full field next year.
+                    if !self.short_of_land() {
+                        self.task = Task::Idle;
+                        self.heap.clear();
+                    }
+                    return Step::Cleared;
                 }
                 Task::Idle | Task::Fence => return Step::Done,
             }

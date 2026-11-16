@@ -195,7 +195,8 @@ A new village does not all crowd round the hall. Once the settlers know the lie 
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
 fire pit and a woodcutter's - so while six build the hall, others build those and a few fell
 trees. A hall put up whole, as in the test scenarios, skips this. A farm that is sowing or
-reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields.
+reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields;
+when the work is done it lets them go again, to fetch and carry or take other work.
 Marking a site fells the trees close around it, which are its first timber. Builders go to a
 well or a woodcutter's site before any other.
 
@@ -317,6 +318,15 @@ goes back to crops takes its fence down.
 Where a field meets a road, the farmers fence its edge instead of sowing it, so the road and
 the crop keep apart. Such a fence can be climbed, but slowly.
 
+Farms can stand side by side. Each works only its own land - the ground nearer its barn than
+any other farm's - so neighbours split the ground between them, and a farm with neighbours close
+by (within 72 px) reaches further out for a full field: up to twice as far. The farm aura shows
+the ground that would be a neighbour's in orange. A farm chooses what to grow once a year.
+
+A crop farm that could not sow a full field - hemmed in by forest, or finished after the sowing
+- clears the forest on its land in autumn, once the day's reaping is done, and through the
+winter, until there is room for a full field next year. The trees are wood for the village.
+
 A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.
 What still stands in winter dies.
@@ -329,7 +339,7 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 |---|---|---|---|---|
 | Daylight | 65% of the day | 90% | 65% | 40% |
 | Work hours | Medium | Long, but nobody works before 05:00 or after 18:00 | Medium | Short |
-| Fields | Sowing | Growing, first reaping | Reaping | Nothing; standing crops die |
+| Fields | Sowing | Growing, first reaping | Reaping; clearing forest if short of land | Clearing forest if short of land; standing crops die |
 | Woods | Forage | Forage | Forage | Game only |
 | Births | Most | Some | Few | Rare |
 | Newcomers | Normal | Normal | Normal | Few |

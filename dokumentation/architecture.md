@@ -101,10 +101,14 @@ A small state machine per villager (`sim/npc.rs`), driven by three phases of the
 sunrise and sunset. `decide` picks what to do and can be called at any time: if the villager is
 already doing the right thing, nothing changes.
 
-Jobs are of two kinds. Farmers and miners work a **sweep** (`sim/sweep.rs`): a best-first flood
-outward from the building, ordered by distance bent with noise, so the worked ground grows as a
-ragged shape that flows around obstacles and stops at paths. Sowing, reaping and quarrying are
-the same sweep with a different action. Woodcutters and hunters go out into the wild
+Jobs are of two kinds. Farmers work a **sweep** (`sim/sweep.rs`): a best-first flood outward
+from the barn, ordered by distance bent with noise, so the worked ground grows as a ragged shape
+that flows around obstacles and stops at paths. Sowing, reaping and clearing forest are the same
+sweep with a different action. A sweep keeps to the farm's own land: the pixels nearer its barn
+than any other farm's (`land::owns`), so farms side by side split the ground between them and no
+pixel is flooded twice. With neighbours within 72 px a farm's land reaches further, 72 × √(1 +
+neighbours) up to 144 (`Game::farm_land`); the neighbours and the reach are taken anew whenever a
+sweep begins. Woodcutters and hunters go out into the wild
 (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game is counted per
 128-pixel square of forest, and the hunter heads for the nearest square that has any.
 
@@ -127,9 +131,9 @@ Placing a building only marks a **site**, stamped as bare earth in a timber fram
 adds a tick of labour per tick; the footprint is re-stamped in stages as it rises.
 
 `sim/settle.rs` lets villagers found sites themselves, and `sim/land.rs` gives the numbers both
-they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground up to
-the yearly cap, weighted by fertility, halved where another farm reaches), forest share, game,
-and mineral deposits.
+they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground of
+its own land up to the yearly cap, weighted by fertility), forest share, game, and mineral
+deposits.
 
 ## Stores and carrying
 

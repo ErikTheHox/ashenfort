@@ -5,7 +5,7 @@ use crate::config::*;
 use crate::render::font::{text, text_shadow, text_width};
 use crate::render::{Camera, Frame, Renderer};
 use crate::sim::building::{Building, Kind, Pose};
-use crate::sim::land::{water_bonus, Soil};
+use crate::sim::land::{owns, water_bonus, Soil};
 use crate::sim::npc::{recipe, Cargo};
 use crate::sim::{Command, Game};
 
@@ -1468,9 +1468,9 @@ impl Session {
     fn draw_aura(&self, x: f32, y: f32, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
-        let others = self.game.other_farms(None);
-        let reach2 = (FIELD_RADIUS * FIELD_RADIUS) as f32;
-        let r = (FIELD_RADIUS as f32 / z).ceil() as i32;
+        let (others, radius) = self.game.farm_land(x, y, None);
+        let reach2 = (radius * radius) as f32;
+        let r = (radius as f32 / z).ceil() as i32;
         let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
         for fy in cy - r..=cy + r {
             for fx in cx - r..=cx + r {
@@ -1487,7 +1487,8 @@ impl Session {
                 if (fx + fy) & 1 != 0 || (forest && fy & 2 != 0) {
                     continue;
                 }
-                let shared = others.iter().any(|o| (o.0 - wx).powi(2) + (o.1 - wy).powi(2) < reach2);
+                // Land nearer another farm's barn is that farm's.
+                let shared = !owns(x, y, &others, wx, wy);
                 let color = if shared {
                     [240, 150, 40]
                 } else if fertility < 60 {

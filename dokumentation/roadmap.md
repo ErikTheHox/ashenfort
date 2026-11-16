@@ -105,6 +105,7 @@ Decided 2026-11-16, in this order:
    village marks out a start beside the hall, and at most a quarter of it fells trees. *(done)*
 2. Farms side by side share the land. Each farm sows the ground nearest its own barn, reaching
    further out with neighbours. Farmers clear forest in the off-season, and spare hands are released.
+   *(done)*
 3. Loose stone lies on the ground, a one-time resource. A storage yard holds wood, stone, coal
    and iron, with one founded beside remote woodcutters and mines.
 4. Every store holds its own stock. Goods go to the nearest store with room, people eat where

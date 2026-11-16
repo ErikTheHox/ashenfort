@@ -4,7 +4,7 @@
 use final_defense::config::*;
 use final_defense::headless::build_village;
 use final_defense::sim::building::{Kind, Pose, NONE};
-use final_defense::sim::land::Soil;
+use final_defense::sim::land::{owns, Soil};
 use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::nav::build_field;
 use final_defense::sim::Game;
@@ -103,7 +103,8 @@ fn crops_spread_grow_and_yield_to_buildings() {
 }
 
 /// The land is read the way the farm aura shows it: good soil promises a full
-/// field, a neighbouring farm takes its share, and rock promises nothing.
+/// field, a neighbouring farm takes the ground nearer its own barn (and this
+/// one reaches further for its field), and rock promises nothing.
 #[test]
 fn land_tells_what_a_farm_could_be() {
     let mut game = bare_game(5);
@@ -114,8 +115,11 @@ fn land_tells_what_a_farm_could_be() {
 
     game.place_built(pose(Kind::TownHall, 100.0, 100.0, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Farm, 280.0, 256.0, -1.0, 0.0)).unwrap();
+    let (others, radius) = game.farm_land(256.0, 256.0, None);
+    assert!(radius > FIELD_RADIUS, "with a neighbour close by, a farm's land reaches further ({radius})");
+    assert!(owns(256.0, 256.0, &others, 240.0, 256.0) && !owns(256.0, 256.0, &others, 275.0, 256.0), "the ground nearer the other barn is the other farm's");
     let shared = game.farm_potential(256.0, 256.0, None);
-    assert!(shared.share < open.share * 0.8, "ground another farm reaches counts for less: {shared:?}");
+    assert!(shared.share > 0.95, "on open land there is still room for a full field: {shared:?}");
 
     // A slab of rock where the second farm would stand.
     let size = game.world.size;
@@ -555,4 +559,54 @@ fn settlers_spread_out_at_the_start() {
     assert!(others >= 3, "the settlers should have marked out houses, a fire pit and a woodcutter's ({others})");
     assert!(elsewhere > 0, "some settlers should build something besides the hall");
     assert!(most_fellers <= (most_people / 4).max(4), "at most a quarter should fell trees ({most_fellers} of {most_people})");
+}
+
+/// Two farms side by side share the land between them, each sowing what lies
+/// nearest its barn - so both still sow a full field, reaching further out.
+#[test]
+fn farms_side_by_side_share_the_land() {
+    let mut game = bare_game(11);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0, 390.0, 420.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let a = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    let b = game.place_built(pose(Kind::Farm, 360.0, 256.0, -1.0, 0.0)).unwrap();
+    let (_, radius) = game.farm_land(330.0, 256.0, Some(a));
+    assert!(radius > FIELD_RADIUS, "a farm with a neighbour reaches further ({radius})");
+    game.add_settlers(16);
+    game.food = 100_000;
+    game.wood = 100_000;
+    run(&mut game, (YEAR_TICKS as f32 * 0.4) as u32);
+    let sown = |i: u16| game.buildings[i as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
+    assert_eq!((sown(a), sown(b)), (FIELD_CAP, FIELD_CAP), "both farms should sow a full field");
+    let crops = game.world.cover.iter().filter(|&&c| is_crop(c)).count() as u32;
+    assert!(crops * 100 >= 2 * FIELD_CAP * 97, "two full fields, none counted twice ({crops} pixels)");
+}
+
+/// A farm short of land - here one finished after the sowing - clears the
+/// forest on its land in autumn and winter, for next year's field.
+#[test]
+fn farms_clear_forest_off_season() {
+    let mut world = World::blank(512);
+    for y in (190..330).step_by(5) {
+        for x in (300..340).step_by(5) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 12);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 80.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(8);
+    game.food = 100_000;
+    game.clock.tick = (YEAR_TICKS as f32 * 0.45) as u64;
+    game.place_built(pose(Kind::Farm, 256.0, 256.0, 1.0, 0.0)).unwrap();
+    let trees = |game: &Game| (190..330).flat_map(|y| (295..345).map(move |x| (x, y))).filter(|&(x, y)| game.world.canopy[game.world.idx(x, y)] != 0).count();
+    let (before, wood) = (trees(&game), game.wood);
+    run(&mut game, (YEAR_TICKS as f32 * 0.5) as u32);
+    assert!(trees(&game) * 2 < before, "most of the wood on the farm's land should be cleared ({} of {before} left)", trees(&game));
+    assert!(game.wood > wood, "the felled trees are wood for the village");
 }

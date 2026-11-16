@@ -400,8 +400,12 @@ pub const CLEARING_WORK: u32 = 5;
 pub const FIELD_FOREST_DETOUR: f32 = 40.0;
 pub const FIELD_CLEAR_NEAR: f32 = 24.0;
 /// Most pixels one farm sows per year, and how far from the barn it reaches.
+/// A farm's land is what lies nearer its barn than any other; with
+/// neighbours within FIELD_RADIUS it reaches further, up to FIELD_RADIUS_MAX,
+/// so that farms side by side each still sow a full field.
 pub const FIELD_CAP: u32 = 3000;
 pub const FIELD_RADIUS: i32 = 72;
+pub const FIELD_RADIUS_MAX: i32 = 144;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 6;
 pub const HARVEST_TICKS: u32 = 4;

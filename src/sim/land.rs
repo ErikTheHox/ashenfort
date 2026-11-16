@@ -93,25 +93,38 @@ impl Game {
     /// free ground first, up to its yearly cap, so this looks at exactly that
     /// ground: poor soil counts for less, and ground another farm also reaches
     /// counts half.
+    /// The other farms (sites too) near enough to share the land of a farm at
+    /// (x, y), and how far that farm's land reaches: a farm with neighbours
+    /// within FIELD_RADIUS reaches further, so it still has room for a full field.
+    pub fn farm_land(&self, x: f32, y: f32, except: Option<u16>) -> (Vec<(f32, f32)>, i32) {
+        let near = |o: &(f32, f32), r: f32| (o.0 - x).powi(2) + (o.1 - y).powi(2) < r * r;
+        let others: Vec<(f32, f32)> = self.other_farms(except).into_iter().filter(|o| near(o, (FIELD_RADIUS_MAX * 2) as f32)).collect();
+        let close = others.iter().filter(|o| near(o, FIELD_RADIUS as f32)).count();
+        let radius = ((FIELD_RADIUS as f32 * (1.0 + close as f32).sqrt()) as i32).min(FIELD_RADIUS_MAX);
+        (others, radius)
+    }
+
     pub fn farm_potential(&self, x: f32, y: f32, except: Option<u16>) -> Potential {
         const STEP: i32 = 3;
-        let others = self.other_farms(except);
-        let reach2 = (FIELD_RADIUS * FIELD_RADIUS) as f32;
+        let (others, radius) = self.farm_land(x, y, except);
         let mut ground: Vec<(i32, u32, bool, bool)> = Vec::new();
-        for dy in (-FIELD_RADIUS..=FIELD_RADIUS).step_by(STEP as usize) {
-            for dx in (-FIELD_RADIUS..=FIELD_RADIUS).step_by(STEP as usize) {
+        for dy in (-radius..=radius).step_by(STEP as usize) {
+            for dx in (-radius..=radius).step_by(STEP as usize) {
                 let d2 = dx * dx + dy * dy;
-                if d2 >= (FIELD_RADIUS - 1) * (FIELD_RADIUS - 1) {
+                if d2 >= (radius - 1) * (radius - 1) {
                     continue;
                 }
                 let (px, py) = (x as i32 + dx, y as i32 + dy);
+                // Land nearer another barn is that farm's.
+                if !owns(x, y, &others, px as f32, py as f32) {
+                    continue;
+                }
                 let (worth, forest) = match self.soil(px, py) {
                     Soil::Barren => continue,
                     Soil::Forest(f) => (f, true),
                     Soil::Open(f) => (f, false),
                 };
-                let shared = others.iter().any(|o| (o.0 - px as f32).powi(2) + (o.1 - py as f32).powi(2) < reach2);
-                ground.push((d2, if shared { worth / 2 } else { worth }, forest, worth < 60));
+                ground.push((d2, worth, forest, worth < 60));
             }
         }
         ground.sort_unstable();
@@ -201,4 +214,11 @@ impl Game {
     pub fn horsed(&self, b: &Building) -> bool {
         self.mines().take(self.horses as usize).any(|m| std::ptr::eq(m, b))
     }
+}
+
+/// Is (px, py) nearer the barn at (x, y) than any of the others? A farm's
+/// land is what lies nearest its own barn; where two are as near, neither's.
+pub fn owns(x: f32, y: f32, others: &[(f32, f32)], px: f32, py: f32) -> bool {
+    let d = (px - x).powi(2) + (py - y).powi(2);
+    others.iter().all(|o| (px - o.0).powi(2) + (py - o.1).powi(2) > d)
 }
