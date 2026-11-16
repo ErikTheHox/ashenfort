@@ -31,10 +31,11 @@ pub enum Kind {
     Well,
     Bridge,
     Brewery,
+    TownHouse,
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 19;
+pub const KINDS: usize = 20;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -74,6 +75,8 @@ const fn disc(u: f32, v: f32, r: f32) -> Part {
 
 const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 5.5, 10.5), rect(0.0, 0.0, 14.5, 6.5)];
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 5.5, 5.5)];
+// Two storeys of stone and timber, as wide as two cottages.
+const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 11.5, 6.0)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), disc(10.0, -1.0, 3.5)];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
 const WELL: [Part; 1] = [disc(0.0, 0.0, 3.0)];
@@ -113,6 +116,7 @@ impl Kind {
         match self {
             Kind::TownHall => "TOWN HALL",
             Kind::House => "HOUSE",
+            Kind::TownHouse => "TOWN HOUSE",
             Kind::Farm => "FARM",
             Kind::FirePit => "FIRE PIT",
             Kind::Woodcutter => "WOODCUTTER",
@@ -143,6 +147,7 @@ impl Kind {
         match self {
             Kind::TownHall => &TOWN_HALL,
             Kind::House => &HOUSE,
+            Kind::TownHouse => &TOWN_HOUSE,
             Kind::Farm => &FARM,
             Kind::FirePit => &FIRE_PIT,
             Kind::Woodcutter => &WOODCUTTER,
@@ -182,6 +187,7 @@ impl Kind {
     pub fn chimney(self) -> Option<(f32, f32)> {
         match self {
             Kind::House => Some((3.0, -3.0)),
+            Kind::TownHouse => Some((-7.0, -3.0)),
             Kind::TownHall => Some((-9.0, -3.0)),
             Kind::Tavern => Some((-6.0, -3.0)),
             Kind::Bakery => Some((0.0, -7.5)),
@@ -198,6 +204,7 @@ impl Kind {
         match self {
             Kind::TownHall => 7200,
             Kind::House => 4000,
+            Kind::TownHouse => 8000,
             Kind::FirePit => 1280,
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
@@ -219,11 +226,32 @@ impl Kind {
             Kind::FirePit => 5,
             Kind::Well => 8,
             Kind::Hunter => 10,
-            Kind::House | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
+            Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery => 25,
             Kind::Warehouse | Kind::Mill => 30,
             Kind::Tavern => 35,
             Kind::Bridge => 50,
+        }
+    }
+
+    /// Stone it takes to build one, besides the wood.
+    pub fn stone_cost(self) -> u32 {
+        match self {
+            Kind::TownHouse => 20,
+            _ => 0,
+        }
+    }
+
+    /// A home: a house, or a town house.
+    pub fn is_home(self) -> bool {
+        matches!(self, Kind::House | Kind::TownHouse)
+    }
+
+    /// How many a home sleeps, and how many of them may be grown.
+    pub fn beds(self) -> (u8, u8) {
+        match self {
+            Kind::TownHouse => (TOWN_HOUSE_CAPACITY, TOWN_HOUSE_ADULTS),
+            _ => (HOUSE_CAPACITY, HOUSE_ADULTS),
         }
     }
 
@@ -272,7 +300,7 @@ impl Kind {
 
     /// Hubs are destinations many villagers share; each gets a flow field.
     pub fn is_hub(self) -> bool {
-        !matches!(self, Kind::House | Kind::Bridge)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -383,7 +411,7 @@ impl Pose {
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
             let in_body = parts[0].holds(u, v, 0.0);
-            let at_door = in_body && v > self.kind.front() - 1.0 && u.abs() < if self.kind == Kind::House { 1.0 } else { 2.0 };
+            let at_door = in_body && v > self.kind.front() - 1.0 && u.abs() < if self.kind.is_home() { 1.0 } else { 2.0 };
             return if matches!(self.kind, Kind::FirePit | Kind::Well) {
                 M_STONE
             } else if at_door {
@@ -423,6 +451,14 @@ impl Pose {
             // A ring of stones around dark water.
             (Kind::Well, _) => M_WELL,
             (Kind::Bridge, _) => C_BRIDGE,
+            // Slate over stone, two chimneys.
+            (Kind::TownHouse, _) => {
+                if ((-8.0..-6.0).contains(&pu) || (6.0..8.0).contains(&pu)) && (-4.0..-2.0).contains(&pv) {
+                    M_CHIMNEY
+                } else {
+                    gable_u(2)
+                }
+            }
             (Kind::House, _) => {
                 if (2.0..4.0).contains(&pu) && (-4.0..-2.0).contains(&pv) {
                     M_CHIMNEY
@@ -703,7 +739,7 @@ impl Pose {
                 world.canopy[i] = 0;
             }
         });
-        let patch = if self.kind == Kind::House { -1 } else { 2 };
+        let patch = if self.kind.is_home() { -1 } else { 2 };
         for dy in -patch..=patch {
             for dx in -patch..=patch {
                 let (x, y) = (door.0 as i32 + dx, door.1 as i32 + dy);
@@ -771,7 +807,7 @@ impl Pose {
 
     /// Calls `f(x, y)` for every pixel of the firewood box behind a house.
     pub fn woodbox(&self, mut f: impl FnMut(i32, i32)) {
-        if self.kind != Kind::House {
+        if !self.kind.is_home() {
             return;
         }
         // Behind the house, at the corner of the garden: the sides are left
@@ -785,7 +821,7 @@ impl Pose {
     /// Calls `f(x, y)` for every pixel of the porch: the planks before a
     /// house door, where people sit out the evening. Other kinds have none.
     pub fn porch(&self, mut f: impl FnMut(i32, i32)) {
-        if self.kind != Kind::House {
+        if !self.kind.is_home() {
             return;
         }
         let front = self.kind.front();

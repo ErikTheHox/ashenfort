@@ -104,6 +104,13 @@ pub const START_WOOD: u32 = 200;
 /// A house is one household: two adults and their children.
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
+/// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
+/// holds two households: TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS
+/// grown-ups. Villagers open a stone mine at STONE_MINE_PEOPLE.
+pub const TOWN_HOUSE_CAPACITY: u8 = 6;
+pub const TOWN_HOUSE_ADULTS: u8 = 4;
+pub const TOWN_HOUSE_PEOPLE: usize = 100;
+pub const STONE_MINE_PEOPLE: usize = 80;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
 /// Immigrants are considered this often - rarely: most who come to stay are

@@ -318,7 +318,7 @@ impl Game {
             if b.kind().uses_tools() {
                 hands += b.workers as u32;
             }
-            self.hearths += matches!(b.kind(), Kind::House | Kind::FirePit) as usize;
+            self.hearths += (b.kind().is_home() || b.kind() == Kind::FirePit) as usize;
             if b.kind().is_store() {
                 self.stores.push(i as u16);
             }
@@ -784,8 +784,8 @@ impl Game {
     /// (two to a house; the other beds are for their children).
     pub fn housing(&self) -> (usize, usize) {
         let adults = self.adults_by_home();
-        let houses = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.kind() == Kind::House).map(|_| i));
-        houses.fold((0, 0), |(count, free), i| (count + 1, free + HOUSE_ADULTS.saturating_sub(adults[i]) as usize))
+        let homes = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.kind().is_home()).map(|b| (i, b.kind().beds().1)));
+        homes.fold((0, 0), |(count, free), (i, grown)| (count + 1, free + grown.saturating_sub(adults[i]) as usize))
     }
 
     /// How many grown villagers live in each building (by building index).
@@ -1091,7 +1091,7 @@ impl Game {
         let mut drawn = 0;
         let markets: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Market)).collect();
         for i in 0..self.buildings.len() {
-            let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::House) else { continue };
+            let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && b.kind().is_home()) else { continue };
             let (x, y, needs) = (b.pose.x, b.pose.y, b.water > WELL_REACH && b.residents > 0);
             wet[i] = !needs;
             if needs {
@@ -1180,7 +1180,7 @@ impl Game {
             return;
         }
         for (i, &grown) in self.adults_by_home().iter().enumerate() {
-            let room = self.buildings[i].as_ref().is_some_and(|b| b.residents < HOUSE_CAPACITY);
+            let room = self.buildings[i].as_ref().is_some_and(|b| b.residents < b.kind().beds().0);
             if grown >= 2 && room && wet[i] && self.rng.f32() < BIRTH_CHANCE[season] {
                 self.add_child(i as u16);
             }
@@ -1209,13 +1209,13 @@ impl Game {
     /// not need of it warms the next. A house with a fire is warm; without
     /// one it cools, and so does a house nobody lives in.
     fn fuel_houses(&mut self, season: usize) {
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::House | Kind::TownHall)) {
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && (b.kind().is_home() || b.kind() == Kind::TownHall)) {
             let before = b.heat;
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
             let wanted = if in_use { HEAT_BY_SEASON[season] } else { 0 };
             let mut need = wanted;
             // A house burns what its people have carried home (kept in `input`).
-            if b.kind() == Kind::House {
+            if b.kind().is_home() {
                 let burnt = (need as u8).min(b.input);
                 b.input -= burnt;
                 need -= burnt as u32;
@@ -1298,7 +1298,7 @@ impl Game {
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             match b.kind() {
-                Kind::House if b.residents < HOUSE_CAPACITY => houses.push(i as u16),
+                k if k.is_home() && b.residents < k.beds().0 => houses.push(i as u16),
                 Kind::FirePit => pits.push(i as u16),
                 Kind::Market => {
                     markets += 1;
@@ -1343,7 +1343,8 @@ impl Game {
                 let (mut best, mut best_d) = (None, f32::MAX);
                 for (k, &h) in houses.iter().enumerate() {
                     let d = dist2(self.buildings[h as usize].as_ref().unwrap(), (n.x, n.y));
-                    if d < best_d && !(grown && adults[h as usize] >= HOUSE_ADULTS) {
+                    let most = self.buildings[h as usize].as_ref().map_or(HOUSE_ADULTS, |b| b.kind().beds().1);
+                    if d < best_d && !(grown && adults[h as usize] >= most) {
                         (best, best_d) = (Some(k), d);
                     }
                 }
@@ -1354,7 +1355,7 @@ impl Game {
                     adults[h as usize] += grown as u8;
                     n.home = h;
                     n.pit = NONE;
-                    if b.residents >= HOUSE_CAPACITY {
+                    if b.residents >= b.kind().beds().0 {
                         houses.swap_remove(k);
                     }
                 }

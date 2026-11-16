@@ -40,7 +40,7 @@ impl Game {
             let Some(b) = b else { continue };
             count[b.kind() as usize] += 1;
             pending[b.kind() as usize] += !b.built as usize;
-            if b.kind() == Kind::House {
+            if b.kind().is_home() {
                 spread += ((b.pose.x - centre.0).powi(2) + (b.pose.y - centre.1).powi(2)).sqrt();
             }
             // Wood already spoken for by sites under way.
@@ -51,8 +51,8 @@ impl Game {
             match b.kind() {
                 // Room for grown villagers: two to a house. Houses still being
                 // built count, since they are on their way.
-                Kind::House => {
-                    beds += HOUSE_ADULTS.saturating_sub(adults[i]) as usize;
+                k if k.is_home() => {
+                    beds += k.beds().1.saturating_sub(adults[i]) as usize;
                     hearths += 1;
                 }
                 Kind::FirePit => hearths += 1,
@@ -111,7 +111,10 @@ impl Game {
             return;
         }
         // Then shelter.
-        if afford(Kind::House) && homeless > beds && self.found_house(centre) {
+        // A town house once the village is large and there is stone for it.
+        let town_house = pop >= TOWN_HOUSE_PEOPLE && self.stone >= Kind::TownHouse.stone_cost() && afford(Kind::TownHouse);
+        let home = if town_house { Kind::TownHouse } else { Kind::House };
+        if afford(home) && homeless > beds && self.found_house(centre, home) {
             return;
         }
         // A bridge over the river, and more as the village grows.
@@ -134,7 +137,7 @@ impl Game {
         }
         // A tavern for every two hundred people and a market for a village
         // of some size, both where it is busiest.
-        let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::TownHall)).map(at).collect();
+        let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect();
         if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (18.0, 50.0)) {
             return;
         }
@@ -163,7 +166,7 @@ impl Game {
         }
         // A village of some size opens a coal mine and an iron mine, where
         // there is a seam within reach; and with iron in store, a smithy.
-        for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE)] {
+        for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE), (Kind::Mine, STONE_MINE_PEOPLE)] {
             if afford(kind) && of(kind) == 0 && pop >= people && self.found_mine(kind, centre) {
                 return;
             }
@@ -285,36 +288,36 @@ impl Game {
     /// houses already standing. Houses go up in rows - the next plot along a
     /// row, or the row across the street from one - so the town grows in
     /// streets; failing that, a free plot by any house, door to the path.
-    fn found_house(&mut self, centre: (f32, f32)) -> bool {
+    fn found_house(&mut self, centre: (f32, f32), kind: Kind) -> bool {
         let anchors: Vec<(Pose, f32)> = self
             .buildings
             .iter()
             .flatten()
-            .filter(|b| matches!(b.kind(), Kind::House | Kind::TownHall | Kind::Dock))
-            .map(|b| (b.pose, if b.kind() == Kind::House { 16.0 } else { 26.0 }))
+            .filter(|b| b.kind().is_home() || matches!(b.kind(), Kind::TownHall | Kind::Dock))
+            .map(|b| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 26.0 }))
             .collect();
         let mut best: Option<(f32, Pose)> = None;
         for k in 0..48 {
             let (anchor, clear) = anchors[self.rng.below(anchors.len() as u32) as usize];
-            let in_row = anchor.kind == Kind::House && k % 3 != 0;
+            let in_row = anchor.kind.is_home() && k % 3 != 0;
             let pose = if in_row {
                 // Along the row either way, or across the street, facing it.
                 // A row that is full goes on past a gap: a cross street.
                 let (along, across) = match self.rng.below(3) {
-                    0 => (ROW_PLOT, 0.0),
-                    1 => (-ROW_PLOT, 0.0),
-                    _ => (0.0, ROW_STREET),
+                    0 => (row_plot(anchor.kind, kind), 0.0),
+                    1 => (-row_plot(anchor.kind, kind), 0.0),
+                    _ => (0.0, row_street(anchor.kind, kind)),
                 };
                 let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
                 let (x, y) = anchor.world(along, across);
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
-                Pose { kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
+                Pose { kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
             } else {
                 let (ux, uy) = self.unit();
                 let r = clear + self.rng.range(0.0, 8.0);
                 let (x, y) = ((anchor.x + ux * r).floor() + 0.5, (anchor.y + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
-                Pose { kind: Kind::House, x, y, dx, dy }
+                Pose { kind, x, y, dx, dy }
             };
             let (x, y) = (pose.x, pose.y);
             // Foot traffic close by counts for most; being in a row for a
@@ -335,19 +338,20 @@ impl Game {
     /// tool; away from any such plot the house goes where it is put.
     /// The house keeps the way the player has turned it, to the nearest
     /// quarter turn, so a square house still fits its plot.
-    pub fn plot_beside_house(&self, x: f32, y: f32, angle: f32) -> Option<Pose> {
+    pub fn plot_beside_house(&self, kind: Kind, x: f32, y: f32, angle: f32) -> Option<Pose> {
         use std::f32::consts::FRAC_PI_2;
-        let near = |b: &&Building| b.kind() == Kind::House && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < (2.0 * ROW_STREET).powi(2);
+        let near = |b: &&Building| b.kind().is_home() && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < (2.0 * ROW_STREET + 12.0).powi(2);
         let mut best: Option<(f32, Pose)> = None;
         for b in self.buildings.iter().flatten().filter(near) {
             let p = b.pose;
-            for (along, across) in [(ROW_PLOT, 0.0), (-ROW_PLOT, 0.0), (0.0, ROW_STREET)] {
+            let (plot, street) = (row_plot(p.kind, kind), row_street(p.kind, kind));
+            for (along, across) in [(plot, 0.0), (-plot, 0.0), (0.0, street)] {
                 let along = if along != 0.0 && self.row_length(&p, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
                 let (px, py) = p.world(along, across);
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
                 let row = (p.dy * turn).atan2(p.dx * turn);
                 let a = row + ((angle - row) / FRAC_PI_2).round() * FRAC_PI_2;
-                let pose = Pose { kind: Kind::House, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
+                let pose = Pose { kind, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
                 let d = (pose.x - x).powi(2) + (pose.y - y).powi(2);
                 if best.as_ref().is_none_or(|(most, _)| d < *most) && self.check_place(&pose).is_ok() {
                     best = Some((d, pose));
@@ -362,9 +366,9 @@ impl Game {
     /// a plot apart, facing the same way.
     fn row_length(&self, house: &Pose, side: f32) -> usize {
         let at = |k: f32| {
-            let (x, y) = house.world(k * ROW_PLOT, 0.0);
+            let (x, y) = house.world(k * row_plot(house.kind, house.kind), 0.0);
             self.buildings.iter().flatten().any(|b| {
-                b.kind() == Kind::House && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < 9.0 && b.pose.dx * house.dx + b.pose.dy * house.dy > 0.9
+                b.kind() == house.kind && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < 9.0 && b.pose.dx * house.dx + b.pose.dy * house.dy > 0.9
             })
         };
         let count = |dir: f32| (1..ROW_LENGTH).take_while(|&k| at(dir * k as f32)).count();
@@ -472,7 +476,7 @@ impl Game {
     /// else among the houses.
     fn found_well(&mut self) -> bool {
         let at = |b: &Building| (b.pose.x, b.pose.y);
-        let needing = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::House && b.water > WELL_REACH).count();
+        let needing = self.buildings.iter().flatten().filter(|b| b.kind().is_home() && b.water > WELL_REACH).count();
         let serve: usize = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Well).map(|b| if b.water <= WELL_SOURCE { SOURCE_FACTOR as usize } else { 1 }).sum::<usize>() * WELL_HOUSES;
         if needing <= serve {
             return false;
@@ -485,7 +489,7 @@ impl Game {
             .buildings
             .iter()
             .flatten()
-            .filter(|b| matches!(b.kind(), Kind::House | Kind::TownHall) || (matches!(b.kind(), Kind::Dock | Kind::Bridge) && close(b)))
+            .filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall || (matches!(b.kind(), Kind::Dock | Kind::Bridge) && close(b)))
             .map(at)
             .collect();
         self.found_at(Kind::Well, &anchors, (14.0, 60.0))
@@ -580,7 +584,7 @@ impl Game {
         let mut free = true;
         // Houses may stand close: a neighbour's porch, woodbox or garden can
         // be a step away. Everything else keeps a wider berth.
-        let margin = if pose.kind == Kind::House { 0.5 } else { 5.0 };
+        let margin = if pose.kind.is_home() { 0.5 } else { 5.0 };
         pose.pixels(margin, |x, y, _, _| {
             if self.world.inside(x, y) {
                 let i = self.world.idx(x as usize, y as usize);
@@ -616,5 +620,24 @@ impl Game {
             Some(toward_path) => toward_path,
             None => self.unit(),
         }
+    }
+}
+
+/// How far apart two homes stand side by side in a row: wall to wall, a
+/// pixel between.
+fn row_plot(a: Kind, b: Kind) -> f32 {
+    ROW_PLOT + (half_width(a) - 5.5) + (half_width(b) - 5.5)
+}
+
+/// How far apart two homes stand across a street, door to door.
+fn row_street(a: Kind, b: Kind) -> f32 {
+    ROW_STREET + (a.front() - 5.5) + (b.front() - 5.5)
+}
+
+/// Half a home's width along its front.
+fn half_width(kind: Kind) -> f32 {
+    match kind.parts()[0].shape {
+        Shape::Rect(hw, _) => hw,
+        Shape::Disc(r) => r,
     }
 }

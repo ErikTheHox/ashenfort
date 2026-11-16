@@ -62,6 +62,7 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
         "HOMES",
         &[
             ("H HOUSE", Tool::Build(Kind::House)),
+            ("7 TOWN HOUSE", Tool::Build(Kind::TownHouse)),
             ("V WELL", Tool::Build(Kind::Well)),
             ("P FIRE PIT", Tool::Build(Kind::FirePit)),
             ("K TAVERN", Tool::Build(Kind::Tavern)),
@@ -792,6 +793,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
     let lines: &[&str] = match kind {
         Kind::TownHall => &["STORES GOODS - THE VILLAGE EATS HERE", "KEEPS THE NIGHT WATCH"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN"],
+        Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MILK, MEAT AND HIDES - HONEY - YARN IN WINTER"],
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
@@ -852,6 +854,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
     match kind {
         Some(Kind::Farm) => &ICONS[Cargo::Grain as usize],
         Some(Kind::Bakery) => &ICONS[Cargo::Bread as usize],
+        Some(Kind::TownHouse) => &BUILDING_ICONS[0].1,
         Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
@@ -1113,8 +1116,8 @@ impl Session {
                 let free = Pose { kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
-                let pose = if kind == Kind::House && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
-                    self.game.plot_beside_house(x, y, self.angle).unwrap_or(free)
+                let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
+                    self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
                     free
                 };
@@ -1326,13 +1329,14 @@ impl Session {
         let workers = format!("{name} {}/{}", b.workers, kind.jobs());
         let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
         match kind {
-            Kind::House if b.residents == 0 => "HOUSE - EMPTY".to_string(),
-            Kind::House => {
+            k if k.is_home() && b.residents == 0 => format!("{} - EMPTY", k.name()),
+            k @ (Kind::House | Kind::TownHouse) => {
+                let (beds, grown) = k.beds();
                 let adults = index.map_or(0, |i| g.adults_by_home()[i as usize]);
                 let children = b.residents.saturating_sub(adults);
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
                 let dry = if b.dry { " - NO WATER" } else { "" };
-                format!("HOUSE - {adults}/{HOUSE_ADULTS} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL}{warm}{dry}", HOUSE_CAPACITY - HOUSE_ADULTS, b.input)
+                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL}{warm}{dry}", k.name(), beds - grown, b.input)
             }
             Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
@@ -1722,7 +1726,7 @@ impl Session {
                         };
                         draw_picture(frame, building_icon(kind), bx, by, 2);
                         frame.outline(bx, by, w, h, edge);
-                        if kind.is_some_and(|k| k.wood_cost() > g.wood) {
+                        if kind.is_some_and(|k| k.wood_cost() > g.wood || k.stone_cost() > g.stone) {
                             frame.rect_blend(bx + 1, by + 1, w - 2, h - 2, [0, 0, 0], 130);
                         }
                         text_shadow(frame, bx + 2, by + 2, &label[..1], if active { [250, 226, 170] } else { INK });
@@ -1758,10 +1762,11 @@ impl Session {
             let mut lines: Vec<(String, [u8; 3])> = vec![(label[2..].to_string(), [250, 226, 170])];
             if let Some(kind) = kind {
                 let hours = kind.build_work() / (DAY_TICKS / 24);
-                let cost = format!("COSTS {} WOOD - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", kind.wood_cost(), kind.max_builders());
-                lines.push((cost, if kind.wood_cost() > g.wood { WARN } else { INK }));
+                let stone = if kind.stone_cost() > 0 { format!(" AND {} STONE", kind.stone_cost()) } else { String::new() };
+                let cost = format!("COSTS {} WOOD{stone} - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", kind.wood_cost(), kind.max_builders());
+                lines.push((cost, if kind.wood_cost() > g.wood || kind.stone_cost() > g.stone { WARN } else { INK }));
                 let people = match kind {
-                    Kind::House => format!("HOUSES {HOUSE_ADULTS} ADULTS AND {} CHILDREN", HOUSE_CAPACITY - HOUSE_ADULTS),
+                    k if k.is_home() => format!("HOUSES {} ADULTS AND {} CHILDREN", k.beds().1, k.beds().0 - k.beds().1),
                     Kind::TownHall => format!("THE NIGHT WATCH: 1 FOR EVERY {WATCH_PER_PEOPLE} PEOPLE, UP TO {WATCH_MAX}"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
                     _ => String::new(),
@@ -1793,7 +1798,7 @@ impl Session {
                 text(frame, x + 5, y + 4 + 8 * k as i32, line, *colour);
             }
         } else if matches!(self.tool, Tool::Build(_)) {
-            let hint = if self.tool == Tool::Build(Kind::House) {
+            let hint = if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - SCROLL TO TURN - J: SNAP INTO ROWS" }
             } else {
                 "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"

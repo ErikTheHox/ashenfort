@@ -867,7 +867,7 @@ impl Game {
         old_enough
             && n.carry == 0
             && !n.guest
-            && home.kind() == Kind::House
+            && home.kind().is_home()
             && home.input + CARRY_MAX <= HOUSE_FUEL
             && self.clock.season() != crate::time::SPRING
             && (self.wood > 0 || self.coal > 0)
@@ -1510,13 +1510,18 @@ impl Game {
         self.drift(n, 0.3);
         let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
         // Building uses up wood as it goes; with none left the work stops.
-        let (work, cost) = (b.kind().build_work(), b.kind().wood_cost());
-        if (b.progress + 1) * cost / work > b.progress * cost / work {
-            if self.wood == 0 {
-                return;
-            }
+        let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
+        let (wood_due, stone_due) = ((b.progress + 1) * cost / work > b.progress * cost / work, (b.progress + 1) * stone / work > b.progress * stone / work);
+        if (wood_due && self.wood == 0) || (stone_due && self.stone == 0) {
+            return;
+        }
+        if wood_due {
             self.wood -= 1;
             self.flow[Cargo::Wood as usize][1] += 1;
+        }
+        if stone_due {
+            self.stone -= 1;
+            self.flow[Cargo::Stone as usize][1] += 1;
         }
         b.progress += 1;
         let stage = work / 8;

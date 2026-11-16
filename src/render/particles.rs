@@ -82,8 +82,8 @@ impl Particles {
             let rate = match b.kind() {
                 Kind::FirePit if b.heat > 0 => 9.0,
                 Kind::TownHall | Kind::Tavern | Kind::Bakery | Kind::Smithy => 3.0,
-                Kind::House if b.heat > 0 => 2.6,
-                Kind::House if b.residents > 0 && mealtime => 1.0,
+                k if k.is_home() && b.heat > 0 => 2.6,
+                k if k.is_home() && b.residents > 0 && mealtime => 1.0,
                 _ => continue,
             };
             if self.puffs.len() < MAX_SMOKE && self.rng.f32() < rate * dt / z {
