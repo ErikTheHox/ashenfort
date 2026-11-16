@@ -85,6 +85,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
+| `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
 
 `final-defense --selftest FILE.png` opens the window, runs for 240 frames, saves what is on
@@ -92,7 +93,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 29 integration tests (`tests/sim.rs`):
+`cargo test` runs 31 integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -123,6 +124,8 @@ screen and quits. It proves the window path works on a given machine.
 27. A carpenter's makes barrels and carts from wood.
 28. A yard with only a woodcutter near empties its wood toward the houses, until told to keep it.
 29. A warehouse beside a mill pulls grain, and haulers supply the mill.
+30. Settlers come in groups of a morning, with children and (for ten) a wagon; travellers two or three together; nobody sets out after dark.
+31. A group far from the village at bedtime camps, and walks in next morning.
 
 ## Measured performance
 

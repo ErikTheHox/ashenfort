@@ -141,6 +141,12 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Settlers in groups, wagons and camps (2026-11-16)
+
+- **On the road** (`settlers_wagon.png`): ten settlers walking in by day. The last of them drives a horse-drawn wagon under canvas; the others walk ahead.
+- **Camp** (`settlers_camp.png`): a group caught far from the village at bedtime. Five tents for ten people, round a fire that lights the ground. They walk on in the morning.
+- **Town hall panel** (`store_panel_hall.png`): the hall now shows `A-KEEP` for goods that are only made near it, instead of `A-EMPTY`.
+
 ## Economy, phase 7a: what stores gather and send away (2026-11-16)
 
 - **Store panel** (`store_panel_hall.png`, `store_panel_yard.png`): click a store to open it. Each good shows what the store holds, its room, and its setting. Green gathers the good, orange sends it away, grey keeps it.

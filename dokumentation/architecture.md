@@ -171,6 +171,18 @@ and bakeries keep their output in `Building::stored`; idle villagers claim one s
 errand, fetch it and carry it to a store. A crew with nothing to do claims its own workplace's
 slots before anything else. Errands and building sites share the same claim mechanism.
 
+## Groups on the road
+
+Newcomers and travellers are set down by `Game::spawn_group`, which gives each member the group's
+number (`Npc::party`) and, for ten settlers or more, marks the first as driving the wagon
+(`Npc::wagon`; drawn behind them with its horse, unloaded when they arrive). `gather_settlers`
+adds to `Game::settlers_due` each morning and `immigrate` sends `next_group` of them when it can.
+A walker in `State::Arrive` or `State::Leave` who is far from the hall after dark - by the sun,
+not by the villager's own staggered hours, so a group stops in the same tick - goes into
+`State::Camp`, joining the group's `Camp` in `Game::camps` or starting one, and remembers what
+to go back to (`Npc::back`). The path is kept, so in the morning they simply walk on.
+`Npc::on_the_way` covers both walking in and camped on the way in, for the head counts.
+
 ## Hauling (`sim/haul.rs`)
 
 Every store has a `Flow` for every good: `policy` is what the player set (`Auto` by default,

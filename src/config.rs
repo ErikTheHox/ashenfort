@@ -113,11 +113,27 @@ pub const TOWN_HOUSE_PEOPLE: usize = 100;
 pub const STONE_MINE_PEOPLE: usize = 80;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants are considered this often - rarely: most who come to stay are
-/// travellers who liked what they saw. They come if there is food in store
-/// to see everyone through to the next harvest, and not too many are already
-/// without a roof.
-pub const IMMIGRATION_TICKS: u64 = 2400;
+/// Immigrants come in groups. While there is food in store to see everyone
+/// through to the next harvest, IMMIGRANTS_PER_DAY more people (fewer in
+/// winter, `IMMIGRATION_BY_SEASON`) make up their minds to come, up to
+/// IMMIGRANTS_WAITING; once there are enough of them for the next group -
+/// GROUP_SIZE people, about a third of them children if that leaves more
+/// than two grown - and fewer than MAX_HOMELESS are without a roof, the
+/// group sets out of a morning, at most GROUPS_PER_DAY a day. A group of
+/// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
+/// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
+pub const IMMIGRATION_TICKS: u64 = 600;
+pub const IMMIGRANTS_PER_DAY: f32 = 6.0;
+pub const IMMIGRANTS_WAITING: f32 = 24.0;
+pub const GROUP_SIZE: (u32, u32) = (4, 12);
+pub const GROUPS_PER_DAY: u8 = 2;
+pub const WAGON_GROUP: u32 = 10;
+pub const WAGON_FOOD: u32 = 60;
+/// Nobody walks the roads by night: whoever is still more than CAMP_FAR from
+/// the town hall at bedtime makes camp - a fire, and a tent for every two -
+/// with those of their group within CAMP_NEAR, and goes on in the morning.
+pub const CAMP_FAR: f32 = 400.0;
+pub const CAMP_NEAR: f32 = 60.0;
 
 // --- Old roads -------------------------------------------------------------------
 /// Roads laid long ago run from this many gates at the map's edges in toward
@@ -134,7 +150,8 @@ pub const PEOPLE_PER_TAVERN: usize = 200;
 /// A tavern lodges up to TAVERN_BEDS travellers a night, at TAVERN_NIGHT coin each.
 pub const TAVERN_BEDS: u8 = 20;
 pub const TAVERN_NIGHT: u32 = 2;
-/// Travellers are considered this often (outside winter), and come this likely.
+/// Travellers are considered this often by day (outside winter), and come
+/// this likely, two or three together.
 pub const TRAVELLER_TICKS: u64 = 900;
 pub const TRAVELLER_CHANCE: f32 = 0.7;
 /// The chance that a traveller stays for good after a night: in a village

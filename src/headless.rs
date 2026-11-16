@@ -245,6 +245,44 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 300.0, y: 256.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("pasture.png"), 4);
         }
+        "camp" => {
+            // Ten settlers with their wagon on the road by day; and a group
+            // caught out by nightfall, in camp.
+            let mut game = Game::with_world(World::blank(2048), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 1024.5, y: 1024.5, dx: 1.0, dy: 0.0 });
+            game.set_stock(Cargo::Food, 3000);
+            let mut frame = Frame::new(320, 180);
+            let centre = |game: &Game| {
+                let group: Vec<_> = game.npcs.iter().filter(|n| n.party > 0 && !n.guest && n.on_the_way()).collect();
+                let k = group.len().max(1) as f32;
+                (group.iter().map(|n| n.x).sum::<f32>() / k, group.iter().map(|n| n.y).sum::<f32>() / k)
+            };
+            while game.clock.day_frac() < 0.5 {
+                game.tick();
+            }
+            game.spawn_group(500.5, 1024.5, 10, None);
+            for _ in 0..120 {
+                game.tick();
+            }
+            let (x, y) = centre(&game);
+            renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("camp_wagon.png"), 4);
+            while game.clock.day_frac() < game.clock.schedule().2 - 0.03 {
+                game.tick();
+            }
+            game.spawn_group(60.5, 1024.5, 10, None);
+            let day = game.clock.day();
+            while game.clock.day() == day {
+                game.tick();
+            }
+            let (x, y) = game.camps.first().map_or((1024.0, 1024.0), |c| (c.x, c.y));
+            for _ in 0..30 {
+                renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.1);
+            }
+            save_png(&frame, &Path::new(&args.out).join("camp_night.png"), 4);
+            println!("{} camps, {} on the way, {} horses", game.camps.len(), game.arriving(), game.horses);
+        }
         other => {
             eprintln!("unknown scenario '{other}'");
             std::process::exit(2);

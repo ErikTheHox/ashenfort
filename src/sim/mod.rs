@@ -21,6 +21,7 @@ use crate::world::*;
 use building::*;
 use nav::{build_field, Field, Nav};
 use npc::{output_of, Cargo, Npc, State};
+use std::ops::Range;
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 use sweep::{Sweep, Task};
@@ -35,6 +36,15 @@ pub struct Census {
     pub building: usize,
     pub carrying: usize,
     pub children: usize,
+}
+
+/// A camp on the road: where a group stopped for the night.
+#[derive(Clone, Copy, Debug)]
+pub struct Camp {
+    pub x: f32,
+    pub y: f32,
+    pub party: u32,
+    pub people: u8,
 }
 
 pub enum Command {
@@ -173,6 +183,14 @@ pub struct Game {
     pub(crate) pop: usize,
     pub(crate) hearths: usize,
     pub(crate) stores: Vec<u16>,
+    /// People who have made up their minds to come, the size of the next
+    /// group of them, how many groups have set out today, the number the
+    /// next group goes by, and the camps on the roads tonight.
+    pub settlers_due: f32,
+    pub next_group: u32,
+    groups_today: u8,
+    next_party: u32,
+    pub camps: Vec<Camp>,
     /// Loads for the haulers to move (`Game::plan_hauls`).
     pub hauls: Vec<haul::Haul>,
     /// How many buildings and sites there were when the stores last worked
@@ -275,6 +293,11 @@ impl Game {
             pop: 0,
             hearths: 0,
             stores: Vec::new(),
+            settlers_due: 0.0,
+            next_group: (GROUP_SIZE.0 + GROUP_SIZE.1) / 2,
+            groups_today: 0,
+            next_party: 1,
+            camps: Vec::new(),
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
@@ -955,7 +978,7 @@ impl Game {
 
     /// Villagers in the village with no home.
     pub fn homeless(&self) -> usize {
-        self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && !n.guest).count()
+        self.npcs.iter().filter(|n| n.home == NONE && !n.on_the_way() && !n.guest).count()
     }
 
     /// Travellers resting in the village or on the road through it.
@@ -970,7 +993,7 @@ impl Game {
 
     /// Newcomers still on the road in.
     pub fn arriving(&self) -> usize {
-        self.npcs.iter().filter(|n| n.state == State::Arrive && !n.guest).count()
+        self.npcs.iter().filter(|n| n.on_the_way() && !n.guest).count()
     }
 
     pub fn children(&self) -> usize {
@@ -1389,7 +1412,7 @@ impl Game {
             let sheltered = home.is_none() && self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern));
             if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
-            } else if n.state != State::Arrive && !n.guest {
+            } else if !n.on_the_way() && !n.guest {
                 n.cold += if home.is_some() { COLD_UNHEATED } else { COLD_HOMELESS };
             }
             n.thirst = if home.is_some() && !wet[n.home as usize] { n.thirst + 1 } else { 0 };
@@ -1432,6 +1455,7 @@ impl Game {
         }
         self.tend_herds(day);
         self.feed_horses();
+        self.gather_settlers();
         self.grow_saplings();
         self.regrow_forest();
         self.renew_wild(season);
@@ -1619,7 +1643,7 @@ impl Game {
             farm_children = self.npcs.iter().filter(|n| n.home != NONE && farm_home[n.home as usize] && !n.adult(day)).count();
         }
         for n in self.npcs.iter_mut() {
-            if n.state == State::Arrive || n.guest {
+            if n.on_the_way() || n.guest {
                 continue;
             }
             let looking = (n.id as u64 + pass).is_multiple_of(8);
@@ -1709,43 +1733,62 @@ impl Game {
         }
     }
 
-    /// Now and then, people walk in from the edge of the map - if there is
-    /// food to see everyone through to the next harvest. They do not wait for
-    /// a bed: they will build their own. Few take to the road in winter.
-    fn immigrate(&mut self) {
-        let pop = self.npcs.len();
-        let eager = self.rng.f32() < IMMIGRATION_BY_SEASON[self.clock.season()];
-        let unhoused = self.homeless() + self.arriving();
-        if !eager || !self.hall_built() || unhoused >= MAX_HOMELESS || self.edible() <= pop as u32 * self.lean_days() {
-            return;
-        }
-        let size = self.world.size as f32;
-        for attempt in 0..12 {
-            // Most come by the old roads; failing that, from anywhere.
-            let along = self.rng.range(8.0, size - 8.0);
-            let side = self.rng.below(4);
-            let (x, y) = match side {
-                _ if attempt == 0 => self.world.gate(self.rng.below(OLD_ROADS)),
-                0 => (along, 6.0),
-                1 => (along, size - 6.0),
-                2 => (6.0, along),
-                _ => (size - 6.0, along),
-            };
-            if !self.far.as_ref().is_some_and(|f| f.reaches(x, y)) {
-                continue;
-            }
-            for _ in 0..1 + self.rng.below(3) {
-                let (ox, oy) = (self.rng.range(-3.0, 3.0), self.rng.range(-3.0, 3.0));
-                self.spawn_immigrant(x + ox, y + oy);
-            }
-            return;
+    /// Each morning more people make up their minds to come, while there is
+    /// food to see everyone through to the next harvest. Few do in winter.
+    fn gather_settlers(&mut self) {
+        self.groups_today = 0;
+        if self.hall_built() && self.edible() > self.npcs.len() as u32 * self.lean_days() {
+            self.settlers_due = (self.settlers_due + IMMIGRANTS_PER_DAY * IMMIGRATION_BY_SEASON[self.clock.season()]).min(IMMIGRANTS_WAITING);
         }
     }
 
-    /// Now and then, outside winter, travellers come walking through: in by
-    /// one of the old roads, by way of the village, and out by another.
+    /// Is it day, with the given part of it (0..1 of the working day) on?
+    fn daytime(&self, part: Range<f32>) -> bool {
+        let (wake, evening, _) = self.clock.schedule();
+        part.contains(&((self.clock.day_frac() - wake) / (evening - wake)))
+    }
+
+    /// Immigrants come in groups, by the old roads, setting out of a morning
+    /// once enough of them have gathered for the next group and those who
+    /// came before have roofs. They do not wait for beds: they will build
+    /// their own.
+    fn immigrate(&mut self) {
+        // Well into the day no camp is left standing (one whose people did
+        // not live to strike it would otherwise stay).
+        if self.daytime(0.2..1.0) {
+            self.camps.clear();
+        }
+        let size = self.next_group;
+        let unhoused = self.homeless() + self.arriving();
+        if !self.daytime(0.0..0.5) || self.groups_today >= GROUPS_PER_DAY || self.settlers_due < size as f32 || !self.hall_built() || unhoused >= MAX_HOMELESS {
+            return;
+        }
+        let edge = self.world.size as f32;
+        for attempt in 0..12 {
+            // Most come by the old roads; failing that, from anywhere.
+            let along = self.rng.range(8.0, edge - 8.0);
+            let side = self.rng.below(4);
+            let (x, y) = match side {
+                _ if attempt < 6 => self.world.gate(self.rng.below(OLD_ROADS)),
+                0 => (along, 6.0),
+                1 => (along, edge - 6.0),
+                2 => (6.0, along),
+                _ => (edge - 6.0, along),
+            };
+            if self.spawn_group(x, y, size, None) > 0 {
+                self.settlers_due -= size as f32;
+                self.groups_today += 1;
+                self.next_group = GROUP_SIZE.0 + self.rng.below(GROUP_SIZE.1 - GROUP_SIZE.0 + 1);
+                return;
+            }
+        }
+    }
+
+    /// By day, outside winter, travellers come walking through, two or three
+    /// together: in by one of the old roads, by way of the village, and out
+    /// by another.
     fn visit(&mut self) {
-        if self.clock.season() == WINTER || !self.hall_built() || self.rng.f32() >= TRAVELLER_CHANCE {
+        if self.clock.season() == WINTER || !self.hall_built() || !self.daytime(0.0..0.8) || self.rng.f32() >= TRAVELLER_CHANCE {
             return;
         }
         // They keep to the old roads: in by one gate and out by another, so
@@ -1753,18 +1796,50 @@ impl Game {
         let road = self.rng.below(OLD_ROADS);
         let other = (road + 1 + self.rng.below(OLD_ROADS - 1)) % OLD_ROADS;
         let (from, to) = (self.world.gate(road), self.world.gate(other));
-        if !self.far.as_ref().is_some_and(|f| f.reaches(from.0, from.1) && f.reaches(to.0, to.1)) {
-            return;
+        if self.far.as_ref().is_some_and(|f| f.reaches(to.0, to.1)) {
+            let size = 2 + self.rng.below(2);
+            self.spawn_group(from.0, from.1, size, Some(to));
         }
-        for _ in 0..1 + self.rng.below(3) {
-            let (ox, oy) = (self.rng.range(-3.0, 3.0), self.rng.range(-3.0, 3.0));
+    }
+
+    /// Sets a group down at a point on its way to the town hall, and returns
+    /// how many of them found a way from there. Travellers (`exit`: where
+    /// they go on to) are all grown. Of settlers, about a third are children
+    /// if that leaves more than two grown; and a group of WAGON_GROUP or
+    /// more has a wagon, driven by its first.
+    pub fn spawn_group(&mut self, x: f32, y: f32, size: u32, exit: Option<(f32, f32)>) -> u32 {
+        if !self.far.as_ref().is_some_and(|f| f.reaches(x, y)) {
+            return 0;
+        }
+        let children = if exit.is_none() && size - size / 3 > 2 { size / 3 } else { 0 };
+        let (party, day) = (self.next_party, self.clock.day() as i32);
+        let first = self.npcs.len();
+        // In a column toward the village, the first of them - who drives the
+        // wagon, if there is one - at the back.
+        let (cx, cy) = self.centre();
+        let d = (cx - x).hypot(cy - y).max(1.0);
+        let (ux, uy) = ((cx - x) / d, (cy - y) / d);
+        for k in 0..size {
+            let ahead = if k == 0 { 0.0 } else { 5.0 + k as f32 * 3.0 };
+            let (ox, oy) = (self.rng.range(-2.0, 2.0), self.rng.range(-2.0, 2.0));
             let before = self.npcs.len();
-            self.spawn_immigrant(from.0 + ox, from.1 + oy);
+            self.spawn_immigrant(x + ux * ahead + ox, y + uy * ahead + oy);
+            let young = self.rng.below(CHILD_DAYS as u32 - 8) as i32;
             if let Some(n) = self.npcs.get_mut(before) {
-                n.guest = true;
-                n.exit = to;
+                n.party = party;
+                if let Some(to) = exit {
+                    (n.guest, n.exit) = (true, to);
+                } else if k >= size - children {
+                    n.born = day - young;
+                }
             }
         }
+        let came = (self.npcs.len() - first) as u32;
+        if let Some(n) = self.npcs.get_mut(first).filter(|_| exit.is_none() && came >= WAGON_GROUP) {
+            n.wagon = true;
+        }
+        self.next_party += (came > 0) as u32;
+        came
     }
 
     /// Adds a newcomer at a point and sends them to the town hall. Does nothing

@@ -84,6 +84,16 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 stamp(buf, fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7);
             }
         }
+        // A camp's fire on the road.
+        for (i, c) in game.camps.iter().enumerate() {
+            let (fx, fy) = cam.to_frame(fw, fh, c.x, c.y);
+            let r = (56.0 / z).max(1.5);
+            if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
+                continue;
+            }
+            let f = 0.86 + (hash2(i as u32 + 7919, flicker, 41) & 255) as f32 / 255.0 * 0.14;
+            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, f * dark.powf(0.7));
+        }
         // Guards on the night shift carry lamps: brightest on the walker, the
         // light falling off along the way behind them.
         let night = night_of(&game.clock);

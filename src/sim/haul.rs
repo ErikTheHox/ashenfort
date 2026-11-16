@@ -82,7 +82,8 @@ impl Game {
     /// Works out what every store pulls, empties and keeps, where the player
     /// has left it to the store: it pulls a good if it is the nearest store
     /// (that keeps the good) to anyone who uses it, empties it if it is the
-    /// nearest only to those who make it, and keeps it otherwise. Done again
+    /// nearest only to those who make it - but for the town hall - and keeps
+    /// it otherwise. Done again
     /// whenever something has been built, marked out or removed, and every
     /// FLOW_TICKS besides.
     pub(super) fn plan_flows(&mut self) {
@@ -136,7 +137,8 @@ impl Game {
                 b.flow[g] = match b.policy[g] {
                     _ if b.kind().store_room(g) == 0 => Flow::Keep,
                     Flow::Auto if wants[k][g] => Flow::Pull,
-                    Flow::Auto if gives[k][g] => Flow::Empty,
+                    // The town hall is the middle of the village: it has nowhere to send things.
+                    Flow::Auto if gives[k][g] && b.kind() != Kind::TownHall => Flow::Empty,
                     Flow::Auto => Flow::Keep,
                     set => set,
                 };

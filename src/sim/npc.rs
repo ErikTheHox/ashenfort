@@ -9,7 +9,7 @@
 use super::building::*;
 use super::haul::Haul;
 use super::sweep::{Step, Task};
-use super::Game;
+use super::{Camp, Game};
 use crate::config::*;
 use crate::rng::hash2;
 use crate::time::WINTER;
@@ -39,6 +39,8 @@ pub enum State {
     ToStore,
     /// On the way to pick up goods waiting at a mine or an apiary.
     ToFetch,
+    /// In camp for the night, on the road (`Npc::back` is what comes after).
+    Camp,
     /// Carrying food or water from a store to a market.
     ToDeliver,
     ToLoiter,
@@ -203,6 +205,11 @@ pub struct Npc {
     /// Once they have made up their mind to go, `leave_day` is 0.
     pub guest: bool,
     pub leave_day: u32,
+    /// The group this one came with (0: none), whether they drive its wagon,
+    /// and what they were doing before they made camp for the night.
+    pub party: u32,
+    pub wagon: bool,
+    pub back: State,
     pub exit: (f32, f32),
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
@@ -246,6 +253,9 @@ impl Npc {
             ty: y,
             guest: false,
             leave_day: 0,
+            party: 0,
+            wagon: false,
+            back: State::Wait,
             exit: (x, y),
             stroll: NONE,
             drop: NONE,
@@ -262,6 +272,11 @@ impl Npc {
     /// Children do not work; they grow up after CHILD_DAYS.
     pub fn adult(&self, day: u32) -> bool {
         day as i32 - self.born >= CHILD_DAYS
+    }
+
+    /// On the road to the village: walking in, or camped on the way.
+    pub fn on_the_way(&self) -> bool {
+        self.state == State::Arrive || (self.state == State::Camp && self.back == State::Arrive)
     }
 
     /// Personal offset to the daily schedule, so the village does not move as one.
@@ -353,6 +368,39 @@ impl Game {
         self.npcs = npcs;
     }
 
+    fn far_from_town(&self, n: &Npc) -> bool {
+        let (x, y) = self.centre();
+        (n.x - x).hypot(n.y - y) > CAMP_FAR
+    }
+
+    /// Stops for the night: at the group's camp if there is one near, else
+    /// a new one right here.
+    fn make_camp(&mut self, n: &mut Npc) {
+        let near = |c: &Camp| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < CAMP_NEAR;
+        let k = self.camps.iter().position(near).unwrap_or_else(|| {
+            self.camps.push(Camp { x: n.x, y: n.y, party: n.party, people: 0 });
+            self.camps.len() - 1
+        });
+        let camp = &mut self.camps[k];
+        // Round the fire, each a little further along.
+        let a = camp.people as f32 * 2.4;
+        (n.tx, n.ty) = (camp.x + a.cos() * 7.0, camp.y + a.sin() * 7.0);
+        camp.people += 1;
+        (n.back, n.state) = (n.state, State::Camp);
+    }
+
+    /// Morning: on along the road. The camp is struck when the last has left it.
+    fn break_camp(&mut self, n: &mut Npc) {
+        let near = |c: &Camp| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < CAMP_NEAR;
+        if let Some(k) = self.camps.iter().position(near) {
+            self.camps[k].people = self.camps[k].people.saturating_sub(1);
+            if self.camps[k].people == 0 {
+                self.camps.swap_remove(k);
+            }
+        }
+        n.state = n.back;
+    }
+
     /// Frees the villager's bed, job and errand.
     pub(super) fn release(&mut self, n: &Npc) {
         if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
@@ -379,7 +427,19 @@ impl Game {
         let my_turn = (now.tick + n.id as u64).is_multiple_of(20);
         // The guards on the night shift are up when everyone else is abed.
         let watch = self.hall == Some(n.job) && night_shift(n, night_of(&self.clock));
+        // Nobody walks the roads by night: far from the village, they camp.
+        // (By the sun, not their own hours, so a group stops as one.)
+        let dark = now.t >= now.sleep || now.t < now.wake;
+        if dark && matches!(n.state, State::Arrive | State::Leave) && self.far_from_town(n) {
+            self.make_camp(n);
+        }
         match n.state {
+            State::Camp => {
+                self.drift(n, 0.6);
+                if !dark {
+                    self.break_camp(n);
+                }
+            }
             State::Home => {
                 if (phase != Phase::Night || watch) && my_turn {
                     self.decide(n, phase, now.day);
@@ -1108,7 +1168,7 @@ impl Game {
         if (phase == Phase::Day && n.state != State::Arrive) || n.fed_day == day {
             return;
         }
-        n.fed_day = day;
+        let last_fed = std::mem::replace(&mut n.fed_day, day);
         // What keeps least is eaten first: milk, then meat and fish, then bread,
         // then whatever else is in store - wheat and flour as porridge - and
         // honey when there is nothing else.
@@ -1133,6 +1193,9 @@ impl Game {
                     n.ale_day = day;
                 }
             }
+            // Nothing here: on to a store that has food, if any has - and only
+            // if none has does the day go by hungry.
+            None if Cargo::EDIBLE.iter().any(|&c| self.stock(c) > 0) => n.fed_day = last_fed,
             None => n.hunger += 1,
         }
     }
@@ -1370,6 +1433,13 @@ impl Game {
                     self.visitors += 1;
                 } else if n.state == State::Arrive {
                     self.arrived += 1;
+                    // The group's wagon is unloaded; its horse and the wagon stay.
+                    if std::mem::take(&mut n.wagon) {
+                        let food = self.put(n.at, Cargo::Food, WAGON_FOOD);
+                        self.tally(Cargo::Food, food, 0);
+                        self.put(n.at, Cargo::HorseCarts, 1);
+                        self.horses += 1;
+                    }
                     self.eat(n, phase, day);
                 }
                 n.state = State::Wait;

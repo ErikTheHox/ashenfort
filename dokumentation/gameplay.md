@@ -215,8 +215,9 @@ They do not open stone mines; stone has no use yet.
 
 Goods are kept in the town hall, in warehouses and in storage yards. Each store holds its own
 goods, up to its room for each; a storage yard takes only wood, stone, coal and iron. People carry
-what they gather to the nearest store with room for it, eat at the nearest store that has food,
-and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
+what they gather to the nearest store with room for it, eat at the nearest store that has food
+(a store with none is no supper: they walk on to one that has, and go hungry only when no store
+has any), and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
 Fires, building sites and the like draw on the stores nearest them. Pointing at a store shows
 what it holds, and what the village holds in all.
 
@@ -233,7 +234,8 @@ Every store has a setting for every good it keeps:
 
 Every store starts on `AUTO` for everything. A building looks to the nearest store that keeps a
 good. The store **pulls** a good if anyone who uses it looks to that store, **empties** it if only
-those who make it do, and **keeps** it otherwise. It is worked out again whenever something is
+those who make it do, and **keeps** it otherwise. The town hall, being the middle of the village,
+never empties anything unless you tell it to: it keeps what is only made near it. It is worked out again whenever something is
 built, marked out or removed.
 
 | Uses | Goods |
@@ -455,10 +457,10 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   town - up to four, from 50 people. Pointing at the town hall shows the guards and their pay.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
-- **Travellers** walk in by the old roads outside winter, rest a night at the tavern (the town
+- **Travellers** walk in by the old roads by day outside winter, two or three together, rest a night at the tavern (the town
   hall if there is none) - in one of its 20 beds, at 2 coin a night, while there are beds free - buy provisions at the market if a stall is minded and the village has
   food to spare, and walk on. Some stay for good: 3% in a hungry village, 10% in a fed one, 20%
-  in a fed one with a tavern. They are now the main way people come to live in the village.
+  in a fed one with a tavern.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.
   They play around the house from first light until they are called in, do not work, grow up in
   a year, then leave to make a home of their own.
@@ -467,8 +469,20 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Cold:** on winter nights the homeless take shelter in the tavern or the town hall, where it
   is warm; out in the open, winter nights kill a grown villager after four; in a house with no fuel
   the cold builds slowly — a winter without fuel takes the children and the old.
-- **Newcomers** who come to stay are few: now and then a family walks in, when there is food to
-  see everyone through to the next harvest. They do not wait for a bed.
+- **Newcomers** come to stay in groups, not one by one:
+  - While there is food to see everyone through to the next harvest, about six more people a
+    day make up their minds to come (three in ten of that in winter), up to 24 waiting.
+  - Once there are enough of them for the next group - 4 to 12 people - and fewer than eight
+    villagers are without a roof, the group sets out of a morning by one of the old roads. At
+    most two groups set out in a day. So some days nobody comes, and then a band does.
+  - About a third of a group are children, when that leaves more than two grown-ups.
+  - A group of ten or more brings a horse-drawn wagon with 60 food. The horse and the wagon
+    (a horse cart) stay with the village.
+  - They do not wait for a bed: they build their own.
+- **Nobody walks the roads by night.** Newcomers and travellers alike - coming or going - who
+  are still more than 400 px from the town hall at bedtime make camp where they are: a fire and
+  a tent for every two, the wagon drawn up beside it. In the morning the camp is struck and
+  they walk on. No group sets out after dark.
 
 ## Knowing how things stand
 

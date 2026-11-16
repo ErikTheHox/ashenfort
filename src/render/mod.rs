@@ -145,6 +145,7 @@ impl Renderer {
         world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
         animals_pass(game, cam, self.time, frame);
         horses_pass(game, cam, self.time, frame);
+        camps_pass(game, cam, flicker, frame);
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
         yards_pass(game, cam, frame);
@@ -807,6 +808,67 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 horse(frame, x, y, a);
             }
         }
+    }
+    // A group of settlers' wagon: the horse behind its driver, drawing a
+    // wagon with a load under canvas.
+    for n in game.npcs.iter().filter(|n| n.wagon && n.visible()) {
+        // Which way they are going: toward the next point on their way.
+        let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
+        let d = (tx - n.x).hypot(ty - n.y).max(0.001);
+        let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
+        let a = uy.atan2(ux);
+        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, a);
+        let (hx, hy) = (a.cos().round() as i32, a.sin().round() as i32);
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x - ux * 14.0, n.y - uy * 14.0);
+        let (long, wide): (i32, i32) = if z == 1 { (3, 1) } else { (1, 0) };
+        for k in -long..=long {
+            for s in -wide..=wide {
+                let colour = if k.abs() == long { [112, 78, 46] } else if s == 0 { [214, 204, 176] } else { [186, 176, 150] };
+                frame.put(fx + k * hx - s * hy, fy + k * hy + s * hx, colour);
+            }
+            // The wheels, fore and aft.
+            if z == 1 && k.abs() == 2 {
+                frame.put(fx + k * hx - 2 * hy, fy + k * hy + 2 * hx, [50, 38, 30]);
+                frame.put(fx + k * hx + 2 * hy, fy + k * hy - 2 * hx, [50, 38, 30]);
+            }
+        }
+    }
+}
+
+/// Camps on the road: a fire in a ring of stones, and a tent for every two
+/// who stopped there for the night.
+fn camps_pass(game: &Game, cam: &Camera, flicker: u32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let z = cam.zoom;
+    for (i, c) in game.camps.iter().enumerate() {
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, c.x, c.y);
+        if fx < -30 || fy < -30 || fx > frame.w as i32 + 30 || fy > frame.h as i32 + 30 {
+            continue;
+        }
+        let tents = (c.people.div_ceil(2) as i32).clamp(1, 6);
+        for k in 0..tents {
+            let a = k as f32 / tents as f32 * std::f32::consts::TAU + i as f32;
+            let (tx, ty) = cam.to_frame(frame.w, frame.h, c.x + a.cos() * 16.0, c.y + a.sin() * 16.0);
+            // Canvas over a ridge pole, the sunward side lighter, the door dark.
+            let (half, tall) = if z == 1 { (3, 2) } else { (1, 1) };
+            for dy in -tall..=tall {
+                for dx in -half..=half {
+                    let colour = if dy == 0 { [150, 138, 110] } else if dy < 0 { [222, 212, 184] } else { [188, 178, 150] };
+                    frame.put(tx + dx, ty + dy, colour);
+                }
+            }
+            frame.put(tx + half, ty, [40, 34, 30]);
+        }
+        // The fire: stones round it, and the flames never still.
+        let glow = [[255, 196, 84], [255, 150, 60], [240, 110, 50]][(hash2(i as u32, flicker, 43) % 3) as usize];
+        if z == 1 {
+            for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                frame.put(fx + dx, fy + dy, [112, 108, 104]);
+            }
+        }
+        frame.put(fx, fy, glow);
     }
 }
 

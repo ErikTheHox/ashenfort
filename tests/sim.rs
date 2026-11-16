@@ -852,3 +852,67 @@ fn carpenter_makes_barrels_and_carts() {
     assert!(game.barrels > 0 && game.carts > 0, "barrels {} and carts {} should have been made", game.barrels, game.carts);
     assert!(game.wood < 300, "from the wood in store");
 }
+
+/// Settlers come in groups, of a morning, with children among them, and
+/// travellers two or three together; nobody sets out after dark.
+#[test]
+fn newcomers_come_in_groups() {
+    let mut game = bare_game(22);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    // (The first settlers would keep newcomers away until they had roofs.)
+    game.npcs.clear();
+    for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+    }
+    game.set_stock(Cargo::Food, 3000);
+    (game.settlers_due, game.next_group) = (10.0, 10);
+    // Every group seen: whether travellers, its size, its children.
+    let mut groups: std::collections::BTreeMap<u32, (bool, usize, usize)> = Default::default();
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        let (wake, evening, _) = game.clock.schedule();
+        let day = game.clock.day();
+        for party in game.npcs.iter().map(|n| n.party).filter(|&p| p > 0) {
+            if !groups.contains_key(&party) {
+                assert!((wake..evening).contains(&game.clock.day_frac()), "a group set out at {:.2} of the day", game.clock.day_frac());
+                let members: Vec<_> = game.npcs.iter().filter(|n| n.party == party).collect();
+                groups.insert(party, (members[0].guest, members.len(), members.iter().filter(|n| !n.adult(day)).count()));
+            }
+        }
+    }
+    let settlers: Vec<_> = groups.values().filter(|g| !g.0).collect();
+    assert_eq!(settlers.first().map(|g| (g.1, g.2)), Some((10, 3)), "the first group: ten, three of them children ({groups:?})");
+    assert!(settlers.len() <= 4 * GROUPS_PER_DAY as usize);
+    assert!(groups.values().any(|g| g.0), "travellers should have come by");
+    assert!(groups.values().filter(|g| g.0).all(|g| (2..=3).contains(&g.1) && g.2 == 0), "travellers go two or three together: {groups:?}");
+    // The ten brought a wagon: its horse and the wagon stay.
+    assert_eq!((game.horses, game.horse_carts), (1, 1));
+}
+
+/// A group still far from the village at bedtime makes camp, and walks on
+/// in the morning.
+#[test]
+fn groups_on_the_road_camp_by_night() {
+    let mut game = Game::with_world(World::blank(2048), 23);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    // Shortly before bedtime, a group sets out from a long way off.
+    while game.clock.day_frac() < game.clock.schedule().2 - 0.03 {
+        game.tick();
+    }
+    assert_eq!(game.spawn_group(60.0, 1024.0, 6, None), 6);
+    let group = |game: &Game| game.npcs.iter().filter(|n| n.party > 0 && !n.guest).map(|n| (n.state, (n.x - 1024.0).hypot(n.y - 1024.0))).collect::<Vec<_>>();
+    let day = game.clock.day();
+    while game.clock.day() == day {
+        game.tick();
+    }
+    assert_eq!(game.camps.len(), 1, "one camp for the group: {:?}", game.camps);
+    assert_eq!(game.camps[0].people, 6);
+    assert!(group(&game).iter().all(|&(state, away)| state == State::Camp && away > CAMP_FAR), "all in camp, out on the road: {:?}", group(&game));
+    assert_eq!(game.arriving(), 6, "they still count as on their way");
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.camps.is_empty(), "the camp is struck in the morning");
+    // (A traveller who chose to stay counts among those arrived, too.)
+    assert!(game.arriving() == 0 && game.arrived >= 6, "and they walk in by day: {} on the way, {} arrived", game.arriving(), game.arrived);
+}
