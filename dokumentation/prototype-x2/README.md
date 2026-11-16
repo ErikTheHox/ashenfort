@@ -141,6 +141,12 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Life, part 4: the market and going home together (2026-11-16)
+
+- **Winter dusk** (`village_winter_dusk_after.png`): the village after all four parts. Fires have benches, workplaces with nobody in them are dark, and people stand talking in the firelight.
+- **Market:** haulers now stock it like any other load, and only while someone minds a stall.
+- **Going home:** the people of one fire leave in three bands, so the dark ways are walked in company.
+
 ## Life, part 3: watching and moments (2026-11-16)
 
 - **Watching** (`life_moment_watching.png`): a house frame going up, builders at its door, and a villager standing off to the side turned to the work.

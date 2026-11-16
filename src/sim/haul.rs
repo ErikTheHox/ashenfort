@@ -158,6 +158,7 @@ impl Game {
     /// - A keeping store nearly full sends a load to the nearest with room to spare.
     /// - A store among houses that has run low on food altogether is brought
     ///   whichever kind another store has most of.
+    /// - A market with a stall minded is brought the water or food it wants.
     /// - A workshop with hands at work and less than a load to work on is
     ///   brought one from the nearest store that has it.
     pub(super) fn plan_hauls(&mut self) {
@@ -249,6 +250,22 @@ impl Game {
                 .max_by_key(|&(amount, ..)| amount);
             if let Some((_, s, c)) = most.filter(|&(amount, ..)| amount >= 3 * load) {
                 hauls.push(Haul { from: s, to: t, cargo: c, loads: 1, urgent: true });
+            }
+        }
+        // A market with someone minding a stall is brought what it most
+        // wants: urgently, if it has none of it.
+        for (i, market) in self.buildings.iter().enumerate() {
+            let Some(market) = market.as_ref().filter(|b| b.built && b.kind() == Kind::Market && b.workers > 0) else { continue };
+            let Some(cargo) = self.market_needs(market) else { continue };
+            let due = |c: Cargo| market.goods[c as usize] + coming(i as u16, c);
+            let (have, most) = if cargo == Cargo::Water { (due(cargo), MARKET_WATER) } else { (Cargo::EDIBLE.iter().map(|&c| due(c)).sum(), MARKET_FOOD) };
+            if have >= most {
+                continue;
+            }
+            let holds = |&&(s, b): &&(u16, &Building)| free(s, b, cargo) > 0;
+            if let Some(&(s, _)) = stores.iter().filter(holds).min_by(|a, b| apart(a.1, market).total_cmp(&apart(b.1, market))) {
+                let loads = (most - have).div_ceil(load).min(2);
+                hauls.push(Haul { from: s, to: i as u16, cargo, loads: loads as u8, urgent: market.goods[cargo as usize] == 0 });
             }
         }
         for (i, shop) in self.buildings.iter().enumerate() {

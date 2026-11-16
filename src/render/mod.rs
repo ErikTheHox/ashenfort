@@ -588,7 +588,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToDeliver | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave
     )
 }
 

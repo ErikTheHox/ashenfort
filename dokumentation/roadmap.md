@@ -135,4 +135,9 @@ Bubbles are small (7 x 7) and hidden when zoomed out; breaks and talks cost real
    through anything walkable and keep to the porch after dark; a finished building gets a small
    crowd, a burst of hearts and a flag, and its first resident moves in with a bundle. *(done)*
 4. The market is stocked by the haulers' pull, and people fetch food and water there while a stall
-   is minded; people walking at night keep together.
+   is minded; people walking at night keep together. *(done)*
+
+Places villagers could use next, on the same seats-and-facing mechanism (`Kind::seats`): a well
+to draw water at and talk by; a notice board at the town hall to read; market stalls to browse;
+a hitching rail at the logistics center (7b); a porch seat at each house; a pier end to sit on;
+graves to visit.

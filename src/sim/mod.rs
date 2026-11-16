@@ -1027,7 +1027,7 @@ impl Game {
             } else {
                 c.no_job += 1;
                 c.building += matches!(n.state, State::Build | State::ToBuild) as usize;
-                c.carrying += (matches!(n.state, State::ToFetch | State::ToDeliver) || (n.state == State::ToStore && n.carry > 0)) as usize;
+                c.carrying += (n.state == State::ToFetch || (n.state == State::ToStore && n.carry > 0)) as usize;
             }
         }
         c
@@ -1392,7 +1392,7 @@ impl Game {
             let (x, y, needs) = (b.pose.x, b.pose.y, b.water > WELL_REACH && b.residents > 0);
             wet[i] = !needs;
             if needs {
-                let near = |m: &&usize| self.buildings[**m].as_ref().is_some_and(|m| m.goods[Cargo::Water as usize] > 0 && (m.pose.x - x).powi(2) + (m.pose.y - y).powi(2) < MARKET_REACH * MARKET_REACH);
+                let near = |m: &&usize| self.buildings[**m].as_ref().is_some_and(|m| m.workers > 0 && m.goods[Cargo::Water as usize] > 0 && (m.pose.x - x).powi(2) + (m.pose.y - y).powi(2) < MARKET_REACH * MARKET_REACH);
                 if let Some(&m) = markets.iter().find(near) {
                     if let Some(m) = self.buildings[m].as_mut() {
                         m.goods[Cargo::Water as usize] -= 1;

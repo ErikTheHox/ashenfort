@@ -1052,3 +1052,34 @@ fn a_finished_building_draws_a_crowd() {
     assert!(!game.npcs.iter().any(|n| n.state == State::Cheer), "and gone on its way");
     assert_eq!(strays, 0, "no child at play far from its porch after dark");
 }
+
+/// Haulers stock a market while someone minds a stall there; one with
+/// nobody to mind it is brought nothing.
+#[test]
+fn haulers_stock_a_minded_market() {
+    let village = |farm: bool| {
+        let mut game = bare_game(27);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+        }
+        // (Stalls are minded by a farm's people.)
+        if farm {
+            game.place_built(pose(Kind::Farm, 256.0, 420.0, 0.0, -1.0)).unwrap();
+        }
+        let market = game.place_built(pose(Kind::Market, 256.0, 320.0, 0.0, -1.0)).unwrap();
+        game.set_stock(Cargo::Food, 2000);
+        game.set_stock(Cargo::Water, 150);
+        let (mut hauled, mut stocked) = (false, 0);
+        for _ in 0..2 * DAY_TICKS {
+            game.tick();
+            hauled |= game.hauls.iter().any(|h| h.to == market);
+            stocked = stocked.max(Game::market_food(game.buildings[market as usize].as_ref().unwrap()));
+        }
+        (hauled, stocked, game.buildings[market as usize].as_ref().unwrap().workers)
+    };
+    let (hauled, stocked, minders) = village(true);
+    assert!(minders > 0 && hauled && stocked > 0, "a minded market is stocked ({minders} minding, hauls {hauled}, {stocked} food)");
+    let (hauled, stocked, minders) = village(false);
+    assert!(minders == 0 && !hauled && stocked == 0, "nobody minds it, nothing is brought ({minders} minding, hauls {hauled}, {stocked} food)");
+}

@@ -122,7 +122,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store |
 | Storage yard | `5` | A yard of trodden earth behind a rail fence, its piles of logs, stone, coal and iron as high as the stores are full | — | 8 | Stores wood, stone, coal and iron in the open (200, 150, 100, 100); quick to build |
 | Tavern | `K` | The longest house in the village: a thatched inn with two chimneys, a row of windows lit at night and a red sign, a storehouse with barrels behind one end, a stable behind the other, four tables with benches and four lanterns in front | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
-| Market | `R` | Three striped stalls with stock behind them, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; carters stock it from the stores; travellers buy provisions here for coin |
+| Market | `R` | Three striped stalls with stock behind them, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a planked pier about as long as a river is wide, barrels for the catch | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
@@ -313,9 +313,12 @@ a tool for every one of them, in proportion when there are fewer. One tool in si
 each day. The smithy forges only as many as are wanted: one for every such worker.
 
 Markets are where the village is fed. Each keeps a stock of its own - up to 60 food and 30
-water - carried up from the stores by whoever has nothing else to do. Households eat supper at
-the market near them if it has food, else at a store, and draw their day's water from it.
-Travellers buy their provisions from its stalls. A market sets out more stalls the more it holds.
+water - which the haulers bring from the nearest store that has it, like any other load: two
+loads at a time, and urgently when the market has run out of what it wants. Households eat
+supper at the market near them if it has food, else at a store, and draw their day's water from
+it. All of that only while someone minds a stall: a market with nobody at it is brought nothing
+and hands nothing out. Travellers buy their provisions from its stalls. A market sets out more
+stalls the more it holds.
 
 Ale is drunk at the tavern first: of an evening every grown-up there has a mug while there is
 any. At supper the rest of the village has one too, while more than 20 is left. The more of the
@@ -448,9 +451,12 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
   where they sit out the evening before going in.
 - **Their own hours:** nobody keeps exactly the common hours. Each villager's day is shifted,
-  the same every day: about a third rise up to an hour before the rest and turn in as much
-  earlier, the others up to an hour and three quarters later. So a morning starts with a few
-  early risers and an evening thins out by degrees.
+  the same every day: about a third rise up to an hour before the rest, the others up to an hour
+  and three quarters later. So a morning starts with a few early risers.
+- **Going home together:** the evening ends by fire, not by person. Those who share a fire pit
+  go home in three bands, each at its own hour, so the dark ways are walked in company and a
+  neighbourhood's windows go dark a few houses at a time. (Those with no fire keep their own
+  hour.)
 - **Talk:** villagers who come within a few steps of one another by day - on their way somewhere,
   standing about a fire or the tavern, or farming side by side - now and then stop and talk,
   turned to each other, for three to eight seconds, and then go on (and not again for a while).

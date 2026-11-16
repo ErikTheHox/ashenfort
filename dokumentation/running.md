@@ -94,7 +94,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 34 integration tests (`tests/sim.rs`):
+`cargo test` runs 35 integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -130,6 +130,7 @@ screen and quits. It proves the window path works on a given machine.
 32. Some villagers are up before the common hour and some abed after it; people who meet by day stop to talk briefly, never at night.
 33. People sit on the benches round a fire; millers and bakers take breaks on the bench outside, but not while food is short.
 34. People go and watch a building go up; when it is finished a crowd stops to look and its flag is raised; after dark children at play keep to their porch.
+35. Haulers stock a market while a stall is minded, and bring nothing to one that is not.
 
 ## Measured performance
 

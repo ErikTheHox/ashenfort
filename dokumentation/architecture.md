@@ -197,7 +197,8 @@ point, for the watchers (`watch_site`) and the children's gangs (`pick_play_spot
 `Npc::bundle` is set by `assign` and cleared on the porch.
 
 Each villager's hours are shifted by `Npc::stagger`, from `-T_EARLY` to `1 - T_EARLY` of
-`T_STAGGER`.
+`T_STAGGER`. The night begins at `Npc::bedtime` instead: the same spread, but hashed from the
+villager's fire pit and one of three bands, so a fire's people leave together.
 
 ## Groups on the road
 
@@ -226,8 +227,9 @@ loads, urgent) by the rules in `gameplay.md`. It counts what is already on its w
 (`Npc::drop` set) and what someone has set out to fetch from a store (`Npc::site` with nothing
 carried yet), so a load is not promised twice. `claim_errand` hands the nearest haul to whoever is
 free and takes a load off its count. The carrier fetches at `site`, carries to `drop` - a store,
-where the load is put without counting as made again, or a workshop, where it goes into
-`Building::input`.
+where the load is put without counting as made again; a workshop, where it goes into
+`Building::input`; or a minded market, where it goes on the stalls (`Building::goods`). Markets
+have no carters of their own any more.
 
 ## Warmth
 
