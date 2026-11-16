@@ -513,10 +513,11 @@ pub const HARVEST_PX_PER_FOOD: u32 = 4;
 pub const CARRY_MAX: u8 = 10;
 
 // --- Forest, game and stone ------------------------------------------------
-/// Ticks to fell one tree, the wood it gives, and how much is carried before
-/// walking it to the hall.
+/// Ticks to fell one tree, the wood it gives for each TREE_PIXELS of crown
+/// brought down, and how much is carried before walking it to the hall.
 pub const CHOP_TICKS: u32 = 300;
 pub const WOOD_PER_TREE: u8 = 2;
+pub const TREE_PIXELS: u32 = 41;
 pub const WOOD_CARRY: u8 = 6;
 /// Anyone with nothing else to do fells trees while the stores have room for
 /// wood, and forages while there is less than FOOD_SHORT_DAYS of food per head.

@@ -1841,11 +1841,12 @@ impl Game {
         }
         let mut planting = 0;
         // Only a forester leaves a sapling at the stump.
-        if self.fell(n.tx, n.ty, cutter) {
+        let wood = self.fell(n.tx, n.ty, cutter);
+        if wood > 0 {
             n.cargo = Cargo::Wood;
-            n.carry += WOOD_PER_TREE;
+            n.carry = n.carry.saturating_add(wood);
             if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.made[0] += WOOD_PER_TREE as u32;
+                b.made[0] += wood as u32;
                 b.note_work(n.tx, n.ty);
             }
             // A woodcutter is a forester too: besides the sapling left at the

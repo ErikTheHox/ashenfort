@@ -356,9 +356,9 @@ impl Game {
     }
 
     /// Brings down the tree at a point, and with `replant` - a forester's
-    /// way - sets a sapling at the stump. Returns false if there was nothing
-    /// big enough to give wood.
-    pub(super) fn fell(&mut self, x: f32, y: f32, replant: bool) -> bool {
+    /// way - sets a sapling at the stump. Returns the wood it gives, by how
+    /// much crown came down: none if there was nothing big enough.
+    pub(super) fn fell(&mut self, x: f32, y: f32, replant: bool) -> u8 {
         // A tree is only its crown's pixels, and the axe lands near the edge
         // of it. So the whole crown is found first: its middle is the leafy
         // point near by deepest from open ground (no crown is wider than 7),
@@ -390,7 +390,9 @@ impl Game {
             }
             (best.0, best.2, best.3)
         };
-        let reach = (depth as f32).sqrt() + 1.0;
+        // Deeper than any crown: thick forest, where no crown stands apart,
+        // so it comes down a middling tree's worth at a time.
+        let reach = if depth >= 64 { 5.5 } else { (depth as f32).sqrt() + 1.0 };
         let r = reach.ceil() as i32;
         let mut cleared = 0;
         for dy in -r..=r {
@@ -410,10 +412,13 @@ impl Game {
                 self.world.touch(px.clamp(0, top) as usize, py.clamp(0, top) as usize);
             }
         }
-        if replant && cleared >= 5 {
+        if cleared < 5 {
+            return 0;
+        }
+        if replant {
             self.plant_sapling(cx, cy);
         }
-        cleared >= 5
+        ((cleared * WOOD_PER_TREE as u32 + TREE_PIXELS / 2) / TREE_PIXELS).clamp(1, WOOD_CARRY as u32) as u8
     }
 
     /// Is there a tree here to fell? With `any`, whatever stands; without,
