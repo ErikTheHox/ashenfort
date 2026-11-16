@@ -565,19 +565,19 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (near.unwrap_or(99), ux, uy)
             });
             let Some((_, ux, uy)) = toward.min_by_key(|t| t.0) else { continue };
-            let (hx, hy) = (b.pose.x + ux * 7.0, b.pose.y + uy * 7.0);
+            let (hx, hy) = (b.pose.x + ux * 14.0, b.pose.y + uy * 14.0);
             let spin = time * 2.0 + i as f32;
-            for k in 0..6 {
-                let (s, c) = (spin + k as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
-                for r in 1..5 {
+            for k in 0..8 {
+                let (s, c) = (spin + k as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                for r in 1..9 {
                     let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + c * r as f32, hy + s * r as f32 * 0.5);
-                    frame.put(fx, fy, if r == 4 { [150, 112, 66] } else { [96, 70, 44] });
+                    frame.put(fx, fy, if r >= 7 { [150, 112, 66] } else { [96, 70, 44] });
                 }
             }
-            for k in 0..10u32 {
+            for k in 0..20u32 {
                 let h = crate::rng::hash2(i as u32, k, (time * 6.0) as u32);
-                let (ox, oy) = ((h & 15) as f32 / 2.0 - 4.0, ((h >> 4) & 7) as f32 / 2.0);
-                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + ux * 4.0 + ox, hy + uy * 4.0 + oy);
+                let (ox, oy) = ((h & 31) as f32 / 2.0 - 8.0, ((h >> 5) & 15) as f32 / 2.0);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + ux * 8.0 + ox, hy + uy * 8.0 + oy);
                 frame.put(fx, fy, [210, 228, 240]);
             }
             continue;
@@ -586,18 +586,25 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         // into the wind, standing across it - seen from above, a turning
         // white cross, foreshortened.
         let into = toward * std::f32::consts::TAU;
-        let (hx, hy) = (b.pose.x - into.cos() * 5.5, b.pose.y - into.sin() * 5.5);
+        let (hx, hy) = (b.pose.x - into.cos() * 11.0, b.pose.y - into.sin() * 11.0);
         let across = (toward + 0.25) * std::f32::consts::TAU;
         let (ax, ay) = (across.cos(), across.sin());
         let (wx, wy) = (-ay, ax);
         for arm in 0..4 {
             let a = turn + i as f32 + arm as f32 * std::f32::consts::FRAC_PI_2;
             let (s, c) = a.sin_cos();
-            for k in 1..9 {
+            // The cloth of each sail lies to one side of its arm, a pixel wide.
+            let (px, py) = (-ax * s + wx * c * 0.35, -ay * s + wy * c * 0.35);
+            let len = (px * px + py * py).sqrt().max(0.01);
+            for k in 1..17 {
                 let r = k as f32;
                 let (x, y) = (hx + ax * c * r + wx * s * r * 0.35, hy + ay * c * r + wy * s * r * 0.35);
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-                frame.put(fx, fy, if k < 2 { [70, 54, 40] } else if (k as f32 * z) as i32 % 3 == 0 { [196, 190, 176] } else { [238, 234, 226] });
+                frame.put(fx, fy, if k < 3 { [70, 54, 40] } else if (k as f32 * z) as i32 % 3 == 0 { [196, 190, 176] } else { [238, 234, 226] });
+                if k >= 4 {
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x + px / len, y + py / len);
+                    frame.put(fx, fy, [214, 208, 194]);
+                }
             }
         }
     }

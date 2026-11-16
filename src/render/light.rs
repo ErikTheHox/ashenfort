@@ -62,8 +62,8 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 // The tavern is never dark.
                 Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 44.0, 1.0),
                 // A baker's oven burns through the night.
-                Kind::Bakery => (b.pose.x - b.pose.dx * 7.5, b.pose.y - b.pose.dy * 7.5, 14.0, 0.7),
-                Kind::Smithy => (b.pose.x - b.pose.dy * 8.5, b.pose.y + b.pose.dx * 8.5, 14.0, 0.8),
+                Kind::Bakery => (b.pose.x - b.pose.dx * 15.0, b.pose.y - b.pose.dy * 15.0, 28.0, 0.7),
+                Kind::Smithy => (b.pose.x - b.pose.dy * 17.0, b.pose.y + b.pose.dx * 17.0, 28.0, 0.8),
                 k if k.is_home() && home[i] > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, glow(i, home[i])),
                 // Nothing to light on a cold fire, a well, a bridge or an empty house.
                 Kind::FirePit | Kind::Well | Kind::Bridge | Kind::House | Kind::TownHouse => continue,

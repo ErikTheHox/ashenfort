@@ -404,16 +404,19 @@ fn ui_shots(game: Game, args: &Args) {
 /// One of every building, at several angles, on open ground: to see that each
 /// can be told apart and that roofs are lit from one side whatever way they turn.
 fn gallery(args: &Args) {
-    let mut world = World::blank(1024);
-    // Rock, coal and iron for the mines to stand by.
-    for (x0, ground) in [(40, G_ROCK), (150, G_COAL), (260, G_IRON)] {
-        for y in 300..360 {
-            for x in x0..x0 + 80 {
+    let mut world = World::blank(1280);
+    // A field each of rock, coal and iron for the mines.
+    let mines = [(Kind::Mine, 120.5, G_ROCK), (Kind::CoalMine, 300.5, G_COAL), (Kind::IronMine, 480.5, G_IRON)];
+    for (_, x0, ground) in mines {
+        for y in 1030..1260 {
+            for x in x0 as usize - 75..x0 as usize + 75 {
                 world.ground[y * world.size + x] = ground;
             }
         }
     }
     let mut game = Game::with_world(world, args.seed);
+    // A node for every mine to stand on: closer together than a map would have them.
+    game.world.nodes = mines.iter().flat_map(|&(_, x, ground)| [(x, 1090.5, ground), (x, 1205.5, ground)]).collect();
     game.autonomy = false;
     // Everything else needs a town hall first. It stands with the other
     // kinds at twice the scale, which have rows of their own further down.
@@ -430,10 +433,10 @@ fn gallery(args: &Args) {
             }
         }
     }
-    for (i, kind) in [Kind::Mine, Kind::CoalMine, Kind::IronMine].iter().enumerate() {
-        for (k, degrees) in [90.0f32, 300.0].iter().enumerate() {
+    for (kind, x, _) in mines {
+        for (k, (y, degrees)) in [(1090.5, 90.0f32), (1205.5, 300.0)].into_iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
-            let pose = Pose { span: 0, kind: *kind, x: 60.0 + i as f32 * 110.0 + k as f32 * 40.0 + 0.5, y: 390.0 + k as f32 * 6.0, dx: c, dy: s };
+            let pose = Pose { span: 0, kind, x, y, dx: c, dy: s };
             match game.place_built(pose) {
                 Ok(idx) => {
                     // Fill some of the storage slots, to see the blocks.
@@ -456,7 +459,7 @@ fn gallery(args: &Args) {
             w.ground[y * w.size + x] = crate::world::G_WATER;
         }
     }
-    for (i, kind) in [Kind::Mill, Kind::Bakery, Kind::Market, Kind::Dock, Kind::Smithy, Kind::Well].iter().enumerate() {
+    for (i, kind) in [Kind::Market, Kind::Dock, Kind::Well].iter().enumerate() {
         for (k, degrees) in [270.0f32, 30.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
             let pose = Pose { span: 0, kind: *kind, x: 40.0 + i as f32 * 62.0 + 0.5, y: 462.5 - k as f32 * 36.0, dx: c, dy: s };
@@ -465,8 +468,9 @@ fn gallery(args: &Args) {
             }
         }
     }
-    // A farm, a warehouse and the tavern, facing south and turned.
-    for (kind, x) in [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5)] {
+    // A farm, a warehouse, the tavern and the workshops, facing south and turned.
+    let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5)];
+    for (kind, x) in big {
         for (y, degrees) in [(820.5, 90.0f32), (950.5, 20.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
             if let Err(e) = game.place_built(Pose { span: 0, kind, x, y, dx: c, dy: s }) {
@@ -481,7 +485,7 @@ fn gallery(args: &Args) {
             println!("  could not place {}: {e}", kind.name());
         }
     }
-    for (name, x, y) in [("gallery_top", 240.0, 135.0), ("gallery_mines", 240.0, 360.0), ("gallery_new", 180.0, 440.0)] {
+    for (name, x, y) in [("gallery_top", 240.0, 135.0), ("gallery_new", 180.0, 440.0)] {
         let mut frame = Frame::new(480, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
@@ -511,15 +515,20 @@ fn gallery(args: &Args) {
         }
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
     }
-    let mut frame = Frame::new(600, 270);
-    renderer.render(&game, &Camera { x: 300.0, y: 885.0, zoom: 1 }, &mut frame, 0.0);
-    save_png(&frame, &Path::new(&args.out).join("gallery_big.png"), 3);
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 480, 780.0, 885.0), ("gallery_mines", 480, 300.0, 1145.0)];
+    for (name, w, x, y) in big_shots {
+        let mut frame = Frame::new(w, 270);
+        renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+        save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
+    }
     // At night: lit roof windows and doors.
     game.clock.tick = DAY_TICKS as u64 * 93 / 100;
     let mut frame = Frame::new(240, 70);
     renderer.render(&game, &Camera { x: 120.0, y: 605.0, zoom: 1 }, &mut frame, 0.0);
     save_png(&frame, &Path::new(&args.out).join("gallery_homes_night.png"), 6);
-    let mut frame = Frame::new(600, 270);
-    renderer.render(&game, &Camera { x: 300.0, y: 885.0, zoom: 1 }, &mut frame, 0.0);
-    save_png(&frame, &Path::new(&args.out).join("gallery_big_night.png"), 3);
+    for (name, w, x, y) in &big_shots[..2] {
+        let mut frame = Frame::new(*w, 270);
+        renderer.render(&game, &Camera { x: *x, y: *y, zoom: 1 }, &mut frame, 0.0);
+        save_png(&frame, &Path::new(&args.out).join(format!("{name}_night.png")), 3);
+    }
 }

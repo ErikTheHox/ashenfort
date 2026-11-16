@@ -153,11 +153,11 @@ impl Game {
         // Once there is grain to grind, a mill out by the farms, and for
         // every mill a bakery in the village.
         let (mills, bakeries) = (of(Kind::Mill), of(Kind::Bakery));
-        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_at(Kind::Mill, &stores, (20.0, 70.0)) {
+        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_at(Kind::Mill, &stores, (48.0, 140.0)) {
             return;
         }
         // Workshops stand by the stores they draw on.
-        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (20.0, 60.0)) {
+        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (48.0, 120.0)) {
             return;
         }
         // Guard posts where the roads come into town.
@@ -169,7 +169,7 @@ impl Game {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
-        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_at(Kind::Brewery, &stores, (20.0, 60.0)) {
+        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_at(Kind::Brewery, &stores, (48.0, 120.0)) {
             return;
         }
         // A village of some size opens a coal mine and an iron mine, where
@@ -179,7 +179,7 @@ impl Game {
                 return;
             }
         }
-        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (20.0, 60.0)) {
+        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (48.0, 120.0)) {
             return;
         }
         if afford(Kind::FirePit) {
