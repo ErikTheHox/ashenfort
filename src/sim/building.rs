@@ -1748,6 +1748,8 @@ pub struct Building {
     pub since: u32,
     /// What it has made: so far this year, and all of last year.
     pub made: [u32; 2],
+    /// Ticks it has been on fire (0: not burning).
+    pub burning: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).
     pub goods: [u32; GOODS],

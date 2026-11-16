@@ -389,6 +389,37 @@ pub const SOLDIER_SHARE: usize = 3;
 pub const SOLDIER_PAY: u32 = 1;
 pub const DRILL_PLACES: usize = 16;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
+
+// --- The dead -------------------------------------------------------------------
+/// The dead come in groups of RAID_GROUP skeletons from one place
+/// RAID_DISTANCE from the town hall, deep in the forest: the first group on
+/// the morning FIRST_RAID_DAY days after the hall was marked, then one every
+/// RAID_DAYS - two, now and then, as the years go by (a quarter of the time
+/// in the second year, half in the third...).
+pub const RAID_GROUP: u32 = 4;
+pub const RAID_DISTANCE: f32 = 1500.0;
+pub const FIRST_RAID_DAY: u32 = 8;
+pub const RAID_DAYS: u32 = 3;
+/// A skeleton shambles at SKELETON_SPEED, sees the living within
+/// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
+/// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
+/// SKELETON_HP blows (an arrow is one, a spear two) to put it down.
+pub const SKELETON_SPEED: f32 = 0.35;
+pub const SKELETON_SIGHT: f32 = 48.0;
+pub const STRIKE_REACH: f32 = 4.0;
+pub const STRIKE_TICKS: u16 = 60;
+pub const SOLDIER_WOUNDS: u8 = 3;
+pub const SKELETON_HP: u8 = 3;
+/// A building the dead set alight burns for BURN_TICKS, charring as it
+/// goes (a step every BURN_STEP ticks), and is gone. Stone does not burn:
+/// the town hall and the armory.
+pub const BURN_TICKS: u32 = 7200;
+/// A villager who sees one of the dead within FEAR_RADIUS runs for the
+/// nearest building that is not on fire and hides in it for at least
+/// HIDE_TICKS, until none of the dead is that near.
+pub const FEAR_RADIUS: f32 = 64.0;
+pub const HIDE_TICKS: u64 = 600;
+pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;
 pub const TOOL_LIFE: u32 = 16;
 pub const SMITHY_MIN_IRON: u32 = 10;

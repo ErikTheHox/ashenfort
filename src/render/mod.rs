@@ -155,6 +155,8 @@ impl Renderer {
         flags_pass(game, cam, self.time, frame);
         people_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, frame);
+        dead_pass(game, cam, self.time, frame);
+        flames_pass(game, cam, self.time, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
@@ -473,6 +475,64 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
 /// Villagers: a figure with hands and tools at full zoom (`figure`), a head
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
+/// The dead: bare bone, a rusted blade swung at whatever they strike.
+fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    let w = &game.world;
+    let z = cam.zoom;
+    for s in game.skeletons.iter().filter(|s| w.inside(s.x as i32, s.y as i32)) {
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y);
+        if fx < -8 || fy < -8 || fx > frame.w as i32 + 7 || fy > frame.h as i32 + 7 {
+            continue;
+        }
+        let (head, body): (Rgb, Rgb) = ([232, 228, 212], [196, 190, 172]);
+        if 4 / z >= 4 {
+            let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
+            let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+            let act = if s.striking { Act::Slash } else { Act::Walk };
+            let (frames, fps) = act.frames();
+            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6) as u32 % frames;
+            figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None });
+        } else {
+            // Pale against the forest even far off.
+            frame.put(fx, fy - 1, head);
+            frame.put(fx, fy, body);
+            if z <= 4 {
+                frame.put(fx + 1, fy, head);
+            }
+        }
+    }
+}
+
+/// Flames dancing over the roof of every building on fire.
+fn flames_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    const FLAME: [Rgb; 3] = [[255, 214, 96], [244, 132, 44], [196, 62, 30]];
+    let beat = (time * 8.0) as u32;
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.burning > 0) else { continue };
+        let r = b.kind().radius();
+        let (cx, cy) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
+        let rf = (r / cam.zoom as f32) as i32 + 2;
+        if cx < -rf || cy < -rf || cx > frame.w as i32 + rf || cy > frame.h as i32 + rf {
+            continue;
+        }
+        // More flame as the fire takes hold, then less as it burns out.
+        let t = b.burning as f32 / crate::config::BURN_TICKS as f32;
+        let tongues = (r * r * 0.25 * (t * 4.0).min(1.0).min((1.0 - t) * 3.0 + 0.2)) as u32;
+        for k in 0..tongues {
+            let h = hash2(i as u32, k, beat + k % 3);
+            let (u, v) = (((h & 255) as f32 / 255.0 - 0.5) * 2.0 * r, (((h >> 8) & 255) as f32 / 255.0 - 0.5) * 2.0 * r);
+            let (x, y) = b.pose.world(u, v);
+            if !b.pose.contains(x, y, 0.0) {
+                continue;
+            }
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            let c = FLAME[((h >> 16) % 3) as usize];
+            frame.put(fx, fy, c);
+            frame.put(fx, fy - 1, FLAME[0]);
+        }
+    }
+}
+
 /// The soldiers out of doors: spearmen in iron caps and blue-grey, with
 /// spear and shield; bowmen hooded in green, with the bow.
 fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
@@ -625,7 +685,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee
     )
 }
 

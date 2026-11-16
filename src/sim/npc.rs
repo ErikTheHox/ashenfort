@@ -65,6 +65,10 @@ pub enum State {
     Gone,
     /// Could not find a way; tries again when the timer runs out.
     Wait,
+    /// Running from the dead to the shelter of a building (`Npc::dest`),
+    /// and hiding in it till they have gone by.
+    Flee,
+    Hide,
 }
 
 /// What a villager going to a store needs of it.
@@ -302,7 +306,7 @@ impl Npc {
     }
 
     pub fn visible(&self) -> bool {
-        self.state != State::Home
+        !matches!(self.state, State::Home | State::Hide)
     }
 
     /// Children do not work; they grow up after CHILD_DAYS.
@@ -540,6 +544,10 @@ impl Game {
 
     /// Returns false when the villager has starved.
     fn step_npc(&mut self, n: &mut Npc, now: &Now) -> bool {
+        // Cut down by the dead, or walked on out of the world.
+        if n.state == State::Gone {
+            return false;
+        }
         let o = n.stagger();
         let phase = if now.t < now.wake + o || now.t >= now.sleep + n.bedtime() {
             Phase::Night
@@ -621,6 +629,12 @@ impl Game {
                     n.timer -= 1;
                 } else {
                     self.decide(n, phase, now.day);
+                }
+            }
+            // Out again once the dead have gone by.
+            State::Hide => {
+                if my_turn && now.tick >= n.chat_until && !self.dead_near(n.x, n.y, FEAR_RADIUS) {
+                    (n.state, n.timer) = (State::Wait, 0);
                 }
             }
             State::Work => {
@@ -1636,6 +1650,11 @@ impl Game {
                 n.timer = STONE_TICKS;
             }
             State::Leave => n.state = State::Gone,
+            // In, and the door barred.
+            State::Flee => {
+                (n.state, n.at) = (State::Hide, n.dest);
+                n.chat_until = self.clock.tick + HIDE_TICKS;
+            }
             State::ToStore | State::Arrive => {
                 n.at = n.dest;
                 if n.state == State::Arrive && n.guest {

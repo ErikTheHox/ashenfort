@@ -923,6 +923,34 @@ fn garrison_enlists_villagers() {
     assert_eq!(game.spears, 20 - soldiers as u32, "each took a spear");
 }
 
+/// The dead come on the morning they are due, walk in on the town hall and
+/// go on to set the houses alight, and a house on fire burns down.
+#[test]
+fn the_dead_come_and_houses_burn() {
+    let mut game = bare_game(35);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [160.0, 190.0, 320.0, 350.0] {
+        game.place_built(pose(Kind::House, x, 300.0, 0.0, -1.0)).unwrap();
+    }
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.raids = true;
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.skeletons.is_empty(), "not before day {FIRST_RAID_DAY}");
+    // On to the night before the first raid.
+    game.clock.tick += (FIRST_RAID_DAY as u64 - 1) * DAY_TICKS as u64;
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.raids_sent, 1);
+    let alight = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        game.buildings.iter().flatten().any(|b| b.burning > 0)
+    });
+    assert!(alight, "the dead should set a house alight");
+    let houses = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).count();
+    run(&mut game, BURN_TICKS + DAY_TICKS / 4);
+    assert!(game.burnt > 0 && game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).count() < houses, "a house on fire burns down");
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]

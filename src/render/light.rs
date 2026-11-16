@@ -72,6 +72,8 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 }
             }
             let (x, y, radius, strength) = match b.kind() {
+                // A building on fire lights up everything around it.
+                _ if b.burning > 0 => (b.pose.x, b.pose.y, 70.0 + b.kind().radius() * 2.0, 1.3),
                 Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 92.0, 1.15),
                 Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 48.0, 0.8),
                 // The tavern is never dark.

@@ -60,7 +60,20 @@ keep a stock in hand so a garrison can be refilled when it is needed.
    while its kit is in store and the coin covers every soldier's pay for 4 days, and never
    past one in three of the grown people. Soldiers eat a meal a day from the stores, are paid
    1 coin a day, and by day the first 16 drill in the yard (`sim::war`).
-3. Skeletons: waves, walking in, striking people and buildings, houses burning.
+3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
+   (`sim::dead`):
+   - **Raids:** groups of 4 come from one place 1500 px out from the town hall (nearer on a
+     small map), on day 8 and every 3 days after, in the morning.
+   - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
+     pace. Once at the hall they go from building to building, sliding along walls.
+   - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
+     villager; a soldier falls to 3.
+   - **Fire:** every building they pass within reach is set alight, except stone (the town hall,
+     the armory) and what lies on the ground. A fire burns for a day, charring the roof, and the
+     building is gone.
+   - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
+     in that is not burning, and hide there till the dead are gone.
+   - **Not in tests:** `Game::raids` is on for real games only.
 4. Lances: forming up, hunting, the front line and the bowmen behind it, arrows in flight.
 5. Armour: leatherworker, iron armour.
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.

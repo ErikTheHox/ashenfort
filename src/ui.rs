@@ -1964,6 +1964,13 @@ impl Session {
         if g.arriving() > 0 {
             put(frame, &mut x, 2, format!("COMING {}", g.arriving()), DIM);
         }
+        let (soldiers, bowmen) = g.under_arms();
+        if soldiers > 0 {
+            put(frame, &mut x, 2, format!("SOLDIERS {soldiers} ({bowmen} BOWS)"), INK);
+        }
+        if g.the_dead() > 0 {
+            put(frame, &mut x, 2, format!("THE DEAD {}", g.the_dead()), WARN);
+        }
 
         // Row 2: the stores, as a row of coloured chips with a number each.
         // Only what the village has (and always food and wood). A number turns

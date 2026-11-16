@@ -32,8 +32,9 @@ pub struct Soldier {
     pub arm: Arm,
     /// Arrows in the quiver.
     pub arrows: u8,
-    /// Days gone without a meal.
+    /// Days gone without a meal, and blows taken.
     pub hunger: u8,
+    pub wounds: u8,
     pub duty: Duty,
     pub path: Vec<(f32, f32)>,
     pub next: usize,
@@ -45,7 +46,7 @@ pub struct Soldier {
 impl Soldier {
     fn new(id: u32, x: f32, y: f32, garrison: u16, arm: Arm) -> Soldier {
         let arrows = if arm == Arm::Bow { ARROWS_CARRIED as u8 } else { 0 };
-        Soldier { id, x, y, garrison, arm, arrows, hunger: 0, duty: Duty::ToGarrison, path: Vec::new(), next: 0, drilling: false, look: (x, y + 1.0) }
+        Soldier { id, x, y, garrison, arm, arrows, hunger: 0, wounds: 0, duty: Duty::ToGarrison, path: Vec::new(), next: 0, drilling: false, look: (x, y + 1.0) }
     }
 
     /// Is the soldier out where they can be seen?
@@ -154,6 +155,12 @@ impl Game {
         if let Some(Some(b)) = self.buildings.get_mut(s.garrison as usize) {
             b.residents = b.residents.saturating_sub(1);
         }
+    }
+
+    /// A soldier cut down by the dead.
+    pub(super) fn discharge_fallen(&mut self, s: &Soldier) {
+        self.fallen += 1;
+        self.discharge(s);
     }
 
     /// Soldiers whose garrison has been pulled down go home: they leave.

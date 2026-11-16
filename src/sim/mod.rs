@@ -12,6 +12,7 @@ pub mod nav;
 pub mod npc;
 mod settle;
 pub mod sweep;
+pub mod dead;
 pub mod war;
 mod wild;
 
@@ -106,6 +107,18 @@ pub struct Game {
     pub soldiers: Vec<war::Soldier>,
     /// How many have enlisted since the start.
     pub enlisted: u32,
+    /// The dead walking, where they come from, how many groups have set out,
+    /// and the next one's number.
+    pub skeletons: Vec<dead::Skeleton>,
+    pub raid_from: Option<(f32, f32)>,
+    pub raids_sent: u32,
+    pub next_skeleton: u32,
+    /// Whether the dead come at all (not in tests that do not want them).
+    pub raids: bool,
+    /// Villagers and soldiers the dead have killed, and buildings burnt down.
+    pub killed: u32,
+    pub fallen: u32,
+    pub burnt: u32,
     pub hall: Option<u16>,
     /// Buildings still under construction.
     pub sites: Vec<u16>,
@@ -243,7 +256,9 @@ pub struct Game {
 
 impl Game {
     pub fn new(size: usize, seed: u64) -> Game {
-        Game::with_world(World::generate(size, seed), seed)
+        let mut game = Game::with_world(World::generate(size, seed), seed);
+        game.raids = true;
+        game
     }
 
     pub fn with_world(world: World, seed: u64) -> Game {
@@ -261,6 +276,14 @@ impl Game {
             npcs: Vec::new(),
             soldiers: Vec::new(),
             enlisted: 0,
+            skeletons: Vec::new(),
+            raid_from: None,
+            raids_sent: 0,
+            next_skeleton: 0,
+            raids: false,
+            killed: 0,
+            fallen: 0,
+            burnt: 0,
             hall: None,
             sites: Vec::new(),
             autonomy: true,
@@ -401,9 +424,13 @@ impl Game {
         if tick % RECRUIT_TICKS == 29 {
             self.recruit();
         }
+        if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
+            self.raise_dead();
+        }
         self.celebrate();
         self.step_npcs();
         self.step_soldiers();
+        self.step_dead();
         self.world.decay_wear(tick);
         self.world.grow_crops(tick, self.clock.season());
         self.clock.tick += 1;
@@ -785,7 +812,7 @@ impl Game {
 
     /// Everyone who has died, of whatever cause.
     pub fn deaths(&self) -> u32 {
-        self.starved + self.frozen + self.died_old + self.parched
+        self.starved + self.frozen + self.died_old + self.parched + self.killed + self.fallen
     }
 
     /// Days until the harvest starts coming in (0 while it is).
@@ -949,6 +976,7 @@ impl Game {
             dry: false,
             since: 0,
             made: [0; 2],
+            burning: 0,
             fishing_at: (0.0, 0.0),
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
