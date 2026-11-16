@@ -2,6 +2,7 @@
 
 pub mod figure;
 pub mod font;
+mod bubbles;
 mod light;
 pub mod palette;
 mod particles;
@@ -154,6 +155,7 @@ impl Renderer {
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
+        bubbles::bubbles_pass(game, cam, self.time, frame);
     }
 
     /// Lets smoke build up before a still picture is taken.
@@ -523,6 +525,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (Act::Chop, None)
             } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
                 (Act::Hammer, game.buildings.get(n.site as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)))
+            } else if n.state == State::Chat {
+                // Turned to whoever they are talking with.
+                (Act::Stand, Some(n.look))
             } else {
                 (Act::Stand, Some((n.tx, n.ty)))
             };

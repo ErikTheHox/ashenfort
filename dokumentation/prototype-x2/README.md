@@ -141,6 +141,12 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Life, part 1: bubbles, talk and rhythm (2026-11-16)
+
+- **Talk** (`life_talk_winter_dusk.png`): by the town hall door three villagers have stopped to talk. The bubbles over them show a farmer's sheaf and two hearts.
+- **Bubbles** are 7x7, drawn over the night's darkness so they stay readable. At most twelve show at once, and none when zoomed out.
+- **Own hours:** the houses light up and go dark one by one, because each villager keeps slightly different hours.
+
 ## Settlers in groups, wagons and camps (2026-11-16)
 
 - **On the road** (`settlers_wagon.png`): ten settlers walking in by day. The last of them drives a horse-drawn wagon under canvas; the others walk ahead.

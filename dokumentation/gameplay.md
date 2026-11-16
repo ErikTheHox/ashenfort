@@ -447,6 +447,21 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   may wander over to a neighbouring fire, tavern or market: it is these walks between
   neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
   where they sit out the evening before going in.
+- **Their own hours:** nobody keeps exactly the common hours. Each villager's day is shifted,
+  the same every day: about a third rise up to an hour before the rest and turn in as much
+  earlier, the others up to an hour and three quarters later. So a morning starts with a few
+  early risers and an evening thins out by degrees.
+- **Talk:** villagers who come within a few steps of one another by day - on their way somewhere,
+  standing about a fire or the tavern, or farming side by side - now and then stop and talk,
+  turned to each other, for three to eight seconds, and then go on (and not again for a while).
+  It costs them that time. Travellers talk too; guards on their shift and children do not.
+- **Bubbles:** at full zoom a small picture in a bubble shows over the heads of those talking:
+  their trade (a pick, a sword, a sheaf, a coin, a hammer; a bundle for travellers), what they
+  are short of (water, food, a house), or nothing much (a heart). Now and then someone on their
+  own shows what is on their mind the same way. At most twelve bubbles show at once, and none
+  when the view is zoomed out.
+- **A pause before the turn:** standing about, a villager waits a moment before setting off for
+  a new spot.
 - **Guards:** the town hall takes one worker as a guard for every 25 people (one to twelve). The
   first keeps the watch for nothing; every other is paid 1 coin a day, and guards are hired only
   while the coin would pay them all for 4 days. When it runs short, the last hired go back to

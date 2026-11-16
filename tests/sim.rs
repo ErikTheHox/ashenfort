@@ -577,11 +577,18 @@ fn farms_side_by_side_share_the_land() {
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 100_000);
-    run(&mut game, (YEAR_TICKS as f32 * 0.4) as u32);
+    // The most that stood in the fields at once, before the reaping began.
+    let mut crops = 0;
+    for tick in 0..(YEAR_TICKS as f32 * 0.4) as u32 {
+        game.tick();
+        if tick % 600 == 0 {
+            crops = crops.max(game.world.cover.iter().filter(|&&c| is_crop(c)).count() as u32);
+        }
+    }
     let sown = |i: u16| game.buildings[i as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
     assert_eq!((sown(a), sown(b)), (FIELD_CAP, FIELD_CAP), "both farms should sow a full field");
-    let crops = game.world.cover.iter().filter(|&&c| is_crop(c)).count() as u32;
-    assert!(crops * 100 >= 2 * FIELD_CAP * 97, "two full fields, none counted twice ({crops} pixels)");
+    // (Less the few in a hundred trampled by the paths worn across the fields.)
+    assert!(crops * 100 >= 2 * FIELD_CAP * 90, "two full fields, none counted twice ({crops} pixels)");
 }
 
 /// A farm short of land - here one finished after the sowing - clears the
@@ -915,4 +922,50 @@ fn groups_on_the_road_camp_by_night() {
     assert!(game.camps.is_empty(), "the camp is struck in the morning");
     // (A traveller who chose to stay counts among those arrived, too.)
     assert!(game.arriving() == 0 && game.arrived >= 6, "and they walk in by day: {} on the way, {} arrived", game.arriving(), game.arrived);
+}
+
+/// The village does not move as one: some are up before the common hour,
+/// others still abed after it. And people who meet by day stop to talk for
+/// a moment, then go on - never at night, and never for long.
+#[test]
+fn villagers_keep_their_own_hours_and_stop_to_talk() {
+    let mut game = bare_game(24);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (k, x) in [120.0, 150.0, 180.0, 210.0, 300.0, 330.0, 360.0, 390.0].into_iter().enumerate() {
+        game.place_built(pose(Kind::House, x, 180.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap();
+        if k % 4 == 1 {
+            game.place_built(pose(Kind::FirePit, x + 15.0, 256.0, 0.0, 1.0)).unwrap();
+        }
+    }
+    game.set_stock(Cargo::Food, 3000);
+    game.set_stock(Cargo::Wood, 300);
+    let (mut talks, mut longest, mut by_night) = (0, 0, 0);
+    let mut talking: std::collections::HashMap<u32, u32> = Default::default();
+    let (mut up_early, mut abed_late) = (false, false);
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        let (wake, _, sleep) = game.clock.schedule();
+        let t = game.clock.day_frac();
+        let chatting: Vec<u32> = game.npcs.iter().filter(|n| n.state == State::Chat).map(|n| n.id).collect();
+        talking.retain(|id, _| chatting.contains(id));
+        for id in chatting {
+            let ticks = talking.entry(id).or_insert(0);
+            talks += (*ticks == 0) as u32;
+            *ticks += 1;
+            longest = longest.max(*ticks);
+            by_night += (t < wake - 0.06 || t > sleep + 0.09) as u32;
+        }
+        // (From the second day: on the first everyone starts at the hall door.)
+        if game.clock.day() >= 1 {
+            let housed = || game.npcs.iter().filter(|n| n.home != NONE);
+            up_early |= (wake - 0.03..wake - 0.02).contains(&t) && housed().any(|n| n.state != State::Home);
+            abed_late |= (wake + 0.03..wake + 0.04).contains(&t) && housed().any(|n| n.state == State::Home);
+        }
+    }
+    assert!(up_early && abed_late, "some up before the hour ({up_early}), some abed after it ({abed_late})");
+    assert!(talks > 10, "people should have stopped to talk: {talks} times");
+    assert!(longest <= CHAT_TICKS.1 + 1, "no talk runs on: {longest} ticks");
+    assert_eq!(by_night, 0, "nobody stands talking in the dead of night");
+    assert_eq!(game.starved, 0);
 }

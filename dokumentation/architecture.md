@@ -171,6 +171,20 @@ and bakeries keep their output in `Building::stored`; idle villagers claim one s
 errand, fetch it and carry it to a store. A crew with nothing to do claims its own workplace's
 slots before anything else. Errands and building sites share the same claim mechanism.
 
+## Talk and bubbles
+
+`Game::socialize` runs every 20 ticks by day: villagers who are about (walking to work, a store,
+a fire or home; loitering; or farming) go into a hash map by 8-pixel cell, and when a second lands
+in an occupied cell the two - one time in `CHAT_ODDS` - go into `State::Chat` until
+`Npc::chat_until`, each remembering what to go back to (`Npc::back`) and where the other stands
+(`Npc::look`, which the figure is turned toward). Paths are kept, so walkers simply go on.
+The bubbles are drawing only (`render/bubbles.rs`): the icon follows from the villager's needs
+and trade and a hash, so nothing about them is simulated or saved. They are drawn after the
+night's darkness so they stay readable.
+
+Each villager's hours are shifted by `Npc::stagger`, from `-T_EARLY` to `1 - T_EARLY` of
+`T_STAGGER`.
+
 ## Groups on the road
 
 Newcomers and travellers are set down by `Game::spawn_group`, which gives each member the group's

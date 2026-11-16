@@ -33,8 +33,22 @@ pub const WORK_LATEST: f32 = 0.75;
 pub const SLEEP_LATEST: f32 = 0.90;
 /// How long people sit on their porches before going in for the night.
 pub const PORCH_TIME: f32 = 0.09;
-/// Each villager shifts the schedule by up to this much, so they do not move as one.
-pub const T_STAGGER: f32 = 0.05;
+/// Each villager keeps their own hours, spread over this much of the day:
+/// T_EARLY of that before the common hours - the early risers, who also
+/// turn in early - and the rest after, so a day starts and ends by degrees.
+pub const T_STAGGER: f32 = 0.11;
+pub const T_EARLY: f32 = 0.36;
+/// Villagers who come within CHAT_REACH of one another by day - on their
+/// way somewhere, standing about, or farming side by side - stop to talk,
+/// one time in CHAT_ODDS each second they are near, for CHAT_TICKS; and then
+/// not again for CHAT_REST.
+pub const CHAT_REACH: f32 = 8.0;
+pub const CHAT_ODDS: u32 = 12;
+pub const CHAT_TICKS: (u32, u32) = (60, 160);
+pub const CHAT_REST: u64 = 900;
+/// Standing about, a villager waits this long before setting off for a new
+/// spot: the pause before the turn reads as a thought.
+pub const IDLE_PAUSE: (u32, u32) = (12, 30);
 
 // --- Wear / roads ----------------------------------------------------------
 /// Wear added to the pixel an NPC steps on, and to its 4 neighbours.

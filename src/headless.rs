@@ -190,6 +190,7 @@ pub fn run(args: &Args) {
                     game.tick();
                 }
                 shot(&game, &mut renderer, c, c, 1, &format!("look_{name}"), &args.out);
+                println!("  {name}: {} talking of {} villagers", game.npcs.iter().filter(|n| n.state == State::Chat).count(), game.npcs.len());
             }
             shot(&game, &mut renderer, c, c, 4, "look_winter_noon_z4", &args.out);
         }

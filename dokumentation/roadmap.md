@@ -119,3 +119,20 @@ Decided 2026-11-16, in this order:
       goods, and into workshops. Idle crews carry their own goods out first. *(done)*
    b. Haulers carry with carts. A logistics center has dedicated haulers and horse carts at a
       hitching rail; each horse cart in use needs a fed horse.
+
+## Life in the village (decided 2026-11-16)
+
+For the villagers with free hands, and for how the village reads at a glance. It comes before 7b.
+Bubbles are small (7 x 7) and hidden when zoomed out; breaks and talks cost real working time
+(breaks about a twentieth of the day, and never while food or wood is short).
+
+1. Bubbles, talk and rhythm: icon bubbles over heads, villagers who meet stop to talk, each keeps
+   their own hours, and a pause before the turn when standing about. *(done)*
+2. Places to be: named spots on buildings that villagers claim and face - tavern tables and
+   lanterns, benches round fire pits (which grow a little) and outside workplaces for breaks;
+   lamps lit only while someone is home or at work.
+3. Watching and moments: idle villagers and children watch work and building; children chase
+   through anything walkable and keep to the porch after dark; a finished building gets a small
+   crowd, a burst of hearts and a flag, and its first resident moves in with a bundle.
+4. The market is stocked by the haulers' pull, and people fetch food and water there while a stall
+   is minded; people walking at night keep together.

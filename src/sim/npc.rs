@@ -41,6 +41,9 @@ pub enum State {
     ToFetch,
     /// In camp for the night, on the road (`Npc::back` is what comes after).
     Camp,
+    /// Stopped to talk with someone met on the way (till `Npc::chat_until`,
+    /// then `Npc::back`).
+    Chat,
     /// Carrying food or water from a store to a market.
     ToDeliver,
     ToLoiter,
@@ -210,6 +213,10 @@ pub struct Npc {
     pub party: u32,
     pub wagon: bool,
     pub back: State,
+    /// When the talk they stopped for ends (or ended), and whom or what they
+    /// are turned toward meanwhile.
+    pub chat_until: u64,
+    pub look: (f32, f32),
     pub exit: (f32, f32),
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
@@ -256,6 +263,8 @@ impl Npc {
             party: 0,
             wagon: false,
             back: State::Wait,
+            chat_until: 0,
+            look: (x, y),
             exit: (x, y),
             stroll: NONE,
             drop: NONE,
@@ -279,9 +288,9 @@ impl Npc {
         self.state == State::Arrive || (self.state == State::Camp && self.back == State::Arrive)
     }
 
-    /// Personal offset to the daily schedule, so the village does not move as one.
+    /// Their own hours: earlier or later than the common ones.
     fn stagger(&self) -> f32 {
-        (self.id.wrapping_mul(2_654_435_761) >> 24) as f32 / 256.0 * T_STAGGER
+        ((self.id.wrapping_mul(2_654_435_761) >> 24) as f32 / 256.0 - T_EARLY) * T_STAGGER
     }
 }
 
@@ -440,6 +449,11 @@ impl Game {
                     self.break_camp(n);
                 }
             }
+            State::Chat => {
+                if now.tick >= n.chat_until {
+                    n.state = n.back;
+                }
+            }
             State::Home => {
                 if (phase != Phase::Night || watch) && my_turn {
                     self.decide(n, phase, now.day);
@@ -492,10 +506,16 @@ impl Game {
             State::Stones => self.pick_stones(n, phase, now.day),
             State::Build => self.build(n, phase, now.day, my_turn),
             State::Loiter => {
-                self.drift(n, 0.5);
+                // A pause before setting off for a new spot.
+                if n.timer > 0 {
+                    n.timer -= 1;
+                } else {
+                    self.drift(n, 0.5);
+                }
                 if my_turn {
                     if self.rng.below(24) == 0 {
                         self.pick_loiter_spot(n);
+                        n.timer = IDLE_PAUSE.0 + self.rng.below(IDLE_PAUSE.1 - IDLE_PAUSE.0);
                     }
                     self.decide(n, phase, now.day);
                 }

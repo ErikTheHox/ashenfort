@@ -348,6 +348,9 @@ impl Game {
         if tick % 40 == 7 {
             self.assign();
         }
+        if tick % 20 == 13 {
+            self.socialize();
+        }
         if tick % IMMIGRATION_TICKS == 11 {
             self.immigrate();
         }
@@ -1729,6 +1732,40 @@ impl Game {
             }
             if n.pit == NONE && looking {
                 n.pit = nearest(&pits, &self.buildings, &self.fields, door).map_or(NONE, |(_, p)| p);
+            }
+        }
+    }
+
+    /// Villagers who come close to one another by day sometimes stop to
+    /// talk a while: those on their way somewhere, those standing about, and
+    /// farmers at work side by side. Guards on their shift do not, nor children.
+    fn socialize(&mut self) {
+        if !self.daytime(0.0..1.4) {
+            return;
+        }
+        let (tick, day) = (self.clock.tick, self.clock.day());
+        let mut near: std::collections::HashMap<(i32, i32), usize> = std::collections::HashMap::new();
+        for i in 0..self.npcs.len() {
+            let n = &self.npcs[i];
+            let farming = n.state == State::Work && self.kind_of(n.job) == Some(Kind::Farm);
+            let about = matches!(n.state, State::ToWork | State::ToStore | State::ToLoiter | State::ToHome | State::Loiter);
+            if !(about || farming) || tick < n.chat_until + CHAT_REST || !n.adult(day) || self.hall == Some(n.job) {
+                continue;
+            }
+            let cell = ((n.x / CHAT_REACH) as i32, (n.y / CHAT_REACH) as i32);
+            let Some(&j) = near.get(&cell) else {
+                near.insert(cell, i);
+                continue;
+            };
+            if !hash2(n.id, tick as u32, 51).is_multiple_of(CHAT_ODDS) {
+                continue;
+            }
+            near.remove(&cell);
+            let until = tick + (CHAT_TICKS.0 + hash2(n.id, tick as u32, 52) % (CHAT_TICKS.1 - CHAT_TICKS.0)) as u64;
+            let (a, b) = ((self.npcs[i].x, self.npcs[i].y), (self.npcs[j].x, self.npcs[j].y));
+            for (k, other) in [(i, b), (j, a)] {
+                let n = &mut self.npcs[k];
+                (n.back, n.state, n.chat_until, n.look) = (n.state, State::Chat, until, other);
             }
         }
     }
