@@ -276,30 +276,39 @@ impl River {
         River { across, channels, bends }
     }
 
-    /// Is this pixel on a sand bar? Where the main stream bends, sand
-    /// builds up on the inside of the turn, in the slack water near the bank.
+    /// Is this river pixel on a sand bar? Where the main stream bends, sand
+    /// builds up on the inside of the turn, out from the bank: a pixel is
+    /// sand if the bank - the first dry land inward, whichever channel runs
+    /// between - is near enough, so a bar always grows from the land and
+    /// never floats free of it. Not where the river runs into a lake.
     fn bar(&self, x: usize, y: usize, seed: u32, lake: impl Fn(f32, f32) -> bool) -> bool {
         let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
         let (centre, hw) = self.channels[0][t];
         let bow = self.bends[t];
-        if bow.abs() < RIVER_BEND_WIDEN * 0.6 {
+        // The inside of the turn is the side the chord lies on.
+        let side = bow.signum();
+        if bow.abs() < RIVER_BEND_WIDEN * 0.6 || (c - centre) * side <= 0.0 {
             return false;
         }
-        // The inside of the turn is the side the chord lies on. Measured
-        // square to the course, as the banks are, so the bar runs right up
-        // to the bank and never floats free of it.
+        let at = |k: i32| {
+            let b = c + side * k as f32;
+            if self.across { (x as f32, b) } else { (b, y as f32) }
+        };
+        let dry = |(bx, by): (f32, f32)| bx < 0.0 || by < 0.0 || self.depth(bx as usize, by as usize).0 == 0.0;
+        let Some(k) = (1..(hw * 3.0) as i32 + 2).find(|&k| dry(at(k))) else { return false };
+        let (bx, by) = at(k);
+        if bx >= 0.0 && by >= 0.0 && lake(bx, by) {
+            return false;
+        }
+        // How far out from the bank, measured square to the course as the
+        // banks are; the sharper the bend, the wider the bar.
         let next = self.channels[0][(t + 1).min(self.channels[0].len() - 1)].0;
         let stretch = if next == f32::MAX { 1.0 } else { (1.0 + (next - centre).powi(2)).sqrt() };
-        let off = (c - centre) * bow.signum() / stretch;
         let lump = fbm(x as f32 / 9.0, y as f32 / 9.0, 2, seed ^ 0x7D) * 0.3;
-        if !(off > 0.0 && off < hw && off / hw > 0.5 + lump - (bow.abs() / RIVER_BEND_WIDEN - 0.6).min(1.0) * 0.15) {
-            return false;
-        }
-        // And only against dry land: not where another channel runs beside,
-        // nor where the river runs into a lake.
-        let bank = centre + bow.signum() * (hw * stretch + 2.0);
-        let (bx, by) = if self.across { (x as f32, bank) } else { (bank, y as f32) };
-        bx < 0.0 || by < 0.0 || (self.depth(bx as usize, by as usize).0 == 0.0 && !lake(bx, by))
+        // It tapers away where the bend eases, rather than stopping short.
+        let bend = bow.abs() / RIVER_BEND_WIDEN - 0.6;
+        let width = hw * (0.5 - lump + bend.min(1.0) * 0.15) * (bend / 0.2).min(1.0);
+        (k as f32 - 0.5) / stretch < width
     }
 
     /// How deep in the river a pixel lies: 0 outside, 1 at a channel's edge
@@ -390,8 +399,9 @@ impl World {
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
                 let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
                 let home = (1.0 - from_start / 700.0).max(0.0);
-                let sand_bar = river.bar(x, y, s, |x, y| lake_at(x, y) < 0.305);
-                let (river, _) = river.depth(x, y);
+                let (depth, _) = river.depth(x, y);
+                let sand_bar = depth > 0.0 && river.bar(x, y, s, |x, y| lake_at(x, y) < 0.305);
+                let river = depth;
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
                 let lake = lake_at(fx, fy);
