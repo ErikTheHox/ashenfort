@@ -709,17 +709,25 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
         // Each boat keeps to a spot of open water, drifting a little about it:
         // out where the dock last fished (the middle of a fish region, which
-        // can be dry land), else off the pier's tip, else at the tip itself.
+        // can be dry land), else off the pier's tip, else at the tip itself -
+        // and always in water rowed to straight from the tip, not a lake beyond.
+        let tip = b.pose.pier_tip();
+        let reached = |x: f32, y: f32| {
+            let steps = ((x - tip.0).hypot(y - tip.1) / 3.0) as i32 + 1;
+            (0..=steps).all(|k| {
+                let f = k as f32 / steps as f32;
+                wet(tip.0 + (x - tip.0) * f, tip.1 + (y - tip.1) * f)
+            })
+        };
         let ring = |(tx, ty): (f32, f32)| -> Vec<(f32, f32)> {
             (0..24)
                 .map(|j| {
                     let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 12.0);
                     (tx + a.cos() * r, ty + a.sin() * r)
                 })
-                .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
+                .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)) && reached(x, y))
                 .collect()
         };
-        let tip = b.pose.pier_tip();
         let mut spots = if b.fishing_at != (0.0, 0.0) { ring(b.fishing_at) } else { Vec::new() };
         if spots.is_empty() {
             spots = ring(tip);
