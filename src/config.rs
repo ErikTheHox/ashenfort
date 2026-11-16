@@ -169,7 +169,23 @@ pub const CAMP_NEAR: f32 = 60.0;
 /// Roads laid long ago run from this many gates at the map's edges in toward
 /// the start. They never fade, are quick to walk, and nothing is built or sown
 /// on them; travellers and newcomers come and go by them.
-pub const OLD_ROADS: u32 = 6;
+pub const OLD_ROADS: u32 = 4;
+/// Of OLD_ROAD_WAYS ways an old road might wind, it takes the one with the
+/// least water to cross. Every bridge counts as OLD_BRIDGE_COST steps of
+/// road besides its length, and a long one more again (its length squared
+/// over OLD_BRIDGE_SPAN) - so a road would rather wind round than bridge,
+/// and rather bridge a stream twice than a lake once. Where it must cross,
+/// it looks up to OLD_BRIDGE_REACH steps along both banks for where the
+/// water is narrowest - past a river's pool, if need be.
+pub const OLD_ROAD_WAYS: u32 = 24;
+pub const OLD_BRIDGE_COST: usize = 150;
+pub const OLD_BRIDGE_SPAN: usize = 40;
+pub const OLD_BRIDGE_REACH: usize = 120;
+/// Before it bridges, an old road looks for a way round on dry land, within
+/// OLD_DETOUR_MARGIN pixels of the crossing; it goes round if that is no more
+/// than OLD_DETOUR times as long as the way across.
+pub const OLD_DETOUR: f32 = 4.0;
+pub const OLD_DETOUR_MARGIN: f32 = 640.0;
 /// Walking speed on an old road, relative to grass.
 pub const OLD_ROAD_PACE: f32 = 1.6;
 
@@ -229,6 +245,8 @@ pub const BREW_TICKS: u32 = 480;
 pub const HORSE_TICKS: u32 = 4800;
 pub const HORSE_BOOST: f32 = 1.5;
 pub const HORSES_PER_MINE: u32 = 2;
+/// A horse farm starts with a breeding pair, and never lets go of it.
+pub const STABLE_KEEPS: u8 = 2;
 /// Stores work out afresh what to pull and what to empty every FLOW_TICKS
 /// (and whenever something is built or removed). At most HAUL_LOADS loads
 /// are set out at a time between any two stores.
@@ -290,6 +308,8 @@ pub const FISH_CATCH: u8 = 1;
 pub const FISH_MAX: f32 = 60.0;
 pub const FISH_REGROWTH: f32 = 0.15;
 pub const DOCK_REACH: f32 = 200.0;
+/// A fishing boat rows out from the pier and back at BOAT_PACE pixels a tick.
+pub const BOAT_PACE: f32 = 1.0;
 pub const DOCK_SPACING: f32 = 150.0;
 pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
 pub const SALMON_CATCH: u8 = 3;

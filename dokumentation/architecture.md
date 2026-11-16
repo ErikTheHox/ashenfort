@@ -71,7 +71,7 @@ Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from be
 around the town hall is where people walk *between*: they eat at the nearest store, each
 neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
 neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: guard posts by day; taverns, fire pits and posts by night).
-Travellers always use the same four gates at the map's edges (`Game::gate`).
+Travellers always use the same four gates at the map's edges (`World::gate`), one per side. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
 
 ## Navigation
 
@@ -144,11 +144,16 @@ once the map is picked clean; a chunk whose stones were built over is found out 
 
 ## Horses
 
-Horses are a count (`Game::horses`), not animals with a state of their own. Each morning
-`Game::feed_horses` gives them to the mines two at a time, oldest mine first, feeding each pair
-hay or grain from the stores nearest the mine; `Building::horsed` marks a mine whose pair was fed,
-which is what its digging reads. Horses left over wait at the horse farms, fed there, and a horse
-farm breeds only while they are. Where they are and what they do - walking a mine's gin while its
+Horses are counted per building (`Building::horses`): a mine's pair, a horse farm's herd (it
+starts with `STABLE_KEEPS` and never goes below), or wagon horses at a logistics center or the
+hall (`Game::stable_horse`). `Game::horses` is the total. Each morning `Game::feed_horses` first
+moves one horse to every mine short of its pair (whose gin is cleared) from the nearest building
+with one to spare, then feeds every building's horses where they are; `Building::horsed` marks a
+mine whose pair was fed, which is what its digging reads, and a horse farm whose herd was.
+`Game::spare_horses` (fed, beyond the breeding pairs, not at mines) limits horse carts, and
+`Game::horses_wanted` (pairs short at mines, plus horse carts without a horse) is what a horse
+farm breeds for. Mines and horse farms first clear the trees from their gin and pen
+(`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do - walking a mine's gin while its
 miners are at work, resting in its pen, going about a horse farm's pen in pairs between grazing
 spots and the bales - is only drawn (`horses_pass`), from the time.
 
@@ -170,6 +175,13 @@ for what they carry, the good a workshop or market wants, something to eat, or f
 and bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an
 errand, fetch it and carry it to a store. A crew with nothing to do claims its own workplace's
 slots before anything else. Errands and building sites share the same claim mechanism.
+
+## Fishing boats
+
+A fisher at work (`Npc::fish`) counts the ticks out in `Npc::work` and, once rowing back, the ticks
+left in `Npc::timer`; `Building::sail_ticks` is the row from the pier to `fishing_at` at
+`BOAT_PACE`. The boats are drawn from these (`boats_pass`): along the line from the boat's
+mooring (`Pose::mooring`) to its spot on the water, and moored when nobody is out in it.
 
 ## Talk and bubbles
 
