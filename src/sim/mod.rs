@@ -253,6 +253,8 @@ pub struct Game {
     /// The guard posts, and where the guards walk by night: taverns, fire
     /// pits and posts.
     pub(crate) posts: Vec<u16>,
+    /// The towers, which the guards on duty man.
+    pub towers: Vec<u16>,
     pub(crate) night_beat: Vec<u16>,
     /// A market with someone minding a stall.
     pub(crate) market: Option<u16>,
@@ -379,6 +381,7 @@ impl Game {
             taverns: Vec::new(),
             haunts: Vec::new(),
             posts: Vec::new(),
+            towers: Vec::new(),
             night_beat: Vec::new(),
             market: None,
             next_id: 0,
@@ -463,6 +466,7 @@ impl Game {
         self.taverns.clear();
         self.haunts.clear();
         self.posts.clear();
+        self.towers.clear();
         self.night_beat.clear();
         self.market = None;
         let mut hands = 0;
@@ -478,11 +482,15 @@ impl Game {
             if b.kind() == Kind::Tavern {
                 self.taverns.push(i as u16);
             }
-            if b.kind().is_store() || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower);
+            if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             if b.kind() == Kind::GuardPost {
                 self.posts.push(i as u16);
+            }
+            if b.kind() == Kind::Tower {
+                self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
             match b.kind() {
@@ -1047,7 +1055,7 @@ impl Game {
             // An armory gathers arms and armour, an arrow supply arrows.
             policy: std::array::from_fn(|c| match pose.kind {
                 Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
-                Kind::ArrowSupply if c == Cargo::Arrows as usize => Flow::Pull,
+                Kind::ArrowSupply | Kind::Tower if c == Cargo::Arrows as usize => Flow::Pull,
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],

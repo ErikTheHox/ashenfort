@@ -137,7 +137,7 @@ impl Game {
         }
         // A logistics center gathers carts, horse carts and hay for its
         // haulers; an armory arms and armour, an arrow supply arrows.
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply)) {
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower)) {
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
                     _ if b.kind().store_room(g) == 0 => Flow::Keep,

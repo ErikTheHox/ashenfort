@@ -49,6 +49,7 @@ pub enum Kind {
     // Fortifications: the player's alone.
     Wall,
     Gate,
+    Tower,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -72,7 +73,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 35;
+pub const KINDS: usize = 36;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -214,6 +215,8 @@ const LEATHERWORKER: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
 const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_PIECE / 2.0 + 0.5, WALL_DEPTH / 2.0)];
+// A wooden tower: a platform on four posts, as big as a house.
+const TOWER: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -27.0);
@@ -256,6 +259,7 @@ impl Kind {
             Kind::Swordsmen => "SWORDSMEN'S GARRISON",
             Kind::Wall => "WALL",
             Kind::Gate => "GATE",
+            Kind::Tower => "TOWER",
         }
     }
 
@@ -298,6 +302,7 @@ impl Kind {
             Kind::Barracks | Kind::Swordsmen => &BARRACKS,
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::Wall | Kind::Gate => &WALL,
+            Kind::Tower => &TOWER,
         }
     }
 
@@ -348,7 +353,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower => 9600,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
@@ -372,6 +377,7 @@ impl Kind {
             Kind::Tavern => 35,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => 40,
             Kind::Bridge => 50,
+            Kind::Tower => 60,
         }
     }
 
@@ -468,7 +474,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower)
     }
 
 
@@ -487,13 +493,14 @@ impl Kind {
             },
             Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
             Kind::ArrowSupply if cargo == super::npc::Cargo::Arrows as usize => ARROW_SUPPLY_STORE,
+            Kind::Tower if cargo == super::npc::Cargo::Arrows as usize => TOWER_ARROWS,
             _ => 0,
         }
     }
 
     /// Hubs are destinations many villagers share; each gets a flow field.
     pub fn is_hub(self) -> bool {
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::Gate)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -983,6 +990,22 @@ impl Pose {
             (Kind::StorageYard, _) => M_PADDOCK,
             // (Drawn above, before the outline.)
             (Kind::Wall | Kind::Gate, _) => M_WALK,
+            // The tower's platform: planks within a parapet of stakes, a
+            // post at each corner, the ladder's hatch in the middle.
+            (Kind::Tower, _) => {
+                let (au, av) = (pu.abs(), pv.abs());
+                if au > 7.5 && av > 7.5 {
+                    M_LOGS
+                } else if au > 7.5 || av > 7.5 {
+                    if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
+                } else if au < 1.5 && av < 1.5 {
+                    M_GATE
+                } else if (pv.round() as i32).rem_euclid(3) == 0 {
+                    M_STAKE
+                } else {
+                    M_WALK
+                }
+            }
             // The weaponsmith's under shingles, its forge of coursed stone.
             (Kind::Weaponsmith, 0) => gable_u(1),
             (Kind::Weaponsmith, _) => {

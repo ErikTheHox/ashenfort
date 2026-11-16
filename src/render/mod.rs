@@ -696,7 +696,12 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
-            let fig = Figure { face, act, step, head, body, load, lamp: watch, kit: Kit::None };
+            // The watch carry spears; up on a tower, the tower's bows.
+            let up = game.on_tower(n).is_some();
+            let kit = if up { Kit::Bow } else if watch && n.adult(day) { Kit::Spear } else { Kit::None };
+            let act = if up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH) { Act::Shoot } else { act };
+            let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
+            let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
         } else if size == 2 {
             // 2 x 2 with a shadow pixel to the south-east.
@@ -721,6 +726,17 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 }
 
 /// States in which a villager is walking a path.
+/// The way a figure faces to look along (dx, dy), if that is any way at all.
+fn face_toward(dx: f32, dy: f32) -> Option<u8> {
+    if dx.abs().max(dy.abs()) < 0.3 {
+        None
+    } else if dx.abs() > dy.abs() {
+        Some(if dx > 0.0 { 1 } else { 3 })
+    } else {
+        Some(if dy > 0.0 { 0 } else { 2 })
+    }
+}
+
 fn walking(s: State) -> bool {
     matches!(
         s,

@@ -504,6 +504,15 @@ pub const SWORDSMEN_PEOPLE: usize = 100;
 /// a piece the living pass through; the dead have to burn it.
 pub const WALL_PIECE: f32 = 24.0;
 pub const WALL_DEPTH: f32 = 12.0;
+/// A wooden tower, as big as a house, has places on top for TOWER_ARCHERS,
+/// and keeps arrows for them five times over (TOWER_ARROWS sheaves). The
+/// town guards on duty man the towers, shooting with the tower's own bows
+/// TOWER_REACH times as far as from the ground. A bowman standing on a wall
+/// shoots WALL_REACH times as far.
+pub const TOWER_ARCHERS: usize = 4;
+pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
+pub const TOWER_REACH: f32 = 1.5;
+pub const WALL_REACH: f32 = 1.25;
 pub const GUARD_MAX: usize = 12;
 pub const GUARD_PAY: u32 = 1;
 pub const GUARD_FUNDED: u32 = 4;

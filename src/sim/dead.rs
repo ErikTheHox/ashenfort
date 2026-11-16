@@ -96,7 +96,13 @@ impl Game {
     /// and hide in it.
     fn take_fright(&mut self) {
         let mut npcs = std::mem::take(&mut self.npcs);
+        // (Not the guards up on the towers.)
+        let towers = self.towers.clone();
+        let hall = self.hall;
         for n in npcs.iter_mut().filter(|n| n.visible() && !matches!(n.state, State::Flee | State::Gone | State::Arrive | State::Leave)) {
+            if hall == Some(n.job) && n.state == State::Loiter && towers.contains(&n.at) {
+                continue;
+            }
             if !self.dead_near(n.x, n.y, FEAR_RADIUS) {
                 continue;
             }

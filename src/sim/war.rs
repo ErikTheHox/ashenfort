@@ -399,7 +399,62 @@ impl Game {
             }
         }
         self.soldiers = soldiers;
+        self.man_towers();
         self.fly_arrows();
+    }
+
+    /// The guards at a tower: the first TOWER_ARCHERS of them up on its
+    /// platform, one at each corner, shooting at the dead in reach with the
+    /// tower's bows and arrows. (Turned toward the dead, for the picture.)
+    fn man_towers(&mut self) {
+        for t in 0..self.towers.len() {
+            let tower = self.towers[t];
+            let Some(b) = self.buildings[tower as usize].as_ref() else { continue };
+            let pose = b.pose;
+            let mut up: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.on_tower(&self.npcs[i]) == Some(tower)).collect();
+            up.sort_by_key(|&i| self.npcs[i].id);
+            for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
+                let corner = [(-4.0, -4.0), (4.0, -4.0), (-4.0, 4.0), (4.0, 4.0)][place];
+                let at = pose.world(corner.0, corner.1);
+                let n = &mut self.npcs[i];
+                (n.x, n.y, n.tx, n.ty) = (at.0, at.1, at.0, at.1);
+                let Some(k) = self.nearest_dead(at.0, at.1, BOW_RANGE * TOWER_REACH) else { continue };
+                let target = (self.skeletons[k].x, self.skeletons[k].y);
+                self.npcs[i].look = target;
+                if !(self.clock.tick + self.npcs[i].id as u64).is_multiple_of(SHOOT_TICKS as u64) || !self.draw_arrow(tower) {
+                    continue;
+                }
+                let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * ARROW_SPREAD;
+                let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
+                let d = (ax - at.0).hypot(ay - at.1).max(0.01);
+                let left = (d / ARROW_SPEED).ceil() as u16;
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left });
+            }
+        }
+    }
+
+    /// The tower a guard on duty is standing at, if any.
+    pub fn on_tower(&self, n: &npc::Npc) -> Option<u16> {
+        (self.hall == Some(n.job) && n.state == npc::State::Loiter && self.towers.contains(&n.at)).then_some(n.at)
+    }
+
+    /// An arrow from the tower's store: the loose ones first, then a new
+    /// sheaf opened. False if it has none.
+    fn draw_arrow(&mut self, tower: u16) -> bool {
+        let loose = self.buildings[tower as usize].as_ref().map_or(0, |b| b.stored);
+        if loose == 0 {
+            if self.take(tower, Cargo::Arrows, 1) == 0 {
+                return false;
+            }
+            self.tally(Cargo::Arrows, 0, 1);
+            if let Some(b) = self.buildings[tower as usize].as_mut() {
+                b.stored = ARROW_SHEAF as u8;
+            }
+        }
+        if let Some(b) = self.buildings[tower as usize].as_mut() {
+            b.stored -= 1;
+        }
+        true
     }
 
     /// A bowman tops up their quiver from the stores nearest `at`.
@@ -575,9 +630,12 @@ impl Game {
         self.step_to(s, at);
         let lance = &self.lances[s.lance as usize];
         s.look = (s.x + lance.facing.0 * 10.0, s.y + lance.facing.1 * 10.0);
+        // Up on a wall, a bowman sees and shoots further.
+        let on_wall = self.world.inside(s.x as i32, s.y as i32) && is_wall(self.world.cover[self.world.idx(s.x as usize, s.y as usize)]);
         let reach = match s.arm {
             Arm::Spear => SPEAR_REACH,
             Arm::Sword => SWORD_REACH,
+            Arm::Bow if on_wall => BOW_RANGE * WALL_REACH,
             Arm::Bow => BOW_RANGE,
         };
         let Some(k) = self.nearest_dead(s.x, s.y, reach) else { return };
@@ -648,8 +706,9 @@ impl Game {
         let step = SOLDIER_SPEED.min(d);
         let (mx, my) = (dx / d * step, dy / d * step);
         let free = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && {
+            // Soldiers climb onto the walls and walk along the top.
             let c = self.world.cover[self.world.idx(x as usize, y as usize)];
-            !stands_up(c) || c == M_GATE
+            !stands_up(c) || is_wall(c)
         };
         for (ox, oy) in [(mx, my), (step * dx.signum(), 0.0), (0.0, step * dy.signum())] {
             if (ox != 0.0 || oy != 0.0) && free(s.x + ox, s.y + oy) {

@@ -1043,6 +1043,36 @@ fn walls_shut_the_way_and_gates_open_it() {
     assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall).count(), pieces.len() - 1, "the gate takes the piece's place");
 }
 
+/// The guards on duty man a tower and shoot down the dead that come near,
+/// with the tower's own arrows.
+#[test]
+fn guards_man_the_towers() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let t = game.place_built(pose(Kind::Tower, 256.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Arrows, 0);
+    game.buildings[t as usize].as_mut().unwrap().goods[Cargo::Arrows as usize] = 20;
+    game.arrows = 20;
+    let manned = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        game.npcs.iter().any(|n| game.on_tower(n) == Some(t))
+    });
+    assert!(manned, "a guard should go up the tower");
+    for k in 0..3 {
+        let (x, y) = (256.0 + k as f32 * 8.0, 460.0);
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+    }
+    run(&mut game, DAY_TICKS / 6);
+    assert!(game.slain > 0, "the tower's archers should put some of the dead down");
+    assert!(game.arrows < 20, "with the tower's arrows");
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]

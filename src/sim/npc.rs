@@ -1185,6 +1185,10 @@ impl Game {
     /// store or a market. By night: between the taverns, the fire pits and
     /// the posts.
     fn rounds(&self, n: &Npc, hall: u16, night: bool) -> u16 {
+        // With towers to man, the guards on duty man them, day and night.
+        if !self.towers.is_empty() {
+            return self.towers[n.id as usize % self.towers.len()];
+        }
         let roll = hash2(n.id, self.clock.tick as u32 / 20, 9);
         let linger = if night { 5 } else { 9 };
         if n.state == State::Loiter && n.at != NONE && !roll.is_multiple_of(linger) {
