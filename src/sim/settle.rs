@@ -177,10 +177,6 @@ impl Game {
         if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (48.0, 120.0)) {
             return;
         }
-        // Guard posts where the roads come into town.
-        if afford(Kind::GuardPost) && of(Kind::GuardPost) < GUARD_POSTS && pop >= GUARD_POST_PEOPLE && self.found_post(centre, town + 30.0) {
-            return;
-        }
         // A horse farm, once there is a mine for its horses to work.
         if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (80.0, 160.0)) {
             return;
@@ -201,6 +197,32 @@ impl Game {
         }
         // A logistics center, once there are carts and people enough to keep them busy.
         if afford(Kind::Logistics) && of(Kind::Logistics) == 0 && pop >= LOGISTICS_PEOPLE && self.carts + self.horse_carts > 0 && self.found_at(Kind::Logistics, &stores, (48.0, 120.0)) {
+            return;
+        }
+        // Guard posts where the roads come into town.
+        if afford(Kind::GuardPost) && of(Kind::GuardPost) < GUARD_POSTS && pop >= GUARD_POST_PEOPLE && self.found_post(centre, town + 30.0) {
+            return;
+        }
+        // A village of some size raises a garrison of spearmen and one of
+        // bowmen; the weaponsmith's, arrowsmith's and leatherworker's to arm
+        // them; and in time an armory to keep the arms in.
+        let have_stone = self.stone;
+        let stone = |kind: Kind| have_stone >= kind.stone_cost();
+        for kind in [Kind::Barracks, Kind::Archery] {
+            if afford(kind) && stone(kind) && of(kind) == 0 && pop >= GARRISON_PEOPLE && self.found_at(kind, &stores, (60.0, 180.0)) {
+                return;
+            }
+        }
+        for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
+            let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.hides > 0);
+            if afford(kind) && stone(kind) && wanted && self.found_at(kind, &stores, (48.0, 120.0)) {
+                return;
+            }
+        }
+        if afford(Kind::Swordsmen) && stone(Kind::Swordsmen) && of(Kind::Swordsmen) == 0 && pop >= SWORDSMEN_PEOPLE && self.found_at(Kind::Swordsmen, &stores, (60.0, 180.0)) {
+            return;
+        }
+        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_at(Kind::Armory, &stores, (48.0, 120.0)) {
             return;
         }
         // A carpenter's, once there are people for carts and stores for barrels.
@@ -318,7 +340,8 @@ impl Game {
         let Some(ore) = kind.quarries() else { return false };
         // The free nodes of that ore within a walk, nearest first.
         let far = |&&(x, y, _): &&(f32, f32, u8)| (x - centre.0).powi(2) + (y - centre.1).powi(2);
-        let mut nodes: Vec<(f32, f32, u8)> = self.world.nodes.iter().filter(|n| n.2 == ore && far(n) < 900.0 * 900.0).copied().collect();
+        let reach = if kind == Kind::IronMine { IRON_SEARCH } else { MINE_SEARCH };
+        let mut nodes: Vec<(f32, f32, u8)> = self.world.nodes.iter().filter(|n| n.2 == ore && far(n) < reach * reach).copied().collect();
         nodes.sort_by(|a, b| far(&a).total_cmp(&far(&b)));
         for (x, y, _) in nodes {
             if self.node_at(kind, x, y).is_none_or(|(_, taken)| taken) {
@@ -702,10 +725,14 @@ impl Game {
         pose
     }
 
-    /// A fire pit near a home that has none within reach.
+    /// A fire pit near a home that has none within reach - while the
+    /// village is big enough for another.
     fn found_fire(&mut self) -> bool {
         let pits: Vec<(f32, f32)> =
             self.buildings.iter().flatten().filter(|b| b.kind() == Kind::FirePit).map(|b| (b.pose.x, b.pose.y)).collect();
+        if pits.len() >= (self.npcs.len() / PEOPLE_PER_FIRE).max(1) {
+            return false;
+        }
         // Ask a handful of villagers, starting from a random one.
         let count = self.npcs.len();
         let first = self.rng.below(count.max(1) as u32) as usize;

@@ -143,20 +143,20 @@ pub const TOWN_HOUSE_PEOPLE: usize = 100;
 pub const STONE_MINE_PEOPLE: usize = 80;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants come in groups. While there is food in store to see everyone
-/// through to the next harvest, IMMIGRANTS_PER_DAY more people (fewer in
-/// winter, `IMMIGRATION_BY_SEASON`) make up their minds to come, up to
-/// IMMIGRANTS_WAITING; once there are enough of them for the next group -
-/// GROUP_SIZE people, about a third of them children if that leaves more
-/// than two grown - and fewer than MAX_HOMELESS are without a roof, the
-/// group sets out of a morning, at most GROUPS_PER_DAY a day. A group of
+/// Immigrants come in one wave a day. While there is food in store to see
+/// everyone through to the next harvest, IMMIGRANTS_PER_DAY more people
+/// (fewer in winter, `IMMIGRATION_BY_SEASON`) make up their minds to come,
+/// up to IMMIGRANTS_WAITING; once there are at least GROUP_MIN of them and
+/// fewer than MAX_HOMELESS are without a roof, all who are waiting set out
+/// together of a morning, at most GROUPS_PER_DAY groups a day - about a
+/// third of them children if that leaves more than two grown. A group of
 /// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
 /// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
 pub const IMMIGRATION_TICKS: u64 = 600;
 pub const IMMIGRANTS_PER_DAY: f32 = 6.0;
 pub const IMMIGRANTS_WAITING: f32 = 24.0;
-pub const GROUP_SIZE: (u32, u32) = (4, 12);
-pub const GROUPS_PER_DAY: u8 = 2;
+pub const GROUP_MIN: u32 = 4;
+pub const GROUPS_PER_DAY: u8 = 1;
 pub const WAGON_GROUP: u32 = 10;
 pub const WAGON_FOOD: u32 = 60;
 /// Nobody walks the roads by night: whoever is still more than CAMP_FAR from
@@ -217,7 +217,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -361,12 +361,132 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
+
+// --- Arms ---------------------------------------------------------------------
+/// Every military building is the player's to place: the villagers never
+/// found one. A weaponsmith makes a spear from a unit of wood and one of
+/// iron, a shield from two of wood; an arrowsmith a bow from two of wood, a
+/// sheaf of ARROW_SHEAF arrows from a unit of wood and one of iron. Each
+/// makes whatever the garrisons are furthest short of: a kit for every place
+/// free in them, up to KIT_STOCK each, and arrows for the bowmen to refill.
+pub const SPEAR_TICKS: u32 = 600;
+pub const SHIELD_TICKS: u32 = 480;
+pub const BOW_TICKS: u32 = 600;
+pub const ARROW_TICKS: u32 = 480;
+/// With no iron, an arrowsmith makes arrows of wood alone, their points
+/// hardened in the fire: a sheaf from a unit of wood in WOOD_ARROW_TICKS.
+/// Only WOOD_ARROW_BITE of the hits they make do any harm; bowmen shoot the
+/// iron-headed ones first.
+pub const WOOD_ARROW_TICKS: u32 = 360;
+pub const WOOD_ARROW_BITE: f32 = 0.5;
+pub const ARROW_SHEAF: u32 = 20;
+/// A weaponsmith also makes iron armour from two units of iron and one of
+/// coal, drawn from the stores; a leatherworker leather armour from two
+/// hides. Soldiers put it on at their garrison - bowmen leather first,
+/// spearmen iron - and fall to LEATHER_WOUNDS or IRON_WOUNDS more blows.
+pub const MAIL_TICKS: u32 = 900;
+/// A sword, from two units of iron and one of coal, takes SWORD_TICKS.
+/// Swordsmen stand in the front line with the spearmen: they strike within
+/// SWORD_REACH, for SWORD_HIT blows every SWORD_SWING ticks - closer in than
+/// a spear, but quicker.
+pub const SWORD_TICKS: u32 = 900;
+pub const SWORD_REACH: f32 = 5.0;
+pub const SWORD_HIT: u8 = 2;
+pub const SWORD_SWING: u16 = 28;
+pub const LEATHER_TICKS: u32 = 600;
+pub const LEATHER_WOUNDS: u8 = 1;
+pub const IRON_WOUNDS: u8 = 3;
+pub const KIT_STOCK: u32 = 20;
+/// A garrison houses and recruits up to GARRISON_SIZE soldiers; a bowman
+/// carries up to ARROWS_CARRIED arrows.
+pub const GARRISON_SIZE: u32 = 60;
+pub const ARROWS_CARRIED: u32 = 60;
+/// Each garrison with room enlists a grown villager every RECRUIT_TICKS,
+/// while its kit is in store and the coin will pay every soldier for
+/// GUARD_FUNDED days - never more than one in SOLDIER_SHARE of the grown
+/// people. A soldier is paid SOLDIER_PAY coin a day and eats from the
+/// stores; by day the first DRILL_PLACES of each garrison drill in its yard.
+pub const RECRUIT_TICKS: u64 = 1800;
+/// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
+/// them - what keeps the soldiers and the guards.
+pub const TAX_ADULTS: u32 = 5;
+pub const SOLDIER_SHARE: usize = 3;
+pub const SOLDIER_PAY: u32 = 1;
+pub const DRILL_PLACES: usize = 16;
+pub const SOLDIER_SPEED: f32 = NPC_SPEED;
+/// When the dead come and there are fewer than COUNTER_SOLDIERS soldiers
+/// for each of them, travellers resting in the village are hired into the
+/// garrisons with room - with their own weapons and leather armour, at
+/// MERCENARY_PAY coin a day, while the coin will pay them for
+/// GUARD_FUNDED days. They walk on once the dead are gone.
+pub const COUNTER_SOLDIERS: usize = 3;
+pub const MERCENARY_PAY: u32 = 3;
+/// While any of the dead are within THREAT_RADIUS of the town hall, the
+/// soldiers form lances of up to LANCE_SIZE: up to LANCE_FRONT spearmen and
+/// bowmen for the rest. A lance musters at a garrison's door for at most
+/// MUSTER_TICKS, then marches on the nearest of the dead at LANCE_PACE of a
+/// soldier's pace, by its own flow field (LANCE_FIELD_CELLS cells either way).
+pub const THREAT_RADIUS: f32 = 900.0;
+pub const LANCE_SIZE: usize = 20;
+pub const LANCE_FRONT: usize = 5;
+pub const MUSTER_TICKS: u64 = 600;
+pub const LANCE_PACE: f32 = 0.8;
+pub const LANCE_FIELD_CELLS: usize = 200;
+/// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
+/// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every
+/// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where
+/// it was aimed, and strikes if one of the dead is within ARROW_HIT of where
+/// it lands. With an empty quiver a bowman goes for arrows to the nearest
+/// store that has them within REFILL_REACH.
+pub const SPEAR_REACH: f32 = 7.0;
+pub const SPEAR_HIT: u8 = 2;
+pub const THRUST_TICKS: u16 = 40;
+pub const BOW_RANGE: f32 = 90.0;
+pub const SHOOT_TICKS: u16 = 50;
+pub const ARROW_SPEED: f32 = 4.0;
+pub const ARROW_SPREAD: f32 = 3.0;
+pub const ARROW_HIT: f32 = 3.0;
+pub const REFILL_REACH: f32 = 400.0;
+
+// --- The dead -------------------------------------------------------------------
+/// The dead come in groups of RAID_GROUP skeletons from one place
+/// RAID_DISTANCE from the town hall, deep in the forest: the first group on
+/// the morning of mid-autumn in the first year the hall stands, then one
+/// every RAID_DAYS - two, now and then, as the years go by (a quarter of the
+/// time in the second year, half in the third...).
+pub const RAID_GROUP: u32 = 4;
+pub const RAID_DISTANCE: f32 = 1500.0;
+pub const RAID_DAYS: u32 = 3;
+/// A skeleton shambles at SKELETON_SPEED, sees the living within
+/// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
+/// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
+/// SKELETON_HP blows (an arrow is one, a spear two) to put it down.
+pub const SKELETON_SPEED: f32 = 0.35;
+pub const SKELETON_SIGHT: f32 = 48.0;
+pub const STRIKE_REACH: f32 = 4.0;
+pub const STRIKE_TICKS: u16 = 60;
+pub const SOLDIER_WOUNDS: u8 = 3;
+pub const SKELETON_HP: u8 = 3;
+/// A building the dead set alight burns for BURN_TICKS, charring as it
+/// goes (a step every BURN_STEP ticks), and is gone. Stone does not burn:
+/// the town hall and the armory.
+pub const BURN_TICKS: u32 = 7200;
+/// A villager who sees one of the dead within FEAR_RADIUS runs for the
+/// nearest building that is not on fire and hides in it for at least
+/// HIDE_TICKS, until none of the dead is that near.
+pub const FEAR_RADIUS: f32 = 64.0;
+pub const HIDE_TICKS: u64 = 600;
+pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;
 pub const TOOL_LIFE: u32 = 16;
 pub const SMITHY_MIN_IRON: u32 = 10;
 pub const PEOPLE_PER_SMITHY: usize = 150;
 pub const COAL_MINE_PEOPLE: usize = 40;
-pub const IRON_MINE_PEOPLE: usize = 60;
+pub const IRON_MINE_PEOPLE: usize = 40;
+/// Villagers open a mine on a node within MINE_SEARCH of the town hall -
+/// iron, which is scarce, within IRON_SEARCH.
+pub const MINE_SEARCH: f32 = 900.0;
+pub const IRON_SEARCH: f32 = 1600.0;
 
 // --- Guards and evenings -------------------------------------------------------
 /// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least
@@ -380,11 +500,35 @@ pub const IRON_MINE_PEOPLE: usize = 60;
 /// fire pits and the posts. Villagers raise guard posts on the roads in, from
 /// GUARD_POST_PEOPLE people, up to GUARD_POSTS.
 pub const GUARD_PER_PEOPLE: usize = 25;
+pub const GUARD_POST_PEOPLE: usize = 50;
+pub const GUARD_POSTS: usize = 4;
+/// Villagers raise a spearmen's and a bowmen's garrison from GARRISON_PEOPLE
+/// people, the workshops that arm them once a garrison wants kit, and an
+/// armory from ARMORY_PEOPLE. Walls, towers and arrow supplies are the
+/// player's alone.
+pub const GARRISON_PEOPLE: usize = 60;
+pub const ARMORY_PEOPLE: usize = 100;
+pub const SWORDSMEN_PEOPLE: usize = 100;
+
+// --- Fortifications ---------------------------------------------------------
+/// A wall is laid from one point to another as a row of pieces WALL_PIECE
+/// long (overlapping a little, so there is no gap), WALL_DEPTH deep - as
+/// deep as a market stall is wide, for a walkway along the top. A gate is
+/// a piece the living pass through; the dead have to burn it.
+pub const WALL_PIECE: f32 = 24.0;
+pub const WALL_DEPTH: f32 = 12.0;
+/// A wooden tower, as big as a house, has places on top for TOWER_ARCHERS,
+/// and keeps arrows for them five times over (TOWER_ARROWS sheaves). The
+/// town guards on duty man the towers, shooting with the tower's own bows
+/// TOWER_REACH times as far as from the ground. A bowman standing on a wall
+/// shoots WALL_REACH times as far.
+pub const TOWER_ARCHERS: usize = 4;
+pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
+pub const TOWER_REACH: f32 = 1.5;
+pub const WALL_REACH: f32 = 1.25;
 pub const GUARD_MAX: usize = 12;
 pub const GUARD_PAY: u32 = 1;
 pub const GUARD_FUNDED: u32 = 4;
-pub const GUARD_POST_PEOPLE: usize = 50;
-pub const GUARD_POSTS: usize = 4;
 /// Of an evening people wander over to a neighbouring fire, tavern or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
 pub const STROLL_ODDS: u32 = 30;
@@ -392,16 +536,24 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 25;
+pub const GOODS: usize = 33;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
-/// carts, horse carts. What is brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6];
+/// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
+/// armour, iron armour, swords, sheaves of wooden arrows. What is brought in
+/// beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
 /// A storage yard holds only what can stand out in the weather: wood, stone,
 /// coal, iron, stacked hay, and carts.
-pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6];
+pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6, 0, 0, 0, 0, 0, 0, 0, 0];
+/// The armory keeps only arms and armour, and plenty of them: bows, sheaves
+/// of arrows, spears, shields, leather armour, iron armour, swords, sheaves of
+/// wooden arrows. An arrow supply
+/// keeps only arrows, a few sheaves where the bowmen will want them.
+pub const ARMORY_STORE: [u32; 8] = [200, 600, 200, 200, 200, 200, 200, 600];
+pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// Loose stones: how many pixels of them make a unit of stone, and how much
 /// one villager picks up before carrying it in.
 pub const STONE_PIXELS: u8 = 4;
@@ -436,7 +588,7 @@ pub const FARM_HELPERS: u8 = 4;
 /// the last house (wall to wall, two pixels apart), the row across the street
 /// this far over, door facing door. Wider homes add their extra width.
 pub const ROW_PLOT: f32 = 23.0;
-pub const ROW_STREET: f32 = 39.0;
+pub const ROW_STREET: f32 = 34.0;
 /// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
 /// cross street before the next row begins.
 pub const ROW_LENGTH: usize = 6;
@@ -454,6 +606,8 @@ pub const NEIGHBOUR_WORTH: f32 = 2000.0;
 /// for every eight houses or so. Each is a neighbourhood's own meeting place,
 /// and the paths between them are the town's cross streets.
 pub const FIRE_REACH: f32 = 110.0;
+/// But no more than one fire pit for every PEOPLE_PER_FIRE villagers (at least one).
+pub const PEOPLE_PER_FIRE: usize = 50;
 /// Newcomers stop arriving while this many people have no roof.
 pub const MAX_HOMELESS: usize = 8;
 
@@ -493,6 +647,12 @@ pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
 /// for a load, its grown-ups (and children past half their childhood) carry
 /// a load home from a store of an evening: coal if there is any, else wood.
 pub const HOUSE_FUEL: u8 = 24;
+/// A home keeps a pantry of PANTRY_DAYS meals for each of its beds. Its
+/// people eat supper from it at home while it has food; and when it has room
+/// for half its fill, and the stores hold more than PANTRY_DAYS meals for
+/// every villager, one of them carries a load home from a store of an
+/// evening, after supper.
+pub const PANTRY_DAYS: u32 = 2;
 pub const COAL_HEAT: u32 = 2;
 pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
@@ -533,10 +693,11 @@ pub const HARVEST_PX_PER_FOOD: u32 = 4;
 pub const CARRY_MAX: u8 = 10;
 
 // --- Forest, game and stone ------------------------------------------------
-/// Ticks to fell one tree, the wood it gives, and how much is carried before
-/// walking it to the hall.
+/// Ticks to fell one tree, the wood it gives for each TREE_PIXELS of crown
+/// brought down, and how much is carried before walking it to the hall.
 pub const CHOP_TICKS: u32 = 300;
 pub const WOOD_PER_TREE: u8 = 2;
+pub const TREE_PIXELS: u32 = 41;
 pub const WOOD_CARRY: u8 = 6;
 /// Anyone with nothing else to do fells trees while the stores have room for
 /// wood, and forages while there is less than FOOD_SHORT_DAYS of food per head.

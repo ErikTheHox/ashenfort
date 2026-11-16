@@ -37,6 +37,19 @@ pub enum Kind {
     StorageYard,
     Carpenter,
     Logistics,
+    // The military: built only by the player.
+    Weaponsmith,
+    Arrowsmith,
+    Armory,
+    ArrowSupply,
+    Archery,
+    Barracks,
+    Leatherworker,
+    Swordsmen,
+    // Fortifications: the player's alone.
+    Wall,
+    Gate,
+    Tower,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -60,7 +73,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 25;
+pub const KINDS: usize = 36;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -186,6 +199,25 @@ pub const RAIL_SPOTS: [f32; 4] = [-12.0, -7.0, 7.0, 12.0];
 pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
 const CARPENTER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5)];
+// A weaponsmith's: a forge-workshop with its hearth at the side.
+const WEAPONSMITH: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 6.0)];
+// An arrowsmith's: a thatched workshop, and a lean-to where the shafts dry.
+const ARROWSMITH: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(-16.5, -1.0, 5.5, 6.5)];
+// The armory: a strong stone house.
+const ARMORY: [Part; 1] = [rect(0.0, 0.0, 14.5, 10.5)];
+// An arrow supply: a covered box of arrows, as big as a market stall.
+const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
+// A garrison: the soldiers' long hall, and behind it the bowmen's range or
+// the spearmen's drill yard.
+const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.0)];
+// A leatherworker's: a workshop, and a frame where hides are stretched.
+const LEATHERWORKER: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5)];
+// A length of palisade, as deep as a market stall is wide - a walkway along
+// the top - and a gate, the same.
+const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_PIECE / 2.0 + 0.5, WALL_DEPTH / 2.0)];
+// A wooden tower: a platform on four posts, as big as a house.
+const TOWER: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
+const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -27.0);
 
@@ -217,6 +249,17 @@ impl Kind {
             Kind::StorageYard => "STORAGE YARD",
             Kind::Carpenter => "CARPENTER",
             Kind::Logistics => "LOGISTICS",
+            Kind::Weaponsmith => "WEAPONSMITH",
+            Kind::Arrowsmith => "ARROWSMITH",
+            Kind::Armory => "ARMORY",
+            Kind::ArrowSupply => "ARROW SUPPLY",
+            Kind::Archery => "BOWMEN'S GARRISON",
+            Kind::Barracks => "SPEARMEN'S GARRISON",
+            Kind::Leatherworker => "LEATHERWORKER",
+            Kind::Swordsmen => "SWORDSMEN'S GARRISON",
+            Kind::Wall => "WALL",
+            Kind::Gate => "GATE",
+            Kind::Tower => "TOWER",
         }
     }
 
@@ -251,6 +294,15 @@ impl Kind {
             Kind::StorageYard => &STORAGE_YARD,
             Kind::Carpenter => &CARPENTER,
             Kind::Logistics => &LOGISTICS,
+            Kind::Weaponsmith => &WEAPONSMITH,
+            Kind::Arrowsmith => &ARROWSMITH,
+            Kind::Armory => &ARMORY,
+            Kind::ArrowSupply => &ARROW_SUPPLY,
+            Kind::Archery => &ARCHERY,
+            Kind::Barracks | Kind::Swordsmen => &BARRACKS,
+            Kind::Leatherworker => &LEATHERWORKER,
+            Kind::Wall | Kind::Gate => &WALL,
+            Kind::Tower => &TOWER,
         }
     }
 
@@ -280,6 +332,7 @@ impl Kind {
             Kind::Tavern => Some((-12.0, -7.0)),
             Kind::Bakery => Some((0.0, -15.0)),
             Kind::Smithy => Some((17.0, 0.0)),
+            Kind::Weaponsmith => Some((18.0, 0.0)),
             Kind::Brewery => Some((-6.0, -4.0)),
             Kind::FirePit => Some((0.0, 0.0)),
             _ => None,
@@ -293,13 +346,15 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::GuardPost | Kind::StorageYard => 1280,
+            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall => 1280,
+            Kind::Gate => 2400,
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower => 9600,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
         }
@@ -312,20 +367,24 @@ impl Kind {
         match self {
             Kind::TownHall | Kind::Woodcutter => 0,
             Kind::FirePit => 5,
-            Kind::Well | Kind::StorageYard => 8,
+            Kind::Wall => 6,
+            Kind::Well | Kind::StorageYard | Kind::ArrowSupply => 8,
+            Kind::Gate => 15,
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics => 25,
-            Kind::Warehouse | Kind::Mill => 30,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
+            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Tavern => 35,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 50,
             Kind::Bridge => 50,
+            Kind::Tower => 60,
         }
     }
 
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
         match self {
-            Kind::TownHouse => 20,
+            Kind::TownHouse | Kind::Armory => 20,
             _ => 0,
         }
     }
@@ -360,7 +419,7 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
-            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter => 2,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
             Kind::Well => 1,
             _ => 0,
         }
@@ -387,7 +446,7 @@ impl Kind {
         match self {
             Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine => Some(-8.0),
             Kind::Bakery | Kind::Brewery => Some(5.0),
-            Kind::Smithy => Some(4.0),
+            Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
             Kind::Carpenter => Some(8.0),
             _ => None,
         }
@@ -414,8 +473,9 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower)
     }
+
 
     /// How much of a good one store of this kind holds (none, if it is no
     /// store or does not take that good).
@@ -430,13 +490,16 @@ impl Kind {
                 c if c == super::npc::Cargo::Hay as usize => LOGISTICS_STORE.2,
                 _ => 0,
             },
+            Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
+            Kind::ArrowSupply if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => ARROW_SUPPLY_STORE,
+            Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
             _ => 0,
         }
     }
 
     /// Hubs are destinations many villagers share; each gets a flow field.
     pub fn is_hub(self) -> bool {
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::Gate)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -444,6 +507,8 @@ impl Kind {
         match self {
             Kind::TownHall => HALL_RADIUS,
             Kind::Woodcutter | Kind::Hunter => LODGE_RADIUS,
+            // Iron is scarce, and may be found far out: its miners walk far.
+            Kind::IronMine => (IRON_SEARCH / CELL as f32) as usize + 24,
             _ => HUB_RADIUS,
         }
     }
@@ -551,6 +616,20 @@ impl Pose {
         }
     }
 
+    /// Is this outline pixel a window? Seen from above, windows are in the
+    /// walls - the outline - of the long sides, each two pixels wide: front
+    /// and back, but only the front of the tavern, with sheds behind it.
+    fn wall_window(&self, u: f32, v: f32) -> bool {
+        let (wall, at, back): (f32, &[f32], bool) = match self.kind {
+            Kind::House => (10.5, &[-4.5, 3.5], true),
+            Kind::TownHouse => (12.0, &[-16.5, -6.5, 6.5, 16.5], true),
+            Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
+            Kind::Tavern => (12.0, &[-26.5, -18.5, -10.5, 10.5, 18.5], false),
+            _ => return false,
+        };
+        (v > wall - 1.0 || (back && v < 1.0 - wall)) && at.iter().any(|&w| (u - w).abs() < 1.0)
+    }
+
     /// Material of the footprint pixel at local (u, v). `slots` is how many of
     /// a mine's storage slots are full.
     ///
@@ -571,6 +650,22 @@ impl Pose {
             return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
         }
 
+        // A palisade: stakes along both faces, the walkway between; a gate's
+        // leaves across its middle.
+        if matches!(self.kind, Kind::Wall | Kind::Gate) {
+            let (along, across) = (u.round() as i32, v.abs());
+            return if self.kind == Kind::Gate && u.abs() < WALL_PIECE / 2.0 - 4.0 {
+                M_GATE
+            } else if across > WALL_DEPTH / 2.0 - 2.0 {
+                // Stakes, side by side, every other one catching the light.
+                if along.rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
+            } else if along.rem_euclid(3) == 0 {
+                // The walkway's planks.
+                M_STAKE
+            } else {
+                M_WALK
+            };
+        }
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
             let in_body = parts[0].holds(u, v, 0.0);
@@ -582,12 +677,18 @@ impl Pose {
                 if at_door { M_PADDOCK } else { M_FRAME }
             } else if at_door {
                 M_DOOR
+            } else if self.wall_window(u, v) {
+                M_WINDOW
             } else if (mine || matches!(self.kind, Kind::Dock | Kind::Stable)) && !in_body {
                 // A mine's storage yard is fenced with timber; a pier is timber.
                 M_FRAME
             } else {
                 M_EDGE
             };
+        }
+        // A cottage's wall along the garden within its square.
+        if [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().any(|&(du, dv)| self.in_garden(u + du, v + dv)) {
+            return M_EDGE;
         }
         // Which part this pixel belongs to, and where in it.
         let part = parts.iter().position(|p| p.holds(u, v, -1.0)).unwrap_or(0);
@@ -658,14 +759,12 @@ impl Pose {
                 }
             }
             (Kind::Bridge, _) => C_BRIDGE,
-            // Tiles over stone, two chimneys behind, four roof windows in front.
+            // Tiles over stone, two chimneys behind.
             (Kind::TownHouse, _) => {
                 // Pixel centres fall on whole local coordinates, so every bound
                 // here lies half a pixel between them.
                 if ((-16.5..-13.5).contains(&pu) || (12.5..15.5).contains(&pu)) && (-9.5..-6.5).contains(&pv) {
                     M_CHIMNEY
-                } else if (5.5..7.5).contains(&pv) && [-17.0, -7.0, 6.0, 16.0].iter().any(|&w| (w - 0.5..w + 1.5).contains(&pu)) {
-                    M_WINDOW
                 } else if pv.abs() < 0.5 {
                     M_RIDGE
                 } else {
@@ -676,15 +775,15 @@ impl Pose {
             // under a hipped roof (twice); an L, a gabled house across the back
             // and a gabled wing down to the door, a woodshed in the corner
             // between; or a gabled house with a woodshed lean-to along a side.
-            // Soot round the chimney; roof windows on the front.
+            // Soot round the chimney.
             (Kind::House, _) => {
                 let (shape, flip) = self.house_shape();
                 // Across the house, mirrored for some: the door stays in the middle.
                 let qu = if flip { -pu } else { pu };
-                let chimney = (3.5..6.5).contains(&qu) && (-8.5..-5.5).contains(&pv);
-                let soot = (qu - 5.0).abs() < 2.5 && (pv + 7.0).abs() < 2.5;
-                // A woodshed: a lean-to of planks over stacked logs, their ends to the front.
-                let shed = |front_v: f32| if pv > front_v { M_LOGS } else if (pv.round() as i32).rem_euclid(3) == 0 { M_BARREL + 1 } else { M_BARREL };
+                // The chimney at the back, on the house's own side of a narrow one.
+                let stack = if shape == 2 { -6.0 } else { 5.0 };
+                let chimney = (qu - stack).abs() < 1.5 && (-8.5..-5.5).contains(&pv);
+                let soot = (qu - stack).abs() < 2.5 && (pv + 7.0).abs() < 2.5;
                 let across = |centre: f32| {
                     let d = pv - centre;
                     if d.abs() < 0.5 { M_RIDGE } else { texture(roof(style, front * d.signum()), style, d.abs(), pu, soot as i32) }
@@ -698,16 +797,9 @@ impl Pose {
                     M_CHIMNEY
                 } else {
                     match shape {
-                        1 if pv > 0.5 && qu > 2.5 => shed(6.5),
-                        1 if pv > 0.5 => {
-                            if (-6.5..-4.5).contains(&qu) && (6.5..8.5).contains(&pv) { M_WINDOW } else { along(-3.5) }
-                        }
+                        1 if pv > 0.5 => along(-3.5),
                         1 => across(-4.5),
-                        2 if qu > 4.5 => shed(6.5),
-                        2 => {
-                            if (-6.5..-4.5).contains(&qu) && (6.5..8.5).contains(&pv) { M_WINDOW } else { along(-2.5) }
-                        }
-                        _ if ((-5.5..-3.5).contains(&pu) || (2.5..4.5).contains(&pu)) && (5.5..7.5).contains(&pv) => M_WINDOW,
+                        2 => along(-3.5),
                         _ => pyramid(style, soot as i32),
                     }
                 }
@@ -792,15 +884,13 @@ impl Pose {
                     }
                 }
             }
-            // Thatch, two chimneys behind, a row of lit windows in front, and
-            // a red sign by the door. Bounds lie between pixel centres.
+            // Thatch, two chimneys behind, and a red sign by the door. Bounds
+            // lie between pixel centres.
             (Kind::Tavern, 0) => {
                 if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-7.5..-4.5).contains(&pv) {
                     M_CHIMNEY
                 } else if pu > 20.5 && pv > 3.5 {
                     M_BANNER
-                } else if (4.5..6.5).contains(&pv) && pu < 18.0 && (pu.round() as i32 + 2).rem_euclid(8) < 2 {
-                    M_WINDOW
                 } else {
                     gable_u(0)
                 }
@@ -899,6 +989,64 @@ impl Pose {
             }
             // Trodden earth; what is stored there is drawn over it.
             (Kind::StorageYard, _) => M_PADDOCK,
+            // (Drawn above, before the outline.)
+            (Kind::Wall | Kind::Gate, _) => M_WALK,
+            // The tower's platform: planks within a parapet of stakes, a
+            // post at each corner, the ladder's hatch in the middle.
+            (Kind::Tower, _) => {
+                let (au, av) = (pu.abs(), pv.abs());
+                if au > 7.5 && av > 7.5 {
+                    M_LOGS
+                } else if au > 7.5 || av > 7.5 {
+                    if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
+                } else if au < 1.5 && av < 1.5 {
+                    M_GATE
+                } else if (pv.round() as i32).rem_euclid(3) == 0 {
+                    M_STAKE
+                } else {
+                    M_WALK
+                }
+            }
+            // The weaponsmith's under shingles, its forge of coursed stone.
+            (Kind::Weaponsmith, 0) => gable_u(1),
+            (Kind::Weaponsmith, _) => {
+                if pu.abs() < 1.5 && pv.abs() < 1.5 { M_EMBER } else { masonry }
+            }
+            // The arrowsmith's under thatch; in the lean-to, shafts drying in racks.
+            (Kind::Arrowsmith, 0) => gable_u(0),
+            (Kind::Arrowsmith, _) => {
+                if (pu.round() as i32).rem_euclid(3) == 0 { M_FRAME } else if (pv.round() as i32).rem_euclid(2) == 0 { M_LOGS } else { M_BARREL }
+            }
+            // The armory: tiles within thick walls of coursed stone.
+            (Kind::Armory, _) => {
+                if pu.abs() > 11.5 || pv.abs() > 7.5 { masonry } else { gable_u(2) }
+            }
+            // An arrow supply: a box of planks, a lid of shingles.
+            (Kind::ArrowSupply, _) => {
+                if pu.abs() > 4.5 || pv.abs() > 3.0 { M_FRAME } else { gable_u(1) }
+            }
+            // A garrison's hall under shingles, its gable ends of stone.
+            (Kind::Archery | Kind::Barracks | Kind::Swordsmen, 0) => {
+                if pu.abs() > 15.5 { masonry } else { gable_u(1) }
+            }
+            // The leatherworker's under shingles; a frame of poles with hides stretched on it.
+            (Kind::Leatherworker, 0) => gable_u(1),
+            (Kind::Leatherworker, _) => {
+                if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_HIDE }
+            }
+            // The bowmen's range: trodden earth, three straw targets at the back.
+            (Kind::Archery, _) => {
+                let ring = ((pu - (pu / 12.0).round() * 12.0).powi(2) + (pv + 5.0).powi(2)).sqrt();
+                if ring < 1.0 { M_BANNER } else if ring < 3.0 { M_HAY } else { M_PADDOCK }
+            }
+            // The spearmen's drill yard: trodden earth, a rack of spears along the back.
+            // The swordsmen's: trodden earth, a row of pells - posts to cut at.
+            (Kind::Swordsmen, _) => {
+                if ((pu / 6.0).round() * 6.0 - pu).abs() < 1.0 && (pv + 3.0).abs() < 1.0 { M_FRAME } else { M_PADDOCK }
+            }
+            (Kind::Barracks, _) => {
+                if pv < -6.5 && (pu.round() as i32).rem_euclid(2) == 0 { M_FRAME } else { M_PADDOCK }
+            }
             // The workshop, and its open lean-to: a plank floor, a sawhorse
             // with a log across it.
             // The cart shed under planks, and the stable behind it.
@@ -953,8 +1101,6 @@ impl Pose {
                     masonry
                 } else if (-19.5..-16.5).contains(&pu) && (-7.5..-4.5).contains(&pv) {
                     M_CHIMNEY
-                } else if (5.5..7.5).contains(&pv) && [-21.0, -15.0, 14.0, 20.0].iter().any(|&w| (w - 0.5..w + 1.5).contains(&pu)) {
-                    M_WINDOW
                 } else {
                     gable_u(2)
                 }
@@ -1007,7 +1153,8 @@ impl Pose {
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
             let pier = dock && !self.parts()[0].holds(u, v, 0.0);
-            if world.cover[i] >= C_BUILDING || (is_bridge(world.cover[i]) && !bridge) {
+            let fort = matches!(self.kind, Kind::Wall | Kind::Gate);
+            if (world.cover[i] >= C_BUILDING && !(fort && is_wall(world.cover[i]))) || (is_bridge(world.cover[i]) && !bridge) {
                 reason = Some("SOMETHING IS IN THE WAY");
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
@@ -1038,7 +1185,12 @@ impl Pose {
         if let Some(r) = reason {
             return Err(r);
         }
-        let door = self.find_door(world).ok_or("NO ROOM FOR THE DOOR")?;
+        // A wall has no front: its builders may come from either side.
+        let flipped = Pose { dx: -self.dx, dy: -self.dy, ..*self };
+        let door = self
+            .find_door(world)
+            .or_else(|| if matches!(self.kind, Kind::Wall | Kind::Gate) { flipped.find_door(world) } else { None })
+            .ok_or("NO ROOM FOR THE DOOR")?;
         // Do not wall in a neighbour's door.
         let c = CELL as i32;
         for b in buildings.iter().flatten() {
@@ -1071,7 +1223,7 @@ impl Pose {
                 world.canopy[i] = 0;
             }
         });
-        let patch = if self.kind.is_home() { -1 } else { 4 };
+        let patch = if self.kind.is_home() || matches!(self.kind, Kind::Wall | Kind::Gate) { -1 } else { 4 };
         for dy in -patch..=patch {
             for dx in -patch..=patch {
                 let (x, y) = (door.0 as i32 + dx, door.1 as i32 + dy);
@@ -1091,7 +1243,9 @@ impl Pose {
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
             let rim = !parts.iter().any(|p| p.holds(u, v, -1.0));
-            world.cover[i] = if hash01(x as u32, y as u32, 57) < progress {
+            world.cover[i] = if self.in_garden(u, v) {
+                if progress >= 1.0 { M_GARDEN } else { M_SITE }
+            } else if hash01(x as u32, y as u32, 57) < progress {
                 self.material(style, slots, u, v)
             } else if rim {
                 M_FRAME
@@ -1472,8 +1626,9 @@ impl Pose {
             return;
         }
         let front = self.front();
+        let (mid, half) = self.frontage();
         self.pixels(4.0, |x, y, u, v| {
-            if u.abs() < 8.0 && v > front && v < front + 4.0 {
+            if (u - mid).abs() < half - 1.0 && v > front && v < front + 4.0 {
                 f(x, y);
             }
         });
@@ -1545,16 +1700,45 @@ impl Pose {
     }
 
     /// A cottage's shape, from where it stands: 0 or 3 under a hipped roof
-    /// (3 with crates stacked behind), 1 an L with a woodshed in its corner,
-    /// 2 gabled with a woodshed lean-to; and whether it is mirrored.
+    /// (3 with crates stacked behind), 1 an L with a garden in its front
+    /// corner, 2 a narrow gabled house with a garden all down one side; and
+    /// whether it is mirrored. The footprint is the same square for all.
     pub fn house_shape(&self) -> (u8, bool) {
         let h = hash2(self.x as u32, self.y as u32, 66);
         ((h % 4) as u8, (h >> 8) & 1 == 1)
     }
 
+    /// Is this pixel of a cottage's square (walls included) its garden?
+    pub fn in_garden(&self, u: f32, v: f32) -> bool {
+        if self.kind != Kind::House {
+            return false;
+        }
+        let (shape, flip) = self.house_shape();
+        let qu = if flip { -u } else { u };
+        qu > 2.5 && (shape == 2 || (shape == 1 && v > 0.5))
+    }
+
+    /// The front of a home that is house, not garden: its middle across, and half its width.
+    fn frontage(&self) -> (f32, f32) {
+        let (shape, flip) = self.house_shape();
+        if self.kind == Kind::House && (shape == 1 || shape == 2) { (if flip { 3.5 } else { -3.5 }, 6.0) } else { (0.0, 9.0) }
+    }
+
+    /// A unit of food from the kitchen gardens, in the `harvest`th harvest:
+    /// a narrow cottage's garden down its side gives twice as much, an L's
+    /// corner a third more.
+    pub fn garden_food(&self, harvest: u32) -> u32 {
+        match self.house_shape().0 {
+            2 => 2,
+            1 => 1 + harvest.is_multiple_of(3) as u32,
+            _ => 1,
+        }
+    }
+
     /// A point on the porch, `along` (-1..=1) from one end to the other.
     pub fn porch_spot(&self, along: f32) -> (f32, f32) {
-        let (u, v) = (along * 6.0, self.front() + 2.0);
+        let (mid, half) = self.frontage();
+        let (u, v) = (mid + along * (half - 3.0), self.front() + 2.0);
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 
@@ -1636,6 +1820,8 @@ pub struct Building {
     pub since: u32,
     /// What it has made: so far this year, and all of last year.
     pub made: [u32; 2],
+    /// Ticks it has been on fire (0: not burning).
+    pub burning: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).
     pub goods: [u32; GOODS],

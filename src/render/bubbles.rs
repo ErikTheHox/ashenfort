@@ -117,7 +117,9 @@ pub fn bubbles_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
     let (w, h) = (frame.w as i32, frame.h as i32);
     let tick = game.clock.tick;
-    let beat = (time * 0.8) as u32;
+    // Everyone keeps their own time - each villager, and each pair talking
+    // (by when their talk ends) - so the bubbles don't all come and go at once.
+    let beat = |phase: u32| (time * 0.8 + (phase % 16) as f32 / 16.0) as u32;
     let mut shown = 0;
     // Those talking first - each pair by turns - and then the lone thoughts.
     for talking in [true, false] {
@@ -127,17 +129,21 @@ pub fn bubbles_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
             let icon = if talking && n.state == State::Cheer {
                 // A burst of hearts and cheers at a building just finished.
+                let beat = beat(hash2(n.id, 0, 74));
                 if (beat + n.id).is_multiple_of(3) {
                     continue;
                 }
                 if hash2(n.id, beat, 73).is_multiple_of(2) { Icon::Heart } else { Icon::Alarm }
             } else if talking {
-                if n.state != State::Chat || !(beat + n.id).is_multiple_of(2) {
+                // The one further west (or north) speaks first, then the other.
+                let beat = beat(n.chat_until as u32);
+                let first = (n.x, n.y) < n.look;
+                if n.state != State::Chat || beat.is_multiple_of(2) != first {
                     continue;
                 }
                 topic(game, n, n.chat_until as u32 + beat / 2)
             } else {
-                let window = (tick / THOUGHT_TICKS) as u32;
+                let window = ((tick + hash2(n.id, 0, 62) as u64 % THOUGHT_TICKS) / THOUGHT_TICKS) as u32;
                 let idle = matches!(n.state, State::Loiter | State::Porch | State::ToLoiter | State::ToHome | State::ToWork | State::ToStore | State::Wait);
                 if !idle || !hash2(n.id, window, 61).is_multiple_of(THOUGHT_ODDS) {
                     continue;

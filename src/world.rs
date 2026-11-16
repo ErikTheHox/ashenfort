@@ -133,7 +133,30 @@ pub const M_CLOTH: u8 = 97;
 pub const M_MORTAR: u8 = 100;
 /// A lantern on its post.
 pub const M_LANTERN: u8 = 101;
-pub const MATERIALS: usize = 102;
+/// A kitchen garden within a house's own square: part of the building's
+/// footprint, but drawn as a garden and standing no higher than the ground.
+pub const M_GARDEN: u8 = 102;
+/// A palisade: pointed stakes along its two faces, the planked walkway
+/// between them; and a gate's leaves, which the living pass through and the
+/// dead do not.
+pub const M_STAKE: u8 = 103;
+pub const M_WALK: u8 = 104;
+pub const M_GATE: u8 = 105;
+/// Every other stake catches the light.
+pub const M_STAKE_LIT: u8 = 106;
+pub const MATERIALS: usize = 107;
+
+/// Part of a wall or a gate? Pieces of wall may overlap one another.
+#[inline]
+pub fn is_wall(c: u8) -> bool {
+    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE)
+}
+
+/// Does this cover stand up from the ground - a building, not its garden?
+#[inline]
+pub fn stands_up(c: u8) -> bool {
+    c >= C_BUILDING && c != M_GARDEN
+}
 
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]
@@ -216,7 +239,7 @@ const RIVER_POOL: f32 = 75.0;
 /// river runs through are its own pools - one way in, one way out. Marsh
 /// lies only within MARSH_REACH of a river's banks.
 const LAKE_GAP: f32 = 150.0;
-const MARSH_REACH: f32 = 70.0;
+const MARSH_REACH: f32 = 45.0;
 /// The lakes' noise is this coarse: the larger, the larger the lakes.
 const LAKE_SCALE: f32 = 560.0;
 /// How sharply the river turns is measured over this many pixels either way;
@@ -225,10 +248,16 @@ const LAKE_SCALE: f32 = 560.0;
 const RIVER_BEND_SPAN: usize = 40;
 const RIVER_BEND_WIDEN: f32 = 6.0;
 const RIVER_BEND_MOST: f32 = 2.0;
+/// Where an arm runs this close to the main stream - a strip of land
+/// narrower than this between them - the two run as one; and below where an
+/// arm joins, the river is this much wider.
+const RIVER_MERGE: f32 = 24.0;
+const RIVER_JOIN_WIDEN: f32 = 0.35;
 
 /// Where a river runs: its centre across the map, at every step along it.
 /// It flows one way from edge to edge, never doubling back and never closing
-/// a loop. Here and there an arm forks off and runs to the edge on its own.
+/// a loop. Here and there an arm comes in from the edge to join it, and below
+/// the join the river runs wider.
 struct River {
     /// Whether it runs west to east (else north to south).
     across: bool,
@@ -237,6 +266,9 @@ struct River {
     channels: Vec<Vec<(f32, f32)>>,
     /// How far the main stream bows at each point, and to which side.
     bends: Vec<f32>,
+    /// For each side channel at every point along: how much of the land
+    /// between it and the main stream is water, out from its inner bank.
+    fills: Vec<Vec<f32>>,
 }
 
 impl River {
@@ -262,47 +294,82 @@ impl River {
         };
         let bends: Vec<f32> = (0..size).map(bow).collect();
         let bend = |t: usize| bends[t].abs();
-        // (The stream spreads on its bends; a pool is smooth-sided.)
+        // Two arms, each joining the main stream from the side away from the
+        // start, drawing further from it all the way to the edge of the map:
+        // where it joins, how long it takes to draw away, and how far.
+        let arms: Vec<(f32, f32, f32)> = (0..2u32)
+            .map(|k| {
+                let from = size as f32 * (0.1 + 0.4 * k as f32 + 0.3 * hash01(seed, 9 + k, 0x79));
+                let len = 900.0 + 900.0 * hash01(seed, 11 + k, 0x79);
+                (from, len, side * (250.0 + 350.0 * hash01(seed, 13 + k, 0x79)))
+            })
+            .collect();
+        // (The stream spreads on its bends, and below each arm; a pool is smooth-sided.)
         let main: Vec<(f32, f32)> = (0..size)
             .map(|t| {
-                let spread = stream(t as f32) * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(RIVER_BEND_MOST));
+                let joined: f32 = arms.iter().map(|&(from, _, _)| 1.0 + RIVER_JOIN_WIDEN * smoothstep(0.0, 150.0, from - t as f32)).product();
+                let spread = stream(t as f32) * joined * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(RIVER_BEND_MOST));
                 (centre[t], spread + (RIVER_POOL - spread).max(0.0) * pool(t as f32))
             })
             .collect();
         let mut channels = vec![main];
-        // Two forks, each an arm that leaves the main stream - away from the
-        // start - and draws further from it all the way to the edge of the map.
-        for k in 0..2u32 {
-            let from = size as f32 * (0.1 + 0.4 * k as f32 + 0.3 * hash01(seed, 9 + k, 0x79));
-            let len = 900.0 + 900.0 * hash01(seed, 11 + k, 0x79);
-            let out = side * (250.0 + 350.0 * hash01(seed, 13 + k, 0x79));
-            let branch = (0..size)
+        let mut fills = Vec::new();
+        for &(from, len, out) in &arms {
+            let (branch, fill): (Vec<(f32, f32)>, Vec<f32>) = (0..size)
                 .map(|t| {
                     let u = (t as f32 - from) / len;
                     let (c, wd) = channels[0][t];
-                    // Before the fork the arm does not exist.
+                    // Below where it joins the arm does not exist.
                     // (It never opens into a pool: a lake has one river in and one out.)
-                    if u < 0.0 { (f32::MAX, 0.0) } else { (c + out * smoothstep(0.0, 1.0, u) + out * 0.3 * (u - 1.0).max(0.0), (wd * 0.7).min(RIVER_HALF_WIDTH.1 * 0.7)) }
+                    if u < 0.0 {
+                        return ((f32::MAX, 0.0), 0.0);
+                    }
+                    let off = out * smoothstep(0.0, 1.0, u) + out * 0.3 * (u - 1.0).max(0.0);
+                    let hw = (wd * 0.7).min(RIVER_HALF_WIDTH.1 * 0.7);
+                    // Where only a strip of land would part them, the land
+                    // between is water: one river, the land opening as a
+                    // wedge as they draw apart.
+                    let gap = off.abs() - hw - wd;
+                    let fill = (gap + wd * 0.5).max(0.0) * (1.0 - smoothstep(RIVER_MERGE, 2.0 * RIVER_MERGE, gap));
+                    ((c + off, hw), fill)
                 })
-                .collect();
+                .unzip();
             channels.push(branch);
+            fills.push(fill);
         }
-        River { across, channels, bends }
+        River { across, channels, bends, fills }
     }
 
-    /// Is this pixel on a sand bar? Where the main stream bends, sand
-    /// builds up on the inside of the turn, in the slack water near the bank.
+    /// Is this river pixel on a sand bar? Where the main stream bends, sand
+    /// builds up on the inside of the turn, out from the bank: a pixel is
+    /// sand if the bank - the first dry land inward, whichever channel runs
+    /// between - is near enough, so a bar always grows from the land and
+    /// never floats free of it. Not in the river's pools.
     fn bar(&self, x: usize, y: usize, seed: u32) -> bool {
         let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
         let (centre, hw) = self.channels[0][t];
         let bow = self.bends[t];
-        if bow.abs() < RIVER_BEND_WIDEN * 0.6 {
+        // The inside of the turn is the side the chord lies on.
+        let side = bow.signum();
+        let pool = hw > RIVER_HALF_WIDTH.1 * (1.0 + RIVER_BEND_MOST);
+        if pool || bow.abs() < RIVER_BEND_WIDEN * 0.6 || (c - centre) * side <= 0.0 {
             return false;
         }
-        // The inside of the turn is the side the chord lies on.
-        let off = (c - centre) * bow.signum();
+        let at = |k: i32| {
+            let b = c + side * k as f32;
+            if self.across { (x as f32, b) } else { (b, y as f32) }
+        };
+        let dry = |(bx, by): (f32, f32)| bx < 0.0 || by < 0.0 || self.depth(bx as usize, by as usize).0 == 0.0;
+        let Some(k) = (1..(hw * 3.0) as i32 + 2).find(|&k| dry(at(k))) else { return false };
+        // How far out from the bank, measured square to the course as the
+        // banks are; the sharper the bend, the wider the bar.
+        let next = self.channels[0][(t + 1).min(self.channels[0].len() - 1)].0;
+        let stretch = if next == f32::MAX { 1.0 } else { (1.0 + (next - centre).powi(2)).sqrt() };
         let lump = fbm(x as f32 / 9.0, y as f32 / 9.0, 2, seed ^ 0x7D) * 0.3;
-        off > 0.0 && off < hw && off / hw > 0.5 + lump - (bow.abs() / RIVER_BEND_WIDEN - 0.6).min(1.0) * 0.15
+        // It tapers away where the bend eases, rather than stopping short.
+        let bend = bow.abs() / RIVER_BEND_WIDEN - 0.6;
+        let width = hw * (0.5 - lump + bend.min(1.0) * 0.15) * (bend / 0.2).min(1.0);
+        (k as f32 - 0.5) / stretch < width
     }
 
     /// How far a pixel lies from the nearest bank of any channel (0 in the river).
@@ -326,16 +393,24 @@ impl River {
     fn depth(&self, x: usize, y: usize) -> (f32, f32) {
         let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
         let (mut best, mut wide) = (0.0f32, 0.0f32);
-        for ch in &self.channels {
+        for (k, ch) in self.channels.iter().enumerate() {
             let (centre, hw) = ch[t];
             if hw == 0.0 {
                 continue;
             }
             let next = ch[(t + 1).min(ch.len() - 1)].0;
-            let slope = if next == f32::MAX { 0.0 } else { next - centre };
-            let d = (c - centre).abs() / (1.0 + slope * slope).sqrt();
+            let stretch = if next == f32::MAX { 1.0 } else { (1.0 + (next - centre).powi(2)).sqrt() };
+            let d = (c - centre).abs() / stretch;
             if d < hw && 2.0 - d / hw > best {
                 (best, wide) = (2.0 - d / hw, hw);
+            }
+            // The land a side channel fills toward the main stream, shallow.
+            if k > 0 {
+                let toward = (self.channels[0][t].0 - centre).signum();
+                let past = (c - centre) * toward - hw * stretch;
+                if past >= 0.0 && past < self.fills[k - 1][t] && best < 1.2 {
+                    (best, wide) = (1.2, hw);
+                }
             }
         }
         (best, wide)
@@ -396,16 +471,16 @@ impl World {
         w.natural_forest = true;
         // The river never runs through the start, but is never far from it.
         let river = River::new(size, s);
-
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
                 let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
                 let home = (1.0 - from_start / 700.0).max(0.0);
-                let sand_bar = river.bar(x, y, s);
                 let bank = river.bank(x, y);
-                let (river, _) = river.depth(x, y);
+                let (depth, _) = river.depth(x, y);
+                let sand_bar = depth > 0.0 && river.bar(x, y, s);
+                let river = depth;
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
                 // No lake near a river: its own pools are its lakes.
@@ -434,7 +509,7 @@ impl World {
                     let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (0.40 - lake).max(0.0) * 1.5 + home * 0.15;
                     let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x34) + j;
                     // Marsh along the rivers, thickest by the banks.
-                    if bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.52 {
+                    if bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.55 {
                         G_MARSH
                     } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 {
                         // Rock stands in solid masses with clean edges. Here

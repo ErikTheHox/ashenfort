@@ -26,7 +26,7 @@ a roof is textured by nudging that shade a step, in the building's
 own coordinates so the pattern turns with it: thatch in streaks down the slope, wood shingles in
 staggered rows, tiles in ribs, planks down the slope with the odd paler board, weathered patches on
 the faces turned from the light, soot round a house's chimney. Stonework (the town hall's walls, ovens, forges,
-shaft houses, wells, fire pits, guard posts) is laid in blocks with lines of mortar. Roof windows are a material of their own that glows at night, like doors.
+shaft houses, wells, fire pits, guard posts) is laid in blocks with lines of mortar. Windows are a material of their own that glows at night, like doors.
 A building's yard things (`Pose::yard`: benches, barrels, crates, hay bales, a washing line, the
 tavern's tables, sacks, firewood, an anvil and troughs, ore carts and pit props, logs round a fire
 pit, a mine's horse gin and pen, a horse farm's pen - their fences are `C_FENCE`, walls to walkers) are stamped with it when it is finished and cleared with it. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
@@ -217,7 +217,7 @@ villager's fire pit and one of three bands, so a fire's people leave together.
 Newcomers and travellers are set down by `Game::spawn_group`, which gives each member the group's
 number (`Npc::party`) and, for ten settlers or more, marks the first as driving the wagon
 (`Npc::wagon`; drawn behind them with its horse, unloaded when they arrive). `gather_settlers`
-adds to `Game::settlers_due` each morning and `immigrate` sends `next_group` of them when it can.
+adds to `Game::settlers_due` each morning and `immigrate` sends all of them together, one wave a day, when it can.
 A walker in `State::Arrive` or `State::Leave` who is far from the hall after dark - by the sun,
 not by the villager's own staggered hours, so a group stops in the same tick - goes into
 `State::Camp`, joining the group's `Camp` in `Game::camps` or starting one, and remembers what
@@ -259,8 +259,10 @@ of a fire pit with no wood are drawn as ash. No separate layer or per-pixel buil
 needed.
 
 The river (`world::River`) is a centre line per step along one axis, so it can only run from
-edge to edge; forks are copies of it pushed steadily aside. Its width grows on bends, measured
-by how far the centre bows out of line over 40 pixels either way.
+edge to edge; arms are copies of it pushed steadily aside. Its width grows on bends, measured
+by how far the centre bows out of line over 40 pixels either way, and below each arm's join.
+Where an arm runs within `RIVER_MERGE` of the main stream, `River::fills` floods the land between,
+measured straight across rather than square to the arm, so a slanting arm never overreaches.
 
 Fences and bridges are cover values below `C_BUILDING`. A cell with any fence pixel is blocked
 (`nav::scan_cell`); since the pathfinder never cuts corners, a one-pixel fence seals what it

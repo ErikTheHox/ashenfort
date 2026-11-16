@@ -62,7 +62,7 @@ pub struct Input {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[(&str, Tool)]); 4] = [
+const MENU: [(&str, &[(&str, Tool)]); 5] = [
     (
         "HOMES",
         &[
@@ -104,14 +104,30 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
             ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
             ("Z BRIDGE", Tool::Build(Kind::Bridge)),
-            ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
             ("X CLEAR", Tool::Bulldoze),
+        ],
+    ),
+    (
+        "MILITARY",
+        &[
+            ("F4 WEAPONS", Tool::Build(Kind::Weaponsmith)),
+            ("F5 ARROWS", Tool::Build(Kind::Arrowsmith)),
+            ("F6 ARMORY", Tool::Build(Kind::Armory)),
+            ("F9 SUPPLY", Tool::Build(Kind::ArrowSupply)),
+            ("F7 BOWMEN", Tool::Build(Kind::Archery)),
+            ("F8 SPEARMEN", Tool::Build(Kind::Barracks)),
+            ("F12 SWORDSMEN", Tool::Build(Kind::Swordsmen)),
+            ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
+            ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
+            ("WALL", Tool::Build(Kind::Wall)),
+            ("GATE", Tool::Build(Kind::Gate)),
+            ("TOWER", Tool::Build(Kind::Tower)),
         ],
     ),
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
 /// The building whose picture each category's tab shows.
-const MENU_PICTURES: [Kind; 4] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse];
+const MENU_PICTURES: [Kind; 5] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::GuardPost];
 
 /// What a button in the build menu does.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -585,6 +601,150 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'w', [176, 120, 68]), (b'y', [110, 76, 46]), (b'h', [128, 84, 52])],
     ),
+    // Bows: a bow drawn as an arch, its string across.
+    (
+        [
+            "............",
+            "....oooo....",
+            "..oowwwwoo..",
+            ".owwo..owwo.",
+            ".owo....owo.",
+            "owo......owo",
+            "ow........wo",
+            "ow........wo",
+            "osssssssssso",
+            "............",
+            "............",
+            "............",
+        ],
+        &[(b'w', [150, 104, 58]), (b's', [220, 214, 196])],
+    ),
+    // Arrows: a sheaf of three, iron heads up, red fletching.
+    (
+        [
+            "..o...o...o.",
+            ".olo.olo.olo",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            ".fwf.fwf.fwf",
+            ".fwf.fwf.fwf",
+            "..f...f...f.",
+            "............",
+        ],
+        &[(b'l', [200, 200, 210]), (b'w', [150, 104, 58]), (b'f', [200, 60, 50])],
+    ),
+    // Spears: a long shaft with an iron head.
+    (
+        [
+            "..........o.",
+            ".........olo",
+            "........olo.",
+            ".......owo..",
+            "......owo...",
+            ".....owo....",
+            "....owo.....",
+            "...owo......",
+            "..owo.......",
+            ".owo........",
+            "owo.........",
+            ".o..........",
+        ],
+        &[(b'l', [200, 200, 210]), (b'w', [130, 96, 60])],
+    ),
+    // Shields: painted red, a yellow cross.
+    (
+        [
+            "............",
+            "..oooooooo..",
+            ".orrrryrrro.",
+            ".orrrryrrro.",
+            ".oyyyyyyyyo.",
+            ".orrrryrrro.",
+            ".orrrryrrro.",
+            "..orrryrro..",
+            "..orrryrro..",
+            "...orryro...",
+            "....oyyo....",
+            ".....oo.....",
+        ],
+        &[(b'r', [150, 44, 40]), (b'y', [220, 180, 80])],
+    ),
+    // Leather armour: a jerkin, laced at the front.
+    (
+        [
+            "............",
+            "..oo....oo..",
+            ".obbo..obbo.",
+            "obbbbooobbbo",
+            "obbbbbbbbbbo",
+            ".oobbbbbboo.",
+            "..obbllbbo..",
+            "..obbllbbo..",
+            "..obbbbbbo..",
+            "..obbbbbbo..",
+            "..oooooooo..",
+            "............",
+        ],
+        &[(b'b', [140, 92, 54]), (b'l', [96, 62, 36])],
+    ),
+    // Iron armour: a shirt of mail.
+    (
+        [
+            "............",
+            "..oo....oo..",
+            ".omno..onmo.",
+            "omnmnooonmno",
+            "onmnmnmnmnmo",
+            ".oonmnmnmoo.",
+            "..omnmnmno..",
+            "..onmnmnmo..",
+            "..omnmnmno..",
+            "..onmnmnmo..",
+            "..oooooooo..",
+            "............",
+        ],
+        &[(b'm', [170, 174, 180]), (b'n', [110, 114, 120])],
+    ),
+    // Swords: a blade with its cross-guard and grip.
+    (
+        [
+            "..........o.",
+            ".........olo",
+            "........olo.",
+            ".......olo..",
+            "......olo...",
+            ".....olo....",
+            "..o.olo.....",
+            "..oyoo......",
+            "...oyo......",
+            "..owoyo.....",
+            ".owo..o.....",
+            ".oo.........",
+        ],
+        &[(b'l', [200, 200, 210]), (b'y', [220, 180, 80]), (b'w', [110, 76, 46])],
+    ),
+    // Wooden arrows: a sheaf of three, blackened wooden points, grey fletching.
+    (
+        [
+            "..o...o...o.",
+            ".odo.odo.odo",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            ".fwf.fwf.fwf",
+            ".fwf.fwf.fwf",
+            "..f...f...f.",
+            "............",
+        ],
+        &[(b'd', [60, 44, 30]), (b'w', [150, 104, 58]), (b'f', [150, 150, 150])],
+    ),
 ];
 
 /// A spear and shield, for the guard post.
@@ -936,6 +1096,16 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
+        Kind::Weaponsmith => &["A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
+        Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
+        Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
+        Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
+        Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
+        Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
+        Kind::Swordsmen => &["RECRUITS AND HOUSES UP TO 60 SWORDSMEN", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
+        Kind::Wall => &["A PALISADE: CLICK WHERE IT STARTS, THEN WHERE EACH LENGTH ENDS - RIGHT CLICK TO STOP", "THE DEAD MUST GO ROUND, OR BURN THEIR WAY THROUGH - 6 WOOD EVERY 24 PX"],
+        Kind::Gate => &["SET INTO A WALL: THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
+        Kind::Tower => &["THE GUARDS ON DUTY MAN IT: 4 BOWS ON TOP, SHOOTING HALF AS FAR AGAIN", "KEEPS 1200 ARROWS - 5 TIMES WHAT ITS ARCHERS CARRY - AND GATHERS THEM"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -992,6 +1162,14 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::StorageYard) => &ICONS[Cargo::Wood as usize],
         Some(Kind::Carpenter) => &ICONS[Cargo::Barrels as usize],
         Some(Kind::Logistics) => &ICONS[Cargo::HorseCarts as usize],
+        Some(Kind::Weaponsmith | Kind::Barracks) => &ICONS[Cargo::Spears as usize],
+        Some(Kind::Arrowsmith | Kind::ArrowSupply) => &ICONS[Cargo::Arrows as usize],
+        Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
+        Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
+        Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
+        Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
+        Some(Kind::Tower) => &ICONS[Cargo::Bows as usize],
+        Some(Kind::Archery) => &ICONS[Cargo::Bows as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
 }
@@ -1071,6 +1249,8 @@ pub struct Session {
     /// Where the mouse went down with a build tool: the building goes there,
     /// and dragging away from it aims the door.
     anchor: Option<(f32, f32)>,
+    /// Where the wall being laid starts: the last click.
+    wall_from: Option<(f32, f32)>,
     message: String,
     message_time: f32,
     ticks_owed: f32,
@@ -1130,6 +1310,7 @@ impl Session {
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
             anchor: None,
+            wall_from: None,
             message: String::new(),
             message_time: 0.0,
             ticks_owed: 0.0,
@@ -1234,12 +1415,16 @@ impl Session {
             }
         }
 
-        // While a building is being placed the wheel turns it, a twelfth of a
-        // quarter-turn a notch; with Ctrl, or with no building in hand, it zooms.
+        // While a building is being placed the wheel turns it, a sixteenth of a
+        // turn a notch, onto those steps - so after Q/E or a drag one notch
+        // squares it up again; with Ctrl, or with no building in hand, it zooms.
         let placing = matches!(self.tool, Tool::Build(_));
         let turning = placing && !input.ctrl;
-        if turning {
-            self.angle += input.wheel as f32 * std::f32::consts::PI / 8.0;
+        if turning && input.wheel != 0 {
+            let step = std::f32::consts::PI / 8.0;
+            let a = self.angle / step;
+            let base = if input.wheel > 0 { (a + 1e-3).floor() } else { (a - 1e-3).ceil() };
+            self.angle = (base + input.wheel as f32) * step;
         }
         self.move_camera(input, if turning { 0 } else { input.wheel }, dt, fw, fh);
 
@@ -1248,8 +1433,23 @@ impl Session {
         let m = if self.magnified { 2 } else { 1 };
         let (wfw, wfh) = (fw / m, fh / m);
         let (wx, wy) = self.cam.to_world(wfw, wfh, input.mx / m as i32, input.my / m as i32);
-        let mut ghost = None;
+        let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
         match self.tool {
+            // A wall goes from click to click, each click starting the next
+            // length from the last; a right click ends it.
+            Tool::Build(Kind::Wall) => {
+                if let Some(from) = self.wall_from {
+                    ghost = self.game.wall_line(from, (wx, wy)).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                }
+                if input.left_pressed && !over_ui {
+                    for (pose, _) in &ghost {
+                        if let Err(why) = self.game.apply(Command::Place(*pose)) {
+                            self.say(why);
+                        }
+                    }
+                    self.wall_from = Some((wx, wy));
+                }
+            }
             Tool::Build(kind) => {
                 if input.left_pressed && !over_ui {
                     self.anchor = Some((wx, wy));
@@ -1269,12 +1469,17 @@ impl Session {
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
                 let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { free };
+                // A gate in hand fits itself into the wall under it.
+                let free = match self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()) {
+                    Some(b) if kind == Kind::Gate && b.kind() == Kind::Wall => Pose { kind: Kind::Gate, ..b.pose },
+                    _ => free,
+                };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
                     free
                 };
-                ghost = Some((pose, self.game.check_place(&pose).err()));
+                ghost = vec![(pose, self.game.check_place(&pose).err())];
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
@@ -1306,6 +1511,9 @@ impl Session {
         }
         if !matches!(self.tool, Tool::Build(_)) {
             self.anchor = None;
+        }
+        if self.tool != Tool::Build(Kind::Wall) {
+            self.wall_from = None;
         }
 
         // Simulation.
@@ -1344,7 +1552,10 @@ impl Session {
                 &mut *frame
             };
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
-            if let Some((pose, problem)) = &ghost {
+            for (pose, problem) in ghost.iter().skip(1) {
+                self.draw_ghost(pose, problem.is_none(), target);
+            }
+            if let Some((pose, problem)) = ghost.first() {
                 if pose.kind == Kind::Farm {
                     self.draw_aura(pose.x, pose.y, target);
                 }
@@ -1425,7 +1636,8 @@ impl Session {
             }
             self.drag = Some((input.mx, input.my));
         } else {
-            if self.right_was_down && !self.dragged {
+            // (While laying a wall, it ends the wall.)
+            if self.right_was_down && !self.dragged && self.wall_from.take().is_none() {
                 self.tool = Tool::None;
             }
             self.drag = None;
@@ -1500,7 +1712,8 @@ impl Session {
                 let children = b.residents.saturating_sub(adults);
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
                 let dry = if b.dry { " - NO WATER" } else { "" };
-                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL}{warm}{dry}", k.name(), beds - grown, b.input)
+                let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
+                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}{dry}", k.name(), beds - grown, b.input, PANTRY_DAYS * beds as u32)
             }
             Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
@@ -1535,7 +1748,12 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
-            Kind::Bridge | Kind::GuardPost => kind.name().to_string(),
+            Kind::Bridge | Kind::GuardPost | Kind::Wall | Kind::Gate => kind.name().to_string(),
+            Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
+            Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
+            Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
+            Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
         }
     }
 
@@ -1822,10 +2040,18 @@ impl Session {
             put(frame, &mut x, 2, format!("NO WATER {}", g.dry), WARN);
         }
         if g.coin > 0 {
-            put(frame, &mut x, 2, format!("COIN {}", g.coin), [240, 208, 110]);
+            let tax = if g.taxed > 0 { format!(" (+{} TAX)", g.taxed) } else { String::new() };
+            put(frame, &mut x, 2, format!("COIN {}{tax}", g.coin), [240, 208, 110]);
         }
         if g.arriving() > 0 {
             put(frame, &mut x, 2, format!("COMING {}", g.arriving()), DIM);
+        }
+        let (soldiers, bowmen) = g.under_arms();
+        if soldiers > 0 {
+            put(frame, &mut x, 2, format!("SOLDIERS {soldiers} ({bowmen} BOWS)"), INK);
+        }
+        if g.the_dead() > 0 {
+            put(frame, &mut x, 2, format!("THE DEAD {}", g.the_dead()), WARN);
         }
 
         // Row 2: the stores, as a row of coloured chips with a number each.

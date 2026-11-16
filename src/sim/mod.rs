@@ -12,6 +12,8 @@ pub mod nav;
 pub mod npc;
 mod settle;
 pub mod sweep;
+pub mod dead;
+pub mod war;
 mod wild;
 
 use crate::config::*;
@@ -27,7 +29,6 @@ use std::sync::Arc;
 use sweep::{Sweep, Task};
 
 /// A head count by occupation.
-#[derive(Default)]
 pub struct Census {
     pub by_job: [usize; KINDS],
     /// How many places each kind of workplace has in all.
@@ -36,6 +37,12 @@ pub struct Census {
     pub building: usize,
     pub carrying: usize,
     pub children: usize,
+}
+
+impl Default for Census {
+    fn default() -> Census {
+        Census { by_job: [0; KINDS], places: [0; KINDS], no_job: 0, building: 0, carrying: 0, children: 0 }
+    }
 }
 
 /// A camp on the road: where a group stopped for the night.
@@ -58,7 +65,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 15] = [
+pub const TRADES: [Kind; 18] = [
     Kind::Farm,
     Kind::Well,
     Kind::Hunter,
@@ -74,6 +81,9 @@ pub const TRADES: [Kind; 15] = [
     Kind::Stable,
     Kind::Brewery,
     Kind::Logistics,
+    Kind::Weaponsmith,
+    Kind::Arrowsmith,
+    Kind::Leatherworker,
 ];
 
 /// Marks the town hall's map-wide field among the results of a refresh.
@@ -99,6 +109,30 @@ pub struct Game {
     /// walking in and for anyone beyond the reach of its everyday one.
     pub far: Option<Field>,
     pub npcs: Vec<Npc>,
+    /// Soldiers: villagers no longer, kept by their garrisons.
+    pub soldiers: Vec<war::Soldier>,
+    /// How many have enlisted since the start.
+    pub enlisted: u32,
+    /// The lances out against the dead, and the arrows in the air.
+    pub lances: Vec<war::Lance>,
+    pub arrows_flying: Vec<war::Arrow>,
+    /// What the taxes brought in last midnight.
+    pub taxed: u32,
+    /// The dead put down, and travellers hired to fight them.
+    pub slain: u32,
+    pub hired: u32,
+    /// The dead walking, where they come from, how many groups have set out,
+    /// and the next one's number.
+    pub skeletons: Vec<dead::Skeleton>,
+    pub raid_from: Option<(f32, f32)>,
+    pub raids_sent: u32,
+    pub next_skeleton: u32,
+    /// Whether the dead come at all (not in tests that do not want them).
+    pub raids: bool,
+    /// Villagers and soldiers the dead have killed, and buildings burnt down.
+    pub killed: u32,
+    pub fallen: u32,
+    pub burnt: u32,
     pub hall: Option<u16>,
     /// Buildings still under construction.
     pub sites: Vec<u16>,
@@ -137,6 +171,15 @@ pub struct Game {
     pub barrels: u32,
     pub carts: u32,
     pub horse_carts: u32,
+    pub bows: u32,
+    /// In sheaves of ARROW_SHEAF.
+    pub arrows: u32,
+    pub spears: u32,
+    pub shields: u32,
+    pub leather: u32,
+    pub mail: u32,
+    pub swords: u32,
+    pub wood_arrows: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -192,8 +235,10 @@ pub struct Game {
     /// group of them, how many groups have set out today, the number the
     /// next group goes by, and the camps on the roads tonight.
     pub settlers_due: f32,
-    pub next_group: u32,
     groups_today: u8,
+    /// The stores hold food enough to fill the pantries (set each tick,
+    /// before the villagers are stepped).
+    pantry_spare: bool,
     next_party: u32,
     pub camps: Vec<Camp>,
     /// Buildings finished this tick, for the cheer.
@@ -211,6 +256,8 @@ pub struct Game {
     /// The guard posts, and where the guards walk by night: taverns, fire
     /// pits and posts.
     pub(crate) posts: Vec<u16>,
+    /// The towers, which the guards on duty man.
+    pub towers: Vec<u16>,
     pub(crate) night_beat: Vec<u16>,
     /// A market with someone minding a stall.
     pub(crate) market: Option<u16>,
@@ -227,7 +274,9 @@ pub struct Game {
 
 impl Game {
     pub fn new(size: usize, seed: u64) -> Game {
-        Game::with_world(World::generate(size, seed), seed)
+        let mut game = Game::with_world(World::generate(size, seed), seed);
+        game.raids = true;
+        game
     }
 
     pub fn with_world(world: World, seed: u64) -> Game {
@@ -243,6 +292,21 @@ impl Game {
             fields: Vec::new(),
             far: None,
             npcs: Vec::new(),
+            soldiers: Vec::new(),
+            enlisted: 0,
+            lances: Vec::new(),
+            arrows_flying: Vec::new(),
+            slain: 0,
+            hired: 0,
+            taxed: 0,
+            skeletons: Vec::new(),
+            raid_from: None,
+            raids_sent: 0,
+            next_skeleton: 0,
+            raids: false,
+            killed: 0,
+            fallen: 0,
+            burnt: 0,
             hall: None,
             sites: Vec::new(),
             autonomy: true,
@@ -273,6 +337,14 @@ impl Game {
             barrels: 0,
             carts: 0,
             horse_carts: 0,
+            bows: 0,
+            arrows: 0,
+            spears: 0,
+            shields: 0,
+            leather: 0,
+            mail: 0,
+            swords: 0,
+            wood_arrows: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -303,8 +375,8 @@ impl Game {
             hearths: 0,
             stores: Vec::new(),
             settlers_due: 0.0,
-            next_group: (GROUP_SIZE.0 + GROUP_SIZE.1) / 2,
             groups_today: 0,
+            pantry_spare: false,
             next_party: 1,
             camps: Vec::new(),
             cheers: Vec::new(),
@@ -314,6 +386,7 @@ impl Game {
             taverns: Vec::new(),
             haunts: Vec::new(),
             posts: Vec::new(),
+            towers: Vec::new(),
             night_beat: Vec::new(),
             market: None,
             next_id: 0,
@@ -374,8 +447,16 @@ impl Game {
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
         }
+        if tick % RECRUIT_TICKS == 29 {
+            self.recruit();
+        }
+        if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
+            self.raise_dead();
+        }
         self.celebrate();
         self.step_npcs();
+        self.step_soldiers();
+        self.step_dead();
         self.world.decay_wear(tick);
         self.world.grow_crops(tick, self.clock.season());
         self.clock.tick += 1;
@@ -383,13 +464,14 @@ impl Game {
 
     /// Counts what the villagers need to know this tick.
     fn take_stock(&mut self) {
-        self.pop = self.npcs.len();
+        self.pop = self.npcs.len() + self.soldiers.len();
         self.hearths = 0;
         self.stores.clear();
         self.pickups.clear();
         self.taverns.clear();
         self.haunts.clear();
         self.posts.clear();
+        self.towers.clear();
         self.night_beat.clear();
         self.market = None;
         let mut hands = 0;
@@ -405,11 +487,15 @@ impl Game {
             if b.kind() == Kind::Tavern {
                 self.taverns.push(i as u16);
             }
-            if b.kind().is_store() || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower);
+            if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             if b.kind() == Kind::GuardPost {
                 self.posts.push(i as u16);
+            }
+            if b.kind() == Kind::Tower {
+                self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
             match b.kind() {
@@ -436,7 +522,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail, s.swords, s.wood_arrows][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -466,6 +552,14 @@ impl Game {
             Cargo::Barrels => &mut self.barrels,
             Cargo::Carts => &mut self.carts,
             Cargo::HorseCarts => &mut self.horse_carts,
+            Cargo::Bows => &mut self.bows,
+            Cargo::Arrows => &mut self.arrows,
+            Cargo::Spears => &mut self.spears,
+            Cargo::Shields => &mut self.shields,
+            Cargo::Leather => &mut self.leather,
+            Cargo::Mail => &mut self.mail,
+            Cargo::Swords => &mut self.swords,
+            Cargo::WoodArrows => &mut self.wood_arrows,
         }
     }
 
@@ -711,6 +805,48 @@ impl Game {
         .map(|(c, ..)| c)
     }
 
+    /// What a weaponsmith's, an arrowsmith's or a leatherworker's should make
+    /// next, if anything: whichever the garrisons are furthest short of - a
+    /// kit for every place free in them, up to KIT_STOCK a garrison, the
+    /// arrows to fill every bowman's quiver, and armour for every soldier
+    /// without (iron for spearmen, leather for bowmen) - but nothing with
+    /// iron in it while there is not the iron, or the coal, for it.
+    pub fn armament(&self, smith: Kind) -> Option<Cargo> {
+        let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
+        let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
+        let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
+        let wants: Vec<(Cargo, u32)> = match smith {
+            Kind::Weaponsmith => {
+                let (spears, swords) = (room(Kind::Barracks), room(Kind::Swordsmen));
+                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + spears + swords;
+                vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords), (Cargo::Swords, swords), (Cargo::Mail, front)]
+            }
+            Kind::Arrowsmith => {
+                let (free, bowmen) = (room(Kind::Archery), garrisons(Kind::Archery).map(|b| b.residents as u32).sum::<u32>());
+                // Iron-headed arrows while there is iron, else wooden ones.
+                let arrows = if self.iron > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
+                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
+            }
+            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + room(Kind::Archery))],
+            _ => return None,
+        };
+        // Arrows are counted together, of whichever kind.
+        let have = |c: Cargo| if Cargo::QUIVER.contains(&c) { self.arrows + self.wood_arrows } else { self.stock(c) };
+        let short = |&(c, want): &(Cargo, u32)| 1.0 - have(c) as f32 / want.max(1) as f32;
+        wants
+            .into_iter()
+            .filter(|&(c, want)| {
+                let metal = match c {
+                    Cargo::Spears | Cargo::Arrows => self.iron > 0,
+                    Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
+                    _ => true,
+                };
+                have(c) < want && self.stock(c) < self.capacity(c) && metal
+            })
+            .max_by(|a, b| short(a).total_cmp(&short(b)))
+            .map(|(c, _)| c)
+    }
+
     /// The middle of the village: the town hall.
     pub(crate) fn centre(&self) -> (f32, f32) {
         self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y))
@@ -724,7 +860,7 @@ impl Game {
 
     /// Everyone who has died, of whatever cause.
     pub fn deaths(&self) -> u32 {
-        self.starved + self.frozen + self.died_old + self.parched
+        self.starved + self.frozen + self.died_old + self.parched + self.killed + self.fallen
     }
 
     /// Days until the harvest starts coming in (0 while it is).
@@ -862,9 +998,35 @@ impl Game {
         Ok(door)
     }
 
+    /// The pieces of a wall from `from` to `to`, end to end, each turned
+    /// along it.
+    pub fn wall_line(&self, from: (f32, f32), to: (f32, f32)) -> Vec<Pose> {
+        let (ex, ey) = (to.0 - from.0, to.1 - from.1);
+        let len = ex.hypot(ey);
+        if len < 1.0 {
+            return Vec::new();
+        }
+        let (ux, uy) = (ex / len, ey / len);
+        let n = (len / WALL_PIECE).ceil().max(1.0) as usize;
+        let step = len / n as f32;
+        (0..n)
+            .map(|i| {
+                let t = (i as f32 + 0.5) * step;
+                Pose { span: 0, kind: Kind::Wall, x: from.0 + ux * t, y: from.1 + uy * t, dx: uy, dy: -ux }
+            })
+            .collect()
+    }
+
     /// Marks out a building site. It becomes a building once villagers have
-    /// built it; until then it only occupies the ground.
+    /// built it; until then it only occupies the ground. A gate set into a
+    /// wall takes the place of the piece it stands on.
     pub fn place(&mut self, pose: Pose) -> Result<u16, &'static str> {
+        if pose.kind == Kind::Gate {
+            let under: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall && (b.pose.x - pose.x).hypot(b.pose.y - pose.y) < WALL_PIECE * 0.6).map(|b| (b.pose.x, b.pose.y)).collect();
+            for (x, y) in under {
+                let _ = self.bulldoze(x, y);
+            }
+        }
         let door = self.check_place(&pose)?;
         let style = (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8;
         // The trees that stood on the site are the first of its timber.
@@ -888,6 +1050,7 @@ impl Game {
             dry: false,
             since: 0,
             made: [0; 2],
+            burning: 0,
             fishing_at: (0.0, 0.0),
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
@@ -899,7 +1062,12 @@ impl Game {
             tied: 0,
             stalls: Vec::new(),
             raised: 0,
-            policy: [Flow::Auto; GOODS],
+            // An armory gathers arms and armour, an arrow supply arrows.
+            policy: std::array::from_fn(|c| match pose.kind {
+                Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
+                Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
+                _ => Flow::Auto,
+            }),
             flow: [Flow::Keep; GOODS],
             goods: [0; GOODS],
             trail: Vec::new(),
@@ -1071,6 +1239,7 @@ impl Game {
         }
         self.fields[idx as usize] = None;
         self.sites.retain(|&s| s != idx);
+        self.disband(idx);
         b.pose.unstamp(&mut self.world);
         self.rebuild_nav_around(&b.pose);
         for n in self.npcs.iter_mut() {
@@ -1509,7 +1678,11 @@ impl Game {
         let winter_night = day > 0 && ((day - 1) / SEASON_DAYS % 4) as usize == WINTER;
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
+        // Taxes in, then the guards' and the soldiers' pay out.
+        self.taxed = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count() as u32 / TAX_ADULTS;
+        self.coin += self.taxed;
         self.pay_guards();
+        self.keep_soldiers();
         if day.is_multiple_of(YEAR_DAYS) {
             self.year_start = [self.born + self.arrived, self.deaths()];
             for b in self.buildings.iter_mut().flatten() {
@@ -1593,8 +1766,9 @@ impl Game {
         // Kitchen gardens: a little from behind every lived-in house, in the
         // warm half of the year.
         if (season == SUMMER || season == AUTUMN) && day.is_multiple_of(GARDEN_DAYS) {
-            let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0).map(|b| (b.pose.x, b.pose.y)).collect();
-            let grown: u32 = homes.into_iter().map(|at| self.put_near(Cargo::Food, 1, at)).sum();
+            let harvest = day / GARDEN_DAYS;
+            let homes: Vec<(f32, f32, u32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0).map(|b| (b.pose.x, b.pose.y, b.pose.garden_food(harvest))).collect();
+            let grown: u32 = homes.into_iter().map(|(x, y, food)| self.put_near(Cargo::Food, food, (x, y))).sum();
             self.tally(Cargo::Food, grown, 0);
         }
         self.tend_herds(day);
@@ -1968,9 +2142,10 @@ impl Game {
         if self.daytime(0.2..1.0) {
             self.camps.clear();
         }
-        let size = self.next_group;
+        // Everyone waiting comes together, in one wave.
+        let size = self.settlers_due as u32;
         let unhoused = self.homeless() + self.arriving();
-        if !self.daytime(0.0..0.5) || self.groups_today >= GROUPS_PER_DAY || self.settlers_due < size as f32 || !self.hall_built() || unhoused >= MAX_HOMELESS {
+        if !self.daytime(0.0..0.5) || self.groups_today >= GROUPS_PER_DAY || size < GROUP_MIN || !self.hall_built() || unhoused >= MAX_HOMELESS {
             return;
         }
         let edge = self.world.size as f32;
@@ -1988,7 +2163,6 @@ impl Game {
             if self.spawn_group(x, y, size, None) > 0 {
                 self.settlers_due -= size as f32;
                 self.groups_today += 1;
-                self.next_group = GROUP_SIZE.0 + self.rng.below(GROUP_SIZE.1 - GROUP_SIZE.0 + 1);
                 return;
             }
         }

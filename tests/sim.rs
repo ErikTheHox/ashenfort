@@ -873,6 +873,227 @@ fn carpenter_makes_barrels_and_carts() {
     assert!(game.wood < 300, "from the wood in store");
 }
 
+/// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
+/// heads) and shields, and nothing at all with no garrison to arm.
+#[test]
+fn weaponsmith_arms_the_garrison() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Weaponsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Iron, 40);
+    assert_eq!(game.armament(Kind::Weaponsmith), None, "no garrison, no arms wanted");
+    game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Swordsmen, 380.0, 400.0, 0.0, -1.0)).unwrap();
+    game.set_stock(Cargo::Coal, 20);
+    run(&mut game, 6 * DAY_TICKS);
+    assert!(game.spears > 0 && game.shields > 0 && game.swords > 0, "spears {}, shields {} and swords {} should have been made", game.spears, game.shields, game.swords);
+    assert!(game.iron < 40 && game.coal < 20, "spearheads and blades take iron and coal");
+}
+
+/// With no iron an arrowsmith's makes wooden arrows, and bowmen take them.
+#[test]
+fn wooden_arrows_without_iron() {
+    let mut game = bare_game(45);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Arrowsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Iron, 0);
+    game.coin = 1_000;
+    run(&mut game, 4 * DAY_TICKS);
+    assert_eq!(game.arrows, 0, "no iron, no iron-headed arrows");
+    let bowmen: Vec<_> = game.soldiers.iter().filter(|s| s.arrows > 0).collect();
+    assert!(!bowmen.is_empty() && bowmen.iter().all(|s| s.iron_arrows == 0), "bowmen should enlist with wooden arrows");
+}
+
+/// A garrison enlists grown villagers while it has their kit and the coin to
+/// pay them - never more than a third of the grown - and they leave the
+/// villagers for it.
+#[test]
+fn garrison_enlists_villagers() {
+    let mut game = bare_game(33);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Spears, 20);
+    game.set_stock(Cargo::Shields, 20);
+    game.set_stock(Cargo::Mail, 20);
+    game.coin = 0;
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.soldiers.is_empty(), "nobody enlists with no coin to pay them");
+    game.coin = 1_000;
+    run(&mut game, 2 * DAY_TICKS);
+    let soldiers = game.soldiers.len();
+    assert!(soldiers > 0, "the garrison should have enlisted someone");
+    assert!(game.soldiers.iter().all(|s| game.npcs.iter().all(|n| n.id != s.id)), "soldiers leave the villagers");
+    let grown = game.npcs.iter().filter(|n| !n.guest && n.adult(game.clock.day())).count();
+    assert!(soldiers * 3 <= grown + soldiers, "at most a third under arms: {soldiers} of {}", grown + soldiers);
+    assert_eq!(game.buildings[g as usize].as_ref().unwrap().residents as usize, soldiers);
+    assert_eq!(game.spears, 20 - soldiers as u32, "each took a spear");
+    run(&mut game, RECRUIT_TICKS as u32);
+    assert!(game.soldiers.iter().filter(|s| s.duty == final_defense::sim::war::Duty::Garrison).all(|s| s.armour == 2), "spearmen at the garrison put on iron armour");
+}
+
+/// With the dead at the door and too few soldiers, travellers are hired into
+/// the garrison - with their own arms - and walk on when it is over.
+#[test]
+fn travellers_are_hired_when_it_is_dire() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = bare_game(39);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.set_stock(Cargo::Food, 1_000);
+    game.add_settlers(10);
+    for n in game.npcs.iter_mut().take(6) {
+        n.guest = true;
+    }
+    game.coin = 1_000;
+    run(&mut game, 100);
+    assert!(game.soldiers.is_empty(), "nobody is hired with no dead about");
+    let (x, y) = (256.0, 40.0);
+    game.skeletons.push(Skeleton { id: 0, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+    run(&mut game, 40);
+    let hired = game.soldiers.len();
+    assert!(hired > 0 && hired <= COUNTER_SOLDIERS, "a few hired for one skeleton: {hired}");
+    assert!(game.soldiers.iter().all(|s| s.merc && s.arrows as u32 == ARROWS_CARRIED && s.armour == 1), "with their own bows, arrows and leather");
+    assert_eq!(game.bows, 0, "nothing from the stores");
+    game.skeletons.clear();
+    run(&mut game, DAY_TICKS / 4);
+    assert!(game.soldiers.is_empty(), "the hired walk on once the dead are gone");
+}
+
+/// The dead come on the morning they are due, walk in on the town hall and
+/// go on to set the houses alight, and a house on fire burns down.
+#[test]
+fn the_dead_come_and_houses_burn() {
+    let mut game = bare_game(35);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [160.0, 190.0, 320.0, 350.0] {
+        game.place_built(pose(Kind::House, x, 300.0, 0.0, -1.0)).unwrap();
+    }
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.raids = true;
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.first_raid(), 2 * SEASON_DAYS + SEASON_DAYS / 2, "mid-autumn of the first year");
+    assert!(game.skeletons.is_empty(), "not before the first raid");
+    // On to the night before the first raid.
+    game.clock.tick = (game.first_raid() as u64 - 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.raids_sent, 1);
+    let alight = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        game.buildings.iter().flatten().any(|b| b.burning > 0)
+    });
+    assert!(alight, "the dead should set a house alight");
+    let houses = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).count();
+    run(&mut game, BURN_TICKS + DAY_TICKS / 4);
+    assert!(game.burnt > 0 && game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).count() < houses, "a house on fire burns down");
+}
+
+/// When the dead come near, the soldiers form lances and put them down, and
+/// then go back to their garrisons.
+#[test]
+fn lances_put_down_the_dead() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = bare_game(37);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Barracks, 180.0, 400.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Archery, 340.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    for (c, n) in [(Cargo::Food, 1_000), (Cargo::Spears, 10), (Cargo::Shields, 10), (Cargo::Bows, 10), (Cargo::Arrows, 30)] {
+        game.set_stock(c, n);
+    }
+    game.coin = 1_000;
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.under_arms().1 > 0 && game.under_arms().0 > game.under_arms().1, "both garrisons should have recruited: {:?}", game.under_arms());
+    for k in 0..4 {
+        let (x, y) = (420.0 + k as f32 * 6.0, 300.0);
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+    }
+    run(&mut game, 40);
+    assert!(!game.lances.is_empty(), "the soldiers should form up");
+    run(&mut game, DAY_TICKS / 4);
+    assert!(game.skeletons.is_empty() && game.slain == 4, "the dead should be put down: {} left", game.skeletons.len());
+    assert!(game.lances.is_empty(), "and the lances stood down");
+}
+
+/// A wall laid from point to point shuts the way with no gap in it, at any
+/// angle; a gate set into it opens the way again for the living.
+#[test]
+fn walls_shut_the_way_and_gates_open_it() {
+    let mut game = bare_game(41);
+    game.place_built(pose(Kind::TownHall, 80.0, 440.0, 0.0, -1.0)).unwrap();
+    let pieces = game.wall_line((60.0, 120.0), (460.0, 260.0));
+    assert!(pieces.len() >= 400.0f32.hypot(140.0) as usize / 24);
+    for p in &pieces {
+        game.place_built(*p).unwrap();
+    }
+    game.nav.rebuild(&game.world);
+    // Walking straight across, cell by cell, somewhere the way is shut.
+    let crossing = |game: &Game, x: f32| {
+        let c = CELL as f32;
+        (0..512 / CELL as i32).all(|cy| game.nav.cost_at((x / c) as i32, cy) != 0)
+    };
+    for x in [150.0, 200.0, 256.0, 330.0, 420.0] {
+        assert!(!crossing(&game, x), "the wall should shut the way at x {x}");
+    }
+    let mid = pieces[pieces.len() / 2];
+    game.place_built(Pose { kind: Kind::Gate, ..mid }).unwrap();
+    game.nav.rebuild(&game.world);
+    let open = (-8..=8).any(|d| crossing(&game, mid.x + d as f32));
+    assert!(open, "the gate opens the way");
+    assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall).count(), pieces.len() - 1, "the gate takes the piece's place");
+}
+
+/// The guards on duty man a tower and shoot down the dead that come near,
+/// with the tower's own arrows.
+#[test]
+fn guards_man_the_towers() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let t = game.place_built(pose(Kind::Tower, 256.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Arrows, 0);
+    game.buildings[t as usize].as_mut().unwrap().goods[Cargo::Arrows as usize] = 20;
+    game.arrows = 20;
+    let manned = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        game.npcs.iter().any(|n| game.on_tower(n) == Some(t))
+    });
+    assert!(manned, "a guard should go up the tower");
+    for k in 0..3 {
+        let (x, y) = (256.0 + k as f32 * 8.0, 460.0);
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+    }
+    run(&mut game, DAY_TICKS / 6);
+    assert!(game.slain > 0, "the tower's archers should put some of the dead down");
+    assert!(game.arrows < 20, "with the tower's arrows");
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]
@@ -885,7 +1106,7 @@ fn newcomers_come_in_groups() {
         game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
     }
     game.set_stock(Cargo::Food, 3000);
-    (game.settlers_due, game.next_group) = (10.0, 10);
+    game.settlers_due = 10.0;
     // Every group seen: whether travellers, its size, its children.
     let mut groups: std::collections::BTreeMap<u32, (bool, usize, usize)> = Default::default();
     for _ in 0..4 * DAY_TICKS {
@@ -1164,6 +1385,75 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     assert!(pulled[2] && most > CARRY_MAX as u32 * CART_LOADS, "with fed horses, horse carts (most carried {most})");
     let (_, pulled) = run_with(0);
     assert!(!pulled[2] && pulled[1], "with no horses, hand carts only");
+}
+
+/// A felled tree goes whole: the axe lands near the edge of the crown, but
+/// none of the crown is left standing.
+#[test]
+fn a_felled_tree_goes_whole() {
+    let mut world = World::blank(512);
+    let crowns: Vec<(f32, f32)> = (0..6).flat_map(|i| (0..6).map(move |j| (330.0 + i as f32 * 20.0, 150.0 + j as f32 * 20.0))).collect();
+    for &(x, y) in &crowns {
+        world.plant(x, y, 6.0);
+    }
+    let mut game = Game::with_world(world, 8);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 300.0), (230.0, 320.0), (280.0, 320.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Woodcutter, 300.0, 200.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Food, 30);
+    let left = |game: &Game, (x, y): (f32, f32)| {
+        let w = &game.world;
+        (-6i32..=6).flat_map(|dy| (-6i32..=6).map(move |dx| (dx, dy))).filter(|&(dx, dy)| w.canopy[w.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)] != 0).count()
+    };
+    let whole: Vec<usize> = crowns.iter().map(|&c| left(&game, c)).collect();
+    run(&mut game, 2 * DAY_TICKS);
+    let mut felled = 0;
+    for (&c, &full) in crowns.iter().zip(&whole) {
+        let now = left(&game, c);
+        // Felled, at most a forester's sapling (a few pixels) is left.
+        assert!(now == full || now <= 5, "a crown of {full} pixels at {c:?} left {now} standing");
+        felled += (now < full) as u32;
+    }
+    assert!(felled > 0, "trees should have been felled");
+}
+
+/// Households carry food home to a pantry of a couple of days, and eat
+/// supper from it - while the stores have food to spare.
+#[test]
+fn households_keep_a_pantry() {
+    let mut game = bare_game(27);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap()).collect();
+    game.set_stock(Cargo::Food, 3000);
+    let pantry = |game: &Game, h: u16| Cargo::EDIBLE.iter().map(|&c| game.buildings[h as usize].as_ref().unwrap().goods[c as usize]).sum::<u32>();
+    let (mut most, mut eaten) = (0, 0);
+    let mut last: Vec<u32> = houses.iter().map(|&h| pantry(&game, h)).collect();
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        for (k, &h) in houses.iter().enumerate() {
+            let now = pantry(&game, h);
+            most = most.max(now);
+            eaten += last[k].saturating_sub(now);
+            last[k] = now;
+        }
+    }
+    assert!(most > 0 && most <= PANTRY_DAYS * HOUSE_CAPACITY as u32, "pantries should fill, to at most their size ({most})");
+    assert!(eaten > 0, "suppers should be eaten from the pantry");
+    // With nothing to spare in the stores, nobody fills a pantry.
+    let mut lean = bare_game(27);
+    lean.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let h = lean.place_built(pose(Kind::House, 150.0, 200.0, 0.0, 1.0)).unwrap();
+    for c in Cargo::EDIBLE {
+        lean.set_stock(c, 0);
+    }
+    lean.set_stock(Cargo::Food, 20);
+    run(&mut lean, 2 * DAY_TICKS);
+    assert_eq!(pantry(&lean, h), 0, "no pantry is filled while food is short");
 }
 
 /// A farm founded in the middle of spring sows at once - before its pen is

@@ -22,7 +22,7 @@ differently.
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
 | Sand | Nothing grows | Slow | Lake shores, and bars on the insides of the river's bends |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
-| Marsh | Nothing grows | Very slow | Too wet to build on. Only along the rivers, within 70 px of a bank; trees grow on it, a quarter as thick as on grass |
+| Marsh | Nothing grows | Very slow | Too wet to build on. Only along the rivers, within 45 px of a bank, in patches; trees grow on it, a quarter as thick as on grass |
 | Water | — | Impassable | Lakes, and the river: crossed only by bridge |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
@@ -31,8 +31,9 @@ A river runs through the land, in at one edge of the map and out at the opposite
 loops back on itself. It sweeps in long curves with tighter bends on top, runs narrow on its
 straights and up to three times as wide on its bends,
 and here and there opens into a long, smooth-sided pool up to 150 pixels across - a lake of its
-own, with the river running in at one end and out at the other. In places an arm forks off and
-runs to the edge on its own; an arm never opens into a pool. It never runs through the starting
+own, with the river running in at one end and out at the other. In places an arm comes in from
+the edge to join it - where the two run close, the land between is water and they run as one -
+and below each join the river is a third wider; an arm never opens into a pool. It never runs through the starting
 glade but passes some 260 pixels from it. There are no fords: water is crossed by bridge or not
 at all. Fishing docks stand on its banks, or on a lake's.
 
@@ -133,21 +134,32 @@ Each kind has its own outline so it can be recognised at a glance.
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
 | Town hall | `T` | Cross of tiled roofs within coursed stone walls, a banner over the crossing, windows lit at night, benches by the door | Guards | 0 | The centre and the first store. Only one. |
-| House | `H` | 19 px square, under thatch or wood shingles, in one of four shapes: a hipped roof; the same with crates stacked behind; an L - a gabled house across the back and a gabled wing down to the door, a woodshed of stacked logs in the corner between; or gabled, with a woodshed lean-to along a side (mirrored for some). Roof windows lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
+| House | `H` | 19 px square, under thatch or wood shingles, in one of four shapes: a hipped roof; the same with crates stacked behind; an L - a gabled house across the back and a gabled wing down to the door, a kitchen garden in the corner between; or narrow and gabled, a kitchen garden all down one side (mirrored for some). The footprint is the same square for all. Windows in its walls lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn; a third more with the L's corner garden, twice as much with the narrow house's side garden |
 | Farm | `F` | Planked barn and round silo, hay bales in front | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store |
 | Storage yard | `5` | A yard of trodden earth behind a rail fence, its piles of logs, stone, coal and iron as high as the stores are full | — | 8 | Stores wood, stone, coal and iron in the open (200, 150, 100, 100); quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night and a red sign; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers' horses - one to every two of them, three at most - are tied at the rail for the night with hay from the stores nearest; with no hay, none are. A tavern gathers hay to its nearest store |
-| Market | `R` | Placed by you: three striped stalls in a row with stock behind them, and more stalls round it as it fills. Set up by the villagers: one stall, and up to eight more set out about it on open ground within 60 px - snug against walls if they can, into the gaps between houses - each turned square to the nearest building, showing as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
+| Market | `R` | Placed by you: three striped stalls in a row with stock behind them. Set up by the villagers: one stall, and up to eight more set out about it on open ground within 60 px - snug against walls if they can, into the gaps between houses - each turned square to the nearest building, showing as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a deck of planks behind it toward the water and a short pier out from the deck, its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
-| Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, four roof windows lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
+| Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Guard post | `9` | Round stone watchtower, its parapet cut by embrasures, a banner on top | - | 10 | A guard stands here by day; walked past at night |
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes to a mine short of its pair, and stays there |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first |
 | Carpenter | `0` | Planked workshop with an open lean-to (a sawhorse with a log across it), barrels and a cart's frame before the door, boards stacked at the end | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 60). It finishes what is on its benches first |
+| Weaponsmith | `F4` | Shingled workshop with a forge of coursed stone at its side | 2 | 30 | A spear from 1 wood and 1 iron, a shield from 2 wood, iron armour from 2 iron and 1 coal - whichever the spearmen's garrisons are furthest short of (a kit for every free place, up to 20 a garrison). Villagers raise one once a spearmen's garrison wants kit |
+| Arrowsmith | `F5` | Thatched workshop with a lean-to of drying racks | 2 | 30 | A bow from 2 wood, a sheaf of 20 arrows from 1 wood and 1 iron - or, with no iron in store, 20 wooden arrows, fire-hardened, from 1 wood (half their hits glance off) - whichever the bowmen's garrisons are furthest short of (a kit for every free place, up to 20 a garrison, and 60 arrows for each bowman). Villagers raise one once a bowmen's garrison wants kit |
+| Armory | `F6` | Tiled stone house with thick walls | - | 30 + 20 stone | Stores arms and armour only, plenty of them (200 of each, 600 sheaves of arrows), and gathers them from the other stores. Villagers raise one from 100 people, once there is a garrison |
+| Arrow supply | `F9` | A covered box of arrows, as big as a market stall | - | 8 | Stores 30 sheaves of arrows (600) where the bowmen will want them, and gathers them from the stores. Yours to place only, like walls and towers |
+| Bowmen's garrison | `F7` | Long hall with stone gable ends, a range with three straw targets behind | - | 50 | Recruits and houses up to 60 bowmen. Villagers raise one from 60 people |
+| Leatherworker | `F10` | Shingled workshop with a frame of hides stretched on poles | 2 | 25 | Leather armour from 2 hides, for every bowman without armour and every free place in the bowmen's garrisons. Villagers raise one once a bowmen's garrison wants it and there are hides |
+| Swordsmen's garrison | `F12` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Recruits and houses up to 60 swordsmen (sword and shield), who fight in the front line beside the spearmen. Villagers raise one from 100 people |
+| Spearmen's garrison | `F8` | Long hall with stone gable ends, a drill yard with a spear rack behind | - | 50 | Recruits and houses up to 60 spearmen. Villagers raise one from 60 people |
+| Wall | - | A palisade: pointed stakes along both faces, a planked walkway between | - | 6 a piece | Laid click to click (right click stops), at any angle, in 24 px pieces. Nobody walks through it; the dead go round, or set it alight. Yours to place only |
+| Gate | - | Dark timber leaves set into the palisade | - | 15 | Put on a wall, it takes the piece's place. The living pass through; the dead stop at it and strike it till it burns. Yours to place only |
+| Tower | - | A wooden platform on four posts within a parapet of stakes, the ladder's hatch in the middle | - | 60 | Manned by the town guards on duty: 4 bows on top, shooting half as far again. Keeps 1200 arrows (5 times what its archers carry) and gathers them. Yours to place only |
 | Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there | 3 | 25 | Three haulers who do nothing but carry, each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them) |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, an anvil and a quenching trough | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
@@ -195,7 +207,7 @@ still a site (two, for houses). In order of urgency:
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A market in the busiest spot of a neighbourhood with none within 250 px |
 | Grain in store | A mill by the stores (on the water if it can be), then a bakery by the stores; a pair for every 100 people |
-| 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
+| 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px |
 | Iron in store | A smithy by the stores; one for every 150 people |
 | 60 people, and barley, honey or potatoes to brew | A brewery by the stores |
 | 80 people | A stone mine on a stone node |
@@ -203,7 +215,7 @@ still a site (two, for houses). In order of urgency:
 | 40 people | A carpenter's by the stores |
 | 120 people, and a cart | A logistics center by the stores |
 | 100 people, and 20 stone | Town houses instead of cottages |
-| A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
+| A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
 
@@ -365,10 +377,9 @@ each day. The smithy forges only as many as are wanted: one for every such worke
 Markets are where the village is fed. Each keeps a stock of its own - up to 60 food and 30
 water - which the haulers bring from the nearest store that has it, like any other load: two
 loads at a time, and urgently when the market has run out of what it wants. Households eat
-supper at the market near them if it has food, else at a store, and draw their day's water from
-it. All of that only while someone minds a stall: a market with nobody at it is brought nothing
-and hands nothing out. Travellers buy their provisions from its stalls. A market sets out more
-stalls the more it holds.
+supper at home from their pantry while it has food, else at the market near them if it has
+food, else at a store, and draw their day's water from it. All of that only while someone minds a stall: a market with nobody at it is brought nothing
+and hands nothing out. Travellers buy their provisions from its stalls.
 
 Ale is drunk at the tavern first: of an evening every grown-up there has a mug while there is
 any. At supper the rest of the village has one too, while more than 20 is left. The more of the
@@ -554,6 +565,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   lamp, they walk between the taverns (most of all), the fire pits and the posts. Off duty, the
   night shift sleeps by day. Villagers raise a guard post where a road or a busy path comes into
   town - up to four, from 50 people. Pointing at the town hall shows the guards and their pay.
+- **Taxes:** at midnight the grown villagers pay a coin for every 5 of them, before the guards
+  and soldiers are paid. The top bar shows the coin, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **Travellers** walk in by the old roads by day outside winter, two or three together, rest a night at the tavern (the town
@@ -571,9 +584,9 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Newcomers** come to stay in groups, not one by one:
   - While there is food to see everyone through to the next harvest, about six more people a
     day make up their minds to come (three in ten of that in winter), up to 24 waiting.
-  - Once there are enough of them for the next group - 4 to 12 people - and fewer than eight
-    villagers are without a roof, the group sets out of a morning by one of the old roads. At
-    most two groups set out in a day. So some days nobody comes, and then a band does.
+  - They come in one wave a day: once at least 4 are waiting and fewer than eight villagers
+    are without a roof, all who are waiting (up to 24) set out together of a morning by one of
+    the old roads, and camp together if night falls on the way.
   - About a third of a group are children, when that leaves more than two grown-ups.
   - A group of ten or more brings a horse-drawn wagon with 60 food. The horse and the wagon
     (a horse cart) stay with the village.
@@ -601,6 +614,16 @@ to harvest, and whether the wood will cover winter.
 
 While a mine is being placed, the view is tinted green where a mine would have enough to dig and
 red where it would not.
+
+## Pantries
+
+Every home keeps a pantry of two days' food for each of its beds (10 in a cottage, 12 in a town
+house). Its grown-ups eat supper at home while the pantry has food, rather than walking to the
+market. After supper, while the pantry has room for at least half its fill and the stores hold
+more than two days' food for every villager, one of them carries a load home from a store -
+what is eaten first. So in a lean time nobody hoards. Children out at play still go to the
+market for supper, as ever, but eat from the pantry when they are home. Pointing at a house
+shows its food.
 
 ## Fuel and warmth
 

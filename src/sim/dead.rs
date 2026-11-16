@@ -1,0 +1,340 @@
+//! The dead: skeletons that come out of the forest in small groups and walk
+//! slowly in on the town hall, cutting down whoever they meet and setting
+//! light to the buildings they pass. A building on fire burns slowly down.
+
+use super::building::{Kind, NONE};
+use super::nav::{DIR_GOAL, DIR_NONE, DIRS};
+use super::npc::State;
+use super::*;
+use crate::rng::hash01;
+
+/// Whom a skeleton is after.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Prey {
+    None,
+    Villager(u32),
+    Soldier(u32),
+}
+
+pub struct Skeleton {
+    pub id: u32,
+    pub x: f32,
+    pub y: f32,
+    /// Blows it can still take.
+    pub hp: u8,
+    /// Ticks until it can strike again.
+    pub wait: u16,
+    pub prey: Prey,
+    /// Whether it has reached the town hall, and since then the building it
+    /// goes on to set alight.
+    pub reached: bool,
+    pub aim: u16,
+    /// Turned toward, and whether it is striking (for the picture).
+    pub look: (f32, f32),
+    pub striking: bool,
+}
+
+impl Game {
+    /// On the morning of the first raid (`Game::first_raid`), and every
+    /// RAID_DAYS after that, a group of RAID_GROUP sets out from
+    /// the place they always come from - with a second group, now and then,
+    /// as the years go by.
+    pub(super) fn raise_dead(&mut self) {
+        if !self.raids || self.hall.is_none() || self.far.is_none() {
+            return;
+        }
+        let day = self.clock.day();
+        if day < self.first_raid() + self.raids_sent * RAID_DAYS {
+            return;
+        }
+        let Some((x, y)) = self.raid_from.or_else(|| self.find_raid_from()) else { return };
+        self.raid_from = Some((x, y));
+        self.raids_sent += 1;
+        let years = (day - self.founded) / YEAR_DAYS;
+        let groups = 1 + (hash01(self.raids_sent, years, 0xDEAD) < years as f32 * 0.25) as u32;
+        for k in 0..RAID_GROUP * groups {
+            let a = k as f32 * 2.4;
+            let id = self.next_skeleton;
+            self.next_skeleton += 1;
+            self.skeletons.push(Skeleton { id, x: x + a.cos() * 6.0, y: y + a.sin() * 6.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false });
+        }
+    }
+
+    /// The day the dead first come: mid-autumn, the first that falls once the
+    /// town hall has been marked.
+    pub fn first_raid(&self) -> u32 {
+        let mid = crate::time::AUTUMN as u32 * SEASON_DAYS + SEASON_DAYS / 2;
+        let day = self.founded / YEAR_DAYS * YEAR_DAYS + mid;
+        if day >= self.founded { day } else { day + YEAR_DAYS }
+    }
+
+    /// The place the dead come from: deep in the forest, RAID_DISTANCE from
+    /// the town hall, somewhere the town hall can be walked to from.
+    fn find_raid_from(&self) -> Option<(f32, f32)> {
+        let (cx, cy) = self.centre();
+        let far = self.far.as_ref()?;
+        let turn = hash01(self.world.seed, 3, 0xDEAD) * std::f32::consts::TAU;
+        for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
+            for k in 0..24 {
+                let a = turn + k as f32 * std::f32::consts::TAU / 24.0;
+                let (x, y) = (cx + a.cos() * r, cy + a.sin() * r);
+                if self.world.inside(x as i32, y as i32) && far.reaches(x, y) && !is_water(self.world.ground[self.world.idx(x as usize, y as usize)]) {
+                    return Some((x, y));
+                }
+            }
+        }
+        None
+    }
+
+    /// Is one of the dead within `r` of here?
+    pub(super) fn dead_near(&self, x: f32, y: f32, r: f32) -> bool {
+        self.skeletons.iter().any(|s| (s.x - x).powi(2) + (s.y - y).powi(2) < r * r)
+    }
+
+    /// Villagers out in the open who see the dead coming run for the nearest
+    /// building that is not burning - one with a way in from where they are -
+    /// and hide in it.
+    fn take_fright(&mut self) {
+        let mut npcs = std::mem::take(&mut self.npcs);
+        // (Not the guards up on the towers.)
+        let towers = self.towers.clone();
+        let hall = self.hall;
+        for n in npcs.iter_mut().filter(|n| n.visible() && !matches!(n.state, State::Flee | State::Gone | State::Arrive | State::Leave)) {
+            if hall == Some(n.job) && n.state == State::Loiter && towers.contains(&n.at) {
+                continue;
+            }
+            if !self.dead_near(n.x, n.y, FEAR_RADIUS) {
+                continue;
+            }
+            let mut shelters: Vec<(f32, u16)> = (0..self.buildings.len())
+                .filter_map(|i| {
+                    let b = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0 && b.kind().is_hub())?;
+                    let (dx, dy) = (b.door.0 as f32, b.door.1 as f32);
+                    (!self.dead_near(dx, dy, FEAR_RADIUS / 2.0)).then_some(((dx - n.x).powi(2) + (dy - n.y).powi(2), i as u16))
+                })
+                .collect();
+            shelters.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for &(_, hub) in shelters.iter().take(3) {
+                let door = self.buildings[hub as usize].as_ref().map(|b| b.door_px()).unwrap_or((n.x, n.y));
+                let Some(field) = self.fields.get(hub as usize).and_then(|f| f.as_ref()) else { continue };
+                let mut path = Vec::new();
+                if self.nav.route(field, (n.x, n.y), door, false, n.id, &mut path) {
+                    (n.path, n.next, n.state, n.dest, n.at) = (path, 0, State::Flee, hub, NONE);
+                    break;
+                }
+            }
+        }
+        self.npcs = npcs;
+    }
+
+    /// One tick for every skeleton.
+    pub(super) fn step_dead(&mut self) {
+        if self.clock.tick.is_multiple_of(BURN_STEP) {
+            self.burn();
+        }
+        if self.skeletons.is_empty() {
+            return;
+        }
+        if self.clock.tick.is_multiple_of(10) {
+            self.take_fright();
+        }
+        let mut skeletons = std::mem::take(&mut self.skeletons);
+        for s in skeletons.iter_mut() {
+            self.step_skeleton(s);
+        }
+        let before = skeletons.len();
+        skeletons.retain(|s| s.hp > 0);
+        self.slain += (before - skeletons.len()) as u32;
+        self.skeletons = skeletons;
+    }
+
+    fn step_skeleton(&mut self, s: &mut Skeleton) {
+        s.wait = s.wait.saturating_sub(1);
+        s.striking = s.wait > STRIKE_TICKS - 6;
+        if (self.clock.tick + s.id as u64).is_multiple_of(10) {
+            s.prey = self.nearest_prey(s.x, s.y);
+        }
+        let at = match s.prey {
+            Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
+            Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id && m.visible()).map(|m| (m.x, m.y)),
+            Prey::None => None,
+        };
+        if at.is_none() {
+            s.prey = Prey::None;
+        }
+        if let Some((px, py)) = at {
+            s.look = (px, py);
+            let d = (px - s.x).hypot(py - s.y);
+            if d <= STRIKE_REACH {
+                if s.wait == 0 {
+                    s.wait = STRIKE_TICKS;
+                    self.strike(s.prey);
+                }
+                return;
+            }
+            // Straight at them, round a wall if one is in the way.
+            if self.shamble(s, (px, py)) {
+                return;
+            }
+        }
+        // Else on along the way to the town hall, setting fire to what it passes.
+        let c = CELL as f32;
+        let (cx, cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
+        let dir = self.far.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
+        if s.wait == 0
+            && let Some(b) = self.building_beside(s.x, s.y)
+        {
+            s.wait = STRIKE_TICKS;
+            s.look = self.buildings[b as usize].as_ref().map_or(s.look, |b| (b.pose.x, b.pose.y));
+            self.set_alight(b);
+        }
+        s.reached |= dir == DIR_GOAL || dir == DIR_NONE;
+        if s.reached {
+            // There: on to the nearest building that will burn.
+            if (self.clock.tick + s.id as u64).is_multiple_of(40) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
+                s.aim = self.nearest_tinder(s.x, s.y);
+            }
+            let Some(to) = self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
+            self.shamble(s, to);
+            return;
+        }
+        let (dx, dy) = DIRS[dir as usize];
+        let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
+        // The way leads through gates; the dead stop at them, and strike.
+        let d = (tx - s.x).hypot(ty - s.y).max(0.01);
+        let (nx, ny) = (s.x + (tx - s.x) / d * SKELETON_SPEED, s.y + (ty - s.y) / d * SKELETON_SPEED);
+        if !self.walled(nx, ny) {
+            (s.x, s.y) = (nx, ny);
+        }
+        s.look = (tx, ty);
+    }
+
+    /// The nearest building that will burn and is not burning yet.
+    fn nearest_tinder(&self, x: f32, y: f32) -> u16 {
+        (0..self.buildings.len())
+            .filter_map(|i| {
+                let b = self.buildings[i].as_ref().filter(|b| b.built && b.burning == 0 && burns(b.kind()))?;
+                Some(((b.pose.x - x).powi(2) + (b.pose.y - y).powi(2), i as u16))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or(NONE, |(_, i)| i)
+    }
+
+    /// A step straight toward `to` - or, with a wall in the way, along it.
+    /// False if it cannot move at all.
+    fn shamble(&self, s: &mut Skeleton, to: (f32, f32)) -> bool {
+        let (dx, dy) = (to.0 - s.x, to.1 - s.y);
+        let d = dx.hypot(dy).max(0.01);
+        let (sx, sy) = (dx / d * SKELETON_SPEED, dy / d * SKELETON_SPEED);
+        let along = (SKELETON_SPEED * dx.signum(), SKELETON_SPEED * dy.signum());
+        s.look = to;
+        for (mx, my) in [(sx, sy), (along.0, 0.0), (0.0, along.1)] {
+            if (mx != 0.0 || my != 0.0) && !self.walled(s.x + mx, s.y + my) {
+                (s.x, s.y) = (s.x + mx, s.y + my);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Is this pixel inside a building?
+    fn walled(&self, x: f32, y: f32) -> bool {
+        !self.world.inside(x as i32, y as i32) || stands_up(self.world.cover[self.world.idx(x as usize, y as usize)])
+    }
+
+    /// The building, if any, within reach of a skeleton here.
+    fn building_beside(&self, x: f32, y: f32) -> Option<u16> {
+        let r = STRIKE_REACH + 1.0;
+        [(r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)]
+            .into_iter()
+            .filter(|&(dx, dy)| self.walled(x + dx, y + dy))
+            .filter_map(|(dx, dy)| self.building_at(x + dx, y + dy))
+            .find(|&b| self.buildings[b as usize].as_ref().is_some_and(|b| b.burning == 0 && burns(b.kind())))
+    }
+
+    /// The nearest villager or soldier out in the open within SKELETON_SIGHT.
+    fn nearest_prey(&self, x: f32, y: f32) -> Prey {
+        let mut best = (Prey::None, SKELETON_SIGHT * SKELETON_SIGHT);
+        let mut consider = |px: f32, py: f32, prey: Prey| {
+            let d = (px - x).powi(2) + (py - y).powi(2);
+            if d < best.1 {
+                best = (prey, d);
+            }
+        };
+        for n in self.npcs.iter().filter(|n| n.visible()) {
+            consider(n.x, n.y, Prey::Villager(n.id));
+        }
+        for m in self.soldiers.iter().filter(|m| m.visible()) {
+            consider(m.x, m.y, Prey::Soldier(m.id));
+        }
+        best.0
+    }
+
+    /// A blow: a villager falls to it, a soldier is wounded and falls to SOLDIER_WOUNDS.
+    fn strike(&mut self, prey: Prey) {
+        match prey {
+            Prey::Villager(id) => {
+                if let Some(n) = self.npcs.iter_mut().find(|n| n.id == id && n.state != State::Gone) {
+                    n.state = State::Gone;
+                    self.killed += 1;
+                }
+            }
+            Prey::Soldier(id) => {
+                let Some(k) = self.soldiers.iter().position(|m| m.id == id) else { return };
+                self.soldiers[k].wounds += 1;
+                if self.soldiers[k].wounds >= self.soldiers[k].toughness() {
+                    let m = self.soldiers.swap_remove(k);
+                    self.discharge_fallen(&m);
+                }
+            }
+            Prey::None => {}
+        }
+    }
+
+    /// Sets a building burning, if it can burn: everything but stone - the
+    /// town hall and the armory - and what lies on the ground.
+    fn set_alight(&mut self, b: u16) {
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
+        if bd.burning == 0 && bd.built && burns(bd.kind()) {
+            bd.burning = 1;
+        }
+    }
+
+    /// Every BURN_STEP ticks, each fire burns on: more of the roof is
+    /// charred, and after BURN_TICKS the building is gone.
+    fn burn(&mut self) {
+        let mut gone = Vec::new();
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            let Some(b) = b.as_mut().filter(|b| b.burning > 0) else { continue };
+            b.burning += BURN_STEP as u32;
+            let charred = b.burning as f32 / BURN_TICKS as f32;
+            let world = &mut self.world;
+            b.pose.pixels(0.0, |x, y, _, _| {
+                let k = world.idx(x as usize, y as usize);
+                if stands_up(world.cover[k]) && hash01(x as u32, y as u32, 0xF1) < charred {
+                    world.cover[k] = M_ASH;
+                }
+            });
+            if b.burning >= BURN_TICKS {
+                gone.push(i);
+            }
+        }
+        for i in gone {
+            let Some((x, y)) = self.buildings[i].as_ref().map(|b| (b.pose.x, b.pose.y)) else { continue };
+            if self.bulldoze(x, y).is_ok() {
+                self.burnt += 1;
+            }
+        }
+    }
+
+    /// The dead within the village's reach, for the top bar.
+    pub fn the_dead(&self) -> usize {
+        self.skeletons.len()
+    }
+}
+
+/// Everything burns but stone - the town hall and the armory - and what
+/// lies on the ground.
+fn burns(kind: Kind) -> bool {
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well)
+}

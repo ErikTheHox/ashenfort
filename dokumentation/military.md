@@ -1,0 +1,122 @@
+# The military (design)
+
+The village's defence against the dead. The fortifications - walls, gates, towers - and the
+arrow supplies are **built only by the player**. The villagers raise everything else on their
+own when it is wanted:
+- a spearmen's and a bowmen's garrison from 60 people;
+- the weaponsmith's, the arrowsmith's and the leatherworker's once a garrison wants kit;
+- an armory and a swordsmen's garrison from 100 people;
+- guard posts on the roads in, from 50 people.
+
+Status: design, agreed piece by piece in conversation on 2026-11-16. Built in the phases at the end.
+
+## Buildings
+
+| Building | Makes or holds |
+|---|---|
+| Weaponsmith | Spears (1 iron + 1 wood), shields (2 wood), iron armour (2 iron + 1 coal); swords later (2 iron + 1 coal) |
+| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first |
+| Leatherworker | Leather armour (2 hides) |
+| Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
+| Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
+| Bowmen's garrison | Recruits and houses up to 60 bowmen |
+| Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
+| Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield); villagers raise one from 100 people |
+| Wooden wall | A palisade laid click to click at any angle, in pieces 24 px long and 12 px deep (a walkway as wide as a market stall), 6 wood a piece. The dead must go round it or burn through |
+| Gate | Set into a wall, in place of a piece: the living pass, the dead stop at it and strike it till it burns |
+| Wooden tower | A platform as big as a house, 60 wood. The guards on duty man it - 4 bows on top, shooting half as far again as from the ground. Holds 5 times the arrows its archers carry (1200) and pulls arrows by default |
+
+The smiths make whatever the garrisons are furthest short of, the way the carpenter does, and
+keep a stock in hand so a garrison can be refilled when it is needed.
+
+## Soldiers
+
+- **Recruits** are adult villagers. A garrison with room enlists one every so often while its kit
+  is in store. The recruit leaves their job and home and lives at the garrison.
+- **Upkeep:** soldiers eat like villagers and are paid 1 coin a day. With no coin, nobody enlists.
+- **Taxes pay for it:** at midnight the grown villagers pay a coin for every 5 of them. A town of
+  100 grown people brings in 20 a day, enough to keep about that many soldiers.
+- **Kit:**
+  - A bowman: a bow and up to 60 arrows, refilled at the garrison.
+  - A spearman: a spear and a shield.
+  - Armour if any is in store: bowmen prefer leather, spearmen and swordsmen iron. Iron
+    protects more than leather.
+- **Lance:** soldiers fight in squads of up to 20, three bowmen to each front-line man.
+  - A lance forms up at its garrison before it sets out to hunt the dead.
+  - In the field the front line of spears and shields holds; the bowmen stand behind it and
+    shoot over it.
+  - Front-line men take up bows for tower and wall duty (later).
+- **Town guards** (the town hall's watch, 1 per 25 people) never join the garrisons or the
+  lances. They carry spears. Later they man the towers and walls and take up bows there.
+
+## The dead
+
+- **Skeletons** come in groups of 4 from one place at first, far out in the forest.
+- The first group comes in mid-autumn of the first year, then one every 3 days; as the years pass, sometimes two
+  groups at once.
+- They walk slowly toward the town hall and turn on whatever they meet on the way:
+  - One blow kills an ordinary villager.
+  - Soldiers take several, fewer with armour.
+  - A house they strike catches fire and burns slowly down.
+
+## Phases
+
+1. Weaponsmith, arrowsmith, armory, arrow supply, the garrison buildings, and six arms goods (bows, arrows, spears, shields, leather and iron armour), all player-only. Guard posts become player-only. *Done.*
+2. Garrisons: recruiting, upkeep, kit. *Done:* every 1800 ticks a garrison with room enlists the
+   most easily spared grown villager (the jobless, then the trades last in the work order),
+   while its kit is in store and the coin covers every soldier's pay for 4 days, and never
+   past one in three of the grown people. Soldiers eat a meal a day from the stores, are paid
+   1 coin a day, and by day the first 16 drill in the yard (`sim::war`).
+3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
+   (`sim::dead`):
+   - **Raids:** groups of 4 come from one place 1500 px out from the town hall (nearer on a
+     small map), on the morning of mid-autumn in the first year (day 20) and every 3 days after.
+   - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
+     pace. Once at the hall they go from building to building, sliding along walls.
+   - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
+     villager; a soldier falls to 3.
+   - **Fire:** every building they pass within reach is set alight, except stone (the town hall,
+     the armory) and what lies on the ground. A fire burns for a day, charring the roof, and the
+     building is gone.
+   - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
+     in that is not burning, and hide there till the dead are gone.
+   - **Not in tests:** `Game::raids` is on for real games only.
+4. Lances: forming up, hunting, the front line and the bowmen behind it, arrows in flight. *Done*
+   (`sim::war`):
+   - **Forming up:** while any of the dead are within 900 px of the town hall, the soldiers at
+     their garrisons form lances: up to 5 spearmen and bowmen up to 20 in all.
+   - **Mustering:** each lance musters at a garrison door - till all are in place, or 30 seconds.
+   - **Marching:** then it marches by its own flow field on the nearest of the dead:
+     - The spearmen side by side across the front, the bowmen in rows of eight behind.
+     - It halts with its front at spear's reach, or, all bowmen, at 63 px.
+   - **Spearmen** strike within 7 px for two blows every 2 seconds.
+   - **Bowmen** loose an arrow every 2.5 seconds at the dead within 90 px. It flies, lands up to
+     3 px off, and strikes what is within 3 px of where it lands.
+   - **Refilling:** a bowman with an empty quiver fetches more from the nearest store with arrows
+     within 400 px - the arrow supply is for this - and refills at the garrison on getting back.
+   - **Standing down:** when the dead are gone, the lances go back to their garrisons.
+5. Armour: leatherworker, iron armour. *Done:*
+   - **Iron armour:** the weaponsmith makes it from 2 iron and 1 coal drawn from the stores.
+   - **Leather armour:** the leatherworker (`F10`) makes it from 2 hides.
+   - **Putting it on:** soldiers at their garrisons without armour put some on - bowmen leather
+     first, spearmen iron first.
+   - **Protection:** a soldier falls to 3 blows, 4 in leather, 6 in iron.
+
+   **Mercenaries:** when the dead come within 900 px of the town hall and there are fewer than 3
+   soldiers for each of them, travellers out in the village are hired into garrisons with room.
+   - **Which garrison:** bowmen while there are fewer than three to each spearman.
+   - **Kit:** they bring their own weapons and leather armour.
+   - **Cost:** 3 coin a day, and they are only hired while the coin covers 4 days of all the pay.
+   - **Afterwards:** once the dead are gone and they are back at the garrison, they walk on.
+6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.
+   - *Walls and gates done.* Soldiers climb onto the walls and walk along the top; a bowman up on
+     a wall shoots a quarter further.
+   - *Towers done:* the town guards on duty, by day and by night, man the towers rather than walk
+     their rounds. The first 4 at a tower go up and shoot the dead with the tower's own bows and
+     arrows. Elsewhere the guards carry spears. They do not join the lances, and do not run from the
+     dead while up a tower.
+   - *Swords done:*
+     - The weaponsmith makes swords from 2 iron and 1 coal.
+     - Swordsmen stand in the front line with the spearmen.
+     - They strike within 5 px for two blows every 1.4 seconds: closer in than a spear, but
+       quicker.

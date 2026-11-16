@@ -13,7 +13,7 @@ use crate::sim::building::Kind;
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
-use figure::{Act, Figure};
+use figure::{Act, Figure, Kit};
 use palette::{Pal, Rgb};
 use rayon::prelude::*;
 
@@ -154,6 +154,10 @@ impl Renderer {
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
         people_pass(game, cam, self.time, frame);
+        soldiers_pass(game, cam, self.time, frame);
+        dead_pass(game, cam, self.time, frame);
+        arrows_pass(game, cam, frame);
+        flames_pass(game, cam, self.time, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
@@ -197,7 +201,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
         let cov = w.cover[i];
-        if cov >= C_BUILDING {
+        if stands_up(cov) {
             if cov == M_EMBER {
                 // A fire with no wood is cold ash.
                 if w.wear[i] == 0 {
@@ -260,7 +264,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 f = (f * 226) >> 8;
             }
             pal.mat[M_FRAME as usize]
-        } else if cov == C_GARDEN {
+        } else if cov == C_GARDEN || cov == M_GARDEN {
             // Rows of green on dark earth, with something red or yellow
             // ripening here and there; bare under the snow.
             if snow_roll < pal.snow_wall {
@@ -319,12 +323,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.
-    if can == 0 && w.cover[i] < C_BUILDING {
+    if can == 0 && !stands_up(w.cover[i]) {
         let shaded = shadow.iter().take_while(|s| s.0 != 0 || s.1 != 0).enumerate().any(|(k, &(dx, dy))| {
             let (sx, sy) = (x as i32 + dx, y as i32 + dy);
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
-                w.cover[j] >= C_BUILDING || (k == 0 && w.canopy[j] != 0)
+                stands_up(w.cover[j]) || (k == 0 && w.canopy[j] != 0)
             }
         });
         if shaded {
@@ -360,7 +364,7 @@ fn snow_lies(w: &World, pal: &Pal, x: usize, y: usize, roll: u32) -> bool {
         let (px, py) = (x as i32 + dx, y as i32 + dy);
         if w.inside(px, py) {
             let j = py as usize * w.size + px as usize;
-            if w.cover[j] >= C_BUILDING {
+            if stands_up(w.cover[j]) {
                 built = true;
             } else {
                 worn = worn.max(w.wear[j] as u32 >> (k / 8));
@@ -472,6 +476,137 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
 /// Villagers: a figure with hands and tools at full zoom (`figure`), a head
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
+/// The dead: bare bone, a rusted blade swung at whatever they strike.
+fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    let w = &game.world;
+    let z = cam.zoom;
+    for s in game.skeletons.iter().filter(|s| w.inside(s.x as i32, s.y as i32)) {
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y);
+        if fx < -8 || fy < -8 || fx > frame.w as i32 + 7 || fy > frame.h as i32 + 7 {
+            continue;
+        }
+        let (head, body): (Rgb, Rgb) = ([232, 228, 212], [196, 190, 172]);
+        if 4 / z >= 4 {
+            let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
+            let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+            let act = if s.striking { Act::Slash } else { Act::Walk };
+            let (frames, fps) = act.frames();
+            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6) as u32 % frames;
+            figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None });
+        } else {
+            // Pale against the forest even far off.
+            frame.put(fx, fy - 1, head);
+            frame.put(fx, fy, body);
+            if z <= 4 {
+                frame.put(fx + 1, fy, head);
+            }
+        }
+    }
+}
+
+/// Arrows in flight: a dark shaft and a pale head, along the way they fly.
+fn arrows_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    for a in &game.arrows_flying {
+        let d = a.vx.hypot(a.vy).max(0.01);
+        let (ux, uy) = (a.vx / d, a.vy / d);
+        for k in 0..3 {
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, a.x - ux * k as f32, a.y - uy * k as f32);
+            frame.put(fx, fy, if k == 0 { [200, 200, 210] } else { [96, 70, 44] });
+        }
+    }
+}
+
+/// Flames dancing over the roof of every building on fire.
+fn flames_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    const FLAME: [Rgb; 3] = [[255, 214, 96], [244, 132, 44], [196, 62, 30]];
+    let beat = (time * 8.0) as u32;
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.burning > 0) else { continue };
+        let r = b.kind().radius();
+        let (cx, cy) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
+        let rf = (r / cam.zoom as f32) as i32 + 2;
+        if cx < -rf || cy < -rf || cx > frame.w as i32 + rf || cy > frame.h as i32 + rf {
+            continue;
+        }
+        // More flame as the fire takes hold, then less as it burns out.
+        let t = b.burning as f32 / crate::config::BURN_TICKS as f32;
+        let tongues = (r * r * 0.25 * (t * 4.0).min(1.0).min((1.0 - t) * 3.0 + 0.2)) as u32;
+        for k in 0..tongues {
+            let h = hash2(i as u32, k, beat + k % 3);
+            let (u, v) = (((h & 255) as f32 / 255.0 - 0.5) * 2.0 * r, (((h >> 8) & 255) as f32 / 255.0 - 0.5) * 2.0 * r);
+            let (x, y) = b.pose.world(u, v);
+            if !b.pose.contains(x, y, 0.0) {
+                continue;
+            }
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            let c = FLAME[((h >> 16) % 3) as usize];
+            frame.put(fx, fy, c);
+            frame.put(fx, fy - 1, FLAME[0]);
+        }
+    }
+}
+
+/// The soldiers out of doors: spearmen in iron caps and blue-grey, with
+/// spear and shield; bowmen hooded in green, with the bow.
+fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    use crate::sim::war::Arm;
+    let w = &game.world;
+    let z = cam.zoom;
+    for s in game.soldiers.iter().filter(|s| s.visible() && w.inside(s.x as i32, s.y as i32)) {
+        if w.canopy[w.idx(s.x as usize, s.y as usize)] != 0 {
+            continue;
+        }
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y);
+        if fx < -8 || fy < -8 || fx > frame.w as i32 + 7 || fy > frame.h as i32 + 7 {
+            continue;
+        }
+        let tint = (hash2(s.id, 0, 17) & 7) as u8;
+        let (mut head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
+            Arm::Spear => ([150, 152, 160], [70 + tint, 80 + tint, 120], Kit::Spear),
+            Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
+            Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
+        };
+        // Armour over it: mail grey, leather brown. A hired sword keeps the
+        // traveller's hood.
+        match s.armour {
+            2 => body = [128 + tint, 130 + tint, 138],
+            1 => body = [118 + tint, 82 + tint, 50],
+            _ => {}
+        }
+        if s.merc {
+            head = [176, 150, 116];
+        }
+        if 4 / z >= 4 {
+            let walking = s.path.get(s.next).filter(|_| !s.drilling);
+            let toward = walking.copied().unwrap_or(s.look);
+            let (dx, dy) = (toward.0 - s.x, toward.1 - s.y);
+            let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+            let fighting = s.fought < 16;
+            let act = if fighting || s.drilling {
+                match kit {
+                    Kit::Bow => Act::Shoot,
+                    Kit::Sword => Act::Slash,
+                    _ => Act::Thrust,
+                }
+            } else if walking.is_some() {
+                Act::Walk
+            } else {
+                Act::Stand
+            };
+            let (frames, fps) = act.frames();
+            // In a fight the blow lands on the beat: the thrust out, the arrow loosed.
+            let step = if fighting { 1 } else { ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames };
+            figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit });
+        } else {
+            frame.put(fx, fy - 1, head);
+            frame.put(fx, fy, body);
+        }
+    }
+}
+
 fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
@@ -480,8 +615,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         if !n.visible() || !w.inside(n.x as i32, n.y as i32) {
             continue;
         }
-        // A fisher at work is out in a boat, drawn with the boats.
-        let fishing = n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
+        // A fisher at work is out in a boat, drawn with the boats (close enough to see one).
+        let fishing = z <= 2 && n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
         // At a tree, a woodcutter stands back from the trunk, facing it, and
         // is drawn even under the crown so the axe can be seen.
         let chopping = n.state == State::Chop && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6;
@@ -561,7 +696,12 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
-            let fig = Figure { face, act, step, head, body, load, lamp: watch };
+            // The watch carry spears; up on a tower, the tower's bows.
+            let up = game.on_tower(n).is_some();
+            let kit = if up { Kit::Bow } else if watch && n.adult(day) { Kit::Spear } else { Kit::None };
+            let act = if up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH) { Act::Shoot } else { act };
+            let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
+            let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
         } else if size == 2 {
             // 2 x 2 with a shadow pixel to the south-east.
@@ -586,10 +726,21 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 }
 
 /// States in which a villager is walking a path.
+/// The way a figure faces to look along (dx, dy), if that is any way at all.
+fn face_toward(dx: f32, dy: f32) -> Option<u8> {
+    if dx.abs().max(dy.abs()) < 0.3 {
+        None
+    } else if dx.abs() > dy.abs() {
+        Some(if dx > 0.0 { 1 } else { 3 })
+    } else {
+        Some(if dy > 0.0 { 0 } else { 2 })
+    }
+}
+
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee
     )
 }
 
@@ -607,32 +758,49 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Mill) else { continue };
         if b.water <= crate::config::MILL_WATER {
-            // A watermill: its wheel on the side toward the water, turning
-            // steadily, the water stirring white around it.
-            let toward = crate::sim::nav::DIRS.iter().map(|&(dx, dy)| {
-                let len = ((dx * dx + dy * dy) as f32).sqrt();
-                let (ux, uy) = (dx as f32 / len, dy as f32 / len);
-                let near = (6..40).find(|&r| {
-                    let (x, y) = ((b.pose.x + ux * r as f32) as i32, (b.pose.y + uy * r as f32) as i32);
-                    w.inside(x, y) && is_water(w.ground[w.idx(x as usize, y as usize)])
-                });
-                (near.unwrap_or(99), ux, uy)
-            });
-            let Some((_, ux, uy)) = toward.min_by_key(|t| t.0) else { continue };
-            let (hx, hy) = (b.pose.x + ux * 14.0, b.pose.y + uy * 14.0);
-            let spin = time * 2.0 + i as f32;
-            for k in 0..8 {
-                let (s, c) = (spin + k as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
-                for r in 1..9 {
-                    let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + c * r as f32, hy + s * r as f32 * 0.5);
-                    frame.put(fx, fy, if r >= 7 { [150, 112, 66] } else { [96, 70, 44] });
+            // A watermill: its wheel stands across the water's edge on the
+            // side nearest the water, on an axle from the tower wall. From
+            // above a wheel is a rectangle - its width along the axle, its
+            // round along the bank - with the paddles running across it.
+            let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
+            let nearest = (0..32)
+                .filter_map(|k| {
+                    let (uy, ux) = (k as f32 * std::f32::consts::TAU / 32.0).sin_cos();
+                    (10..40).find(|&r| wet(b.pose.x + ux * r as f32, b.pose.y + uy * r as f32)).map(|r| (r, ux, uy))
+                })
+                .min_by_key(|t| t.0);
+            let Some((near, ux, uy)) = nearest else { continue };
+            let (vx, vy) = (-uy, ux);
+            let at = near as f32 + 1.0;
+            let put = |frame: &mut Frame, along: f32, round: f32, colour: Rgb| {
+                let (x, y) = (b.pose.x + ux * along + vx * round, b.pose.y + uy * along + vy * round);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, colour);
+            };
+            // The axle, from the wall out to the wheel.
+            for k in 0..((at - 10.0) * 2.0) as i32 {
+                put(frame, 10.0 + k as f32 * 0.5, 0.0, [70, 54, 40]);
+            }
+            // The wheel: 16 across, 5 wide; a paddle every 4, moving along.
+            let spin = time * 6.0 + i as f32;
+            for t in -16..=16 {
+                let round = t as f32 * 0.5;
+                let paddle = (round + spin).rem_euclid(4.0) < 1.2;
+                for s in -5i32..=5 {
+                    let along = at + s as f32 * 0.5;
+                    let rim = s.abs() >= 4;
+                    let colour = if rim { [86, 62, 40] } else if paddle { [150, 112, 66] } else { [62, 46, 32] };
+                    put(frame, along, round, colour);
                 }
             }
-            for k in 0..20u32 {
+            // White water churned up at the wheel's ends, where it is wet.
+            for k in 0..14u32 {
                 let h = crate::rng::hash2(i as u32, k, (time * 6.0) as u32);
-                let (ox, oy) = ((h & 31) as f32 / 2.0 - 8.0, ((h >> 5) & 15) as f32 / 2.0);
-                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + ux * 8.0 + ox, hy + uy * 8.0 + oy);
-                frame.put(fx, fy, [210, 228, 240]);
+                let end = if h & 1 == 0 { 1.0 } else { -1.0 };
+                let (along, round) = (at + ((h >> 1) & 7) as f32 * 0.5 - 1.0, end * (8.5 + ((h >> 4) & 7) as f32 * 0.5));
+                if wet(b.pose.x + ux * along + vx * round, b.pose.y + uy * along + vy * round) {
+                    put(frame, along, round, [210, 228, 240]);
+                }
             }
             continue;
         }
@@ -664,46 +832,29 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-/// A market's stalls: more of them, round about it, the more it holds - a
-/// striped awning over a counter of goods, up to eight. Only to look at.
+/// A market the villagers set up: more stalls set out about it, the more it
+/// holds - a striped awning over a counter of goods, up to eight. Only to look at.
 fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
     const AWNINGS: [Rgb; 4] = [[150, 40, 38], [214, 178, 84], [70, 110, 150], [100, 140, 70]];
-    const RING: [(f32, f32); 8] = [(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (0.0, 1.4), (0.0, -1.4), (-1.4, 0.0), (1.4, 0.0)];
     let z = cam.zoom;
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Market) {
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Market && b.pose.span == 1) {
         let held = b.goods.iter().sum::<u32>();
         let stalls = (1 + held / 12).min(8) as usize;
-        // A market the villagers set up: its stalls where there was room,
-        // each turned its own way - an awning over a counter, a striped half
-        // and a plank half.
-        if b.pose.span == 1 {
-            for (k, &(x, y, a)) in b.stalls.iter().enumerate().take(stalls) {
-                let (c, s) = (a.cos(), a.sin());
-                let (w, h) = if z == 1 { (6, 4) } else { (3, 2) };
-                for j in -h..h {
-                    for i in -w..=w {
-                        let (u, v) = (i as f32 * z as f32, j as f32 * z as f32);
-                        let (px, py) = (x - u * s + v * c, y + u * c + v * s);
-                        let (fx, fy) = cam.to_frame(frame.w, frame.h, px, py);
-                        let colour = if j < 0 { if (i >> 1) & 1 == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
-                        frame.put(fx, fy, colour);
-                    }
-                }
-            }
-            continue;
-        }
-        for (k, (u, v)) in RING.iter().enumerate().take(stalls) {
-            let (x, y) = b.pose.world(u * 32.0, v * 26.0);
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            // A stall is a few pixels: a striped awning over a counter.
-            let (w, h) = if z == 1 { (4, 4) } else { (2, 2) };
-            for dy in -h..h {
-                for dx in -w..=w {
-                    let colour = if dy < 0 { if (dx >> (z == 1) as i32) & 1 == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
-                    frame.put(fx + dx, fy + dy, colour);
+        // Its stalls where there was room, each turned its own way - an
+        // awning over a counter, a striped half and a plank half.
+        for (k, &(x, y, a)) in b.stalls.iter().enumerate().take(stalls) {
+            let (c, s) = (a.cos(), a.sin());
+            let (w, h) = if z == 1 { (6, 4) } else { (3, 2) };
+            for j in -h..h {
+                for i in -w..=w {
+                    let (u, v) = (i as f32 * z as f32, j as f32 * z as f32);
+                    let (px, py) = (x - u * s + v * c, y + u * c + v * s);
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, px, py);
+                    let colour = if j < 0 { if (i >> 1) & 1 == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
+                    frame.put(fx, fy, colour);
                 }
             }
         }
@@ -741,17 +892,35 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     };
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Dock) else { continue };
-        // Out on the water the dock last fished, or off the pier's tip.
-        let (tx, ty) = if b.fishing_at != (0.0, 0.0) { b.fishing_at } else { b.pose.world(0.0, -40.0) };
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
-        // Each boat keeps to a spot of open water there, drifting a little about it.
-        let spots: Vec<(f32, f32)> = (0..24)
-            .map(|j| {
-                let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 12.0);
-                (tx + a.cos() * r, ty + a.sin() * r)
+        // Each boat keeps to a spot of open water, drifting a little about it:
+        // out where the dock last fished (the middle of a fish region, which
+        // can be dry land), else off the pier's tip, else at the tip itself -
+        // and always in water rowed to straight from the tip, not a lake beyond.
+        let tip = b.pose.pier_tip();
+        let reached = |x: f32, y: f32| {
+            let steps = ((x - tip.0).hypot(y - tip.1) / 3.0) as i32 + 1;
+            (0..=steps).all(|k| {
+                let f = k as f32 / steps as f32;
+                wet(tip.0 + (x - tip.0) * f, tip.1 + (y - tip.1) * f)
             })
-            .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
-            .collect();
+        };
+        let ring = |(tx, ty): (f32, f32)| -> Vec<(f32, f32)> {
+            (0..24)
+                .map(|j| {
+                    let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 12.0);
+                    (tx + a.cos() * r, ty + a.sin() * r)
+                })
+                .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)) && reached(x, y))
+                .collect()
+        };
+        let mut spots = if b.fishing_at != (0.0, 0.0) { ring(b.fishing_at) } else { Vec::new() };
+        if spots.is_empty() {
+            spots = ring(tip);
+        }
+        if spots.is_empty() {
+            spots.push(tip);
+        }
         let sail = b.sail_ticks().max(1) as f32;
         // Moored boats lie along the pier.
         let along = b.pose.dy.atan2(b.pose.dx);
@@ -761,10 +930,7 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 boat(frame, moor.0, moor.1, along, false);
                 continue;
             };
-            let Some(&(sx, sy)) = spots.get((k * 7 + i) % spots.len().max(1)) else {
-                boat(frame, moor.0, moor.1, along, true);
-                continue;
-            };
+            let (sx, sy) = spots[(k * 7 + i) % spots.len()];
             // How far out: rowing out, fishing there, or rowing back.
             let t = if n.timer > 0 { n.timer as f32 / sail } else { (n.work as f32 / sail).min(1.0) };
             let drift = time * 0.3 + k as f32;

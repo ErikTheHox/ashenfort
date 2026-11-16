@@ -77,6 +77,17 @@ impl Particles {
             if p.x < x0 || p.y < y0 || p.x > x1 || p.y > y1 {
                 continue;
             }
+            // A building on fire pours smoke from all over its roof.
+            if b.burning > 0 {
+                let r = b.kind().radius() * 0.6;
+                for _ in 0..3 {
+                    if self.puffs.len() < MAX_SMOKE && self.rng.f32() < 10.0 * dt / z {
+                        let (x, y) = (p.x + self.rng.range(-r, r), p.y + self.rng.range(-r, r));
+                        self.puffs.push(Puff { x, y, vx: self.rng.range(-2.0, 2.0), vy: self.rng.range(-2.0, 2.0), age: 0.0, life: self.rng.range(8.0, 16.0), seed: self.rng.next_u64() as u32 });
+                    }
+                }
+                continue;
+            }
             // Where the smoke rises, in local (u, v) coordinates, and puffs per second.
             let Some((u, v)) = b.kind().chimney() else { continue };
             let rate = match b.kind() {

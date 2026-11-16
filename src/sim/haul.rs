@@ -53,6 +53,9 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Smithy => (&[Iron], &[Tools]),
         Kind::Brewery => (&[Barley, Honey, Potatoes, Barrels], &[Ale]),
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
+        Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Spears, Shields, Mail]),
+        Kind::Leatherworker => (&[Hides], &[Leather]),
+        Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows]),
         Kind::Stable => (&[Hay], &[]),
         Kind::Mine => (&[Hay], &[Stone]),
         Kind::CoalMine => (&[Hay], &[Coal]),
@@ -132,8 +135,9 @@ impl Game {
                 }
             }
         }
-        // A logistics center gathers carts, horse carts and hay for its haulers.
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
+        // A logistics center gathers carts, horse carts and hay for its
+        // haulers; an armory arms and armour, an arrow supply arrows.
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower)) {
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
                     _ if b.kind().store_room(g) == 0 => Flow::Keep,

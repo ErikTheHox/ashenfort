@@ -16,6 +16,7 @@ them — and build for themselves when they lack a roof, food, fuel or a fire.
 | [gameplay.md](gameplay.md) | The rules of the world: land, seasons, people, buildings |
 | [architecture.md](architecture.md) | How the code works |
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
+| [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 
 ## Source layout
@@ -36,6 +37,7 @@ src/sim/sweep.rs       work spreading out from a building: sowing, reaping, quar
 src/sim/wild.rs        forest regrowth, game, finding trees and hunting grounds
 src/sim/land.rs        what a spot promises a farm, a hunter, a mine
 src/sim/settle.rs      what villagers found on their own
+src/sim/war.rs         the military: soldiers, garrisons, the dead, fighting
 src/sim/nav.rs         cost grid, flow fields, path smoothing
 src/render/            compositor, palettes, light, smoke, font
 tests/sim.rs           sixteen integration tests
