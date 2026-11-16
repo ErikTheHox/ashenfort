@@ -1151,3 +1151,38 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     let (_, pulled) = run_with(0);
     assert!(!pulled[2] && pulled[1], "with no horses, hand carts only");
 }
+
+/// A felled tree goes whole: the axe lands near the edge of the crown, but
+/// none of the crown is left standing.
+#[test]
+fn a_felled_tree_goes_whole() {
+    let mut world = World::blank(512);
+    let crowns: Vec<(f32, f32)> = (0..6).flat_map(|i| (0..6).map(move |j| (330.0 + i as f32 * 20.0, 150.0 + j as f32 * 20.0))).collect();
+    for &(x, y) in &crowns {
+        world.plant(x, y, 6.0);
+    }
+    let mut game = Game::with_world(world, 8);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 300.0), (230.0, 320.0), (280.0, 320.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Woodcutter, 300.0, 200.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Food, 30);
+    let left = |game: &Game, (x, y): (f32, f32)| {
+        let w = &game.world;
+        (-6i32..=6).flat_map(|dy| (-6i32..=6).map(move |dx| (dx, dy))).filter(|&(dx, dy)| w.canopy[w.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)] != 0).count()
+    };
+    let whole: Vec<usize> = crowns.iter().map(|&c| left(&game, c)).collect();
+    run(&mut game, 2 * DAY_TICKS);
+    let mut felled = 0;
+    for (&c, &full) in crowns.iter().zip(&whole) {
+        let now = left(&game, c);
+        // Felled, at most a forester's sapling (a few pixels) is left.
+        assert!(now == full || now <= 5, "a crown of {full} pixels at {c:?} left {now} standing");
+        felled += (now < full) as u32;
+    }
+    assert!(felled > 0, "trees should have been felled");
+}

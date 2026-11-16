@@ -359,11 +359,44 @@ impl Game {
     /// way - sets a sapling at the stump. Returns false if there was nothing
     /// big enough to give wood.
     pub(super) fn fell(&mut self, x: f32, y: f32, replant: bool) -> bool {
+        // A tree is only its crown's pixels, and the axe lands near the edge
+        // of it. So the whole crown is found first: its middle is the leafy
+        // point near by deepest from open ground (no crown is wider than 7),
+        // and its edge that depth away - the nearest such, in thick forest.
+        let (x0, y0) = (x as i32, y as i32);
+        let (depth, cx, cy) = {
+            let w = &self.world;
+            let leafy = |px: i32, py: i32| w.inside(px, py) && w.canopy[w.idx(px as usize, py as usize)] != 0;
+            let mut best = (0, 0, x0, y0);
+            for cy in y0 - 6..=y0 + 6 {
+                for cx in x0 - 6..=x0 + 6 {
+                    if !leafy(cx, cy) {
+                        continue;
+                    }
+                    let mut depth = 64;
+                    for dy in -8i32..=8 {
+                        for dx in -8i32..=8 {
+                            let d = dx * dx + dy * dy;
+                            if d < depth && !leafy(cx + dx, cy + dy) {
+                                depth = d;
+                            }
+                        }
+                    }
+                    let near = -((cx - x0).pow(2) + (cy - y0).pow(2));
+                    if (depth, near) > (best.0, best.1) {
+                        best = (depth, near, cx, cy);
+                    }
+                }
+            }
+            (best.0, best.2, best.3)
+        };
+        let reach = (depth as f32).sqrt() + 1.0;
+        let r = reach.ceil() as i32;
         let mut cleared = 0;
-        for dy in -4i32..=4 {
-            for dx in -4i32..=4 {
-                let (px, py) = (x as i32 + dx, y as i32 + dy);
-                if dx * dx + dy * dy <= 13 && self.world.inside(px, py) {
+        for dy in -r..=r {
+            for dx in -r..=r {
+                let (px, py) = (cx + dx, cy + dy);
+                if ((dx * dx + dy * dy) as f32) < reach * reach && self.world.inside(px, py) {
                     let i = self.world.idx(px as usize, py as usize);
                     cleared += (self.world.canopy[i] != 0) as u32;
                     self.world.canopy[i] = 0;
@@ -371,10 +404,14 @@ impl Game {
             }
         }
         if cleared > 0 {
-            self.world.touch(x as usize, y as usize);
+            // A crown can lie across chunks: each of them walks quicker now.
+            let top = self.world.size as i32 - 1;
+            for (px, py) in [(cx - r, cy - r), (cx + r, cy - r), (cx - r, cy + r), (cx + r, cy + r)] {
+                self.world.touch(px.clamp(0, top) as usize, py.clamp(0, top) as usize);
+            }
         }
         if replant && cleared >= 5 {
-            self.plant_sapling(x as i32, y as i32);
+            self.plant_sapling(cx, cy);
         }
         cleared >= 5
     }
