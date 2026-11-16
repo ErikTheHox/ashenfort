@@ -141,6 +141,12 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Economy, phase 5: hay and horses (2026-11-16)
+
+- **Horse gins:** each mine has one past its shed, a fenced ring round a pole. Two horses walk it while the miners work, which you can see in the top row of the mines picture. Otherwise they rest in the pen beside it, by the hay and a trough.
+- **Horse farm:** it has a fenced pen behind it. Its spare horses go about the pen in pairs between the grass and the hay bales (the small-buildings picture).
+- **Feed:** horses eat hay, or grain if there's none. A farm mows its grass for hay in summer while there are horses to feed, and wheat leaves straw.
+
 ## What to look at
 
 - **Villager size (4×3):**
