@@ -73,7 +73,7 @@ Stone, coal and iron, each on its ore. Each has a stone shaft house round the sh
 
 ## Small buildings
 
-Market, stable, well and guard post, facing south and turned, and a fishing dock with its pier out over a pond.
+Market, stable, well, guard post and storage yard, facing south and turned, and a fishing dock with its pier out over a pond.
 
 - **Market:** striped stalls with stock behind them. The extra stalls round it grow as it fills.
 - **Stable:** the paddock behind it, and a trough and hay in front.
@@ -128,6 +128,11 @@ Also in this phase:
 - **Off-season clearing:** a farm short of land clears forest on it in autumn and winter.
 - **Helpers released:** extra hands are let go once sowing or reaping is done.
 - **Crop choice:** a farm chooses its crop once a year. This removed the tick spikes: the 99th percentile fell from 64.7 to 11.9 ms.
+
+## Economy, phase 3: loose stones and the storage yard (2026-11-16)
+
+- **Storage yard:** a fenced yard of trodden earth at the right of the small-buildings picture above (key `5`). It holds wood, stone, coal and iron, drawn as piles in four bays, each as high as the village's stock of it is full. Villagers found one beside a woodcutter or mine that is far from any store.
+- **Loose stones:** they lie on rock, gravel and poor ground. Villagers with nothing better to do pick them up, and once gathered they're gone for good. In the village pictures the stones near the town have mostly been gathered by spring.
 
 ## What to look at
 
