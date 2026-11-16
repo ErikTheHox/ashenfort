@@ -48,10 +48,11 @@ pub struct Figure {
 }
 
 /// An adult facing south and facing east: `o` head, `#` shoulders, `R` the
-/// right hand (it holds the tool), `h` the left, `c` where a load is carried.
+/// right hand (it holds the tool), `h` the left, `c` where a load is carried,
+/// and `r` and `l` the right and left hands swung back while walking.
 /// North and west are these turned half round.
-const SOUTH: [&str; 3] = [".oo.", "#oo#", "Rcch"];
-const EAST: [&str; 4] = [".#h", "ooc", "ooc", ".#R"];
+const SOUTH: [&str; 3] = ["rool", "#oo#", "Rcch"];
+const EAST: [&str; 4] = ["l#h", "ooc", "ooc", "r#R"];
 /// One step forward for each facing. The right-hand side is (-y, x) of it.
 const FORWARD: [(i32, i32); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
 
@@ -92,14 +93,17 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
         Act::Slash => Some(SLASH[f.step as usize % SLASH.len()]),
         _ => None,
     };
-    // Walking empty-handed, the hands swing in turn: only the forward one shows.
+    // Walking empty-handed, the arms swing in turn: one hand forward and the
+    // other back, then the other way round.
     let walking = f.act == Act::Walk && f.load.is_none();
+    let left_forward = f.step % 2 == 1;
     let colour = |mark: u8| match mark {
         b'o' => Some(f.head),
         b'#' => Some(f.body),
-        b'R' if walking && f.step % 2 == 0 => None,
-        b'h' if walking && f.step % 2 == 1 => None,
-        b'R' | b'h' => Some(SKIN),
+        b'R' | b'l' if walking && left_forward => None,
+        b'h' | b'r' if walking && !left_forward => None,
+        b'r' | b'l' if !walking => None,
+        b'R' | b'h' | b'r' | b'l' => Some(SKIN),
         b'c' => f.load,
         _ => None,
     };

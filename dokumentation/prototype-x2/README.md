@@ -44,7 +44,7 @@ A house facing south and one turned, then a town house.
 - **Villager size (4×3):**
   - The sword slash reads clearly.
   - The axe chop reads, mostly in the strike frame.
-  - The two walking frames barely differ.
+  - The two walking frames are mirror images: one hand forward and the other back, then the other way round.
 - **Job colour:** seen from above, the head covers the middle of the shoulders. A villager's job colour now shows on 2 of the figure's 8 pixels, against 2 of 4 on the old 2×2 villager.
 - **Houses (21×21):** hip lines, darker roof courses, a 3×3 chimney, the porch in front, and the woodbox and kitchen garden behind.
 - **Not done yet:**

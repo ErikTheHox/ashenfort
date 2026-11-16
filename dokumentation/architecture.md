@@ -156,7 +156,8 @@ Per frame:
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
 2. **People** — at full zoom a grown villager is a figure 4 pixels across the shoulders and 3
    deep (`render/figure.rs`): head, shoulders and hands from straight above, facing the way it
-   walks or works (south, east, north or west), the hands swinging as it walks, a load held in
+   walks or works (south, east, north or west), the arms swinging in turn as it walks (one hand forward
+   and the other back, then the other way round), a load held in
    front, and a tool swung in frames: an axe at a tree, a hammer on a site, a sword (gallery
    only, as nobody fights yet). Children, and everyone once zoomed out, are a head and a body.
    Hidden under tree canopy, except a woodcutter at a tree, who is drawn standing back from the
