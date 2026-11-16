@@ -1,24 +1,57 @@
 #!/usr/bin/env python3
 """Counts the tokens Claude Code has used on this project and writes token-usage.md.
 
-Reads every session transcript (and subagent transcript) under
-~/.claude/projects/-mnt-f-dev-final-defense/. Each model request is counted
-once, by message id, using the last usage record written for it.
+Reads the session transcripts (and subagent transcripts) under ~/.claude/projects/
+of every session that worked in this project: one with a working directory whose
+path contains this folder's name. Each model request is counted once, by message
+id, using the last usage record written for it.
+
+Each machine only sees its own transcripts, so the requests are kept in
+token-usage.csv: a run adds this machine's requests to it, and token-usage.md
+is built from the whole file. Run on every machine that works on the project.
 Run: python3 token-usage.py
 """
+import csv
 import datetime
 import glob
 import json
 import os
+import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SOURCE = os.path.expanduser("~/.claude/projects/-mnt-f-dev-final-defense")
+NAME = os.path.basename(HERE)
+ROOT = os.path.expanduser("~/.claude/projects")
+LEDGER = os.path.join(HERE, "token-usage.csv")
 OUT = os.path.join(HERE, "token-usage.md")
+FIELDS = ["id", "timestamp", "model", "transcript", "input", "cache_write", "cache_read", "output", "thinking"]
+NUMBERS = FIELDS[4:]
+CWD = re.compile(r'"cwd":"[^"]*' + re.escape(NAME))
 
-requests = {}  # message id -> (file, model, timestamp, usage)
-for path in sorted(glob.glob(os.path.join(SOURCE, "**", "*.jsonl"), recursive=True)):
-    name = os.path.relpath(path, SOURCE)
-    with open(path, encoding="utf-8") as f:
+
+def session(path):
+    """<project folder>/<session id>, for a session's transcript and its subagents' alike."""
+    parts = os.path.relpath(path, ROOT).split(os.sep)
+    return parts[0] + "/" + parts[1].removesuffix(".jsonl")
+
+
+files = sorted(glob.glob(os.path.join(ROOT, "*", "**", "*.jsonl"), recursive=True))
+ours = set()
+for path in files:
+    with open(path, encoding="utf-8", errors="replace") as f:
+        if CWD.search(f.read()):
+            ours.add(session(path))
+
+requests = {}  # message id -> row
+if os.path.exists(LEDGER):
+    with open(LEDGER, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            requests[row["id"]] = {k: int(row[k]) if k in NUMBERS else row[k] for k in FIELDS}
+
+for path in files:
+    if session(path) not in ours:
+        continue
+    name = os.path.relpath(path, ROOT)
+    with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             try:
                 d = json.loads(line)
@@ -29,33 +62,43 @@ for path in sorted(glob.glob(os.path.join(SOURCE, "**", "*.jsonl"), recursive=Tr
                 continue
             if m.get("model") == "<synthetic>":
                 continue
-            requests[m["id"]] = (name, m.get("model", "?"), d.get("timestamp", ""), m["usage"])
+            u = m["usage"]
+            requests[m["id"]] = {
+                "id": m["id"],
+                "timestamp": d.get("timestamp", ""),
+                "model": m.get("model", "?"),
+                "transcript": name,
+                "input": u.get("input_tokens", 0),
+                "cache_write": u.get("cache_creation_input_tokens", 0),
+                "cache_read": u.get("cache_read_input_tokens", 0),
+                "output": u.get("output_tokens", 0),
+                "thinking": (u.get("output_tokens_details") or {}).get("thinking_tokens", 0),
+            }
+
+rows = sorted(requests.values(), key=lambda r: (r["timestamp"], r["id"]))
+with open(LEDGER, "w", encoding="utf-8", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
 
 
 def tally(rows):
-    t = dict(n=0, fresh=0, write=0, read=0, out=0, think=0)
-    for _, _, _, u in rows:
-        t["n"] += 1
-        t["fresh"] += u.get("input_tokens", 0)
-        t["write"] += u.get("cache_creation_input_tokens", 0)
-        t["read"] += u.get("cache_read_input_tokens", 0)
-        t["out"] += u.get("output_tokens", 0)
-        t["think"] += (u.get("output_tokens_details") or {}).get("thinking_tokens", 0)
-    t["input"] = t["fresh"] + t["write"] + t["read"]
+    t = dict(n=len(rows), **{k: sum(r[k] for r in rows) for k in NUMBERS})
+    t["all"] = t["input"] + t["cache_write"] + t["cache_read"]
     return t
 
 
-rows = list(requests.values())
 total = tally(rows)
-stamps = sorted(r[2] for r in rows if r[2])
+stamps = [r["timestamp"] for r in rows if r["timestamp"]]
 now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 f = lambda x: f"{x:,}"
 
 lines = [
     "# Token usage",
     "",
-    f"Counted {now} by `token-usage.py` from the Claude Code session transcripts for this project",
-    f"(`~/.claude/projects/-mnt-f-dev-final-defense/`), covering {stamps[0] if stamps else '-'} to {stamps[-1] if stamps else '-'} (UTC).",
+    f"Counted {now} by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code",
+    f"sessions that worked in a `{NAME}` folder, on every machine that has run the script,",
+    f"covering {stamps[0] if stamps else '-'} to {stamps[-1] if stamps else '-'} (UTC).",
     "Each model request is counted once (by message id). The request still in progress when this",
     "was counted, and context-compaction summaries, are not in the transcripts and so not included.",
     "",
@@ -64,13 +107,13 @@ lines = [
     "| | Tokens |",
     "|---|---:|",
     f"| Model requests | {f(total['n'])} |",
-    f"| Input, uncached | {f(total['fresh'])} |",
-    f"| Input, written to cache | {f(total['write'])} |",
-    f"| Input, read from cache | {f(total['read'])} |",
-    f"| **Input, all** | **{f(total['input'])}** |",
-    f"| **Output** (including thinking) | **{f(total['out'])}** |",
-    f"| of which thinking | {f(total['think'])} |",
-    f"| **Input + output** | **{f(total['input'] + total['out'])}** |",
+    f"| Input, uncached | {f(total['input'])} |",
+    f"| Input, written to cache | {f(total['cache_write'])} |",
+    f"| Input, read from cache | {f(total['cache_read'])} |",
+    f"| **Input, all** | **{f(total['all'])}** |",
+    f"| **Output** (including thinking) | **{f(total['output'])}** |",
+    f"| of which thinking | {f(total['thinking'])} |",
+    f"| **Input + output** | **{f(total['all'] + total['output'])}** |",
     "",
 ]
 
@@ -82,14 +125,14 @@ def table(title, key):
     out = [f"## {title}", "", f"| {title.split()[-1].capitalize()} | Requests | Input, all | Output |", "|---|---:|---:|---:|"]
     for k in sorted(groups):
         t = tally(groups[k])
-        out.append(f"| {k} | {f(t['n'])} | {f(t['input'])} | {f(t['out'])} |")
+        out.append(f"| {k} | {f(t['n'])} | {f(t['all'])} | {f(t['output'])} |")
     return out + [""]
 
 
-lines += table("By day", lambda r: r[2][:10] or "?")
-lines += table("By model", lambda r: r[1])
-lines += table("By transcript", lambda r: f"`{r[0]}`")
+lines += table("By day", lambda r: r["timestamp"][:10] or "?")
+lines += table("By model", lambda r: r["model"])
+lines += table("By transcript", lambda r: f"`{r['transcript']}`")
 
 with open(OUT, "w", encoding="utf-8") as out:
     out.write("\n".join(lines))
-print(f"{OUT}: {f(total['n'])} requests, {f(total['input'] + total['out'])} tokens")
+print(f"{OUT}: {f(total['n'])} requests, {f(total['all'] + total['output'])} tokens")
