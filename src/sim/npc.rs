@@ -1586,7 +1586,7 @@ impl Game {
                 n.state = State::Work;
                 match kind {
                     // Out on the pier.
-                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -20.0 - (n.id % 2 * 12) as f32),
+                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -16.0 - (n.id % 2 * 8) as f32),
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
@@ -1704,15 +1704,29 @@ impl Game {
 
     /// One tick of fishing from the pier.
     fn fish(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
-            // Back ashore.
+        // The row out to the water being fished, and back, takes this long.
+        let sail = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.sail_ticks());
+        if n.timer > 0 || phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
+            // Rowing back - then ashore.
+            if n.timer == 0 && n.work > 0 {
+                n.timer = n.work.min(sail).max(1);
+            }
+            n.timer = n.timer.saturating_sub(1);
+            if n.timer > 0 {
+                return;
+            }
             if let Some(Some(b)) = self.buildings.get(n.job as usize) {
                 (n.x, n.y) = b.door_px();
             }
+            n.work = 0;
             return self.rethink(n, phase, day);
         }
         n.work += 1;
-        if n.work.is_multiple_of(FISH_TICKS) {
+        // Rowing out: no catch until the boat is there.
+        if n.work <= sail {
+            return;
+        }
+        if (n.work - sail).is_multiple_of(FISH_TICKS) {
             // While the salmon run there is plenty for every dock; the rest
             // of the year a catch comes out of the water near by, which docks
             // close together empty between them.

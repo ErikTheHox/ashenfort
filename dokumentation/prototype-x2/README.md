@@ -141,6 +141,12 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Woodcutter, dock and fishing boats (2026-11-16)
+
+- **Woodcutter** (`top_after.png`, third column): the round tower is gone. In its place is the cutting line, logs laid end to end between poles. A woodpile stands behind the cabin and a round chopping block before it.
+- **Dock** (`small.png`, by the pond): the pier is half as long, with a deck of planks between the hut and the water. Two boats lie moored either side of the pier. Barrels stand along the hut's side and crates of gear by the door.
+- **Fishing boats** row out from their mooring to the water being fished and back, instead of appearing out there.
+
 ## Old roads: four, with few and short bridges (2026-11-16)
 
 - **Longest bridge** (`old_road_bridge.png`): the longest old bridge on map 1 now crosses where a river narrows into the lake. The roads go round the lake itself.

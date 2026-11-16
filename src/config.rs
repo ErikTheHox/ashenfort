@@ -306,6 +306,8 @@ pub const FISH_CATCH: u8 = 1;
 pub const FISH_MAX: f32 = 60.0;
 pub const FISH_REGROWTH: f32 = 0.15;
 pub const DOCK_REACH: f32 = 200.0;
+/// A fishing boat rows out from the pier and back at BOAT_PACE pixels a tick.
+pub const BOAT_PACE: f32 = 1.0;
 pub const DOCK_SPACING: f32 = 150.0;
 pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
 pub const SALMON_CATCH: u8 = 3;

@@ -171,6 +171,13 @@ and bakeries keep their output in `Building::stored`; idle villagers claim one s
 errand, fetch it and carry it to a store. A crew with nothing to do claims its own workplace's
 slots before anything else. Errands and building sites share the same claim mechanism.
 
+## Fishing boats
+
+A fisher at work (`Npc::fish`) counts the ticks out in `Npc::work` and, once rowing back, the ticks
+left in `Npc::timer`; `Building::sail_ticks` is the row from the pier to `fishing_at` at
+`BOAT_PACE`. The boats are drawn from these (`boats_pass`): along the line from the boat's
+mooring (`Pose::mooring`) to its spot on the water, and moored when nobody is out in it.
+
 ## Talk and bubbles
 
 `Game::socialize` runs every 20 ticks by day: villagers who are about (walking to work, a store,

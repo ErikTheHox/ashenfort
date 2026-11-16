@@ -134,8 +134,9 @@ static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
     }
     all
 };
-// A cabin, with a round tower at its side.
-const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), disc(-14.0, -1.0, 7.0)];
+// A cabin, and beside it the cutting line: logs laid end to end along a
+// row of poles, where the trees are cut to length.
+const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(-15.0, 0.0, 3.5, 11.5)];
 // A round hut, with a tent pitched beside it.
 const HUNTER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
 // The shaft house, the ore yard behind it, the headframe tower over the
@@ -157,9 +158,9 @@ const MILL: [Part; 2] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0)];
 const BAKERY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), disc(0.0, -15.0, 7.0)];
 // Three stalls in a row.
 const MARKET: [Part; 3] = [rect(0.0, 0.0, 6.0, 4.5), rect(-15.0, 0.0, 6.0, 4.5), rect(15.0, 0.0, 6.0, 4.5)];
-// A hut on the bank, and a pier out over the water behind it.
-// The pier runs out about as far as a river is wide, a little less.
-const DOCK: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -23.0, 2.5, 16.0)];
+// A hut on the bank, a deck of planks behind it toward the water, and a
+// short pier out from the deck.
+const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
 // A workshop with a square forge at its side.
 const SMITHY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0)];
 // An open yard of trodden earth behind a rail fence, its gate in front.
@@ -174,7 +175,7 @@ pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
 const CARPENTER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
-const PIER_TIP: (f32, f32) = (0.0, -36.0);
+const PIER_TIP: (f32, f32) = (0.0, -27.0);
 
 impl Kind {
     pub fn name(self) -> &'static str {
@@ -680,13 +681,16 @@ impl Pose {
                     M_SILO + !lit as u8
                 }
             }
-            // The cabin under shingles, and beside it a round stone tower with a dark top.
+            // The cabin under shingles, and the cutting line: logs end to end
+            // down the middle, poles either side, trodden earth between.
             (Kind::Woodcutter, 0) => gable_u(1),
             (Kind::Woodcutter, _) => {
-                if pu * pu + pv * pv < 6.0 {
-                    M_RIDGE
+                if pu.abs() < 1.5 {
+                    if (pv.round() as i32).rem_euclid(7) == 0 { M_BARREL + 1 } else { M_LOGS }
+                } else if pu.abs() > 2.5 && (pv.round() as i32).rem_euclid(4) == 0 {
+                    M_FRAME
                 } else {
-                    M_SPOIL + !lit as u8
+                    M_PADDOCK
                 }
             }
             // The round hut under a cone of thatch, and the tent of hides sewn in strips.
@@ -859,8 +863,12 @@ impl Pose {
                     M_BARREL
                 }
             }
-            // The fishers' hut, and the pier: planks laid across it.
+            // The fishers' hut; the deck, its planks laid along the shore;
+            // and the pier, planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
+            (Kind::Dock, 1) => {
+                if (pv.round() as i32).rem_euclid(2) == 0 { M_BARREL } else { M_LOGS }
+            }
             (Kind::Dock, _) => {
                 if (pv.round() as i32).rem_euclid(3) == 0 {
                     M_BARREL
@@ -1181,12 +1189,14 @@ impl Pose {
                 }
             }
             Kind::Woodcutter => {
-                // A stack of split logs, and the chopping block.
-                for k in 0..24 {
-                    put(3.0 + (k % 4) as f32, front + (k / 4) as f32, M_LOGS);
+                // The woodpile behind the cabin, split logs stacked along it.
+                let back = -(self.front() + 4.0).floor();
+                for k in 0..36 {
+                    put(-7.0 + (k % 12) as f32 + 1.0, back + (k / 12) as f32, if k % 12 == 0 || k % 12 == 11 { M_FRAME } else { M_LOGS });
                 }
-                for (du, dv, _) in BARREL {
-                    put(-5.0 + du, front + 1.0 + dv, M_BARREL + 1);
+                // And before it, the round chopping block, its cut top pale.
+                for (du, dv) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                    put(4.0 + du, front + 2.0 + dv, if du == 0.0 && dv == 0.0 { M_BARREL + 1 } else { M_BARREL });
                 }
             }
             Kind::Hunter => {
@@ -1212,9 +1222,15 @@ impl Pose {
                 }
             }
             Kind::Dock => {
-                // Barrels for the catch by the hut.
-                for u in [4.0, 7.0] {
+                // Barrels for the catch along the hut's side, and crates of
+                // nets and gear by its door.
+                for v in [-4.0, -1.0, 2.0] {
                     for (du, dv, m) in BARREL {
+                        put(10.0 + du, v + dv, m);
+                    }
+                }
+                for u in [-9.0, -5.0] {
+                    for (du, dv, m) in CRATE {
                         put(u + du, front + dv, m);
                     }
                 }
@@ -1417,6 +1433,11 @@ impl Pose {
         });
     }
 
+    /// Where a dock's boats lie moored: alongside the pier, one either side.
+    pub fn mooring(&self, k: usize) -> (f32, f32) {
+        self.world(if k % 2 == 0 { 6.0 } else { -6.0 }, -21.0)
+    }
+
     /// The end of a dock's pier, out over the water.
     pub fn pier_tip(&self) -> (f32, f32) {
         self.world(PIER_TIP.0, PIER_TIP.1)
@@ -1535,6 +1556,14 @@ pub struct Building {
 }
 
 impl Building {
+    /// How long a dock's boats take to row from the pier to the water it last
+    /// fished (or a little way off the pier, before it has fished any).
+    pub fn sail_ticks(&self) -> u32 {
+        let tip = self.pose.pier_tip();
+        let to = if self.fishing_at != (0.0, 0.0) { self.fishing_at } else { self.pose.world(0.0, -40.0) };
+        ((to.0 - tip.0).hypot(to.1 - tip.1) / BOAT_PACE) as u32
+    }
+
     pub fn kind(&self) -> Kind {
         self.pose.kind
     }
