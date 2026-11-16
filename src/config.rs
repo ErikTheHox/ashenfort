@@ -349,6 +349,11 @@ pub const FRAIL_DAYS: i32 = 24;
 /// summer, a log's worth in autumn, two in winter. A log gives one unit of
 /// heat, a lump of coal COAL_HEAT. Fire pits burn FIRE_LOGS a day.
 pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
+/// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
+/// winter's worth - and burns only that. From summer on, while there is room
+/// for a load, its grown-ups (and children past half their childhood) carry
+/// a load home from a store of an evening: coal if there is any, else wood.
+pub const HOUSE_FUEL: u8 = 24;
 pub const COAL_HEAT: u32 = 2;
 pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.

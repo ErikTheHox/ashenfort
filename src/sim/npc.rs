@@ -184,6 +184,8 @@ pub struct Npc {
     pub thirst: u8,
     /// The last day this villager had ale.
     pub ale_day: u32,
+    /// What is being carried is fuel for the house.
+    pub fuel_load: bool,
 }
 
 impl Npc {
@@ -219,6 +221,7 @@ impl Npc {
             stroll: NONE,
             thirst: 0,
             ale_day: u32::MAX,
+            fuel_load: false,
         }
     }
 
@@ -581,8 +584,18 @@ impl Game {
                 n.fed_day = day;
                 n.hunger = 0;
             }
-            self.unload(n);
+            if !n.fuel_load {
+                self.unload(n);
+            }
             self.eat(n, phase, day);
+            // Of an evening, a load of fuel to carry home.
+            if phase == Phase::Evening && self.needs_fuel(n, day) {
+                let cargo = if self.coal > 0 { Cargo::Coal } else { Cargo::Wood };
+                let load = self.stock(cargo).min(CARRY_MAX as u32);
+                *self.stock_mut(cargo) -= load;
+                self.tally(cargo, 0, load);
+                (n.cargo, n.carry, n.fuel_load) = (cargo, load as u8, true);
+            }
         }
         enum Want {
             Hub(u16, State),
@@ -609,7 +622,8 @@ impl Game {
         // A child's day is spent at play around the house, coming away only to
         // eat - or to mind a stall.
         let hungry = phase == Phase::Evening && n.fed_day != day;
-        if !adult && !hungry && !(keeper && phase == Phase::Day) && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
+        let chore = phase == Phase::Evening && (self.needs_fuel(n, day) || n.fuel_load);
+        if !adult && !hungry && !chore && !(keeper && phase == Phase::Day) && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
             if n.state != State::Play {
                 n.state = State::Play;
                 n.at = NONE;
@@ -694,13 +708,18 @@ impl Game {
                 }
             }
             Phase::Evening => {
-                // To a store with what was gathered; for supper, to the market
-                // near by if it has food, else to a store.
-                if n.carry > 0 {
+                // Fuel for the house goes home. Else to a store with what was
+                // gathered; for supper, to the market near by if it has food,
+                // else to a store; and then, if the house wants fuel, to a store for it.
+                if n.fuel_load && n.carry > 0 {
+                    Want::Home
+                } else if n.carry > 0 {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
                 } else if n.fed_day != day {
                     let market = self.nearest_market(n).filter(|&m| self.buildings[m as usize].as_ref().is_some_and(|b| Game::market_food(b) > 0));
                     Want::Hub(market.unwrap_or_else(|| self.nearest_store(n, hall)), State::ToStore)
+                } else if self.needs_fuel(n, day) {
+                    Want::Hub(self.nearest_store(n, hall), State::ToStore)
                 } else if ((n.pit != NONE || tavern.is_some()) && adult) || n.home == NONE {
                     Want::Loiter(fire)
                 } else {
@@ -837,6 +856,21 @@ impl Game {
             n.site = best;
         }
         best
+    }
+
+    /// Should this villager fetch fuel for the house? A grown-up, or a child
+    /// past half its childhood, with nothing in hand, from summer on, while
+    /// the house has room for a load and the stores have fuel.
+    fn needs_fuel(&self, n: &Npc, day: u32) -> bool {
+        let old_enough = day as i32 - n.born >= CHILD_DAYS / 2;
+        let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
+        old_enough
+            && n.carry == 0
+            && !n.guest
+            && home.kind() == Kind::House
+            && home.input + CARRY_MAX <= HOUSE_FUEL
+            && self.clock.season() != crate::time::SPRING
+            && (self.wood > 0 || self.coal > 0)
     }
 
     /// Is this a finished market (and not a market still being built)?
@@ -1035,6 +1069,14 @@ impl Game {
     fn arrive(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match n.state {
             State::ToHome => {
+                // Fuel carried home goes in the house's store.
+                if n.fuel_load
+                    && let Some(Some(home)) = self.buildings.get_mut(n.home as usize)
+                {
+                    let heat = n.carry * if n.cargo == Cargo::Coal { COAL_HEAT as u8 } else { 1 };
+                    home.input = (home.input + heat).min(HOUSE_FUEL);
+                    (n.carry, n.fuel_load) = (0, false);
+                }
                 // Nobody goes straight indoors: the house is dark, and the
                 // porch is where the evening is.
                 n.state = State::Porch;

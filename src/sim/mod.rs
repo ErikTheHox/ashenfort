@@ -1214,6 +1214,17 @@ impl Game {
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
             let wanted = if in_use { HEAT_BY_SEASON[season] } else { 0 };
             let mut need = wanted;
+            // A house burns what its people have carried home (kept in `input`).
+            if b.kind() == Kind::House {
+                let burnt = (need as u8).min(b.input);
+                b.input -= burnt;
+                need -= burnt as u32;
+                b.heat = if wanted > 0 && need == 0 { 230 } else { b.heat.saturating_sub(120) };
+                if b.heat != before {
+                    b.pose.set_heat(&mut self.world, b.heat);
+                }
+                continue;
+            }
             while need > 0 {
                 if self.embers > 0 {
                     self.embers -= 1;

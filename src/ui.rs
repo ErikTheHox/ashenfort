@@ -1332,7 +1332,7 @@ impl Session {
                 let children = b.residents.saturating_sub(adults);
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
                 let dry = if b.dry { " - NO WATER" } else { "" };
-                format!("HOUSE - {adults}/{HOUSE_ADULTS} ADULTS, {children}/{} CHILDREN{warm}{dry}", HOUSE_CAPACITY - HOUSE_ADULTS)
+                format!("HOUSE - {adults}/{HOUSE_ADULTS} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL}{warm}{dry}", HOUSE_CAPACITY - HOUSE_ADULTS, b.input)
             }
             Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {

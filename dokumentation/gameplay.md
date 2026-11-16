@@ -375,8 +375,11 @@ red where it would not.
 
 ## Fuel and warmth
 
-From autumn on houses must be heated: a log's worth a day in autumn, two in winter. They burn
-coal if there is any, otherwise wood, and a lump of coal gives twice the heat of a log. A heated
+From autumn on houses must be heated: a log's worth a day in autumn, two in winter. A house
+burns only the fuel its own people have carried home: it keeps up to 24 logs' worth, enough for
+autumn and winter, and from summer on, while there is room for a load, its grown-ups - and its
+children past half their childhood - bring a load home from a store of an evening, coal if
+there is any (a lump of coal heats like two logs), else wood. Pointing at a house shows its fuel. A heated
 house keeps its roof clear of snow and its chimney smoking; an empty or unheated one is dusted
 white - lightly, so the roof's colour and the shading of its faces still show. A fire pit without wood goes dark.
 
