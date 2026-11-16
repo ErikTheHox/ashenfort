@@ -777,6 +777,7 @@ impl Game {
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
             making: Cargo::Barrels,
+            seat_next: 0,
             policy: [Flow::Auto; GOODS],
             flow: [Flow::Keep; GOODS],
             goods: [0; GOODS],

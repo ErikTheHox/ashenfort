@@ -969,3 +969,47 @@ fn villagers_keep_their_own_hours_and_stop_to_talk() {
     assert_eq!(by_night, 0, "nobody stands talking in the dead of night");
     assert_eq!(game.starved, 0);
 }
+
+/// Places to be: of an evening people sit on the benches round the fire,
+/// and bakers and millers take a break on the bench outside - but not
+/// while the village is short of food.
+#[test]
+fn villagers_sit_by_the_fire_and_take_breaks() {
+    let village = |seed: u64, food: u32, grain: u32| {
+        let mut game = bare_game(seed);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        for x in [120.0, 150.0, 180.0, 210.0, 300.0, 330.0, 360.0, 390.0] {
+            game.place_built(pose(Kind::House, x, 180.0, 0.0, 1.0)).unwrap();
+            game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap();
+        }
+        let pit = game.place_built(pose(Kind::FirePit, 200.0, 256.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::Mill, 330.0, 256.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::Bakery, 380.0, 256.0, 0.0, 1.0)).unwrap();
+        game.set_stock(Cargo::Food, food);
+        game.set_stock(Cargo::Wood, 300);
+        game.set_stock(Cargo::Grain, grain);
+        (game, pit)
+    };
+    let (mut game, pit) = village(25, 3000, 600);
+    let seats: Vec<(f32, f32)> = {
+        let b = game.buildings[pit as usize].as_ref().unwrap();
+        Kind::FirePit.seats().iter().map(|&((u, v), _)| b.pose.world(u, v)).collect()
+    };
+    let (mut seated, mut breaks) = (0, 0);
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        let on_seat = |n: &&final_defense::sim::npc::Npc| n.state == State::Loiter && seats.iter().any(|s| (s.0 - n.x).abs() < 0.7 && (s.1 - n.y).abs() < 0.7);
+        seated = seated.max(game.npcs.iter().filter(on_seat).count());
+        breaks += game.npcs.iter().filter(|n| n.state == State::Rest).count();
+    }
+    assert!(seated >= 2, "people should sit on the benches round the fire (at most {seated} at once)");
+    assert!(breaks > 0, "the millers and bakers should take a break now and then");
+    // (Grain counts as food: there is little of either.)
+    let (mut hungry, _) = village(25, 40, 150);
+    let mut breaks = 0;
+    for _ in 0..DAY_TICKS {
+        hungry.tick();
+        breaks += hungry.npcs.iter().filter(|n| n.state == State::Rest).count();
+    }
+    assert_eq!(breaks, 0, "nobody sits down while food is short");
+}

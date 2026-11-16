@@ -525,8 +525,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (Act::Chop, None)
             } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
                 (Act::Hammer, game.buildings.get(n.site as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)))
-            } else if n.state == State::Chat {
-                // Turned to whoever they are talking with.
+            } else if n.state == State::Chat || (matches!(n.state, State::Loiter | State::Rest) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6) {
+                // Turned to whoever they are talking with; or, in their
+                // place, to the fire, the table or the street.
                 (Act::Stand, Some(n.look))
             } else {
                 (Act::Stand, Some((n.tx, n.ty)))

@@ -118,10 +118,10 @@ Each kind has its own outline so it can be recognised at a glance.
 | Town hall | `T` | Cross of tiled roofs within coursed stone walls, a banner over the crossing, windows lit at night, benches by the door | Guards | 0 | The centre and the first store. Only one. |
 | House | `H` | Square, under thatch or wood shingles, two roof windows lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
 | Farm | `F` | Planked barn and round silo, hay bales in front | 4 | 25 | Sows and reaps the ground around it |
-| Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four logs round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
+| Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store |
 | Storage yard | `5` | A yard of trodden earth behind a rail fence, its piles of logs, stone, coal and iron as high as the stores are full | — | 8 | Stores wood, stone, coal and iron in the open (200, 150, 100, 100); quick to build |
-| Tavern | `K` | The longest house in the village: a thatched inn with two chimneys, a row of windows lit at night and a red sign, a storehouse with barrels behind one end, a stable behind the other, tables with benches in front | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
+| Tavern | `K` | The longest house in the village: a thatched inn with two chimneys, a row of windows lit at night and a red sign, a storehouse with barrels behind one end, a stable behind the other, four tables with benches and four lanterns in front | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
 | Market | `R` | Three striped stalls with stock behind them, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; carters stock it from the stores; travellers buy provisions here for coin |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves |
@@ -462,6 +462,20 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   when the view is zoomed out.
 - **A pause before the turn:** standing about, a villager waits a moment before setting off for
   a new spot.
+- **Places to sit:** buildings have seats that people take, turned toward what the seat faces:
+  - Fire pits have four benches round the fire, eight seats facing it. Those who find no seat
+    stand beyond the benches, turned to the fire.
+  - A tavern has four tables before it, four seats each, and four lanterns along its front that
+    burn all night.
+  - Mills, bakeries, smithies, breweries, carpenters' and mines have a bench by the door.
+  Two times in three someone standing about takes a seat if the place has any; the seats are
+  offered in turn.
+- **Breaks:** a worker at a workplace with a bench sits down on it now and then, for six seconds
+  at a time - about a twentieth of the working day, and the work waits meanwhile. Nobody takes a
+  break while the village has less than ten days' food per head, or less than two logs per hearth.
+- **Lamps:** a house is lit while someone is at home, and a workplace's door lamp burns only
+  while someone is at work there (or on a break outside). The town hall, the tavern, a baker's
+  oven, a smith's forge and a burning fire pit are never dark.
 - **Guards:** the town hall takes one worker as a guard for every 25 people (one to twelve). The
   first keeps the watch for nothing; every other is paid 1 coin a day, and guards are hired only
   while the coin would pay them all for 4 days. When it runs short, the last hired go back to

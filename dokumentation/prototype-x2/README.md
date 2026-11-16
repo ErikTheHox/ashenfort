@@ -141,6 +141,13 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Life, part 2: places to be (2026-11-16)
+
+- **Tavern** (`life_tavern_lanterns.png`, right): four lanterns along the front light the tables, where people sit of an evening.
+- **Lamps:** in the same picture the farm and the warehouse are dark, because nobody is at work there. Only the town hall, the tavern, ovens, forges and burning fire pits are always lit.
+- **Fire pits** (`village_spring_dusk_after.png`): each has four benches round the fire; people sit on them facing it.
+- **Breaks:** mills, bakeries, smithies, breweries, carpenters' and mines have a bench by the door, where workers sit down now and then.
+
 ## Life, part 1: bubbles, talk and rhythm (2026-11-16)
 
 - **Talk** (`life_talk_winter_dusk.png`): by the town hall door three villagers have stopped to talk. The bubbles over them show a farmer's sheaf and two hearts.

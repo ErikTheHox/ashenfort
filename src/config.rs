@@ -46,6 +46,12 @@ pub const CHAT_REACH: f32 = 8.0;
 pub const CHAT_ODDS: u32 = 12;
 pub const CHAT_TICKS: (u32, u32) = (60, 160);
 pub const CHAT_REST: u64 = 900;
+/// A worker at a workshop or a mine with a bench outside sits down on it now
+/// and then: for BREAK_TICKS, one time in BREAK_ODDS each second at work -
+/// about a twentieth of the working day - but never while the village is
+/// short of food or of wood.
+pub const BREAK_TICKS: u64 = 120;
+pub const BREAK_ODDS: u32 = 114;
 /// Standing about, a villager waits this long before setting off for a new
 /// spot: the pause before the turn reads as a thought.
 pub const IDLE_PAUSE: (u32, u32) = (12, 30);

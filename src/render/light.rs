@@ -54,8 +54,23 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 *count = count.saturating_add(1);
             }
         }
+        // And a workplace's lamp burns only while someone is at work there.
+        let mut busy = vec![false; game.buildings.len()];
+        for n in game.npcs.iter().filter(|n| matches!(n.state, State::Work | State::Rest)) {
+            if let Some(lit) = busy.get_mut(n.job as usize) {
+                *lit = true;
+            }
+        }
         for (i, b) in game.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
+            // A tavern's lanterns, along its front.
+            if b.kind() == Kind::Tavern {
+                for u in crate::sim::building::TAVERN_LANTERNS {
+                    let (lx, ly) = b.pose.world(u, b.kind().front() + 1.0);
+                    let (fx, fy) = cam.to_frame(fw, fh, lx, ly);
+                    stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, (20.0 / z).max(1.5), 0.85 * dark.powf(0.7));
+                }
+            }
             let (x, y, radius, strength) = match b.kind() {
                 Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 92.0, 1.15),
                 Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 48.0, 0.8),
@@ -67,8 +82,9 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 k if k.is_home() && home[i] > 0 => (b.door.0 as f32, b.door.1 as f32, 26.0, glow(i, home[i])),
                 // Nothing to light on a cold fire, a well, a bridge or an empty house.
                 Kind::FirePit | Kind::Well | Kind::Bridge | Kind::House | Kind::TownHouse => continue,
-                // Every other door shows a lamp.
-                _ => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.55),
+                // Any other door shows a lamp while someone is at work inside.
+                _ if busy[i] => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.55),
+                _ => continue,
             };
             let (fx, fy) = cam.to_frame(fw, fh, x, y);
             let r = (radius / z).max(1.5);

@@ -44,6 +44,8 @@ pub enum State {
     /// Stopped to talk with someone met on the way (till `Npc::chat_until`,
     /// then `Npc::back`).
     Chat,
+    /// Sitting out a break on the bench outside the workplace (till `Npc::chat_until`).
+    Rest,
     /// Carrying food or water from a store to a market.
     ToDeliver,
     ToLoiter,
@@ -377,6 +379,28 @@ impl Game {
         self.npcs = npcs;
     }
 
+    /// At work by a bench: now and then, down on it for a while - unless the
+    /// village is short of food or of wood.
+    fn takes_break(&mut self, n: &mut Npc, tick: u64) -> bool {
+        if !hash2(n.id, (tick / 20) as u32, 81).is_multiple_of(BREAK_ODDS) {
+            return false;
+        }
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
+        let seats = b.kind().seats();
+        let short = self.edible() < self.pop as u32 * FOOD_SHORT_DAYS || self.wood < self.hearths as u32 * 2;
+        if b.kind().bench().is_none() || seats.is_empty() || short {
+            return false;
+        }
+        let ((u, v), (lu, lv)) = seats[n.id as usize % seats.len()];
+        let (seat, look) = (b.pose.world(u, v), b.pose.world(lu, lv));
+        if !self.open_px(seat.0, seat.1) {
+            return false;
+        }
+        (n.tx, n.ty, n.look) = (seat.0, seat.1, look);
+        (n.state, n.chat_until) = (State::Rest, tick + BREAK_TICKS);
+        true
+    }
+
     fn far_from_town(&self, n: &Npc) -> bool {
         let (x, y) = self.centre();
         (n.x - x).hypot(n.y - y) > CAMP_FAR
@@ -454,6 +478,14 @@ impl Game {
                     n.state = n.back;
                 }
             }
+            State::Rest => {
+                self.drift(n, 0.8);
+                if now.tick >= n.chat_until {
+                    // Back to it.
+                    n.state = State::Wait;
+                    n.timer = 0;
+                }
+            }
             State::Home => {
                 if (phase != Phase::Night || watch) && my_turn {
                     self.decide(n, phase, now.day);
@@ -500,7 +532,11 @@ impl Game {
                     self.decide(n, phase, now.day);
                 }
             }
-            State::Work => self.work(n, phase, now.day),
+            State::Work => {
+                if !(my_turn && self.takes_break(n, now.tick)) {
+                    self.work(n, phase, now.day);
+                }
+            }
             State::Chop => self.chop(n, phase, now.day),
             State::Forage => self.forage(n, phase, now.day),
             State::Stones => self.pick_stones(n, phase, now.day),
@@ -2002,19 +2038,33 @@ impl Game {
     /// A place to stand around the hub: a ring around a fire, or in front of the hall.
     fn pick_loiter_spot(&mut self, n: &mut Npc) {
         let Some(Some(b)) = self.buildings.get(n.at as usize) else { return };
-        let (is_pit, centre, door) = (b.kind() == Kind::FirePit, (b.pose.x, b.pose.y), b.door_px());
+        let (pose, is_pit, centre, door) = (b.pose, b.kind() == Kind::FirePit, (b.pose.x, b.pose.y), b.door_px());
+        // Two times in three a seat, if the place has any: each is offered in turn.
+        let seats = b.kind().seats();
+        if !seats.is_empty() && self.rng.below(3) > 0 {
+            let k = b.seat_next as usize % seats.len();
+            let ((u, v), (lu, lv)) = seats[k];
+            let (tx, ty) = pose.world(u, v);
+            if let Some(Some(b)) = self.buildings.get_mut(n.at as usize) {
+                b.seat_next = b.seat_next.wrapping_add(1);
+            }
+            if self.open_px(tx, ty) {
+                (n.tx, n.ty, n.look) = (tx, ty, pose.world(lu, lv));
+                return;
+            }
+        }
         let (ux, uy) = self.unit();
         let (tx, ty) = if is_pit {
-            // Beyond the logs set round the fire.
-            let r = self.rng.range(12.0, 19.0);
+            // Beyond the benches set round the fire.
+            let r = self.rng.range(14.0, 21.0);
             (centre.0 + ux * r, centre.1 + uy * r)
         } else {
             let r = self.rng.range(2.0, 18.0);
             (door.0 + ux * r, door.1 + uy * r)
         };
         if self.open_px(tx, ty) {
-            n.tx = tx;
-            n.ty = ty;
+            // Standing about, turned to the fire or the door.
+            (n.tx, n.ty, n.look) = (tx, ty, if is_pit { centre } else { door });
         }
     }
 }

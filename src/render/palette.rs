@@ -179,6 +179,7 @@ impl Pal {
         mat[M_CLOTH as usize + 1] = [96, 122, 168];
         mat[M_CLOTH as usize + 2] = [172, 74, 62];
         mat[M_MORTAR as usize] = [88, 84, 78];
+        mat[M_LANTERN as usize] = [255, 214, 120];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
         mat[M_WINDOW as usize] = if day < 0.5 { [250, 186, 96] } else { [62, 74, 84] };

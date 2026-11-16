@@ -131,7 +131,9 @@ pub const M_LINE: u8 = 96;
 pub const M_CLOTH: u8 = 97;
 /// The mortar between the blocks of a stone wall.
 pub const M_MORTAR: u8 = 100;
-pub const MATERIALS: usize = 101;
+/// A lantern on its post.
+pub const M_LANTERN: u8 = 101;
+pub const MATERIALS: usize = 102;
 
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]

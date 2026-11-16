@@ -141,6 +141,10 @@ const HUNTER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
 // shaft with its winding wheel, and a tool shed at the other side.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(0.0, -14.0, 10.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
+/// Where a tavern's tables stand before it (the first of each one's four
+/// pixels along the front), and its lanterns.
+pub const TAVERN_TABLES: [f32; 4] = [-24.0, -14.0, 11.0, 21.0];
+pub const TAVERN_LANTERNS: [f32; 4] = [-30.0, -6.0, 6.0, 30.0];
 // A great inn - the longest house in the village - with a storehouse for its
 // barrels behind one end and a stable behind the other.
 const TAVERN: [Part; 3] = [rect(0.0, 0.0, 32.5, 12.0), rect(-18.0, -20.0, 14.5, 8.0), rect(23.0, -19.0, 8.0, 6.5)];
@@ -351,6 +355,36 @@ impl Kind {
             Kind::CoalMine => Some(G_COAL),
             Kind::IronMine => Some(G_IRON),
             _ => None,
+        }
+    }
+
+    /// Where the bench outside a workplace stands: the first of its four
+    /// pixels along the front wall. Workers take their breaks on it.
+    pub fn bench(self) -> Option<f32> {
+        match self {
+            Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine => Some(-8.0),
+            Kind::Bakery | Kind::Brewery => Some(5.0),
+            Kind::Smithy => Some(4.0),
+            Kind::Carpenter => Some(8.0),
+            _ => None,
+        }
+    }
+
+    /// The places to sit at a building, in its own coordinates: where one
+    /// sits, and what one is turned toward there. Round a fire pit, on its
+    /// benches; at a tavern's tables; on the bench outside a workplace.
+    pub fn seats(self) -> Vec<((f32, f32), (f32, f32))> {
+        let front = self.front();
+        match self {
+            Kind::FirePit => [(2.0, 10.0), (10.0, 2.0)].into_iter().flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).map(|at| (at, (0.0, 0.0))).collect(),
+            Kind::Tavern => TAVERN_TABLES
+                .into_iter()
+                .flat_map(|u| {
+                    let table = (u + 1.5, front + 1.5);
+                    [(u + 0.5, front + 4.5), (u + 2.5, front + 4.5), (u - 1.5, front + 1.5), (u + 4.5, front + 1.5)].map(|at| (at, table))
+                })
+                .collect(),
+            kind => kind.bench().map_or(Vec::new(), |u| [u + 0.5, u + 2.5].map(|u| ((u, front + 1.5), (u, front + 9.0))).to_vec()),
         }
     }
 
@@ -1072,6 +1106,12 @@ impl Pose {
             let (x, y) = self.world(u, v);
             f(x.floor() as i32, y.floor() as i32, m);
         };
+        // A bench outside, for the workers' breaks.
+        if let Some(u) = self.kind.bench() {
+            for du in 0..4 {
+                put(u + du as f32, front, M_FRAME);
+            }
+        }
         match self.kind {
             Kind::House | Kind::TownHouse => {
                 // The bench is dark wood, to stand out on the planks of the porch.
@@ -1185,11 +1225,11 @@ impl Pose {
                 }
             }
             Kind::FirePit => {
-                // Four logs to sit on, round the fire.
-                for k in -2..=2 {
+                // Four benches round the fire.
+                for k in -3..=3 {
                     let k = k as f32;
-                    for (u, v) in [(k, 10.0), (k, -10.0), (10.0, k), (-10.0, k)] {
-                        put(u, v, M_LOGS);
+                    for (u, v) in [(k, 11.0), (k, -11.0), (11.0, k), (-11.0, k)] {
+                        put(u, v, M_FRAME);
                     }
                 }
             }
@@ -1281,8 +1321,12 @@ impl Pose {
                 }
             }
             Kind::Tavern => {
-                // Two tables, a bench along each side.
-                for u in [-24.0, -14.0] {
+                // Lanterns on posts along the front.
+                for u in TAVERN_LANTERNS {
+                    put(u, front + 1.0, M_LANTERN);
+                }
+                // Tables, a bench along each side.
+                for u in TAVERN_TABLES {
                     for du in 0..4 {
                         let u = u + du as f32;
                         put(u, front, M_BARREL);
@@ -1437,6 +1481,8 @@ pub struct Building {
     /// A mine whose pair of horses walks its capstan today, fed; a horse
     /// farm whose spare horses were fed today.
     pub horsed: bool,
+    /// Which of its seats is offered next to someone looking for one.
+    pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it
     /// comes to (never `Auto`).
     pub policy: [Flow; GOODS],

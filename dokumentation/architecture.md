@@ -182,6 +182,13 @@ The bubbles are drawing only (`render/bubbles.rs`): the icon follows from the vi
 and trade and a hash, so nothing about them is simulated or saved. They are drawn after the
 night's darkness so they stay readable.
 
+Seats are `Kind::seats()`: places in a building's own coordinates, each with the point one is
+turned toward there (`Kind::bench()` gives a workplace's bench; `TAVERN_TABLES` and
+`TAVERN_LANTERNS` the tavern's). `pick_loiter_spot` hands them out in turn
+(`Building::seat_next`) and sets `Npc::look`; `takes_break` sends a worker to the bench in
+`State::Rest` until `Npc::chat_until`. The benches, tables and lanterns themselves are yard
+things, so walkers go round them - which is why a seat is the open pixel beside its bench.
+
 Each villager's hours are shifted by `Npc::stagger`, from `-T_EARLY` to `1 - T_EARLY` of
 `T_STAGGER`.
 
