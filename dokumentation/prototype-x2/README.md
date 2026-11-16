@@ -106,6 +106,16 @@ In summer, with the roads worn in:
 |---|---|
 | ![](village_summer_before.png) | ![](village_summer_after.png) |
 
+## Economy, phase 1 (2026-11-16)
+
+Since this phase the village pictures above also show:
+- **The settlers' own start:** two houses, a fire pit and a woodcutter's, marked beside the hall on the first day.
+- **Rows of up to six houses.**
+
+Not visible in these scenes:
+- **Fishing:** docks fish within 200 px of the pier's tip, and their boats go out to that water. The `boats_fish_far_out` test checks it.
+- **Foragers:** they gather more, and a basket shows in their hands.
+
 ## What to look at
 
 - **Villager size (4×3):**
