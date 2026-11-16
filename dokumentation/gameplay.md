@@ -536,9 +536,9 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Newcomers** come to stay in groups, not one by one:
   - While there is food to see everyone through to the next harvest, about six more people a
     day make up their minds to come (three in ten of that in winter), up to 24 waiting.
-  - Once there are enough of them for the next group - 4 to 12 people - and fewer than eight
-    villagers are without a roof, the group sets out of a morning by one of the old roads. At
-    most two groups set out in a day. So some days nobody comes, and then a band does.
+  - They come in one wave a day: once at least 4 are waiting and fewer than eight villagers
+    are without a roof, all who are waiting (up to 24) set out together of a morning by one of
+    the old roads, and camp together if night falls on the way.
   - About a third of a group are children, when that leaves more than two grown-ups.
   - A group of ten or more brings a horse-drawn wagon with 60 food. The horse and the wagon
     (a horse cart) stay with the village.

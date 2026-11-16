@@ -143,20 +143,20 @@ pub const TOWN_HOUSE_PEOPLE: usize = 100;
 pub const STONE_MINE_PEOPLE: usize = 80;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants come in groups. While there is food in store to see everyone
-/// through to the next harvest, IMMIGRANTS_PER_DAY more people (fewer in
-/// winter, `IMMIGRATION_BY_SEASON`) make up their minds to come, up to
-/// IMMIGRANTS_WAITING; once there are enough of them for the next group -
-/// GROUP_SIZE people, about a third of them children if that leaves more
-/// than two grown - and fewer than MAX_HOMELESS are without a roof, the
-/// group sets out of a morning, at most GROUPS_PER_DAY a day. A group of
+/// Immigrants come in one wave a day. While there is food in store to see
+/// everyone through to the next harvest, IMMIGRANTS_PER_DAY more people
+/// (fewer in winter, `IMMIGRATION_BY_SEASON`) make up their minds to come,
+/// up to IMMIGRANTS_WAITING; once there are at least GROUP_MIN of them and
+/// fewer than MAX_HOMELESS are without a roof, all who are waiting set out
+/// together of a morning, at most GROUPS_PER_DAY groups a day - about a
+/// third of them children if that leaves more than two grown. A group of
 /// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
 /// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
 pub const IMMIGRATION_TICKS: u64 = 600;
 pub const IMMIGRANTS_PER_DAY: f32 = 6.0;
 pub const IMMIGRANTS_WAITING: f32 = 24.0;
-pub const GROUP_SIZE: (u32, u32) = (4, 12);
-pub const GROUPS_PER_DAY: u8 = 2;
+pub const GROUP_MIN: u32 = 4;
+pub const GROUPS_PER_DAY: u8 = 1;
 pub const WAGON_GROUP: u32 = 10;
 pub const WAGON_FOOD: u32 = 60;
 /// Nobody walks the roads by night: whoever is still more than CAMP_FAR from

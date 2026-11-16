@@ -205,7 +205,7 @@ villager's fire pit and one of three bands, so a fire's people leave together.
 Newcomers and travellers are set down by `Game::spawn_group`, which gives each member the group's
 number (`Npc::party`) and, for ten settlers or more, marks the first as driving the wagon
 (`Npc::wagon`; drawn behind them with its horse, unloaded when they arrive). `gather_settlers`
-adds to `Game::settlers_due` each morning and `immigrate` sends `next_group` of them when it can.
+adds to `Game::settlers_due` each morning and `immigrate` sends all of them together, one wave a day, when it can.
 A walker in `State::Arrive` or `State::Leave` who is far from the hall after dark - by the sun,
 not by the villager's own staggered hours, so a group stops in the same tick - goes into
 `State::Camp`, joining the group's `Camp` in `Game::camps` or starting one, and remembers what

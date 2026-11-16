@@ -872,7 +872,7 @@ fn newcomers_come_in_groups() {
         game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
     }
     game.set_stock(Cargo::Food, 3000);
-    (game.settlers_due, game.next_group) = (10.0, 10);
+    game.settlers_due = 10.0;
     // Every group seen: whether travellers, its size, its children.
     let mut groups: std::collections::BTreeMap<u32, (bool, usize, usize)> = Default::default();
     for _ in 0..4 * DAY_TICKS {

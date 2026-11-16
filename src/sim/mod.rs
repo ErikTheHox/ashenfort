@@ -192,7 +192,6 @@ pub struct Game {
     /// group of them, how many groups have set out today, the number the
     /// next group goes by, and the camps on the roads tonight.
     pub settlers_due: f32,
-    pub next_group: u32,
     groups_today: u8,
     next_party: u32,
     pub camps: Vec<Camp>,
@@ -303,7 +302,6 @@ impl Game {
             hearths: 0,
             stores: Vec::new(),
             settlers_due: 0.0,
-            next_group: (GROUP_SIZE.0 + GROUP_SIZE.1) / 2,
             groups_today: 0,
             next_party: 1,
             camps: Vec::new(),
@@ -1850,9 +1848,10 @@ impl Game {
         if self.daytime(0.2..1.0) {
             self.camps.clear();
         }
-        let size = self.next_group;
+        // Everyone waiting comes together, in one wave.
+        let size = self.settlers_due as u32;
         let unhoused = self.homeless() + self.arriving();
-        if !self.daytime(0.0..0.5) || self.groups_today >= GROUPS_PER_DAY || self.settlers_due < size as f32 || !self.hall_built() || unhoused >= MAX_HOMELESS {
+        if !self.daytime(0.0..0.5) || self.groups_today >= GROUPS_PER_DAY || size < GROUP_MIN || !self.hall_built() || unhoused >= MAX_HOMELESS {
             return;
         }
         let edge = self.world.size as f32;
@@ -1870,7 +1869,6 @@ impl Game {
             if self.spawn_group(x, y, size, None) > 0 {
                 self.settlers_due -= size as f32;
                 self.groups_today += 1;
-                self.next_group = GROUP_SIZE.0 + self.rng.below(GROUP_SIZE.1 - GROUP_SIZE.0 + 1);
                 return;
             }
         }
