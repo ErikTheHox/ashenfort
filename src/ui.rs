@@ -4,7 +4,7 @@
 use crate::config::*;
 use crate::render::font::{text, text_shadow, text_width};
 use crate::render::{Camera, Frame, Renderer};
-use crate::sim::building::{Building, Kind, Pose};
+use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, water_bonus, Soil};
 use crate::sim::npc::{recipe, Cargo};
 use crate::sim::{Command, Game};
@@ -12,6 +12,11 @@ use crate::sim::{Command, Game};
 /// The town screen: its width for clicks, and the line its work order starts on.
 const PEOPLE_W: i32 = 112;
 const ORDER_LINE: i32 = 4;
+/// A store's panel: how many goods to a column, a column's width, and the
+/// lines above the goods.
+const STORE_ROWS: usize = 13;
+const STORE_COL: i32 = 29 * 4;
+const STORE_HEAD: i32 = 2;
 use crate::time::SEASON_NAMES;
 use crate::world::{CATTLE, FARM_NAMES};
 
@@ -1045,6 +1050,9 @@ pub struct Session {
     pub help: bool,
     /// Whether the list of who does what is showing.
     pub people: bool,
+    /// The store whose goods are showing, to see and set what it gathers
+    /// and what it sends away.
+    pub store: Option<u16>,
     /// The build menu's open category, if any.
     menu: Option<usize>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
@@ -1112,6 +1120,7 @@ impl Session {
             speed: 0,
             help: false,
             people: false,
+            store: None,
             menu: None,
             magnified: false,
             zoomed: Frame::new(1, 1),
@@ -1166,6 +1175,7 @@ impl Session {
                 }
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
+                Key::Cancel if self.tool == Tool::None && self.store.is_some() => self.store = None,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
                 Key::Cancel => self.tool = Tool::None,
                 Key::Help => self.help = !self.help,
@@ -1189,8 +1199,20 @@ impl Session {
         // The town screen's work order: a click moves a trade up a place.
         let order_row = (input.my - TOP_BAR - 3).div_euclid(7) - ORDER_LINE;
         let on_people = self.people && self.game.hall.is_some() && input.mx < PEOPLE_W && input.my >= TOP_BAR;
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people;
+        // A store's panel: a click on a good's line moves it on to the next setting.
+        if self.store.is_some() && self.store_goods().is_none() {
+            self.store = None;
+        }
+        let store_row = self.store_row(fw as i32, input.mx, input.my);
+        let on_store = self.store_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_store;
         if input.left_pressed {
+            if let (Some(store), Some((cargo, policy))) = (self.store, store_row) {
+                let next = [Flow::Pull, Flow::Empty, Flow::Keep, Flow::Auto][policy as usize];
+                if let Err(why) = self.game.apply(Command::Flow(store, cargo, next)) {
+                    self.say(why);
+                }
+            }
             if let Some(&kind) = self.game.order.get(order_row as usize).filter(|_| on_people && order_row >= 0) {
                 let _ = self.game.apply(Command::Promote(kind));
             }
@@ -1265,9 +1287,17 @@ impl Session {
                     self.say(why);
                 }
             }
-            // A click on the town hall opens (or closes) the list of who does what.
-            Tool::None if input.left_pressed && !over_ui && self.game.hall.is_some() && self.game.building_at(wx, wy) == self.game.hall => {
-                self.people = !self.people;
+            // A click on the town hall opens (or closes) the list of who does
+            // what, and its goods; a click on any other store, its goods.
+            Tool::None if input.left_pressed && !over_ui => {
+                let hit = self.game.building_at(wx, wy);
+                let store = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store()));
+                if hit.is_some() && hit == self.game.hall {
+                    self.people = !self.people;
+                    self.store = hit.filter(|_| self.people);
+                } else if store.is_some() {
+                    self.store = store.filter(|_| self.store != store);
+                }
             }
             _ => {}
         }
@@ -1338,6 +1368,10 @@ impl Session {
                 note = Some((self.describe(b, hovered), INK));
                 details = self.details(b, hovered);
             }
+            // The store whose goods are showing is marked.
+            if let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) {
+                self.draw_ghost(&b.pose, true, target);
+            }
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
@@ -1366,6 +1400,7 @@ impl Session {
 
         self.message_time = (self.message_time - dt).max(0.0);
         self.draw_hud(frame, &rows, layouts, hover, speed_x);
+        self.draw_store(frame, store_row.map(|(cargo, _)| cargo));
     }
 
     fn move_camera(&mut self, input: &Input, wheel: i32, dt: f32, fw: usize, fh: usize) {
@@ -1519,7 +1554,17 @@ impl Session {
             let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
             let here: Vec<String> = main.iter().filter(|&&c| b.room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.room(c as usize), c.name())).collect();
             let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
-            return vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
+            let named = |flow: Flow| Cargo::ALL.iter().filter(|&&c| b.flow[c as usize] == flow).map(|c| c.name()).collect::<Vec<_>>().join(", ");
+            let (pulls, empties) = (named(Flow::Pull), named(Flow::Empty));
+            let mut lines = vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
+            if !pulls.is_empty() {
+                lines.push(format!("GATHERS {pulls}"));
+            }
+            if !empties.is_empty() {
+                lines.push(format!("SENDS AWAY {empties}"));
+            }
+            lines.push("CLICK TO SEE AND SET WHAT IT GATHERS AND SENDS AWAY".to_string());
+            return lines;
         }
         let product = match b.kind() {
             Kind::Farm if b.sweep.as_ref().is_some_and(|s| s.crop >= CATTLE) => "MILK, MEAT AND HIDES",
@@ -1661,6 +1706,59 @@ impl Session {
         frame.rect_blend(0, TOP_BAR, w, lines.len() as i32 * 7 + 5, PANEL, 170);
         for (i, (line, color)) in lines.iter().enumerate() {
             text(frame, 4, TOP_BAR + 3 + i as i32 * 7, line, *color);
+        }
+    }
+
+    /// The goods the open store keeps, in the order its panel lists them.
+    fn store_goods(&self) -> Option<Vec<Cargo>> {
+        let b = self.game.buildings.get(self.store? as usize)?.as_ref().filter(|b| b.built && b.kind().is_store())?;
+        Some(Cargo::ALL.iter().copied().filter(|&c| b.kind().store_room(c as usize) > 0).collect())
+    }
+
+    /// Where the open store's panel is drawn: at the right, under the top bar.
+    fn store_panel(&self, fw: i32) -> Option<(i32, i32, i32, i32)> {
+        let goods = self.store_goods()?.len();
+        let w = goods.div_ceil(STORE_ROWS) as i32 * STORE_COL + 6;
+        Some((fw - w, TOP_BAR + 1, w, (STORE_HEAD + goods.min(STORE_ROWS) as i32) * 7 + 5))
+    }
+
+    /// The good whose line of the store's panel the mouse is on, and how the
+    /// player has set it.
+    fn store_row(&self, fw: i32, mx: i32, my: i32) -> Option<(Cargo, Flow)> {
+        let (x, y, w, _) = self.store_panel(fw)?;
+        let (col, row) = ((mx - x - 3).div_euclid(STORE_COL), (my - y - 3).div_euclid(7) - STORE_HEAD);
+        if !(x..x + w).contains(&mx) || row < 0 || row >= STORE_ROWS as i32 || col < 0 {
+            return None;
+        }
+        let cargo = *self.store_goods()?.get(col as usize * STORE_ROWS + row as usize)?;
+        let b = self.game.buildings[self.store? as usize].as_ref()?;
+        Some((cargo, b.policy[cargo as usize]))
+    }
+
+    /// The open store's goods: what it holds of each and the room it has,
+    /// and whether it gathers the good, sends it away or just keeps it - as
+    /// the store has worked out for itself (A-), or as the player has set it.
+    fn draw_store(&self, frame: &mut Frame, over: Option<Cargo>) {
+        let (Some(goods), Some((x, y, w, h))) = (self.store_goods(), self.store_panel(frame.w as i32)) else { return };
+        let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) else { return };
+        frame.rect_blend(x, y, w, h, PANEL, 214);
+        text(frame, x + 3, y + 3, &format!("{} GOODS", b.kind().name()), INK);
+        text(frame, x + 3, y + 10, "CLICK A LINE TO CHANGE IT", DIM);
+        for (i, &c) in goods.iter().enumerate() {
+            let (cx, cy) = (x + 3 + (i / STORE_ROWS) as i32 * STORE_COL, y + 3 + (STORE_HEAD + (i % STORE_ROWS) as i32) * 7);
+            if over == Some(c) {
+                frame.rect_blend(cx - 1, cy - 1, STORE_COL - 2, 7, [120, 110, 96], 90);
+            }
+            let (policy, flow) = (b.policy[c as usize], b.flow[c as usize]);
+            let held = b.goods[c as usize];
+            text(frame, cx, cy, &format!("{:<11}{:>4}/{:<4}", c.name(), held, b.room(c as usize)), if held > 0 { INK } else { DIM });
+            let mode = if policy == Flow::Auto { format!("A-{}", flow.name()) } else { policy.name().to_string() };
+            let colour = match flow {
+                Flow::Pull => GOOD,
+                Flow::Empty => WARN,
+                _ => DIM,
+            };
+            text(frame, cx + 21 * 4, cy, &mode, colour);
         }
     }
 

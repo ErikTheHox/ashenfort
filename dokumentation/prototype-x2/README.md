@@ -141,6 +141,13 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Economy, phase 7a: what stores gather and send away (2026-11-16)
+
+- **Store panel** (`store_panel_hall.png`, `store_panel_yard.png`): click a store to open it. Each good shows what the store holds, its room, and its setting. Green gathers the good, orange sends it away, grey keeps it.
+- **Settings:** `A-` marks a setting the store worked out itself from what stands around it. Click a line to set it yourself: pull, empty, keep, back to auto.
+- **Hover note** (`store_hover.png`): pointing at a store lists what it gathers and sends away.
+- **Haulers:** the settings give them their loads, toward the people and workshops that use the goods.
+
 ## Economy, phase 6: the carpenter (2026-11-16)
 
 - **Carpenter** (the rightmost building in the workshops picture): a planked workshop with an open lean-to (a sawhorse with a log across it). Barrels and a cart's frame stand by the door, with boards stacked at the end.

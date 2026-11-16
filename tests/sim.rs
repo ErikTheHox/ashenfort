@@ -3,11 +3,11 @@
 
 use final_defense::config::*;
 use final_defense::headless::build_village;
-use final_defense::sim::building::{Kind, Pose, NONE};
+use final_defense::sim::building::{Flow, Kind, Pose, NONE};
 use final_defense::sim::land::{owns, Soil};
 use final_defense::sim::npc::{Cargo, State};
 use final_defense::sim::nav::build_field;
-use final_defense::sim::Game;
+use final_defense::sim::{Command, Game};
 use final_defense::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
@@ -664,9 +664,9 @@ fn remote_woodcutter_gets_a_storage_yard() {
     assert!(!beside, "the woodcutter gets a yard, not a warehouse");
 }
 
-/// Every store keeps its own goods, and what they hold adds up to the
-/// village's stock. A store full of something passes it on to one with room,
-/// and one that has run out of food is brought some.
+/// Every store keeps its own goods, which add up to the village's. Goods
+/// move toward those who use them: the hall among the houses pulls wood and
+/// food from a warehouse standing by itself, and sends nothing back.
 #[test]
 fn stores_keep_their_own_goods() {
     let mut game = bare_game(15);
@@ -676,18 +676,73 @@ fn stores_keep_their_own_goods() {
     }
     let store = game.place_built(pose(Kind::Warehouse, 330.0, 256.0, -1.0, 0.0)).unwrap();
     game.add_settlers(8);
-    game.set_stock(Cargo::Food, HALL_STORE[Cargo::Food as usize]);
-    game.set_stock(Cargo::Wood, HALL_STORE[Cargo::Wood as usize]);
+    game.set_stock(Cargo::Food, 40);
+    game.put(store, Cargo::Wood, 200);
+    game.put(store, Cargo::Bread, 200);
     let held = |game: &Game, i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().goods[c as usize];
-    assert_eq!(held(&game, store, Cargo::Wood), 0);
     run(&mut game, DAY_TICKS);
     for c in Cargo::ALL {
         let sum: u32 = game.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(|b| b.goods[c as usize]).sum();
         assert_eq!(sum, game.stock(c), "the stores' {} should add up to the village's", c.name());
     }
-    assert!(held(&game, store, Cargo::Wood) > 0, "wood from the full hall should have gone to the warehouse");
-    assert!(held(&game, store, Cargo::Food) > 0, "the empty warehouse should have been brought food");
-    assert!(held(&game, hall, Cargo::Food) < HALL_STORE[Cargo::Food as usize]);
+    let flow = |game: &Game, i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().flow[c as usize];
+    assert_eq!((flow(&game, hall, Cargo::Wood), flow(&game, store, Cargo::Wood)), (Flow::Pull, Flow::Keep));
+    assert!(held(&game, hall, Cargo::Wood) > 0, "the hall among the houses should have pulled wood");
+    assert!(held(&game, hall, Cargo::Bread) > 0, "and bread");
+    assert_eq!(held(&game, store, Cargo::Food), 0, "nothing goes back to a store nobody is near");
+}
+
+/// A storage yard with only a woodcutter near empties its wood toward the
+/// houses - until the player tells it to keep it.
+#[test]
+fn a_yard_by_a_woodcutter_empties_its_wood() {
+    let mut game = bare_game(20);
+    let hall = game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let yard = game.place_built(pose(Kind::StorageYard, 400.0, 256.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 440.0, 300.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 300);
+    game.put(yard, Cargo::Wood, 150);
+    let held = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().goods[Cargo::Wood as usize];
+    run(&mut game, 40);
+    assert_eq!(game.buildings[yard as usize].as_ref().unwrap().flow[Cargo::Wood as usize], Flow::Empty, "only a woodcutter is near");
+    assert!(game.hauls.iter().any(|h| h.from == yard && h.to == hall && h.cargo == Cargo::Wood), "a load for the haulers: {:?}", game.hauls);
+    game.apply(Command::Flow(yard, Cargo::Wood, Flow::Keep)).unwrap();
+    run(&mut game, 40);
+    assert!(!game.hauls.iter().any(|h| h.from == yard), "told to keep it, the yard sends nothing: {:?}", game.hauls);
+    game.apply(Command::Flow(yard, Cargo::Wood, Flow::Auto)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert!(held(&game, yard) < 150 && held(&game, hall) > 0, "wood should have gone from the yard ({}) to the hall ({})", held(&game, yard), held(&game, hall));
+}
+
+/// A warehouse beside a mill pulls grain from the hall, and haulers bring
+/// the mill its grain.
+#[test]
+fn a_store_by_a_mill_pulls_grain() {
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let store = game.place_built(pose(Kind::Warehouse, 400.0, 256.0, -1.0, 0.0)).unwrap();
+    let mill = game.place_built(pose(Kind::Mill, 400.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 300);
+    game.set_stock(Cargo::Grain, 200);
+    let (mut supplied, mut gathered) = (false, 0);
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        supplied |= game.hauls.iter().any(|h| h.to == mill && h.cargo == Cargo::Grain);
+        gathered = gathered.max(game.buildings[store as usize].as_ref().unwrap().goods[Cargo::Grain as usize]);
+    }
+    let b = |i: u16| game.buildings[i as usize].as_ref().unwrap();
+    assert_eq!(b(store).flow[Cargo::Grain as usize], Flow::Pull, "the mill's nearest store gathers grain");
+    assert!(gathered >= 100, "grain should have been hauled to the store by the mill (at most {gathered} there)");
+    assert!(supplied, "the haulers should have been given grain to take to the mill");
+    assert!(b(mill).made[0] > 0, "and the mill should have ground some");
 }
 
 /// A mine's pair of horses eats a unit of hay each a day, or grain when

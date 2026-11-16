@@ -35,7 +35,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
 | Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size); with a building in hand, turn it |
 | `Ctrl` + mouse wheel | Zoom while a building is in hand |
-| `Tab`, or click the town hall | The town screen: who does what, and the outlook |
+| `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods) |
+| Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | `T` | Mark the town hall (only until there is one) |
 | Build menu (bottom row) | Click a category, then a building |
 | `H` `V` `P` `K` `R` | Mark a house, well, fire pit, tavern, market |
@@ -80,7 +81,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
-| `ui` | The player's view: HUD, farm aura, hover notes |
+| `ui` | The player's view: HUD, farm aura, hover notes, a store's goods panel |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
@@ -91,7 +92,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 27 integration tests (`tests/sim.rs`):
+`cargo test` runs 29 integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -115,11 +116,13 @@ screen and quits. It proves the window path works on a given machine.
 20. A farm clears forest on its land in autumn and winter.
 21. Loose stones are picked up, and do not come back.
 22. A woodcutter far from the stores gets a storage yard.
-23. Every store keeps its own goods; the village totals are their sum.
+23. Every store keeps its own goods; the village totals are their sum; the hall among houses pulls wood and bread from a store standing alone.
 24. Horses eat hay, then grain; unfed, they do not work the mine.
 25. Farms make hay while there are horses to feed.
 26. A brewery fills a barrel with every batch and brews nothing without; barrels add room for food.
 27. A carpenter's makes barrels and carts from wood.
+28. A yard with only a woodcutter near empties its wood toward the houses, until told to keep it.
+29. A warehouse beside a mill pulls grain, and haulers supply the mill.
 
 ## Measured performance
 

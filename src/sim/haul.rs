@@ -1,0 +1,265 @@
+//! Logistics: what each store gathers and what it sends away, and the loads
+//! that gives the haulers to move.
+//!
+//! Every store has a setting for every good it keeps (`Flow`). Left on
+//! `Auto`, it follows from what stands around the store: a good is pulled to
+//! the store nearest those who use it, and emptied from a store that only has
+//! its makers near. `plan_hauls` turns the settings into loads, and anyone
+//! with free hands takes the nearest (`Game::claim_errand`).
+
+use super::building::{Building, Flow, Kind, NONE};
+use super::npc::Cargo;
+use super::Game;
+use crate::config::*;
+use std::collections::HashMap;
+
+/// Loads to carry from a store to another store, or to a workshop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Haul {
+    pub from: u16,
+    pub to: u16,
+    pub cargo: Cargo,
+    /// Loads nobody has set out for yet.
+    pub loads: u8,
+    /// Someone stands idle for want of it: taken before nearer loads.
+    pub urgent: bool,
+}
+
+/// The kinds of store there are: a building looks to the nearest of each.
+const STORE_KINDS: [Kind; 3] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard];
+
+/// What households eat as it comes. A store among houses is short of food
+/// when it is short of all of these together, not of each.
+const READY_FOOD: [Cargo; 7] = [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::Meat, Cargo::Milk, Cargo::Potatoes, Cargo::Honey];
+
+/// What a building uses up of the goods kept in stores, and what it makes.
+pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
+    use Cargo::*;
+    if !b.built {
+        return match (b.kind().wood_cost() > 0, b.kind().stone_cost() > 0) {
+            (true, true) => (&[Wood, Stone], &[]),
+            (true, false) => (&[Wood], &[]),
+            (false, true) => (&[Stone], &[]),
+            (false, false) => (&[], &[]),
+        };
+    }
+    match b.kind() {
+        Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Milk, Potatoes, Honey, Water, Wood, Coal], &[]),
+        Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes, Honey, Water], &[]),
+        Kind::Tavern => (&[Ale], &[]),
+        Kind::FirePit => (&[Wood], &[]),
+        Kind::Mill => (&[Grain], &[Flour]),
+        Kind::Bakery => (&[Flour], &[Bread]),
+        Kind::Smithy => (&[Iron], &[Tools]),
+        Kind::Brewery => (&[Barley, Honey, Potatoes, Barrels], &[Ale]),
+        Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
+        Kind::Stable => (&[Hay], &[]),
+        Kind::Mine => (&[Hay], &[Stone]),
+        Kind::CoalMine => (&[Hay], &[Coal]),
+        Kind::IronMine => (&[Hay], &[Iron]),
+        Kind::Woodcutter => (&[], &[Wood]),
+        Kind::Hunter => (&[], &[Food]),
+        Kind::Dock => (&[], &[Fish]),
+        Kind::Well => (&[], &[Water]),
+        // Hemp is spun at the farm in winter.
+        Kind::Farm => (&[Hemp], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Milk, Meat, Hides, Honey, Yarn]),
+        _ => (&[], &[]),
+    }
+}
+
+impl Game {
+    /// Sets what a store does with a good.
+    pub(super) fn set_flow(&mut self, store: u16, cargo: Cargo, flow: Flow) -> Result<(), &'static str> {
+        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().is_store()).ok_or("THAT IS NOT A STORE")?;
+        if b.kind().store_room(cargo as usize) == 0 {
+            return Err("IT DOES NOT KEEP THAT");
+        }
+        b.policy[cargo as usize] = flow;
+        self.layout.0 = usize::MAX;
+        Ok(())
+    }
+
+    /// Works out what every store pulls, empties and keeps, where the player
+    /// has left it to the store: it pulls a good if it is the nearest store
+    /// (that keeps the good) to anyone who uses it, empties it if it is the
+    /// nearest only to those who make it, and keeps it otherwise. Done again
+    /// whenever something has been built, marked out or removed, and every
+    /// FLOW_TICKS besides.
+    pub(super) fn plan_flows(&mut self) {
+        let layout = (self.buildings.iter().flatten().filter(|b| b.built).count(), self.sites.len());
+        if layout == self.layout && !self.clock.tick.is_multiple_of(FLOW_TICKS) {
+            return;
+        }
+        self.layout = layout;
+        let stores: Vec<(u16, f32, f32, usize)> = self
+            .store_list()
+            .into_iter()
+            .filter_map(|s| {
+                let b = self.buildings[s as usize].as_ref().filter(|b| b.built)?;
+                Some((s, b.pose.x, b.pose.y, STORE_KINDS.iter().position(|&k| k == b.kind())?))
+            })
+            .collect();
+        let mut wants = vec![[false; GOODS]; stores.len()];
+        let mut gives = vec![[false; GOODS]; stores.len()];
+        for b in self.buildings.iter().flatten().filter(|b| !b.kind().is_store()) {
+            let (uses, makes) = trades(b);
+            if uses.is_empty() && makes.is_empty() {
+                continue;
+            }
+            // The nearest store of each kind, and so the nearest that keeps a good.
+            let mut near = [(usize::MAX, f32::MAX); STORE_KINDS.len()];
+            for (k, &(_, x, y, kind)) in stores.iter().enumerate() {
+                let d = (x - b.pose.x).powi(2) + (y - b.pose.y).powi(2);
+                if d < near[kind].1 {
+                    near[kind] = (k, d);
+                }
+            }
+            let nearest = |c: Cargo| {
+                let keeps = |&k: &usize| near[k].0 != usize::MAX && STORE_KINDS[k].store_room(c as usize) > 0;
+                (0..STORE_KINDS.len()).filter(keeps).min_by(|&a, &b| near[a].1.total_cmp(&near[b].1)).map(|k| near[k].0)
+            };
+            for &c in uses {
+                // Hay is for horses: nobody wants it before there are any.
+                if let Some(k) = nearest(c).filter(|_| c != Cargo::Hay || self.horses > 0) {
+                    wants[k][c as usize] = true;
+                }
+            }
+            for &c in makes {
+                if let Some(k) = nearest(c) {
+                    gives[k][c as usize] = true;
+                }
+            }
+        }
+        for (k, &(s, ..)) in stores.iter().enumerate() {
+            let Some(b) = self.buildings[s as usize].as_mut() else { continue };
+            for g in 0..GOODS {
+                b.flow[g] = match b.policy[g] {
+                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    Flow::Auto if wants[k][g] => Flow::Pull,
+                    Flow::Auto if gives[k][g] => Flow::Empty,
+                    Flow::Auto => Flow::Keep,
+                    set => set,
+                };
+            }
+        }
+    }
+
+    /// Lists the loads to be moved, from the stores' settings and what they
+    /// hold now, counting what is already on its way:
+    ///
+    /// - A pulling store under half full of a good draws it from the nearest
+    ///   store that empties it, or keeps it and has a load to spare. One that
+    ///   has run out draws from any store with plenty, and that load is urgent.
+    /// - An emptying store sends what it holds to the nearest pulling store
+    ///   with room, or failing that to a keeping store nearer the middle of
+    ///   the village.
+    /// - A keeping store nearly full sends a load to the nearest with room to spare.
+    /// - A store among houses that has run low on food altogether is brought
+    ///   whichever kind another store has most of.
+    /// - A workshop with hands at work and less than a load to work on is
+    ///   brought one from the nearest store that has it.
+    pub(super) fn plan_hauls(&mut self) {
+        let load = CARRY_MAX as u32;
+        // What is on its way to each place, and what someone has set out to
+        // fetch from each store.
+        let (mut coming, mut spoken) = (HashMap::new(), HashMap::new());
+        for n in self.npcs.iter().filter(|n| n.drop != NONE) {
+            *coming.entry((n.drop, n.cargo as u8)).or_insert(0) += if n.carry > 0 { n.carry as u32 } else { load };
+            if n.carry == 0 {
+                *spoken.entry((n.site, n.cargo as u8)).or_insert(0) += load;
+            }
+        }
+        let coming = |to: u16, c: Cargo| coming.get(&(to, c as u8)).copied().unwrap_or(0);
+        let free = |s: u16, b: &Building, c: Cargo| b.goods[c as usize].saturating_sub(spoken.get(&(s, c as u8)).copied().unwrap_or(0));
+        let stores: Vec<(u16, &Building)> = self.store_list().into_iter().filter_map(|s| self.buildings[s as usize].as_ref().filter(|b| b.built).map(|b| (s, b))).collect();
+        let centre = self.centre();
+        let out = |b: &Building| (b.pose.x - centre.0).powi(2) + (b.pose.y - centre.1).powi(2);
+        let apart = |a: &Building, b: &Building| (a.pose.x - b.pose.x).powi(2) + (a.pose.y - b.pose.y).powi(2);
+        let mut hauls = Vec::new();
+        for c in Cargo::ALL {
+            if self.stock(c) == 0 || stores.len() < 2 {
+                continue;
+            }
+            let g = c as usize;
+            // What each store still has to give, and what it will hold.
+            let mut left: Vec<u32> = stores.iter().map(|&(s, b)| free(s, b, c)).collect();
+            let mut due: Vec<u32> = stores.iter().map(|&(s, b)| b.goods[g] + coming(s, c)).collect();
+            for t in 0..stores.len() {
+                let (ti, tb) = stores[t];
+                let room = tb.room(g);
+                let empty = due[t] < load && !READY_FOOD.contains(&c);
+                if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
+                    continue;
+                }
+                let gives = |&s: &usize| {
+                    s != t
+                        && match stores[s].1.flow[g] {
+                            Flow::Empty => left[s] > 0,
+                            Flow::Keep => left[s] >= load,
+                            _ => empty && left[s] >= 3 * load,
+                        }
+                };
+                let Some(s) = (0..stores.len()).filter(gives).min_by(|&a, &b| apart(stores[a].1, tb).total_cmp(&apart(stores[b].1, tb))) else { continue };
+                let wanted = if empty { 1 } else { (room / 2 - due[t]) / load };
+                let loads = wanted.min((left[s] / load).max(1)).min(HAUL_LOADS);
+                left[s] = left[s].saturating_sub(loads * load);
+                due[t] += loads * load;
+                hauls.push(Haul { from: stores[s].0, to: ti, cargo: c, loads: loads as u8, urgent: empty });
+            }
+            for s in 0..stores.len() {
+                let (si, sb) = stores[s];
+                if sb.flow[g] != Flow::Empty || left[s] < SLOT_UNITS as u32 {
+                    continue;
+                }
+                let nearest = |flow: Flow| {
+                    let takes = |&t: &usize| t != s && stores[t].1.flow[g] == flow && due[t] + load <= stores[t].1.room(g) && (flow == Flow::Pull || out(stores[t].1) < out(sb));
+                    (0..stores.len()).filter(takes).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb)))
+                };
+                let Some(t) = nearest(Flow::Pull).or_else(|| nearest(Flow::Keep)) else { continue };
+                let loads = (left[s] / load).max(1).min((stores[t].1.room(g) - due[t]) / load).min(HAUL_LOADS);
+                left[s] = left[s].saturating_sub(loads * load);
+                due[t] += loads * load;
+                hauls.push(Haul { from: si, to: stores[t].0, cargo: c, loads: loads as u8, urgent: false });
+            }
+            for s in 0..stores.len() {
+                let (si, sb) = stores[s];
+                if sb.flow[g] != Flow::Keep || left[s] < load || sb.goods[g] * 10 < sb.room(g) * 9 {
+                    continue;
+                }
+                let spare = |&t: &usize| t != s && stores[t].1.flow[g] != Flow::Empty && (due[t] + load) * 10 <= stores[t].1.room(g) * 8;
+                if let Some(t) = (0..stores.len()).filter(spare).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb))) {
+                    due[t] += load;
+                    hauls.push(Haul { from: si, to: stores[t].0, cargo: c, loads: 1, urgent: false });
+                }
+            }
+        }
+        for &(t, tb) in &stores {
+            let room = tb.room(Cargo::Food as usize);
+            let due: u32 = Cargo::EDIBLE.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
+            if tb.flow[Cargo::Food as usize] != Flow::Pull || due * 10 >= room {
+                continue;
+            }
+            let most = stores
+                .iter()
+                .filter(|&&(s, _)| s != t)
+                .flat_map(|&(s, b)| Cargo::EDIBLE.iter().map(move |&c| (b.goods[c as usize], s, c)))
+                .filter(|&(_, _, c)| tb.flow[c as usize] != Flow::Empty)
+                .max_by_key(|&(amount, ..)| amount);
+            if let Some((_, s, c)) = most.filter(|&(amount, ..)| amount >= 3 * load) {
+                hauls.push(Haul { from: s, to: t, cargo: c, loads: 1, urgent: true });
+            }
+        }
+        for (i, shop) in self.buildings.iter().enumerate() {
+            let Some(shop) = shop.as_ref().filter(|b| b.built && b.workers > 0 && !b.kind().is_store()) else { continue };
+            let Some((from, _, need, ..)) = self.recipe_of(i as u16).filter(|r| r.2 > 0) else { continue };
+            if shop.input as u32 + coming(i as u16, from) >= load || !self.has_work(i as u16) {
+                continue;
+            }
+            let holds = |&&(s, b): &&(u16, &Building)| free(s, b, from) > 0;
+            if let Some(&(s, _)) = stores.iter().filter(holds).min_by(|a, b| apart(a.1, shop).total_cmp(&apart(b.1, shop))) {
+                hauls.push(Haul { from: s, to: i as u16, cargo: from, loads: 1, urgent: shop.input < need });
+            }
+        }
+        self.hauls = hauls;
+    }
+}

@@ -114,5 +114,8 @@ Decided 2026-11-16, in this order:
    Mines work two horses on a fenced capstan, with a feeding pen. The horse farm has a pen. *(done)*
 6. A carpenter makes barrels, carts and horse carts from wood. Barrels go to the brewery, add
    storage, and keep fish and meat from spoiling. *(done)*
-7. Haulers (anyone with nothing to do) carry with carts. A logistics center has dedicated haulers
-   and horse carts at a hitching rail.
+7. a. Stores pull, empty or keep each good - worked out from what stands around them, and set by
+      the player on a store's panel. That gives the haulers their loads: toward those who use the
+      goods, and into workshops. Idle crews carry their own goods out first. *(done)*
+   b. Haulers carry with carts. A logistics center has dedicated haulers and horse carts at a
+      hitching rail; each horse cart in use needs a fed horse.

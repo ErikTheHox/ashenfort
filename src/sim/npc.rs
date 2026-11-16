@@ -7,6 +7,7 @@
 //! of it in summer than in winter.
 
 use super::building::*;
+use super::haul::Haul;
 use super::sweep::{Step, Task};
 use super::Game;
 use crate::config::*;
@@ -542,7 +543,7 @@ impl Game {
 
     /// What the workplace makes of what right now, if it is a workshop: the
     /// mill, the bakery, the smithy - and a farm in winter, spinning.
-    fn recipe_of(&self, job: u16) -> Option<Recipe> {
+    pub(super) fn recipe_of(&self, job: u16) -> Option<Recipe> {
         match self.kind_of(job)? {
             Kind::Farm if self.clock.season() == WINTER => Some((Cargo::Hemp, Cargo::Yarn, 1, 1, SPIN_TICKS)),
             // A brewery brews from barley if there is any, else from honey or
@@ -656,7 +657,6 @@ impl Game {
             // A load being carried on to another store is not handed in here.
             if !n.fuel_load && (n.drop == NONE || n.drop == n.at) {
                 self.unload(n);
-                n.drop = NONE;
             }
             self.eat(n, phase, day);
             // Of an evening, a load of fuel to carry home.
@@ -666,6 +666,23 @@ impl Game {
                 self.tally(cargo, 0, load);
                 (n.cargo, n.carry, n.fuel_load) = (cargo, load as u8, true);
             }
+        }
+        // A load hauled to a workshop is set down inside, for its people to
+        // work on. One whose workshop is gone goes back to a store.
+        if n.drop != NONE && !self.buildings.get(n.drop as usize).is_some_and(|b| b.as_ref().is_some_and(|b| b.built)) {
+            n.drop = NONE;
+        }
+        if n.drop == n.at
+            && n.carry > 0
+            && !at_store
+            && n.state != State::Home
+            && let Some(Some(b)) = self.buildings.get_mut(n.at as usize)
+        {
+            let set_down = n.carry.min(u8::MAX - b.input);
+            b.input += set_down;
+            n.carry -= set_down;
+            n.drop = NONE;
+            self.tally(n.cargo, 0, set_down as u32);
         }
         enum Want {
             Hub(u16, State),
@@ -725,6 +742,10 @@ impl Game {
         let supplying = self.built_market(n.site);
         let free = phase == Phase::Day && adult && (n.carry == 0 || supplying) && !working && !guard;
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
+        // A load given up before it was fetched is nobody's any more.
+        if !free && n.carry == 0 {
+            n.drop = NONE;
+        }
         // A carter at a store takes a load of what the market wants.
         if at_store
             && n.carry == 0
@@ -932,6 +953,12 @@ impl Game {
         }
         let (mut best, mut best_d) = (NONE, f32::MAX);
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
+        // A crew with nothing to do carries out what its own workplace has
+        // made before it looks for other work.
+        let own = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).filter(|b| b.built);
+        if own.is_some_and(|b| self.waiting(b).map_or(0, |(_, amount)| amount / SLOT_UNITS) > b.builders) {
+            (best, best_d) = (n.job, 0.0);
+        }
         for &s in &self.sites {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
             // A well, and a woodcutter's hut, are wanted before anything: they
@@ -941,6 +968,14 @@ impl Game {
                 (best, best_d) = (s, d);
             }
         }
+        // Else the nearest load to carry: from a workplace to a store, or an
+        // urgent one of the haulers' (`Game::plan_hauls`), which counts as
+        // four times as near.
+        let nearest_haul = |urgent: bool, within: f32| {
+            let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b)));
+            self.hauls.iter().enumerate().filter(|(_, h)| h.loads > 0 && h.urgent == urgent).filter_map(from).filter(|&(.., d)| d < within).min_by(|a, b| a.2.total_cmp(&b.2))
+        };
+        let mut haul = None;
         if best == NONE {
             for &p in &self.pickups {
                 let Some(b) = self.buildings[p as usize].as_ref() else { continue };
@@ -949,6 +984,9 @@ impl Game {
                 if loads > b.builders && dist2(b) < best_d {
                     (best, best_d) = (p, dist2(b));
                 }
+            }
+            if let Some((k, from, d)) = nearest_haul(true, best_d * 16.0) {
+                (best, best_d, haul) = (from, d / 16.0, Some(k));
             }
         }
         // Else a market that wants stocking: two carters at a time.
@@ -960,19 +998,15 @@ impl Game {
                 }
             }
         }
-        // Else a load to move from one store to another: two carriers at a time from each.
-        if best == NONE {
-            let mut pick = None;
-            for &(from, to, cargo) in &self.transfers {
-                let Some(b) = self.buildings[from as usize].as_ref() else { continue };
-                if b.builders < 2 && dist2(b) < best_d {
-                    (best, best_d) = (from, dist2(b));
-                    pick = Some((to, cargo));
-                }
-            }
-            if let Some((to, cargo)) = pick {
-                (n.drop, n.cargo) = (to, cargo);
-            }
+        // Else any other load of the haulers'.
+        if best == NONE
+            && let Some((k, from, _)) = nearest_haul(false, f32::MAX)
+        {
+            (best, haul) = (from, Some(k));
+        }
+        if let Some(h) = haul.map(|k| &mut self.hauls[k]) {
+            h.loads -= 1;
+            (n.drop, n.cargo) = (h.to, h.cargo);
         }
         if let Some(Some(b)) = self.buildings.get_mut(best as usize) {
             b.builders += 1;
@@ -1048,6 +1082,13 @@ impl Game {
 
     /// At a store: hand in what was gathered. What this store cannot hold is lost.
     fn unload(&mut self, n: &mut Npc) {
+        // A load moved from another store was counted when it first came
+        // in; what does not fit here after all is carried on.
+        if n.drop != NONE {
+            n.carry -= self.put(n.at, n.cargo, n.carry as u32) as u8;
+            n.drop = NONE;
+            return;
+        }
         let mut carry = n.carry as u32;
         // Fish and meat keep in barrels: what the store's barrels have no room
         // for, a third of it spoils.

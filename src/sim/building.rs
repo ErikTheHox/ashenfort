@@ -38,6 +38,26 @@ pub enum Kind {
     Carpenter,
 }
 
+/// What a store does with one kind of goods, besides taking what is handed
+/// in. `Auto` is the player's default: the store works out which of the
+/// other three it is from what stands around it (`Game::plan_flows`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Flow {
+    Auto,
+    /// Gather it here: haulers bring it from stores that keep or empty it.
+    Pull,
+    /// Send it away: haulers carry it off to a store nearer those who use it.
+    Empty,
+    /// Neither: it stays where it was handed in.
+    Keep,
+}
+
+impl Flow {
+    pub fn name(self) -> &'static str {
+        ["AUTO", "PULL", "EMPTY", "KEEP"][self as usize]
+    }
+}
+
 /// How many kinds of building there are.
 pub const KINDS: usize = 24;
 
@@ -1417,6 +1437,10 @@ pub struct Building {
     /// A mine whose pair of horses walks its capstan today, fed; a horse
     /// farm whose spare horses were fed today.
     pub horsed: bool,
+    /// A store's setting for each good, as the player left it, and what it
+    /// comes to (never `Auto`).
+    pub policy: [Flow; GOODS],
+    pub flow: [Flow; GOODS],
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Where a woodcutter's or forager's people have worked lately.

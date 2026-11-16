@@ -217,10 +217,62 @@ Goods are kept in the town hall, in warehouses and in storage yards. Each store 
 goods, up to its room for each; a storage yard takes only wood, stone, coal and iron. People carry
 what they gather to the nearest store with room for it, eat at the nearest store that has food,
 and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
-Idle villagers even the stores out: a store nearly full of something passes it on to the nearest
-store with room, and one that has run low on food is brought some from the store with most.
 Fires, building sites and the like draw on the stores nearest them. Pointing at a store shows
 what it holds, and what the village holds in all.
+
+### What a store gathers and sends away
+
+Every store has a setting for every good it keeps:
+
+| Setting | What the store does with the good |
+|---|---|
+| `PULL` | Gathers it: haulers bring it from other stores |
+| `EMPTY` | Sends it away: haulers carry it off to a store that gathers it, or failing that to one nearer the middle of the village |
+| `KEEP` | Neither: it stays where it was handed in |
+| `AUTO` | The store works out which of the three it is, from what stands around it |
+
+Every store starts on `AUTO` for everything. A building looks to the nearest store that keeps a
+good. The store **pulls** a good if anyone who uses it looks to that store, **empties** it if only
+those who make it do, and **keeps** it otherwise. It is worked out again whenever something is
+built, marked out or removed.
+
+| Uses | Goods |
+|---|---|
+| Houses | Forage, bread, fish, meat, milk, potatoes, honey, water, wood, coal |
+| Market | Forage, bread, fish, meat, potatoes, honey, water |
+| Mill / bakery / smithy / carpenter | Wheat / flour / iron / wood |
+| Brewery | Barley, honey, potatoes, barrels |
+| Tavern / fire pit | Ale / wood |
+| Mines and horse farms, once there are horses | Hay |
+| Farm | Hemp (spun in winter) |
+| A building site | Wood, and stone if it takes any |
+
+So the yard beside a woodcutter out in the forest empties its wood toward the houses, and the
+warehouse beside a mill gathers wheat. Click a store to see its goods and settings (`A-PULL` is a
+setting the store worked out; `PULL` one you set) and click a good's line to change it: pull,
+empty, keep, and back to auto. The town hall's goods open with the town screen. `Esc` closes the
+panel. Pointing at a store lists what it gathers and sends away.
+
+The settings give the haulers their loads:
+
+- A pulling store under half full of a good draws it from the nearest store that empties it, or
+  that keeps it and has a load to spare. One that has run out altogether draws from any store with
+  three loads or more, and that load is urgent.
+- An emptying store sends what it holds, five units or more, to the nearest pulling store with
+  room - or failing that to a keeping store nearer the middle of the village.
+- A keeping store nine-tenths full of something sends a load to the nearest store with room to
+  spare.
+- A store among houses that has run low on food altogether (under a tenth of its room) is brought
+  whichever kind another store has most of.
+- A workshop with people at work and less than a load to work on is brought one from the nearest
+  store that has it, so millers and bakers need not leave their work. (They still fetch a sack
+  themselves when they have run out.)
+
+Whoever has free hands takes the nearest load, an urgent one counting as four times as near; at
+most four loads are set out at a time between two stores. Free hands are the villagers without a
+trade, and the crew of any workplace that has nothing to do - its production target met, its yard
+full, or nothing to work on. Such a crew carries out what its own workplace has made before it
+looks for other work.
 
 Barrels: the first settlers bring ten. Each of the first twenty in a store gives it room for ten
 more food, meat, fish and ale. Each also keeps twenty of fish and meat: of a catch or a load of

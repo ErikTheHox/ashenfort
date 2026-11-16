@@ -182,6 +182,11 @@ pub const BREW_TICKS: u32 = 480;
 pub const HORSE_TICKS: u32 = 4800;
 pub const HORSE_BOOST: f32 = 1.5;
 pub const HORSES_PER_MINE: u32 = 2;
+/// Stores work out afresh what to pull and what to empty every FLOW_TICKS
+/// (and whenever something is built or removed). At most HAUL_LOADS loads
+/// are set out at a time between any two stores.
+pub const FLOW_TICKS: u64 = 1200;
+pub const HAUL_LOADS: u32 = 4;
 /// A carpenter makes from wood: two barrels from a unit, a cart from three,
 /// a horse cart from five, each batch in so many ticks.
 pub const BARREL_TICKS: u32 = 240;

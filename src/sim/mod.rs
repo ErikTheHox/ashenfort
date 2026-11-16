@@ -6,6 +6,7 @@
 //! snapshot and are installed at a fixed later tick.
 
 pub mod building;
+pub mod haul;
 pub mod land;
 pub mod nav;
 pub mod npc;
@@ -41,6 +42,8 @@ pub enum Command {
     Bulldoze(f32, f32),
     /// Moves a trade one place up the work order.
     Promote(Kind),
+    /// Sets what a store does with a good.
+    Flow(u16, Cargo, Flow),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -170,8 +173,11 @@ pub struct Game {
     pub(crate) pop: usize,
     pub(crate) hearths: usize,
     pub(crate) stores: Vec<u16>,
-    /// Loads to move between stores (`Game::plan_transfers`): from, to, what.
-    pub(crate) transfers: Vec<(u16, u16, Cargo)>,
+    /// Loads for the haulers to move (`Game::plan_hauls`).
+    pub hauls: Vec<haul::Haul>,
+    /// How many buildings and sites there were when the stores last worked
+    /// out what to pull and what to empty; `usize::MAX` to do it again.
+    layout: (usize, usize),
     pub(crate) pickups: Vec<u16>,
     pub(crate) taverns: Vec<u16>,
     /// Where people gather and the night watch passes: fires, taverns,
@@ -269,7 +275,8 @@ impl Game {
             pop: 0,
             hearths: 0,
             stores: Vec::new(),
-            transfers: Vec::new(),
+            hauls: Vec::new(),
+            layout: (usize::MAX, 0),
             pickups: Vec::new(),
             taverns: Vec::new(),
             haunts: Vec::new(),
@@ -312,7 +319,8 @@ impl Game {
         if tick.is_multiple_of(20) {
             self.update_farms();
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop) && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
-            self.plan_transfers();
+            self.plan_flows();
+            self.plan_hauls();
         }
         if tick % 40 == 7 {
             self.assign();
@@ -442,7 +450,7 @@ impl Game {
 
     /// Puts up to `n` of a good into a store, as much as it has room for, and
     /// says how much went in. The village's total follows.
-    pub(crate) fn put(&mut self, store: u16, cargo: Cargo, n: u32) -> u32 {
+    pub fn put(&mut self, store: u16, cargo: Cargo, n: u32) -> u32 {
         let c = cargo as usize;
         let Some(b) = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().is_store()) else { return 0 };
         let n = n.min(b.room(c).saturating_sub(b.goods[c]));
@@ -506,48 +514,6 @@ impl Game {
     /// How much of a good one store holds (none, if it is no store).
     pub(crate) fn held_at(&self, store: u16, cargo: Cargo) -> u32 {
         self.buildings.get(store as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_store()).map_or(0, |b| b.goods[cargo as usize])
-    }
-
-    /// Loads to move between stores: a good from a store nearly full of it
-    /// (nine tenths) to the nearest other store with room for a load, and
-    /// food to a store that takes food but has run low (under a tenth), from
-    /// the store with most of one kind of it.
-    fn plan_transfers(&mut self) {
-        self.transfers.clear();
-        let stores = self.store_list();
-        let held = |b: &Building, c: Cargo| b.goods[c as usize];
-        for &s in &stores {
-            let Some(b) = self.buildings[s as usize].as_ref() else { continue };
-            let at = (b.pose.x, b.pose.y);
-            for c in Cargo::ALL {
-                let room = b.room(c as usize);
-                if room == 0 || held(b, c) * 10 < room * 9 {
-                    continue;
-                }
-                let target = self.stores_near(at).into_iter().find(|&t| {
-                    t != s && self.buildings[t as usize].as_ref().is_some_and(|t| t.built && held(t, c) + CARRY_MAX as u32 <= t.room(c as usize))
-                });
-                if let Some(t) = target {
-                    self.transfers.push((s, t, c));
-                }
-            }
-        }
-        for &t in &stores {
-            let Some(b) = self.buildings[t as usize].as_ref().filter(|b| b.built) else { continue };
-            let room = b.room(Cargo::Food as usize);
-            if room == 0 || Cargo::EDIBLE.iter().map(|&c| held(b, c)).sum::<u32>() * 10 >= room {
-                continue;
-            }
-            let most = stores
-                .iter()
-                .filter(|&&s| s != t)
-                .filter_map(|&s| self.buildings[s as usize].as_ref().map(|b| (s, b)))
-                .flat_map(|(s, b)| Cargo::EDIBLE.iter().map(move |&c| (held(b, c), s, c)))
-                .max_by_key(|&(amount, ..)| amount);
-            if let Some((_, s, c)) = most.filter(|&(amount, ..)| amount >= 3 * CARRY_MAX as u32) {
-                self.transfers.push((s, t, c));
-            }
-        }
     }
 
     /// Each morning the horses are fed: a unit of hay a horse, or of grain if
@@ -725,6 +691,7 @@ impl Game {
                 }
                 Ok(())
             }
+            Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
         }
     }
 
@@ -784,6 +751,8 @@ impl Game {
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
             making: Cargo::Barrels,
+            policy: [Flow::Auto; GOODS],
+            flow: [Flow::Keep; GOODS],
             goods: [0; GOODS],
             trail: Vec::new(),
             yard: [0; 6],

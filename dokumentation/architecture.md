@@ -168,11 +168,26 @@ bulldozed store's goods are lost.
 Villagers go to the nearest store that serves what they need (`nearest_store` with a `Need`): room
 for what they carry, the good a workshop or market wants, something to eat, or fuel. Mines, mills
 and bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an
-errand, fetch it and carry it to a store. Every 20 ticks `plan_transfers` lists loads to move
-between stores - a good from a store nine-tenths full of it to the nearest other store with room,
-and food to a store that has run under a tenth of its room for it - and idle villagers claim those
-too, the store to take the load to kept in `Npc::drop`. Errands and building sites share the same
-claim mechanism.
+errand, fetch it and carry it to a store. A crew with nothing to do claims its own workplace's
+slots before anything else. Errands and building sites share the same claim mechanism.
+
+## Hauling (`sim/haul.rs`)
+
+Every store has a `Flow` for every good: `policy` is what the player set (`Auto` by default,
+changed by `Command::Flow`), `flow` what it comes to (`Pull`, `Empty` or `Keep`). `plan_flows`
+resolves `Auto` from `trades(building)`, the goods a building uses and makes: each building marks
+the nearest store that keeps a good (the nearest of each kind of store is found in one pass over
+the stores), and a store pulls what anyone near uses, else empties what anyone near makes, else
+keeps. It runs when the count of built buildings or of sites has changed, when a policy is set,
+and every `FLOW_TICKS`.
+
+Every 20 ticks `plan_hauls` lists the loads to move (`Game::hauls`, a `Haul` each: from, to, good,
+loads, urgent) by the rules in `gameplay.md`. It counts what is already on its way to a place
+(`Npc::drop` set) and what someone has set out to fetch from a store (`Npc::site` with nothing
+carried yet), so a load is not promised twice. `claim_errand` hands the nearest haul to whoever is
+free and takes a load off its count. The carrier fetches at `site`, carries to `drop` - a store,
+where the load is put without counting as made again, or a workshop, where it goes into
+`Building::input`.
 
 ## Warmth
 

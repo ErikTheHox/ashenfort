@@ -405,6 +405,15 @@ fn ui_shots(game: Game, args: &Args) {
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
     session.people = false;
+    // A store's goods, and what it gathers and sends away: the hall's, and
+    // a warehouse's or a storage yard's if the village has one.
+    for (kind, name) in [(Kind::TownHall, "store_hall"), (Kind::Warehouse, "store_warehouse"), (Kind::StorageYard, "store_yard")] {
+        if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind() == kind)) {
+            session.store = Some(i as u16);
+            snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, name);
+        }
+    }
+    session.store = None;
     // Hovering a house, wherever one ended up.
     if let Some(house) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == Kind::House) {
         let (fx, fy) = session.cam.to_frame(320, 180, house.pose.x, house.pose.y);
