@@ -690,10 +690,14 @@ impl Game {
         pose
     }
 
-    /// A fire pit near a home that has none within reach.
+    /// A fire pit near a home that has none within reach - while the
+    /// village is big enough for another.
     fn found_fire(&mut self) -> bool {
         let pits: Vec<(f32, f32)> =
             self.buildings.iter().flatten().filter(|b| b.kind() == Kind::FirePit).map(|b| (b.pose.x, b.pose.y)).collect();
+        if pits.len() >= (self.npcs.len() / PEOPLE_PER_FIRE).max(1) {
+            return false;
+        }
         // Ask a handful of villagers, starting from a random one.
         let count = self.npcs.len();
         let first = self.rng.below(count.max(1) as u32) as usize;

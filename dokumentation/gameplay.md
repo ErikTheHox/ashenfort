@@ -186,7 +186,7 @@ still a site (two, for houses). In order of urgency:
 | 40 people | A carpenter's by the stores |
 | 120 people, and a cart | A logistics center by the stores |
 | 100 people, and 20 stone | Town houses instead of cottages |
-| A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
+| A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
 

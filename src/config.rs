@@ -434,6 +434,8 @@ pub const NEIGHBOUR_WORTH: f32 = 2000.0;
 /// for every eight houses or so. Each is a neighbourhood's own meeting place,
 /// and the paths between them are the town's cross streets.
 pub const FIRE_REACH: f32 = 110.0;
+/// But no more than one fire pit for every PEOPLE_PER_FIRE villagers (at least one).
+pub const PEOPLE_PER_FIRE: usize = 50;
 /// Newcomers stop arriving while this many people have no roof.
 pub const MAX_HOMELESS: usize = 8;
 
