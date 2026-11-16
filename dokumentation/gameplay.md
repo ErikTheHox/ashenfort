@@ -133,13 +133,13 @@ Each kind has its own outline so it can be recognised at a glance.
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
 | Town hall | `T` | Cross of tiled roofs within coursed stone walls, a banner over the crossing, windows lit at night, benches by the door | Guards | 0 | The centre and the first store. Only one. |
-| House | `H` | Square, under thatch or wood shingles, two roof windows lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
+| House | `H` | 19 px square, under thatch or wood shingles, in one of four shapes: a hipped roof; the same with crates stacked behind; an L - a gabled house across the back and a gabled wing down to the door, a woodshed of stacked logs in the corner between; or gabled, with a woodshed lean-to along a side (mirrored for some). Roof windows lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
 | Farm | `F` | Planked barn and round silo, hay bales in front | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store |
 | Storage yard | `5` | A yard of trodden earth behind a rail fence, its piles of logs, stone, coal and iron as high as the stores are full | — | 8 | Stores wood, stone, coal and iron in the open (200, 150, 100, 100); quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night and a red sign; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers' horses - one to every two of them, three at most - are tied at the rail for the night with hay from the stores nearest; with no hay, none are. A tavern gathers hay to its nearest store |
-| Market | `R` | Three striped stalls with stock behind them, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
+| Market | `R` | Placed by you: three striped stalls in a row with stock behind them, and more stalls round it as it fills. Set up by the villagers: one stall, and up to eight more set out about it on open ground within 60 px - snug against walls if they can, into the gaps between houses - each turned square to the nearest building, showing as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a deck of planks behind it toward the water and a short pier out from the deck, its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
@@ -206,6 +206,12 @@ still a site (two, for houses). In order of urgency:
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
+
+Workshops and warehouses are built tight: a site is turned square to the nearest building (the
+one of the four ways that best brings its door to the path; one in three a little askew, five to
+fifteen degrees), then moved in toward it until two pixels separate them - only the six pixels
+before the door must stay clear. Buildings with large yards (horse farms, taverns, markets,
+logistics centers) keep their room, and a mill on the water stands where its wheel can turn.
 
 Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
 so the ground between is left for the town to grow into.

@@ -101,7 +101,7 @@ const fn disc(u: f32, v: f32, r: f32) -> Part {
 // Every kind is drawn at twice the old scale, on the way to a world at twice
 // the scale (dokumentation/roadmap.md).
 const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 10.5, 20.5), rect(0.0, 0.0, 28.5, 12.5)];
-const HOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 10.5)];
+const HOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 // Two storeys of stone and timber, as wide as two cottages.
 const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 22.5, 12.0)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 14.5, 8.5), disc(20.0, -2.0, 7.0)];
@@ -166,6 +166,10 @@ const MILL: [Part; 2] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0)];
 const BAKERY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), disc(0.0, -15.0, 7.0)];
 // Three stalls in a row.
 const MARKET: [Part; 3] = [rect(0.0, 0.0, 6.0, 4.5), rect(-15.0, 0.0, 6.0, 4.5), rect(15.0, 0.0, 6.0, 4.5)];
+/// A market the villagers set up themselves (`Pose::span` 1): one stall to
+/// begin with, the others set out about it where there is room
+/// (`Building::stalls`).
+const MARKET_LOOSE: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A hut on the bank, a deck of planks behind it toward the water, and a
 // short pier out from the deck.
 const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
@@ -463,6 +467,8 @@ impl Pose {
     pub fn parts(&self) -> &'static [Part] {
         if self.kind == Kind::Bridge && self.span >= BRIDGE_SHORTEST {
             &BRIDGES[(self.span.min(BRIDGE_LONGEST) - BRIDGE_SHORTEST) as usize]
+        } else if self.kind == Kind::Market && self.span == 1 {
+            &MARKET_LOOSE
         } else {
             self.kind.parts()
         }
@@ -666,15 +672,44 @@ impl Pose {
                     texture(roof(2, front * pv.signum()), 2, pv.abs(), pu, 0)
                 }
             }
-            // Two roof windows low on the front face; soot round the chimney.
+            // A cottage, in one of four shapes on the same plot (`Pose::house_shape`):
+            // under a hipped roof (twice); an L, a gabled house across the back
+            // and a gabled wing down to the door, a woodshed in the corner
+            // between; or a gabled house with a woodshed lean-to along a side.
+            // Soot round the chimney; roof windows on the front.
             (Kind::House, _) => {
-                if (3.5..6.5).contains(&pu) && (-9.5..-6.5).contains(&pv) {
+                let (shape, flip) = self.house_shape();
+                // Across the house, mirrored for some: the door stays in the middle.
+                let qu = if flip { -pu } else { pu };
+                let chimney = (3.5..6.5).contains(&qu) && (-8.5..-5.5).contains(&pv);
+                let soot = (qu - 5.0).abs() < 2.5 && (pv + 7.0).abs() < 2.5;
+                // A woodshed: a lean-to of planks over stacked logs, their ends to the front.
+                let shed = |front_v: f32| if pv > front_v { M_LOGS } else if (pv.round() as i32).rem_euclid(3) == 0 { M_BARREL + 1 } else { M_BARREL };
+                let across = |centre: f32| {
+                    let d = pv - centre;
+                    if d.abs() < 0.5 { M_RIDGE } else { texture(roof(style, front * d.signum()), style, d.abs(), pu, soot as i32) }
+                };
+                let along = |centre: f32| {
+                    let d = qu - centre;
+                    let facing = right * d.signum() * if flip { -1.0 } else { 1.0 };
+                    if d.abs() < 0.5 { M_RIDGE } else { texture(roof(style, facing), style, d.abs(), pv, 0) }
+                };
+                if chimney {
                     M_CHIMNEY
-                } else if ((-5.5..-3.5).contains(&pu) || (2.5..4.5).contains(&pu)) && (6.5..8.5).contains(&pv) {
-                    M_WINDOW
                 } else {
-                    let soot = (pu - 5.0).abs() < 2.5 && (pv + 8.0).abs() < 2.5;
-                    pyramid(style, soot as i32)
+                    match shape {
+                        1 if pv > 0.5 && qu > 2.5 => shed(6.5),
+                        1 if pv > 0.5 => {
+                            if (-6.5..-4.5).contains(&qu) && (6.5..8.5).contains(&pv) { M_WINDOW } else { along(-3.5) }
+                        }
+                        1 => across(-4.5),
+                        2 if qu > 4.5 => shed(6.5),
+                        2 => {
+                            if (-6.5..-4.5).contains(&qu) && (6.5..8.5).contains(&pv) { M_WINDOW } else { along(-2.5) }
+                        }
+                        _ if ((-5.5..-3.5).contains(&pu) || (2.5..4.5).contains(&pu)) && (5.5..7.5).contains(&pv) => M_WINDOW,
+                        _ => pyramid(style, soot as i32),
+                    }
                 }
             }
             // The barn under planks, and beside it the silo: its golden cap
@@ -1166,6 +1201,14 @@ impl Pose {
                         put(8.0 + du, front + dv, m);
                     }
                 }
+                // Crates stacked behind some cottages, by the woodbox.
+                if self.kind == Kind::House && self.house_shape().0 == 3 {
+                    for (u, v) in [(-9.0, -12.0), (-5.0, -12.0), (-9.0, -16.0)] {
+                        for (du, dv, m) in CRATE {
+                            put(u + du, v + dv, m);
+                        }
+                    }
+                }
                 if self.kind == Kind::House && h % 3 != 0 {
                     let v = (-self.front() - 11.0).floor();
                     for k in 0..9u32 {
@@ -1227,15 +1270,18 @@ impl Pose {
                 }
             }
             Kind::Market => {
-                // Crates and barrels of stock behind the stalls.
+                // Crates and barrels of stock behind the stalls (behind the
+                // one, at a market set up by the villagers).
                 let back = -(self.front() + 4.0).floor();
-                for u in [-10.0, 7.0] {
+                for u in if self.span == 1 { [-4.0, 1.0] } else { [-10.0, 7.0] } {
                     for (du, dv, m) in CRATE {
                         put(u + du, back + dv, m);
                     }
                 }
-                for (du, dv, m) in BARREL {
-                    put(-1.0 + du, back + dv, m);
+                if self.span != 1 {
+                    for (du, dv, m) in BARREL {
+                        put(-1.0 + du, back + dv, m);
+                    }
                 }
             }
             Kind::Dock => {
@@ -1498,6 +1544,14 @@ impl Pose {
         self.world(PIER_TIP.0, PIER_TIP.1)
     }
 
+    /// A cottage's shape, from where it stands: 0 or 3 under a hipped roof
+    /// (3 with crates stacked behind), 1 an L with a woodshed in its corner,
+    /// 2 gabled with a woodshed lean-to; and whether it is mirrored.
+    pub fn house_shape(&self) -> (u8, bool) {
+        let h = hash2(self.x as u32, self.y as u32, 66);
+        ((h % 4) as u8, (h >> 8) & 1 == 1)
+    }
+
     /// A point on the porch, `along` (-1..=1) from one end to the other.
     pub fn porch_spot(&self, along: f32) -> (f32, f32) {
         let (u, v) = (along * 6.0, self.front() + 2.0);
@@ -1599,6 +1653,9 @@ pub struct Building {
     /// The tick at which villagers finished building it (0: it was not
     /// built by them): a flag flies from it for a while after.
     pub raised: u64,
+    /// Where a market the villagers set up sets out its other stalls, as it
+    /// fills: the middle of each, and its heading.
+    pub stalls: Vec<(f32, f32, f32)>,
     /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
     pub tied: u8,
     /// Which of its seats is offered next to someone looking for one.

@@ -141,6 +141,12 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Houses, a villagers' market, tight workshops (2026-11-16)
+
+- **Houses** (`market_loose.png`): 19 px instead of 21, in four shapes on the same plot. Some have a hipped roof, some the same with crates behind, some are L-shaped with a woodshed in the corner, and some are gabled with a woodshed lean-to. Some are mirrored.
+- **Villagers' market** (same picture): one stall, with the others set out on open ground about it, each turned square to the nearest house.
+- **Self-built village** (`village_settled_after.png`): the market at the top, workshops placed tight against their neighbours, and mixed house shapes.
+
 ## Tavern (2026-11-16)
 
 - **Tavern** (`big.png`, right): a smaller inn with a drinking yard in front, two rows of tables and an aisle to the door.

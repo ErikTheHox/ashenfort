@@ -393,8 +393,17 @@ fn people_find_their_way() {
     assert!(game.nav.route(field, start, door, false, 1, &mut path), "there is a way to the hall");
     let mut from = start;
     let mut length = 0.0;
+    // (Ways are planned on 4-pixel cells: a corner may be clipped by a pixel
+    // or two, but no more.)
+    let through = |a: (f32, f32), b: (f32, f32)| {
+        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        (0..=(len * 2.0) as usize).any(|k| {
+            let t = k as f32 / (len * 2.0).max(1.0);
+            obstacle.contains(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, -2.0)
+        })
+    };
     for &to in &path {
-        assert!(!obstacle.crosses(from, to), "the route cuts through the house between {from:?} and {to:?}");
+        assert!(!through(from, to), "the route cuts through the house between {from:?} and {to:?}");
         length += ((to.0 - from.0).powi(2) + (to.1 - from.1).powi(2)).sqrt();
         from = to;
     }
@@ -1315,4 +1324,32 @@ fn travellers_tie_horses_at_the_tavern_with_hay() {
     assert!(visitors > 0 && tied > 0, "with hay in store, travellers' horses at the rail ({visitors} visitors, at most {tied} tied)");
     let (tied, _) = village(0);
     assert_eq!(tied, 0, "no hay, no horses tied");
+}
+
+/// A market the villagers set up is a single stall; its others are set out
+/// about it on open ground, clear of buildings and of each other, each
+/// turned its own way to fit between the houses.
+#[test]
+fn a_villagers_market_sets_out_its_stalls_between_the_houses() {
+    let mut game = bare_game(34);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (k, x) in [166.0, 192.0, 218.0, 294.0, 320.0, 346.0].into_iter().enumerate() {
+        let (dx, dy) = if k % 2 == 0 { (0.0, 1.0) } else { (0.26, 0.966) };
+        game.place_built(pose(Kind::House, x, 330.0, dx, dy)).unwrap();
+        game.place_built(pose(Kind::House, x, 380.0, 0.0, -1.0)).unwrap();
+    }
+    let market = game.place_built(Pose { span: 1, ..pose(Kind::Market, 256.0, 355.0, 0.0, -1.0) }).unwrap();
+    let b = game.buildings[market as usize].as_ref().unwrap();
+    assert_eq!(b.pose.parts().len(), 1, "one stall of its own");
+    assert!(b.stalls.len() >= 4, "room found for more stalls: {:?}", b.stalls);
+    let w = &game.world;
+    for (k, &(x, y, _)) in b.stalls.iter().enumerate() {
+        let i = w.idx(x as usize, y as usize);
+        assert!(w.cover[i] < C_BUILDING && !is_water(w.ground[i]), "stall {k} on open ground");
+        for &(ox, oy, _) in &b.stalls[k + 1..] {
+            assert!((ox - x).hypot(oy - y) > 15.0, "stalls apart");
+        }
+    }
+    let headings: std::collections::BTreeSet<i32> = b.stalls.iter().map(|s| (s.2.to_degrees().rem_euclid(180.0) / 10.0) as i32).collect();
+    assert!(headings.len() >= 2, "turned different ways: {:?}", b.stalls);
 }

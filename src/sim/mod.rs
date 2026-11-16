@@ -621,6 +621,55 @@ impl Game {
         }
     }
 
+    /// Up to eight places for a market's other stalls: on open ground (no
+    /// building, water, road or tree, clear of the other stalls) within 60 px,
+    /// nearest first but rather against a wall - so they fill the alleys
+    /// between houses - each turned square to the nearest building.
+    fn set_out_stalls(&self, pose: &Pose) -> Vec<(f32, f32, f32)> {
+        const HALF: (f32, f32) = (6.0, 4.5);
+        let w = &self.world;
+        let blocked = |x: f32, y: f32| {
+            let (x, y) = (x.floor() as i32, y.floor() as i32);
+            if !w.inside(x, y) {
+                return true;
+            }
+            let i = w.idx(x as usize, y as usize);
+            w.cover[i] >= C_BUILDING || w.cover[i] == C_FENCE || is_water(w.ground[i]) || w.ground[i] == G_ROAD || w.canopy[i] != 0
+        };
+        let others: Vec<&Building> = self.buildings.iter().flatten().filter(|b| b.pose.kind != Kind::Bridge && (b.pose.x - pose.x).hypot(b.pose.y - pose.y) < 120.0).collect();
+        let mut stalls: Vec<(f32, f32, f32)> = vec![(pose.x, pose.y, pose.dy.atan2(pose.dx))];
+        let mut placed = Vec::new();
+        for _ in 0..8 {
+            let mut best: Option<(f32, (f32, f32, f32))> = None;
+            for k in 0..240u32 {
+                let h = hash2(pose.x as u32 + k, pose.y as u32, 0x5A + placed.len() as u32);
+                let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, 14.0 + ((h >> 10) % 47) as f32);
+                let (x, y) = (pose.x + a.cos() * r, pose.y + a.sin() * r);
+                // Square to the nearest building, its front or its side.
+                let (wall, near) = others.iter().map(|b| ((b.pose.x - x).hypot(b.pose.y - y) - b.kind().radius(), b)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or((f32::MAX, None), |(d, b)| (d, Some(b)));
+                let facing = near.map_or(a, |b| b.pose.dy.atan2(b.pose.dx) + if (h >> 20) & 1 == 1 { std::f32::consts::FRAC_PI_2 } else { 0.0 });
+                let (c, s) = (facing.cos(), facing.sin());
+                let fits = (-1..=1).all(|i| (-1..=1).all(|j| {
+                    let (u, v) = (i as f32 * (HALF.0 + 1.0), j as f32 * (HALF.1 + 1.0));
+                    !blocked(x - u * s + v * c, y + u * c + v * s)
+                }));
+                let apart = stalls.iter().all(|&(sx, sy, _)| (sx - x).hypot(sy - y) > 15.0);
+                if !fits || !apart {
+                    continue;
+                }
+                // Near the first stall, and snug against a wall.
+                let score = r + if wall.abs() < 6.0 { 0.0 } else { 25.0 };
+                if best.is_none_or(|(s, _)| score < s) {
+                    best = Some((score, (x, y, facing)));
+                }
+            }
+            let Some((_, stall)) = best else { break };
+            stalls.push(stall);
+            placed.push(stall);
+        }
+        placed
+    }
+
     /// Horses wanted that are not yet there: a pair at every mine, and one
     /// for every horse cart, less the spare ones.
     pub fn horses_wanted(&self) -> u32 {
@@ -848,6 +897,7 @@ impl Game {
             making: Cargo::Barrels,
             seat_next: 0,
             tied: 0,
+            stalls: Vec::new(),
             raised: 0,
             policy: [Flow::Auto; GOODS],
             flow: [Flow::Keep; GOODS],
@@ -955,6 +1005,13 @@ impl Game {
         if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
+        }
+        // A market the villagers set up looks for room for its other stalls.
+        if kind == Kind::Market && pose.span == 1 {
+            let stalls = self.set_out_stalls(&pose);
+            if let Some(b) = self.buildings[idx as usize].as_mut() {
+                b.stalls = stalls;
+            }
         }
         // A finished bridge opens the way across.
         if kind == Kind::Bridge {

@@ -337,6 +337,27 @@ pub fn run(args: &Args) {
             let _ = hall;
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
+        "market" => {
+            // A market the villagers set up between two rows of houses, full
+            // of goods: its stalls set out where there was room.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 256.5, y: 220.5, dx: 0.0, dy: 1.0 });
+            for (k, x) in [166.5, 192.5, 218.5, 294.5, 320.5, 346.5].into_iter().enumerate() {
+                let (dx, dy) = if k % 2 == 0 { (0.0, 1.0) } else { (0.26, 0.966) };
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 300.5, dx, dy });
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 350.5, dx: 0.0, dy: -1.0 });
+            }
+            if let Ok(m) = game.place_built(Pose { span: 1, kind: Kind::Market, x: 256.5, y: 325.5, dx: 0.0, dy: -1.0 }) {
+                if let Some(b) = game.buildings[m as usize].as_mut() {
+                    b.goods[Cargo::Food as usize] = 120;
+                }
+            }
+            game.clock.tick = DAY_TICKS as u64 / 2;
+            let mut frame = Frame::new(240, 135);
+            renderer.render(&game, &Camera { x: 256.0, y: 325.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("market_loose.png"), 6);
+        }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group
             // caught out by nightfall, in camp.

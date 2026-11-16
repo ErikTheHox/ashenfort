@@ -240,7 +240,10 @@ impl Game {
             let r = self.rng.range(reach.0, reach.1);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { span: 0, kind, x, y, dx, dy };
+            // A market the villagers set up is one stall to begin with, the
+            // rest set out about it where there is room.
+            let span = (kind == Kind::Market) as u8;
+            let pose = Pose { span, kind, x, y, dx, dy };
             // On the same bank as what it is put by.
             if self.over_water((ax, ay), (x, y)) {
                 continue;
@@ -248,7 +251,16 @@ impl Game {
             // A mill, and a well, go on the water if they can.
             let wheel = matches!(kind, Kind::Mill | Kind::Well) && self.water_distance(x, y, MILL_WATER + 1.0) <= MILL_WATER.min(WELL_SOURCE);
             let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
-            if best.as_ref().is_none_or(|(most, _)| busy > *most) && self.free_ground(&pose) {
+            // Workshops and warehouses are built tight against a neighbour,
+            // side or back to it - most square to it, some a little askew.
+            let tight = !wheel && matches!(kind, Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Carpenter | Kind::Mill | Kind::Warehouse);
+            let snug = if tight { self.snug(pose) } else { None };
+            let (busy, pose) = match snug {
+                Some(snug) => (busy * 2 + 1, snug),
+                None if self.free_ground(&pose) => (busy, pose),
+                None => continue,
+            };
+            if best.as_ref().is_none_or(|(most, _)| busy > *most) {
                 best = Some((busy, pose));
             }
         }
@@ -717,6 +729,70 @@ impl Game {
     /// True if the building fits and would stand on open ground: clear of other
     /// buildings, fields and paths, with room to walk around it. Trees do not
     /// count; they are felled to make room.
+    /// The pose turned square to the nearest building within 70 px - the way
+    /// of the four that brings its door nearest the way it faced, and one in
+    /// three a little askew - and moved in toward that building until it
+    /// all but touches it (`free_ground_tight`). None if there is no such
+    /// neighbour or no such place.
+    fn snug(&self, pose: Pose) -> Option<Pose> {
+        let near = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.kind() != Kind::Bridge && b.kind() != Kind::FirePit)
+            .map(|b| (b, (b.pose.x - pose.x).hypot(b.pose.y - pose.y)))
+            .filter(|&(_, d)| d < 70.0)
+            .min_by(|a, b| a.1.total_cmp(&b.1))?
+            .0;
+        let h = crate::rng::hash2(pose.x as u32, pose.y as u32, 0x77);
+        let skew = if h % 3 == 0 { (5.0f32 + ((h >> 8) % 10) as f32).to_radians() * if (h >> 4) & 1 == 1 { 1.0 } else { -1.0 } } else { 0.0 };
+        let base = near.pose.dy.atan2(near.pose.dx);
+        let want = pose.dy.atan2(pose.dx);
+        let facing = (0..4).map(|k| base + k as f32 * std::f32::consts::FRAC_PI_2).min_by(|a, b| {
+            let off = |t: f32| (t - want).sin().abs() + (1.0 - (t - want).cos());
+            off(*a).total_cmp(&off(*b))
+        })? + skew;
+        let mut at = Pose { dx: facing.cos(), dy: facing.sin(), ..pose };
+        if !self.free_ground_tight(&at) {
+            return None;
+        }
+        // In toward the neighbour, two pixels at a time, while there is room.
+        let (tx, ty) = (near.pose.x - at.x, near.pose.y - at.y);
+        let d = tx.hypot(ty).max(1.0);
+        for _ in 0..30 {
+            let next = Pose { x: (at.x + tx / d * 2.0).floor() + 0.5, y: (at.y + ty / d * 2.0).floor() + 0.5, ..at };
+            if !self.free_ground_tight(&next) {
+                break;
+            }
+            at = next;
+        }
+        Some(at)
+    }
+
+    /// Like `free_ground`, but standing close: two pixels clear round the
+    /// building, and six before its door.
+    fn free_ground_tight(&self, pose: &Pose) -> bool {
+        if self.check_place(pose).is_err() || !self.far.as_ref().is_some_and(|f| f.reaches(pose.x, pose.y)) {
+            return false;
+        }
+        let front = pose.front();
+        let mut free = true;
+        pose.pixels(6.0, |x, y, u, v| {
+            let near_body = pose.contains(x as f32 + 0.5, y as f32 + 0.5, 2.0);
+            let before_door = v >= front && v <= front + 6.0 && u.abs() <= 5.0;
+            if !(near_body || before_door) {
+                return;
+            }
+            if self.world.inside(x, y) {
+                let i = self.world.idx(x as usize, y as usize);
+                free &= self.world.cover[i] == C_NONE && (self.world.wear[i] < 2 * WEAR_TRAMPLED || !pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+            } else {
+                free = false;
+            }
+        });
+        free
+    }
+
     fn free_ground(&self, pose: &Pose) -> bool {
         if self.check_place(pose).is_err() {
             return false;
