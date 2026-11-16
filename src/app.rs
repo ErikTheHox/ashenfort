@@ -64,6 +64,7 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::Y, Key::Tool(Tool::Build(Kind::Smithy))),
         (KeyCode::V, Key::Tool(Tool::Build(Kind::Well))),
         (KeyCode::Z, Key::Tool(Tool::Build(Kind::Bridge))),
+        (KeyCode::Key5, Key::Tool(Tool::Build(Kind::StorageYard))),
         (KeyCode::Key6, Key::Tool(Tool::Build(Kind::Brewery))),
         (KeyCode::Key7, Key::Tool(Tool::Build(Kind::TownHouse))),
         (KeyCode::Key8, Key::Tool(Tool::Build(Kind::Stable))),

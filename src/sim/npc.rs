@@ -31,6 +31,9 @@ pub enum State {
     Chop,
     /// Roaming the woods: hunting and foraging.
     Forage,
+    /// On the way to loose stones lying on the ground, and picking them up.
+    ToStones,
+    Stones,
     /// On the way to the town hall or a warehouse.
     ToStore,
     /// On the way to pick up goods waiting at a mine or an apiary.
@@ -398,6 +401,7 @@ impl Game {
             State::Work => self.work(n, phase, now.day),
             State::Chop => self.chop(n, phase, now.day),
             State::Forage => self.forage(n, phase, now.day),
+            State::Stones => self.pick_stones(n, phase, now.day),
             State::Build => self.build(n, phase, now.day, my_turn),
             State::Loiter => {
                 self.drift(n, 0.5);
@@ -697,15 +701,20 @@ impl Game {
         {
             // At most a quarter of the village fells trees at once; the rest
             // build, fetch and carry.
+            // Trees first, then food if it is short, then loose stones lying
+            // about while the stores have room for them: whichever is found.
             let felling = self.fellers < (self.pop as usize / 4).max(4);
-            let (spot, state) = if self.wood_wanted() && felling {
-                (self.find_tree(from, n.at, true), State::ToSpot)
-            } else if self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
-                (self.find_forage(from, n.at), State::ToForage)
-            } else {
-                (None, State::Wait)
-            };
-            if let Some(spot) = spot
+            let mut pick = None;
+            if self.wood_wanted() && felling {
+                pick = self.find_tree(from, n.at, true).map(|spot| (spot, State::ToSpot));
+            }
+            if pick.is_none() && self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
+                pick = self.find_forage(from, n.at).map(|spot| (spot, State::ToForage));
+            }
+            if pick.is_none() && self.stock(Cargo::Stone) < self.capacity(Cargo::Stone) {
+                pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
+            }
+            if let Some((spot, state)) = pick
                 && self.route_spot(n, n.at, spot)
             {
                 n.state = state;
@@ -721,7 +730,13 @@ impl Game {
                 if supplying && n.carry > 0 {
                     Want::Hub(errand, State::ToDeliver)
                 } else if supplying || (n.carry > 0 && !hauling) || (working && short) {
-                    Want::Hub(self.nearest_store(n, hall), State::ToStore)
+                    // To a store that takes what is carried, or holds what is wanted.
+                    let wanted = if n.carry > 0 {
+                        n.cargo
+                    } else {
+                        input.filter(|_| working && short).map_or(Cargo::Food, |(from, ..)| from)
+                    };
+                    Want::Hub(self.nearest_store(n, hall, wanted), State::ToStore)
                 } else if working {
                     Want::Hub(n.job, State::ToWork)
                 } else if guard && !night_duty {
@@ -743,12 +758,12 @@ impl Game {
                 if n.fuel_load && n.carry > 0 {
                     Want::Home
                 } else if n.carry > 0 {
-                    Want::Hub(self.nearest_store(n, hall), State::ToStore)
+                    Want::Hub(self.nearest_store(n, hall, n.cargo), State::ToStore)
                 } else if n.fed_day != day {
                     let market = self.nearest_market(n).filter(|&m| self.buildings[m as usize].as_ref().is_some_and(|b| Game::market_food(b) > 0));
-                    Want::Hub(market.unwrap_or_else(|| self.nearest_store(n, hall)), State::ToStore)
+                    Want::Hub(market.unwrap_or_else(|| self.nearest_store(n, hall, Cargo::Food)), State::ToStore)
                 } else if self.needs_fuel(n, day) {
-                    Want::Hub(self.nearest_store(n, hall), State::ToStore)
+                    Want::Hub(self.nearest_store(n, hall, Cargo::Wood), State::ToStore)
                 } else if ((n.pit != NONE || tavern.is_some()) && adult) || n.home == NONE {
                     Want::Loiter(fire)
                 } else {
@@ -943,10 +958,12 @@ impl Game {
     }
 
     /// The store nearest the villager: the town hall or a warehouse.
-    fn nearest_store(&self, n: &Npc, hall: u16) -> u16 {
+    /// The nearest store that takes `cargo` (a storage yard takes only wood,
+    /// stone, coal and iron); the hall if there is none.
+    fn nearest_store(&self, n: &Npc, hall: u16, cargo: Cargo) -> u16 {
         let mut best = (hall, f32::MAX);
         for &s in &self.stores {
-            if let Some(b) = self.buildings[s as usize].as_ref() {
+            if let Some(b) = self.buildings[s as usize].as_ref().filter(|b| b.kind().store_room(cargo as usize) > 0) {
                 let d = (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
                 if d < best.1 {
                     best = (s, d);
@@ -1214,6 +1231,10 @@ impl Game {
             State::ToForage => {
                 n.state = State::Forage;
                 n.timer = FORAGE_TICKS;
+            }
+            State::ToStones => {
+                n.state = State::Stones;
+                n.timer = STONE_TICKS;
             }
             State::Leave => n.state = State::Gone,
             State::ToStore | State::Arrive => {
@@ -1530,6 +1551,37 @@ impl Game {
     /// the village: they roam from spot to spot, hunting what game there is
     /// and gathering mushrooms, berries and roots, and come in only when the
     /// pack is full or the day is over.
+    /// One tick of picking up loose stones: a pixel at a time, every
+    /// STONE_TICKS, and on to the next close by until the load is full. They
+    /// do not come back.
+    fn pick_stones(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if phase != Phase::Day || n.carry >= STONE_CARRY {
+            return self.rethink(n, phase, day);
+        }
+        if !self.drift(n, 0.8) {
+            return;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            return;
+        }
+        let (x, y) = (n.tx as i32, n.ty as i32);
+        if self.world.inside(x, y) && self.world.take_stones(x as usize, y as usize) {
+            n.reaped += 1;
+            if n.reaped >= STONE_PIXELS as u32 {
+                n.reaped = 0;
+                (n.cargo, n.carry) = (Cargo::Stone, n.carry + 1);
+            }
+        }
+        match self.stones_near(n.x, n.y) {
+            Some(spot) => {
+                (n.tx, n.ty) = spot;
+                n.timer = STONE_TICKS;
+            }
+            None => self.rethink(n, phase, day),
+        }
+    }
+
     fn forage(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         if phase != Phase::Day || n.carry >= PACK {
             return self.rethink(n, phase, day);

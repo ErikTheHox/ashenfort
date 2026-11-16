@@ -484,8 +484,9 @@ impl Game {
 
     /// How much of something the town hall and the warehouses can hold.
     pub fn capacity(&self, cargo: Cargo) -> u32 {
-        let warehouses = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Warehouse).count() as u32;
-        HALL_STORE[cargo as usize] + warehouses * WAREHOUSE_STORE[cargo as usize]
+        // The hall's room counts from the start; every other store's once it is built.
+        let others: u32 = self.buildings.iter().flatten().filter(|b| b.built && b.kind() != Kind::TownHall).map(|b| b.kind().store_room(cargo as usize)).sum();
+        HALL_STORE[cargo as usize] + others
     }
 
     /// Days of food per head the village wants in store: enough to reach the

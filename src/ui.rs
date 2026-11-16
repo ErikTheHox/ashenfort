@@ -93,7 +93,13 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
     ),
     (
         "TOWN",
-        &[("G STORE", Tool::Build(Kind::Warehouse)), ("Z BRIDGE", Tool::Build(Kind::Bridge)), ("9 GUARD POST", Tool::Build(Kind::GuardPost)), ("X CLEAR", Tool::Bulldoze)],
+        &[
+            ("G STORE", Tool::Build(Kind::Warehouse)),
+            ("5 YARD", Tool::Build(Kind::StorageYard)),
+            ("Z BRIDGE", Tool::Build(Kind::Bridge)),
+            ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
+            ("X CLEAR", Tool::Bulldoze),
+        ],
     ),
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
@@ -843,6 +849,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CoalMine => &["MAKES COAL - A LUMP HEATS LIKE 2 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON - FOR THE SMITHY", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
+        Kind::StorageYard => &["STORES WOOD, STONE, COAL AND IRON IN THE OPEN", "QUICK AND CHEAP: BUILT BESIDE WOODCUTTERS AND MINES FAR FROM A STORE"],
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, CARRIED UP FROM THE STORES", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
@@ -901,6 +908,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::GuardPost) => &SPEAR_ICON,
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
+        Some(Kind::StorageYard) => &ICONS[Cargo::Wood as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
 }
@@ -1400,7 +1408,7 @@ impl Session {
             Kind::Stable => format!("{workers} - {} HORSES FOR {} MINES", g.horses, g.mines().count()),
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
-            Kind::Warehouse => kind.name().to_string(),
+            Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
             Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
@@ -1433,8 +1441,7 @@ impl Session {
         }
         if b.kind().is_store() {
             let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-            let room = if b.kind() == Kind::Warehouse { &WAREHOUSE_STORE } else { &HALL_STORE };
-            let adds: Vec<String> = main.iter().map(|&c| format!("{} {}", room[c as usize], c.name())).collect();
+            let adds: Vec<String> = main.iter().filter(|&&c| b.kind().store_room(c as usize) > 0).map(|&c| format!("{} {}", b.kind().store_room(c as usize), c.name())).collect();
             let holds: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
             return vec![
                 format!("ROOM FOR {}", adds.join(", ")),

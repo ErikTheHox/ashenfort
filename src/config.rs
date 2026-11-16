@@ -296,6 +296,15 @@ pub const GOODS: usize = 21;
 /// beyond that is lost.
 pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100];
 pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150];
+/// A storage yard holds only what can stand out in the weather: wood, stone,
+/// coal and iron.
+pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/// Loose stones: how many pixels of them make a unit of stone, and how much
+/// one villager picks up before carrying it in.
+pub const STONE_PIXELS: u8 = 4;
+pub const STONE_CARRY: u8 = 5;
+/// Ticks spent picking up each pixel of loose stones.
+pub const STONE_TICKS: u32 = 30;
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;

@@ -79,6 +79,9 @@ pub const C_GARDEN: u8 = 43;
 /// A fence along a field's edge where it meets a road: it keeps the road off
 /// the crop. Unlike a pen's fence it can be climbed, but it is slow going.
 pub const C_FIELD_FENCE: u8 = 46;
+/// Loose stones lying on the ground: picked up by anyone with nothing better
+/// to do, and gone for good once they are.
+pub const C_STONES: u8 = 47;
 /// A wooden bridge's planks, and its rails: walked on, over the water.
 pub const C_BRIDGE: u8 = 44;
 pub const C_RAIL: u8 = 45;
@@ -180,6 +183,10 @@ pub struct World {
     pub chunk_dirty: Vec<bool>,
     /// True if the chunk may hold growing crops.
     pub chunk_crop: Vec<bool>,
+    /// Pixels of loose stones in each chunk (at most; stones built over are
+    /// found out the next time the chunk is searched), and on the whole map.
+    pub chunk_stones: Vec<u16>,
+    pub stones_left: u32,
     /// The lie of the land: a height 0..=255 for every RELIEF_CELL square,
     /// for shading slopes and for where snow settles first.
     pub relief: Vec<u8>,
@@ -336,6 +343,8 @@ impl World {
             chunk_worn: vec![false; chunks],
             chunk_dirty: vec![false; chunks],
             chunk_crop: vec![false; chunks],
+            chunk_stones: vec![0; chunks],
+            stones_left: 0,
             relief: vec![0; (size / RELIEF_CELL) * (size / RELIEF_CELL)],
             seed: 0,
             natural_forest: false,
@@ -448,7 +457,61 @@ impl World {
                 }
             }
         }
+        w.scatter_stones(s);
         w
+    }
+
+    /// Lays a pixel of loose stones, on open ground that can bear it.
+    pub fn put_stones(&mut self, x: usize, y: usize) {
+        let i = self.idx(x, y);
+        if self.cover[i] == C_NONE && self.canopy[i] == 0 && can_build(self.ground[i]) {
+            self.cover[i] = C_STONES;
+            self.chunk_stones[(y / CHUNK) * (self.size / CHUNK) + x / CHUNK] += 1;
+            self.stones_left += 1;
+        }
+    }
+
+    /// Picks up a pixel of loose stones, if there are any there.
+    pub fn take_stones(&mut self, x: usize, y: usize) -> bool {
+        let i = self.idx(x, y);
+        if self.cover[i] != C_STONES {
+            return false;
+        }
+        self.cover[i] = C_NONE;
+        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+        self.chunk_stones[c] = self.chunk_stones[c].saturating_sub(1);
+        self.stones_left = self.stones_left.saturating_sub(1);
+        self.touch(x, y);
+        true
+    }
+
+    /// Loose stones in the open: a few pixels at a time, most on rock and
+    /// gravel, fewer on poor ground and hardly any on lush grass.
+    fn scatter_stones(&mut self, s: u32) {
+        const STEP: usize = 6;
+        let size = self.size;
+        for gy in 1..size / STEP - 1 {
+            for gx in 1..size / STEP - 1 {
+                let (ux, uy) = (gx as u32, gy as u32);
+                let (x, y) = (gx * STEP + (hash2(ux, uy, s ^ 0x88) % STEP as u32) as usize, gy * STEP + (hash2(ux, uy, s ^ 0x99) % STEP as u32) as usize);
+                let i = self.idx(x, y);
+                let chance = match self.ground[i] {
+                    G_ROCK | G_GRAVEL => 0.10,
+                    G_GRASS_DRY | G_DIRT | G_SAND => 0.012,
+                    G_GRASS => 0.002,
+                    _ => 0.0,
+                };
+                if hash01(ux, uy, s ^ 0xAA) >= chance {
+                    continue;
+                }
+                let h = hash2(ux, uy, s ^ 0xBB);
+                for (k, (dx, dy)) in [(0, 0), (1, 0), (0, 1), (1, 1)].into_iter().enumerate() {
+                    if k == 0 || (h >> k) & 1 == 1 {
+                        self.put_stones(x + dx, y + dy);
+                    }
+                }
+            }
+        }
     }
 
     /// Where an old road reaches the edge of the map. The roads run in from

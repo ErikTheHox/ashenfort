@@ -34,10 +34,11 @@ pub enum Kind {
     TownHouse,
     Stable,
     GuardPost,
+    StorageYard,
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 22;
+pub const KINDS: usize = 23;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -128,6 +129,8 @@ const MARKET: [Part; 3] = [rect(0.0, 0.0, 6.0, 4.5), rect(-15.0, 0.0, 6.0, 4.5),
 const DOCK: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -23.0, 2.5, 16.0)];
 // A workshop with a square forge at its side.
 const SMITHY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0)];
+// An open yard of trodden earth behind a rail fence, its gate in front.
+const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -36.0);
 
@@ -156,6 +159,7 @@ impl Kind {
             Kind::Brewery => "BREWERY",
             Kind::Stable => "HORSE FARM",
             Kind::GuardPost => "GUARD POST",
+            Kind::StorageYard => "STORAGE YARD",
         }
     }
 
@@ -187,6 +191,7 @@ impl Kind {
             Kind::Brewery => &BREWERY,
             Kind::Stable => &STABLE,
             Kind::GuardPost => &GUARD_POST,
+            Kind::StorageYard => &STORAGE_YARD,
         }
     }
 
@@ -229,7 +234,7 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::GuardPost => 1280,
+            Kind::FirePit | Kind::GuardPost | Kind::StorageYard => 1280,
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
             Kind::Tavern => 14400,
@@ -248,7 +253,7 @@ impl Kind {
         match self {
             Kind::TownHall | Kind::Woodcutter => 0,
             Kind::FirePit => 5,
-            Kind::Well => 8,
+            Kind::Well | Kind::StorageYard => 8,
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable => 25,
@@ -319,7 +324,18 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard)
+    }
+
+    /// How much of a good one store of this kind holds (none, if it is no
+    /// store or does not take that good).
+    pub fn store_room(self, cargo: usize) -> u32 {
+        match self {
+            Kind::TownHall => HALL_STORE[cargo],
+            Kind::Warehouse => WAREHOUSE_STORE[cargo],
+            Kind::StorageYard => YARD_STORE[cargo],
+            _ => 0,
+        }
     }
 
     /// Hubs are destinations many villagers share; each gets a flow field.
@@ -463,6 +479,9 @@ impl Pose {
             let at_door = in_body && v > self.front() - 1.0 && u.abs() < 2.0;
             return if matches!(self.kind, Kind::FirePit | Kind::Well) {
                 M_STONE
+            } else if self.kind == Kind::StorageYard {
+                // A rail fence, open at the gate.
+                if at_door { M_PADDOCK } else { M_FRAME }
             } else if at_door {
                 M_DOOR
             } else if (mine || matches!(self.kind, Kind::Dock | Kind::Stable)) && !in_body {
@@ -741,6 +760,8 @@ impl Pose {
                     masonry
                 }
             }
+            // Trodden earth; what is stored there is drawn over it.
+            (Kind::StorageYard, _) => M_PADDOCK,
             // The fishers' hut, and the pier: planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
             (Kind::Dock, _) => {

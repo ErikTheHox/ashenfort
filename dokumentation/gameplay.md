@@ -120,6 +120,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Farm | `F` | Planked barn and round silo, hay bales in front | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four logs round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store |
+| Storage yard | `5` | A yard of trodden earth behind a rail fence, its piles of logs, stone, coal and iron as high as the stores are full | — | 8 | Stores wood, stone, coal and iron in the open (200, 150, 100, 100); quick to build |
 | Tavern | `K` | The longest house in the village: a thatched inn with two chimneys, a row of windows lit at night and a red sign, a storehouse with barrels behind one end, a stable behind the other, tables with benches in front | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
 | Market | `R` | Three striped stalls with stock behind them, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; carters stock it from the stores; travellers buy provisions here for coin |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour |
@@ -170,7 +171,8 @@ still a site (two, for houses). In order of urgency:
 | 20 people (and every 20 more) | A fishing dock on a bank within 700 px, its pier straight out into the water |
 | More people than farms, docks and foragers can feed | A farm where the soil is good, else a forager's hut |
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
-| Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path, on the same bank (never across water from what it serves) |
+| A woodcutter or mine more than 240 px from any store | A storage yard 44-90 px from it, on the busiest ground - one for all it brings within reach |
+| Too little room for the harvest, or other people working more than 240 px from any store | A warehouse by the workplaces, beside a path, on the same bank (never across water from what it serves) |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A market in the busiest spot of a neighbourhood with none within 250 px |
 | Grain in store | A mill by the stores (on the water if it can be), then a bakery by the stores; a pair for every 100 people |
@@ -188,8 +190,8 @@ Farms, woodcutters and foragers are founded outside the town - beyond how far it
 so the ground between is left for the town to grow into.
 
 Nobody with free hands sits idle: while the stores have room for wood they fell the nearest
-trees - at most a quarter of the village at once, so the rest build, fetch and carry - and with
-less than ten days of food per head they go foraging.
+trees - at most a quarter of the village at once, so the rest build, fetch and carry - with
+less than ten days of food per head they go foraging, and failing both they pick up loose stones.
 
 A new village does not all crowd round the hall. Once the settlers know the lie of the land
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
@@ -209,8 +211,13 @@ They do not open stone mines; stone has no use yet.
 
 ## Stores
 
-Goods are kept in the town hall and in warehouses, which set how much of each can be held. What
-is brought in beyond that is lost. People carry what they gather to the nearest store.
+Goods are kept in the town hall, in warehouses and in storage yards, which set how much of each
+can be held; a storage yard takes only wood, stone, coal and iron. What is brought in beyond that
+is lost. People carry what they gather to the nearest store that takes it.
+
+Loose stones lie about on the ground - most on rock and gravel, a few on poor ground. Anyone with
+nothing better to do picks them up (four pixels make a unit of stone) while the stores have room
+for stone, once felling and foraging have nothing for them. They are gone for good once picked up.
 
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
 bread, meat, milk, honey - all of them food - and wood, stone, coal, iron, hemp, hops, hides,

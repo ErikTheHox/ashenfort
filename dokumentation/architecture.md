@@ -135,10 +135,18 @@ they and the player's aura use: soil per pixel, a farm's potential (the nearest 
 its own land up to the yearly cap, weighted by fertility), forest share, game, and mineral
 deposits.
 
+## Loose stones
+
+Loose stones are a cover value (`C_STONES`) scattered at map generation. Each 64-pixel chunk counts
+its stone pixels (`World::chunk_stones`, and `stones_left` for the map), so a villager's search
+(`Game::find_stones`) looks chunk by chunk outward only into chunks that have some, and none at all
+once the map is picked clean; a chunk whose stones were built over is found out and marked empty.
+
 ## Stores and carrying
 
-The village's goods are fifteen counters on `Game` (plus coin, which is not stored), capped by `Game::capacity` (the town hall plus
-each warehouse). Villagers carrying something walk to the nearest store. Mines, mills and
+The village's goods are counters on `Game` (plus coin, which is not stored), capped by `Game::capacity`: the town hall plus each
+built store's `Kind::store_room` (warehouses take everything, storage yards only wood, stone, coal and iron).
+Villagers carrying something walk to the nearest store that takes it (`nearest_store` by cargo). Mines, mills and
 bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an errand, fetch it
 and carry it to a store. Errands and building sites share the same claim mechanism.
 

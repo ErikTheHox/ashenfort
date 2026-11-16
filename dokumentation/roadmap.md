@@ -107,7 +107,7 @@ Decided 2026-11-16, in this order:
    further out with neighbours. Farmers clear forest in the off-season, and spare hands are released.
    *(done)*
 3. Loose stone lies on the ground, a one-time resource. A storage yard holds wood, stone, coal
-   and iron, with one founded beside remote woodcutters and mines.
+   and iron, with one founded beside remote woodcutters and mines. *(done)*
 4. Every store holds its own stock. Goods go to the nearest store with room, people eat where
    there is food, and carriers even out the stores.
 5. Hay, mowed from meadow and given as straw by wheat, feeds horses (grain if there is no hay).

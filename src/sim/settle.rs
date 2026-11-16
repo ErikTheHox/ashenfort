@@ -38,7 +38,7 @@ impl Game {
         let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && !n.guest && n.adult(day)).count();
         let adults = self.adults_by_home();
         let (mut beds, mut farms, mut hunters, mut cutters, mut hearths) = (0usize, 0usize, 0usize, 0usize, 0usize);
-        let (mut stores_coming, mut promised) = (0u32, 0u32);
+        let (mut stores_coming, mut yards_coming, mut promised) = (0u32, 0u32, 0u32);
         // How many there are of each kind, sites included; and how far the
         // houses reach from the hall. Farms and workshops are founded beyond
         // that, so the ground between is left for the town to grow into.
@@ -68,6 +68,7 @@ impl Game {
                 Kind::Hunter => hunters += 1,
                 Kind::Woodcutter => cutters += 1,
                 Kind::Warehouse => stores_coming += !b.built as u32,
+                Kind::StorageYard => yards_coming += !b.built as u32,
                 _ => {}
             }
         }
@@ -136,7 +137,15 @@ impl Game {
         let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
         let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
         let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market).map(at).collect();
-        let remote: Vec<(f32, f32)> = producers.iter().copied().filter(far_off).collect();
+        // Woodcutters and mines far off get a storage yard beside them - one
+        // does for all that it brings within reach; anything else far off, a
+        // warehouse, as a yard holds only wood, stone, coal and iron.
+        let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine);
+        let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
+        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (44.0, 90.0)) {
+            return;
+        }
+        let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market && !bulk(b)).map(at).filter(far_off).collect();
         if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(&remote, &stores) {
             return;
         }

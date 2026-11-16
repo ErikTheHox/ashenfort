@@ -147,6 +147,7 @@ impl Renderer {
         horses_pass(game, cam, self.time, frame);
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
+        yards_pass(game, cam, frame);
         boats_pass(game, cam, self.time, frame);
         people_pass(game, cam, self.time, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
@@ -268,6 +269,15 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             }
         } else if cov == C_STUBBLE {
             pal.stubble[(field_roll < pal.stubble_thr) as usize]
+        } else if cov == C_STONES {
+            // Loose stones, lit on one side; snow settles on them.
+            if snow_roll < pal.snow_ground {
+                snow
+            } else if h & 1 == 0 {
+                pal.mat[M_SPOIL as usize]
+            } else {
+                pal.mat[M_SPOIL as usize + 1]
+            }
         } else {
             let g = w.ground[i];
             // An old road looks as worn as roads get, whatever the traffic.
@@ -430,6 +440,30 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, sh
     });
 }
 
+/// A storage yard's piles: logs, stone, coal and iron in four bays, each as
+/// high as the village's stores of it are full.
+fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let piles = [(Cargo::Wood, [126, 92, 58], [96, 70, 44]), (Cargo::Stone, [158, 154, 146], [108, 104, 100]), (Cargo::Coal, [44, 42, 46], [28, 26, 30]), (Cargo::Iron, [150, 92, 64], [110, 66, 48])];
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::StorageYard) {
+        for (k, &(cargo, top, side)) in piles.iter().enumerate() {
+            let full = game.stock(cargo) as f32 / game.capacity(cargo).max(1) as f32;
+            // A bay of 4 x 12 pixels, filled from the back as the stock grows.
+            let rows = (full.min(1.0) * 12.0).round() as i32;
+            let u0 = -10.0 + k as f32 * 5.5;
+            for row in 0..rows {
+                for col in 0..4 {
+                    let (x, y) = b.pose.world(u0 + col as f32, -6.5 + row as f32);
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                    frame.put(fx, fy, if (row + col) % 3 == 0 { side } else { top });
+                }
+            }
+        }
+    }
+}
+
 /// Villagers: a figure with hands and tools at full zoom (`figure`), a head
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
@@ -543,7 +577,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStore | State::ToFetch | State::ToDeliver | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToDeliver | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave
     )
 }
 

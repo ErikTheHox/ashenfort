@@ -610,3 +610,56 @@ fn farms_clear_forest_off_season() {
     assert!(trees(&game) * 2 < before, "most of the wood on the farm's land should be cleared ({} of {before} left)", trees(&game));
     assert!(game.wood > wood, "the felled trees are wood for the village");
 }
+
+/// Loose stones lying about are picked up by villagers with nothing better to
+/// do, carried to the stores, and do not come back.
+#[test]
+fn loose_stones_are_gathered_once() {
+    let mut game = bare_game(13);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(8);
+    game.food = 100_000;
+    game.wood = 300;
+    // 160 pixels of stones in a patch east of the hall: forty units.
+    for y in 240..260 {
+        for x in 300..308 {
+            game.world.put_stones(x, y);
+        }
+    }
+    assert_eq!(game.world.stones_left, 160);
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.world.stones_left, 0, "every stone should have been picked up");
+    assert!(game.stone >= 35, "the stones should be in store ({})", game.stone);
+    run(&mut game, DAY_TICKS);
+    assert!(!game.world.cover.contains(&C_STONES), "loose stones do not come back");
+}
+
+/// A woodcutter far from any store gets a storage yard beside it, not a warehouse.
+#[test]
+fn remote_woodcutter_gets_a_storage_yard() {
+    let mut world = World::blank(512);
+    for y in (100..420).step_by(6) {
+        for x in (440..500).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 14);
+    game.place_built(pose(Kind::TownHall, 80.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 50.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Well, 120.0, 180.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 400.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.food = 100_000;
+    game.wood = 300;
+    run(&mut game, 4 * DAY_TICKS);
+    let yards: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::StorageYard).map(|b| (b.pose.x, b.pose.y)).collect();
+    assert!(yards.iter().any(|&(x, y)| (x - 400.0).hypot(y - 256.0) < 100.0), "a storage yard should stand by the woodcutter: {yards:?}");
+    // Farms founded out there may get a warehouse of their own, but not beside the woodcutter.
+    let beside = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Warehouse).any(|b| (b.pose.x - 400.0).hypot(b.pose.y - 256.0) < 100.0);
+    assert!(!beside, "the woodcutter gets a yard, not a warehouse");
+}

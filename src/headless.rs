@@ -4,6 +4,7 @@ use crate::config::*;
 use crate::render::figure::{self, Act, Figure};
 use crate::render::{Camera, Frame, Renderer};
 use crate::sim::building::{Kind, Pose};
+use crate::sim::npc::Cargo;
 use crate::sim::Game;
 use crate::ui::{Input, Session, Tool};
 use crate::time::{Clock, SEASON_NAMES};
@@ -482,7 +483,7 @@ fn gallery(args: &Args) {
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
     let mut renderer = Renderer::new();
-    // The market, stable, well and guard post facing south and turned, and a
+    // The market, stable, well, guard post and storage yard facing south and turned, and a
     // dock with its pier out over a pond.
     let w = &mut game.world;
     for y in 300..378 {
@@ -490,7 +491,7 @@ fn gallery(args: &Args) {
             w.ground[y * w.size + x] = crate::world::G_WATER;
         }
     }
-    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::GuardPost, 350.5)] {
+    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::GuardPost, 350.5), (Kind::StorageYard, 392.5)] {
         for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
             if let Err(e) = game.place_built(Pose { span: 0, kind, x, y, dx: c, dy: s }) {
@@ -518,6 +519,8 @@ fn gallery(args: &Args) {
             println!("  could not place {}: {e}", kind.name());
         }
     }
+    // Something in store, for the storage yards' piles to show.
+    (game.wood, game.stone, game.coal, game.iron) = (game.capacity(Cargo::Wood) * 3 / 4, game.capacity(Cargo::Stone) / 2, game.capacity(Cargo::Coal) / 3, game.capacity(Cargo::Iron) / 4);
     for (name, x, y) in [("gallery_top", 240.0, 135.0)] {
         let mut frame = Frame::new(480, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
