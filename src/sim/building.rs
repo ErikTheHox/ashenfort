@@ -375,7 +375,7 @@ impl Kind {
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Tavern => 35,
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 40,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 50,
             Kind::Bridge => 50,
             Kind::Tower => 60,
         }
@@ -384,8 +384,7 @@ impl Kind {
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
         match self {
-            Kind::TownHouse | Kind::Armory | Kind::Archery | Kind::Barracks | Kind::Swordsmen => 20,
-            Kind::Weaponsmith => 10,
+            Kind::TownHouse | Kind::Armory => 20,
             _ => 0,
         }
     }
@@ -508,6 +507,8 @@ impl Kind {
         match self {
             Kind::TownHall => HALL_RADIUS,
             Kind::Woodcutter | Kind::Hunter => LODGE_RADIUS,
+            // Iron is scarce, and may be found far out: its miners walk far.
+            Kind::IronMine => (IRON_SEARCH / CELL as f32) as usize + 24,
             _ => HUB_RADIUS,
         }
     }
