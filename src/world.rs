@@ -278,17 +278,28 @@ impl River {
 
     /// Is this pixel on a sand bar? Where the main stream bends, sand
     /// builds up on the inside of the turn, in the slack water near the bank.
-    fn bar(&self, x: usize, y: usize, seed: u32) -> bool {
+    fn bar(&self, x: usize, y: usize, seed: u32, lake: impl Fn(f32, f32) -> bool) -> bool {
         let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
         let (centre, hw) = self.channels[0][t];
         let bow = self.bends[t];
         if bow.abs() < RIVER_BEND_WIDEN * 0.6 {
             return false;
         }
-        // The inside of the turn is the side the chord lies on.
-        let off = (c - centre) * bow.signum();
+        // The inside of the turn is the side the chord lies on. Measured
+        // square to the course, as the banks are, so the bar runs right up
+        // to the bank and never floats free of it.
+        let next = self.channels[0][(t + 1).min(self.channels[0].len() - 1)].0;
+        let stretch = if next == f32::MAX { 1.0 } else { (1.0 + (next - centre).powi(2)).sqrt() };
+        let off = (c - centre) * bow.signum() / stretch;
         let lump = fbm(x as f32 / 9.0, y as f32 / 9.0, 2, seed ^ 0x7D) * 0.3;
-        off > 0.0 && off < hw && off / hw > 0.5 + lump - (bow.abs() / RIVER_BEND_WIDEN - 0.6).min(1.0) * 0.15
+        if !(off > 0.0 && off < hw && off / hw > 0.5 + lump - (bow.abs() / RIVER_BEND_WIDEN - 0.6).min(1.0) * 0.15) {
+            return false;
+        }
+        // And only against dry land: not where another channel runs beside,
+        // nor where the river runs into a lake.
+        let bank = centre + bow.signum() * (hw * stretch + 2.0);
+        let (bx, by) = if self.across { (x as f32, bank) } else { (bank, y as f32) };
+        bx < 0.0 || by < 0.0 || (self.depth(bx as usize, by as usize).0 == 0.0 && !lake(bx, by))
     }
 
     /// How deep in the river a pixel lies: 0 outside, 1 at a channel's edge
@@ -367,6 +378,11 @@ impl World {
         w.natural_forest = true;
         // The river never runs through the start, but is never far from it.
         let river = River::new(size, s);
+        // Lake water where this is below 0.305: low ground, but never near the start.
+        let lake_at = |x: f32, y: f32| {
+            let home = (1.0 - ((x - half).powi(2) + (y - half).powi(2)).sqrt() / 700.0).max(0.0);
+            fbm(x / 420.0, y / 420.0, 4, s ^ 0x11) + home * 0.2
+        };
 
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
@@ -374,11 +390,11 @@ impl World {
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
                 let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
                 let home = (1.0 - from_start / 700.0).max(0.0);
-                let sand_bar = river.bar(x, y, s);
+                let sand_bar = river.bar(x, y, s, |x, y| lake_at(x, y) < 0.305);
                 let (river, _) = river.depth(x, y);
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
-                let lake = fbm(fx / 420.0, fy / 420.0, 4, s ^ 0x11) + home * 0.2;
+                let lake = lake_at(fx, fy);
                 *g = if lake < 0.275 {
                     G_DEEP
                 } else if lake < 0.305 {
