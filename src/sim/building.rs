@@ -535,6 +535,20 @@ impl Pose {
         }
     }
 
+    /// Is this outline pixel a window? Seen from above, windows are in the
+    /// walls - the outline - of the long sides, each two pixels wide: front
+    /// and back, but only the front of the tavern, with sheds behind it.
+    fn wall_window(&self, u: f32, v: f32) -> bool {
+        let (wall, at, back): (f32, &[f32], bool) = match self.kind {
+            Kind::House => (10.5, &[-4.5, 3.5], true),
+            Kind::TownHouse => (12.0, &[-16.5, -6.5, 6.5, 16.5], true),
+            Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
+            Kind::Tavern => (12.0, &[-26.5, -18.5, -10.5, 10.5, 18.5], false),
+            _ => return false,
+        };
+        (v > wall - 1.0 || (back && v < 1.0 - wall)) && at.iter().any(|&w| (u - w).abs() < 1.0)
+    }
+
     /// Material of the footprint pixel at local (u, v). `slots` is how many of
     /// a mine's storage slots are full.
     ///
@@ -566,6 +580,8 @@ impl Pose {
                 if at_door { M_PADDOCK } else { M_FRAME }
             } else if at_door {
                 M_DOOR
+            } else if self.wall_window(u, v) {
+                M_WINDOW
             } else if (mine || matches!(self.kind, Kind::Dock | Kind::Stable)) && !in_body {
                 // A mine's storage yard is fenced with timber; a pier is timber.
                 M_FRAME
@@ -642,26 +658,22 @@ impl Pose {
                 }
             }
             (Kind::Bridge, _) => C_BRIDGE,
-            // Tiles over stone, two chimneys behind, four roof windows in front.
+            // Tiles over stone, two chimneys behind.
             (Kind::TownHouse, _) => {
                 // Pixel centres fall on whole local coordinates, so every bound
                 // here lies half a pixel between them.
                 if ((-16.5..-13.5).contains(&pu) || (12.5..15.5).contains(&pu)) && (-9.5..-6.5).contains(&pv) {
                     M_CHIMNEY
-                } else if (5.5..7.5).contains(&pv) && [-17.0, -7.0, 6.0, 16.0].iter().any(|&w| (w - 0.5..w + 1.5).contains(&pu)) {
-                    M_WINDOW
                 } else if pv.abs() < 0.5 {
                     M_RIDGE
                 } else {
                     texture(roof(2, front * pv.signum()), 2, pv.abs(), pu, 0)
                 }
             }
-            // Two roof windows low on the front face; soot round the chimney.
+            // Soot round the chimney.
             (Kind::House, _) => {
                 if (3.5..6.5).contains(&pu) && (-9.5..-6.5).contains(&pv) {
                     M_CHIMNEY
-                } else if ((-5.5..-3.5).contains(&pu) || (2.5..4.5).contains(&pu)) && (6.5..8.5).contains(&pv) {
-                    M_WINDOW
                 } else {
                     let soot = (pu - 5.0).abs() < 2.5 && (pv + 8.0).abs() < 2.5;
                     pyramid(style, soot as i32)
@@ -744,15 +756,13 @@ impl Pose {
                     }
                 }
             }
-            // Thatch, two chimneys behind, a row of lit windows in front, and
-            // a red sign by the door. Bounds lie between pixel centres.
+            // Thatch, two chimneys behind, and a red sign by the door. Bounds
+            // lie between pixel centres.
             (Kind::Tavern, 0) => {
                 if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-8.5..-5.5).contains(&pv) {
                     M_CHIMNEY
                 } else if pu > 24.5 && pv > 4.5 {
                     M_BANNER
-                } else if (5.5..7.5).contains(&pv) && pu < 22.0 && (pu.round() as i32 + 2).rem_euclid(8) < 2 {
-                    M_WINDOW
                 } else {
                     gable_u(0)
                 }
@@ -893,8 +903,6 @@ impl Pose {
                     masonry
                 } else if (-19.5..-16.5).contains(&pu) && (-7.5..-4.5).contains(&pv) {
                     M_CHIMNEY
-                } else if (5.5..7.5).contains(&pv) && [-21.0, -15.0, 14.0, 20.0].iter().any(|&w| (w - 0.5..w + 1.5).contains(&pu)) {
-                    M_WINDOW
                 } else {
                     gable_u(2)
                 }
