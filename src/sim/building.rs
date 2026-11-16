@@ -44,6 +44,7 @@ pub enum Kind {
     ArrowSupply,
     Archery,
     Barracks,
+    Leatherworker,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -67,7 +68,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 31;
+pub const KINDS: usize = 32;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -204,6 +205,8 @@ const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A garrison: the soldiers' long hall, and behind it the bowmen's range or
 // the spearmen's drill yard.
 const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.0)];
+// A leatherworker's: a workshop, and a frame where hides are stretched.
+const LEATHERWORKER: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5)];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -27.0);
@@ -242,6 +245,7 @@ impl Kind {
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Archery => "BOWMEN'S GARRISON",
             Kind::Barracks => "SPEARMEN'S GARRISON",
+            Kind::Leatherworker => "LEATHERWORKER",
         }
     }
 
@@ -282,6 +286,7 @@ impl Kind {
             Kind::ArrowSupply => &ARROW_SUPPLY,
             Kind::Archery => &ARCHERY,
             Kind::Barracks => &BARRACKS,
+            Kind::Leatherworker => &LEATHERWORKER,
         }
     }
 
@@ -331,7 +336,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker => 9600,
             Kind::Archery | Kind::Barracks => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
@@ -348,7 +353,7 @@ impl Kind {
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply => 8,
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Barracks => 40,
@@ -395,7 +400,7 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
-            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => 2,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
             Kind::Well => 1,
             _ => 0,
         }
@@ -422,7 +427,7 @@ impl Kind {
         match self {
             Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine => Some(-8.0),
             Kind::Bakery | Kind::Brewery => Some(5.0),
-            Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith => Some(4.0),
+            Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
             Kind::Carpenter => Some(8.0),
             _ => None,
         }
@@ -454,7 +459,7 @@ impl Kind {
 
     /// Military buildings: the player's to place, never the villagers'.
     pub fn is_military(self) -> bool {
-        matches!(self, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ArrowSupply | Kind::Archery | Kind::Barracks | Kind::GuardPost)
+        matches!(self, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ArrowSupply | Kind::Archery | Kind::Barracks | Kind::Leatherworker | Kind::GuardPost)
     }
 
     /// How much of a good one store of this kind holds (none, if it is no
@@ -971,6 +976,11 @@ impl Pose {
             // A garrison's hall under shingles, its gable ends of stone.
             (Kind::Archery | Kind::Barracks, 0) => {
                 if pu.abs() > 15.5 { masonry } else { gable_u(1) }
+            }
+            // The leatherworker's under shingles; a frame of poles with hides stretched on it.
+            (Kind::Leatherworker, 0) => gable_u(1),
+            (Kind::Leatherworker, _) => {
+                if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_HIDE }
             }
             // The bowmen's range: trodden earth, three straw targets at the back.
             (Kind::Archery, _) => {

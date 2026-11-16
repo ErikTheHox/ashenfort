@@ -45,7 +45,7 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 ## The dead
 
 - **Skeletons** come in groups of 4 from one place at first, far out in the forest.
-- The first group comes around day 8, then one every 3 days; as the years pass, sometimes two
+- The first group comes in mid-autumn of the first year, then one every 3 days; as the years pass, sometimes two
   groups at once.
 - They walk slowly toward the town hall and turn on whatever they meet on the way:
   - One blow kills an ordinary villager.
@@ -63,7 +63,7 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
    (`sim::dead`):
    - **Raids:** groups of 4 come from one place 1500 px out from the town hall (nearer on a
-     small map), on day 8 and every 3 days after, in the morning.
+     small map), on the morning of mid-autumn in the first year (day 20) and every 3 days after.
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
@@ -88,5 +88,17 @@ keep a stock in hand so a garrison can be refilled when it is needed.
    - **Refilling:** a bowman with an empty quiver fetches more from the nearest store with arrows
      within 400 px - the arrow supply is for this - and refills at the garrison on getting back.
    - **Standing down:** when the dead are gone, the lances go back to their garrisons.
-5. Armour: leatherworker, iron armour.
+5. Armour: leatherworker, iron armour. *Done:*
+   - **Iron armour:** the weaponsmith makes it from 2 iron and 1 coal drawn from the stores.
+   - **Leather armour:** the leatherworker (`F10`) makes it from 2 hides.
+   - **Putting it on:** soldiers at their garrisons without armour put some on - bowmen leather
+     first, spearmen iron first.
+   - **Protection:** a soldier falls to 3 blows, 4 in leather, 6 in iron.
+
+   **Mercenaries:** when the dead come within 900 px of the town hall and there are fewer than 3
+   soldiers for each of them, travellers out in the village are hired into garrisons with room.
+   - **Which garrison:** bowmen while there are fewer than three to each spearman.
+   - **Kit:** they bring their own weapons and leather armour.
+   - **Cost:** 3 coin a day, and they are only hired while the coin covers 4 days of all the pay.
+   - **Afterwards:** once the dead are gone and they are back at the garrison, they walk on.
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.

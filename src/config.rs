@@ -374,6 +374,14 @@ pub const SHIELD_TICKS: u32 = 480;
 pub const BOW_TICKS: u32 = 600;
 pub const ARROW_TICKS: u32 = 480;
 pub const ARROW_SHEAF: u32 = 20;
+/// A weaponsmith also makes iron armour from two units of iron and one of
+/// coal, drawn from the stores; a leatherworker leather armour from two
+/// hides. Soldiers put it on at their garrison - bowmen leather first,
+/// spearmen iron - and fall to LEATHER_WOUNDS or IRON_WOUNDS more blows.
+pub const MAIL_TICKS: u32 = 900;
+pub const LEATHER_TICKS: u32 = 600;
+pub const LEATHER_WOUNDS: u8 = 1;
+pub const IRON_WOUNDS: u8 = 3;
 pub const KIT_STOCK: u32 = 20;
 /// A garrison houses and recruits up to GARRISON_SIZE soldiers; a bowman
 /// carries up to ARROWS_CARRIED arrows.
@@ -389,6 +397,13 @@ pub const SOLDIER_SHARE: usize = 3;
 pub const SOLDIER_PAY: u32 = 1;
 pub const DRILL_PLACES: usize = 16;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
+/// When the dead come and there are fewer than COUNTER_SOLDIERS soldiers
+/// for each of them, travellers resting in the village are hired into the
+/// garrisons with room - with their own weapons and leather armour, at
+/// MERCENARY_PAY coin a day, while the coin will pay them for
+/// GUARD_FUNDED days. They walk on once the dead are gone.
+pub const COUNTER_SOLDIERS: usize = 3;
+pub const MERCENARY_PAY: u32 = 3;
 /// While any of the dead are within THREAT_RADIUS of the town hall, the
 /// soldiers form lances of up to LANCE_SIZE: up to LANCE_FRONT spearmen and
 /// bowmen for the rest. A lance musters at a garrison's door for at most
@@ -419,12 +434,11 @@ pub const REFILL_REACH: f32 = 400.0;
 // --- The dead -------------------------------------------------------------------
 /// The dead come in groups of RAID_GROUP skeletons from one place
 /// RAID_DISTANCE from the town hall, deep in the forest: the first group on
-/// the morning FIRST_RAID_DAY days after the hall was marked, then one every
-/// RAID_DAYS - two, now and then, as the years go by (a quarter of the time
-/// in the second year, half in the third...).
+/// the morning of mid-autumn in the first year the hall stands, then one
+/// every RAID_DAYS - two, now and then, as the years go by (a quarter of the
+/// time in the second year, half in the third...).
 pub const RAID_GROUP: u32 = 4;
 pub const RAID_DISTANCE: f32 = 1500.0;
-pub const FIRST_RAID_DAY: u32 = 8;
 pub const RAID_DAYS: u32 = 3;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One

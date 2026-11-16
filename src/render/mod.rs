@@ -564,10 +564,20 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             continue;
         }
         let tint = (hash2(s.id, 0, 17) & 7) as u8;
-        let (head, body, kit): (Rgb, Rgb, Kit) = match s.arm {
+        let (mut head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
             Arm::Spear => ([150, 152, 160], [70 + tint, 80 + tint, 120], Kit::Spear),
             Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
         };
+        // Armour over it: mail grey, leather brown. A hired sword keeps the
+        // traveller's hood.
+        match s.armour {
+            2 => body = [128 + tint, 130 + tint, 138],
+            1 => body = [118 + tint, 82 + tint, 50],
+            _ => {}
+        }
+        if s.merc {
+            head = [176, 150, 116];
+        }
         if 4 / z >= 4 {
             let walking = s.path.get(s.next).filter(|_| !s.drilling);
             let toward = walking.copied().unwrap_or(s.look);

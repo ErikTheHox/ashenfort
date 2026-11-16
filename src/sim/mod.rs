@@ -60,7 +60,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 17] = [
+pub const TRADES: [Kind; 18] = [
     Kind::Farm,
     Kind::Well,
     Kind::Hunter,
@@ -78,6 +78,7 @@ pub const TRADES: [Kind; 17] = [
     Kind::Logistics,
     Kind::Weaponsmith,
     Kind::Arrowsmith,
+    Kind::Leatherworker,
 ];
 
 /// Marks the town hall's map-wide field among the results of a refresh.
@@ -110,8 +111,9 @@ pub struct Game {
     /// The lances out against the dead, and the arrows in the air.
     pub lances: Vec<war::Lance>,
     pub arrows_flying: Vec<war::Arrow>,
-    /// The dead put down.
+    /// The dead put down, and travellers hired to fight them.
     pub slain: u32,
+    pub hired: u32,
     /// The dead walking, where they come from, how many groups have set out,
     /// and the next one's number.
     pub skeletons: Vec<dead::Skeleton>,
@@ -284,6 +286,7 @@ impl Game {
             lances: Vec::new(),
             arrows_flying: Vec::new(),
             slain: 0,
+            hired: 0,
             skeletons: Vec::new(),
             raid_from: None,
             raids_sent: 0,
@@ -780,29 +783,39 @@ impl Game {
         .map(|(c, ..)| c)
     }
 
-    /// What a weaponsmith's or an arrowsmith's should make next, if anything:
-    /// of its two, whichever the garrisons are furthest short of - a kit for
-    /// every place free in them, up to KIT_STOCK a garrison, and the arrows
-    /// to fill every bowman's quiver - but nothing with an iron head while
-    /// there is no iron.
+    /// What a weaponsmith's, an arrowsmith's or a leatherworker's should make
+    /// next, if anything: whichever the garrisons are furthest short of - a
+    /// kit for every place free in them, up to KIT_STOCK a garrison, the
+    /// arrows to fill every bowman's quiver, and armour for every soldier
+    /// without (iron for spearmen, leather for bowmen) - but nothing with
+    /// iron in it while there is not the iron, or the coal, for it.
     pub fn armament(&self, smith: Kind) -> Option<Cargo> {
         let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
         let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
-        let wants = match smith {
+        let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
+        let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
                 let free = room(Kind::Barracks);
-                [(Cargo::Spears, free), (Cargo::Shields, free)]
+                vec![(Cargo::Spears, free), (Cargo::Shields, free), (Cargo::Mail, bare(war::Arm::Spear) + free)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (room(Kind::Archery), garrisons(Kind::Archery).map(|b| b.residents as u32).sum::<u32>());
-                [(Cargo::Bows, free), (Cargo::Arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
+                vec![(Cargo::Bows, free), (Cargo::Arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
             }
+            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + room(Kind::Archery))],
             _ => return None,
         };
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.stock(c) as f32 / want.max(1) as f32;
         wants
             .into_iter()
-            .filter(|&(c, want)| self.stock(c) < want && self.stock(c) < self.capacity(c) && (self.iron > 0 || !matches!(c, Cargo::Spears | Cargo::Arrows)))
+            .filter(|&(c, want)| {
+                let metal = match c {
+                    Cargo::Spears | Cargo::Arrows => self.iron > 0,
+                    Cargo::Mail => self.iron >= 2 && self.coal > 0,
+                    _ => true,
+                };
+                self.stock(c) < want && self.stock(c) < self.capacity(c) && metal
+            })
             .max_by(|a, b| short(a).total_cmp(&short(b)))
             .map(|(c, _)| c)
     }

@@ -116,6 +116,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("F9 SUPPLY", Tool::Build(Kind::ArrowSupply)),
             ("F7 BOWMEN", Tool::Build(Kind::Archery)),
             ("F8 SPEARMEN", Tool::Build(Kind::Barracks)),
+            ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
             ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
         ],
     ),
@@ -1055,7 +1056,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
-        Kind::Weaponsmith => &["MAKES A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
+        Kind::Weaponsmith => &["A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD, IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
         Kind::Arrowsmith => &["MAKES A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON", "WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
@@ -1120,6 +1121,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Weaponsmith | Kind::Barracks) => &ICONS[Cargo::Spears as usize],
         Some(Kind::Arrowsmith | Kind::ArrowSupply) => &ICONS[Cargo::Arrows as usize],
         Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
+        Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Archery) => &ICONS[Cargo::Bows as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
@@ -1671,6 +1673,7 @@ impl Session {
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge | Kind::GuardPost => kind.name().to_string(),
             Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
+            Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::Archery | Kind::Barracks => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
         }

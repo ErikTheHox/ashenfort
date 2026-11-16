@@ -80,6 +80,10 @@ pub struct Soldier {
     pub fought: u16,
     /// The store they are fetching arrows from.
     pub store: u16,
+    /// Armour worn: 0 none, 1 leather, 2 iron.
+    pub armour: u8,
+    /// A traveller hired for the fight, who walks on after it.
+    pub merc: bool,
 }
 
 impl Soldier {
@@ -103,7 +107,24 @@ impl Soldier {
             cool: 0,
             fought: u16::MAX,
             store: NONE,
+            armour: 0,
+            merc: false,
         }
+    }
+
+    /// The blows it takes to fell this soldier: more in armour.
+    pub fn toughness(&self) -> u8 {
+        SOLDIER_WOUNDS
+            + match self.armour {
+                1 => LEATHER_WOUNDS,
+                2 => IRON_WOUNDS,
+                _ => 0,
+            }
+    }
+
+    /// What it costs a day to keep.
+    fn pay(&self) -> u32 {
+        if self.merc { MERCENARY_PAY } else { SOLDIER_PAY }
     }
 
     /// Is the soldier out where they can be seen?
@@ -132,7 +153,7 @@ impl Game {
                 continue;
             }
             let (kind, at) = (b.kind(), (b.pose.x, b.pose.y));
-            let paid = (self.soldiers.len() as u32 + 1) * SOLDIER_PAY * GUARD_FUNDED;
+            let paid = (self.daily_pay() + SOLDIER_PAY) * GUARD_FUNDED;
             if kit(kind).iter().any(|&(c, n)| self.stock(c) < n) || self.coin < paid {
                 continue;
             }
@@ -186,7 +207,7 @@ impl Game {
     /// goes, and eats a meal from the stores nearest their garrison. Those
     /// with nothing to eat for STARVE_DAYS die.
     pub(super) fn keep_soldiers(&mut self) {
-        self.coin = self.coin.saturating_sub(self.soldiers.len() as u32 * SOLDIER_PAY);
+        self.coin = self.coin.saturating_sub(self.daily_pay());
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
             let at = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
@@ -205,6 +226,67 @@ impl Game {
             false
         });
         self.soldiers = soldiers;
+    }
+
+    /// What the soldiers cost a day.
+    fn daily_pay(&self) -> u32 {
+        self.soldiers.iter().map(Soldier::pay).sum()
+    }
+
+    /// Soldiers at their garrisons without armour put some on - each as they
+    /// come in, and every so often the rest.
+    fn armour_up(&mut self) {
+        let mut soldiers = std::mem::take(&mut self.soldiers);
+        for s in soldiers.iter_mut().filter(|s| s.duty == Duty::Garrison) {
+            self.don_armour(s);
+        }
+        self.soldiers = soldiers;
+    }
+
+    /// Armour from the stores nearest the garrison, if the soldier has none:
+    /// bowmen leather if there is any, spearmen iron.
+    fn don_armour(&mut self, s: &mut Soldier) {
+        if s.armour > 0 {
+            return;
+        }
+        let Some(at) = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
+        let order = if s.arm == Arm::Bow { [(Cargo::Leather, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::Leather, 1)] };
+        if let Some((c, worn)) = order.into_iter().find(|&(c, _)| self.take_near(c, 1, at) == 1) {
+            self.tally(c, 0, 1);
+            s.armour = worn;
+        }
+    }
+
+    /// When the dead come and there are too few soldiers to meet them -
+    /// fewer than COUNTER_SOLDIERS for each - travellers out and about in
+    /// the village are hired into the garrisons with room: bowmen while there
+    /// are fewer than three to each spearman, else spearmen. They bring their
+    /// own weapons and leather armour, and cost MERCENARY_PAY a day.
+    fn hire_mercenaries(&mut self) {
+        let wanted = self.skeletons.len() * COUNTER_SOLDIERS;
+        while self.soldiers.len() < wanted && self.coin >= (self.daily_pay() + MERCENARY_PAY) * GUARD_FUNDED {
+            let (spears, bows) = self.soldiers.iter().fold((0, 0), |(s, b), m| if m.arm == Arm::Spear { (s + 1, b) } else { (s, b + 1) });
+            let room = |kind: Kind| (0..self.buildings.len()).find(|&g| self.buildings[g].as_ref().is_some_and(|b| b.built && b.kind() == kind && (b.residents as u32) < GARRISON_SIZE));
+            let first = if bows < spears * 3 { [Kind::Archery, Kind::Barracks] } else { [Kind::Barracks, Kind::Archery] };
+            let Some((g, kind)) = first.into_iter().find_map(|k| room(k).map(|g| (g, k))) else { return };
+            let Some(i) = (0..self.npcs.len()).find(|&i| {
+                let n = &self.npcs[i];
+                n.guest && n.visible() && !matches!(n.state, npc::State::Arrive | npc::State::Leave | npc::State::Gone)
+            }) else {
+                return;
+            };
+            let n = self.npcs.swap_remove(i);
+            self.release(&n);
+            let arm = if kind == Kind::Archery { Arm::Bow } else { Arm::Spear };
+            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm);
+            (s.merc, s.armour) = (true, 1);
+            self.route_soldier(&mut s, g as u16);
+            if let Some(b) = self.buildings[g].as_mut() {
+                b.residents += 1;
+            }
+            self.soldiers.push(s);
+            self.hired += 1;
+        }
     }
 
     /// The soldier's place at the garrison is free again.
@@ -230,7 +312,21 @@ impl Game {
     /// arrows in the air.
     pub(super) fn step_soldiers(&mut self) {
         if self.clock.tick.is_multiple_of(20) {
+            let (cx, cy) = self.centre();
+            if self.dead_near(cx, cy, THREAT_RADIUS) {
+                self.hire_mercenaries();
+            } else {
+                // Hired swords back at a garrison with the dead gone walk on.
+                let gone: Vec<usize> = (0..self.soldiers.len()).rev().filter(|&k| self.soldiers[k].merc && self.soldiers[k].duty == Duty::Garrison).collect();
+                for k in gone {
+                    let s = self.soldiers.swap_remove(k);
+                    self.discharge(&s);
+                }
+            }
             self.form_lances();
+        }
+        if self.clock.tick % RECRUIT_TICKS == 37 {
+            self.armour_up();
         }
         self.step_lances();
         let t = self.clock.day_frac();
@@ -246,6 +342,7 @@ impl Game {
                     if walk(s, SOLDIER_SPEED) {
                         s.duty = Duty::Garrison;
                         self.fill_quiver(s, s.garrison);
+                        self.don_armour(s);
                     }
                 }
                 Duty::Garrison => {

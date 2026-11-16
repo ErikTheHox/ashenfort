@@ -363,6 +363,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Well => Some(Cargo::Water),
         Kind::Brewery => Some(Cargo::Ale),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => Some(b.making),
+        Kind::Leatherworker => Some(Cargo::Leather),
         _ => None,
     }
 }
@@ -387,6 +388,7 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Mill => Some((Cargo::Grain, Cargo::Flour, 1, 1, MILL_TICKS)),
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
+        Kind::Leatherworker => Some((Cargo::Hides, Cargo::Leather, 2, 1, LEATHER_TICKS)),
         // A well needs nothing brought to it.
         Kind::Well => Some((Cargo::Water, Cargo::Water, 0, 1, WELL_TICKS)),
         _ => None,
@@ -797,6 +799,8 @@ impl Game {
                     Cargo::Spears => (Cargo::Wood, Cargo::Spears, 1, 1, SPEAR_TICKS),
                     Cargo::Shields => (Cargo::Wood, Cargo::Shields, 2, 1, SHIELD_TICKS),
                     Cargo::Bows => (Cargo::Wood, Cargo::Bows, 2, 1, BOW_TICKS),
+                    // Nothing is brought for armour: the iron and coal come from the stores.
+                    Cargo::Mail => (Cargo::Wood, Cargo::Mail, 0, 1, MAIL_TICKS),
                     _ => (Cargo::Wood, Cargo::Arrows, 1, 1, ARROW_TICKS),
                 })
             }
@@ -851,7 +855,7 @@ impl Game {
             Kind::Brewery => self.barrels > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry().is_some() && self.can_process(b, self.recipe_of(job))),
-            Kind::Weaponsmith | Kind::Arrowsmith => b.stored > 0 || (self.armament(b.kind()).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => b.stored > 0 || (self.armament(b.kind()).is_some() && self.can_process(b, self.recipe_of(job))),
             // More horses while mines want their pairs or horse carts their
             // horses - and while the herd is fed.
             // (First, its pen is to be cleared.)
@@ -1696,7 +1700,7 @@ impl Game {
                 match kind {
                     // Out on the pier.
                     Kind::Dock => (n.x, n.y) = pose.world(0.0, -16.0 - (n.id % 2 * 8) as f32),
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
                     _ => return self.pick_field_spot(n),
@@ -1729,7 +1733,7 @@ impl Game {
         // A carpenter's, a weaponsmith's or an arrowsmith's stops once nothing more is wanted.
         let unwanted = match self.kind_of(n.job) {
             Some(Kind::Carpenter) => self.carpentry().is_none(),
-            Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith)) => b_stored(self, n.job) == 0 && self.armament(kind).is_none(),
+            Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker)) => b_stored(self, n.job) == 0 && self.armament(kind).is_none(),
             _ => false,
         };
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
@@ -1763,12 +1767,19 @@ impl Game {
                 }
                 self.tally(Cargo::Barrels, 0, 1);
             }
-            // A spear or a sheaf of arrows takes a unit of iron for its heads.
-            if matches!(to, Cargo::Spears | Cargo::Arrows) {
-                if self.take_near(Cargo::Iron, 1, at) == 0 {
-                    return self.rethink(n, phase, day);
-                }
-                self.tally(Cargo::Iron, 0, 1);
+            // A spear or a sheaf of arrows takes a unit of iron for its
+            // heads; iron armour two of iron and one of coal.
+            let metal: &[(Cargo, u32)] = match to {
+                Cargo::Spears | Cargo::Arrows => &[(Cargo::Iron, 1)],
+                Cargo::Mail => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
+                _ => &[],
+            };
+            if metal.iter().any(|&(c, k)| self.stock(c) < k) {
+                return self.rethink(n, phase, day);
+            }
+            for &(c, k) in metal {
+                let got = self.take_near(c, k, at);
+                self.tally(c, 0, got);
             }
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
             b.input -= need;
@@ -1931,7 +1942,7 @@ impl Game {
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),

@@ -909,6 +909,7 @@ fn garrison_enlists_villagers() {
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Spears, 20);
     game.set_stock(Cargo::Shields, 20);
+    game.set_stock(Cargo::Mail, 20);
     game.coin = 0;
     run(&mut game, DAY_TICKS / 2);
     assert!(game.soldiers.is_empty(), "nobody enlists with no coin to pay them");
@@ -921,6 +922,36 @@ fn garrison_enlists_villagers() {
     assert!(soldiers * 3 <= grown + soldiers, "at most a third under arms: {soldiers} of {}", grown + soldiers);
     assert_eq!(game.buildings[g as usize].as_ref().unwrap().residents as usize, soldiers);
     assert_eq!(game.spears, 20 - soldiers as u32, "each took a spear");
+    run(&mut game, RECRUIT_TICKS as u32);
+    assert!(game.soldiers.iter().filter(|s| s.duty == final_defense::sim::war::Duty::Garrison).all(|s| s.armour == 2), "spearmen at the garrison put on iron armour");
+}
+
+/// With the dead at the door and too few soldiers, travellers are hired into
+/// the garrison - with their own arms - and walk on when it is over.
+#[test]
+fn travellers_are_hired_when_it_is_dire() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = bare_game(39);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.set_stock(Cargo::Food, 1_000);
+    game.add_settlers(10);
+    for n in game.npcs.iter_mut().take(6) {
+        n.guest = true;
+    }
+    game.coin = 1_000;
+    run(&mut game, 100);
+    assert!(game.soldiers.is_empty(), "nobody is hired with no dead about");
+    let (x, y) = (256.0, 40.0);
+    game.skeletons.push(Skeleton { id: 0, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+    run(&mut game, 40);
+    let hired = game.soldiers.len();
+    assert!(hired > 0 && hired <= COUNTER_SOLDIERS, "a few hired for one skeleton: {hired}");
+    assert!(game.soldiers.iter().all(|s| s.merc && s.arrows as u32 == ARROWS_CARRIED && s.armour == 1), "with their own bows, arrows and leather");
+    assert_eq!(game.bows, 0, "nothing from the stores");
+    game.skeletons.clear();
+    run(&mut game, DAY_TICKS / 4);
+    assert!(game.soldiers.is_empty(), "the hired walk on once the dead are gone");
 }
 
 /// The dead come on the morning they are due, walk in on the town hall and
@@ -936,9 +967,10 @@ fn the_dead_come_and_houses_burn() {
     game.set_stock(Cargo::Food, 1_000);
     game.raids = true;
     run(&mut game, DAY_TICKS / 2);
-    assert!(game.skeletons.is_empty(), "not before day {FIRST_RAID_DAY}");
+    assert_eq!(game.first_raid(), 2 * SEASON_DAYS + SEASON_DAYS / 2, "mid-autumn of the first year");
+    assert!(game.skeletons.is_empty(), "not before the first raid");
     // On to the night before the first raid.
-    game.clock.tick += (FIRST_RAID_DAY as u64 - 1) * DAY_TICKS as u64;
+    game.clock.tick = (game.first_raid() as u64 - 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
     run(&mut game, DAY_TICKS);
     assert_eq!(game.raids_sent, 1);
     let alight = (0..DAY_TICKS).any(|_| {

@@ -35,8 +35,8 @@ pub struct Skeleton {
 }
 
 impl Game {
-    /// Each morning from FIRST_RAID_DAY days after the town hall was marked,
-    /// and every RAID_DAYS after that, a group of RAID_GROUP sets out from
+    /// On the morning of the first raid (`Game::first_raid`), and every
+    /// RAID_DAYS after that, a group of RAID_GROUP sets out from
     /// the place they always come from - with a second group, now and then,
     /// as the years go by.
     pub(super) fn raise_dead(&mut self) {
@@ -44,7 +44,7 @@ impl Game {
             return;
         }
         let day = self.clock.day();
-        if day < self.founded + FIRST_RAID_DAY + self.raids_sent * RAID_DAYS {
+        if day < self.first_raid() + self.raids_sent * RAID_DAYS {
             return;
         }
         let Some((x, y)) = self.raid_from.or_else(|| self.find_raid_from()) else { return };
@@ -58,6 +58,14 @@ impl Game {
             self.next_skeleton += 1;
             self.skeletons.push(Skeleton { id, x: x + a.cos() * 6.0, y: y + a.sin() * 6.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false });
         }
+    }
+
+    /// The day the dead first come: mid-autumn, the first that falls once the
+    /// town hall has been marked.
+    pub fn first_raid(&self) -> u32 {
+        let mid = crate::time::AUTUMN as u32 * SEASON_DAYS + SEASON_DAYS / 2;
+        let day = self.founded / YEAR_DAYS * YEAR_DAYS + mid;
+        if day >= self.founded { day } else { day + YEAR_DAYS }
     }
 
     /// The place the dead come from: deep in the forest, RAID_DISTANCE from
@@ -264,7 +272,7 @@ impl Game {
             Prey::Soldier(id) => {
                 let Some(k) = self.soldiers.iter().position(|m| m.id == id) else { return };
                 self.soldiers[k].wounds += 1;
-                if self.soldiers[k].wounds >= SOLDIER_WOUNDS {
+                if self.soldiers[k].wounds >= self.soldiers[k].toughness() {
                     let m = self.soldiers.swap_remove(k);
                     self.discharge_fallen(&m);
                 }
