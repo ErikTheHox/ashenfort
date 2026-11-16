@@ -31,8 +31,9 @@ A river runs through the land, in at one edge of the map and out at the opposite
 loops back on itself. It sweeps in long curves with tighter bends on top, runs narrow on its
 straights and up to three times as wide on its bends,
 and here and there opens into a long, smooth-sided pool up to 150 pixels across - a lake of its
-own, with the river running in at one end and out at the other. In places an arm forks off and
-runs to the edge on its own; an arm never opens into a pool. It never runs through the starting
+own, with the river running in at one end and out at the other. In places an arm comes in from
+the edge to join it - where the two run close, the land between is water and they run as one -
+and below each join the river is a third wider; an arm never opens into a pool. It never runs through the starting
 glade but passes some 260 pixels from it. There are no fords: water is crossed by bridge or not
 at all. Fishing docks stand on its banks, or on a lake's.
 

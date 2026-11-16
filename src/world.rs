@@ -225,10 +225,16 @@ const LAKE_SCALE: f32 = 560.0;
 const RIVER_BEND_SPAN: usize = 40;
 const RIVER_BEND_WIDEN: f32 = 6.0;
 const RIVER_BEND_MOST: f32 = 2.0;
+/// Where an arm runs this close to the main stream - a strip of land
+/// narrower than this between them - the two run as one; and below where an
+/// arm joins, the river is this much wider.
+const RIVER_MERGE: f32 = 24.0;
+const RIVER_JOIN_WIDEN: f32 = 0.35;
 
 /// Where a river runs: its centre across the map, at every step along it.
 /// It flows one way from edge to edge, never doubling back and never closing
-/// a loop. Here and there an arm forks off and runs to the edge on its own.
+/// a loop. Here and there an arm comes in from the edge to join it, and below
+/// the join the river runs wider.
 struct River {
     /// Whether it runs west to east (else north to south).
     across: bool,
@@ -237,6 +243,9 @@ struct River {
     channels: Vec<Vec<(f32, f32)>>,
     /// How far the main stream bows at each point, and to which side.
     bends: Vec<f32>,
+    /// For each side channel at every point along: how much of the land
+    /// between it and the main stream is water, out from its inner bank.
+    fills: Vec<Vec<f32>>,
 }
 
 impl River {
@@ -262,32 +271,50 @@ impl River {
         };
         let bends: Vec<f32> = (0..size).map(bow).collect();
         let bend = |t: usize| bends[t].abs();
-        // (The stream spreads on its bends; a pool is smooth-sided.)
+        // Two arms, each joining the main stream from the side away from the
+        // start, drawing further from it all the way to the edge of the map:
+        // where it joins, how long it takes to draw away, and how far.
+        let arms: Vec<(f32, f32, f32)> = (0..2u32)
+            .map(|k| {
+                let from = size as f32 * (0.1 + 0.4 * k as f32 + 0.3 * hash01(seed, 9 + k, 0x79));
+                let len = 900.0 + 900.0 * hash01(seed, 11 + k, 0x79);
+                (from, len, side * (250.0 + 350.0 * hash01(seed, 13 + k, 0x79)))
+            })
+            .collect();
+        // (The stream spreads on its bends, and below each arm; a pool is smooth-sided.)
         let main: Vec<(f32, f32)> = (0..size)
             .map(|t| {
-                let spread = stream(t as f32) * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(RIVER_BEND_MOST));
+                let joined: f32 = arms.iter().map(|&(from, _, _)| 1.0 + RIVER_JOIN_WIDEN * smoothstep(0.0, 150.0, from - t as f32)).product();
+                let spread = stream(t as f32) * joined * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(RIVER_BEND_MOST));
                 (centre[t], spread + (RIVER_POOL - spread).max(0.0) * pool(t as f32))
             })
             .collect();
         let mut channels = vec![main];
-        // Two forks, each an arm that leaves the main stream - away from the
-        // start - and draws further from it all the way to the edge of the map.
-        for k in 0..2u32 {
-            let from = size as f32 * (0.1 + 0.4 * k as f32 + 0.3 * hash01(seed, 9 + k, 0x79));
-            let len = 900.0 + 900.0 * hash01(seed, 11 + k, 0x79);
-            let out = side * (250.0 + 350.0 * hash01(seed, 13 + k, 0x79));
-            let branch = (0..size)
+        let mut fills = Vec::new();
+        for &(from, len, out) in &arms {
+            let (branch, fill): (Vec<(f32, f32)>, Vec<f32>) = (0..size)
                 .map(|t| {
                     let u = (t as f32 - from) / len;
                     let (c, wd) = channels[0][t];
-                    // Before the fork the arm does not exist.
+                    // Below where it joins the arm does not exist.
                     // (It never opens into a pool: a lake has one river in and one out.)
-                    if u < 0.0 { (f32::MAX, 0.0) } else { (c + out * smoothstep(0.0, 1.0, u) + out * 0.3 * (u - 1.0).max(0.0), (wd * 0.7).min(RIVER_HALF_WIDTH.1 * 0.7)) }
+                    if u < 0.0 {
+                        return ((f32::MAX, 0.0), 0.0);
+                    }
+                    let off = out * smoothstep(0.0, 1.0, u) + out * 0.3 * (u - 1.0).max(0.0);
+                    let hw = (wd * 0.7).min(RIVER_HALF_WIDTH.1 * 0.7);
+                    // Where only a strip of land would part them, the land
+                    // between is water: one river, the land opening as a
+                    // wedge as they draw apart.
+                    let gap = off.abs() - hw - wd;
+                    let fill = (gap + wd * 0.5).max(0.0) * (1.0 - smoothstep(RIVER_MERGE, 2.0 * RIVER_MERGE, gap));
+                    ((c + off, hw), fill)
                 })
-                .collect();
+                .unzip();
             channels.push(branch);
+            fills.push(fill);
         }
-        River { across, channels, bends }
+        River { across, channels, bends, fills }
     }
 
     /// Is this river pixel on a sand bar? Where the main stream bends, sand
@@ -343,16 +370,24 @@ impl River {
     fn depth(&self, x: usize, y: usize) -> (f32, f32) {
         let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
         let (mut best, mut wide) = (0.0f32, 0.0f32);
-        for ch in &self.channels {
+        for (k, ch) in self.channels.iter().enumerate() {
             let (centre, hw) = ch[t];
             if hw == 0.0 {
                 continue;
             }
             let next = ch[(t + 1).min(ch.len() - 1)].0;
-            let slope = if next == f32::MAX { 0.0 } else { next - centre };
-            let d = (c - centre).abs() / (1.0 + slope * slope).sqrt();
+            let stretch = if next == f32::MAX { 1.0 } else { (1.0 + (next - centre).powi(2)).sqrt() };
+            let d = (c - centre).abs() / stretch;
             if d < hw && 2.0 - d / hw > best {
                 (best, wide) = (2.0 - d / hw, hw);
+            }
+            // The land a side channel fills toward the main stream, shallow.
+            if k > 0 {
+                let toward = (self.channels[0][t].0 - centre).signum();
+                let past = (c - centre) * toward - hw * stretch;
+                if past >= 0.0 && past < self.fills[k - 1][t] && best < 1.2 {
+                    (best, wide) = (1.2, hw);
+                }
             }
         }
         (best, wide)

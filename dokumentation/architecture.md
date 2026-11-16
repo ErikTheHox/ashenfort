@@ -259,8 +259,10 @@ of a fire pit with no wood are drawn as ash. No separate layer or per-pixel buil
 needed.
 
 The river (`world::River`) is a centre line per step along one axis, so it can only run from
-edge to edge; forks are copies of it pushed steadily aside. Its width grows on bends, measured
-by how far the centre bows out of line over 40 pixels either way.
+edge to edge; arms are copies of it pushed steadily aside. Its width grows on bends, measured
+by how far the centre bows out of line over 40 pixels either way, and below each arm's join.
+Where an arm runs within `RIVER_MERGE` of the main stream, `River::fills` floods the land between,
+measured straight across rather than square to the arm, so a slanting arm never overreaches.
 
 Fences and bridges are cover values below `C_BUILDING`. A cell with any fence pixel is blocked
 (`nav::scan_cell`); since the pathfinder never cuts corners, a one-pixel fence seals what it
