@@ -223,6 +223,8 @@ pub struct Npc {
     pub look: (f32, f32),
     /// Moving into a house just built, with a bundle of belongings.
     pub bundle: bool,
+    /// What a hauler pulls: 0 nothing, 1 a cart, 2 a horse cart.
+    pub cart: u8,
     pub exit: (f32, f32),
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
@@ -272,6 +274,7 @@ impl Npc {
             chat_until: 0,
             look: (x, y),
             bundle: false,
+            cart: 0,
             exit: (x, y),
             stroll: NONE,
             drop: NONE,
@@ -288,6 +291,11 @@ impl Npc {
     /// Children do not work; they grow up after CHILD_DAYS.
     pub fn adult(&self, day: u32) -> bool {
         day as i32 - self.born >= CHILD_DAYS
+    }
+
+    /// How much they can carry at once: more with a cart.
+    pub fn capacity(&self) -> u32 {
+        CARRY_MAX as u32 * [1, CART_LOADS, HORSE_CART_LOADS][self.cart as usize]
     }
 
     /// When their evening ends, against the common hour. Those of one fire
@@ -430,6 +438,29 @@ impl Game {
         true
     }
 
+    /// Takes a cart from a store for the hauler: a horse cart while one of
+    /// the spare horses fed today is free to draw it, else a hand cart.
+    fn take_cart(&mut self, n: &mut Npc, store: u16) {
+        if n.cart > 0 {
+            return;
+        }
+        let horse = self.carts_out[1] < self.spare_horses && self.held_at(store, Cargo::HorseCarts) > 0;
+        let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
+        if self.take(store, cargo, 1) == 1 {
+            n.cart = kind;
+            self.carts_out[kind as usize - 1] += 1;
+        }
+    }
+
+    /// Puts the hauler's cart into a store, if it has room for one.
+    pub(super) fn return_cart(&mut self, n: &mut Npc, store: u16) {
+        let cargo = if n.cart == 2 { Cargo::HorseCarts } else { Cargo::Carts };
+        if n.cart > 0 && self.put(store, cargo, 1) == 1 {
+            self.carts_out[n.cart as usize - 1] -= 1;
+            n.cart = 0;
+        }
+    }
+
     fn far_from_town(&self, n: &Npc) -> bool {
         let (x, y) = self.centre();
         (n.x - x).hypot(n.y - y) > CAMP_FAR
@@ -465,6 +496,10 @@ impl Game {
 
     /// Frees the villager's bed, job and errand.
     pub(super) fn release(&mut self, n: &Npc) {
+        // A cart left with nobody to pull it is lost.
+        if n.cart > 0 {
+            self.carts_out[n.cart as usize - 1] -= 1;
+        }
         if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
             b.builders = b.builders.saturating_sub(1);
         }
@@ -763,7 +798,8 @@ impl Game {
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry().is_some() && self.can_process(b, self.recipe_of(job))),
             // More horses while there are fewer than a pair for every mine, and they are fed.
-            Kind::Stable => self.horses < HORSES_PER_MINE * self.mines().count() as u32 && b.horsed,
+            // And one for every horse cart.
+            Kind::Stable => self.horses < HORSES_PER_MINE * self.mines().count() as u32 + self.horse_carts + self.carts_out[1] && b.horsed,
             Kind::Market => true,
             _ => false,
         }
@@ -805,6 +841,15 @@ impl Game {
             // A load being carried on to another store is not handed in here.
             if !n.fuel_load && (n.drop == NONE || n.drop == n.at) {
                 self.unload(n);
+            }
+            // A cart goes back into store once its load is delivered - a
+            // logistics hauler's only at the end of the day; and a logistics
+            // hauler sets out with one from the center.
+            let dedicated = self.kind_of(n.job) == Some(Kind::Logistics);
+            if n.cart > 0 && n.carry == 0 && (!dedicated || phase != Phase::Day) {
+                self.return_cart(n, n.at);
+            } else if dedicated && n.cart == 0 && phase == Phase::Day && n.at == n.job {
+                self.take_cart(n, n.at);
             }
             self.eat(n, phase, day);
             // Of an evening, a load of fuel to carry home.
@@ -900,8 +945,10 @@ impl Game {
         // With nothing else to do, idle hands help out when supplies are low:
         // felling the nearest trees - which near a town is how the ground gets
         // cleared - or foraging in the woods.
+        let dedicated = trade == Some(Kind::Logistics);
         if free
             && errand == NONE
+            && !dedicated
             && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
         {
             // At most a quarter of the village fells trees at once; the rest
@@ -946,9 +993,15 @@ impl Game {
                     Want::Loiter(self.rounds(n, hall, false))
                 } else if resting {
                     Want::Home
+                } else if dedicated && n.cart == 0 && n.at != n.job && self.buildings[n.job as usize].as_ref().is_some_and(|b| b.goods[Cargo::Carts as usize] + b.goods[Cargo::HorseCarts as usize] > 0) {
+                    // A logistics hauler sets out with a cart from the center.
+                    Want::Hub(n.job, State::ToStore)
                 } else if errand != NONE {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
                     Want::Hub(errand, if built { State::ToFetch } else { State::ToBuild })
+                } else if dedicated {
+                    // Nothing to haul: waiting at the center.
+                    Want::Loiter(n.job)
                 } else {
                     // Nothing to do: to the fire - or, for some, the market near by.
                     Want::Loiter(self.nearest_market(n).filter(|_| n.id % 3 == 1).unwrap_or(own_fire))
@@ -1130,7 +1183,8 @@ impl Game {
             (best, haul) = (from, Some(k));
         }
         if let Some(h) = haul.map(|k| &mut self.hauls[k]) {
-            h.loads -= 1;
+            // A cart takes several loads at once.
+            h.loads -= (n.capacity() / CARRY_MAX as u32).min(h.loads as u32) as u8;
             (n.drop, n.cargo) = (h.to, h.cargo);
         }
         if let Some(Some(b)) = self.buildings.get_mut(best as usize) {
@@ -1348,6 +1402,9 @@ impl Game {
         if deep_snow && wear < WEAR_TRAMPLED {
             speed *= SNOW_PACE;
         }
+        if n.cart == 2 {
+            speed *= HORSE_CART_PACE;
+        }
         let (dx, dy) = (tx - n.x, ty - n.y);
         let d = (dx * dx + dy * dy).sqrt();
         let (nx, ny) = if d <= speed {
@@ -1431,8 +1488,9 @@ impl Game {
                     }
                     (n.cargo, n.carry) = (cargo, take);
                 } else if n.dest == n.site && n.drop != NONE {
-                    // A load to carry on to another store.
-                    n.carry = self.take(n.dest, n.cargo, CARRY_MAX as u32) as u8;
+                    // A load to carry on: with a cart from here, if there is one.
+                    self.take_cart(n, n.dest);
+                    n.carry = self.take(n.dest, n.cargo, n.capacity()) as u8;
                     if n.carry == 0 {
                         n.drop = NONE;
                     }

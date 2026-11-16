@@ -118,7 +118,7 @@ Decided 2026-11-16, in this order:
       the player on a store's panel. That gives the haulers their loads: toward those who use the
       goods, and into workshops. Idle crews carry their own goods out first. *(done)*
    b. Haulers carry with carts. A logistics center has dedicated haulers and horse carts at a
-      hitching rail; each horse cart in use needs a fed horse.
+      hitching rail; each horse cart in use needs a fed horse. *(done)*
 
 ## Life in the village (decided 2026-11-16)
 

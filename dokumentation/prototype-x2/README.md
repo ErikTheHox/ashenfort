@@ -141,6 +141,12 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Economy, phase 7b: carts and the logistics center (2026-11-16)
+
+- **Horse cart** (`carts_on_the_way.png`): a logistics hauler bringing wood from the yard by the woodcutter, at the right edge. The driver leads, then the horse, then the wagon with its load. A hand cart is a small box on two wheels behind its hauler.
+- **Logistics center** (`carts_on_the_way.png` bottom, `small.png` right): a cart shed with a stable behind it. The spare horses stand tied at the hitching rail, noses in the hay.
+- **Loads:** a hand cart carries three loads and a horse cart six, faster. Each horse cart in use needs a spare horse that was fed that day.
+
 ## Life, part 4: the market and going home together (2026-11-16)
 
 - **Winter dusk** (`village_winter_dusk_after.png`): the village after all four parts. Fires have benches, workplaces with nobody in them are dark, and people stand talking in the firelight.

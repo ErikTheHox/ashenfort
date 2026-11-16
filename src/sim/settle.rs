@@ -199,6 +199,10 @@ impl Game {
         if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (48.0, 120.0)) {
             return;
         }
+        // A logistics center, once there are carts and people enough to keep them busy.
+        if afford(Kind::Logistics) && of(Kind::Logistics) == 0 && pop >= LOGISTICS_PEOPLE && self.carts + self.horse_carts > 0 && self.found_at(Kind::Logistics, &stores, (48.0, 120.0)) {
+            return;
+        }
         // A carpenter's, once there are people for carts and stores for barrels.
         if afford(Kind::Carpenter) && of(Kind::Carpenter) == 0 && pop >= CARPENTER_PEOPLE && self.found_at(Kind::Carpenter, &stores, (48.0, 120.0)) {
             return;

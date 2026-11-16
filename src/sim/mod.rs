@@ -58,7 +58,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 14] = [
+pub const TRADES: [Kind; 15] = [
     Kind::Farm,
     Kind::Well,
     Kind::Hunter,
@@ -73,6 +73,7 @@ pub const TRADES: [Kind; 14] = [
     Kind::Mine,
     Kind::Stable,
     Kind::Brewery,
+    Kind::Logistics,
 ];
 
 /// Marks the town hall's map-wide field among the results of a refresh.
@@ -136,6 +137,10 @@ pub struct Game {
     pub barrels: u32,
     pub carts: u32,
     pub horse_carts: u32,
+    /// Carts and horse carts out with haulers, and the spare horses fed
+    /// today (those not at a mine's gin).
+    pub carts_out: [u32; 2],
+    pub spare_horses: u32,
     /// Horses raised: each one powers a mine.
     pub horses: u32,
     /// The share of the grown-ups who had ale yesterday: it cheers the work.
@@ -268,6 +273,8 @@ impl Game {
             barrels: 0,
             carts: 0,
             horse_carts: 0,
+            carts_out: [0, 0],
+            spare_horses: 0,
             horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
@@ -571,15 +578,26 @@ impl Game {
                 b.horsed = fed;
             }
         }
-        let stables: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Stable)).collect();
+        // The rest at the horse farms - or, with none, at a logistics
+        // center, or the town hall.
+        let at = |kind: Kind| (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == kind)).collect::<Vec<usize>>();
+        let mut stables = at(Kind::Stable);
+        let homes = !stables.is_empty();
+        if !homes {
+            stables = at(Kind::Logistics).into_iter().take(1).chain(self.hall.map(|h| h as usize)).take(1).collect();
+        }
         let count = stables.len() as u32;
+        let mut fed_all = left == 0 || count > 0;
         for (k, &i) in stables.iter().enumerate() {
             let share = left / count.max(1) + (k < (left % count.max(1)) as usize) as u32;
             let fed = share == 0 || eat(self, i, share);
-            if let Some(b) = self.buildings[i].as_mut() {
+            fed_all &= fed;
+            if let Some(b) = self.buildings[i].as_mut().filter(|_| homes) {
                 b.horsed = fed;
             }
         }
+        // Those fed may draw the horse carts.
+        self.spare_horses = if fed_all { left } else { 0 };
     }
 
     /// What a carpenter's should make next, if anything: of barrels (for the
@@ -591,8 +609,8 @@ impl Game {
         let pop = self.pop as u32;
         [
             (Cargo::Barrels, self.barrels, larders * BARRELS_COUNTED + breweries * 4),
-            (Cargo::Carts, self.carts, pop / CART_PEOPLE),
-            (Cargo::HorseCarts, self.horse_carts, pop / HORSE_CART_PEOPLE),
+            (Cargo::Carts, self.carts + self.carts_out[0], pop / CART_PEOPLE),
+            (Cargo::HorseCarts, self.horse_carts + self.carts_out[1], pop / HORSE_CART_PEOPLE),
         ]
         .into_iter()
         .filter(|&(c, have, want)| have < want && self.stock(c) < self.capacity(c))

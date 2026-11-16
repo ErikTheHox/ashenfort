@@ -102,6 +102,7 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
             ("G STORE", Tool::Build(Kind::Warehouse)),
             ("5 YARD", Tool::Build(Kind::StorageYard)),
             ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
+            ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
             ("Z BRIDGE", Tool::Build(Kind::Bridge)),
             ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
             ("X CLEAR", Tool::Bulldoze),
@@ -934,6 +935,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY, OR GRAIN", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
+        Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -989,6 +991,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
         Some(Kind::StorageYard) => &ICONS[Cargo::Wood as usize],
         Some(Kind::Carpenter) => &ICONS[Cargo::Barrels as usize],
+        Some(Kind::Logistics) => &ICONS[Cargo::HorseCarts as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
 }
@@ -1519,6 +1522,7 @@ impl Session {
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
             Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
+            Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
             Kind::Carpenter => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),

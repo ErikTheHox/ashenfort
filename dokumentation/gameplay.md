@@ -131,6 +131,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Horse farm | `8` | Stable with a fenced pen behind it where the spare horses graze in pairs and go to the hay, a trough and hay in front | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer than two horses for every mine and its horses are fed; a pair walks the capstan of a mine, which then digs half again as fast |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first |
 | Carpenter | `0` | Planked workshop with an open lean-to (a sawhorse with a log across it), barrels and a cart's frame before the door, boards stacked at the end | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 60). It finishes what is on its benches first |
+| Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there | 3 | 25 | Three haulers who do nothing but carry, each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them) |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, an anvil and a quenching trough | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
@@ -183,6 +184,7 @@ still a site (two, for houses). In order of urgency:
 | 80 people | A stone mine on a stone node |
 | 70 people and a mine | A horse farm by the stores |
 | 40 people | A carpenter's by the stores |
+| 120 people, and a cart | A logistics center by the stores |
 | 100 people, and 20 stone | Town houses instead of cottages |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
@@ -272,15 +274,33 @@ The settings give the haulers their loads:
 
 Whoever has free hands takes the nearest load, an urgent one counting as four times as near; at
 most four loads are set out at a time between two stores. Free hands are the villagers without a
-trade, and the crew of any workplace that has nothing to do - its production target met, its yard
+trade, the logistics center's haulers, and the crew of any workplace that has nothing to do - its production target met, its yard
 full, or nothing to work on. Such a crew carries out what its own workplace has made before it
 looks for other work.
 
 Barrels: the first settlers bring ten. Each of the first twenty in a store gives it room for ten
 more food, meat, fish and ale. Each also keeps twenty of fish and meat: of a catch or a load of
 meat handed in at a store whose barrels are already full, a third spoils. A brewery fills one with
-every batch, so the barrels go out of the stores with the ale. Carts and horse carts are made and
-stored (a storage yard holds them too) for the haulers to come.
+every batch, so the barrels go out of the stores with the ale.
+
+### Carts
+
+A hauler who sets out from a store with a load to move takes a cart if the store holds one: a
+horse cart while one of the spare horses is free to draw it, else a hand cart. A hand cart carries
+three loads (30), a horse cart six (60) and goes half again as fast - so one hauler takes several
+of the loads waiting. Once the load is delivered the cart goes back into the store it was
+delivered to (any store with room for carts).
+
+The spare horses are those not working a mine's gin. They are fed each morning at the horse farms
+- or, with none, at the logistics center or the town hall - and only then can they draw a horse
+cart; each horse cart in use takes one. A horse farm breeds a horse for every horse cart as well
+as two for every mine.
+
+The logistics center's three haulers do nothing but carry: each goes there first in the morning
+for a cart or a horse cart, keeps it all day, and puts it back at the end of the day. With
+nothing to haul they wait at the center; they never go felling or foraging. Spare horses not out
+with a cart stand tied at its rail, four to a center, noses in the hay. A logistics center
+gathers carts, horse carts and hay from the other stores.
 
 Horses eat: each morning a unit of hay each, or grain when there is no hay, from the stores
 nearest where they are. They go two to a mine, the oldest mines first: a pair whose miners are at

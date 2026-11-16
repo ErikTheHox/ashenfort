@@ -1083,3 +1083,71 @@ fn haulers_stock_a_minded_market() {
     let (hauled, stocked, minders) = village(false);
     assert!(minders == 0 && !hauled && stocked == 0, "nobody minds it, nothing is brought ({minders} minding, hauls {hauled}, {stocked} food)");
 }
+
+/// A hauler fetching from a store that holds a cart takes it, and carries
+/// three loads at once; at the far end the cart goes back into store.
+#[test]
+fn a_cart_triples_a_load() {
+    let mut game = bare_game(28);
+    let hall = game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let yard = game.place_built(pose(Kind::StorageYard, 400.0, 256.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 440.0, 300.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 300);
+    game.set_stock(Cargo::Wood, 0);
+    game.put(yard, Cargo::Wood, 150);
+    game.put(yard, Cargo::Carts, 2);
+    let mut most = 0;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        most = most.max(game.npcs.iter().filter(|n| n.cart == 1 && n.cargo == Cargo::Wood).map(|n| n.carry as u32).max().unwrap_or(0));
+    }
+    assert_eq!(most, CARRY_MAX as u32 * CART_LOADS, "a cart should carry three loads");
+    let held = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().goods[c as usize];
+    assert!(held(hall, Cargo::Wood) >= most, "the wood should have reached the hall");
+    assert_eq!(held(hall, Cargo::Carts) + held(yard, Cargo::Carts) + game.carts_out[0], 2, "no cart lost or made");
+}
+
+/// Logistics haulers set out with a horse cart from their center while a
+/// spare horse, fed, is free to draw it - else with a hand cart.
+#[test]
+fn logistics_haulers_take_horse_carts_with_fed_horses() {
+    let run_with = |horses: u32| {
+        let mut game = bare_game(29);
+        game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+        }
+        let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+        let yard = game.place_built(pose(Kind::StorageYard, 420.0, 256.0, -1.0, 0.0)).unwrap();
+        game.place_built(pose(Kind::Woodcutter, 460.0, 300.0, -1.0, 0.0)).unwrap();
+        // A woodcutter's pair, and the center's three.
+        game.add_settlers(5);
+        game.set_stock(Cargo::Food, 300);
+        game.set_stock(Cargo::Hay, 50);
+        game.set_stock(Cargo::Wood, 0);
+        game.put(center, Cargo::HorseCarts, 2);
+        game.put(center, Cargo::Carts, 2);
+        game.horses = horses;
+        // The horses are first fed the next morning; then there is wood to move.
+        run(&mut game, DAY_TICKS);
+        game.put(yard, Cargo::Wood, 200);
+        let (mut most, mut pulled) = (0, [false; 3]);
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            for n in game.npcs.iter().filter(|n| n.job == center) {
+                pulled[n.cart as usize] = true;
+                most = most.max(n.carry as u32);
+            }
+            assert!(game.carts_out[1] <= game.spare_horses, "no horse cart without a fed horse");
+        }
+        (most, pulled)
+    };
+    let (most, pulled) = run_with(2);
+    assert!(pulled[2] && most > CARRY_MAX as u32 * CART_LOADS, "with fed horses, horse carts (most carried {most})");
+    let (_, pulled) = run_with(0);
+    assert!(!pulled[2] && pulled[1], "with no horses, hand carts only");
+}

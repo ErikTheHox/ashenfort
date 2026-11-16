@@ -252,6 +252,16 @@ pub const START_BARRELS: u32 = 10;
 pub const CARPENTER_PEOPLE: usize = 40;
 pub const CART_PEOPLE: u32 = 25;
 pub const HORSE_CART_PEOPLE: u32 = 60;
+/// A hauler with a cart carries CART_LOADS times as much; with a horse cart
+/// HORSE_CART_LOADS times, at HORSE_CART_PACE. A horse cart needs one of
+/// the spare horses - those not at a mine's gin - fed that day.
+pub const CART_LOADS: u32 = 3;
+pub const HORSE_CART_LOADS: u32 = 6;
+pub const HORSE_CART_PACE: f32 = 1.4;
+/// A logistics center: room for carts, horse carts and hay; villagers found
+/// one at LOGISTICS_PEOPLE once they have a cart.
+pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 8, 60);
+pub const LOGISTICS_PEOPLE: usize = 120;
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
 pub const ALE_RESERVE: u32 = 20;

@@ -147,6 +147,7 @@ impl Renderer {
         animals_pass(game, cam, self.time, frame);
         horses_pass(game, cam, self.time, frame);
         camps_pass(game, cam, flicker, frame);
+        carts_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
         yards_pass(game, cam, frame);
@@ -788,6 +789,17 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
         }
     }
+    // Spare horses not out with a cart: up to four at each logistics
+    // center's rail, nose to the hay; the rest at the horse farms.
+    left = left.saturating_sub(game.carts_out[1]);
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
+        let tied = left.min(crate::sim::building::RAIL_SPOTS.len() as u32);
+        for &u in &crate::sim::building::RAIL_SPOTS[..tied as usize] {
+            let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
+            horse(frame, x, y, heading(b, 0.0, -1.0));
+        }
+        left -= tied;
+    }
     // The spare horses at the horse farms, in pairs: from a grazing spot
     // to one of the hay bales and back, now and then.
     let stables: Vec<&crate::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).collect();
@@ -819,9 +831,9 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
         }
     }
-    // A group of settlers' wagon: the horse behind its driver, drawing a
-    // wagon with a load under canvas.
-    for n in game.npcs.iter().filter(|n| n.wagon && n.visible()) {
+    // A group of settlers' wagon, or a hauler's horse cart: the horse beside
+    // its driver, drawing a wagon - under canvas, or with its load showing.
+    for n in game.npcs.iter().filter(|n| (n.wagon || n.cart == 2) && n.visible()) {
         // Which way they are going: toward the next point on their way.
         let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
         let d = (tx - n.x).hypot(ty - n.y).max(0.001);
@@ -833,7 +845,8 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let (long, wide): (i32, i32) = if z == 1 { (3, 1) } else { (1, 0) };
         for k in -long..=long {
             for s in -wide..=wide {
-                let colour = if k.abs() == long { [112, 78, 46] } else if s == 0 { [214, 204, 176] } else { [186, 176, 150] };
+                let bed = if n.wagon { [214, 204, 176] } else if n.carry > 0 { [150, 120, 80] } else { [126, 92, 58] };
+                let colour = if k.abs() == long { [112, 78, 46] } else if s == 0 { bed } else { [bed[0] - 28, bed[1] - 28, bed[2] - 26] };
                 frame.put(fx + k * hx - s * hy, fy + k * hy + s * hx, colour);
             }
             // The wheels, fore and aft.
@@ -867,6 +880,29 @@ fn flags_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             frame.put(fx + dx, fy - 4 + lift, [214, 60, 48]);
             frame.put(fx + dx, fy - 3 + lift, [236, 220, 190]);
         }
+    }
+}
+
+/// Hand carts behind their haulers: a box on two wheels, the load in it.
+fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 1 {
+        return;
+    }
+    for n in game.npcs.iter().filter(|n| n.cart == 1 && n.visible()) {
+        let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
+        let d = (tx - n.x).hypot(ty - n.y).max(0.001);
+        let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x - ux * 5.0, n.y - uy * 5.0);
+        let (hx, hy) = (ux.round() as i32, uy.round() as i32);
+        let (sx, sy) = (-hy, hx);
+        let load = if n.carry > 0 { [168, 136, 92] } else { [96, 70, 46] };
+        for k in -1..=1 {
+            frame.put(fx + k * hx, fy + k * hy, load);
+            frame.put(fx + k * hx + sx, fy + k * hy + sy, [120, 86, 52]);
+            frame.put(fx + k * hx - sx, fy + k * hy - sy, [120, 86, 52]);
+        }
+        frame.put(fx + 2 * sx, fy + 2 * sy, [50, 38, 30]);
+        frame.put(fx - 2 * sx, fy - 2 * sy, [50, 38, 30]);
     }
 }
 

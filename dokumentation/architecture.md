@@ -231,6 +231,14 @@ where the load is put without counting as made again; a workshop, where it goes 
 `Building::input`; or a minded market, where it goes on the stalls (`Building::goods`). Markets
 have no carters of their own any more.
 
+A hauler's cart is `Npc::cart` (0 none, 1 hand cart, 2 horse cart); `Npc::capacity` is what they
+carry. `take_cart` takes one at the source store as a load is fetched (a horse cart only while
+`Game::carts_out[1] < Game::spare_horses`, the spare horses fed that morning by `feed_horses`), and
+`return_cart` puts it into the store where the load is delivered - or, for a logistics hauler, at
+the end of the day. While a cart is out it is in no store: `carts_out` holds it, and the
+carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
+many loads as the cart carries.
+
 ## Warmth
 
 A building's warmth is written into the `wear` layer under its footprint — a layer that is

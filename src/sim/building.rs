@@ -36,6 +36,7 @@ pub enum Kind {
     GuardPost,
     StorageYard,
     Carpenter,
+    Logistics,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -59,7 +60,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 24;
+pub const KINDS: usize = 25;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -163,6 +164,13 @@ const DOCK: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -23.0, 2.5, 16.0)];
 const SMITHY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0)];
 // An open yard of trodden earth behind a rail fence, its gate in front.
 const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
+// A logistics center: a long cart shed open to the yard, its barn of a
+// stable behind; the hitching rail before it is one of its yard things.
+const LOGISTICS: [Part; 2] = [rect(0.0, 0.0, 16.5, 8.5), rect(0.0, -15.0, 12.5, 6.5)];
+/// Where a logistics center's horses stand at the rail, along its front (u),
+/// and how far out (v, past the front).
+pub const RAIL_SPOTS: [f32; 4] = [-12.0, -7.0, 7.0, 12.0];
+pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
 const CARPENTER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
@@ -195,6 +203,7 @@ impl Kind {
             Kind::GuardPost => "GUARD POST",
             Kind::StorageYard => "STORAGE YARD",
             Kind::Carpenter => "CARPENTER",
+            Kind::Logistics => "LOGISTICS",
         }
     }
 
@@ -228,6 +237,7 @@ impl Kind {
             Kind::GuardPost => &GUARD_POST,
             Kind::StorageYard => &STORAGE_YARD,
             Kind::Carpenter => &CARPENTER,
+            Kind::Logistics => &LOGISTICS,
         }
     }
 
@@ -276,7 +286,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics => 9600,
             Kind::Dock => 8000,
             Kind::Market => 6400,
         }
@@ -292,7 +302,7 @@ impl Kind {
             Kind::Well | Kind::StorageYard => 8,
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics => 25,
             Kind::Warehouse | Kind::Mill => 30,
             Kind::Tavern => 35,
             Kind::Bridge => 50,
@@ -336,7 +346,7 @@ impl Kind {
     pub fn jobs(self) -> u8 {
         match self {
             Kind::Farm => 4,
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
             Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter => 2,
             Kind::Well => 1,
             _ => 0,
@@ -390,7 +400,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics)
     }
 
     /// How much of a good one store of this kind holds (none, if it is no
@@ -400,6 +410,12 @@ impl Kind {
             Kind::TownHall => HALL_STORE[cargo],
             Kind::Warehouse => WAREHOUSE_STORE[cargo],
             Kind::StorageYard => YARD_STORE[cargo],
+            Kind::Logistics => match cargo {
+                c if c == super::npc::Cargo::Carts as usize => LOGISTICS_STORE.0,
+                c if c == super::npc::Cargo::HorseCarts as usize => LOGISTICS_STORE.1,
+                c if c == super::npc::Cargo::Hay as usize => LOGISTICS_STORE.2,
+                _ => 0,
+            },
             _ => 0,
         }
     }
@@ -829,6 +845,8 @@ impl Pose {
             (Kind::StorageYard, _) => M_PADDOCK,
             // The workshop, and its open lean-to: a plank floor, a sawhorse
             // with a log across it.
+            // The cart shed under planks, and the stable behind it.
+            (Kind::Logistics, _) => gable_u(3),
             (Kind::Carpenter, 0) => gable_u(3),
             (Kind::Carpenter, _) => {
                 if pu.abs() < 0.6 && (-4.5..4.5).contains(&pv) {
@@ -1262,6 +1280,21 @@ impl Pose {
                         let inside = (1..5).contains(&du) && dv == 1;
                         put(-8.0 + du as f32, front + dv as f32, if inside { M_WELL } else { M_FRAME });
                     }
+                }
+            }
+            Kind::Logistics => {
+                // The hitching rail, on posts, with a gap at the door; and hay
+                // set out under it for the horses tied there.
+                for u in -14i32..=14 {
+                    if (-2..=2).contains(&u) {
+                        continue;
+                    }
+                    let post = u % 4 == 0 || u.abs() == 14 || u.abs() == 3;
+                    put(u as f32, front + RAIL_OUT - 3.0, if post { M_LOGS } else { M_FRAME });
+                }
+                for &u in &RAIL_SPOTS {
+                    put(u, front + RAIL_OUT - 4.0, M_HAY);
+                    put(u + 1.0, front + RAIL_OUT - 4.0, M_HAY);
                 }
             }
             Kind::Carpenter => {

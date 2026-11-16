@@ -131,6 +131,16 @@ impl Game {
                 }
             }
         }
+        // A logistics center gathers carts, horse carts and hay for its haulers.
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
+            for g in 0..GOODS {
+                b.flow[g] = match b.policy[g] {
+                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    Flow::Auto => Flow::Pull,
+                    set => set,
+                };
+            }
+        }
         for (k, &(s, ..)) in stores.iter().enumerate() {
             let Some(b) = self.buildings[s as usize].as_mut() else { continue };
             for g in 0..GOODS {

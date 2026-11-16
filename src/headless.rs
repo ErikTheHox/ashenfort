@@ -116,7 +116,7 @@ pub fn run(args: &Args) {
                     / homes.len().max(1) as f32;
                 println!("house spacing {near:.0}");
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} town houses {} horse farms {} horses {} guards {} posts {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} posts {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -138,6 +138,9 @@ pub fn run(args: &Args) {
                     count(Kind::Smithy),
                     count(Kind::Brewery),
                     count(Kind::Carpenter),
+                    count(Kind::Logistics),
+                    game.carts_out[0],
+                    game.carts_out[1],
                     count(Kind::TownHouse),
                     game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stable).map(|b| if b.built { b.workers as usize * 10 + 1 } else { 0 }).sum::<usize>(),
                     game.horses,
@@ -284,6 +287,46 @@ pub fn run(args: &Args) {
                     break;
                 }
             }
+        }
+        "carts" => {
+            // Haulers on the way with a hand cart and a horse cart, from a
+            // yard by a woodcutter to the town hall; and the logistics center.
+            let mut game = Game::with_world(World::blank(768), args.seed);
+            game.autonomy = false;
+            let hall = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 200.5, y: 384.5, dx: 1.0, dy: 0.0 }).unwrap_or(0);
+            for y in [280.5, 310.5, 460.5, 490.5] {
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 140.5, y, dx: 1.0, dy: 0.0 });
+            }
+            let center = game.place_built(Pose { span: 0, kind: Kind::Logistics, x: 330.5, y: 480.5, dx: 0.0, dy: -1.0 }).unwrap_or(0);
+            let yard = game.place_built(Pose { span: 0, kind: Kind::StorageYard, x: 560.5, y: 384.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            let _ = game.place_built(Pose { span: 0, kind: Kind::Woodcutter, x: 600.5, y: 430.5, dx: -1.0, dy: 0.0 });
+            // Only the woodcutter's pair and the center's three: nobody else to carry.
+            game.npcs.clear();
+            game.add_settlers(5);
+            game.set_stock(Cargo::Food, 600);
+            game.set_stock(Cargo::Hay, 80);
+            game.set_stock(Cargo::Wood, 0);
+            game.put(center, Cargo::HorseCarts, 2);
+            game.put(center, Cargo::Carts, 2);
+            game.horses = 6;
+            for _ in 0..DAY_TICKS + DAY_TICKS / 4 {
+                game.tick();
+            }
+            game.put(yard, Cargo::Wood, 200);
+            let mut frame = Frame::new(320, 180);
+            // A loaded horse cart well on its way, and the center behind it.
+            let mut at = (400.0, 420.0);
+            for _ in 0..2400 {
+                game.tick();
+                if let Some(n) = game.npcs.iter().find(|n| n.cart == 2 && n.carry > 0 && n.x < 470.0) {
+                    at = ((n.x + 330.0) / 2.0, (n.y + 470.0) / 2.0);
+                    break;
+                }
+            }
+            renderer.render(&game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("carts_on_the_way.png"), 4);
+            let _ = hall;
+            println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group
@@ -581,11 +624,18 @@ fn gallery(args: &Args) {
         }
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
-    // A pair of horses for every mine, and four to spare at the horse farms.
-    game.horses = HORSES_PER_MINE * 6 + 4;
+    // A pair of horses for every mine, eight at the logistics centers' rails
+    // and four to spare at the horse farms.
+    game.horses = HORSES_PER_MINE * 6 + 12;
     let mut renderer = Renderer::new();
     // The market, stable, well, guard post and storage yard facing south and turned, and a
-    // dock with its pier out over a pond.
+    // dock with its pier out over a pond; and the logistics center.
+    for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
+        let (s, c) = degrees.to_radians().sin_cos();
+        if let Err(e) = game.place_built(Pose { span: 0, kind: Kind::Logistics, x: 590.5, y, dx: c, dy: s }) {
+            println!("  could not place LOGISTICS: {e}");
+        }
+    }
     let w = &mut game.world;
     for y in 300..378 {
         for x in 420..520 {
@@ -657,7 +707,7 @@ fn gallery(args: &Args) {
         }
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
     }
-    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 540, 270.0, 410.0), ("gallery_mines", 480, 300.0, 1145.0)];
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 480, 300.0, 1145.0)];
     for (name, w, x, y) in big_shots {
         let mut frame = Frame::new(w, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
