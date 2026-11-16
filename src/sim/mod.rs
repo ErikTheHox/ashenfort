@@ -1165,7 +1165,7 @@ impl Game {
         self.dry = self.buildings.iter().flatten().filter(|b| b.dry && b.residents > 0).count();
 
         let adults = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count();
-        let merry = self.npcs.iter().filter(|n| !n.guest && n.ale_day + 1 == day).count();
+        let merry = self.npcs.iter().filter(|n| !n.guest && n.ale_day.checked_add(1) == Some(day)).count();
         self.cheer = merry as f32 / adults.max(1) as f32;
 
         let mut npcs = std::mem::take(&mut self.npcs);
