@@ -505,7 +505,15 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             };
             let (frames, fps) = act.frames();
             let step = ((time + (hash2(n.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames;
-            let load = (n.carry > 0).then_some(if n.cargo == Cargo::Wood { [126, 92, 58] } else { [222, 200, 140] });
+            // Logs, a basket of mushrooms and berries, meat, fish, stone; else a sack.
+            let load = (n.carry > 0).then_some(match n.cargo {
+                Cargo::Wood => [126, 92, 58],
+                Cargo::Food => [176, 128, 74],
+                Cargo::Meat => [150, 62, 52],
+                Cargo::Fish => [170, 184, 192],
+                Cargo::Stone => [140, 138, 132],
+                _ => [222, 200, 140],
+            });
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
             let fig = Figure { face, act, step, head, body, load, lamp: watch };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
@@ -652,13 +660,13 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Dock && out[i] > 0) else { continue };
-        let (tx, ty) = b.pose.world(0.0, -40.0);
+        // Out on the water the dock last fished, or off the pier's tip.
+        let (tx, ty) = if b.fishing_at != (0.0, 0.0) { b.fishing_at } else { b.pose.world(0.0, -40.0) };
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
-        // Each boat keeps to a spot of open water off the pier tip, drifting
-        // a little about it.
+        // Each boat keeps to a spot of open water there, drifting a little about it.
         let spots: Vec<(f32, f32)> = (0..24)
             .map(|j| {
-                let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 6.0);
+                let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 12.0);
                 (tx + a.cos() * r, ty + a.sin() * r)
             })
             .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))

@@ -838,7 +838,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
         Kind::Hunter => &["MAKES FOOD FROM GAME, MUSHROOMS AND BERRIES"],
-        Kind::Dock => &["MAKES FISH - NOT IN WINTER, WHEN THE WATER IS FROZEN", "FISHES THE WATER WITHIN 72 PX, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
+        Kind::Dock => &["MAKES FISH - NOT IN WINTER, WHEN THE WATER IS FROZEN", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL - A LUMP HEATS LIKE 2 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON - FOR THE SMITHY", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
@@ -1405,7 +1405,10 @@ impl Session {
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
             Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
             Kind::Dock if g.salmon_run() => format!("{workers} - THE SALMON ARE RUNNING"),
-            Kind::Dock => format!("{workers} - FISH IN ITS WATERS {:.0} OF {:.0}", g.fish_near(b.pose.x, b.pose.y), g.fish_most_near(b.pose.x, b.pose.y)),
+            Kind::Dock => {
+                let (tx, ty) = b.pose.pier_tip();
+                format!("{workers} - FISH IN ITS WATERS {:.0} OF {:.0}", g.fish_near(tx, ty), g.fish_most_near(tx, ty))
+            }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge | Kind::GuardPost => kind.name().to_string(),

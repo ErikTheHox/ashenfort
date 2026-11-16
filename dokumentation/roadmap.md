@@ -99,3 +99,19 @@ Not yet: sound, save and load.
 
 Decided 2026-11-15: jobs are steered by a ranked list of trades; every store gets its own stock
 and carters move goods between them; houses move up a level by themselves; traders deal in coin.
+
+Decided 2026-11-16, in this order:
+1. Rows of six houses. Docks fish within 200 px of the pier tip. Foragers gather more. A new
+   village marks out a start beside the hall, and at most a quarter of it fells trees. *(done)*
+2. Farms side by side share the land. Each farm sows the ground nearest its own barn, reaching
+   further out with neighbours. Farmers clear forest in the off-season, and spare hands are released.
+3. Loose stone lies on the ground, a one-time resource. A storage yard holds wood, stone, coal
+   and iron, with one founded beside remote woodcutters and mines.
+4. Every store holds its own stock. Goods go to the nearest store with room, people eat where
+   there is food, and carriers even out the stores.
+5. Hay, mowed from meadow and given as straw by wheat, feeds horses (grain if there is no hay).
+   Mines work two horses on a fenced capstan, with a feeding pen. The horse farm has a pen.
+6. A carpenter makes barrels, carts and horse carts from wood. Barrels go to the brewery, add
+   storage, and keep fish and meat from spoiling.
+7. Haulers (anyone with nothing to do) carry with carts. A logistics center has dedicated haulers
+   and horse carts at a hitching rail.

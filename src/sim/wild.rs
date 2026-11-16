@@ -6,6 +6,7 @@ use super::nav::Field;
 use super::Game;
 use crate::config::*;
 use crate::rng::hash2;
+use crate::time::{AUTUMN, WINTER};
 use crate::world::*;
 
 /// Sixteen directions around the compass.
@@ -67,62 +68,63 @@ impl Game {
         wet as f32 / 64.0
     }
 
-    /// Takes a fish from the water within a dock's reach - from wherever
-    /// there are most. False if those waters are fished out.
-    pub(super) fn take_fish(&mut self, x: f32, y: f32) -> bool {
+    /// Calls `f(region)` for every region with a part within DOCK_REACH of (x, y).
+    fn in_reach(&self, x: f32, y: f32, mut f: impl FnMut(usize)) {
         let per_row = (self.world.size / GAME_REGION) as i32;
-        let (cx, cy) = (x as i32 / GAME_REGION as i32, y as i32 / GAME_REGION as i32);
-        let mut best: Option<usize> = None;
-        for dy in -1..=1 {
-            for dx in -1..=1 {
-                let (rx, ry) = (cx + dx, cy + dy);
-                if rx < 0 || ry < 0 || rx >= per_row || ry >= per_row {
-                    continue;
-                }
-                // Only squares that reach within DOCK_REACH of the dock.
-                let (nx, ny) = (x.clamp((rx * GAME_REGION as i32) as f32, ((rx + 1) * GAME_REGION as i32) as f32), y.clamp((ry * GAME_REGION as i32) as f32, ((ry + 1) * GAME_REGION as i32) as f32));
-                let r = (ry * per_row + rx) as usize;
-                if (nx - x).powi(2) + (ny - y).powi(2) <= DOCK_REACH * DOCK_REACH && best.is_none_or(|b| self.shoals[r] > self.shoals[b]) {
-                    best = Some(r);
+        let g = GAME_REGION as i32;
+        let span = (DOCK_REACH / GAME_REGION as f32).ceil() as i32;
+        let (cx, cy) = (x as i32 / g, y as i32 / g);
+        for ry in (cy - span).max(0)..=(cy + span).min(per_row - 1) {
+            for rx in (cx - span).max(0)..=(cx + span).min(per_row - 1) {
+                let (nx, ny) = (x.clamp((rx * g) as f32, ((rx + 1) * g) as f32), y.clamp((ry * g) as f32, ((ry + 1) * g) as f32));
+                if (nx - x).powi(2) + (ny - y).powi(2) <= DOCK_REACH * DOCK_REACH {
+                    f((ry * per_row + rx) as usize);
                 }
             }
-        }
-        match best.filter(|&r| self.shoals[r] >= 1.0) {
-            Some(r) => {
-                self.shoals[r] -= 1.0;
-                true
-            }
-            None => false,
         }
     }
 
-    /// The fish in the water within a dock's reach.
-    pub fn fish_near(&self, x: f32, y: f32) -> f32 {
-        let per_row = (self.world.size / GAME_REGION) as i32;
-        let (cx, cy) = (x as i32 / GAME_REGION as i32, y as i32 / GAME_REGION as i32);
-        let mut all = 0.0;
-        for dy in -1..=1 {
-            for dx in -1..=1 {
-                let (rx, ry) = (cx + dx, cy + dy);
-                if rx >= 0 && ry >= 0 && rx < per_row && ry < per_row {
-                    let (nx, ny) = (x.clamp((rx * GAME_REGION as i32) as f32, ((rx + 1) * GAME_REGION as i32) as f32), y.clamp((ry * GAME_REGION as i32) as f32, ((ry + 1) * GAME_REGION as i32) as f32));
-                    if (nx - x).powi(2) + (ny - y).powi(2) <= DOCK_REACH * DOCK_REACH {
-                        all += self.shoals[(ry * per_row + rx) as usize];
-                    }
-                }
+    /// Takes a fish from the water within reach of a pier's tip - from
+    /// wherever there are most - and gives the middle of that water. None if
+    /// those waters are fished out.
+    pub(super) fn take_fish(&mut self, x: f32, y: f32) -> Option<(f32, f32)> {
+        let mut best: Option<usize> = None;
+        self.in_reach(x, y, |r| {
+            if best.is_none_or(|b| self.shoals[r] > self.shoals[b]) {
+                best = Some(r);
             }
-        }
+        });
+        let r = best.filter(|&r| self.shoals[r] >= 1.0)?;
+        self.shoals[r] -= 1.0;
+        let per_row = self.world.size / GAME_REGION;
+        Some((((r % per_row) * GAME_REGION + GAME_REGION / 2) as f32, ((r / per_row) * GAME_REGION + GAME_REGION / 2) as f32))
+    }
+
+    /// The fish in the water within reach of a pier's tip.
+    pub fn fish_near(&self, x: f32, y: f32) -> f32 {
+        let mut all = 0.0;
+        self.in_reach(x, y, |r| all += self.shoals[r]);
+        all
+    }
+
+    /// The most fish the water within reach of a pier's tip can hold.
+    pub fn fish_most_near(&self, x: f32, y: f32) -> f32 {
+        let mut all = 0.0;
+        self.in_reach(x, y, |r| all += self.water_share(r) * FISH_MAX);
         all
     }
 
     /// Daily: game breeds back toward what the forest can hold - and leaves
     /// where the forest has been cut down. Mushrooms, berries and roots come
-    /// back too, except in winter, when there is nothing to gather.
-    pub(super) fn renew_wild(&mut self, winter: bool) {
+    /// back too, twice as fast in autumn, the mushroom season; in winter
+    /// there is nothing to gather.
+    pub(super) fn renew_wild(&mut self, season: usize) {
+        let regrowth = if season == AUTUMN { FORAGE_REGROWTH * 2.0 } else { FORAGE_REGROWTH };
         for r in 0..self.game.len() {
             let share = self.forest_share(r);
             self.game[r] = (self.game[r] + share * GAME_REGROWTH).min(share * GAME_MAX);
-            self.forage[r] = if winter { 0.0 } else { (self.forage[r] + share * FORAGE_REGROWTH).min(share * FORAGE_MAX) };
+            let winter = season == WINTER;
+            self.forage[r] = if winter { 0.0 } else { (self.forage[r] + share * regrowth).min(share * FORAGE_MAX) };
             if !winter {
                 let most = self.water_share(r) * FISH_MAX;
                 self.shoals[r] = (self.shoals[r] + most * FISH_REGROWTH).min(most);
@@ -157,8 +159,9 @@ impl Game {
                     continue;
                 }
                 let r = (ry * per_row + rx) as usize;
-                // A little chance in the choice, so two foragers do not shadow each other.
-                let worth = self.game[r].floor() * GAME_FOOD as f32 + self.forage[r].floor() * FORAGE_FOOD as f32;
+                // Mostly toward what can be gathered, which grows back fastest;
+                // a little chance in the choice, so two foragers do not shadow each other.
+                let worth = self.game[r].floor() * GAME_FOOD as f32 + self.forage[r].floor() * FORAGE_FOOD as f32 * 2.0;
                 let luck = (hash2(id, r as u32, tick) & 255) as f32 / 256.0;
                 let h = hash2(r as u32, id, tick);
                 let spot = ((rx as usize * GAME_REGION + (h as usize & 127)) as f32, (ry as usize * GAME_REGION + ((h >> 8) as usize & 127)) as f32);

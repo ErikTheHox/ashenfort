@@ -68,8 +68,8 @@ where the water is narrowest, and a short crossing counts for far more than a ne
 
 Fish live in the water: each 128-pixel square holds up to 60 in open water (fewer as there is
 less water), growing back by 15% of that a day except in winter. A dock fishes the water within
-72 pixels of it - about a farm's reach - always where there are most, and lands nothing once
-those waters are fished out; docks close together share and empty the same water, so crowding
+200 pixels of the tip of its pier, always where there are most - its boats go out to that water -
+and lands nothing once those waters are fished out; docks close together share and empty the same water, so crowding
 them gains nothing. From late summer into early autumn the salmon run: every dock lands three
 times as much, and the water is not emptied. Fishers go out in boats on open water. Pointing at
 a dock shows the fish left in its waters.
@@ -169,7 +169,7 @@ still a site (two, for houses). In order of urgency:
 | Food will not last to the harvest | A forager's hut where there is game |
 | 20 people (and every 20 more) | A fishing dock on a bank within 700 px, its pier straight out into the water |
 | More people than farms, docks and foragers can feed | A farm where the soil is good, else a forager's hut |
-| More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds five houses, then a gap is left for a cross street |
+| More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path, on the same bank (never across water from what it serves) |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A market in the busiest spot of a neighbourhood with none within 250 px |
@@ -188,7 +188,13 @@ Farms, woodcutters and foragers are founded outside the town - beyond how far it
 so the ground between is left for the town to grow into.
 
 Nobody with free hands sits idle: while the stores have room for wood they fell the nearest
-trees, and with less than ten days of food per head they go foraging. A farm that is sowing or
+trees - at most a quarter of the village at once, so the rest build, fetch and carry - and with
+less than ten days of food per head they go foraging.
+
+A new village does not all crowd round the hall. Once the settlers know the lie of the land
+(about a sixth of the first day), they mark out a start beside it on their own - two houses, a
+fire pit and a woodcutter's - so while six build the hall, others build those and a few fell
+trees. A hall put up whole, as in the test scenarios, skips this. A farm that is sowing or
 reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields.
 Marking a site fells the trees close around it, which are its first timber. Builders go to a
 well or a woodcutter's site before any other.
@@ -406,4 +412,7 @@ baker's oven burns through the night, and the watch carry their lamps, the light
 them and trailing off behind.
 
 Woodcutters and foragers rest when the village has plenty. Game and forage live in the forest,
-are used up and come back; where the forest is cut down they are gone.
+are used up and come back; where the forest is cut down they are gone. A forager gathers
+mushrooms, berries and roots (3 food) and hunts (5) at every spot, and heads mostly for where
+there is most to gather, which grows back fastest - twice as fast in autumn, the mushroom season;
+in winter there is only game. What villagers carry shows: logs, a basket, meat, fish, stone.

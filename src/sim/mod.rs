@@ -89,6 +89,12 @@ pub struct Game {
     pub sites: Vec<u16>,
     /// Whether villagers found buildings on their own when they lack something.
     pub autonomy: bool,
+    /// The hall has just been marked out and the first settlers have yet to
+    /// mark out a start of their own beside it (`Game::found_start`).
+    pub start: bool,
+    /// Villagers without a woodcutter's job out felling trees, recounted
+    /// every 20 ticks: at most a quarter of the village fells at once.
+    pub fellers: usize,
     /// What the village has in store. The town hall and the warehouses set how
     /// much of each can be kept (`capacity`).
     pub food: u32,
@@ -202,6 +208,8 @@ impl Game {
             hall: None,
             sites: Vec::new(),
             autonomy: true,
+            start: false,
+            fellers: 0,
             food: 0,
             wood: 0,
             stone: 0,
@@ -291,6 +299,7 @@ impl Game {
         }
         if tick.is_multiple_of(20) {
             self.update_farms();
+            self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop) && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
         }
         if tick % 40 == 7 {
             self.assign();
@@ -570,6 +579,7 @@ impl Game {
             dry: false,
             since: 0,
             made: [0; 2],
+            fishing_at: (0.0, 0.0),
             goods: [0; GOODS],
             trail: Vec::new(),
             yard: [0; 5],
@@ -625,6 +635,7 @@ impl Game {
         if pose.kind == Kind::TownHall {
             // The first settlers arrive with what they carry, and start building.
             self.hall = Some(idx as u16);
+            self.start = true;
             self.founded = self.clock.day();
             self.food = START_FOOD;
             self.water = START_WATER;
@@ -647,6 +658,10 @@ impl Game {
     pub fn place_built(&mut self, pose: Pose) -> Result<u16, &'static str> {
         let idx = self.place(pose)?;
         self.finish(idx);
+        // A hall put up whole is not a new start: nobody marks out a first village.
+        if pose.kind == Kind::TownHall {
+            self.start = false;
+        }
         Ok(idx)
     }
 
@@ -1220,7 +1235,7 @@ impl Game {
         self.tend_herds(day);
         self.grow_saplings();
         self.regrow_forest();
-        self.renew_wild(season == WINTER);
+        self.renew_wild(season);
     }
 
     /// A house with two adults, a free bed, water and a fed village may have

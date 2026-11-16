@@ -688,7 +688,10 @@ impl Game {
             && errand == NONE
             && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
         {
-            let (spot, state) = if self.wood_wanted() {
+            // At most a quarter of the village fells trees at once; the rest
+            // build, fetch and carry.
+            let felling = self.fellers < (self.pop as usize / 4).max(4);
+            let (spot, state) = if self.wood_wanted() && felling {
                 (self.find_tree(from, n.at, true), State::ToSpot)
             } else if self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
                 (self.find_forage(from, n.at), State::ToForage)
@@ -699,6 +702,7 @@ impl Game {
                 && self.route_spot(n, n.at, spot)
             {
                 n.state = state;
+                self.fellers += (state == State::ToSpot) as usize;
                 return;
             }
         }
@@ -1356,14 +1360,20 @@ impl Game {
             // While the salmon run there is plenty for every dock; the rest
             // of the year a catch comes out of the water near by, which docks
             // close together empty between them.
-            let at = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or((n.x, n.y), |b| (b.pose.x, b.pose.y));
-            let catch = if self.salmon_run() {
-                SALMON_CATCH
-            } else if self.take_fish(at.0, at.1) {
-                FISH_CATCH
+            let tip = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or((n.x, n.y), |b| b.pose.pier_tip());
+            let (catch, water) = if self.salmon_run() {
+                (SALMON_CATCH, None)
             } else {
-                0
+                match self.take_fish(tip.0, tip.1) {
+                    Some(water) => (FISH_CATCH, Some(water)),
+                    None => (0, None),
+                }
             };
+            if let Some(water) = water
+                && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
+            {
+                b.fishing_at = water;
+            }
             n.cargo = Cargo::Fish;
             n.carry = (n.carry + catch).min(CARRY_MAX);
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {

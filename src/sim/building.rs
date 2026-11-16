@@ -1226,6 +1226,11 @@ impl Pose {
         });
     }
 
+    /// The end of a dock's pier, out over the water.
+    pub fn pier_tip(&self) -> (f32, f32) {
+        self.world(PIER_TIP.0, PIER_TIP.1)
+    }
+
     /// A point on the porch, `along` (-1..=1) from one end to the other.
     pub fn porch_spot(&self, along: f32) -> (f32, f32) {
         let (u, v) = (along * 6.0, self.front() + 2.0);
@@ -1312,6 +1317,8 @@ pub struct Building {
     pub made: [u32; 2],
     /// A market's own stock, by `Cargo`.
     pub goods: [u16; GOODS],
+    /// The middle of the water a dock last fished, where its boats go out to.
+    pub fishing_at: (f32, f32),
     /// Where a woodcutter's or forager's people have worked lately.
     pub trail: Vec<(u16, u16)>,
     /// What a farm's animals, bees and winter spinning have given and nobody

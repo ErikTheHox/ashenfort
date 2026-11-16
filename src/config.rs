@@ -198,14 +198,15 @@ pub const FISH_CATCH: u8 = 1;
 /// The water holds fish: up to FISH_MAX in a GAME_REGION square of open
 /// water (less as there is less water), growing back by FISH_REGROWTH of
 /// that a day, but not in winter. A dock fishes the water within DOCK_REACH
-/// of it - about a farm's reach - so docks close together share and empty
-/// the same water. Except while the salmon run (from SALMON_RUN.0 to
-/// SALMON_RUN.1 of the year: late summer into early autumn): then there is
-/// plenty for all, every catch is SALMON_CATCH, and the water is not emptied.
+/// of its pier's tip, its boats going out to wherever there is most, so
+/// docks close together share and empty the same water. Except while the
+/// salmon run (from SALMON_RUN.0 to SALMON_RUN.1 of the year: late summer
+/// into early autumn): then there is plenty for all, every catch is
+/// SALMON_CATCH, and the water is not emptied.
 /// Villagers keep their docks DOCK_SPACING apart.
 pub const FISH_MAX: f32 = 60.0;
 pub const FISH_REGROWTH: f32 = 0.15;
-pub const DOCK_REACH: f32 = 72.0;
+pub const DOCK_REACH: f32 = 200.0;
 pub const DOCK_SPACING: f32 = 150.0;
 pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
 pub const SALMON_CATCH: u8 = 3;
@@ -326,7 +327,7 @@ pub const ROW_PLOT: f32 = 23.0;
 pub const ROW_STREET: f32 = 39.0;
 /// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
 /// cross street before the next row begins.
-pub const ROW_LENGTH: usize = 5;
+pub const ROW_LENGTH: usize = 6;
 /// The player's house snaps into a plot in a row when the cursor is this close to it.
 pub const SNAP_REACH: f32 = 20.0;
 pub const ROW_GAP: f32 = 24.0;
@@ -441,7 +442,7 @@ pub const GAME_FOOD: u8 = 5;
 /// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.
 pub const FORAGE_MAX: f32 = 6.0;
 pub const FORAGE_REGROWTH: f32 = 1.5;
-pub const FORAGE_FOOD: u8 = 2;
+pub const FORAGE_FOOD: u8 = 3;
 /// Ticks a forager spends at each spot, and how much the pack holds before
 /// it is brought in.
 pub const FORAGE_TICKS: u32 = 300;

@@ -497,3 +497,62 @@ fn simulation_is_deterministic() {
     assert!(a.1 > 0, "the village should have people in it");
     assert_eq!(a, b);
 }
+
+/// A dock's boats go out as far as DOCK_REACH from the tip of the pier: they
+/// catch in water two regions off, beyond the squares around the dock itself.
+#[test]
+fn boats_fish_far_out() {
+    // A lake across the south of the map; the dock's pier reaches into it.
+    let mut world = World::blank(512);
+    for y in 330..512 {
+        for x in 0..512 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 9);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let dock = game.place_built(pose(Kind::Dock, 256.0, 318.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(6);
+    game.food = 20;
+    // Fish only in the water two regions west of the pier's region.
+    let per_row = 512 / GAME_REGION;
+    let far = 3 * per_row;
+    for r in 0..game.shoals.len() {
+        game.shoals[r] = if r == far { FISH_MAX } else { 0.0 };
+    }
+    run(&mut game, DAY_TICKS * 9 / 10);
+    assert!(game.shoals[far] < FISH_MAX, "the fishers should have fished the far water");
+    let at = game.buildings[dock as usize].as_ref().unwrap().fishing_at;
+    assert!(at.0 < GAME_REGION as f32 && at.1 >= 3.0 * GAME_REGION as f32, "the boats should be out on that water, not at {at:?}");
+}
+
+/// A new village does not all crowd round the hall: some settlers start on
+/// houses, a fire pit and a woodcutter's, and no more than a quarter fell trees.
+#[test]
+fn settlers_spread_out_at_the_start() {
+    let mut world = World::blank(512);
+    for y in (40..470).step_by(6) {
+        for x in (380..490).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 10);
+    let hall = game.place(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    let (mut most_fellers, mut most_people) = (0, 0);
+    let mut elsewhere = 0;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        most_fellers = most_fellers.max(game.fellers);
+        most_people = most_people.max(game.npcs.len());
+        let building_elsewhere = game.npcs.iter().filter(|n| matches!(n.state, State::Build | State::ToBuild) && n.site != hall && n.site != NONE).count();
+        elsewhere = elsewhere.max(building_elsewhere);
+    }
+    let others = game.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::FirePit | Kind::Woodcutter)).count();
+    assert!(others >= 3, "the settlers should have marked out houses, a fire pit and a woodcutter's ({others})");
+    assert!(elsewhere > 0, "some settlers should build something besides the hall");
+    assert!(most_fellers <= (most_people / 4).max(4), "at most a quarter should fell trees ({most_fellers} of {most_people})");
+}

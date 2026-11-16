@@ -13,6 +13,14 @@ use crate::world::*;
 impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
     pub(super) fn settle(&mut self) {
+        // Once the way about is known, the first settlers mark out a start beside the hall.
+        if self.start
+            && self.far.is_some()
+            && let Some(hall) = self.hall
+        {
+            self.start = false;
+            self.found_start(hall);
+        }
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
         // The first days are the player's, to lay the village out.
         if self.grace_left() > 0 {
@@ -187,6 +195,24 @@ impl Game {
         }
     }
 
+    /// The first settlers do not all crowd round the hall: while some build
+    /// it, others mark out two houses, a fire pit and a woodcutter's beside it.
+    fn found_start(&mut self, hall: u16) {
+        let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
+        for _ in 0..2 {
+            self.found_house(centre, Kind::House);
+        }
+        for _ in 0..16 {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(48.0, 80.0);
+            let pose = Pose { span: 0, kind: Kind::FirePit, x: (centre.0 + ux * r).floor() + 0.5, y: (centre.1 + uy * r).floor() + 0.5, dx: ux, dy: uy };
+            if self.free_ground(&pose) && self.place(pose).is_ok() {
+                break;
+            }
+        }
+        self.found_lodge(Kind::Woodcutter, centre, 0.0);
+    }
+
     /// Marks out a building near one of the anchors, `reach` pixels from it,
     /// on the busiest ground that still has room for it: door to the path.
     fn found_at(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32)) -> bool {
@@ -356,7 +382,7 @@ impl Game {
             .iter()
             .flatten()
             .filter(|b| b.kind().is_home() || matches!(b.kind(), Kind::TownHall | Kind::Dock))
-            .map(|b| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 26.0 }))
+            .map(|b| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 52.0 }))
             .collect();
         let mut best: Option<(f32, Pose)> = None;
         for k in 0..48 {
@@ -381,6 +407,10 @@ impl Game {
                 let (dx, dy) = self.face_path(x, y);
                 Pose { span: 0, kind, x, y, dx, dy }
             };
+            // A plot between two rows would join them: never into one longer than ROW_LENGTH.
+            if in_row && self.row_length(&pose, 1.0) > ROW_LENGTH {
+                continue;
+            }
             let (x, y) = (pose.x, pose.y);
             // Foot traffic close by counts for most; being in a row for a
             // good deal; being near the middle of the village for a little.
