@@ -416,7 +416,7 @@ pub const FARM_HELPERS: u8 = 4;
 /// the last house (wall to wall, two pixels apart), the row across the street
 /// this far over, door facing door. Wider homes add their extra width.
 pub const ROW_PLOT: f32 = 23.0;
-pub const ROW_STREET: f32 = 39.0;
+pub const ROW_STREET: f32 = 34.0;
 /// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
 /// cross street before the next row begins.
 pub const ROW_LENGTH: usize = 6;
