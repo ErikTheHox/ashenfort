@@ -116,6 +116,19 @@ Not visible in these scenes:
 - **Fishing:** docks fish within 200 px of the pier's tip, and their boats go out to that water. The `boats_fish_far_out` test checks it.
 - **Foragers:** they gather more, and a basket shows in their hands.
 
+## Economy, phase 2: farms side by side (2026-11-16)
+
+Three farms built next to each other: wheat, potatoes and hemp. Each sows only the ground nearer its own barn than any other. The middle one, hemmed in, reaches out in a long strip to get its full field. Each still sows the whole 3,000 pixels.
+
+| End of sowing | Summer, part reaped |
+|---|---|
+| ![](farms_sown.png) | ![](farms_summer.png) |
+
+Also in this phase:
+- **Off-season clearing:** a farm short of land clears forest on it in autumn and winter.
+- **Helpers released:** extra hands are let go once sowing or reaping is done.
+- **Crop choice:** a farm chooses its crop once a year. This removed the tick spikes: the 99th percentile fell from 64.7 to 11.9 ms.
+
 ## What to look at
 
 - **Villager size (4×3):**
