@@ -128,16 +128,16 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fishing dock | `O` | Hut with a planked pier about as long as a river is wide, barrels for the catch | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, four roof windows lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Guard post | `9` | Round stone watchtower, its parapet cut by embrasures, a banner on top | - | 10 | A guard stands here by day; walked past at night |
-| Horse farm | `8` | Stable with a fenced paddock behind it, a trough and hay in front | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer horses than mines; a horse walks the capstan beside a mine, which then digs half again as fast |
+| Horse farm | `8` | Stable with a fenced pen behind it where the spare horses graze in pairs and go to the hay, a trough and hay in front | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer than two horses for every mine and its horses are fed; a pair walks the capstan of a mine, which then digs half again as fast |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes; ale is drunk at the tavern first |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, an anvil and a quenching trough | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
 | Woodcutter | `L` | Shingled cabin and round stone tower, split logs and a chopping block | 2 | 0 | Fells trees, as far away as it takes, and replants |
 | Forager | `U` | Thatched round hut and a tent of hides, a rack of hides drying | 2 | 10 | Roams the woods for game, mushrooms and berries |
-| Stone mine | `M` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front | 3 | 20 | Digs stone at a stone node |
-| Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front | 3 | 20 | Digs coal at a coal node |
-| Iron mine | `I` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front | 3 | 20 | Digs iron at an iron node |
+| Stone mine | `M` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node |
+| Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs coal at a coal node |
+| Iron mine | `I` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs iron at an iron node |
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one
@@ -219,6 +219,17 @@ Idle villagers even the stores out: a store nearly full of something passes it o
 store with room, and one that has run low on food is brought some from the store with most.
 Fires, building sites and the like draw on the stores nearest them. Pointing at a store shows
 what it holds, and what the village holds in all.
+
+Horses eat: each morning a unit of hay each, or grain when there is no hay, from the stores
+nearest where they are. They go two to a mine, the oldest mines first: a pair whose miners are at
+work walks the mine's horse gin, round and round the pole, and the mine digs half again as fast -
+but only on a day both were fed; otherwise they rest in the mine's pen by the hay. The rest wait
+at the horse farms, going about the pen in pairs between the grass and the hay. A horse farm
+raises more only while its horses are fed. Hay comes from the farms: while the stores hold less
+than eight days of it per horse, a farm mows the grass on its land in summer once the day's
+reaping is done (up to 300 pixels a day, 20 to a unit of hay; the mown grass grows back as
+stubble that can be mown again), and every second unit of wheat reaped leaves one of straw. The
+hay waits at the farm for someone to carry it in; storage yards hold it too.
 
 Loose stones lie about on the ground - most on rock and gravel, a few on poor ground. Anyone with
 nothing better to do picks them up (four pixels make a unit of stone) while the stores have room

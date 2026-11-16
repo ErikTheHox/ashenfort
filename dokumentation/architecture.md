@@ -29,7 +29,7 @@ the faces turned from the light, soot round a house's chimney. Stonework (the to
 shaft houses, wells, fire pits, guard posts) is laid in blocks with lines of mortar. Roof windows are a material of their own that glows at night, like doors.
 A building's yard things (`Pose::yard`: benches, barrels, crates, hay bales, a washing line, the
 tavern's tables, sacks, firewood, an anvil and troughs, ore carts and pit props, logs round a fire
-pit) are stamped with it when it is finished and cleared with it. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
+pit, a mine's horse gin and pen, a horse farm's pen - their fences are `C_FENCE`, walls to walkers) are stamped with it when it is finished and cleared with it. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
 the palette the renderer uses.
 
 The map is cut into 64×64 chunks carrying three flags: *worn* (wear decay only visits these),
@@ -141,6 +141,16 @@ Loose stones are a cover value (`C_STONES`) scattered at map generation. Each 64
 its stone pixels (`World::chunk_stones`, and `stones_left` for the map), so a villager's search
 (`Game::find_stones`) looks chunk by chunk outward only into chunks that have some, and none at all
 once the map is picked clean; a chunk whose stones were built over is found out and marked empty.
+
+## Horses
+
+Horses are a count (`Game::horses`), not animals with a state of their own. Each morning
+`Game::feed_horses` gives them to the mines two at a time, oldest mine first, feeding each pair
+hay or grain from the stores nearest the mine; `Building::horsed` marks a mine whose pair was fed,
+which is what its digging reads. Horses left over wait at the horse farms, fed there, and a horse
+farm breeds only while they are. Where they are and what they do - walking a mine's gin while its
+miners are at work, resting in its pen, going about a horse farm's pen in pairs between grazing
+spots and the bales - is only drawn (`horses_pass`), from the time.
 
 ## Stores and carrying
 

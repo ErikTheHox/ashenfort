@@ -210,9 +210,9 @@ impl Game {
         self.buildings.iter().flatten().filter(|m| m.built && m.kind().quarries().is_some())
     }
 
-    /// Does a horse walk this mine's capstan? The horses go to the oldest mines.
+    /// Does a fed pair of horses walk this mine's capstan today (`Game::feed_horses`)?
     pub fn horsed(&self, b: &Building) -> bool {
-        self.mines().take(self.horses as usize).any(|m| std::ptr::eq(m, b))
+        b.horsed && b.kind().quarries().is_some()
     }
 }
 

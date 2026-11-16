@@ -6,7 +6,7 @@ mod light;
 pub mod palette;
 mod particles;
 
-use crate::config::{WEAR_DIRT, WEAR_TRAMPLED};
+use crate::config::{HORSES_PER_MINE, WEAR_DIRT, WEAR_TRAMPLED};
 use crate::rng::{hash2, tile_noise};
 use crate::sim::building::Kind;
 use crate::sim::npc::{Cargo, State};
@@ -725,32 +725,87 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 /// Horses: the spare ones in their paddock, and one walking the capstan
 /// beside each horse-powered mine.
 fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    use crate::sim::building::{BALES, GIN, STABLE_PEN};
+    use std::f32::consts::{PI, TAU};
     if cam.zoom > 2 {
         return;
     }
+    let z = cam.zoom;
+    // A horse seven pixels long from above, head and tail, the body three
+    // wide; heading `a` (radians, in the world); half that size zoomed out.
     let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| {
         let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
         let (hx, hy) = (a.cos().round() as i32, a.sin().round() as i32);
-        frame.put(fx, fy, [128, 84, 52]);
-        frame.put(fx - hx, fy - hy, [118, 76, 46]);
-        frame.put(fx + hx, fy + hy, [52, 36, 28]);
+        let (sx, sy) = (-hy, hx);
+        let reach = if z == 1 { 3 } else { 1 };
+        for k in -reach..=reach {
+            let (bx, by) = (fx + k * hx, fy + k * hy);
+            let colour = if k == reach { [70, 48, 34] } else if k == -reach { [52, 36, 28] } else { [128, 84, 52] };
+            frame.put(bx, by, colour);
+            if z == 1 && k.abs() < reach - 1 {
+                frame.put(bx + sx, by + sy, [118, 76, 46]);
+                frame.put(bx - sx, by - sy, [104, 68, 42]);
+            }
+        }
     };
-    let at_work: Vec<_> = game.mines().take(game.horses as usize).collect();
-    for b in &at_work {
-        let (cx, cy) = b.pose.world(-(b.kind().radius() + 4.0), 0.0);
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, cx, cy);
-        frame.put(fx, fy, [70, 52, 36]);
-        let a = time * 0.6;
-        horse(frame, cx + a.cos() * 3.0, cy + a.sin() * 3.0, a + std::f32::consts::FRAC_PI_2);
+    // Directions in a building's own frame, turned into the world's.
+    let heading = |b: &crate::sim::building::Building, du: f32, dv: f32| (du * b.pose.dx + dv * b.pose.dy).atan2(-du * b.pose.dy + dv * b.pose.dx);
+    let mut working = vec![false; game.buildings.len()];
+    for n in game.npcs.iter().filter(|n| n.state == State::Work) {
+        if let Some(w) = working.get_mut(n.job as usize) {
+            *w = true;
+        }
     }
-    let spare = game.horses as usize - at_work.len();
-    for (i, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).enumerate() {
-        for k in (0..spare).skip(i * 4).take(4) {
-            let h = hash2(k as u32, 7, 33);
-            let a = (h & 1023) as f32 / 1023.0 * std::f32::consts::TAU + time * 0.05;
-            let r = 4.0 + ((h >> 10) & 3) as f32 * 2.0;
-            let (x, y) = b.pose.world(a.cos() * r, -22.0 + a.sin() * r);
-            horse(frame, x, y, a + std::f32::consts::FRAC_PI_2);
+    // Each mine's pair: walking the gin while its miners work and the pair
+    // is fed, else resting in the pen by the hay.
+    let mut left = game.horses;
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind().quarries().is_some()) else { continue };
+        if left < HORSES_PER_MINE {
+            break;
+        }
+        left -= HORSES_PER_MINE;
+        let (gu, gv) = GIN;
+        for k in 0..2 {
+            if working[i] && b.horsed {
+                let a = time * 0.6 + i as f32 + k as f32 * PI;
+                let (x, y) = b.pose.world(gu + a.cos() * 5.0, gv + a.sin() * 5.0);
+                horse(frame, x, y, heading(b, -a.sin(), a.cos()));
+            } else {
+                let (x, y) = b.pose.world(gu - 2.0 + k as f32 * 4.0, gv + 17.0);
+                horse(frame, x, y, heading(b, 0.0, -1.0));
+            }
+        }
+    }
+    // The spare horses at the horse farms, in pairs: from a grazing spot
+    // to one of the hay bales and back, now and then.
+    let stables: Vec<&crate::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).collect();
+    let count = stables.len() as u32;
+    for (s, b) in stables.iter().enumerate() {
+        let share = left / count.max(1) + ((s as u32) < left % count.max(1)) as u32;
+        let (pu, pv) = STABLE_PEN;
+        let spot = |pair: u32, step: i64| -> (f32, f32) {
+            if step.rem_euclid(2) == 1 {
+                let (bu, bv) = BALES[((step / 2) as usize + pair as usize) % BALES.len()];
+                (pu + bu - 2.5, pv + bv + 0.5)
+            } else {
+                let h = hash2(pair, step as u32, s as u32 + 77);
+                let (a, r) = ((h & 1023) as f32 / 1023.0 * TAU, 3.0 + ((h >> 10) & 7) as f32);
+                (pu + a.cos() * r, pv + a.sin() * r)
+            }
+        };
+        for pair in 0..share.div_ceil(2) {
+            let phase = time * 0.05 + pair as f32 * 0.37 + s as f32 * 0.21;
+            let (step, frac) = (phase.floor() as i64, phase.fract());
+            let (from, to) = (spot(pair, step - 1), spot(pair, step));
+            // The first third of each spell is spent walking over.
+            let t = (frac * 3.0).min(1.0);
+            let (u, v) = (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+            let a = if t < 1.0 { heading(b, to.0 - from.0, to.1 - from.1) } else { heading(b, 1.0, 0.3) };
+            for k in 0..(share - pair * 2).min(2) {
+                let (x, y) = b.pose.world(u + k as f32 * 1.0, v + k as f32 * 3.0);
+                horse(frame, x, y, a);
+            }
         }
     }
 }

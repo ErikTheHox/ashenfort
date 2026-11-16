@@ -3,8 +3,8 @@
 use crate::config::*;
 use crate::render::figure::{self, Act, Figure};
 use crate::render::{Camera, Frame, Renderer};
-use crate::sim::building::{Kind, Pose};
-use crate::sim::npc::Cargo;
+use crate::sim::building::{Kind, Pose, NONE};
+use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::ui::{Input, Session, Tool};
 use crate::time::{Clock, SEASON_NAMES};
@@ -470,11 +470,20 @@ fn gallery(args: &Args) {
             let pose = Pose { span: 0, kind, x, y, dx: c, dy: s };
             match game.place_built(pose) {
                 Ok(idx) => {
-                    // Fill some of the storage slots, to see the blocks.
+                    // Fill some of the storage slots, to see the blocks; and
+                    // give it a fed pair of horses.
                     if let Some(b) = game.buildings[idx as usize].as_mut() {
                         b.stored = SLOT_UNITS * (k as u8 + 1);
+                        b.horsed = true;
                         let b = &*b;
                         b.restamp(&mut game.world);
+                    }
+                    // In the first row a miner is at work, so the pair walks the gin.
+                    if k == 0
+                        && let Some(n) = game.npcs.iter_mut().find(|n| n.job == NONE)
+                    {
+                        let door = game.buildings[idx as usize].as_ref().map_or((x, y), |b| b.door_px());
+                        (n.job, n.state, n.x, n.y) = (idx, State::Work, door.0, door.1);
                     }
                 }
                 Err(e) => println!("  could not place {}: {e}", kind.name()),
@@ -482,6 +491,8 @@ fn gallery(args: &Args) {
         }
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
+    // A pair of horses for every mine, and four to spare at the horse farms.
+    game.horses = HORSES_PER_MINE * 6 + 4;
     let mut renderer = Renderer::new();
     // The market, stable, well, guard post and storage yard facing south and turned, and a
     // dock with its pier out over a pond.

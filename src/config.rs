@@ -154,7 +154,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -174,11 +174,14 @@ pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// ALE_CHEER faster.
 pub const BREW_TICKS: u32 = 480;
 /// A horse farm raises a horse every HORSE_TICKS of work, while there are
-/// fewer horses than mines. Each horse walks the capstan of one mine, which
-/// then digs HORSE_BOOST times as fast. Villagers found a horse farm by the
-/// stores once they have a mine and HORSE_PEOPLE people.
+/// fewer than HORSES_PER_MINE for every mine and its horses are fed. Each
+/// mine's pair walks its capstan, which then digs HORSE_BOOST times as fast
+/// - on days the pair has been fed: a unit of hay, or else of grain, a horse
+/// a day. Villagers found a horse farm by the stores once they have a mine
+/// and HORSE_PEOPLE people.
 pub const HORSE_TICKS: u32 = 4800;
 pub const HORSE_BOOST: f32 = 1.5;
+pub const HORSES_PER_MINE: u32 = 2;
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
 pub const ALE_RESERVE: u32 = 20;
@@ -289,16 +292,16 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 21;
+pub const GOODS: usize = 22;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-/// bread, tools, yarn, water, fish, potatoes, barley, ale. What is brought in
-/// beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150];
+/// bread, tools, yarn, water, fish, potatoes, barley, ale, hay. What is
+/// brought in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100];
 /// A storage yard holds only what can stand out in the weather: wood, stone,
-/// coal and iron.
-pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/// coal, iron and stacked hay.
+pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150];
 /// Loose stones: how many pixels of them make a unit of stone, and how much
 /// one villager picks up before carrying it in.
 pub const STONE_PIXELS: u8 = 4;
@@ -415,6 +418,13 @@ pub const FIELD_CLEAR_NEAR: f32 = 24.0;
 pub const FIELD_CAP: u32 = 3000;
 pub const FIELD_RADIUS: i32 = 72;
 pub const FIELD_RADIUS_MAX: i32 = 144;
+/// Hay for the horses: a farm mows the grass on its land in summer while the
+/// stores hold less than HAY_DAYS of it per horse, at most MOW_DAY_PX pixels
+/// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
+/// wheat reaped gives one of straw.
+pub const HAY_DAYS: u32 = 8;
+pub const MOW_DAY_PX: u32 = 300;
+pub const MOW_PX_PER_HAY: u32 = 20;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 6;
 pub const HARVEST_TICKS: u32 = 4;

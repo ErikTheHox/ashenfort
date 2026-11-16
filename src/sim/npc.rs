@@ -94,6 +94,8 @@ pub enum Cargo {
     Potatoes,
     Barley,
     Ale,
+    /// Feed for the horses: mown grass and straw.
+    Hay,
 }
 
 impl Cargo {
@@ -119,6 +121,7 @@ impl Cargo {
         Cargo::Potatoes,
         Cargo::Barley,
         Cargo::Ale,
+        Cargo::Hay,
     ];
 
     /// Everything that can be eaten.
@@ -128,7 +131,7 @@ impl Cargo {
     pub fn name(self) -> &'static str {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
-            "ALE",
+            "ALE", "HAY",
         ][self as usize]
     }
 }
@@ -588,7 +591,8 @@ impl Game {
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             Kind::Brewery => self.can_process(b, self.recipe_of(job)),
-            Kind::Stable => (self.horses as usize) < self.mines().count(),
+            // More horses while there are fewer than a pair for every mine, and they are fed.
+            Kind::Stable => self.horses < HORSES_PER_MINE * self.mines().count() as u32 && b.horsed,
             Kind::Market => true,
             _ => false,
         }
@@ -1232,6 +1236,7 @@ impl Game {
                         Cargo::Hides => b.yard[2] -= take,
                         Cargo::Honey => b.yard[3] -= take,
                         Cargo::Yarn => b.yard[4] -= take,
+                        Cargo::Hay => b.yard[5] -= take,
                         _ => {
                             b.stored -= take;
                             // A mine's yard shows how many blocks are left.
@@ -1493,7 +1498,7 @@ impl Game {
         let Some(sweep) = b.sweep.as_mut() else { return };
         // Good tools make light work.
         let every = match sweep.task {
-            Task::Sow => SOW_TICKS,
+            Task::Sow | Task::Mow => SOW_TICKS,
             Task::Harvest => HARVEST_TICKS,
             _ => FENCE_TICKS,
         };
@@ -1524,6 +1529,10 @@ impl Game {
                     // The farm's own crop is carried in; its second crop is
                     // set down in the barn for others to fetch.
                     b.made[0] += 1;
+                    // Every second unit of wheat leaves a unit of straw for the horses.
+                    if crop == WHEAT && b.made[0].is_multiple_of(2) {
+                        b.yard[5] = (b.yard[5] + 1).min(SLOTS_FULL);
+                    }
                     if Some(crop) == second && crop != main {
                         b.stored = (b.stored + 1).min(SLOTS_FULL);
                     } else if n.carry == 0 || n.cargo == crop_cargo(crop) {
@@ -1541,6 +1550,11 @@ impl Game {
             Step::Grazed(felled) => {
                 // The felled trees are wood for the village.
                 wood_in = felled / CANOPY_PER_WOOD;
+            }
+            Step::Mown(hay) => {
+                if hay {
+                    b.yard[5] = (b.yard[5] + 1).min(SLOTS_FULL);
+                }
             }
             Step::Sown | Step::Done => {}
         }

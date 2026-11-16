@@ -689,3 +689,63 @@ fn stores_keep_their_own_goods() {
     assert!(held(&game, store, Cargo::Food) > 0, "the empty warehouse should have been brought food");
     assert!(held(&game, hall, Cargo::Food) < HALL_STORE[Cargo::Food as usize]);
 }
+
+/// A mine's pair of horses eats a unit of hay each a day, or grain when
+/// there is no hay; with neither, the pair does not walk the capstan and the
+/// mine digs no faster for it.
+#[test]
+fn horses_eat_hay_then_grain() {
+    let mut world = World::blank(512);
+    for y in 200..320 {
+        for x in 330..450 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 16);
+    game.autonomy = false;
+    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
+    game.set_stock(Cargo::Food, 100_000);
+    game.horses = HORSES_PER_MINE;
+    let horsed = |game: &Game| game.horsed(game.buildings[mine as usize].as_ref().unwrap());
+    // On to the next morning's feeding, which runs on the first tick of the day.
+    let next_day = |game: &mut Game| {
+        let day = game.clock.day();
+        while game.clock.day() == day {
+            game.tick();
+        }
+        game.tick();
+    };
+    game.set_stock(Cargo::Hay, 10);
+    next_day(&mut game);
+    assert!(horsed(&game), "fed on hay, the pair walks the capstan");
+    assert_eq!(game.hay, 10 - HORSES_PER_MINE);
+    game.set_stock(Cargo::Hay, 0);
+    game.set_stock(Cargo::Grain, 10);
+    next_day(&mut game);
+    assert!(horsed(&game), "with no hay, grain will do");
+    assert_eq!(game.grain, 10 - HORSES_PER_MINE);
+    game.set_stock(Cargo::Grain, 0);
+    next_day(&mut game);
+    assert!(!horsed(&game), "unfed, the horses do not work");
+}
+
+/// While the village has horses to feed, farms make hay: they mow the grass
+/// on their land in summer, and wheat leaves straw.
+#[test]
+fn farms_make_hay_for_horses() {
+    let mut game = bare_game(17);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 1_000);
+    game.horses = 6;
+    run(&mut game, (YEAR_TICKS as f32 * 0.6) as u32);
+    let waiting = game.buildings[farm as usize].as_ref().unwrap().yard[5] as u32;
+    assert!(game.hay + waiting > 0, "the farm should have made hay (stores {}, at the farm {waiting})", game.hay);
+}

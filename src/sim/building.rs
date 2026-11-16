@@ -87,8 +87,15 @@ const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 7.0)];
 const WELL: [Part; 1] = [disc(0.0, 0.0, 6.0)];
 // A round stone watchtower.
 const GUARD_POST: [Part; 1] = [disc(0.0, 0.0, 5.0)];
-// A stable with a fenced paddock behind it.
-const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), disc(0.0, -22.0, 14.0)];
+// A stable; its fenced pen behind is one of its yard things.
+// Where a mine's horse gin stands, in its own coordinates (the pen before it,
+// 12 further toward the front), and a stable's pen: its middle, its radius
+// and the hay bales set out in it.
+pub const GIN: (f32, f32) = (-31.0, 2.0);
+pub const STABLE_PEN: (f32, f32) = (0.0, -24.0);
+pub const STABLE_PEN_RADIUS: f32 = 15.0;
+pub const BALES: [(f32, f32); 3] = [(-7.0, -2.0), (5.0, -6.0), (2.0, 7.0)];
+const STABLE: [Part; 1] = [rect(0.0, 0.0, 12.0, 8.0)];
 // A brewhouse with two round copper vats beside it.
 const BREWERY: [Part; 3] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
@@ -732,9 +739,8 @@ impl Pose {
                     masonry
                 }
             }
-            // The stable, and its paddock.
-            (Kind::Stable, 0) => gable_u(1),
-            (Kind::Stable, _) => M_PADDOCK,
+            // The stable.
+            (Kind::Stable, _) => gable_u(1),
             // The brewhouse under planks with its chimney, and the copper vats:
             // bright on the side toward the light, the mash dark within.
             (Kind::Brewery, 0) => {
@@ -1117,6 +1123,17 @@ impl Pose {
                 }
             }
             Kind::Stable => {
+                // The pen behind the stable, fenced, with hay set out in it.
+                let (pu, pv) = STABLE_PEN;
+                for k in 0..96 {
+                    let a = k as f32 / 96.0 * std::f32::consts::TAU;
+                    put(pu + a.cos() * STABLE_PEN_RADIUS, pv + a.sin() * STABLE_PEN_RADIUS, C_FENCE);
+                }
+                for &(bu, bv) in &BALES {
+                    for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                        put(pu + bu + du, pv + bv + dv, M_HAY);
+                    }
+                }
                 // A water trough and hay before the stable.
                 for du in 0..6 {
                     for dv in 0..3 {
@@ -1185,6 +1202,27 @@ impl Pose {
                 }
                 for k in 0..12 {
                     put(-18.0 + (k % 3) as f32, front + (k / 3) as f32, M_LOGS);
+                }
+                // The horse gin past the shed: a fenced ring round the
+                // capstan's pole, which a pair of horses walks.
+                let (gu, gv) = GIN;
+                for k in 0..56 {
+                    let a = k as f32 / 56.0 * std::f32::consts::TAU;
+                    put(gu + a.cos() * 7.5, gv + a.sin() * 7.5, C_FENCE);
+                }
+                put(gu, gv, M_RIDGE);
+                // And before it, the pen where the horses rest and eat: hay and a trough.
+                for k in 0..13 {
+                    put(gu - 6.0 + k as f32, gv + 12.0, C_FENCE);
+                    put(gu - 6.0 + k as f32, gv + 20.0, C_FENCE);
+                }
+                for k in 1..8 {
+                    put(gu - 6.0, gv + 12.0 + k as f32, C_FENCE);
+                    put(gu + 6.0, gv + 12.0 + k as f32, C_FENCE);
+                }
+                for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                    put(gu - 4.0 + du, gv + 14.0 + dv, M_HAY);
+                    put(gu + 3.0 + du, gv + 14.0 + dv, if dv == 0.0 { M_FRAME } else { M_WELL });
                 }
             }
             Kind::Tavern => {
@@ -1341,11 +1379,14 @@ pub struct Building {
     pub goods: [u32; GOODS],
     /// The middle of the water a dock last fished, where its boats go out to.
     pub fishing_at: (f32, f32),
+    /// A mine whose pair of horses walks its capstan today, fed; a horse
+    /// farm whose spare horses were fed today.
+    pub horsed: bool,
     /// Where a woodcutter's or forager's people have worked lately.
     pub trail: Vec<(u16, u16)>,
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
-    pub yard: [u8; 5],
+    pub yard: [u8; 6],
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }

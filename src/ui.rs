@@ -506,6 +506,24 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'f', [240, 236, 220]), (b'a', [200, 140, 50]), (b'b', [240, 190, 100])],
     ),
+    // Hay: a bale, bound twice.
+    (
+        [
+            "............",
+            "............",
+            "..oooooooo..",
+            ".ohhshhhsho.",
+            ".ohhshhhsho.",
+            ".odhshhhsdo.",
+            ".ohhshhhsho.",
+            ".ohhshhhsho.",
+            ".oddsdddsdo.",
+            "..oooooooo..",
+            "............",
+            "............",
+        ],
+        &[(b'h', [222, 186, 92]), (b'd', [176, 140, 64]), (b's', [120, 84, 50])],
+    ),
 ];
 
 /// A spear and shield, for the guard post.

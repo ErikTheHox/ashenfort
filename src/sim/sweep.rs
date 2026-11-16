@@ -26,6 +26,8 @@ pub enum Task {
     Harvest,
     /// Fell forest on the farm's land, for next year's fields.
     Clear,
+    /// Mow the grass on the farm's land for hay.
+    Mow,
     /// Put up the fence around a pasture.
     Fence,
 }
@@ -45,6 +47,8 @@ pub enum Step {
     Fenced,
     /// A pen was closed and this many pixels of trees inside it felled.
     Grazed(u32),
+    /// A pixel of grass was mown; with enough of them, a unit of hay.
+    Mown(bool),
 }
 
 pub struct Sweep {
@@ -67,6 +71,11 @@ pub struct Sweep {
     cleared: u32,
     /// Year (+1) the farm last chose what to grow.
     chose_year: u32,
+    /// Whether the village wants hay, the day (+1) of the last mowing, and
+    /// the pixels mown that day.
+    pub mow: bool,
+    mow_day: u32,
+    mown: u32,
     /// What a farm grows or keeps this year, and whether bees work its fields.
     pub crop: u8,
     /// How many springs the farm has chosen what to do: a farm in the forest
@@ -105,6 +114,9 @@ impl Sweep {
             clear_day: 0,
             cleared: 0,
             chose_year: 0,
+            mow: false,
+            mow_day: 0,
+            mown: 0,
             crop: WHEAT,
             years: 0,
             second: None,
@@ -229,6 +241,11 @@ impl Sweep {
             if self.task == Task::Idle && self.harvest_day != day + 1 {
                 self.harvest_day = day + 1;
                 self.begin(Task::Harvest, pose, world, land);
+            } else if season == SUMMER && self.task == Task::Idle && self.mow && self.mow_day != day + 1 {
+                // Once the day's reaping is done, hay for the horses.
+                self.mow_day = day + 1;
+                self.mown = 0;
+                self.begin(Task::Mow, pose, world, land);
             } else if season == AUTUMN && self.task == Task::Idle && self.short_of_land() && self.clear_day != day + 1 {
                 self.clear_day = day + 1;
                 self.begin(Task::Clear, pose, world, land);
@@ -437,6 +454,25 @@ impl Sweep {
                         self.heap.clear();
                     }
                     return Step::Cleared;
+                }
+                Task::Mow => {
+                    self.seen[s] = true;
+                    if !is_arable(ground) {
+                        continue;
+                    }
+                    self.spread(cx, cy, x, y, world);
+                    // Grass, or stubble grown back over; never a crop, a tree or a path.
+                    if is_crop(cover) || (cover != C_NONE && cover != C_STUBBLE) || world.canopy[i] != 0 || world.wear[i] >= WEAR_NO_SOW {
+                        continue;
+                    }
+                    world.set_field(x as usize, y as usize, C_STUBBLE);
+                    self.mown += 1;
+                    self.front = here;
+                    if self.mown >= MOW_DAY_PX {
+                        self.task = Task::Idle;
+                        self.heap.clear();
+                    }
+                    return Step::Mown(self.mown.is_multiple_of(MOW_PX_PER_HAY));
                 }
                 Task::Idle | Task::Fence => return Step::Done,
             }

@@ -118,6 +118,7 @@ pub struct Game {
     pub potatoes: u32,
     pub barley: u32,
     pub ale: u32,
+    pub hay: u32,
     /// Horses raised: each one powers a mine.
     pub horses: u32,
     /// The share of the grown-ups who had ale yesterday: it cheers the work.
@@ -233,6 +234,7 @@ impl Game {
             potatoes: 0,
             barley: 0,
             ale: 0,
+            hay: 0,
             horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
@@ -382,7 +384,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -408,6 +410,7 @@ impl Game {
             Cargo::Potatoes => &mut self.potatoes,
             Cargo::Barley => &mut self.barley,
             Cargo::Ale => &mut self.ale,
+            Cargo::Hay => &mut self.hay,
         }
     }
 
@@ -537,6 +540,42 @@ impl Game {
         }
     }
 
+    /// Each morning the horses are fed: a unit of hay a horse, or of grain if
+    /// there is no hay, from the stores nearest where they work. They go two
+    /// to a mine, the oldest first; a mine's pair walks its capstan today
+    /// only if both were fed. The rest wait at the horse farms.
+    fn feed_horses(&mut self) {
+        let mut left = self.horses;
+        let eat = |game: &mut Game, i: usize, horses: u32| -> bool {
+            let Some(at) = game.buildings[i].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return false };
+            let hay = game.take_near(Cargo::Hay, horses, at);
+            let grain = game.take_near(Cargo::Grain, horses - hay, at);
+            game.tally(Cargo::Hay, 0, hay);
+            game.tally(Cargo::Grain, 0, grain);
+            hay + grain == horses
+        };
+        for i in 0..self.buildings.len() {
+            if !self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind().quarries().is_some()) {
+                continue;
+            }
+            let pair = left.min(HORSES_PER_MINE);
+            left -= pair;
+            let fed = pair == HORSES_PER_MINE && eat(self, i, pair);
+            if let Some(b) = self.buildings[i].as_mut() {
+                b.horsed = fed;
+            }
+        }
+        let stables: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Stable)).collect();
+        let count = stables.len() as u32;
+        for (k, &i) in stables.iter().enumerate() {
+            let share = left / count.max(1) + (k < (left % count.max(1)) as usize) as u32;
+            let fed = share == 0 || eat(self, i, share);
+            if let Some(b) = self.buildings[i].as_mut() {
+                b.horsed = fed;
+            }
+        }
+    }
+
     /// The middle of the village: the town hall.
     pub(crate) fn centre(&self) -> (f32, f32) {
         self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y))
@@ -608,7 +647,7 @@ impl Game {
     /// dug, a mill ground or a bakery baked, or whichever of a farm's milk, meat and hides
     /// there is most of - if there is a full load and a store has room for it.
     pub(crate) fn waiting(&self, b: &Building) -> Option<(Cargo, u8)> {
-        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4])];
+        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4]), (Cargo::Hay, b.yard[5])];
         let own = output_of(b).map(|cargo| (cargo, b.stored));
         own.into_iter()
             .chain(yard)
@@ -713,9 +752,11 @@ impl Game {
             since: 0,
             made: [0; 2],
             fishing_at: (0.0, 0.0),
+            // A new horse farm has no horses yet to go hungry.
+            horsed: pose.kind == Kind::Stable,
             goods: [0; GOODS],
             trail: Vec::new(),
-            yard: [0; 5],
+            yard: [0; 6],
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
                 _ => None,
@@ -1150,8 +1191,10 @@ impl Game {
                 Some(self.pick_crop(x, y, i as u16, &mut chosen))
             };
             let land = self.farm_land(x, y, Some(i as u16));
+            let hay_wanted = self.hay < self.horses * HAY_DAYS;
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
+            sweep.mow = hay_wanted;
             // A farm whose fields have grown large enough sets out bee hives
             // behind the barn; from then on its bees work the fields.
             if !sweep.hives && sweep.sown >= HIVES_AT_FIELD {
@@ -1388,6 +1431,7 @@ impl Game {
             self.tally(Cargo::Food, grown, 0);
         }
         self.tend_herds(day);
+        self.feed_horses();
         self.grow_saplings();
         self.regrow_forest();
         self.renew_wild(season);
@@ -1738,7 +1782,7 @@ impl Game {
 
     /// What is waiting at a building to be fetched, for the player's eye.
     pub fn held(&self, b: &Building) -> Vec<(Cargo, u8)> {
-        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4])];
+        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4]), (Cargo::Hay, b.yard[5])];
         output_of(b).map(|cargo| (cargo, b.stored)).into_iter().chain(yard).filter(|&(_, amount)| amount > 0).collect()
     }
 }
