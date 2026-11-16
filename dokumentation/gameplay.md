@@ -74,13 +74,22 @@ them gains nothing. From late summer into early autumn the salmon run: every doc
 times as much, and the water is not emptied. Fishers go out in boats on open water. Pointing at
 a dock shows the fish left in its waters.
 
-Six old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in
-to the edge of the starting glade.
+Four old roads run from gates at the map's edges - one from each side - winding in wide sweeps
+and tighter bends, in to the edge of the starting glade.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
-them, and nothing is built or sown on them. An old road is six pixels across. Where one meets water an old wooden
-bridge, thirteen pixels wide, carries it straight across to the other bank; roads never run through water. Of a dozen ways each road
-could wind, it takes the one with the shortest crossing, so old roads bridge rivers, not lakes. Travellers come in by one road and leave by another, and newcomers arrive by them too,
-so the town's paths join them early.
+them, and nothing is built or sown on them. An old road is six pixels across. Roads never run
+through water, and they bridge it as little as they can:
+- Of 24 ways each road could wind, it takes the one with least water to cross. Each bridge counts
+  as much as 225 px of extra road, and a long one more than in proportion to its length, so a
+  road would rather wind round, and would rather bridge a stream twice than a lake once.
+- Where it meets water it first looks for a way round on dry land within 320 px. It goes round
+  if that way is no more than three times as long as the way across.
+- Where it must cross, it looks up to 90 px along both banks for the narrowest place, and an
+  old wooden bridge, thirteen pixels wide, carries it straight across there.
+
+On the maps of seeds 1 and 2 that is 14 bridges over 732 px of water, where six roads without
+these rules made 63 bridges over 5,177 px. Travellers come in by one road and leave by another,
+and newcomers arrive by them too, so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been
 walked before is faster, and the more it has been walked the faster: up to 70% on a road worn

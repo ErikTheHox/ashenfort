@@ -1350,6 +1350,21 @@ impl Game {
 
     /// Plans the walk home from the hub the villager stands at: the way from
     /// home to that hub, walked backwards.
+    /// A child out at play goes home by way of its fire pit (or the hall):
+    /// houses have no way-field of their own.
+    fn route_child_home(&mut self, n: &mut Npc, door: (f32, f32)) -> bool {
+        let hub = if n.pit != NONE { n.pit } else { self.hall.unwrap_or(NONE) };
+        let (Some(Some(f)), Some(Some(b))) = (self.fields.get(hub as usize), self.buildings.get(hub as usize)) else { return false };
+        let seed = hash2(n.id, self.clock.tick as u32, 9);
+        let mut back = Vec::new();
+        if !self.nav.route(f, (n.x, n.y), b.door_px(), false, seed, &mut n.path) || !self.nav.route(f, door, door, true, seed, &mut back) {
+            return false;
+        }
+        n.path.extend(back);
+        (n.dest, n.at, n.next) = (n.home, NONE, 0);
+        true
+    }
+
     fn route_home(&mut self, n: &mut Npc) -> bool {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
         let door = home.door_px();
@@ -2043,9 +2058,14 @@ impl Game {
     fn pick_play_spot(&mut self, n: &mut Npc) {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return };
         let door = home.door_px();
-        // After dark children keep to their own porch.
+        // After dark children keep to their own porch - and one far from it
+        // walks home by the way, not straight at it (a house may be in between).
         let (rise, set) = self.clock.sun();
         if !(rise..set).contains(&self.clock.day_frac()) {
+            if (door.0 - n.x).hypot(door.1 - n.y) > 20.0 && self.route_child_home(n, door) {
+                n.state = State::ToHome;
+                return;
+            }
             let own = hash2(n.id, (self.clock.tick / 60) as u32, 21);
             let (tx, ty) = (door.0 + (own & 7) as f32 - 3.5, door.1 + ((own >> 3) & 7) as f32 - 3.5);
             if self.open_px(tx, ty) {

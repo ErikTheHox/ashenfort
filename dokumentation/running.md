@@ -78,7 +78,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
 |---|---|
-| `map` | The generated map at every zoom and in every season |
+| `map` | The generated map at every zoom and in every season, and the old roads' two longest bridges close up |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
@@ -96,7 +96,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 37 integration tests (`tests/sim.rs`):
+`cargo test` runs 37 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.

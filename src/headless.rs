@@ -63,6 +63,13 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, c + 500.0, c + 300.0, 1, &format!("map_{name}"), &args.out);
                 shot(&game, &mut renderer, c + 1250.0, c + 200.0, 2, &format!("forest_{name}"), &args.out);
             }
+            // The old roads' longest bridges, close up.
+            let mut bridges = game.world.old_bridges.clone();
+            bridges.sort_by(|a, b| ((b.1.0 - b.0.0).hypot(b.1.1 - b.0.1)).total_cmp(&(a.1.0 - a.0.0).hypot(a.1.1 - a.0.1)));
+            for (k, &((ax, ay), (bx, by))) in bridges.iter().take(2).enumerate() {
+                shot(&game, &mut renderer, (ax + bx) / 2.0, (ay + by) / 2.0, 2, &format!("map_old_bridge_{k}"), &args.out);
+            }
+            println!("old roads: {} bridges", bridges.len());
             // How much of the land is what.
             let w = &game.world;
             let mut ground = [0usize; crate::world::GROUND_KINDS];

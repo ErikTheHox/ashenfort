@@ -173,6 +173,8 @@ pub fn is_field(c: u8) -> bool {
 pub const CANOPY_KINDS: usize = 10;
 
 pub struct World {
+    /// The old roads' bridges, bank to bank, as laid.
+    pub old_bridges: Vec<((f32, f32), (f32, f32))>,
     pub size: usize,
     pub ground: Vec<u8>,
     pub cover: Vec<u8>,
@@ -338,6 +340,7 @@ impl World {
         let chunks = (size / CHUNK) * (size / CHUNK);
         World {
             size,
+            old_bridges: Vec::new(),
             ground: vec![G_GRASS; n],
             cover: vec![C_NONE; n],
             wear: vec![0; n],
@@ -560,17 +563,28 @@ impl World {
                     .collect()
             };
             let wet = |w: &World, (x, y): (f32, f32)| is_water(w.ground[w.idx((x as usize).min(w.size - 1), (y as usize).min(w.size - 1))]);
-            // Of a dozen ways of winding, the one whose longest crossing is
-            // shortest: old roads bridge rivers, not lakes.
+            // Of the ways of winding, the one with least to cross: every bridge
+            // costs as much as a long stretch over water, so a road would
+            // rather go round - and old roads bridge rivers, not lakes.
             let crossing = |c: &[(f32, f32)]| {
-                let (mut longest, mut run) = (0, 0);
+                let span = |run: usize| if run == 0 { 0 } else { OLD_BRIDGE_COST + run + run * run / OLD_BRIDGE_SPAN };
+                let (mut cost, mut run) = (0, 0);
                 for &p in c {
-                    run = if wet(self, p) { run + 1 } else { 0 };
-                    longest = longest.max(run);
+                    if wet(self, p) {
+                        run += 1;
+                    } else {
+                        cost += span(run);
+                        run = 0;
+                    }
                 }
-                longest
+                cost + span(run)
             };
-            let course = (0..12).map(course).min_by_key(|c| crossing(c)).unwrap_or_default();
+            let course = (0..OLD_ROAD_WAYS).map(course).min_by_key(|c| crossing(c)).unwrap_or_default();
+            // Water between two points on the road, a pixel at a time.
+            let over = |w: &World, a: (f32, f32), b: (f32, f32)| {
+                let len = (b.0 - a.0).hypot(b.1 - a.1);
+                (0..=len as usize).filter(|&k| wet(w, (a.0 + (b.0 - a.0) * k as f32 / len.max(1.0), a.1 + (b.1 - a.1) * k as f32 / len.max(1.0)))).count()
+            };
             let mut k = 0;
             while k < course.len() {
                 if !wet(self, course[k]) {
@@ -578,17 +592,109 @@ impl World {
                     k += 1;
                     continue;
                 }
-                // Water: an old bridge carries the road straight across, from
-                // the last point on this bank to the first on the far one.
-                let start = course[k.saturating_sub(1)];
+                // Water: an old bridge carries the road straight across. Of the
+                // points on the road a little way back on this bank and a little
+                // way on along the far one, the pair with least water between.
                 let mut end = k;
                 while end < course.len() - 1 && wet(self, course[end]) {
                     end += 1;
                 }
-                self.lay_old_bridge(start, course[end]);
-                k = end;
+                let near = (k.saturating_sub(OLD_BRIDGE_REACH)..k).filter(|&a| !wet(self, course[a]));
+                let far: Vec<usize> = (end..(end + OLD_BRIDGE_REACH).min(course.len())).filter(|&b| !wet(self, course[b])).collect();
+                let (a, b) = near
+                    .flat_map(|a| far.iter().map(move |&b| (a, b)))
+                    .min_by_key(|&(a, b)| over(self, course[a], course[b]) * 4 + (b - a))
+                    .unwrap_or((k.saturating_sub(1), end));
+                // Round the water on dry land, if that is not far; else across.
+                match self.way_round(course[a], course[b]) {
+                    Some(way) => {
+                        for pair in way.windows(2) {
+                            let (p, q) = (pair[0], pair[1]);
+                            let steps = ((q.0 - p.0).hypot(q.1 - p.1) / 1.5).ceil().max(1.0) as usize;
+                            for s in 0..=steps {
+                                let t = s as f32 / steps as f32;
+                                self.lay_road((p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t));
+                            }
+                        }
+                    }
+                    None => self.lay_old_bridge(course[a], course[b]),
+                }
+                k = b;
             }
         }
+    }
+
+    /// A way on dry land from one bank point to another, keeping a few pixels
+    /// from the water: a search over a coarse grid within OLD_DETOUR_MARGIN of
+    /// the two, straightened where the land allows. None if it is more than
+    /// OLD_DETOUR times as long as the straight way, or there is none.
+    fn way_round(&self, from: (f32, f32), to: (f32, f32)) -> Option<Vec<(f32, f32)>> {
+        const CELL: f32 = 4.0;
+        let straight = (to.0 - from.0).hypot(to.1 - from.1).max(1.0);
+        let (x0, y0) = ((from.0.min(to.0) - OLD_DETOUR_MARGIN).max(0.0), (from.1.min(to.1) - OLD_DETOUR_MARGIN).max(0.0));
+        let (x1, y1) = ((from.0.max(to.0) + OLD_DETOUR_MARGIN).min(self.size as f32 - 1.0), (from.1.max(to.1) + OLD_DETOUR_MARGIN).min(self.size as f32 - 1.0));
+        let (w, h) = (((x1 - x0) / CELL) as usize + 1, ((y1 - y0) / CELL) as usize + 1);
+        let centre = |c: usize| (x0 + (c % w) as f32 * CELL, y0 + (c / w) as f32 * CELL);
+        let wet_at = |x: f32, y: f32| is_water(self.ground[self.idx((x as usize).min(self.size - 1), (y as usize).min(self.size - 1))]);
+        // Dry, and dry for a few pixels round: the road is six wide.
+        let dry = |c: usize| {
+            let (x, y) = centre(c);
+            [(0.0, 0.0), (4.0, 0.0), (-4.0, 0.0), (0.0, 4.0), (0.0, -4.0)].iter().all(|&(dx, dy)| !wet_at(x + dx, y + dy))
+        };
+        let cell = |(x, y): (f32, f32)| (((y - y0) / CELL).round() as usize).min(h - 1) * w + (((x - x0) / CELL).round() as usize).min(w - 1);
+        let (start, goal) = (cell(from), cell(to));
+        let limit = (straight * OLD_DETOUR / CELL) as u32;
+        let mut seen = vec![u32::MAX; w * h];
+        let mut queue = std::collections::VecDeque::from([start]);
+        seen[start] = 0;
+        while let Some(c) = queue.pop_front() {
+            if c == goal || seen[c] > limit {
+                break;
+            }
+            let (cx, cy) = ((c % w) as i32, (c / w) as i32);
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let (nx, ny) = (cx + dx, cy + dy);
+                if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                    continue;
+                }
+                let n = ny as usize * w + nx as usize;
+                if seen[n] == u32::MAX && (n == goal || dry(n)) {
+                    seen[n] = seen[c] + 1;
+                    queue.push_back(n);
+                }
+            }
+        }
+        if seen[goal] == u32::MAX {
+            return None;
+        }
+        // Back from the goal, each step to a neighbour one nearer the start.
+        let mut cells = vec![goal];
+        let mut c = goal;
+        while c != start {
+            let (cx, cy) = ((c % w) as i32, (c / w) as i32);
+            let back = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)].iter().map(|&(dx, dy)| (cx + dx, cy + dy)).filter(|&(x, y)| x >= 0 && y >= 0 && x < w as i32 && y < h as i32).map(|(x, y)| y as usize * w + x as usize).find(|&n| seen[n] == seen[c] - 1)?;
+            cells.push(back);
+            c = back;
+        }
+        cells.reverse();
+        // Straightened: from each point, on to the furthest one in plain sight over dry land.
+        let points: Vec<(f32, f32)> = std::iter::once(from).chain(cells[1..cells.len() - 1].iter().map(|&c| centre(c))).chain(std::iter::once(to)).collect();
+        let clear = |a: (f32, f32), b: (f32, f32)| {
+            let len = (b.0 - a.0).hypot(b.1 - a.1);
+            (0..=(len / 2.0) as usize).all(|k| {
+                let t = k as f32 * 2.0 / len.max(1.0);
+                !wet_at(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+            })
+        };
+        let mut way = vec![from];
+        let mut i = 0;
+        while i < points.len() - 1 {
+            let j = (i + 1..points.len()).rev().find(|&j| clear(points[i], points[j])).unwrap_or(i + 1);
+            way.push(points[j]);
+            i = j;
+        }
+        let length: f32 = way.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).sum();
+        (length <= straight * OLD_DETOUR).then_some(way)
     }
 
     /// One step of an old road: a round patch of packed earth six pixels across.
@@ -609,6 +715,7 @@ impl World {
     fn lay_old_bridge(&mut self, from: (f32, f32), to: (f32, f32)) {
         let (dx, dy) = (to.0 - from.0, to.1 - from.1);
         let len = (dx * dx + dy * dy).sqrt().max(1.0);
+        let mut bridged = false;
         let (ux, uy) = (dx / len, dy / len);
         for k in 0..=(len * 2.0) as i32 {
             let (cx, cy) = (from.0 + ux * k as f32 / 2.0, from.1 + uy * k as f32 / 2.0);
@@ -617,6 +724,7 @@ impl World {
                 self.lay_road((cx, cy));
                 continue;
             }
+            bridged = true;
             for o in -6i32..=6 {
                 let (x, y) = ((cx - uy * o as f32) as i32, (cy + ux * o as f32) as i32);
                 if self.inside(x, y) {
@@ -624,6 +732,10 @@ impl World {
                     self.cover[j] = if o.abs() >= 5 { C_RAIL } else { C_BRIDGE };
                 }
             }
+        }
+        // (Where the narrowest way turned out to be dry, there is no bridge.)
+        if bridged {
+            self.old_bridges.push((from, to));
         }
     }
 

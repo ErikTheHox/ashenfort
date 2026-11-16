@@ -141,6 +141,12 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Old roads: four, with few and short bridges (2026-11-16)
+
+- **Longest bridge** (`old_road_bridge.png`): the longest old bridge on map 1 now crosses where a river narrows into the lake. The roads go round the lake itself.
+- **Fewer roads:** four old roads, one from each side of the map, instead of six.
+- **Fewer bridges:** on two maps, 14 bridges over 732 px of water, where there were 63 over 5,177 px.
+
 ## Economy, phase 7b: carts and the logistics center (2026-11-16)
 
 - **Horse cart** (`carts_on_the_way.png`): a logistics hauler bringing wood from the yard by the woodcutter, at the right edge. The driver leads, then the horse, then the wagon with its load. A hand cart is a small box on two wheels behind its hauler.
