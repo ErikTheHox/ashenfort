@@ -418,10 +418,9 @@ and as soon as its first fields are sown it sets out three bee hives behind the 
 bees make honey and the fields give up to 30% more; both count for more the closer the fields
 lie, on average, to the hives.
 
-A farm in the forest is as good as one on open land: in its first year it keeps cattle, and
-once the pasture's fence is closed the trees inside it are felled (they are wood for the
-village), and any old field inside goes back to grass; after that it chooses like any farm.
-Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
+A farm in the forest is as good as one on open land: it chooses what to grow like any farm and
+sows its first spring, its people felling the trees in the way as they sow (they are wood for
+the village). Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
 the farm, except within 24 pixels of the barn, where the trees are cleared first so the farmers
 do not walk round them.
 
@@ -442,6 +441,11 @@ Farms can stand side by side. Each works only its own land - the ground nearer i
 any other farm's - so neighbours split the ground between them, and a farm with neighbours close
 by (within 72 px) reaches further out for a full field: up to twice as far. The farm aura shows
 the ground that would be a neighbour's in orange. A farm chooses what to grow once a year.
+
+A crop farm sows as soon as it stands, if it is the sowing season (spring and the first part of
+summer) - a farm finished in the middle of spring sows that spring. Its fields come before its
+animals' pen: it fences the pen only once the sowing is done, and with no wood in store for the
+posts the fence waits, half built if need be, while the fields are sown and reaped.
 
 A crop farm that could not sow a full field - hemmed in by forest, or finished after the sowing
 - clears the forest on its land in autumn, once the day's reaping is done, and through the

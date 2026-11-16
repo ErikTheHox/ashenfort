@@ -1151,3 +1151,51 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     let (_, pulled) = run_with(0);
     assert!(!pulled[2] && pulled[1], "with no horses, hand carts only");
 }
+
+/// A farm founded in the middle of spring sows at once - before its pen is
+/// fenced, and even with no wood in store for the posts - and harvests on
+/// time; and a farm in the forest sows its first spring, felling as it goes.
+#[test]
+fn farms_sow_at_once() {
+    let farm_at = |forest: bool| {
+        let mut world = World::blank(512);
+        if forest {
+            for y in (150..360).step_by(3) {
+                for x in (250..420).step_by(3) {
+                    world.plant(x as f32, y as f32, 4.0);
+                }
+            }
+        }
+        let mut game = Game::with_world(world, 30);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+        }
+        while game.clock.day() < SEASON_DAYS / 2 {
+            game.tick();
+        }
+        let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+        game.add_settlers(12);
+        game.set_stock(Cargo::Food, 3000);
+        game.set_stock(Cargo::Wood, 0);
+        (game, farm)
+    };
+    let (mut game, farm) = farm_at(false);
+    let sweep = |game: &Game| {
+        let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
+        (s.sown, s.fenced)
+    };
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(sweep(&game), (FIELD_CAP, false), "a full field in two days, the pen waiting for wood");
+    let mut reaped = false;
+    while game.clock.season() < 2 {
+        game.tick();
+        reaped |= game.buildings[farm as usize].as_ref().unwrap().made[0] > 0;
+    }
+    assert!(reaped, "and the harvest is brought in");
+    let (mut game, farm) = farm_at(true);
+    run(&mut game, 3 * DAY_TICKS);
+    let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
+    assert!(s.crop < CATTLE && s.sown > FIELD_CAP / 2, "a farm in the forest sows its first spring ({} sown)", s.sown);
+}

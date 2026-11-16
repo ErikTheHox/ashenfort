@@ -1231,17 +1231,12 @@ impl Game {
             let (x, y) = (b.pose.x, b.pose.y);
             // Once a year, not again while the fence goes up or sowing waits for spring.
             let choosing = b.sweep.as_ref().is_some_and(|s| s.choosing(year));
-            // A farm in the forest keeps animals its first year, while it clears.
-            let first_in_forest = b.sweep.as_ref().is_some_and(|s| s.years == 0) && self.farm_potential(x, y, Some(i as u16)).forest > 0.5;
-            let choice = if !choosing {
-                None
-            } else if first_in_forest {
-                Some(CATTLE)
-            } else {
-                Some(self.pick_crop(x, y, i as u16, &mut chosen))
-            };
+            // (A farm in the forest sows at once too: its people fell the
+            // trees in the way as they sow.)
+            let choice = choosing.then(|| self.pick_crop(x, y, i as u16, &mut chosen));
             let land = self.farm_land(x, y, Some(i as u16));
             let hay_wanted = self.hay < self.horses * HAY_DAYS;
+            let no_wood = self.wood == 0;
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
             sweep.mow = hay_wanted;
@@ -1278,6 +1273,23 @@ impl Game {
             };
             // A pen around the barn has a gate toward its door.
             let gate = (sweep.crop >= CATTLE).then_some((p.dx, p.dy));
+            // A crop farm's fields come before its pen: it sows first, while the
+            // season lasts, and with no wood for posts the fence waits (half
+            // built, if need be) while the fields are worked.
+            if sweep.crop < CATTLE {
+                let sowing = sweep.sowing_due(season, yf, year);
+                if sweep.fencing() && (no_wood || sowing) {
+                    sweep.task = Task::Idle;
+                }
+                if !sweep.fencing() && (no_wood || sowing) {
+                    sweep.farm_calendar(&b.pose, &self.world, land, season, year, day, yf);
+                    continue;
+                }
+                // The fields idle and wood to hand: on with a fence left half built.
+                if sweep.ring_at == want && !sweep.fenced && sweep.task == Task::Idle {
+                    sweep.task = Task::Fence;
+                }
+            }
             if sweep.fencing() {
                 continue;
             }
