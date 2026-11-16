@@ -1347,6 +1347,12 @@ impl Pose {
                 for k in 0..12 {
                     put(-18.0 + (k % 3) as f32, front + (k / 3) as f32, M_LOGS);
                 }
+                // Crates of stone by the shaft house.
+                for v in [-6.0, -2.0] {
+                    for (du, dv, m) in CRATE {
+                        put(19.0 + du, v + dv, if m == M_BARREL { M_STONE } else { m });
+                    }
+                }
                 // The horse gin past the shed: a fenced ring round the
                 // capstan's pole, which a pair of horses walks.
                 let (gu, gv) = GIN;
@@ -1431,6 +1437,21 @@ impl Pose {
                 }
             }
         });
+    }
+
+    /// A tree standing on a mine's horse gin or its pen, if any is left.
+    pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
+        let (gu, gv) = GIN;
+        for v in (gv - 9.0) as i32..=(gv + 21.0) as i32 {
+            for u in (gu - 9.0) as i32..=(gu + 9.0) as i32 {
+                let (x, y) = self.world(u as f32, v as f32);
+                let (x, y) = (x.floor() as i32, y.floor() as i32);
+                if world.inside(x, y) && world.canopy[world.idx(x as usize, y as usize)] != 0 {
+                    return Some((x, y));
+                }
+            }
+        }
+        None
     }
 
     /// Where a dock's boats lie moored: alongside the pier, one either side.
@@ -1535,6 +1556,8 @@ pub struct Building {
     /// A mine whose pair of horses walks its capstan today, fed; a horse
     /// farm whose spare horses were fed today.
     pub horsed: bool,
+    /// A mine whose horse gin and pen have been cleared of trees.
+    pub yard_clear: bool,
     /// The tick at which villagers finished building it (0: it was not
     /// built by them): a flag flies from it for a while after.
     pub raised: u64,

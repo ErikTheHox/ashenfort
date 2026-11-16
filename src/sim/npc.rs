@@ -1665,6 +1665,37 @@ impl Game {
         if phase != Phase::Day || b.stored >= SLOTS_FULL {
             return self.rethink(n, phase, day);
         }
+        // The first work at a new mine: felling the trees where the horse gin
+        // and its pen are to stand. The felled trees are wood for the village.
+        if !b.yard_clear {
+            if n.timer > 0 {
+                n.timer -= 1;
+                self.drift(n, 0.8);
+                return;
+            }
+            let (tree, at) = (b.pose.tree_in_gin(&self.world), (b.pose.x, b.pose.y));
+            let Some((x, y)) = tree else {
+                if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                    b.yard_clear = true;
+                }
+                return;
+            };
+            for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)] {
+                if self.world.inside(x + dx, y + dy) {
+                    let j = self.world.idx((x + dx) as usize, (y + dy) as usize);
+                    n.reaped += (self.world.canopy[j] != 0) as u32;
+                    self.world.canopy[j] = 0;
+                }
+            }
+            self.world.touch(x as usize, y as usize);
+            if n.reaped >= CANOPY_PER_WOOD {
+                n.reaped -= CANOPY_PER_WOOD;
+                let wood = self.put_near(Cargo::Wood, 1, at);
+                self.tally(Cargo::Wood, wood, 0);
+            }
+            (n.tx, n.ty, n.timer) = (x as f32 + 1.5, y as f32 + 0.5, CLEARING_WORK * SOW_TICKS);
+            return;
+        }
         let every = ((MINE_TICKS as f32 / (self.mine_yield(b) * self.tool_pace)) as u32).max(1);
         if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);

@@ -96,7 +96,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 38 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps):
+`cargo test` runs 39 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -136,6 +136,7 @@ screen and quits. It proves the window path works on a given machine.
 36. A hauler takes a cart where it loads and carries three loads; no cart is lost or made.
 37. Logistics haulers take horse carts while fed spare horses are free, hand carts without.
 38. A farm founded mid-spring sows a full field at once with no wood for its pen, and harvests; a farm in the forest sows its first spring.
+39. A new mine in the forest clears its horse gin and pen first, for wood, and then digs.
 
 ## Measured performance
 

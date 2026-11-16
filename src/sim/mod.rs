@@ -798,6 +798,7 @@ impl Game {
             fishing_at: (0.0, 0.0),
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
+            yard_clear: false,
             making: Cargo::Barrels,
             seat_next: 0,
             raised: 0,

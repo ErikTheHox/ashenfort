@@ -1199,3 +1199,44 @@ fn farms_sow_at_once() {
     let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
     assert!(s.crop < CATTLE && s.sown > FIELD_CAP / 2, "a farm in the forest sows its first spring ({} sown)", s.sown);
 }
+
+/// A new mine in the forest: its miners first fell the trees where the horse
+/// gin and its pen are to stand - wood for the village - and then dig.
+#[test]
+fn miners_clear_the_horse_gin_first() {
+    let mut world = World::blank(512);
+    for y in 200..320 {
+        for x in 330..450 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    for y in (190..330).step_by(3) {
+        for x in (300..460).step_by(3) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 31);
+    game.autonomy = false;
+    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
+    assert!(game.buildings[mine as usize].as_ref().unwrap().pose.tree_in_gin(&game.world).is_some(), "trees stand where the gin goes");
+    game.npcs.clear();
+    game.add_settlers(3);
+    game.set_stock(Cargo::Food, 1000);
+    game.set_stock(Cargo::Wood, 0);
+    let mut dug_while_trees = false;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        let b = game.buildings[mine as usize].as_ref().unwrap();
+        dug_while_trees |= !b.yard_clear && b.made[0] > 0;
+    }
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert!(b.yard_clear && b.pose.tree_in_gin(&game.world).is_none(), "the gin and its pen are cleared");
+    assert!(!dug_while_trees, "no digging before the clearing is done");
+    assert!(b.made[0] > 0, "and then the digging starts");
+    assert!(game.flow[Cargo::Wood as usize][0] > 0 || game.wood > 0, "the trees are wood for the village");
+}
