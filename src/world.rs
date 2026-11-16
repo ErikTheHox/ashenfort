@@ -79,6 +79,9 @@ pub const C_GARDEN: u8 = 43;
 /// A fence along a field's edge where it meets a road: it keeps the road off
 /// the crop. Unlike a pen's fence it can be climbed, but it is slow going.
 pub const C_FIELD_FENCE: u8 = 46;
+/// Loose stones lying on the ground: picked up by anyone with nothing better
+/// to do, and gone for good once they are.
+pub const C_STONES: u8 = 47;
 /// A wooden bridge's planks, and its rails: walked on, over the water.
 pub const C_BRIDGE: u8 = 44;
 pub const C_RAIL: u8 = 45;
@@ -119,7 +122,18 @@ pub const M_WELL: u8 = 90;
 pub const M_VAT: u8 = 91;
 /// A horse paddock's trodden earth.
 pub const M_PADDOCK: u8 = 92;
-pub const MATERIALS: usize = 93;
+/// A roof window: dark glass by day, lit from within at night.
+pub const M_WINDOW: u8 = 93;
+/// A rain barrel: its staves, then the rim on the side toward the light.
+pub const M_BARREL: u8 = 94;
+/// A washing line, and the laundry on it in three colours.
+pub const M_LINE: u8 = 96;
+pub const M_CLOTH: u8 = 97;
+/// The mortar between the blocks of a stone wall.
+pub const M_MORTAR: u8 = 100;
+/// A lantern on its post.
+pub const M_LANTERN: u8 = 101;
+pub const MATERIALS: usize = 102;
 
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]
@@ -171,6 +185,10 @@ pub struct World {
     pub chunk_dirty: Vec<bool>,
     /// True if the chunk may hold growing crops.
     pub chunk_crop: Vec<bool>,
+    /// Pixels of loose stones in each chunk (at most; stones built over are
+    /// found out the next time the chunk is searched), and on the whole map.
+    pub chunk_stones: Vec<u16>,
+    pub stones_left: u32,
     /// The lie of the land: a height 0..=255 for every RELIEF_CELL square,
     /// for shading slopes and for where snow settles first.
     pub relief: Vec<u8>,
@@ -327,6 +345,8 @@ impl World {
             chunk_worn: vec![false; chunks],
             chunk_dirty: vec![false; chunks],
             chunk_crop: vec![false; chunks],
+            chunk_stones: vec![0; chunks],
+            stones_left: 0,
             relief: vec![0; (size / RELIEF_CELL) * (size / RELIEF_CELL)],
             seed: 0,
             natural_forest: false,
@@ -439,7 +459,61 @@ impl World {
                 }
             }
         }
+        w.scatter_stones(s);
         w
+    }
+
+    /// Lays a pixel of loose stones, on open ground that can bear it.
+    pub fn put_stones(&mut self, x: usize, y: usize) {
+        let i = self.idx(x, y);
+        if self.cover[i] == C_NONE && self.canopy[i] == 0 && can_build(self.ground[i]) {
+            self.cover[i] = C_STONES;
+            self.chunk_stones[(y / CHUNK) * (self.size / CHUNK) + x / CHUNK] += 1;
+            self.stones_left += 1;
+        }
+    }
+
+    /// Picks up a pixel of loose stones, if there are any there.
+    pub fn take_stones(&mut self, x: usize, y: usize) -> bool {
+        let i = self.idx(x, y);
+        if self.cover[i] != C_STONES {
+            return false;
+        }
+        self.cover[i] = C_NONE;
+        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+        self.chunk_stones[c] = self.chunk_stones[c].saturating_sub(1);
+        self.stones_left = self.stones_left.saturating_sub(1);
+        self.touch(x, y);
+        true
+    }
+
+    /// Loose stones in the open: a few pixels at a time, most on rock and
+    /// gravel, fewer on poor ground and hardly any on lush grass.
+    fn scatter_stones(&mut self, s: u32) {
+        const STEP: usize = 6;
+        let size = self.size;
+        for gy in 1..size / STEP - 1 {
+            for gx in 1..size / STEP - 1 {
+                let (ux, uy) = (gx as u32, gy as u32);
+                let (x, y) = (gx * STEP + (hash2(ux, uy, s ^ 0x88) % STEP as u32) as usize, gy * STEP + (hash2(ux, uy, s ^ 0x99) % STEP as u32) as usize);
+                let i = self.idx(x, y);
+                let chance = match self.ground[i] {
+                    G_ROCK | G_GRAVEL => 0.10,
+                    G_GRASS_DRY | G_DIRT | G_SAND => 0.012,
+                    G_GRASS => 0.002,
+                    _ => 0.0,
+                };
+                if hash01(ux, uy, s ^ 0xAA) >= chance {
+                    continue;
+                }
+                let h = hash2(ux, uy, s ^ 0xBB);
+                for (k, (dx, dy)) in [(0, 0), (1, 0), (0, 1), (1, 1)].into_iter().enumerate() {
+                    if k == 0 || (h >> k) & 1 == 1 {
+                        self.put_stones(x + dx, y + dy);
+                    }
+                }
+            }
+        }
     }
 
     /// Where an old road reaches the edge of the map. The roads run in from
@@ -517,9 +591,9 @@ impl World {
         }
     }
 
-    /// One step of an old road: a few pixels of packed earth.
+    /// One step of an old road: a round patch of packed earth six pixels across.
     fn lay_road(&mut self, (cx, cy): (f32, f32)) {
-        for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)] {
+        for (ox, oy) in (-2i32..=3).flat_map(|ox| (-2i32..=3).map(move |oy| (ox, oy))).filter(|&(ox, oy)| (2 * ox - 1).pow(2) + (2 * oy - 1).pow(2) <= 36) {
             let (x, y) = (cx as i32 + ox, cy as i32 + oy);
             if self.inside(x, y) {
                 let i = self.idx(x as usize, y as usize);
@@ -531,7 +605,7 @@ impl World {
     }
 
     /// An old wooden bridge in a straight line from one bank to the other: a
-    /// deck seven planks wide, railed at its sides, the road running on to it.
+    /// deck thirteen pixels wide, railed at its sides, the road running on to it.
     fn lay_old_bridge(&mut self, from: (f32, f32), to: (f32, f32)) {
         let (dx, dy) = (to.0 - from.0, to.1 - from.1);
         let len = (dx * dx + dy * dy).sqrt().max(1.0);
@@ -543,11 +617,11 @@ impl World {
                 self.lay_road((cx, cy));
                 continue;
             }
-            for o in -3i32..=3 {
+            for o in -6i32..=6 {
                 let (x, y) = ((cx - uy * o as f32) as i32, (cy + ux * o as f32) as i32);
                 if self.inside(x, y) {
                     let j = self.idx(x as usize, y as usize);
-                    self.cover[j] = if o.abs() == 3 { C_RAIL } else { C_BRIDGE };
+                    self.cover[j] = if o.abs() >= 5 { C_RAIL } else { C_BRIDGE };
                 }
             }
         }
@@ -776,17 +850,22 @@ impl World {
         }
     }
 
-    /// Wear left by one footstep: the pixel itself and a little on its neighbours.
+    /// Wear left by one footstep: the two-by-two pixels under the foot, and a
+    /// little on the ring of pixels round them.
     pub fn footstep(&mut self, x: i32, y: i32) {
-        if x < 1 || y < 1 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
+        if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
             return;
         }
-        let (x, y) = (x as usize, y as usize);
-        self.add_wear(x, y, WEAR_STEP);
-        self.add_wear(x + 1, y, WEAR_SPILL);
-        self.add_wear(x - 1, y, WEAR_SPILL);
-        self.add_wear(x, y + 1, WEAR_SPILL);
-        self.add_wear(x, y - 1, WEAR_SPILL);
+        let (x, y) = (x as usize - 1, y as usize - 1);
+        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            self.add_wear(x + dx, y + dy, WEAR_STEP);
+        }
+        for k in 0..2 {
+            self.add_wear(x - 1, y + k, WEAR_SPILL);
+            self.add_wear(x + 2, y + k, WEAR_SPILL);
+            self.add_wear(x + k, y - 1, WEAR_SPILL);
+            self.add_wear(x + k, y + 2, WEAR_SPILL);
+        }
     }
 
     /// Decays a slice of the worn chunks; every chunk gets its turn once per

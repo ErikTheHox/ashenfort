@@ -21,7 +21,15 @@ Nothing follows a tile grid. A building's footprint is a few rectangles and disc
 rotated coordinates (`Kind::parts`), rasterised into `cover`; a house placed on a field simply
 overwrites the crop. Each roof pixel's material encodes one of five shades, chosen by how
 squarely that face of the roof looks toward the world's one light, so shading stays consistent
-whatever way a building is turned. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
+whatever way a building is turned. On every building, now drawn at twice the scale,
+a roof is textured by nudging that shade a step, in the building's
+own coordinates so the pattern turns with it: thatch in streaks down the slope, wood shingles in
+staggered rows, tiles in ribs, planks down the slope with the odd paler board, weathered patches on
+the faces turned from the light, soot round a house's chimney. Stonework (the town hall's walls, ovens, forges,
+shaft houses, wells, fire pits, guard posts) is laid in blocks with lines of mortar. Roof windows are a material of their own that glows at night, like doors.
+A building's yard things (`Pose::yard`: benches, barrels, crates, hay bales, a washing line, the
+tavern's tables, sacks, firewood, an anvil and troughs, ore carts and pit props, logs round a fire
+pit, a mine's horse gin and pen, a horse farm's pen - their fences are `C_FENCE`, walls to walkers) are stamped with it when it is finished and cleared with it. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
 the palette the renderer uses.
 
 The map is cut into 64×64 chunks carrying three flags: *worn* (wear decay only visits these),
@@ -41,7 +49,9 @@ regrowth, game breeding.
 
 ## Roads
 
-Each footstep adds wear to the pixel stepped on and a little to its neighbours. Wear decays
+Each footstep adds wear to the two-by-two pixels under the foot and a little to the ring round
+them; villagers walk 1.4 pixels a tick, so at twice the scale a road wears as fast per pixel as it
+did before, only twice as wide. Wear decays
 *proportionally*, so it settles at a level that reflects traffic: a faint trace for one walker,
 packed dirt for a main street, and nothing a year after a path is abandoned. Wear kills crops
 and, at high levels, tree canopy — so forest trails become visible.
@@ -49,12 +59,13 @@ and, at high levels, tree canopy — so forest trails become visible.
 Worn ground is cheaper to walk, which is the feedback loop that turns traffic into roads. Three
 measures keep it from degenerating into grid staircases or a star of separate lines:
 
-- Wear is blurred over the cells two either way before it becomes a cost, so trails running
+- Wear is blurred over the cells four either way before it becomes a cost, so trails running
   close together merge into one.
 - Worn ground is at most about three times as cheap as grass. More gives absurd detours.
 - A bridge costs ten times ordinary ground, so people cross one only when they must.
 - Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
-  and each walker strays a pixel or two, so busy roads widen instead of becoming a 1-pixel line.
+  and each walker strays up to three pixels, so busy roads widen to some ten pixels instead of
+  becoming a thin line.
 
 Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
 around the town hall is where people walk *between*: they eat at the nearest store, each
@@ -90,10 +101,14 @@ A small state machine per villager (`sim/npc.rs`), driven by three phases of the
 sunrise and sunset. `decide` picks what to do and can be called at any time: if the villager is
 already doing the right thing, nothing changes.
 
-Jobs are of two kinds. Farmers and miners work a **sweep** (`sim/sweep.rs`): a best-first flood
-outward from the building, ordered by distance bent with noise, so the worked ground grows as a
-ragged shape that flows around obstacles and stops at paths. Sowing, reaping and quarrying are
-the same sweep with a different action. Woodcutters and hunters go out into the wild
+Jobs are of two kinds. Farmers work a **sweep** (`sim/sweep.rs`): a best-first flood outward
+from the barn, ordered by distance bent with noise, so the worked ground grows as a ragged shape
+that flows around obstacles and stops at paths. Sowing, reaping and clearing forest are the same
+sweep with a different action. A sweep keeps to the farm's own land: the pixels nearer its barn
+than any other farm's (`land::owns`), so farms side by side split the ground between them and no
+pixel is flooded twice. With neighbours within 72 px a farm's land reaches further, 72 × √(1 +
+neighbours) up to 144 (`Game::farm_land`); the neighbours and the reach are taken anew whenever a
+sweep begins. Woodcutters and hunters go out into the wild
 (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game is counted per
 128-pixel square of forest, and the hunter heads for the nearest square that has any.
 
@@ -116,16 +131,113 @@ Placing a building only marks a **site**, stamped as bare earth in a timber fram
 adds a tick of labour per tick; the footprint is re-stamped in stages as it rises.
 
 `sim/settle.rs` lets villagers found sites themselves, and `sim/land.rs` gives the numbers both
-they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground up to
-the yearly cap, weighted by fertility, halved where another farm reaches), forest share, game,
-and mineral deposits.
+they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground of
+its own land up to the yearly cap, weighted by fertility), forest share, game, and mineral
+deposits.
+
+## Loose stones
+
+Loose stones are a cover value (`C_STONES`) scattered at map generation. Each 64-pixel chunk counts
+its stone pixels (`World::chunk_stones`, and `stones_left` for the map), so a villager's search
+(`Game::find_stones`) looks chunk by chunk outward only into chunks that have some, and none at all
+once the map is picked clean; a chunk whose stones were built over is found out and marked empty.
+
+## Horses
+
+Horses are a count (`Game::horses`), not animals with a state of their own. Each morning
+`Game::feed_horses` gives them to the mines two at a time, oldest mine first, feeding each pair
+hay or grain from the stores nearest the mine; `Building::horsed` marks a mine whose pair was fed,
+which is what its digging reads. Horses left over wait at the horse farms, fed there, and a horse
+farm breeds only while they are. Where they are and what they do - walking a mine's gin while its
+miners are at work, resting in its pen, going about a horse farm's pen in pairs between grazing
+spots and the bales - is only drawn (`horses_pass`), from the time.
 
 ## Stores and carrying
 
-The village's goods are fifteen counters on `Game` (plus coin, which is not stored), capped by `Game::capacity` (the town hall plus
-each warehouse). Villagers carrying something walk to the nearest store. Mines, mills and
-bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an errand, fetch it
-and carry it to a store. Errands and building sites share the same claim mechanism.
+Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
+to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, storage
+yards only wood, stone, coal, iron, hay and carts), and for food, meat, fish and ale more for the
+barrels it holds. The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
+over the stores; `Game::capacity` is the sum of their room. Every change goes through four helpers:
+`put` and `take` at one store, and `put_near` and `take_near` at the stores nearest a point, for
+what nobody carries - a site's timber and building materials, wood a farm clears or fences with, a
+house's daily water, kitchen gardens, pigs' feed, the hall's heating, fire pits' logs, ale at the
+tavern, tools wearing out. `set_stock` puts an amount into the hall, for tests and scenarios. A
+bulldozed store's goods are lost.
+
+Villagers go to the nearest store that serves what they need (`nearest_store` with a `Need`): room
+for what they carry, the good a workshop or market wants, something to eat, or fuel. Mines, mills
+and bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an
+errand, fetch it and carry it to a store. A crew with nothing to do claims its own workplace's
+slots before anything else. Errands and building sites share the same claim mechanism.
+
+## Talk and bubbles
+
+`Game::socialize` runs every 20 ticks by day: villagers who are about (walking to work, a store,
+a fire or home; loitering; or farming) go into a hash map by 8-pixel cell, and when a second lands
+in an occupied cell the two - one time in `CHAT_ODDS` - go into `State::Chat` until
+`Npc::chat_until`, each remembering what to go back to (`Npc::back`) and where the other stands
+(`Npc::look`, which the figure is turned toward). Paths are kept, so walkers simply go on.
+The bubbles are drawing only (`render/bubbles.rs`): the icon follows from the villager's needs
+and trade and a hash, so nothing about them is simulated or saved. They are drawn after the
+night's darkness so they stay readable.
+
+Seats are `Kind::seats()`: places in a building's own coordinates, each with the point one is
+turned toward there (`Kind::bench()` gives a workplace's bench; `TAVERN_TABLES` and
+`TAVERN_LANTERNS` the tavern's). `pick_loiter_spot` hands them out in turn
+(`Building::seat_next`) and sets `Npc::look`; `takes_break` sends a worker to the bench in
+`State::Rest` until `Npc::chat_until`. The benches, tables and lanterns themselves are yard
+things, so walkers go round them - which is why a seat is the open pixel beside its bench.
+
+`Npc::build` notes a finished building in `Game::cheers` (the villagers are out of `Game::npcs`
+while they are stepped); `Game::celebrate` handles it at the start of the next tick: it sets
+`Building::raised` (the flag is drawn from it for `FLAG_TICKS`) and puts those near into
+`State::Cheer`, which ends like a talk. `Game::site_at_work` finds a site being built near a
+point, for the watchers (`watch_site`) and the children's gangs (`pick_play_spot`).
+`Npc::bundle` is set by `assign` and cleared on the porch.
+
+Each villager's hours are shifted by `Npc::stagger`, from `-T_EARLY` to `1 - T_EARLY` of
+`T_STAGGER`. The night begins at `Npc::bedtime` instead: the same spread, but hashed from the
+villager's fire pit and one of three bands, so a fire's people leave together.
+
+## Groups on the road
+
+Newcomers and travellers are set down by `Game::spawn_group`, which gives each member the group's
+number (`Npc::party`) and, for ten settlers or more, marks the first as driving the wagon
+(`Npc::wagon`; drawn behind them with its horse, unloaded when they arrive). `gather_settlers`
+adds to `Game::settlers_due` each morning and `immigrate` sends `next_group` of them when it can.
+A walker in `State::Arrive` or `State::Leave` who is far from the hall after dark - by the sun,
+not by the villager's own staggered hours, so a group stops in the same tick - goes into
+`State::Camp`, joining the group's `Camp` in `Game::camps` or starting one, and remembers what
+to go back to (`Npc::back`). The path is kept, so in the morning they simply walk on.
+`Npc::on_the_way` covers both walking in and camped on the way in, for the head counts.
+
+## Hauling (`sim/haul.rs`)
+
+Every store has a `Flow` for every good: `policy` is what the player set (`Auto` by default,
+changed by `Command::Flow`), `flow` what it comes to (`Pull`, `Empty` or `Keep`). `plan_flows`
+resolves `Auto` from `trades(building)`, the goods a building uses and makes: each building marks
+the nearest store that keeps a good (the nearest of each kind of store is found in one pass over
+the stores), and a store pulls what anyone near uses, else empties what anyone near makes, else
+keeps. It runs when the count of built buildings or of sites has changed, when a policy is set,
+and every `FLOW_TICKS`.
+
+Every 20 ticks `plan_hauls` lists the loads to move (`Game::hauls`, a `Haul` each: from, to, good,
+loads, urgent) by the rules in `gameplay.md`. It counts what is already on its way to a place
+(`Npc::drop` set) and what someone has set out to fetch from a store (`Npc::site` with nothing
+carried yet), so a load is not promised twice. `claim_errand` hands the nearest haul to whoever is
+free and takes a load off its count. The carrier fetches at `site`, carries to `drop` - a store,
+where the load is put without counting as made again; a workshop, where it goes into
+`Building::input`; or a minded market, where it goes on the stalls (`Building::goods`). Markets
+have no carters of their own any more.
+
+A hauler's cart is `Npc::cart` (0 none, 1 hand cart, 2 horse cart); `Npc::capacity` is what they
+carry. `take_cart` takes one at the source store as a load is fetched (a horse cart only while
+`Game::carts_out[1] < Game::spare_horses`, the spare horses fed that morning by `feed_horses`), and
+`return_cart` puts it into the store where the load is delivered - or, for a logistics hauler, at
+the end of the day. While a cart is out it is in no store: `carts_out` holds it, and the
+carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
+many loads as the cart carries.
 
 ## Warmth
 
@@ -154,7 +266,14 @@ Per frame:
 1. **World** — for each framebuffer pixel: canopy, else cover, else ground by wear level, with
    per-pixel grain and a tiling noise that makes snow, ripening and tone come in patches.
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
-2. **People** — a head and a body; hidden under tree canopy.
+2. **People** — at full zoom a grown villager is a figure 4 pixels across the shoulders and 3
+   deep (`render/figure.rs`): head, shoulders and hands from straight above, facing the way it
+   walks or works (south, east, north or west), the arms swinging in turn as it walks (one hand forward
+   and the other back, then the other way round), a load held in
+   front, and a tool swung in frames: an axe at a tree, a hammer on a site, a sword (gallery
+   only, as nobody fights yet). Children, and everyone once zoomed out, are a head and a body.
+   Hidden under tree canopy, except a woodcutter at a tree, who is drawn standing back from the
+   trunk, facing it.
 3. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind; ash; snowfall.
 4. **Light** — ambient day/night colour, plus warm glow from fires, doors (with a spill down
    the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.

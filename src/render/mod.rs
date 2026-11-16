@@ -1,16 +1,19 @@
 //! CPU renderer: composes the visible part of the world into a small framebuffer.
 
+pub mod figure;
 pub mod font;
+mod bubbles;
 mod light;
 pub mod palette;
 mod particles;
 
-use crate::config::{WEAR_DIRT, WEAR_TRAMPLED};
+use crate::config::{HORSES_PER_MINE, WEAR_DIRT, WEAR_TRAMPLED};
 use crate::rng::{hash2, tile_noise};
 use crate::sim::building::Kind;
-use crate::sim::npc::State;
+use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
+use figure::{Act, Figure};
 use palette::{Pal, Rgb};
 use rayon::prelude::*;
 
@@ -143,13 +146,18 @@ impl Renderer {
         world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
         animals_pass(game, cam, self.time, frame);
         horses_pass(game, cam, self.time, frame);
+        camps_pass(game, cam, flicker, frame);
+        carts_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
+        yards_pass(game, cam, frame);
         boats_pass(game, cam, self.time, frame);
-        people_pass(game, cam, frame);
+        flags_pass(game, cam, self.time, frame);
+        people_pass(game, cam, self.time, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
+        bubbles::bubbles_pass(game, cam, self.time, frame);
     }
 
     /// Lets smoke build up before a still picture is taken.
@@ -198,7 +206,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                     alpha = EMISSIVE;
                     pal.ember[((h >> 5).wrapping_add(flicker) % 3) as usize]
                 }
-            } else if cov == M_DOOR && pal.daylight < 0.5 {
+            } else if (cov == M_DOOR || cov == M_WINDOW) && pal.daylight < 0.5 {
                 alpha = EMISSIVE;
                 pal.mat[cov as usize]
             } else if takes_snow(cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {
@@ -241,7 +249,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             if cov == C_RAIL {
                 pal.mat[M_RIDGE as usize]
             } else {
-                if (x + y).is_multiple_of(3) {
+                if ((x + y) / 2).is_multiple_of(3) {
                     f = (f * 214) >> 8;
                 }
                 pal.mat[M_FRAME as usize]
@@ -266,6 +274,15 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             }
         } else if cov == C_STUBBLE {
             pal.stubble[(field_roll < pal.stubble_thr) as usize]
+        } else if cov == C_STONES {
+            // Loose stones, lit on one side; snow settles on them.
+            if snow_roll < pal.snow_ground {
+                snow
+            } else if h & 1 == 0 {
+                pal.mat[M_SPOIL as usize]
+            } else {
+                pal.mat[M_SPOIL as usize + 1]
+            }
         } else {
             let g = w.ground[i];
             // An old road looks as worn as roads get, whatever the traffic.
@@ -428,9 +445,34 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, sh
     });
 }
 
-/// Villagers: a head and a body at full zoom, a single pixel from afar. Anyone
-/// under the trees is hidden by the canopy.
-fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+/// A storage yard's piles: logs, stone, coal and iron in four bays, each as
+/// high as the yard is full of it.
+fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let piles = [(Cargo::Wood, [126, 92, 58], [96, 70, 44]), (Cargo::Stone, [158, 154, 146], [108, 104, 100]), (Cargo::Coal, [44, 42, 46], [28, 26, 30]), (Cargo::Iron, [150, 92, 64], [110, 66, 48])];
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::StorageYard) {
+        for (k, &(cargo, top, side)) in piles.iter().enumerate() {
+            let full = b.goods[cargo as usize] as f32 / b.room(cargo as usize).max(1) as f32;
+            // A bay of 4 x 12 pixels, filled from the back as the stock grows.
+            let rows = (full.min(1.0) * 12.0).round() as i32;
+            let u0 = -10.0 + k as f32 * 5.5;
+            for row in 0..rows {
+                for col in 0..4 {
+                    let (x, y) = b.pose.world(u0 + col as f32, -6.5 + row as f32);
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                    frame.put(fx, fy, if (row + col) % 3 == 0 { side } else { top });
+                }
+            }
+        }
+    }
+}
+
+/// Villagers: a figure with hands and tools at full zoom (`figure`), a head
+/// and a body further out, a single pixel from afar. Anyone under the trees
+/// is hidden by the canopy.
+fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     let day = game.clock.day();
@@ -440,15 +482,19 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         }
         // A fisher at work is out in a boat, drawn with the boats.
         let fishing = n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
-        if fishing || w.canopy[w.idx(n.x as usize, n.y as usize)] != 0 {
+        // At a tree, a woodcutter stands back from the trunk, facing it, and
+        // is drawn even under the crown so the axe can be seen.
+        let chopping = n.state == State::Chop && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6;
+        if fishing || (!chopping && w.canopy[w.idx(n.x as usize, n.y as usize)] != 0) {
             continue;
         }
         let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x, n.y);
-        if fx < -2 || fy < -2 || fx > frame.w as i32 + 1 || fy > frame.h as i32 + 1 {
+        if fx < -6 || fy < -6 || fx > frame.w as i32 + 5 || fy > frame.h as i32 + 5 {
             continue;
         }
         let tint = (hash2(n.id, 0, 17) & 15) as u8;
-        let skin: Rgb = [204, 164, 124];
+        // Seen from above, a bare head is hair: dark, brown, fair or grey.
+        let hair: Rgb = [[62, 46, 34], [104, 70, 42], [168, 136, 82], [140, 136, 130]][(hash2(n.id, 0, 31) % 4) as usize];
         let trade = game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
         let watch = game.hall == Some(n.job);
         let (head, body): (Rgb, Rgb) = match n.state {
@@ -456,30 +502,68 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             _ if n.guest => ([176, 150, 116], [84 + tint, 100 + tint, 84]),
             _ if watch => ([150, 150, 160], [140 + tint, 40 + tint, 36]),
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
-            State::Build | State::ToBuild => (skin, [128 + tint, 104 + tint, 70]),
+            State::Build | State::ToBuild => (hair, [128 + tint, 104 + tint, 70]),
             State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage => match trade {
                 // Straw hats in the fields, red for the axe, green for the bow, grey dust for the mines.
-                Some(Kind::Woodcutter) => (skin, [132 + tint, 62 + tint, 50]),
-                Some(Kind::Hunter) => (skin, [62 + tint, 92 + tint, 58]),
+                Some(Kind::Woodcutter) => (hair, [132 + tint, 62 + tint, 50]),
+                Some(Kind::Hunter) => (hair, [62 + tint, 92 + tint, 58]),
                 Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
                 // Floury aprons, a fisher's blue, a stall-keeper's red.
-                Some(Kind::Mill | Kind::Bakery) => (skin, [214 + tint, 208 + tint, 196]),
-                Some(Kind::Dock) => (skin, [62 + tint, 96 + tint, 124]),
-                Some(Kind::Smithy) => (skin, [70 + tint, 54 + tint, 44]),
-                Some(Kind::Market) => (skin, [150 + tint, 70 + tint, 60]),
+                Some(Kind::Mill | Kind::Bakery) => (hair, [214 + tint, 208 + tint, 196]),
+                Some(Kind::Dock) => (hair, [62 + tint, 96 + tint, 124]),
+                Some(Kind::Smithy) => (hair, [70 + tint, 54 + tint, 44]),
+                Some(Kind::Market) => (hair, [150 + tint, 70 + tint, 60]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
-            _ => (skin, [86 + tint, 92 + tint, 112 + tint]),
+            _ => (hair, [86 + tint, 92 + tint, 112 + tint]),
         };
-        if !n.adult(day) {
-            // Children are half the size.
-            frame.put(fx, fy - (z == 1) as i32, head);
-            if z == 1 {
-                frame.put(fx, fy, body);
-            }
-            continue;
-        }
-        if z == 1 {
+        // Pixels across: a grown villager is 4 at full zoom, a child 2, and
+        // both shrink with the world as the view zooms out.
+        let size = (if n.adult(day) { 4 } else { 2 }) / z;
+        if size >= 4 {
+            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state)) {
+                (Act::Walk, Some(p))
+            } else if chopping {
+                (Act::Chop, None)
+            } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
+                (Act::Hammer, game.buildings.get(n.site as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)))
+            } else if matches!(n.state, State::Chat | State::Cheer) || (matches!(n.state, State::Loiter | State::Rest) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6) {
+                // Turned to whoever they are talking with, or the building
+                // just finished; or, in their place, to the fire, the table,
+                // the street or the work they are watching.
+                (Act::Stand, Some(n.look))
+            } else {
+                (Act::Stand, Some((n.tx, n.ty)))
+            };
+            let face = match toward.map(|(x, y)| (x - n.x, y - n.y)) {
+                Some((dx, dy)) if dx.abs().max(dy.abs()) > 0.3 => {
+                    if dx.abs() > dy.abs() {
+                        if dx > 0.0 { 1 } else { 3 }
+                    } else if dy > 0.0 {
+                        0
+                    } else {
+                        2
+                    }
+                }
+                _ => (hash2(n.id, 0, 23) % 4) as u8,
+            };
+            let (frames, fps) = act.frames();
+            let step = ((time + (hash2(n.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames;
+            // Logs, a basket of mushrooms and berries, meat, fish, stone; else a
+            // sack. Or all they own in a bundle, on the way to a new house.
+            let load = if n.bundle && n.carry == 0 { Some([198, 170, 120]) } else { None };
+            let load = load.or((n.carry > 0).then_some(match n.cargo {
+                Cargo::Wood => [126, 92, 58],
+                Cargo::Food => [176, 128, 74],
+                Cargo::Meat => [150, 62, 52],
+                Cargo::Fish => [170, 184, 192],
+                Cargo::Stone => [140, 138, 132],
+                _ => [222, 200, 140],
+            }));
+            let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
+            let fig = Figure { face, act, step, head, body, load, lamp: watch };
+            figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
+        } else if size == 2 {
             // 2 x 2 with a shadow pixel to the south-east.
             frame.blend(fx + 1, fy + 1, [0, 0, 0], 90);
             frame.put(fx - 1, fy - 1, head);
@@ -492,13 +576,21 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             if watch {
                 frame.glow(fx + 1, fy - 1, [255, 214, 120]);
             }
-        } else if z == 2 {
+        } else if size == 1 {
             frame.put(fx, fy - 1, head);
             frame.put(fx, fy, body);
         } else {
             frame.put(fx, fy, head);
         }
     }
+}
+
+/// States in which a villager is walking a path.
+fn walking(s: State) -> bool {
+    matches!(
+        s,
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave
+    )
 }
 
 /// Windmill sails: four arms turning over the tower, the cap turned into the
@@ -527,19 +619,19 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (near.unwrap_or(99), ux, uy)
             });
             let Some((_, ux, uy)) = toward.min_by_key(|t| t.0) else { continue };
-            let (hx, hy) = (b.pose.x + ux * 7.0, b.pose.y + uy * 7.0);
+            let (hx, hy) = (b.pose.x + ux * 14.0, b.pose.y + uy * 14.0);
             let spin = time * 2.0 + i as f32;
-            for k in 0..6 {
-                let (s, c) = (spin + k as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
-                for r in 1..5 {
+            for k in 0..8 {
+                let (s, c) = (spin + k as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                for r in 1..9 {
                     let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + c * r as f32, hy + s * r as f32 * 0.5);
-                    frame.put(fx, fy, if r == 4 { [150, 112, 66] } else { [96, 70, 44] });
+                    frame.put(fx, fy, if r >= 7 { [150, 112, 66] } else { [96, 70, 44] });
                 }
             }
-            for k in 0..10u32 {
+            for k in 0..20u32 {
                 let h = crate::rng::hash2(i as u32, k, (time * 6.0) as u32);
-                let (ox, oy) = ((h & 15) as f32 / 2.0 - 4.0, ((h >> 4) & 7) as f32 / 2.0);
-                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + ux * 4.0 + ox, hy + uy * 4.0 + oy);
+                let (ox, oy) = ((h & 31) as f32 / 2.0 - 8.0, ((h >> 5) & 15) as f32 / 2.0);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + ux * 8.0 + ox, hy + uy * 8.0 + oy);
                 frame.put(fx, fy, [210, 228, 240]);
             }
             continue;
@@ -548,18 +640,25 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         // into the wind, standing across it - seen from above, a turning
         // white cross, foreshortened.
         let into = toward * std::f32::consts::TAU;
-        let (hx, hy) = (b.pose.x - into.cos() * 5.5, b.pose.y - into.sin() * 5.5);
+        let (hx, hy) = (b.pose.x - into.cos() * 11.0, b.pose.y - into.sin() * 11.0);
         let across = (toward + 0.25) * std::f32::consts::TAU;
         let (ax, ay) = (across.cos(), across.sin());
         let (wx, wy) = (-ay, ax);
         for arm in 0..4 {
             let a = turn + i as f32 + arm as f32 * std::f32::consts::FRAC_PI_2;
             let (s, c) = a.sin_cos();
-            for k in 1..9 {
+            // The cloth of each sail lies to one side of its arm, a pixel wide.
+            let (px, py) = (-ax * s + wx * c * 0.35, -ay * s + wy * c * 0.35);
+            let len = (px * px + py * py).sqrt().max(0.01);
+            for k in 1..17 {
                 let r = k as f32;
                 let (x, y) = (hx + ax * c * r + wx * s * r * 0.35, hy + ay * c * r + wy * s * r * 0.35);
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-                frame.put(fx, fy, if k < 2 { [70, 54, 40] } else if (k as f32 * z) as i32 % 3 == 0 { [196, 190, 176] } else { [238, 234, 226] });
+                frame.put(fx, fy, if k < 3 { [70, 54, 40] } else if (k as f32 * z) as i32 % 3 == 0 { [196, 190, 176] } else { [238, 234, 226] });
+                if k >= 4 {
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x + px / len, y + py / len);
+                    frame.put(fx, fy, [214, 208, 194]);
+                }
             }
         }
     }
@@ -575,16 +674,16 @@ fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     const RING: [(f32, f32); 8] = [(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (0.0, 1.4), (0.0, -1.4), (-1.4, 0.0), (1.4, 0.0)];
     let z = cam.zoom;
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Market) {
-        let held = b.goods.iter().map(|&g| g as u32).sum::<u32>();
+        let held = b.goods.iter().sum::<u32>();
         let stalls = (1 + held / 12).min(8) as usize;
         for (k, (u, v)) in RING.iter().enumerate().take(stalls) {
-            let (x, y) = b.pose.world(u * 16.0, v * 13.0);
+            let (x, y) = b.pose.world(u * 32.0, v * 26.0);
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
             // A stall is a few pixels: a striped awning over a counter.
-            let (w, h) = if z == 1 { (2, 2) } else { (1, 1) };
+            let (w, h) = if z == 1 { (4, 4) } else { (2, 2) };
             for dy in -h..h {
                 for dx in -w..=w {
-                    let colour = if dy < 0 { if (dx & 1) == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
+                    let colour = if dy < 0 { if (dx >> (z == 1) as i32) & 1 == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
                     frame.put(fx + dx, fy + dy, colour);
                 }
             }
@@ -607,28 +706,30 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Dock && out[i] > 0) else { continue };
-        let (tx, ty) = b.pose.world(0.0, -20.0);
+        // Out on the water the dock last fished, or off the pier's tip.
+        let (tx, ty) = if b.fishing_at != (0.0, 0.0) { b.fishing_at } else { b.pose.world(0.0, -40.0) };
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
-        // Each boat keeps to a spot of open water off the pier tip, drifting
-        // a little about it.
+        // Each boat keeps to a spot of open water there, drifting a little about it.
         let spots: Vec<(f32, f32)> = (0..24)
             .map(|j| {
-                let (a, r) = (j as f32 * 2.4, 6.0 + (j % 4) as f32 * 3.0);
+                let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 12.0);
                 (tx + a.cos() * r, ty + a.sin() * r)
             })
-            .filter(|&(x, y)| (-3..=3).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
+            .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
             .collect();
         for k in 0..out[i] as usize {
             let Some(&(sx, sy)) = spots.get((k * 7 + i) % spots.len().max(1)) else { break };
             let t = time * 0.3 + k as f32;
             let (x, y) = (sx + t.sin() * 1.5, sy + (t * 0.7).cos());
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            for dx in -2..=2 {
+            // A boat nine pixels long, the fisher amidships.
+            for dx in -4..=4 {
                 frame.put(fx + dx, fy, [110, 78, 48]);
             }
-            frame.put(fx - 1, fy - 1, [96, 70, 44]);
-            frame.put(fx + 1, fy - 1, [96, 70, 44]);
-            frame.put(fx, fy - 1, [62, 96, 124]);
+            for dx in -3..=3 {
+                frame.put(fx + dx, fy + 1, [86, 62, 40]);
+                frame.put(fx + dx, fy - 1, if dx.abs() <= 1 { [62, 96, 124] } else { [96, 70, 44] });
+            }
         }
     }
 }
@@ -636,33 +737,209 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 /// Horses: the spare ones in their paddock, and one walking the capstan
 /// beside each horse-powered mine.
 fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    use crate::sim::building::{BALES, GIN, STABLE_PEN};
+    use std::f32::consts::{PI, TAU};
     if cam.zoom > 2 {
         return;
     }
+    let z = cam.zoom;
+    // A horse seven pixels long from above, head and tail, the body three
+    // wide; heading `a` (radians, in the world); half that size zoomed out.
     let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| {
         let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
         let (hx, hy) = (a.cos().round() as i32, a.sin().round() as i32);
-        frame.put(fx, fy, [128, 84, 52]);
-        frame.put(fx - hx, fy - hy, [118, 76, 46]);
-        frame.put(fx + hx, fy + hy, [52, 36, 28]);
-    };
-    let at_work: Vec<_> = game.mines().take(game.horses as usize).collect();
-    for b in &at_work {
-        let (cx, cy) = b.pose.world(-(b.kind().radius() + 4.0), 0.0);
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, cx, cy);
-        frame.put(fx, fy, [70, 52, 36]);
-        let a = time * 0.6;
-        horse(frame, cx + a.cos() * 3.0, cy + a.sin() * 3.0, a + std::f32::consts::FRAC_PI_2);
-    }
-    let spare = game.horses as usize - at_work.len();
-    for (i, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).enumerate() {
-        for k in (0..spare).skip(i * 4).take(4) {
-            let h = hash2(k as u32, 7, 33);
-            let a = (h & 1023) as f32 / 1023.0 * std::f32::consts::TAU + time * 0.05;
-            let r = 2.0 + ((h >> 10) & 3) as f32;
-            let (x, y) = b.pose.world(a.cos() * r, -11.0 + a.sin() * r);
-            horse(frame, x, y, a + std::f32::consts::FRAC_PI_2);
+        let (sx, sy) = (-hy, hx);
+        let reach = if z == 1 { 3 } else { 1 };
+        for k in -reach..=reach {
+            let (bx, by) = (fx + k * hx, fy + k * hy);
+            let colour = if k == reach { [70, 48, 34] } else if k == -reach { [52, 36, 28] } else { [128, 84, 52] };
+            frame.put(bx, by, colour);
+            if z == 1 && k.abs() < reach - 1 {
+                frame.put(bx + sx, by + sy, [118, 76, 46]);
+                frame.put(bx - sx, by - sy, [104, 68, 42]);
+            }
         }
+    };
+    // Directions in a building's own frame, turned into the world's.
+    let heading = |b: &crate::sim::building::Building, du: f32, dv: f32| (du * b.pose.dx + dv * b.pose.dy).atan2(-du * b.pose.dy + dv * b.pose.dx);
+    let mut working = vec![false; game.buildings.len()];
+    for n in game.npcs.iter().filter(|n| n.state == State::Work) {
+        if let Some(w) = working.get_mut(n.job as usize) {
+            *w = true;
+        }
+    }
+    // Each mine's pair: walking the gin while its miners work and the pair
+    // is fed, else resting in the pen by the hay.
+    let mut left = game.horses;
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind().quarries().is_some()) else { continue };
+        if left < HORSES_PER_MINE {
+            break;
+        }
+        left -= HORSES_PER_MINE;
+        let (gu, gv) = GIN;
+        for k in 0..2 {
+            if working[i] && b.horsed {
+                let a = time * 0.6 + i as f32 + k as f32 * PI;
+                let (x, y) = b.pose.world(gu + a.cos() * 5.0, gv + a.sin() * 5.0);
+                horse(frame, x, y, heading(b, -a.sin(), a.cos()));
+            } else {
+                let (x, y) = b.pose.world(gu - 2.0 + k as f32 * 4.0, gv + 17.0);
+                horse(frame, x, y, heading(b, 0.0, -1.0));
+            }
+        }
+    }
+    // Spare horses not out with a cart: up to four at each logistics
+    // center's rail, nose to the hay; the rest at the horse farms.
+    left = left.saturating_sub(game.carts_out[1]);
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
+        let tied = left.min(crate::sim::building::RAIL_SPOTS.len() as u32);
+        for &u in &crate::sim::building::RAIL_SPOTS[..tied as usize] {
+            let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
+            horse(frame, x, y, heading(b, 0.0, -1.0));
+        }
+        left -= tied;
+    }
+    // The spare horses at the horse farms, in pairs: from a grazing spot
+    // to one of the hay bales and back, now and then.
+    let stables: Vec<&crate::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).collect();
+    let count = stables.len() as u32;
+    for (s, b) in stables.iter().enumerate() {
+        let share = left / count.max(1) + ((s as u32) < left % count.max(1)) as u32;
+        let (pu, pv) = STABLE_PEN;
+        let spot = |pair: u32, step: i64| -> (f32, f32) {
+            if step.rem_euclid(2) == 1 {
+                let (bu, bv) = BALES[((step / 2) as usize + pair as usize) % BALES.len()];
+                (pu + bu - 2.5, pv + bv + 0.5)
+            } else {
+                let h = hash2(pair, step as u32, s as u32 + 77);
+                let (a, r) = ((h & 1023) as f32 / 1023.0 * TAU, 3.0 + ((h >> 10) & 7) as f32);
+                (pu + a.cos() * r, pv + a.sin() * r)
+            }
+        };
+        for pair in 0..share.div_ceil(2) {
+            let phase = time * 0.05 + pair as f32 * 0.37 + s as f32 * 0.21;
+            let (step, frac) = (phase.floor() as i64, phase.fract());
+            let (from, to) = (spot(pair, step - 1), spot(pair, step));
+            // The first third of each spell is spent walking over.
+            let t = (frac * 3.0).min(1.0);
+            let (u, v) = (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+            let a = if t < 1.0 { heading(b, to.0 - from.0, to.1 - from.1) } else { heading(b, 1.0, 0.3) };
+            for k in 0..(share - pair * 2).min(2) {
+                let (x, y) = b.pose.world(u + k as f32 * 1.0, v + k as f32 * 3.0);
+                horse(frame, x, y, a);
+            }
+        }
+    }
+    // A group of settlers' wagon, or a hauler's horse cart: the horse beside
+    // its driver, drawing a wagon - under canvas, or with its load showing.
+    for n in game.npcs.iter().filter(|n| (n.wagon || n.cart == 2) && n.visible()) {
+        // Which way they are going: toward the next point on their way.
+        let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
+        let d = (tx - n.x).hypot(ty - n.y).max(0.001);
+        let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
+        let a = uy.atan2(ux);
+        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, a);
+        let (hx, hy) = (a.cos().round() as i32, a.sin().round() as i32);
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x - ux * 14.0, n.y - uy * 14.0);
+        let (long, wide): (i32, i32) = if z == 1 { (3, 1) } else { (1, 0) };
+        for k in -long..=long {
+            for s in -wide..=wide {
+                let bed = if n.wagon { [214, 204, 176] } else if n.carry > 0 { [150, 120, 80] } else { [126, 92, 58] };
+                let colour = if k.abs() == long { [112, 78, 46] } else if s == 0 { bed } else { [bed[0] - 28, bed[1] - 28, bed[2] - 26] };
+                frame.put(fx + k * hx - s * hy, fy + k * hy + s * hx, colour);
+            }
+            // The wheels, fore and aft.
+            if z == 1 && k.abs() == 2 {
+                frame.put(fx + k * hx - 2 * hy, fy + k * hy + 2 * hx, [50, 38, 30]);
+                frame.put(fx + k * hx + 2 * hy, fy + k * hy - 2 * hx, [50, 38, 30]);
+            }
+        }
+    }
+}
+
+/// A flag flies for a while from a building the villagers have just
+/// finished: a pole at its middle, the cloth streaming, never still.
+fn flags_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let tick = game.clock.tick;
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.raised > 0 && tick < b.raised + crate::config::FLAG_TICKS) else { continue };
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
+        if fx < -8 || fy < -8 || fx > frame.w as i32 + 8 || fy > frame.h as i32 + 8 {
+            continue;
+        }
+        for dy in 0..5 {
+            frame.put(fx, fy - dy, [60, 46, 36]);
+        }
+        let wave = ((time * 4.0) as u32 + i as u32) % 2;
+        for dx in 1..=4i32 {
+            let lift = ((dx as u32 + wave) % 2) as i32;
+            frame.put(fx + dx, fy - 4 + lift, [214, 60, 48]);
+            frame.put(fx + dx, fy - 3 + lift, [236, 220, 190]);
+        }
+    }
+}
+
+/// Hand carts behind their haulers: a box on two wheels, the load in it.
+fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 1 {
+        return;
+    }
+    for n in game.npcs.iter().filter(|n| n.cart == 1 && n.visible()) {
+        let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
+        let d = (tx - n.x).hypot(ty - n.y).max(0.001);
+        let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x - ux * 5.0, n.y - uy * 5.0);
+        let (hx, hy) = (ux.round() as i32, uy.round() as i32);
+        let (sx, sy) = (-hy, hx);
+        let load = if n.carry > 0 { [168, 136, 92] } else { [96, 70, 46] };
+        for k in -1..=1 {
+            frame.put(fx + k * hx, fy + k * hy, load);
+            frame.put(fx + k * hx + sx, fy + k * hy + sy, [120, 86, 52]);
+            frame.put(fx + k * hx - sx, fy + k * hy - sy, [120, 86, 52]);
+        }
+        frame.put(fx + 2 * sx, fy + 2 * sy, [50, 38, 30]);
+        frame.put(fx - 2 * sx, fy - 2 * sy, [50, 38, 30]);
+    }
+}
+
+/// Camps on the road: a fire in a ring of stones, and a tent for every two
+/// who stopped there for the night.
+fn camps_pass(game: &Game, cam: &Camera, flicker: u32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let z = cam.zoom;
+    for (i, c) in game.camps.iter().enumerate() {
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, c.x, c.y);
+        if fx < -30 || fy < -30 || fx > frame.w as i32 + 30 || fy > frame.h as i32 + 30 {
+            continue;
+        }
+        let tents = (c.people.div_ceil(2) as i32).clamp(1, 6);
+        for k in 0..tents {
+            let a = k as f32 / tents as f32 * std::f32::consts::TAU + i as f32;
+            let (tx, ty) = cam.to_frame(frame.w, frame.h, c.x + a.cos() * 16.0, c.y + a.sin() * 16.0);
+            // Canvas over a ridge pole, the sunward side lighter, the door dark.
+            let (half, tall) = if z == 1 { (3, 2) } else { (1, 1) };
+            for dy in -tall..=tall {
+                for dx in -half..=half {
+                    let colour = if dy == 0 { [150, 138, 110] } else if dy < 0 { [222, 212, 184] } else { [188, 178, 150] };
+                    frame.put(tx + dx, ty + dy, colour);
+                }
+            }
+            frame.put(tx + half, ty, [40, 34, 30]);
+        }
+        // The fire: stones round it, and the flames never still.
+        let glow = [[255, 196, 84], [255, 150, 60], [240, 110, 50]][(hash2(i as u32, flicker, 43) % 3) as usize];
+        if z == 1 {
+            for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                frame.put(fx + dx, fy + dy, [112, 108, 104]);
+            }
+        }
+        frame.put(fx, fy, glow);
     }
 }
 

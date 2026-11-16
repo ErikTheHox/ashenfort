@@ -99,6 +99,20 @@ impl Particles {
                 });
             }
         }
+        // And from the camp fires on the roads.
+        for c in game.camps.iter().filter(|c| c.x >= x0 && c.y >= y0 && c.x <= x1 && c.y <= y1) {
+            if self.puffs.len() < MAX_SMOKE && self.rng.f32() < 5.0 * dt / z {
+                self.puffs.push(Puff {
+                    x: c.x,
+                    y: c.y,
+                    vx: self.rng.range(-1.5, 1.5),
+                    vy: self.rng.range(-1.5, 1.5),
+                    age: 0.0,
+                    life: self.rng.range(5.0, 10.0),
+                    seed: self.rng.next_u64() as u32,
+                });
+            }
+        }
         for p in self.puffs.iter_mut() {
             p.age += dt;
             // Puffs pick up the wind as they rise.

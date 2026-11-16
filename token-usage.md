@@ -1,7 +1,8 @@
 # Token usage
 
-Counted 2026-11-16 08:31 by `token-usage.py` from the Claude Code session transcripts for this project
-(`~/.claude/projects/-mnt-f-dev-final-defense/`), covering 2026-11-15T11:26:35.790Z to 2026-11-16T07:31:53.447Z (UTC).
+Counted 2026-11-16 14:57 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+sessions that worked in a `final-defense` folder, on every machine that has run the script,
+covering 2026-11-16T08:16:24.968Z to 2026-11-16T14:57:16.726Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.
 
@@ -9,32 +10,35 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 773 |
-| Input, uncached | 1,844 |
-| Input, written to cache | 4,605,218 |
-| Input, read from cache | 391,738,806 |
-| **Input, all** | **396,345,868** |
-| **Output** (including thinking) | **1,598,047** |
-| of which thinking | 682,574 |
-| **Input + output** | **397,943,915** |
+| Model requests | 812 |
+| Input, uncached | 1,746 |
+| Input, written to cache | 2,661,897 |
+| Input, read from cache | 339,034,234 |
+| **Input, all** | **341,697,877** |
+| **Output** (including thinking) | **957,850** |
+| of which thinking | 465,413 |
+| **Input + output** | **342,655,727** |
 
 ## By day
 
 | Day | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| 2026-11-15 | 619 | 347,290,628 | 1,464,252 |
-| 2026-11-16 | 154 | 49,055,240 | 133,795 |
+| 2026-11-16 | 812 | 341,697,877 | 957,850 |
 
 ## By model
 
 | Model | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| claude-fable-5-2 | 320 | 155,738,819 | 1,008,788 |
-| claude-opus-5-5 | 453 | 240,607,049 | 589,259 |
+| claude-fable-5-2 | 176 | 66,074,848 | 225,685 |
+| claude-haiku-5-5 | 7 | 234,663 | 8,928 |
+| claude-opus-5-5 | 629 | 275,388,366 | 723,237 |
 
 ## By transcript
 
 | Transcript | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| `52ae4a4a-ef45-4f5a-b57b-129bbe9215b8.jsonl` | 756 | 395,493,120 | 1,547,163 |
-| `52ae4a4a-ef45-4f5a-b57b-129bbe9215b8/subagents/agent-ae6d8a4a5050d9878.jsonl` | 17 | 852,748 | 50,884 |
+| `-home-claude-dev/5a6feed5-1aa9-4e98-96b0-4d7b39dc4db6.jsonl` | 717 | 330,018,121 | 868,372 |
+| `-home-claude-dev/5a6feed5-1aa9-4e98-96b0-4d7b39dc4db6/subagents/agent-a2b7bc897f2c44ac1.jsonl` | 24 | 4,334,417 | 28,929 |
+| `-home-claude-dev/5a6feed5-1aa9-4e98-96b0-4d7b39dc4db6/subagents/agent-a52461df67aa98706.jsonl` | 32 | 4,433,555 | 33,611 |
+| `-home-claude-dev/5a6feed5-1aa9-4e98-96b0-4d7b39dc4db6/subagents/agent-a601557b9d157ef72.jsonl` | 7 | 234,663 | 8,928 |
+| `-home-claude-dev/5a6feed5-1aa9-4e98-96b0-4d7b39dc4db6/subagents/agent-a90c6ca451d9c7d61.jsonl` | 32 | 2,677,121 | 18,010 |

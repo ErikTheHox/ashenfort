@@ -93,25 +93,38 @@ impl Game {
     /// free ground first, up to its yearly cap, so this looks at exactly that
     /// ground: poor soil counts for less, and ground another farm also reaches
     /// counts half.
+    /// The other farms (sites too) near enough to share the land of a farm at
+    /// (x, y), and how far that farm's land reaches: a farm with neighbours
+    /// within FIELD_RADIUS reaches further, so it still has room for a full field.
+    pub fn farm_land(&self, x: f32, y: f32, except: Option<u16>) -> (Vec<(f32, f32)>, i32) {
+        let near = |o: &(f32, f32), r: f32| (o.0 - x).powi(2) + (o.1 - y).powi(2) < r * r;
+        let others: Vec<(f32, f32)> = self.other_farms(except).into_iter().filter(|o| near(o, (FIELD_RADIUS_MAX * 2) as f32)).collect();
+        let close = others.iter().filter(|o| near(o, FIELD_RADIUS as f32)).count();
+        let radius = ((FIELD_RADIUS as f32 * (1.0 + close as f32).sqrt()) as i32).min(FIELD_RADIUS_MAX);
+        (others, radius)
+    }
+
     pub fn farm_potential(&self, x: f32, y: f32, except: Option<u16>) -> Potential {
         const STEP: i32 = 3;
-        let others = self.other_farms(except);
-        let reach2 = (FIELD_RADIUS * FIELD_RADIUS) as f32;
+        let (others, radius) = self.farm_land(x, y, except);
         let mut ground: Vec<(i32, u32, bool, bool)> = Vec::new();
-        for dy in (-FIELD_RADIUS..=FIELD_RADIUS).step_by(STEP as usize) {
-            for dx in (-FIELD_RADIUS..=FIELD_RADIUS).step_by(STEP as usize) {
+        for dy in (-radius..=radius).step_by(STEP as usize) {
+            for dx in (-radius..=radius).step_by(STEP as usize) {
                 let d2 = dx * dx + dy * dy;
-                if d2 >= (FIELD_RADIUS - 1) * (FIELD_RADIUS - 1) {
+                if d2 >= (radius - 1) * (radius - 1) {
                     continue;
                 }
                 let (px, py) = (x as i32 + dx, y as i32 + dy);
+                // Land nearer another barn is that farm's.
+                if !owns(x, y, &others, px as f32, py as f32) {
+                    continue;
+                }
                 let (worth, forest) = match self.soil(px, py) {
                     Soil::Barren => continue,
                     Soil::Forest(f) => (f, true),
                     Soil::Open(f) => (f, false),
                 };
-                let shared = others.iter().any(|o| (o.0 - px as f32).powi(2) + (o.1 - py as f32).powi(2) < reach2);
-                ground.push((d2, if shared { worth / 2 } else { worth }, forest, worth < 60));
+                ground.push((d2, worth, forest, worth < 60));
             }
         }
         ground.sort_unstable();
@@ -173,7 +186,8 @@ impl Game {
                 let run = (SALMON_RUN.1 - SALMON_RUN.0) * YEAR_DAYS as f32;
                 let open = 3.0 * SEASON_DAYS as f32 - run;
                 let per_day = worked(FISH_TICKS as f32) / YEAR_DAYS as f32;
-                let waters = self.fish_most_near(b.pose.x, b.pose.y) * FISH_REGROWTH;
+                let (tx, ty) = b.pose.pier_tip();
+                let waters = self.fish_most_near(tx, ty) * FISH_REGROWTH;
                 per_day.min(waters) * open + per_day * run * SALMON_CATCH as f32
             }
             kind => {
@@ -182,25 +196,6 @@ impl Game {
             }
         };
         Some(year as u32)
-    }
-
-    /// The most fish the water within a dock's reach can hold.
-    pub fn fish_most_near(&self, x: f32, y: f32) -> f32 {
-        let regions = self.world.size / GAME_REGION;
-        let (cx, cy) = (x as usize / GAME_REGION, y as usize / GAME_REGION);
-        let mut all = 0.0;
-        for ry in cy.saturating_sub(1)..=(cy + 1).min(regions - 1) {
-            for rx in cx.saturating_sub(1)..=(cx + 1).min(regions - 1) {
-                let (nx, ny) = (x.clamp((rx * GAME_REGION) as f32, ((rx + 1) * GAME_REGION) as f32), y.clamp((ry * GAME_REGION) as f32, ((ry + 1) * GAME_REGION) as f32));
-                if (nx - x).powi(2) + (ny - y).powi(2) <= DOCK_REACH * DOCK_REACH {
-                    let (x0, y0) = (rx * GAME_REGION, ry * GAME_REGION);
-                    let step = GAME_REGION / 8;
-                    let wet = (0..64).filter(|k| is_water(self.world.ground[self.world.idx(x0 + (k % 8) * step + step / 2, y0 + (k / 8) * step + step / 2)])).count();
-                    all += wet as f32 / 64.0 * FISH_MAX;
-                }
-            }
-        }
-        all
     }
 
     /// How much of what it first dug a mine digs now: all of it when new, half
@@ -215,8 +210,15 @@ impl Game {
         self.buildings.iter().flatten().filter(|m| m.built && m.kind().quarries().is_some())
     }
 
-    /// Does a horse walk this mine's capstan? The horses go to the oldest mines.
+    /// Does a fed pair of horses walk this mine's capstan today (`Game::feed_horses`)?
     pub fn horsed(&self, b: &Building) -> bool {
-        self.mines().take(self.horses as usize).any(|m| std::ptr::eq(m, b))
+        b.horsed && b.kind().quarries().is_some()
     }
+}
+
+/// Is (px, py) nearer the barn at (x, y) than any of the others? A farm's
+/// land is what lies nearest its own barn; where two are as near, neither's.
+pub fn owns(x: f32, y: f32, others: &[(f32, f32)], px: f32, py: f32) -> bool {
+    let d = (px - x).powi(2) + (py - y).powi(2);
+    others.iter().all(|o| (px - o.0).powi(2) + (py - o.1).powi(2) > d)
 }

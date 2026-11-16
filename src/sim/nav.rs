@@ -3,7 +3,7 @@
 //!
 //! Costs fall as ground wears, which is the feedback that turns foot traffic
 //! into roads. Three things keep the result from locking into grid staircases:
-//! wear is blurred across cells two either way before it becomes a cost (nearby
+//! wear is blurred across cells four either way before it becomes a cost (nearby
 //! trails merge into one), worn ground is at most about three times as cheap as
 //! grass (no absurd detours), and grid paths are replaced by straight chords
 //! wherever the chord costs at most a little more. A bridge costs ten times
@@ -87,11 +87,11 @@ fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     if b == 0 || b == COST_BRIDGE {
         return b as u8;
     }
-    // Wear is blurred over the cells two either way, weighted toward the
+    // Wear is blurred over the cells four either way, weighted toward the
     // middle, so a trail pulls a parallel one onto it and they merge.
     let (mut sum, mut weight, mut beside_wall) = (0u32, 0u32, false);
-    for dy in -2i32..=2 {
-        for dx in -2i32..=2 {
+    for dy in -4i32..=4 {
+        for dx in -4i32..=4 {
             let (x, y) = (cx as i32 + dx, cy as i32 + dy);
             if x < 0 || y < 0 || x >= n as i32 || y >= n as i32 {
                 continue;
@@ -101,7 +101,7 @@ fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
                 beside_wall |= dx.abs() + dy.abs() == 1;
                 continue;
             }
-            let k = ((3 - dx.abs()) * (3 - dy.abs())) as u32;
+            let k = ((5 - dx.abs()) * (5 - dy.abs())) as u32;
             sum += wear[j] as u32 * k;
             weight += k;
         }
@@ -148,11 +148,11 @@ impl Nav {
                 (self.base[i], self.wear[i]) = (base, wear);
             }
         }
-        // Costs blur wear over the cells two either way, so include a two-cell border.
+        // Costs blur wear over the cells four either way, so include a four-cell border.
         let (base, wear) = (&self.base, &self.wear);
         let border = |c: usize| {
             let (x0, y0) = origin(c);
-            (x0.saturating_sub(2), (x0 + cells + 2).min(n), y0.saturating_sub(2), (y0 + cells + 2).min(n))
+            (x0.saturating_sub(4), (x0 + cells + 4).min(n), y0.saturating_sub(4), (y0 + cells + 4).min(n))
         };
         let costs: Vec<Vec<u8>> = dirty
             .par_iter()
@@ -284,8 +284,8 @@ impl Nav {
                 // Each walker strays a little, so busy routes widen instead of
                 // becoming a one-pixel line.
                 let h = hash2(seed, a as u32, 21);
-                let jx = (h & 255) as f32 / 255.0 * 3.0 - 1.5;
-                let jy = ((h >> 8) & 255) as f32 / 255.0 * 3.0 - 1.5;
+                let jx = (h & 255) as f32 / 255.0 * 6.0 - 3.0;
+                let jy = ((h >> 8) & 255) as f32 / 255.0 * 6.0 - 3.0;
                 out.push((cells[a].0 as f32 * c + c / 2.0 + jx, cells[a].1 as f32 * c + c / 2.0 + jy));
             }
         }

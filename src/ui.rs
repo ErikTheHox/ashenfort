@@ -4,14 +4,19 @@
 use crate::config::*;
 use crate::render::font::{text, text_shadow, text_width};
 use crate::render::{Camera, Frame, Renderer};
-use crate::sim::building::{Building, Kind, Pose};
-use crate::sim::land::{water_bonus, Soil};
+use crate::sim::building::{Building, Flow, Kind, Pose};
+use crate::sim::land::{owns, water_bonus, Soil};
 use crate::sim::npc::{recipe, Cargo};
 use crate::sim::{Command, Game};
 
 /// The town screen: its width for clicks, and the line its work order starts on.
 const PEOPLE_W: i32 = 112;
 const ORDER_LINE: i32 = 4;
+/// A store's panel: how many goods to a column, a column's width, and the
+/// lines above the goods.
+const STORE_ROWS: usize = 13;
+const STORE_COL: i32 = 29 * 4;
+const STORE_HEAD: i32 = 2;
 use crate::time::SEASON_NAMES;
 use crate::world::{CATTLE, FARM_NAMES};
 
@@ -93,7 +98,15 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
     ),
     (
         "TOWN",
-        &[("G STORE", Tool::Build(Kind::Warehouse)), ("Z BRIDGE", Tool::Build(Kind::Bridge)), ("9 GUARD POST", Tool::Build(Kind::GuardPost)), ("X CLEAR", Tool::Bulldoze)],
+        &[
+            ("G STORE", Tool::Build(Kind::Warehouse)),
+            ("5 YARD", Tool::Build(Kind::StorageYard)),
+            ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
+            ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
+            ("Z BRIDGE", Tool::Build(Kind::Bridge)),
+            ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
+            ("X CLEAR", Tool::Bulldoze),
+        ],
     ),
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
@@ -500,6 +513,78 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'f', [240, 236, 220]), (b'a', [200, 140, 50]), (b'b', [240, 190, 100])],
     ),
+    // Hay: a bale, bound twice.
+    (
+        [
+            "............",
+            "............",
+            "..oooooooo..",
+            ".ohhshhhsho.",
+            ".ohhshhhsho.",
+            ".odhshhhsdo.",
+            ".ohhshhhsho.",
+            ".ohhshhhsho.",
+            ".oddsdddsdo.",
+            "..oooooooo..",
+            "............",
+            "............",
+        ],
+        &[(b'h', [222, 186, 92]), (b'd', [176, 140, 64]), (b's', [120, 84, 50])],
+    ),
+    // Barrels: one standing, hooped.
+    (
+        [
+            "............",
+            "...oooooo...",
+            "..owwwwwwo..",
+            "..oiiiiiio..",
+            ".owwlwwwwwo.",
+            ".owwlwwwwwo.",
+            ".owwlwwwwwo.",
+            ".owwlwwwwwo.",
+            "..oiiiiiio..",
+            "..owwwwwwo..",
+            "...oooooo...",
+            "............",
+        ],
+        &[(b'w', [164, 108, 60]), (b'l', [200, 144, 88]), (b'i', [96, 96, 104])],
+    ),
+    // Carts: a hand cart from the side, two shafts and a wheel.
+    (
+        [
+            "............",
+            "............",
+            "............",
+            "..oooooooo..",
+            "..owwwwwwo..",
+            "..owwwwwwooo",
+            "..oooooooo..",
+            "....oyyo....",
+            "...oyooyo...",
+            "...oyooyo...",
+            "....oyyo....",
+            "............",
+        ],
+        &[(b'w', [176, 120, 68]), (b'y', [110, 76, 46])],
+    ),
+    // Horse carts: a wagon with two wheels and a horse's head.
+    (
+        [
+            "............",
+            "..........o.",
+            ".........ohh",
+            "ooooooo..oh.",
+            "owwwwwo.ohh.",
+            "owwwwwooohh.",
+            "ooooooo.ohh.",
+            ".oyo.oyo.h.h",
+            "oyoyooyoy...",
+            ".oyo.oyo....",
+            "............",
+            "............",
+        ],
+        &[(b'w', [176, 120, 68]), (b'y', [110, 76, 46]), (b'h', [128, 84, 52])],
+    ),
 ];
 
 /// A spear and shield, for the guard post.
@@ -838,16 +923,19 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
         Kind::Hunter => &["MAKES FOOD FROM GAME, MUSHROOMS AND BERRIES"],
-        Kind::Dock => &["MAKES FISH - NOT IN WINTER, WHEN THE WATER IS FROZEN", "FISHES THE WATER WITHIN 72 PX, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
+        Kind::Dock => &["MAKES FISH - NOT IN WINTER, WHEN THE WATER IS FROZEN", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL - A LUMP HEATS LIKE 2 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON - FOR THE SMITHY", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
+        Kind::StorageYard => &["STORES WOOD, STONE, COAL AND IRON IN THE OPEN", "QUICK AND CHEAP: BUILT BESIDE WOODCUTTERS AND MINES FAR FROM A STORE"],
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
-        Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, CARRIED UP FROM THE STORES", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
+        Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
-        Kind::Stable => &["RAISES HORSES, ONE FOR EACH MINE", "A HORSE AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
-        Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
+        Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY, OR GRAIN", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
+        Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
+        Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -901,6 +989,9 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::GuardPost) => &SPEAR_ICON,
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
+        Some(Kind::StorageYard) => &ICONS[Cargo::Wood as usize],
+        Some(Kind::Carpenter) => &ICONS[Cargo::Barrels as usize],
+        Some(Kind::Logistics) => &ICONS[Cargo::HorseCarts as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
 }
@@ -962,6 +1053,9 @@ pub struct Session {
     pub help: bool,
     /// Whether the list of who does what is showing.
     pub people: bool,
+    /// The store whose goods are showing, to see and set what it gathers
+    /// and what it sends away.
+    pub store: Option<u16>,
     /// The build menu's open category, if any.
     menu: Option<usize>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
@@ -1029,6 +1123,7 @@ impl Session {
             speed: 0,
             help: false,
             people: false,
+            store: None,
             menu: None,
             magnified: false,
             zoomed: Frame::new(1, 1),
@@ -1083,6 +1178,7 @@ impl Session {
                 }
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
+                Key::Cancel if self.tool == Tool::None && self.store.is_some() => self.store = None,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
                 Key::Cancel => self.tool = Tool::None,
                 Key::Help => self.help = !self.help,
@@ -1106,8 +1202,20 @@ impl Session {
         // The town screen's work order: a click moves a trade up a place.
         let order_row = (input.my - TOP_BAR - 3).div_euclid(7) - ORDER_LINE;
         let on_people = self.people && self.game.hall.is_some() && input.mx < PEOPLE_W && input.my >= TOP_BAR;
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people;
+        // A store's panel: a click on a good's line moves it on to the next setting.
+        if self.store.is_some() && self.store_goods().is_none() {
+            self.store = None;
+        }
+        let store_row = self.store_row(fw as i32, input.mx, input.my);
+        let on_store = self.store_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_store;
         if input.left_pressed {
+            if let (Some(store), Some((cargo, policy))) = (self.store, store_row) {
+                let next = [Flow::Pull, Flow::Empty, Flow::Keep, Flow::Auto][policy as usize];
+                if let Err(why) = self.game.apply(Command::Flow(store, cargo, next)) {
+                    self.say(why);
+                }
+            }
             if let Some(&kind) = self.game.order.get(order_row as usize).filter(|_| on_people && order_row >= 0) {
                 let _ = self.game.apply(Command::Promote(kind));
             }
@@ -1182,9 +1290,17 @@ impl Session {
                     self.say(why);
                 }
             }
-            // A click on the town hall opens (or closes) the list of who does what.
-            Tool::None if input.left_pressed && !over_ui && self.game.hall.is_some() && self.game.building_at(wx, wy) == self.game.hall => {
-                self.people = !self.people;
+            // A click on the town hall opens (or closes) the list of who does
+            // what, and its goods; a click on any other store, its goods.
+            Tool::None if input.left_pressed && !over_ui => {
+                let hit = self.game.building_at(wx, wy);
+                let store = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store()));
+                if hit.is_some() && hit == self.game.hall {
+                    self.people = !self.people;
+                    self.store = hit.filter(|_| self.people);
+                } else if store.is_some() {
+                    self.store = store.filter(|_| self.store != store);
+                }
             }
             _ => {}
         }
@@ -1255,6 +1371,10 @@ impl Session {
                 note = Some((self.describe(b, hovered), INK));
                 details = self.details(b, hovered);
             }
+            // The store whose goods are showing is marked.
+            if let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) {
+                self.draw_ghost(&b.pose, true, target);
+            }
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
@@ -1283,6 +1403,7 @@ impl Session {
 
         self.message_time = (self.message_time - dt).max(0.0);
         self.draw_hud(frame, &rows, layouts, hover, speed_x);
+        self.draw_store(frame, store_row.map(|(cargo, _)| cargo));
     }
 
     fn move_camera(&mut self, input: &Input, wheel: i32, dt: f32, fw: usize, fh: usize) {
@@ -1400,12 +1521,17 @@ impl Session {
             Kind::Stable => format!("{workers} - {} HORSES FOR {} MINES", g.horses, g.mines().count()),
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
-            Kind::Warehouse => kind.name().to_string(),
+            Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
+            Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
+            Kind::Carpenter => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
             Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
             Kind::Dock if g.salmon_run() => format!("{workers} - THE SALMON ARE RUNNING"),
-            Kind::Dock => format!("{workers} - FISH IN ITS WATERS {:.0} OF {:.0}", g.fish_near(b.pose.x, b.pose.y), g.fish_most_near(b.pose.x, b.pose.y)),
+            Kind::Dock => {
+                let (tx, ty) = b.pose.pier_tip();
+                format!("{workers} - FISH IN ITS WATERS {:.0} OF {:.0}", g.fish_near(tx, ty), g.fish_most_near(tx, ty))
+            }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge | Kind::GuardPost => kind.name().to_string(),
@@ -1425,18 +1551,24 @@ impl Session {
             let stalls = if held.is_empty() { "NOTHING".to_string() } else { held.join(", ") };
             return vec![
                 format!("ON THE STALLS: {stalls}"),
-                format!("FEEDS AND WATERS THE HOUSES WITHIN {MARKET_REACH:.0} PX - CARTERS BRING UP TO {MARKET_FOOD} FOOD AND {MARKET_WATER} WATER"),
+                format!("FEEDS AND WATERS THE HOUSES WITHIN {MARKET_REACH:.0} PX - HAULERS BRING UP TO {MARKET_FOOD} FOOD AND {MARKET_WATER} WATER"),
             ];
         }
         if b.kind().is_store() {
             let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-            let room = if b.kind() == Kind::Warehouse { &WAREHOUSE_STORE } else { &HALL_STORE };
-            let adds: Vec<String> = main.iter().map(|&c| format!("{} {}", room[c as usize], c.name())).collect();
-            let holds: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
-            return vec![
-                format!("ROOM FOR {}", adds.join(", ")),
-                format!("THE STORES ARE SHARED - THE VILLAGE HOLDS {}", holds.join(", ")),
-            ];
+            let here: Vec<String> = main.iter().filter(|&&c| b.room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.room(c as usize), c.name())).collect();
+            let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
+            let named = |flow: Flow| Cargo::ALL.iter().filter(|&&c| b.flow[c as usize] == flow).map(|c| c.name()).collect::<Vec<_>>().join(", ");
+            let (pulls, empties) = (named(Flow::Pull), named(Flow::Empty));
+            let mut lines = vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
+            if !pulls.is_empty() {
+                lines.push(format!("GATHERS {pulls}"));
+            }
+            if !empties.is_empty() {
+                lines.push(format!("SENDS AWAY {empties}"));
+            }
+            lines.push("CLICK TO SEE AND SET WHAT IT GATHERS AND SENDS AWAY".to_string());
+            return lines;
         }
         let product = match b.kind() {
             Kind::Farm if b.sweep.as_ref().is_some_and(|s| s.crop >= CATTLE) => "MILK, MEAT AND HIDES",
@@ -1465,9 +1597,9 @@ impl Session {
     fn draw_aura(&self, x: f32, y: f32, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
-        let others = self.game.other_farms(None);
-        let reach2 = (FIELD_RADIUS * FIELD_RADIUS) as f32;
-        let r = (FIELD_RADIUS as f32 / z).ceil() as i32;
+        let (others, radius) = self.game.farm_land(x, y, None);
+        let reach2 = (radius * radius) as f32;
+        let r = (radius as f32 / z).ceil() as i32;
         let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
         for fy in cy - r..=cy + r {
             for fx in cx - r..=cx + r {
@@ -1484,7 +1616,8 @@ impl Session {
                 if (fx + fy) & 1 != 0 || (forest && fy & 2 != 0) {
                     continue;
                 }
-                let shared = others.iter().any(|o| (o.0 - wx).powi(2) + (o.1 - wy).powi(2) < reach2);
+                // Land nearer another farm's barn is that farm's.
+                let shared = !owns(x, y, &others, wx, wy);
                 let color = if shared {
                     [240, 150, 40]
                 } else if fertility < 60 {
@@ -1577,6 +1710,59 @@ impl Session {
         frame.rect_blend(0, TOP_BAR, w, lines.len() as i32 * 7 + 5, PANEL, 170);
         for (i, (line, color)) in lines.iter().enumerate() {
             text(frame, 4, TOP_BAR + 3 + i as i32 * 7, line, *color);
+        }
+    }
+
+    /// The goods the open store keeps, in the order its panel lists them.
+    fn store_goods(&self) -> Option<Vec<Cargo>> {
+        let b = self.game.buildings.get(self.store? as usize)?.as_ref().filter(|b| b.built && b.kind().is_store())?;
+        Some(Cargo::ALL.iter().copied().filter(|&c| b.kind().store_room(c as usize) > 0).collect())
+    }
+
+    /// Where the open store's panel is drawn: at the right, under the top bar.
+    fn store_panel(&self, fw: i32) -> Option<(i32, i32, i32, i32)> {
+        let goods = self.store_goods()?.len();
+        let w = goods.div_ceil(STORE_ROWS) as i32 * STORE_COL + 6;
+        Some((fw - w, TOP_BAR + 1, w, (STORE_HEAD + goods.min(STORE_ROWS) as i32) * 7 + 5))
+    }
+
+    /// The good whose line of the store's panel the mouse is on, and how the
+    /// player has set it.
+    fn store_row(&self, fw: i32, mx: i32, my: i32) -> Option<(Cargo, Flow)> {
+        let (x, y, w, _) = self.store_panel(fw)?;
+        let (col, row) = ((mx - x - 3).div_euclid(STORE_COL), (my - y - 3).div_euclid(7) - STORE_HEAD);
+        if !(x..x + w).contains(&mx) || row < 0 || row >= STORE_ROWS as i32 || col < 0 {
+            return None;
+        }
+        let cargo = *self.store_goods()?.get(col as usize * STORE_ROWS + row as usize)?;
+        let b = self.game.buildings[self.store? as usize].as_ref()?;
+        Some((cargo, b.policy[cargo as usize]))
+    }
+
+    /// The open store's goods: what it holds of each and the room it has,
+    /// and whether it gathers the good, sends it away or just keeps it - as
+    /// the store has worked out for itself (A-), or as the player has set it.
+    fn draw_store(&self, frame: &mut Frame, over: Option<Cargo>) {
+        let (Some(goods), Some((x, y, w, h))) = (self.store_goods(), self.store_panel(frame.w as i32)) else { return };
+        let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) else { return };
+        frame.rect_blend(x, y, w, h, PANEL, 214);
+        text(frame, x + 3, y + 3, &format!("{} GOODS", b.kind().name()), INK);
+        text(frame, x + 3, y + 10, "CLICK A LINE TO CHANGE IT", DIM);
+        for (i, &c) in goods.iter().enumerate() {
+            let (cx, cy) = (x + 3 + (i / STORE_ROWS) as i32 * STORE_COL, y + 3 + (STORE_HEAD + (i % STORE_ROWS) as i32) * 7);
+            if over == Some(c) {
+                frame.rect_blend(cx - 1, cy - 1, STORE_COL - 2, 7, [120, 110, 96], 90);
+            }
+            let (policy, flow) = (b.policy[c as usize], b.flow[c as usize]);
+            let held = b.goods[c as usize];
+            text(frame, cx, cy, &format!("{:<11}{:>4}/{:<4}", c.name(), held, b.room(c as usize)), if held > 0 { INK } else { DIM });
+            let mode = if policy == Flow::Auto { format!("A-{}", flow.name()) } else { policy.name().to_string() };
+            let colour = match flow {
+                Flow::Pull => GOOD,
+                Flow::Empty => WARN,
+                _ => DIM,
+            };
+            text(frame, cx + 21 * 4, cy, &mode, colour);
         }
     }
 

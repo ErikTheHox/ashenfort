@@ -13,6 +13,14 @@ use crate::world::*;
 impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
     pub(super) fn settle(&mut self) {
+        // Once the way about is known, the first settlers mark out a start beside the hall.
+        if self.start
+            && self.far.is_some()
+            && let Some(hall) = self.hall
+        {
+            self.start = false;
+            self.found_start(hall);
+        }
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
         // The first days are the player's, to lay the village out.
         if self.grace_left() > 0 {
@@ -30,7 +38,7 @@ impl Game {
         let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && !n.guest && n.adult(day)).count();
         let adults = self.adults_by_home();
         let (mut beds, mut farms, mut hunters, mut cutters, mut hearths) = (0usize, 0usize, 0usize, 0usize, 0usize);
-        let (mut stores_coming, mut promised) = (0u32, 0u32);
+        let (mut stores_coming, mut yards_coming, mut promised) = (0u32, 0u32, 0u32);
         // How many there are of each kind, sites included; and how far the
         // houses reach from the hall. Farms and workshops are founded beyond
         // that, so the ground between is left for the town to grow into.
@@ -60,6 +68,7 @@ impl Game {
                 Kind::Hunter => hunters += 1,
                 Kind::Woodcutter => cutters += 1,
                 Kind::Warehouse => stores_coming += !b.built as u32,
+                Kind::StorageYard => yards_coming += !b.built as u32,
                 _ => {}
             }
         }
@@ -128,7 +137,15 @@ impl Game {
         let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
         let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
         let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market).map(at).collect();
-        let remote: Vec<(f32, f32)> = producers.iter().copied().filter(far_off).collect();
+        // Woodcutters and mines far off get a storage yard beside them - one
+        // does for all that it brings within reach; anything else far off, a
+        // warehouse, as a yard holds only wood, stone, coal and iron.
+        let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine);
+        let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
+        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (44.0, 90.0)) {
+            return;
+        }
+        let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market && !bulk(b)).map(at).filter(far_off).collect();
         if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(&remote, &stores) {
             return;
         }
@@ -138,7 +155,7 @@ impl Game {
         // A tavern for every two hundred people and a market for a village
         // of some size, both where it is busiest.
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect();
-        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (18.0, 50.0)) {
+        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (48.0, 120.0)) {
             return;
         }
         // A market for every so many people, in a neighbourhood that has none.
@@ -146,18 +163,18 @@ impl Game {
             let markets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(at).collect();
             let far = |h: &&(f32, f32)| markets.iter().all(|m| (m.0 - h.0).powi(2) + (m.1 - h.1).powi(2) > MARKET_SPACING * MARKET_SPACING);
             let unserved: Vec<(f32, f32)> = homes.iter().filter(far).copied().collect();
-            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (24.0, 90.0)) {
+            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (48.0, 180.0)) {
                 return;
             }
         }
         // Once there is grain to grind, a mill out by the farms, and for
         // every mill a bakery in the village.
         let (mills, bakeries) = (of(Kind::Mill), of(Kind::Bakery));
-        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_at(Kind::Mill, &stores, (20.0, 70.0)) {
+        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_at(Kind::Mill, &stores, (48.0, 140.0)) {
             return;
         }
         // Workshops stand by the stores they draw on.
-        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (20.0, 60.0)) {
+        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (48.0, 120.0)) {
             return;
         }
         // Guard posts where the roads come into town.
@@ -165,11 +182,11 @@ impl Game {
             return;
         }
         // A horse farm, once there is a mine for its horses to work.
-        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (30.0, 80.0)) {
+        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (80.0, 160.0)) {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
-        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_at(Kind::Brewery, &stores, (20.0, 60.0)) {
+        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_at(Kind::Brewery, &stores, (48.0, 120.0)) {
             return;
         }
         // A village of some size opens a coal mine and an iron mine, where
@@ -179,12 +196,38 @@ impl Game {
                 return;
             }
         }
-        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (20.0, 60.0)) {
+        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (48.0, 120.0)) {
+            return;
+        }
+        // A logistics center, once there are carts and people enough to keep them busy.
+        if afford(Kind::Logistics) && of(Kind::Logistics) == 0 && pop >= LOGISTICS_PEOPLE && self.carts + self.horse_carts > 0 && self.found_at(Kind::Logistics, &stores, (48.0, 120.0)) {
+            return;
+        }
+        // A carpenter's, once there are people for carts and stores for barrels.
+        if afford(Kind::Carpenter) && of(Kind::Carpenter) == 0 && pop >= CARPENTER_PEOPLE && self.found_at(Kind::Carpenter, &stores, (48.0, 120.0)) {
             return;
         }
         if afford(Kind::FirePit) {
             self.found_fire();
         }
+    }
+
+    /// The first settlers do not all crowd round the hall: while some build
+    /// it, others mark out two houses, a fire pit and a woodcutter's beside it.
+    fn found_start(&mut self, hall: u16) {
+        let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
+        for _ in 0..2 {
+            self.found_house(centre, Kind::House);
+        }
+        for _ in 0..16 {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(48.0, 80.0);
+            let pose = Pose { span: 0, kind: Kind::FirePit, x: (centre.0 + ux * r).floor() + 0.5, y: (centre.1 + uy * r).floor() + 0.5, dx: ux, dy: uy };
+            if self.free_ground(&pose) && self.place(pose).is_ok() {
+                break;
+            }
+        }
+        self.found_lodge(Kind::Woodcutter, centre, 0.0);
     }
 
     /// Marks out a building near one of the anchors, `reach` pixels from it,
@@ -247,7 +290,7 @@ impl Game {
             // Beside the road, door to it.
             let (rx, ry) = ((x - centre.0) / radius, (y - centre.1) / radius);
             for side in [1.0, -1.0, 2.0, -2.0] {
-                let (px, py) = ((x - ry * side * 7.0).floor() + 0.5, (y + rx * side * 7.0).floor() + 0.5);
+                let (px, py) = ((x - ry * side * 14.0).floor() + 0.5, (y + rx * side * 14.0).floor() + 0.5);
                 let len = ((x - px).powi(2) + (y - py).powi(2)).sqrt().max(0.1);
                 let pose = Pose { span: 0, kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
                 if self.free_ground(&pose) {
@@ -328,7 +371,7 @@ impl Game {
         for _ in 0..32 {
             let (ax, ay) = producers[self.rng.below(producers.len() as u32) as usize];
             let (ux, uy) = self.unit();
-            let r = self.rng.range(24.0, 60.0);
+            let r = self.rng.range(48.0, 110.0);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
             let pose = Pose { span: 0, kind: Kind::Warehouse, x, y, dx, dy };
@@ -356,7 +399,7 @@ impl Game {
             .iter()
             .flatten()
             .filter(|b| b.kind().is_home() || matches!(b.kind(), Kind::TownHall | Kind::Dock))
-            .map(|b| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 26.0 }))
+            .map(|b| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 52.0 }))
             .collect();
         let mut best: Option<(f32, Pose)> = None;
         for k in 0..48 {
@@ -381,6 +424,10 @@ impl Game {
                 let (dx, dy) = self.face_path(x, y);
                 Pose { span: 0, kind, x, y, dx, dy }
             };
+            // A plot between two rows would join them: never into one longer than ROW_LENGTH.
+            if in_row && self.row_length(&pose, 1.0) > ROW_LENGTH {
+                continue;
+            }
             let (x, y) = (pose.x, pose.y);
             // Foot traffic close by counts for most; being in a row for a
             // good deal; being near the middle of the village for a little.
@@ -554,7 +601,7 @@ impl Game {
             .filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall || (matches!(b.kind(), Kind::Dock | Kind::Bridge) && close(b)))
             .map(at)
             .collect();
-        self.found_at(Kind::Well, &anchors, (14.0, 60.0))
+        self.found_at(Kind::Well, &anchors, (28.0, 120.0))
     }
 
     /// A bridge where it opens up land the village cannot reach yet: over
@@ -658,7 +705,7 @@ impl Game {
         let Some((hx, hy)) = cold_home else { return false };
         for _ in 0..16 {
             let (ux, uy) = self.unit();
-            let r = self.rng.range(16.0, 30.0);
+            let r = self.rng.range(32.0, 60.0);
             let pose = Pose { span: 0, kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
             if self.free_ground(&pose) {
                 return self.place(pose).is_ok();
@@ -720,15 +767,15 @@ impl Game {
     }
 }
 
-/// How far apart two homes stand side by side in a row: wall to wall, a
-/// pixel between.
+/// How far apart two homes stand side by side in a row: wall to wall, two
+/// pixels between.
 fn row_plot(a: Kind, b: Kind) -> f32 {
-    ROW_PLOT + (half_width(a) - 5.5) + (half_width(b) - 5.5)
+    ROW_PLOT + (half_width(a) - 10.5) + (half_width(b) - 10.5)
 }
 
 /// How far apart two homes stand across a street, door to door.
 fn row_street(a: Kind, b: Kind) -> f32 {
-    ROW_STREET + (a.front() - 5.5) + (b.front() - 5.5)
+    ROW_STREET + (a.front() - 10.5) + (b.front() - 10.5)
 }
 
 /// Half a home's width along its front.

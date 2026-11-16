@@ -172,8 +172,17 @@ impl Pal {
         mat[M_WELL as usize] = [40, 62, 84];
         mat[M_VAT as usize] = [184, 110, 64];
         mat[M_PADDOCK as usize] = [112, 104, 64];
+        mat[M_BARREL as usize] = [92, 66, 44];
+        mat[M_BARREL as usize + 1] = [146, 110, 70];
+        mat[M_LINE as usize] = [150, 146, 136];
+        mat[M_CLOTH as usize] = [226, 222, 210];
+        mat[M_CLOTH as usize + 1] = [96, 122, 168];
+        mat[M_CLOTH as usize + 2] = [172, 74, 62];
+        mat[M_MORTAR as usize] = [88, 84, 78];
+        mat[M_LANTERN as usize] = [255, 214, 120];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
+        mat[M_WINDOW as usize] = if day < 0.5 { [250, 186, 96] } else { [62, 74, 84] };
 
         // --- Fields ---------------------------------------------------------
         // The colour tells how far along the crop is: soil, shoots, greens,

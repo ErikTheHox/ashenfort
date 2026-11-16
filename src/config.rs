@@ -33,8 +33,38 @@ pub const WORK_LATEST: f32 = 0.75;
 pub const SLEEP_LATEST: f32 = 0.90;
 /// How long people sit on their porches before going in for the night.
 pub const PORCH_TIME: f32 = 0.09;
-/// Each villager shifts the schedule by up to this much, so they do not move as one.
-pub const T_STAGGER: f32 = 0.05;
+/// Each villager keeps their own hours, spread over this much of the day:
+/// T_EARLY of that before the common hours - the early risers, who also
+/// turn in early - and the rest after, so a day starts and ends by degrees.
+pub const T_STAGGER: f32 = 0.11;
+pub const T_EARLY: f32 = 0.36;
+/// Villagers who come within CHAT_REACH of one another by day - on their
+/// way somewhere, standing about, or farming side by side - stop to talk,
+/// one time in CHAT_ODDS each second they are near, for CHAT_TICKS; and then
+/// not again for CHAT_REST.
+pub const CHAT_REACH: f32 = 8.0;
+pub const CHAT_ODDS: u32 = 12;
+pub const CHAT_TICKS: (u32, u32) = (60, 160);
+pub const CHAT_REST: u64 = 900;
+/// When villagers finish a building, whoever is within CHEER_REACH of it
+/// stops to look for CHEER_TICKS, and a flag flies from it for FLAG_TICKS;
+/// the first to move into a house so new carries a bundle in.
+pub const CHEER_REACH: f32 = 50.0;
+pub const CHEER_TICKS: u64 = 100;
+pub const FLAG_TICKS: u64 = 2 * DAY_TICKS as u64;
+/// Someone standing about within WATCH_REACH of a site where people are
+/// building goes over to watch, one time in three they move; and children
+/// at play gather by one within their patch.
+pub const WATCH_REACH: f32 = 70.0;
+/// A worker at a workshop or a mine with a bench outside sits down on it now
+/// and then: for BREAK_TICKS, one time in BREAK_ODDS each second at work -
+/// about a twentieth of the working day - but never while the village is
+/// short of food or of wood.
+pub const BREAK_TICKS: u64 = 120;
+pub const BREAK_ODDS: u32 = 114;
+/// Standing about, a villager waits this long before setting off for a new
+/// spot: the pause before the turn reads as a thought.
+pub const IDLE_PAUSE: (u32, u32) = (12, 30);
 
 // --- Wear / roads ----------------------------------------------------------
 /// Wear added to the pixel an NPC steps on, and to its 4 neighbours.
@@ -88,7 +118,7 @@ pub const CHORD_SLACK: f32 = 1.05;
 
 // --- People ----------------------------------------------------------------
 /// Walking speed in pixels per tick.
-pub const NPC_SPEED: f32 = 0.7;
+pub const NPC_SPEED: f32 = 1.4;
 /// Walking is faster on ground others have walked before, and the more it has
 /// been walked the faster: from nothing extra on fresh ground up to this much
 /// on a road worn as far as it goes. Faster paths draw more feet, which wears
@@ -113,11 +143,27 @@ pub const TOWN_HOUSE_PEOPLE: usize = 100;
 pub const STONE_MINE_PEOPLE: usize = 80;
 /// Days without food before a villager dies.
 pub const STARVE_DAYS: u8 = 4;
-/// Immigrants are considered this often - rarely: most who come to stay are
-/// travellers who liked what they saw. They come if there is food in store
-/// to see everyone through to the next harvest, and not too many are already
-/// without a roof.
-pub const IMMIGRATION_TICKS: u64 = 2400;
+/// Immigrants come in groups. While there is food in store to see everyone
+/// through to the next harvest, IMMIGRANTS_PER_DAY more people (fewer in
+/// winter, `IMMIGRATION_BY_SEASON`) make up their minds to come, up to
+/// IMMIGRANTS_WAITING; once there are enough of them for the next group -
+/// GROUP_SIZE people, about a third of them children if that leaves more
+/// than two grown - and fewer than MAX_HOMELESS are without a roof, the
+/// group sets out of a morning, at most GROUPS_PER_DAY a day. A group of
+/// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
+/// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
+pub const IMMIGRATION_TICKS: u64 = 600;
+pub const IMMIGRANTS_PER_DAY: f32 = 6.0;
+pub const IMMIGRANTS_WAITING: f32 = 24.0;
+pub const GROUP_SIZE: (u32, u32) = (4, 12);
+pub const GROUPS_PER_DAY: u8 = 2;
+pub const WAGON_GROUP: u32 = 10;
+pub const WAGON_FOOD: u32 = 60;
+/// Nobody walks the roads by night: whoever is still more than CAMP_FAR from
+/// the town hall at bedtime makes camp - a fire, and a tent for every two -
+/// with those of their group within CAMP_NEAR, and goes on in the morning.
+pub const CAMP_FAR: f32 = 400.0;
+pub const CAMP_NEAR: f32 = 60.0;
 
 // --- Old roads -------------------------------------------------------------------
 /// Roads laid long ago run from this many gates at the map's edges in toward
@@ -134,7 +180,8 @@ pub const PEOPLE_PER_TAVERN: usize = 200;
 /// A tavern lodges up to TAVERN_BEDS travellers a night, at TAVERN_NIGHT coin each.
 pub const TAVERN_BEDS: u8 = 20;
 pub const TAVERN_NIGHT: u32 = 2;
-/// Travellers are considered this often (outside winter), and come this likely.
+/// Travellers are considered this often by day (outside winter), and come
+/// this likely, two or three together.
 pub const TRAVELLER_TICKS: u64 = 900;
 pub const TRAVELLER_CHANCE: f32 = 0.7;
 /// The chance that a traveller stays for good after a night: in a village
@@ -154,7 +201,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -174,11 +221,47 @@ pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// ALE_CHEER faster.
 pub const BREW_TICKS: u32 = 480;
 /// A horse farm raises a horse every HORSE_TICKS of work, while there are
-/// fewer horses than mines. Each horse walks the capstan of one mine, which
-/// then digs HORSE_BOOST times as fast. Villagers found a horse farm by the
-/// stores once they have a mine and HORSE_PEOPLE people.
+/// fewer than HORSES_PER_MINE for every mine and its horses are fed. Each
+/// mine's pair walks its capstan, which then digs HORSE_BOOST times as fast
+/// - on days the pair has been fed: a unit of hay, or else of grain, a horse
+/// a day. Villagers found a horse farm by the stores once they have a mine
+/// and HORSE_PEOPLE people.
 pub const HORSE_TICKS: u32 = 4800;
 pub const HORSE_BOOST: f32 = 1.5;
+pub const HORSES_PER_MINE: u32 = 2;
+/// Stores work out afresh what to pull and what to empty every FLOW_TICKS
+/// (and whenever something is built or removed). At most HAUL_LOADS loads
+/// are set out at a time between any two stores.
+pub const FLOW_TICKS: u64 = 1200;
+pub const HAUL_LOADS: u32 = 4;
+/// A carpenter makes from wood: two barrels from a unit, a cart from three,
+/// a horse cart from five, each batch in so many ticks.
+pub const BARREL_TICKS: u32 = 240;
+pub const CART_TICKS: u32 = 600;
+pub const HORSE_CART_TICKS: u32 = 900;
+/// Barrels in a store: each keeps BARREL_KEEPS of fish and meat from
+/// spoiling (without, a third of a catch handed in spoils), and each of the
+/// first BARRELS_COUNTED adds BARREL_ROOM of room for food, meat, fish and ale.
+/// A brewery fills one with every batch. The first settlers bring START_BARRELS.
+pub const BARREL_KEEPS: u32 = 20;
+pub const BARRELS_COUNTED: u32 = 20;
+pub const BARREL_ROOM: u32 = 10;
+pub const START_BARRELS: u32 = 10;
+/// Villagers found a carpenter's once they are CARPENTER_PEOPLE; it makes
+/// carts for one in CART_PEOPLE and horse carts for one in HORSE_CART_PEOPLE.
+pub const CARPENTER_PEOPLE: usize = 40;
+pub const CART_PEOPLE: u32 = 25;
+pub const HORSE_CART_PEOPLE: u32 = 60;
+/// A hauler with a cart carries CART_LOADS times as much; with a horse cart
+/// HORSE_CART_LOADS times, at HORSE_CART_PACE. A horse cart needs one of
+/// the spare horses - those not at a mine's gin - fed that day.
+pub const CART_LOADS: u32 = 3;
+pub const HORSE_CART_LOADS: u32 = 6;
+pub const HORSE_CART_PACE: f32 = 1.4;
+/// A logistics center: room for carts, horse carts and hay; villagers found
+/// one at LOGISTICS_PEOPLE once they have a cart.
+pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 8, 60);
+pub const LOGISTICS_PEOPLE: usize = 120;
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
 pub const ALE_RESERVE: u32 = 20;
@@ -198,14 +281,15 @@ pub const FISH_CATCH: u8 = 1;
 /// The water holds fish: up to FISH_MAX in a GAME_REGION square of open
 /// water (less as there is less water), growing back by FISH_REGROWTH of
 /// that a day, but not in winter. A dock fishes the water within DOCK_REACH
-/// of it - about a farm's reach - so docks close together share and empty
-/// the same water. Except while the salmon run (from SALMON_RUN.0 to
-/// SALMON_RUN.1 of the year: late summer into early autumn): then there is
-/// plenty for all, every catch is SALMON_CATCH, and the water is not emptied.
+/// of its pier's tip, its boats going out to wherever there is most, so
+/// docks close together share and empty the same water. Except while the
+/// salmon run (from SALMON_RUN.0 to SALMON_RUN.1 of the year: late summer
+/// into early autumn): then there is plenty for all, every catch is
+/// SALMON_CATCH, and the water is not emptied.
 /// Villagers keep their docks DOCK_SPACING apart.
 pub const FISH_MAX: f32 = 60.0;
 pub const FISH_REGROWTH: f32 = 0.15;
-pub const DOCK_REACH: f32 = 72.0;
+pub const DOCK_REACH: f32 = 200.0;
 pub const DOCK_SPACING: f32 = 150.0;
 pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
 pub const SALMON_CATCH: u8 = 3;
@@ -288,13 +372,22 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 21;
+pub const GOODS: usize = 25;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-/// bread, tools, yarn, water, fish, potatoes, barley, ale. What is brought in
-/// beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150];
+/// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
+/// carts, horse carts. What is brought in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6];
+/// A storage yard holds only what can stand out in the weather: wood, stone,
+/// coal, iron, stacked hay, and carts.
+pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6];
+/// Loose stones: how many pixels of them make a unit of stone, and how much
+/// one villager picks up before carrying it in.
+pub const STONE_PIXELS: u8 = 4;
+pub const STONE_CARRY: u8 = 5;
+/// Ticks spent picking up each pixel of loose stones.
+pub const STONE_TICKS: u32 = 30;
 /// Villagers found another warehouse while there is room for less than this
 /// many days of food per head.
 pub const STORE_FOOD_DAYS: u32 = 22;
@@ -320,16 +413,16 @@ pub const PEOPLE_PER_FARM: usize = 20;
 /// A farm that is sowing or reaping takes this many hands more than its jobs.
 pub const FARM_HELPERS: u8 = 4;
 /// Houses are founded in rows: the next plot along a row is this far on from
-/// the last house (wall to wall, a pixel apart), the row across the street
-/// this far over, door facing door.
-pub const ROW_PLOT: f32 = 12.0;
-pub const ROW_STREET: f32 = 20.0;
+/// the last house (wall to wall, two pixels apart), the row across the street
+/// this far over, door facing door. Wider homes add their extra width.
+pub const ROW_PLOT: f32 = 23.0;
+pub const ROW_STREET: f32 = 39.0;
 /// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
 /// cross street before the next row begins.
-pub const ROW_LENGTH: usize = 5;
+pub const ROW_LENGTH: usize = 6;
 /// The player's house snaps into a plot in a row when the cursor is this close to it.
-pub const SNAP_REACH: f32 = 10.0;
-pub const ROW_GAP: f32 = 12.0;
+pub const SNAP_REACH: f32 = 20.0;
+pub const ROW_GAP: f32 = 24.0;
 /// How much a plot that continues or faces a row counts for, and each house
 /// within NEIGHBOURHOOD pixels of it, against foot traffic close by (the
 /// summed wear of 81 points around it, at most about 20000): a plot in a row
@@ -399,8 +492,19 @@ pub const CLEARING_WORK: u32 = 5;
 pub const FIELD_FOREST_DETOUR: f32 = 40.0;
 pub const FIELD_CLEAR_NEAR: f32 = 24.0;
 /// Most pixels one farm sows per year, and how far from the barn it reaches.
+/// A farm's land is what lies nearer its barn than any other; with
+/// neighbours within FIELD_RADIUS it reaches further, up to FIELD_RADIUS_MAX,
+/// so that farms side by side each still sow a full field.
 pub const FIELD_CAP: u32 = 3000;
 pub const FIELD_RADIUS: i32 = 72;
+pub const FIELD_RADIUS_MAX: i32 = 144;
+/// Hay for the horses: a farm mows the grass on its land in summer while the
+/// stores hold less than HAY_DAYS of it per horse, at most MOW_DAY_PX pixels
+/// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
+/// wheat reaped gives one of straw.
+pub const HAY_DAYS: u32 = 8;
+pub const MOW_DAY_PX: u32 = 300;
+pub const MOW_PX_PER_HAY: u32 = 20;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 6;
 pub const HARVEST_TICKS: u32 = 4;
@@ -441,7 +545,7 @@ pub const GAME_FOOD: u8 = 5;
 /// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.
 pub const FORAGE_MAX: f32 = 6.0;
 pub const FORAGE_REGROWTH: f32 = 1.5;
-pub const FORAGE_FOOD: u8 = 2;
+pub const FORAGE_FOOD: u8 = 3;
 /// Ticks a forager spends at each spot, and how much the pack holds before
 /// it is brought in.
 pub const FORAGE_TICKS: u32 = 300;

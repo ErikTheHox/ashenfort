@@ -54,21 +54,37 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 *count = count.saturating_add(1);
             }
         }
+        // And a workplace's lamp burns only while someone is at work there.
+        let mut busy = vec![false; game.buildings.len()];
+        for n in game.npcs.iter().filter(|n| matches!(n.state, State::Work | State::Rest)) {
+            if let Some(lit) = busy.get_mut(n.job as usize) {
+                *lit = true;
+            }
+        }
         for (i, b) in game.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
+            // A tavern's lanterns, along its front.
+            if b.kind() == Kind::Tavern {
+                for u in crate::sim::building::TAVERN_LANTERNS {
+                    let (lx, ly) = b.pose.world(u, b.kind().front() + 1.0);
+                    let (fx, fy) = cam.to_frame(fw, fh, lx, ly);
+                    stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, (20.0 / z).max(1.5), 0.85 * dark.powf(0.7));
+                }
+            }
             let (x, y, radius, strength) = match b.kind() {
-                Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 46.0, 1.15),
-                Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.8),
+                Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 92.0, 1.15),
+                Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 48.0, 0.8),
                 // The tavern is never dark.
-                Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 22.0, 1.0),
+                Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 44.0, 1.0),
                 // A baker's oven burns through the night.
-                Kind::Bakery => (b.pose.x - b.pose.dx * 7.5, b.pose.y - b.pose.dy * 7.5, 14.0, 0.7),
-                Kind::Smithy => (b.pose.x - b.pose.dy * 8.5, b.pose.y + b.pose.dx * 8.5, 14.0, 0.8),
-                k if k.is_home() && home[i] > 0 => (b.door.0 as f32, b.door.1 as f32, 13.0, glow(i, home[i])),
+                Kind::Bakery => (b.pose.x - b.pose.dx * 15.0, b.pose.y - b.pose.dy * 15.0, 28.0, 0.7),
+                Kind::Smithy => (b.pose.x - b.pose.dy * 17.0, b.pose.y + b.pose.dx * 17.0, 28.0, 0.8),
+                k if k.is_home() && home[i] > 0 => (b.door.0 as f32, b.door.1 as f32, 26.0, glow(i, home[i])),
                 // Nothing to light on a cold fire, a well, a bridge or an empty house.
                 Kind::FirePit | Kind::Well | Kind::Bridge | Kind::House | Kind::TownHouse => continue,
-                // Every other door shows a lamp.
-                _ => (b.door.0 as f32, b.door.1 as f32, 12.0, 0.55),
+                // Any other door shows a lamp while someone is at work inside.
+                _ if busy[i] => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.55),
+                _ => continue,
             };
             let (fx, fy) = cam.to_frame(fw, fh, x, y);
             let r = (radius / z).max(1.5);
@@ -83,6 +99,16 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 let (sx, sy) = (fx as f32 + 0.5 + b.pose.dx * 6.0 / z, fy as f32 + 0.5 + b.pose.dy * 6.0 / z);
                 stamp(buf, fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7);
             }
+        }
+        // A camp's fire on the road.
+        for (i, c) in game.camps.iter().enumerate() {
+            let (fx, fy) = cam.to_frame(fw, fh, c.x, c.y);
+            let r = (56.0 / z).max(1.5);
+            if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
+                continue;
+            }
+            let f = 0.86 + (hash2(i as u32 + 7919, flicker, 41) & 255) as f32 / 255.0 * 0.14;
+            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, f * dark.powf(0.7));
         }
         // Guards on the night shift carry lamps: brightest on the walker, the
         // light falling off along the way behind them.

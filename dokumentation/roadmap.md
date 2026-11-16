@@ -6,6 +6,7 @@
 |---|---|
 | Stack | Rust, macroquad as a thin window shell, everything else drawn and simulated on the CPU |
 | Scale | 4096×4096 pixel map, 10,000+ villagers |
+| Size of things | Everything at twice the old scale, so villagers can show what they do (an axe or sword swing needs a 4-pixel tool on a 4-pixel body). Started 2026-11-16 with the homes (a house 21×21, a town house 45×25, their rows and streets) and grown villagers (4×3, facing, walking, swinging tools); then the town hall (57×41), farm (barn 29×17, silo 15 across), warehouse (37×21) and tavern (65 wide); then the workshops (mill, bakery, smithy, brewery) and the three mines; then the woodcutter, forager, market, dock, stable, fire pit, well and guard post, with door lights, boats and market stalls to match. Each has textured roofs or stonework, roof windows lit at night where people live or drink, and things in the yard. Then the roads: a two-by-two footstep, walkers straying up to three pixels and walking twice as fast (1.4 px a tick), wear blurred over four cells, old roads and old bridges twice as wide, and the bridge 17 wide. The trees, animals and the map generator are still at the old scale; the map itself stays 16384 across, so it plays like a map half that size |
 | Player role | A god, not a ruler: marks sites; villagers build, and provide for themselves |
 | Buildings | Any position, any angle, drawn in code |
 | Day and night | Dark nights with firelight |
@@ -98,3 +99,45 @@ Not yet: sound, save and load.
 
 Decided 2026-11-15: jobs are steered by a ranked list of trades; every store gets its own stock
 and carters move goods between them; houses move up a level by themselves; traders deal in coin.
+
+Decided 2026-11-16, in this order:
+1. Rows of six houses. Docks fish within 200 px of the pier tip. Foragers gather more. A new
+   village marks out a start beside the hall, and at most a quarter of it fells trees. *(done)*
+2. Farms side by side share the land. Each farm sows the ground nearest its own barn, reaching
+   further out with neighbours. Farmers clear forest in the off-season, and spare hands are released.
+   *(done)*
+3. Loose stone lies on the ground, a one-time resource. A storage yard holds wood, stone, coal
+   and iron, with one founded beside remote woodcutters and mines. *(done)*
+4. Every store holds its own stock. Goods go to the nearest store with room, people eat where
+   there is food, and carriers even out the stores. *(done)*
+5. Hay, mowed from meadow and given as straw by wheat, feeds horses (grain if there is no hay).
+   Mines work two horses on a fenced capstan, with a feeding pen. The horse farm has a pen. *(done)*
+6. A carpenter makes barrels, carts and horse carts from wood. Barrels go to the brewery, add
+   storage, and keep fish and meat from spoiling. *(done)*
+7. a. Stores pull, empty or keep each good - worked out from what stands around them, and set by
+      the player on a store's panel. That gives the haulers their loads: toward those who use the
+      goods, and into workshops. Idle crews carry their own goods out first. *(done)*
+   b. Haulers carry with carts. A logistics center has dedicated haulers and horse carts at a
+      hitching rail; each horse cart in use needs a fed horse. *(done)*
+
+## Life in the village (decided 2026-11-16)
+
+For the villagers with free hands, and for how the village reads at a glance. It comes before 7b.
+Bubbles are small (7 x 7) and hidden when zoomed out; breaks and talks cost real working time
+(breaks about a twentieth of the day, and never while food or wood is short).
+
+1. Bubbles, talk and rhythm: icon bubbles over heads, villagers who meet stop to talk, each keeps
+   their own hours, and a pause before the turn when standing about. *(done)*
+2. Places to be: named spots on buildings that villagers claim and face - tavern tables and
+   lanterns, benches round fire pits (which grow a little) and outside workplaces for breaks;
+   lamps lit only while someone is home or at work. *(done)*
+3. Watching and moments: idle villagers and children watch work and building; children chase
+   through anything walkable and keep to the porch after dark; a finished building gets a small
+   crowd, a burst of hearts and a flag, and its first resident moves in with a bundle. *(done)*
+4. The market is stocked by the haulers' pull, and people fetch food and water there while a stall
+   is minded; people walking at night keep together. *(done)*
+
+Places villagers could use next, on the same seats-and-facing mechanism (`Kind::seats`): a well
+to draw water at and talk by; a notice board at the town hall to read; market stalls to browse;
+a hitching rail at the logistics center (7b); a porch seat at each house; a pier end to sit on;
+graves to visit.

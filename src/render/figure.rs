@@ -1,0 +1,141 @@
+//! A grown villager at full zoom: four pixels across the shoulders and three
+//! deep, seen from straight above, facing one of four ways, with a tool swung
+//! frame by frame.
+
+use super::Frame;
+use super::palette::Rgb;
+
+/// What a villager's hands are doing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Act {
+    Stand,
+    /// Arms swinging: one hand forward, then the other.
+    Walk,
+    /// An axe raised behind the head and brought down in front: a woodcutter at a tree.
+    Chop,
+    /// A short hammer: a builder on a site.
+    Hammer,
+    /// A sword swept from the right side across to the left. Nobody fights
+    /// yet, so only the gallery shows it.
+    Slash,
+}
+
+impl Act {
+    /// Frames in one loop, and frames per second.
+    pub fn frames(self) -> (u32, f32) {
+        match self {
+            Act::Stand => (1, 1.0),
+            Act::Walk => (2, 5.0),
+            Act::Chop => (CHOP.len() as u32, 5.0),
+            Act::Hammer => (HAMMER.len() as u32, 4.0),
+            Act::Slash => (SLASH.len() as u32, 10.0),
+        }
+    }
+}
+
+pub struct Figure {
+    /// 0 south, 1 east, 2 north, 3 west.
+    pub face: u8,
+    pub act: Act,
+    /// Which frame of the act.
+    pub step: u32,
+    pub head: Rgb,
+    pub body: Rgb,
+    /// What is held in front in both hands, if anything.
+    pub load: Option<Rgb>,
+    /// The watch's lamp, carried in the left hand.
+    pub lamp: bool,
+}
+
+/// An adult facing south and facing east: `o` head, `#` shoulders, `R` the
+/// right hand (it holds the tool), `h` the left, `c` where a load is carried,
+/// and `r` and `l` the right and left hands swung back while walking.
+/// North and west are these turned half round.
+const SOUTH: [&str; 3] = ["rool", "#oo#", "Rcch"];
+const EAST: [&str; 4] = ["l#h", "ooc", "ooc", "r#R"];
+/// One step forward for each facing. The right-hand side is (-y, x) of it.
+const FORWARD: [(i32, i32); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
+
+/// Each frame of a swing: the tool's direction in the villager's own terms
+/// (to their right, forward: each -1, 0 or 1) and its length in pixels. The
+/// last pixel is the axe's or hammer's head.
+const CHOP: [(i32, i32, i32); 4] = [(0, -1, 3), (0, -1, 1), (0, 1, 3), (0, 1, 3)];
+const HAMMER: [(i32, i32, i32); 2] = [(0, -1, 1), (0, 1, 2)];
+const SLASH: [(i32, i32, i32); 5] = [(1, 0, 4), (1, 1, 3), (0, 1, 4), (-1, 1, 3), (-1, 0, 4)];
+
+const SKIN: Rgb = [204, 164, 124];
+const SHAFT: Rgb = [112, 82, 52];
+const STEEL: Rgb = [184, 186, 192];
+const IRON: Rgb = [72, 72, 78];
+
+/// One step forward from where the villager stands, in the direction it faces.
+pub fn forward(face: u8) -> (i32, i32) {
+    FORWARD[face as usize % 4]
+}
+
+/// Draws `f` standing at framebuffer pixel (x, y).
+pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
+    let rows: &[&str] = if f.face % 2 == 0 { &SOUTH } else { &EAST };
+    let (w, h) = (rows[0].len() as i32, rows.len() as i32);
+    let turned = f.face >= 2;
+    // Both shapes are 12 cells.
+    let mut marks = [(0, 0, b'.'); 12];
+    for (r, row) in rows.iter().enumerate() {
+        for (c, mark) in row.bytes().enumerate() {
+            let k = r * w as usize + c;
+            let (c, r) = if turned { (w - 1 - c as i32, h - 1 - r as i32) } else { (c as i32, r as i32) };
+            marks[k] = (x + c - w / 2, y + r - h / 2, mark);
+        }
+    }
+    let swing = match f.act {
+        Act::Chop => Some(CHOP[f.step as usize % CHOP.len()]),
+        Act::Hammer => Some(HAMMER[f.step as usize % HAMMER.len()]),
+        Act::Slash => Some(SLASH[f.step as usize % SLASH.len()]),
+        _ => None,
+    };
+    // Walking empty-handed, the arms swing in turn: one hand forward and the
+    // other back, then the other way round.
+    let walking = f.act == Act::Walk && f.load.is_none();
+    let left_forward = f.step % 2 == 1;
+    let colour = |mark: u8| match mark {
+        b'o' => Some(f.head),
+        b'#' => Some(f.body),
+        b'R' | b'l' if walking && left_forward => None,
+        b'h' | b'r' if walking && !left_forward => None,
+        b'r' | b'l' if !walking => None,
+        b'R' | b'h' | b'r' | b'l' => Some(SKIN),
+        b'c' => f.load,
+        _ => None,
+    };
+    for &(px, py, mark) in &marks {
+        if colour(mark).is_some() {
+            frame.blend(px + 1, py + 1, [0, 0, 0], 70);
+        }
+    }
+    for &(px, py, mark) in &marks {
+        if let Some(c) = colour(mark) {
+            frame.put(px, py, c);
+        }
+    }
+    let hand = |which: u8| marks.iter().find(|m| m.2 == which).map(|m| (m.0, m.1)).unwrap_or((x, y));
+    if let Some((right, ahead, len)) = swing {
+        let (fx, fy) = forward(f.face);
+        let (dx, dy) = (right * -fy + ahead * fx, right * fx + ahead * fy);
+        // A sword crossing to the left is held in the left hand's place.
+        let (hx, hy) = hand(if right < 0 { b'h' } else { b'R' });
+        for k in 1..=len {
+            let tip = k == len;
+            let c = match f.act {
+                Act::Slash => STEEL,
+                Act::Hammer if tip => IRON,
+                _ if tip => STEEL,
+                _ => SHAFT,
+            };
+            frame.put(hx + dx * k, hy + dy * k, c);
+        }
+    }
+    if f.lamp {
+        let (lx, ly) = hand(b'h');
+        frame.glow(lx, ly, [255, 214, 120]);
+    }
+}
