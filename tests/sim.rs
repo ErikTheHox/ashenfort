@@ -769,7 +769,9 @@ fn horses_eat_hay_then_grain() {
     game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
     let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
     game.set_stock(Cargo::Food, 100_000);
-    game.horses = HORSES_PER_MINE;
+    if let Some(b) = game.buildings[mine as usize].as_mut() {
+        (b.horses, b.yard_clear) = (HORSES_PER_MINE as u8, true);
+    }
     let horsed = |game: &Game| game.horsed(game.buildings[mine as usize].as_ref().unwrap());
     // On to the next morning's feeding, which runs on the first tick of the day.
     let next_day = |game: &mut Game| {
@@ -806,7 +808,9 @@ fn farms_make_hay_for_horses() {
     game.add_settlers(12);
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 1_000);
-    game.horses = 6;
+    // Six horses that came with a wagon, kept at the hall.
+    let hall = game.hall.unwrap();
+    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
     run(&mut game, (YEAR_TICKS as f32 * 0.6) as u32);
     let waiting = game.buildings[farm as usize].as_ref().unwrap().yard[5] as u32;
     assert!(game.hay + waiting > 0, "the farm should have made hay (stores {}, at the farm {waiting})", game.hay);
@@ -1131,7 +1135,8 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
         game.set_stock(Cargo::Wood, 0);
         game.put(center, Cargo::HorseCarts, 2);
         game.put(center, Cargo::Carts, 2);
-        game.horses = horses;
+        // Spare horses kept at the center.
+        game.buildings[center as usize].as_mut().unwrap().horses = horses as u8;
         // The horses are first fed the next morning; then there is wood to move.
         run(&mut game, DAY_TICKS);
         game.put(yard, Cargo::Wood, 200);
@@ -1239,4 +1244,49 @@ fn miners_clear_the_horse_gin_first() {
     assert!(!dug_while_trees, "no digging before the clearing is done");
     assert!(b.made[0] > 0, "and then the digging starts");
     assert!(game.flow[Cargo::Wood as usize][0] > 0 || game.wood > 0, "the trees are wood for the village");
+}
+
+/// A horse farm clears its pen first, then breeds; each horse it can spare
+/// goes to a mine short of its pair and stays there. The farm keeps its
+/// breeding pair.
+#[test]
+fn horse_farms_deliver_horses_to_mines() {
+    let mut world = World::blank(512);
+    for y in 200..320 {
+        for x in 330..450 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 32);
+    game.autonomy = false;
+    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
+    // Trees where the horse farm's pen will be.
+    let stable_at = pose(Kind::Stable, 220.0, 380.0, 0.0, 1.0);
+    let (px, py) = stable_at.world(final_defense::sim::building::STABLE_PEN.0, final_defense::sim::building::STABLE_PEN.1);
+    for dy in (-15..=15).step_by(3) {
+        for dx in (-15..=15).step_by(3) {
+            game.world.plant(px + dx as f32, py + dy as f32, 3.0);
+        }
+    }
+    let stable = game.place_built(stable_at).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 2000);
+    game.set_stock(Cargo::Hay, 300);
+    let (mut fewest, mut bred_before_clear) = (u8::MAX, false);
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        let s = game.buildings[stable as usize].as_ref().unwrap();
+        fewest = fewest.min(s.horses);
+        bred_before_clear |= !s.yard_clear && s.made[0] > 0;
+    }
+    let (s, m) = (game.buildings[stable as usize].as_ref().unwrap(), game.buildings[mine as usize].as_ref().unwrap());
+    assert!(s.yard_clear && !bred_before_clear, "the pen is cleared before any breeding");
+    assert_eq!(m.horses as u32, HORSES_PER_MINE, "the mine has its pair");
+    assert!(fewest >= STABLE_KEEPS, "the farm keeps its breeding pair (fewest {fewest})");
+    assert_eq!(game.horses, s.horses as u32 + m.horses as u32, "every horse is somewhere");
 }

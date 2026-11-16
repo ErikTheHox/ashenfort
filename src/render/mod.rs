@@ -7,7 +7,7 @@ mod light;
 pub mod palette;
 mod particles;
 
-use crate::config::{HORSES_PER_MINE, WEAR_DIRT, WEAR_TRAMPLED};
+use crate::config::{HORSES_PER_MINE, STABLE_KEEPS, WEAR_DIRT, WEAR_TRAMPLED};
 use crate::rng::{hash2, tile_noise};
 use crate::sim::building::Kind;
 use crate::sim::npc::{Cargo, State};
@@ -791,17 +791,12 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             *w = true;
         }
     }
-    // Each mine's pair: walking the gin while its miners work and the pair
-    // is fed, else resting in the pen by the hay.
-    let mut left = game.horses;
+    // Each mine's horses: walking the gin while its miners work and the
+    // pair is fed, else resting in the pen by the hay.
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind().quarries().is_some()) else { continue };
-        if left < HORSES_PER_MINE {
-            break;
-        }
-        left -= HORSES_PER_MINE;
         let (gu, gv) = GIN;
-        for k in 0..2 {
+        for k in 0..(b.horses as usize).min(HORSES_PER_MINE as usize) {
             if working[i] && b.horsed {
                 let a = time * 0.6 + i as f32 + k as f32 * PI;
                 let (x, y) = b.pose.world(gu + a.cos() * 5.0, gv + a.sin() * 5.0);
@@ -812,23 +807,27 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
         }
     }
-    // Spare horses not out with a cart: up to four at each logistics
-    // center's rail, nose to the hay; the rest at the horse farms.
-    left = left.saturating_sub(game.carts_out[1]);
+    // Horses out with a horse cart are drawn with it: they are taken from
+    // the spare ones - those kept at logistics centers first, then the
+    // horse farms'. Spare horses at a logistics center stand at its rail,
+    // nose to the hay, four at most.
+    let mut out = game.carts_out[1];
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
-        let tied = left.min(crate::sim::building::RAIL_SPOTS.len() as u32);
+        let here = (b.horses as u32).saturating_sub(out);
+        out = out.saturating_sub(b.horses as u32);
+        let tied = here.min(crate::sim::building::RAIL_SPOTS.len() as u32);
         for &u in &crate::sim::building::RAIL_SPOTS[..tied as usize] {
             let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
             horse(frame, x, y, heading(b, 0.0, -1.0));
         }
-        left -= tied;
     }
     // The spare horses at the horse farms, in pairs: from a grazing spot
     // to one of the hay bales and back, now and then.
     let stables: Vec<&crate::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).collect();
-    let count = stables.len() as u32;
     for (s, b) in stables.iter().enumerate() {
-        let share = left / count.max(1) + ((s as u32) < left % count.max(1)) as u32;
+        let lent = out.min((b.horses).saturating_sub(STABLE_KEEPS) as u32);
+        out -= lent;
+        let share = b.horses as u32 - lent;
         let (pu, pv) = STABLE_PEN;
         let spot = |pair: u32, step: i64| -> (f32, f32) {
             if step.rem_euclid(2) == 1 {

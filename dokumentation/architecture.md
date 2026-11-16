@@ -144,11 +144,16 @@ once the map is picked clean; a chunk whose stones were built over is found out 
 
 ## Horses
 
-Horses are a count (`Game::horses`), not animals with a state of their own. Each morning
-`Game::feed_horses` gives them to the mines two at a time, oldest mine first, feeding each pair
-hay or grain from the stores nearest the mine; `Building::horsed` marks a mine whose pair was fed,
-which is what its digging reads. Horses left over wait at the horse farms, fed there, and a horse
-farm breeds only while they are. Where they are and what they do - walking a mine's gin while its
+Horses are counted per building (`Building::horses`): a mine's pair, a horse farm's herd (it
+starts with `STABLE_KEEPS` and never goes below), or wagon horses at a logistics center or the
+hall (`Game::stable_horse`). `Game::horses` is the total. Each morning `Game::feed_horses` first
+moves one horse to every mine short of its pair (whose gin is cleared) from the nearest building
+with one to spare, then feeds every building's horses where they are; `Building::horsed` marks a
+mine whose pair was fed, which is what its digging reads, and a horse farm whose herd was.
+`Game::spare_horses` (fed, beyond the breeding pairs, not at mines) limits horse carts, and
+`Game::horses_wanted` (pairs short at mines, plus horse carts without a horse) is what a horse
+farm breeds for. Mines and horse farms first clear the trees from their gin and pen
+(`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do - walking a mine's gin while its
 miners are at work, resting in its pen, going about a horse farm's pen in pairs between grazing
 spots and the bales - is only drawn (`horses_pass`), from the time.
 

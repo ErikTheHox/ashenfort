@@ -315,7 +315,9 @@ pub fn run(args: &Args) {
             game.set_stock(Cargo::Wood, 0);
             game.put(center, Cargo::HorseCarts, 2);
             game.put(center, Cargo::Carts, 2);
-            game.horses = 6;
+            if let Some(b) = game.buildings[center as usize].as_mut() {
+                b.horses = 6;
+            }
             for _ in 0..DAY_TICKS + DAY_TICKS / 4 {
                 game.tick();
             }
@@ -614,7 +616,7 @@ fn gallery(args: &Args) {
                     // give it a fed pair of horses.
                     if let Some(b) = game.buildings[idx as usize].as_mut() {
                         b.stored = SLOT_UNITS * (k as u8 + 1);
-                        b.horsed = true;
+                        (b.horsed, b.horses, b.yard_clear) = (true, HORSES_PER_MINE as u8, true);
                         let b = &*b;
                         b.restamp(&mut game.world);
                     }
@@ -631,9 +633,6 @@ fn gallery(args: &Args) {
         }
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
-    // A pair of horses for every mine, eight at the logistics centers' rails
-    // and four to spare at the horse farms.
-    game.horses = HORSES_PER_MINE * 6 + 12;
     let mut renderer = Renderer::new();
     // The market, stable, well, guard post and storage yard facing south and turned, and a
     // dock with its pier out over a pond; and the logistics center.
@@ -713,6 +712,14 @@ fn gallery(args: &Args) {
             }
         }
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
+    }
+    // Four horses at each logistics center's rail, and six at each horse farm.
+    for b in game.buildings.iter_mut().flatten() {
+        match b.kind() {
+            Kind::Logistics => b.horses = 4,
+            Kind::Stable => b.horses = 6,
+            _ => {}
+        }
     }
     let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 480, 300.0, 1145.0)];
     for (name, w, x, y) in big_shots {

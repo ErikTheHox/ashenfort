@@ -797,9 +797,10 @@ impl Game {
             Kind::Brewery => self.barrels > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry().is_some() && self.can_process(b, self.recipe_of(job))),
-            // More horses while there are fewer than a pair for every mine, and they are fed.
-            // And one for every horse cart.
-            Kind::Stable => self.horses < HORSES_PER_MINE * self.mines().count() as u32 + self.horse_carts + self.carts_out[1] && b.horsed,
+            // More horses while mines want their pairs or horse carts their
+            // horses - and while the herd is fed.
+            // (First, its pen is to be cleared.)
+            Kind::Stable => !b.yard_clear || (self.horses_wanted() > 0 && b.horsed),
             Kind::Market => true,
             _ => false,
         }
@@ -1559,7 +1560,7 @@ impl Game {
                         let food = self.put(n.at, Cargo::Food, WAGON_FOOD);
                         self.tally(Cargo::Food, food, 0);
                         self.put(n.at, Cargo::HorseCarts, 1);
-                        self.horses += 1;
+                        self.stable_horse((n.x, n.y));
                     }
                     self.eat(n, phase, day);
                 }
@@ -1666,36 +1667,11 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         // The first work at a new mine: felling the trees where the horse gin
-        // and its pen are to stand. The felled trees are wood for the village.
-        if !b.yard_clear {
-            if n.timer > 0 {
-                n.timer -= 1;
-                self.drift(n, 0.8);
-                return;
-            }
-            let (tree, at) = (b.pose.tree_in_gin(&self.world), (b.pose.x, b.pose.y));
-            let Some((x, y)) = tree else {
-                if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                    b.yard_clear = true;
-                }
-                return;
-            };
-            for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)] {
-                if self.world.inside(x + dx, y + dy) {
-                    let j = self.world.idx((x + dx) as usize, (y + dy) as usize);
-                    n.reaped += (self.world.canopy[j] != 0) as u32;
-                    self.world.canopy[j] = 0;
-                }
-            }
-            self.world.touch(x as usize, y as usize);
-            if n.reaped >= CANOPY_PER_WOOD {
-                n.reaped -= CANOPY_PER_WOOD;
-                let wood = self.put_near(Cargo::Wood, 1, at);
-                self.tally(Cargo::Wood, wood, 0);
-            }
-            (n.tx, n.ty, n.timer) = (x as f32 + 1.5, y as f32 + 0.5, CLEARING_WORK * SOW_TICKS);
+        // and its pen are to stand.
+        if self.clearing_yard(n) {
             return;
         }
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
         let every = ((MINE_TICKS as f32 / (self.mine_yield(b) * self.tool_pace)) as u32).max(1);
         if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);
@@ -1713,10 +1689,53 @@ impl Game {
         }
     }
 
-    /// One tick of tending horses, until one more is raised.
+    /// Until the ground for a mine's horse gin and pen, or a horse farm's
+    /// pen, is clear: a tick of felling the trees there, a patch at a time,
+    /// standing at the tree. The trees are wood for the village. False once
+    /// it is clear.
+    fn clearing_yard(&mut self, n: &mut Npc) -> bool {
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
+        if b.yard_clear {
+            return false;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            self.drift(n, 0.8);
+            return true;
+        }
+        let (tree, at) = (b.pose.tree_in_gin(&self.world), (b.pose.x, b.pose.y));
+        let Some((x, y)) = tree else {
+            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                b.yard_clear = true;
+            }
+            return false;
+        };
+        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)] {
+            if self.world.inside(x + dx, y + dy) {
+                let j = self.world.idx((x + dx) as usize, (y + dy) as usize);
+                n.reaped += (self.world.canopy[j] != 0) as u32;
+                self.world.canopy[j] = 0;
+            }
+        }
+        self.world.touch(x as usize, y as usize);
+        if n.reaped >= CANOPY_PER_WOOD {
+            n.reaped -= CANOPY_PER_WOOD;
+            let wood = self.put_near(Cargo::Wood, 1, at);
+            self.tally(Cargo::Wood, wood, 0);
+        }
+        (n.tx, n.ty, n.timer) = (x as f32 + 1.5, y as f32 + 0.5, CLEARING_WORK * SOW_TICKS);
+        true
+    }
+
+    /// One tick of tending horses, until one more is raised - once the pen
+    /// is cleared.
     fn breed(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if phase != Phase::Day || !self.has_work(n.job) {
+        let clearing = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.yard_clear);
+        if phase != Phase::Day || (!clearing && !self.has_work(n.job)) {
             return self.rethink(n, phase, day);
+        }
+        if self.clearing_yard(n) {
+            return;
         }
         // The farm keeps count of the care given (in `stored`, by the 60
         // ticks), since nobody's day is long enough to raise a horse alone.
@@ -1728,6 +1747,7 @@ impl Game {
             if b.stored as u32 >= HORSE_TICKS / 60 {
                 b.stored = 0;
                 b.made[0] += 1;
+                b.horses = b.horses.saturating_add(1);
                 self.horses += 1;
             }
         }

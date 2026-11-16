@@ -114,10 +114,11 @@ const GUARD_POST: [Part; 1] = [disc(0.0, 0.0, 5.0)];
 // 12 further toward the front), and a stable's pen: its middle, its radius
 // and the hay bales set out in it.
 pub const GIN: (f32, f32) = (-31.0, 2.0);
-pub const STABLE_PEN: (f32, f32) = (0.0, -24.0);
-pub const STABLE_PEN_RADIUS: f32 = 15.0;
-pub const BALES: [(f32, f32); 3] = [(-7.0, -2.0), (5.0, -6.0), (2.0, 7.0)];
-const STABLE: [Part; 1] = [rect(0.0, 0.0, 12.0, 8.0)];
+pub const STABLE_PEN: (f32, f32) = (0.0, -33.0);
+pub const STABLE_PEN_RADIUS: f32 = 22.5;
+pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4.0, 13.0)];
+// The stable, and its barn for the hay beside it.
+const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), rect(21.0, -3.0, 7.5, 10.5)];
 // A brewhouse with two round copper vats beside it.
 const BREWERY: [Part; 3] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
@@ -818,8 +819,16 @@ impl Pose {
                     masonry
                 }
             }
-            // The stable.
-            (Kind::Stable, _) => gable_u(1),
+            // The stable; and the barn, a plank roof with its ridge front to
+            // back and the hay showing at its loft door.
+            (Kind::Stable, 0) => gable_u(1),
+            (Kind::Stable, _) => {
+                if pu.abs() < 2.5 && pv > 7.5 {
+                    M_HAY
+                } else {
+                    gable_v(3)
+                }
+            }
             // The brewhouse under planks with its chimney, and the copper vats:
             // bright on the side toward the light, the mash dark within.
             (Kind::Brewery, 0) => {
@@ -1238,8 +1247,8 @@ impl Pose {
             Kind::Stable => {
                 // The pen behind the stable, fenced, with hay set out in it.
                 let (pu, pv) = STABLE_PEN;
-                for k in 0..96 {
-                    let a = k as f32 / 96.0 * std::f32::consts::TAU;
+                for k in 0..144 {
+                    let a = k as f32 / 144.0 * std::f32::consts::TAU;
                     put(pu + a.cos() * STABLE_PEN_RADIUS, pv + a.sin() * STABLE_PEN_RADIUS, C_FENCE);
                 }
                 for &(bu, bv) in &BALES {
@@ -1439,11 +1448,21 @@ impl Pose {
         });
     }
 
-    /// A tree standing on a mine's horse gin or its pen, if any is left.
+    /// A tree standing where a mine's horse gin and pen, or a horse farm's
+    /// pen, are to be: the ground its people clear before anything else.
     pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
-        let (gu, gv) = GIN;
-        for v in (gv - 9.0) as i32..=(gv + 21.0) as i32 {
-            for u in (gu - 9.0) as i32..=(gu + 9.0) as i32 {
+        let ((u0, u1), (v0, v1), round) = match self.kind {
+            Kind::Stable => {
+                let (pu, pv) = STABLE_PEN;
+                ((pu - STABLE_PEN_RADIUS, pu + STABLE_PEN_RADIUS), (pv - STABLE_PEN_RADIUS, pv + STABLE_PEN_RADIUS), true)
+            }
+            _ => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0), false),
+        };
+        for v in v0 as i32..=v1 as i32 {
+            for u in u0 as i32..=u1 as i32 {
+                if round && (u as f32 - STABLE_PEN.0).hypot(v as f32 - STABLE_PEN.1) > STABLE_PEN_RADIUS {
+                    continue;
+                }
                 let (x, y) = self.world(u as f32, v as f32);
                 let (x, y) = (x.floor() as i32, y.floor() as i32);
                 if world.inside(x, y) && world.canopy[world.idx(x as usize, y as usize)] != 0 {
@@ -1556,8 +1575,12 @@ pub struct Building {
     /// A mine whose pair of horses walks its capstan today, fed; a horse
     /// farm whose spare horses were fed today.
     pub horsed: bool,
-    /// A mine whose horse gin and pen have been cleared of trees.
+    /// A mine whose horse gin and pen, or a horse farm whose pen, has been
+    /// cleared of trees.
     pub yard_clear: bool,
+    /// The horses kept here: a mine's pair at its gin, a horse farm's herd,
+    /// or horses that came with a wagon, at a logistics center or the hall.
+    pub horses: u8,
     /// The tick at which villagers finished building it (0: it was not
     /// built by them): a flag flies from it for a while after.
     pub raised: u64,

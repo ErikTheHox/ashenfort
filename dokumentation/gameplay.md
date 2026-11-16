@@ -140,7 +140,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fishing dock | `O` | Hut with a deck of planks behind it toward the water and a short pier out from the deck, its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, four roof windows lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Guard post | `9` | Round stone watchtower, its parapet cut by embrasures, a banner on top | - | 10 | A guard stands here by day; walked past at night |
-| Horse farm | `8` | Stable with a fenced pen behind it where the spare horses graze in pairs and go to the hay, a trough and hay in front | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer than two horses for every mine and its horses are fed; a pair walks the capstan of a mine, which then digs half again as fast |
+| Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes to a mine short of its pair, and stays there |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first |
 | Carpenter | `0` | Planked workshop with an open lean-to (a sawhorse with a log across it), barrels and a cart's frame before the door, boards stacked at the end | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 60). It finishes what is on its benches first |
 | Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there | 3 | 25 | Three haulers who do nothing but carry, each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them) |
@@ -317,12 +317,16 @@ gathers carts, horse carts and hay from the other stores.
 A new mine's first work is clearing the ground for its horse gin and pen: until no tree stands
 there, its miners fell trees instead of digging, and the trees are wood for the village.
 
-Horses eat: each morning a unit of hay each, or grain when there is no hay, from the stores
-nearest where they are. They go two to a mine, the oldest mines first: a pair whose miners are at
-work walks the mine's horse gin, round and round the pole, and the mine digs half again as fast -
-but only on a day both were fed; otherwise they rest in the mine's pen by the hay. The rest wait
-at the horse farms, going about the pen in pairs between the grass and the hay. A horse farm
-raises more only while its horses are fed. Hay comes from the farms: while the stores hold less
+Every horse belongs somewhere: to a mine, to a horse farm, or - one that came with a settlers'
+wagon - to the nearest horse farm, else a logistics center, else the town hall. Each morning a
+mine short of its pair is sent a horse, from the nearest horse farm with more than its breeding
+pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
+where they are: a unit of hay each, or grain when there is no hay, from the stores nearest. A
+mine's pair walks the horse gin while its miners are at work, round and round the pole, and the
+mine digs half again as fast - but only on a day both were fed; otherwise they rest in the
+mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the
+hay; it raises more only while its herd is fed and horses are wanted. Fed horses beyond the
+farms' breeding pairs, and wagon horses, are the spare ones that draw horse carts. Hay comes from the farms: while the stores hold less
 than eight days of it per horse, a farm mows the grass on its land in summer once the day's
 reaping is done (up to 300 pixels a day, 20 to a unit of hay; the mown grass grows back as
 stubble that can be mown again), and every second unit of wheat reaped leaves one of straw. The
