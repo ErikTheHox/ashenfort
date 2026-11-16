@@ -95,7 +95,7 @@ pub fn run(args: &Args) {
                 build_village(&mut game, c, c);
             } else {
                 // Only the town hall is marked: everything else is up to the villagers.
-                let _ = game.place(Pose { kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+                let _ = game.place(Pose { span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
             }
             let total = if args.ticks == 0 { YEAR_TICKS as u64 } else { args.ticks };
             let shots = 8;
@@ -197,11 +197,11 @@ pub fn run(args: &Args) {
             world.ground.fill(crate::world::G_GRASS_DRY);
             let mut game = Game::with_world(world, args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 });
+            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 });
             for y in [200.5, 230.5, 290.5, 320.5] {
-                let _ = game.place_built(Pose { kind: Kind::House, x: 210.5, y, dx: 1.0, dy: 0.0 });
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 210.5, y, dx: 1.0, dy: 0.0 });
             }
-            let _ = game.place_built(Pose { kind: Kind::Farm, x: 330.5, y: 256.5, dx: -1.0, dy: 0.0 });
+            let _ = game.place_built(Pose { span: 0, kind: Kind::Farm, x: 330.5, y: 256.5, dx: -1.0, dy: 0.0 });
             game.wood = 300;
             for _ in 0..7 * DAY_TICKS + DAY_TICKS / 4 {
                 game.tick();
@@ -223,7 +223,7 @@ pub fn build_village(game: &mut Game, cx: f32, cy: f32) {
     let mut place = |kind: Kind, angle: f32, radius: f32, turn: f32| {
         let (s, c) = angle.to_radians().sin_cos();
         let (fs, fc) = (angle + 180.0 + turn).to_radians().sin_cos();
-        let pose = Pose { kind, x: cx + c * radius, y: cy + s * radius, dx: fc, dy: fs };
+        let pose = Pose { span: 0, kind, x: cx + c * radius, y: cy + s * radius, dx: fc, dy: fs };
         if let Err(e) = game.place(pose) {
             println!("  could not place {} at {:.0} deg: {e}", kind.name(), angle);
         }
@@ -247,7 +247,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     let c = game.world.size as f32 / 2.0;
     let place = |game: &mut Game, kind: Kind, angle: f32, radius: f32| {
         let (s, co) = angle.sin_cos();
-        game.place_built(Pose { kind, x: c + co * radius, y: c + s * radius, dx: -co, dy: -s }).is_ok()
+        game.place_built(Pose { span: 0, kind, x: c + co * radius, y: c + s * radius, dx: -co, dy: -s }).is_ok()
     };
     place(game, Kind::TownHall, 0.0, 0.0);
     let (mut houses, mut farms, mut pits) = (0, 0, 0);
@@ -420,7 +420,7 @@ fn gallery(args: &Args) {
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
-            let pose = Pose { kind: *kind, x: 48.0 + i as f32 * 56.0 + 0.5, y: 60.0 + row as f32 * 54.0 + 0.5, dx: c, dy: s };
+            let pose = Pose { span: 0, kind: *kind, x: 48.0 + i as f32 * 56.0 + 0.5, y: 60.0 + row as f32 * 54.0 + 0.5, dx: c, dy: s };
             if let Err(e) = game.place_built(pose) {
                 println!("  could not place {}: {e}", kind.name());
             }
@@ -429,7 +429,7 @@ fn gallery(args: &Args) {
     for (i, kind) in [Kind::Mine, Kind::CoalMine, Kind::IronMine].iter().enumerate() {
         for (k, degrees) in [90.0f32, 300.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
-            let pose = Pose { kind: *kind, x: 60.0 + i as f32 * 110.0 + k as f32 * 40.0 + 0.5, y: 390.0 + k as f32 * 6.0, dx: c, dy: s };
+            let pose = Pose { span: 0, kind: *kind, x: 60.0 + i as f32 * 110.0 + k as f32 * 40.0 + 0.5, y: 390.0 + k as f32 * 6.0, dx: c, dy: s };
             match game.place_built(pose) {
                 Ok(idx) => {
                     // Fill some of the storage slots, to see the blocks.
@@ -455,7 +455,7 @@ fn gallery(args: &Args) {
     for (i, kind) in [Kind::Tavern, Kind::Mill, Kind::Bakery, Kind::Market, Kind::Dock, Kind::Smithy, Kind::Well].iter().enumerate() {
         for (k, degrees) in [270.0f32, 30.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
-            let pose = Pose { kind: *kind, x: 40.0 + i as f32 * 62.0 + 0.5, y: 462.5 - k as f32 * 36.0, dx: c, dy: s };
+            let pose = Pose { span: 0, kind: *kind, x: 40.0 + i as f32 * 62.0 + 0.5, y: 462.5 - k as f32 * 36.0, dx: c, dy: s };
             if let Err(e) = game.place_built(pose) {
                 println!("  could not place {}: {e}", kind.name());
             }

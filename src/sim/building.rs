@@ -90,6 +90,18 @@ const STABLE: [Part; 2] = [rect(0.0, 0.0, 6.0, 4.0), disc(0.0, -11.0, 7.0)];
 const BREWERY: [Part; 3] = [rect(0.0, 0.0, 6.5, 5.0), disc(9.5, -1.5, 3.0), disc(9.5, 4.5, 2.5)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
 const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 4.5, 30.0)];
+/// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST.
+pub const BRIDGE_SHORTEST: u8 = 8;
+pub const BRIDGE_LONGEST: u8 = 30;
+static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
+    let mut all = [BRIDGE; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize];
+    let mut i = 0;
+    while i < all.len() {
+        all[i] = [rect(0.0, 0.0, 4.5, (BRIDGE_SHORTEST as usize + i) as f32)];
+        i += 1;
+    }
+    all
+};
 // A cabin, with a round tower at its side.
 const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), disc(-7.0, -0.5, 3.5)];
 // A round hut, with a tent pitched beside it.
@@ -327,6 +339,9 @@ impl Kind {
 #[derive(Clone, Copy)]
 pub struct Pose {
     pub kind: Kind,
+    /// A bridge's half-length, fitted to the water it crosses (0: the
+    /// longest, BRIDGE_LONGEST). Nothing else uses it.
+    pub span: u8,
     pub x: f32,
     pub y: f32,
     pub dx: f32,
@@ -334,6 +349,28 @@ pub struct Pose {
 }
 
 impl Pose {
+    /// The footprint: the kind's, but a bridge's as long as its span.
+    pub fn parts(&self) -> &'static [Part] {
+        if self.kind == Kind::Bridge && self.span >= BRIDGE_SHORTEST {
+            &BRIDGES[(self.span.min(BRIDGE_LONGEST) - BRIDGE_SHORTEST) as usize]
+        } else {
+            self.kind.parts()
+        }
+    }
+
+    /// Half the depth of the main part: how far the door is from the centre.
+    pub fn front(&self) -> f32 {
+        match self.parts()[0].shape {
+            Shape::Rect(_, hd) => hd,
+            Shape::Disc(r) => r,
+        }
+    }
+
+    /// Radius of a circle around the centre that holds the whole footprint.
+    pub fn radius(&self) -> f32 {
+        if self.kind == Kind::Bridge { self.front() + 5.0 } else { self.kind.radius() }
+    }
+
     /// Local coordinates of a world point: u runs along the front edge, v toward the door.
     #[inline]
     pub fn local(&self, px: f32, py: f32) -> (f32, f32) {
@@ -350,7 +387,7 @@ impl Pose {
     #[inline]
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
         let (u, v) = self.local(px, py);
-        self.kind.parts().iter().any(|p| p.holds(u, v, margin))
+        self.parts().iter().any(|p| p.holds(u, v, margin))
     }
 
     /// True if the straight walk from `a` to `b` passes through the footprint
@@ -358,7 +395,7 @@ impl Pose {
     pub fn crosses(&self, a: (f32, f32), b: (f32, f32)) -> bool {
         let (au, av) = self.local(a.0, a.1);
         let (bu, bv) = self.local(b.0, b.1);
-        self.kind.parts().iter().any(|part| {
+        self.parts().iter().any(|part| {
             let (hw, hd) = match part.shape {
                 Shape::Rect(hw, hd) => (hw, hd),
                 Shape::Disc(r) => (r, r),
@@ -386,7 +423,7 @@ impl Pose {
     /// Calls `f(x, y, u, v)` for every pixel whose centre lies inside the footprint
     /// grown by `margin`.
     pub fn pixels(&self, margin: f32, mut f: impl FnMut(i32, i32, f32, f32)) {
-        let r = self.kind.radius() + margin + 1.0;
+        let r = self.radius() + margin + 1.0;
         for py in (self.y - r).floor() as i32..=(self.y + r).ceil() as i32 {
             for px in (self.x - r).floor() as i32..=(self.x + r).ceil() as i32 {
                 let (cx, cy) = (px as f32 + 0.5, py as f32 + 0.5);
@@ -411,7 +448,7 @@ impl Pose {
         let front = self.dx * L.0 + self.dy * L.1;
         let right = -self.dy * L.0 + self.dx * L.1;
         let roof = |style: u8, facing: f32| M_ROOF + style * ROOF_SHADES + ((1.0 - facing) * 2.0).round().clamp(0.0, 4.0) as u8;
-        let parts = self.kind.parts();
+        let parts = self.parts();
         let mine = self.kind.quarries().is_some();
         // A bridge is not built up but walked on: planks, with a rail each side.
         if self.kind == Kind::Bridge {
@@ -421,7 +458,7 @@ impl Pose {
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
             let in_body = parts[0].holds(u, v, 0.0);
-            let at_door = in_body && v > self.kind.front() - 1.0 && u.abs() < if self.kind.is_home() { 1.0 } else { 2.0 };
+            let at_door = in_body && v > self.front() - 1.0 && u.abs() < if self.kind.is_home() { 1.0 } else { 2.0 };
             return if matches!(self.kind, Kind::FirePit | Kind::Well) {
                 M_STONE
             } else if at_door {
@@ -654,7 +691,7 @@ impl Pose {
     /// The centre of the first navigation cell in front of the door that is
     /// entirely free of this building, other buildings and water.
     pub fn find_door(&self, world: &World) -> Option<(u16, u16)> {
-        let front = self.kind.front();
+        let front = self.front();
         let c = CELL as i32;
         let mut t = front + 2.5;
         while t < front + 16.0 {
@@ -695,7 +732,7 @@ impl Pose {
             wet |= is_water(world.ground[i]);
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
-            let pier = dock && !self.kind.parts()[0].holds(u, v, 0.0);
+            let pier = dock && !self.parts()[0].holds(u, v, 0.0);
             if world.cover[i] >= C_BUILDING || (is_bridge(world.cover[i]) && !bridge) {
                 reason = Some("SOMETHING IS IN THE WAY");
             } else if pier || bridge {
@@ -710,7 +747,7 @@ impl Pose {
             reason = Some("THE PIER MUST REACH OPEN WATER");
         }
         if bridge {
-            let front = self.kind.front() - 1.5;
+            let front = self.front() - 1.5;
             // Each end rests on land - or on another bridge, so wide water
             // is crossed by a chain of them.
             let ends = [self.world(0.0, front), self.world(0.0, -front)];
@@ -776,7 +813,7 @@ impl Pose {
     /// stands: the rest shows as bare earth inside a timber frame. `slots` is
     /// how many of a mine's storage slots are full.
     pub fn stamp(&self, world: &mut World, style: u8, progress: f32, slots: u8) {
-        let parts = self.kind.parts();
+        let parts = self.parts();
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
             let rim = !parts.iter().any(|p| p.holds(u, v, -1.0));
@@ -818,7 +855,7 @@ impl Pose {
         if self.kind != Kind::House {
             return;
         }
-        let back = -self.kind.front();
+        let back = -self.front();
         self.pixels(7.0, |x, y, u, v| {
             if u.abs() < 4.5 && v < back - 1.0 && v > back - 6.0 {
                 f(x, y);
@@ -845,7 +882,7 @@ impl Pose {
         if !self.kind.is_home() {
             return;
         }
-        let front = self.kind.front();
+        let front = self.front();
         self.pixels(4.0, |x, y, u, v| {
             if u.abs() < 4.0 && v > front && v < front + 2.0 {
                 f(x, y);
@@ -856,7 +893,7 @@ impl Pose {
     /// Calls `f(x, y, lid)` for every pixel of a farm's three bee hives, which
     /// stand in a row behind the barn: pale boxes with dark lids.
     pub fn hives(&self, mut f: impl FnMut(i32, i32, bool)) {
-        let back = -(self.kind.front() + 4.0);
+        let back = -(self.front() + 4.0);
         for box_u in [-5.0f32, 0.0, 5.0] {
             for dv in -1..=1 {
                 for du in -1..=1 {
@@ -885,7 +922,7 @@ impl Pose {
 
     /// A point on the porch, `along` (-1..=1) from one end to the other.
     pub fn porch_spot(&self, along: f32) -> (f32, f32) {
-        let (u, v) = (along * 3.0, self.kind.front() + 1.0);
+        let (u, v) = (along * 3.0, self.front() + 1.0);
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 

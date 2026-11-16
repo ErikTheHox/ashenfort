@@ -11,7 +11,7 @@ use final_defense::sim::Game;
 use final_defense::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
-    Pose { kind, x, y, dx, dy }
+    Pose { span: 0, kind, x, y, dx, dy }
 }
 
 /// A flat grass world where only what the test places gets built.

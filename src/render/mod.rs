@@ -544,9 +544,11 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
             continue;
         }
-        // A windmill: its sails at the side of the tower, standing across
-        // the wind - seen from above, a turning white cross, foreshortened.
-        let (hx, hy) = b.pose.world(6.5, 0.0);
+        // A windmill: its sails on the cap, at the edge of the tower facing
+        // into the wind, standing across it - seen from above, a turning
+        // white cross, foreshortened.
+        let into = toward * std::f32::consts::TAU;
+        let (hx, hy) = (b.pose.x - into.cos() * 5.5, b.pose.y - into.sin() * 5.5);
         let across = (toward + 0.25) * std::f32::consts::TAU;
         let (ax, ay) = (across.cos(), across.sin());
         let (wx, wy) = (-ay, ax);
@@ -578,9 +580,10 @@ fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         for (k, (u, v)) in RING.iter().enumerate().take(stalls) {
             let (x, y) = b.pose.world(u * 16.0, v * 13.0);
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            let s = 3 / z;
-            for dy in -s..=s {
-                for dx in -2 * s..=2 * s {
+            // A stall is a few pixels: a striped awning over a counter.
+            let (w, h) = if z == 1 { (2, 2) } else { (1, 1) };
+            for dy in -h..h {
+                for dx in -w..=w {
                     let colour = if dy < 0 { if (dx & 1) == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
                     frame.put(fx + dx, fy + dy, colour);
                 }
@@ -605,13 +608,20 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Dock && out[i] > 0) else { continue };
         let (tx, ty) = b.pose.world(0.0, -20.0);
-        for k in 0..out[i] {
-            let a = time * 0.08 + k as f32 * 2.4 + i as f32;
-            let r = 8.0 + 6.0 * ((time * 0.05 + k as f32).sin() * 0.5 + 0.5);
-            let (x, y) = (tx + a.cos() * r, ty + a.sin() * r);
-            if !w.inside(x as i32, y as i32) || !is_water(w.ground[w.idx(x as usize, y as usize)]) {
-                continue;
-            }
+        let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
+        // Each boat keeps to a spot of open water off the pier tip, drifting
+        // a little about it.
+        let spots: Vec<(f32, f32)> = (0..24)
+            .map(|j| {
+                let (a, r) = (j as f32 * 2.4, 6.0 + (j % 4) as f32 * 3.0);
+                (tx + a.cos() * r, ty + a.sin() * r)
+            })
+            .filter(|&(x, y)| (-3..=3).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
+            .collect();
+        for k in 0..out[i] as usize {
+            let Some(&(sx, sy)) = spots.get((k * 7 + i) % spots.len().max(1)) else { break };
+            let t = time * 0.3 + k as f32;
+            let (x, y) = (sx + t.sin() * 1.5, sy + (t * 0.7).cos());
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
             for dx in -2..=2 {
                 frame.put(fx + dx, fy, [110, 78, 48]);

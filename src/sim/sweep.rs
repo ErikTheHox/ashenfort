@@ -230,7 +230,11 @@ impl Sweep {
         // Distance, bent by smooth noise so the worked area grows in lobes
         // rather than a perfect disc, plus a little grain for a ragged edge.
         let lobes = 0.62 + 0.76 * vnoise(x as f32 / 17.0, y as f32 / 17.0, 31);
-        let prio = (d2.sqrt() * lobes * 8.0) as u32 + hash2(x as u32, y as u32, 31) % 28;
+        let d = d2.sqrt();
+        // Sowing goes round forest to open grass first, unless it is close in.
+        let forest = self.task == Task::Sow && d > FIELD_CLEAR_NEAR && world.canopy[world.idx(x as usize, y as usize)] != 0;
+        let detour = if forest { FIELD_FOREST_DETOUR } else { 0.0 };
+        let prio = ((d * lobes + detour) * 8.0) as u32 + hash2(x as u32, y as u32, 31) % 28;
         self.heap.push(Reverse((prio, (y as u32) << 16 | x as u32)));
     }
 
@@ -252,8 +256,9 @@ impl Sweep {
                 self.front = (x as f32 - cx).hypot(y as f32 - cy);
                 return Step::Fenced;
             }
-            // The ring is closed: the trees inside are felled for grazing,
-            // and the first animals are let in.
+            // The ring is closed: the trees inside are felled and any old
+            // field let go back to grass for grazing, and the first animals
+            // are let in.
             let (rx, ry, radius) = self.ring_at;
             let r = (radius * 0.9) as i32;
             let mut felled = 0;
@@ -264,6 +269,10 @@ impl Sweep {
                         let i = world.idx(x as usize, y as usize);
                         felled += (world.canopy[i] != 0) as u32;
                         world.canopy[i] = 0;
+                        if is_field(world.cover[i]) {
+                            world.cover[i] = C_NONE;
+                            world.touch(x as usize, y as usize);
+                        }
                     }
                 }
             }

@@ -208,6 +208,8 @@ struct River {
     /// Centre line of each channel at every point along: the main stream and
     /// its side channels, with each one's half width.
     channels: Vec<Vec<(f32, f32)>>,
+    /// How far the main stream bows at each point, and to which side.
+    bends: Vec<f32>,
 }
 
 impl River {
@@ -229,10 +231,12 @@ impl River {
         };
         let centre: Vec<f32> = (0..size).map(|t| raw(t as f32) + shift).collect();
         // Water spreads on the bends: the sharper the turn, the wider the river.
-        let bend = |t: usize| {
+        let bow = |t: usize| {
             let (a, b) = (t.saturating_sub(RIVER_BEND_SPAN), (t + RIVER_BEND_SPAN).min(size - 1));
-            ((centre[a] + centre[b]) / 2.0 - centre[t]).abs()
+            (centre[a] + centre[b]) / 2.0 - centre[t]
         };
+        let bends: Vec<f32> = (0..size).map(bow).collect();
+        let bend = |t: usize| bends[t].abs();
         let main: Vec<(f32, f32)> = (0..size).map(|t| (centre[t], width(t as f32) * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(RIVER_BEND_MOST)))).collect();
         let mut channels = vec![main];
         // Two forks, each an arm that leaves the main stream - away from the
@@ -251,7 +255,22 @@ impl River {
                 .collect();
             channels.push(branch);
         }
-        River { across, channels }
+        River { across, channels, bends }
+    }
+
+    /// Is this pixel on a sand bar? Where the main stream bends, sand
+    /// builds up on the inside of the turn, in the slack water near the bank.
+    fn bar(&self, x: usize, y: usize, seed: u32) -> bool {
+        let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
+        let (centre, hw) = self.channels[0][t];
+        let bow = self.bends[t];
+        if bow.abs() < RIVER_BEND_WIDEN * 0.6 {
+            return false;
+        }
+        // The inside of the turn is the side the chord lies on.
+        let off = (c - centre) * bow.signum();
+        let lump = fbm(x as f32 / 9.0, y as f32 / 9.0, 2, seed ^ 0x7D) * 0.3;
+        off > 0.0 && off < hw && off / hw > 0.5 + lump - (bow.abs() / RIVER_BEND_WIDEN - 0.6).min(1.0) * 0.15
     }
 
     /// How deep in the river a pixel lies: 0 outside, 1 at a channel's edge
@@ -335,6 +354,7 @@ impl World {
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
                 let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
                 let home = (1.0 - from_start / 700.0).max(0.0);
+                let sand_bar = river.bar(x, y, s);
                 let (river, _) = river.depth(x, y);
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
@@ -345,7 +365,10 @@ impl World {
                     G_WATER
                 } else if river > 0.0 {
                     // No fords: the river is crossed by bridge or not at all.
-                    if river > 1.5 {
+                    // Sand bars lie on the insides of the bends.
+                    if sand_bar {
+                        G_SAND
+                    } else if river > 1.5 {
                         G_DEEP
                     } else {
                         G_WATER
@@ -445,21 +468,35 @@ impl World {
             // It ends a little way out from the start, where the town will reach it.
             let length = len - 110.0;
             let steps = (length / 1.5) as usize;
-            // The road's course, point by point.
-            let course: Vec<(f32, f32)> = (0..=steps)
-                .map(|k| {
-                    let along = k as f32 / steps as f32 * length;
-                // Wide sweeps, with tighter bends on top. The sweeps settle
-                // over the first and last stretch so the road meets its gate
-                // and the glade; the bends go on winding almost to the end.
-                let sweep = (fbm(along / 520.0, road as f32 * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 400.0;
-                let bend = (fbm(along / 110.0, road as f32 * 5.3, 2, self.seed ^ 0x33) - 0.5) * 2.0 * 70.0;
-                let fade = |span: f32| (along / span).min(1.0) * ((length - along) / span).clamp(0.0, 1.0);
-                    let swing = sweep * fade(600.0) + bend * fade(40.0);
-                    (from.0 + ux * along - uy * swing, from.1 + uy * along + ux * swing)
-                })
-                .collect();
+            // The road's course, point by point, for one way of winding.
+            let course = |way: u32| -> Vec<(f32, f32)> {
+                (0..=steps)
+                    .map(|k| {
+                        let along = k as f32 / steps as f32 * length;
+                        // Wide sweeps, with tighter bends on top. The sweeps settle
+                        // over the first and last stretch so the road meets its gate
+                        // and the glade; the bends go on winding almost to the end.
+                        let lane = road as f32 + way as f32 * 11.0;
+                        let sweep = (fbm(along / 520.0, lane * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 400.0;
+                        let bend = (fbm(along / 110.0, lane * 5.3, 2, self.seed ^ 0x33) - 0.5) * 2.0 * 70.0;
+                        let fade = |span: f32| (along / span).min(1.0) * ((length - along) / span).clamp(0.0, 1.0);
+                        let swing = sweep * fade(600.0) + bend * fade(40.0);
+                        (from.0 + ux * along - uy * swing, from.1 + uy * along + ux * swing)
+                    })
+                    .collect()
+            };
             let wet = |w: &World, (x, y): (f32, f32)| is_water(w.ground[w.idx((x as usize).min(w.size - 1), (y as usize).min(w.size - 1))]);
+            // Of a dozen ways of winding, the one whose longest crossing is
+            // shortest: old roads bridge rivers, not lakes.
+            let crossing = |c: &[(f32, f32)]| {
+                let (mut longest, mut run) = (0, 0);
+                for &p in c {
+                    run = if wet(self, p) { run + 1 } else { 0 };
+                    longest = longest.max(run);
+                }
+                longest
+            };
+            let course = (0..12).map(course).min_by_key(|c| crossing(c)).unwrap_or_default();
             let mut k = 0;
             while k < course.len() {
                 if !wet(self, course[k]) {
@@ -550,6 +587,25 @@ impl World {
         for (_, x, y, ore) in found {
             if !self.nodes.iter().any(|&(nx, ny, o)| o == ore && (nx - x).powi(2) + (ny - y).powi(2) < NODE_SPACING * NODE_SPACING) {
                 self.nodes.push((x, y, ore));
+            }
+        }
+        // Coal and iron show only where they can be mined: a seam away from
+        // every node of its ore is plain rock.
+        const KEEP: f32 = 96.0;
+        for cy in 0..cells {
+            for cx in 0..cells {
+                let (mx, my) = (((cx * 2 + 1) * NODE_CELL / 2) as f32, ((cy * 2 + 1) * NODE_CELL / 2) as f32);
+                let reach = KEEP + NODE_CELL as f32;
+                let near: Vec<(f32, f32, u8)> = self.nodes.iter().copied().filter(|&(x, y, o)| o != G_ROCK && (x - mx).powi(2) + (y - my).powi(2) < reach * reach).collect();
+                for y in cy * NODE_CELL..(cy + 1) * NODE_CELL {
+                    for x in cx * NODE_CELL..(cx + 1) * NODE_CELL {
+                        let i = self.idx(x, y);
+                        let g = self.ground[i];
+                        if (g == G_COAL || g == G_IRON) && !near.iter().any(|&(nx, ny, o)| o == g && (nx - x as f32).powi(2) + (ny - y as f32).powi(2) < KEEP * KEEP) {
+                            self.ground[i] = G_ROCK;
+                        }
+                    }
+                }
             }
         }
     }

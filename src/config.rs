@@ -392,6 +392,12 @@ pub const IMMIGRATION_BY_SEASON: [f32; 4] = [1.0, 1.0, 1.0, 0.3];
 pub const GROW_TICKS: u32 = 600;
 /// Sowing a pixel under trees means clearing it first: this many times the work.
 pub const CLEARING_WORK: u32 = 5;
+/// Fields grow onto open grass before forest: a forested pixel counts as
+/// FIELD_FOREST_DETOUR pixels further from the farm - except within
+/// FIELD_CLEAR_NEAR of it, where the trees are cleared first so the farmers
+/// are not walking around them.
+pub const FIELD_FOREST_DETOUR: f32 = 40.0;
+pub const FIELD_CLEAR_NEAR: f32 = 24.0;
 /// Most pixels one farm sows per year, and how far from the barn it reaches.
 pub const FIELD_CAP: u32 = 3000;
 pub const FIELD_RADIUS: i32 = 72;

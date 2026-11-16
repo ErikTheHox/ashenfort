@@ -864,7 +864,7 @@ impl Game {
     }
 
     fn rebuild_nav_around(&mut self, pose: &Pose) {
-        let r = pose.kind.radius() as i32 + 8;
+        let r = pose.radius() as i32 + 8;
         let (x, y) = (pose.x as i32, pose.y as i32);
         self.nav.rebuild_rect(&self.world, x - r, y - r, x + r, y + r);
         // Fields whose window covers this spot are now out of date.

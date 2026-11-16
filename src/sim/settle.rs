@@ -197,7 +197,11 @@ impl Game {
             let r = self.rng.range(reach.0, reach.1);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { kind, x, y, dx, dy };
+            let pose = Pose { span: 0, kind, x, y, dx, dy };
+            // On the same bank as what it is put by.
+            if self.over_water((ax, ay), (x, y)) {
+                continue;
+            }
             // A mill, and a well, go on the water if they can.
             let wheel = matches!(kind, Kind::Mill | Kind::Well) && self.water_distance(x, y, MILL_WATER + 1.0) <= MILL_WATER.min(WELL_SOURCE);
             let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
@@ -245,7 +249,7 @@ impl Game {
             for side in [1.0, -1.0, 2.0, -2.0] {
                 let (px, py) = ((x - ry * side * 7.0).floor() + 0.5, (y + rx * side * 7.0).floor() + 0.5);
                 let len = ((x - px).powi(2) + (y - py).powi(2)).sqrt().max(0.1);
-                let pose = Pose { kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
+                let pose = Pose { span: 0, kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
                 if self.free_ground(&pose) {
                     return self.place(pose).is_ok();
                 }
@@ -267,7 +271,7 @@ impl Game {
             }
             for (dx, dy) in DIRS {
                 let len = ((dx * dx + dy * dy) as f32).sqrt();
-                let pose = Pose { kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: dx as f32 / len, dy: dy as f32 / len };
+                let pose = Pose { span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: dx as f32 / len, dy: dy as f32 / len };
                 if self.free_ground(&pose) {
                     return self.place(pose).is_ok();
                 }
@@ -304,7 +308,7 @@ impl Game {
                 .collect();
             ways.sort_by_key(|w| std::cmp::Reverse(w.0));
             for (wet, ux, uy) in ways {
-                let pose = Pose { kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
+                let pose = Pose { span: 0, kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
                 if wet > 0 && self.free_ground(&pose) {
                     return self.place(pose).is_ok();
                 }
@@ -327,7 +331,11 @@ impl Game {
             let r = self.rng.range(24.0, 60.0);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { kind: Kind::Warehouse, x, y, dx, dy };
+            let pose = Pose { span: 0, kind: Kind::Warehouse, x, y, dx, dy };
+            // On the same bank as what it serves.
+            if self.over_water((ax, ay), (x, y)) {
+                continue;
+            }
             let nearest_store = stores.iter().map(|s| ((s.0 - x).powi(2) + (s.1 - y).powi(2)).sqrt()).fold(f32::MAX, f32::min);
             let worth = self.traffic(x, y) as f32 + nearest_store.min(300.0) * 4.0;
             if best.as_ref().is_none_or(|(most, _)| worth > *most) && self.free_ground(&pose) {
@@ -365,13 +373,13 @@ impl Game {
                 let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
                 let (x, y) = anchor.world(along, across);
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
-                Pose { kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
+                Pose { span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
             } else {
                 let (ux, uy) = self.unit();
                 let r = clear + self.rng.range(0.0, 8.0);
                 let (x, y) = ((anchor.x + ux * r).floor() + 0.5, (anchor.y + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
-                Pose { kind, x, y, dx, dy }
+                Pose { span: 0, kind, x, y, dx, dy }
             };
             let (x, y) = (pose.x, pose.y);
             // Foot traffic close by counts for most; being in a row for a
@@ -405,7 +413,7 @@ impl Game {
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
                 let row = (p.dy * turn).atan2(p.dx * turn);
                 let a = row + ((angle - row) / FRAC_PI_2).round() * FRAC_PI_2;
-                let pose = Pose { kind, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
+                let pose = Pose { span: 0, kind, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
                 let d = (pose.x - x).powi(2) + (pose.y - y).powi(2);
                 if best.as_ref().is_none_or(|(most, _)| d < *most) && self.check_place(&pose).is_ok() {
                     best = Some((d, pose));
@@ -460,7 +468,7 @@ impl Game {
                 continue;
             }
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { kind: Kind::Farm, x, y, dx, dy };
+            let pose = Pose { span: 0, kind: Kind::Farm, x, y, dx, dy };
             if !self.free_ground(&pose) {
                 continue;
             }
@@ -482,7 +490,7 @@ impl Game {
         let (dx, dy) = (farm.dx * c - farm.dy * s, farm.dx * s + farm.dy * c);
         for (u, v) in [(12.0, 9.0), (-12.0, 9.0), (15.0, 15.0), (-15.0, 15.0), (0.0, 18.0)] {
             let (x, y) = farm.world(u, farm.kind.front() + v);
-            let house = Pose { kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
+            let house = Pose { span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
             if self.free_ground(&house) {
                 let _ = self.place(house);
                 break;
@@ -504,7 +512,7 @@ impl Game {
                 let r = self.rng.range(near + out, far + out);
                 let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
-                let pose = Pose { kind, x, y, dx, dy };
+                let pose = Pose { span: 0, kind, x, y, dx, dy };
                 // A hunter's hut is no use where the game has been hunted out.
                 if !self.free_ground(&pose) || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
                     continue;
@@ -565,39 +573,74 @@ impl Game {
         let Some(far) = self.far.as_ref() else { return false };
         let w = &self.world;
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
-        let reach = Kind::Bridge.front() - 2.0;
+        let longest = 2.0 * BRIDGE_LONGEST as f32;
         let mut best: Option<(f32, Pose)> = None;
         for &(x, y, r) in &points {
-            if !wet(x, y) || best.as_ref().is_some_and(|(score, _)| r >= *score) {
+            if !wet(x, y) {
                 continue;
             }
-            for &(ax, ay) in &AXES {
-                let len = (ax * ax + ay * ay).sqrt();
-                let (ux, uy) = (ax / len, ay / len);
-                // How far the water runs each way along this axis.
-                let run = |s: f32| (1..=(2.0 * reach) as i32).take_while(|&k| wet(x + ux * s * k as f32, y + uy * s * k as f32)).count() as f32;
-                let (ahead, behind) = (run(1.0), run(-1.0));
-                let span = ahead + behind + 1.0;
-                if span > 2.0 * reach - 4.0 {
-                    continue;
-                }
-                // Centred on the channel, its door on the bank the village can reach.
-                let (mx, my) = (x + ux * (ahead - behind) / 2.0, y + uy * (ahead - behind) / 2.0);
-                let (ex, ey) = (mx + ux * (reach + 1.0), my + uy * (reach + 1.0));
-                let (bx, by) = (mx - ux * (reach + 1.0), my - uy * (reach + 1.0));
-                let (dx, dy) = match (far.reaches(ex, ey), far.reaches(bx, by)) {
-                    (true, false) => (ux, uy),
-                    (false, true) => (-ux, -uy),
-                    _ => continue,
-                };
-                let pose = Pose { kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
-                let score = r + span * 4.0;
-                if best.as_ref().is_none_or(|(most, _)| score < *most) && self.check_place(&pose).is_ok() {
-                    best = Some((score, pose));
-                }
+            // How far the water runs each way along an axis.
+            let run = |ux: f32, uy: f32| (1..=longest as i32).take_while(|&k| wet(x + ux * k as f32, y + uy * k as f32)).count() as f32;
+            // Straight across: the axis the water is narrowest along.
+            let Some((span, ux, uy, ahead, behind)) = AXES
+                .iter()
+                .map(|&(ax, ay)| {
+                    let len = (ax * ax + ay * ay).sqrt();
+                    let (ux, uy) = (ax / len, ay / len);
+                    let (ahead, behind) = (run(ux, uy), run(-ux, -uy));
+                    (ahead + behind + 1.0, ux, uy, ahead, behind)
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+            else {
+                continue;
+            };
+            // The shortest crossing counts for far more than the nearest.
+            let score = span * 16.0 + r * 0.25;
+            if span > longest - 6.0 || best.as_ref().is_some_and(|(most, _)| score >= *most) {
+                continue;
+            }
+            // Centred on the channel, a few pixels onto each bank, its door
+            // on the bank the village can reach.
+            let (mx, my) = (x + ux * (ahead - behind) / 2.0, y + uy * (ahead - behind) / 2.0);
+            let half = ((span / 2.0).ceil() as u8 + 3).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
+            let end = half as f32 + 1.0;
+            let (dx, dy) = match (far.reaches(mx + ux * end, my + uy * end), far.reaches(mx - ux * end, my - uy * end)) {
+                (true, false) => (ux, uy),
+                (false, true) => (-ux, -uy),
+                _ => continue,
+            };
+            let pose = Pose { span: half, kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
+            if self.check_place(&pose).is_ok() {
+                best = Some((score, pose));
             }
         }
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// Does the straight way from a to b cross water?
+    fn over_water(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let w = &self.world;
+        (1..16).any(|k| {
+            let t = k as f32 / 16.0;
+            let (x, y) = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)])
+        })
+    }
+
+    /// A bridge fitted to the water under it: just long enough to reach a
+    /// few pixels onto each bank along its axis.
+    pub fn fit_bridge(&self, mut pose: Pose) -> Pose {
+        let w = &self.world;
+        let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
+        let longest = 2 * BRIDGE_LONGEST as i32;
+        let run = |s: f32| (1..=longest).take_while(|&k| wet(pose.x + pose.dx * s * k as f32, pose.y + pose.dy * s * k as f32)).count() as f32;
+        // Only over water: on dry land (or chained from another bridge) it keeps its full length.
+        if wet(pose.x, pose.y) {
+            let (ahead, behind) = (run(1.0), run(-1.0));
+            let half = (ahead.max(behind) as u8 + 3).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
+            pose.span = half;
+        }
+        pose
     }
 
     /// A fire pit near a home that has none within reach.
@@ -616,7 +659,7 @@ impl Game {
         for _ in 0..16 {
             let (ux, uy) = self.unit();
             let r = self.rng.range(16.0, 30.0);
-            let pose = Pose { kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
+            let pose = Pose { span: 0, kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
             if self.free_ground(&pose) {
                 return self.place(pose).is_ok();
             }

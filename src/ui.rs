@@ -1156,9 +1156,11 @@ impl Session {
                 } else {
                     self.angle += input.rotate * 7.0 * dt;
                 }
-                let free = Pose { kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
+                let free = Pose { span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
+                // A bridge in hand is fitted to the water under it.
+                let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { free };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
@@ -1228,7 +1230,7 @@ impl Session {
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
             if let Some((pose, problem)) = &ghost {
                 if pose.kind == Kind::Farm {
-                    self.draw_aura(pose.x, pose.y, None, target);
+                    self.draw_aura(pose.x, pose.y, target);
                 }
                 if pose.kind.quarries().is_some() {
                     self.draw_nodes(pose.kind, target);
@@ -1241,8 +1243,6 @@ impl Session {
             } else if let Some(b) = hovered_building {
                 if self.tool == Tool::Bulldoze {
                     self.draw_ghost(&b.pose, false, target);
-                } else if b.kind() == Kind::Farm {
-                    self.draw_aura(b.pose.x, b.pose.y, hovered, target);
                 } else if matches!(b.kind(), Kind::Woodcutter | Kind::Hunter) {
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
@@ -1462,10 +1462,10 @@ impl Session {
     /// green for good, and a faint orange where another farm already reaches
     /// (faint, because neighbours can work such ground together). Forest is
     /// tinted thinly: good land, once the trees are cleared.
-    fn draw_aura(&self, x: f32, y: f32, except: Option<u16>, frame: &mut Frame) {
+    fn draw_aura(&self, x: f32, y: f32, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
-        let others = self.game.other_farms(except);
+        let others = self.game.other_farms(None);
         let reach2 = (FIELD_RADIUS * FIELD_RADIUS) as f32;
         let r = (FIELD_RADIUS as f32 / z).ceil() as i32;
         let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
@@ -1585,8 +1585,8 @@ impl Session {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
         let color = if ok { [120, 220, 120] } else { [230, 80, 70] };
-        let front = pose.kind.front();
-        let r = ((pose.kind.radius() + 6.0) / z).ceil() as i32 + 1;
+        let front = pose.front();
+        let r = ((pose.radius() + 6.0) / z).ceil() as i32 + 1;
         let (cx, cy) = self.cam.to_frame(fw, fh, pose.x, pose.y);
         for fy in cy - r..=cy + r {
             for fx in cx - r..=cx + r {

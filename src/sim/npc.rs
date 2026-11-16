@@ -263,8 +263,16 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
 }
 
 /// Is this guard on the night shift today? Half are, changing over daily.
+/// The night shift sleeps by day and keeps the night that follows, until
+/// morning.
 pub fn night_shift(n: &Npc, day: u32) -> bool {
     (n.id + day).is_multiple_of(2)
+}
+
+/// The day whose night it is: in the small hours, still yesterday's.
+pub fn night_of(clock: &crate::time::Clock) -> u32 {
+    let day = clock.day();
+    if clock.day_frac() < 0.5 { day.saturating_sub(1) } else { day }
 }
 
 /// What a workshop makes of what: (goods in, goods out, units in, units out,
@@ -339,7 +347,7 @@ impl Game {
         };
         let my_turn = (now.tick + n.id as u64).is_multiple_of(20);
         // The guards on the night shift are up when everyone else is abed.
-        let watch = self.hall == Some(n.job) && night_shift(n, now.day);
+        let watch = self.hall == Some(n.job) && night_shift(n, night_of(&self.clock));
         match n.state {
             State::Home => {
                 if (phase != Phase::Night || watch) && my_turn {
@@ -613,7 +621,7 @@ impl Game {
         // Guards keep their shift - those on by night sleep by day; a market
         // stall is minded by day, by a child if may be.
         let guard = adult && n.job == hall;
-        let night_duty = guard && night_shift(n, day);
+        let night_duty = guard && night_shift(n, if phase == Phase::Night { night_of(&self.clock) } else { day });
         let keeper = trade == Some(Kind::Market);
         if phase == Phase::Day {
             n.stroll = NONE;

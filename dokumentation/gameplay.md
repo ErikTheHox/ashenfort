@@ -18,9 +18,9 @@ differently.
 | Dry grass | Poor soil (50%) | Normal | Large dry regions |
 | Bare earth | Middling soil (75%) | Normal | |
 | Rock | Nothing grows | Slower | Solid masses of stone; stone mines quarry it |
-| Coal seam | Nothing grows | Slower | Black veins in rocky ground |
-| Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground |
-| Sand | Nothing grows | Slow | Lake shores |
+| Coal seam | Nothing grows | Slower | Black veins in rocky ground - only at a coal node, where a mine can stand |
+| Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
+| Sand | Nothing grows | Slow | Lake shores, and bars on the insides of the river's bends |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
 | Marsh | Nothing grows | Very slow | Too wet to build on |
 | Water | — | Impassable | Lakes, and the river: crossed only by bridge |
@@ -57,12 +57,14 @@ when they can.
 The wind changes through the day: its strength and its direction drift, and smoke drifts with
 it.
 
-A wooden bridge spans up to about 55 pixels of water. Each end must rest on land - or on another
-bridge, so wider water is crossed by a chain of them. Paths and newcomers use bridges as soon as
+A wooden bridge is as long as the water it crosses, plus a few pixels onto each bank: from 16
+up to 60 pixels. Placed over water it is fitted to the water along its axis; on land, or chained
+from another bridge, it is the longest. Each end must rest on land - or on another bridge, so
+wider water is crossed by a chain of them. Paths and newcomers use bridges as soon as
 they are finished.
 
-Villagers build a bridge only where it opens up land they cannot reach yet: over the nearest
-such water, centred on the channel and along the shortest way across.
+Villagers build a bridge only where it opens up land they cannot reach yet: straight across,
+where the water is narrowest, and a short crossing counts for far more than a near one.
 
 Fish live in the water: each 128-pixel square holds up to 60 in open water (fewer as there is
 less water), growing back by 15% of that a day except in winter. A dock fishes the water within
@@ -76,7 +78,8 @@ Six old roads run from gates at the map's edges, winding in wide sweeps and tigh
 to the edge of the starting glade.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
 them, and nothing is built or sown on them. Where one meets water an old wooden bridge carries
-it straight across to the other bank; roads never run through water. Travellers come in by one road and leave by another, and newcomers arrive by them too,
+it straight across to the other bank; roads never run through water. Of a dozen ways each road
+could wind, it takes the one with the shortest crossing, so old roads bridge rivers, not lakes. Travellers come in by one road and leave by another, and newcomers arrive by them too,
 so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been
@@ -167,7 +170,7 @@ still a site (two, for houses). In order of urgency:
 | 20 people (and every 20 more) | A fishing dock on a bank within 700 px, its pier straight out into the water |
 | More people than farms, docks and foragers can feed | A farm where the soil is good, else a forager's hut |
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds five houses, then a gap is left for a cross street |
-| Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path |
+| Too little room for the harvest, or people working more than 240 px from any store | A warehouse by the workplaces, beside a path, on the same bank (never across water from what it serves) |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A market in the busiest spot of a neighbourhood with none within 250 px |
 | Grain in store | A mill by the stores (on the water if it can be), then a bakery by the stores; a pair for every 100 people |
@@ -237,7 +240,7 @@ stops digging; a mill and a bakery keep what they make the same way.
 
 ## Farms
 
-While you place a farm (or point at one), the ground it can reach is tinted:
+While you place a farm, the ground it could reach is tinted:
 
 | Tint | Meaning |
 |---|---|
@@ -290,7 +293,10 @@ lie, on average, to the hives.
 
 A farm in the forest is as good as one on open land: in its first year it keeps cattle, and
 once the pasture's fence is closed the trees inside it are felled (they are wood for the
-village); after that it chooses like any farm, and clears more forest as it sows.
+village), and any old field inside goes back to grass; after that it chooses like any farm.
+Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
+the farm, except within 24 pixels of the barn, where the trees are cleared first so the farmers
+do not walk round them.
 
 Every farm grows a crop: one that keeps cattle, sheep or pigs sows potatoes round its pasture.
 Each farm the villagers found gets a farmhouse a few steps from the barn door, set at an angle
