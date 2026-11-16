@@ -480,8 +480,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         if !n.visible() || !w.inside(n.x as i32, n.y as i32) {
             continue;
         }
-        // A fisher at work is out in a boat, drawn with the boats.
-        let fishing = n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
+        // A fisher at work is out in a boat, drawn with the boats (close enough to see one).
+        let fishing = z <= 2 && n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
         // At a tree, a woodcutter stands back from the trunk, facing it, and
         // is drawn even under the crown so the axe can be seen.
         let chopping = n.state == State::Chop && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6;
@@ -706,19 +706,29 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Dock && out[i] > 0) else { continue };
-        // Out on the water the dock last fished, or off the pier's tip.
-        let (tx, ty) = if b.fishing_at != (0.0, 0.0) { b.fishing_at } else { b.pose.world(0.0, -40.0) };
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
-        // Each boat keeps to a spot of open water there, drifting a little about it.
-        let spots: Vec<(f32, f32)> = (0..24)
-            .map(|j| {
-                let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 12.0);
-                (tx + a.cos() * r, ty + a.sin() * r)
-            })
-            .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
-            .collect();
+        // Each boat keeps to a spot of open water, drifting a little about it:
+        // out where the dock last fished (the middle of a fish region, which
+        // can be dry land), else off the pier's tip, else at the tip itself.
+        let ring = |(tx, ty): (f32, f32)| -> Vec<(f32, f32)> {
+            (0..24)
+                .map(|j| {
+                    let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 12.0);
+                    (tx + a.cos() * r, ty + a.sin() * r)
+                })
+                .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
+                .collect()
+        };
+        let tip = b.pose.pier_tip();
+        let mut spots = if b.fishing_at != (0.0, 0.0) { ring(b.fishing_at) } else { Vec::new() };
+        if spots.is_empty() {
+            spots = ring(tip);
+        }
+        if spots.is_empty() {
+            spots.push(tip);
+        }
         for k in 0..out[i] as usize {
-            let Some(&(sx, sy)) = spots.get((k * 7 + i) % spots.len().max(1)) else { break };
+            let (sx, sy) = spots[(k * 7 + i) % spots.len()];
             let t = time * 0.3 + k as f32;
             let (x, y) = (sx + t.sin() * 1.5, sy + (t * 0.7).cos());
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
