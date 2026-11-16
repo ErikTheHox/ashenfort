@@ -181,10 +181,17 @@ pub const PEOPLE_PER_BAKERY: usize = 100;
 /// pixels of the hall.
 pub const FISH_TICKS: u32 = 300;
 pub const FISH_CATCH: u8 = 1;
-/// Docks closer than DOCK_SPACING share the fish: a dock with k others that
-/// close lands a catch only one time in k + 1. Except while the salmon run
-/// (from SALMON_RUN.0 to SALMON_RUN.1 of the year: late summer into early
-/// autumn), when there is plenty for all and every catch is SALMON_CATCH.
+/// The water holds fish: up to FISH_MAX in a GAME_REGION square of open
+/// water (less as there is less water), growing back by FISH_REGROWTH of
+/// that a day, but not in winter. A dock fishes the water within DOCK_REACH
+/// of it - about a farm's reach - so docks close together share and empty
+/// the same water. Except while the salmon run (from SALMON_RUN.0 to
+/// SALMON_RUN.1 of the year: late summer into early autumn): then there is
+/// plenty for all, every catch is SALMON_CATCH, and the water is not emptied.
+/// Villagers keep their docks DOCK_SPACING apart.
+pub const FISH_MAX: f32 = 60.0;
+pub const FISH_REGROWTH: f32 = 0.15;
+pub const DOCK_REACH: f32 = 72.0;
 pub const DOCK_SPACING: f32 = 150.0;
 pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
 pub const SALMON_CATCH: u8 = 3;

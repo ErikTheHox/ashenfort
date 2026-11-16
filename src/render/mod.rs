@@ -144,6 +144,7 @@ impl Renderer {
         animals_pass(game, cam, self.time, frame);
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
+        boats_pass(game, cam, self.time, frame);
         people_pass(game, cam, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
@@ -436,7 +437,9 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         if !n.visible() || !w.inside(n.x as i32, n.y as i32) {
             continue;
         }
-        if w.canopy[w.idx(n.x as usize, n.y as usize)] != 0 {
+        // A fisher at work is out in a boat, drawn with the boats.
+        let fishing = n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
+        if fishing || w.canopy[w.idx(n.x as usize, n.y as usize)] != 0 {
             continue;
         }
         let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x, n.y);
@@ -581,6 +584,40 @@ fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                     frame.put(fx + dx, fy + dy, colour);
                 }
             }
+        }
+    }
+}
+
+/// The fishers' boats: one for each fisher out, rowing slowly about the
+/// water off the pier. Only to look at.
+fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let w = &game.world;
+    let mut out = vec![0u32; game.buildings.len()];
+    for n in game.npcs.iter().filter(|n| n.state == State::Work) {
+        if let Some(count) = out.get_mut(n.job as usize) {
+            *count += 1;
+        }
+    }
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Dock && out[i] > 0) else { continue };
+        let (tx, ty) = b.pose.world(0.0, -20.0);
+        for k in 0..out[i] {
+            let a = time * 0.08 + k as f32 * 2.4 + i as f32;
+            let r = 8.0 + 6.0 * ((time * 0.05 + k as f32).sin() * 0.5 + 0.5);
+            let (x, y) = (tx + a.cos() * r, ty + a.sin() * r);
+            if !w.inside(x as i32, y as i32) || !is_water(w.ground[w.idx(x as usize, y as usize)]) {
+                continue;
+            }
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            for dx in -2..=2 {
+                frame.put(fx + dx, fy, [110, 78, 48]);
+            }
+            frame.put(fx - 1, fy - 1, [96, 70, 44]);
+            frame.put(fx + 1, fy - 1, [96, 70, 44]);
+            frame.put(fx, fy - 1, [62, 96, 124]);
         }
     }
 }

@@ -168,10 +168,13 @@ impl Game {
             Kind::Well => worked(WELL_TICKS as f32) * if b.water <= WELL_SOURCE { SOURCE_FACTOR as f32 } else { 1.0 },
             Kind::Dock => {
                 // Three seasons on open water: the salmon run at three times
-                // the catch, the rest of it shared with the docks near by.
+                // the catch; the rest of it no more than its waters grow back
+                // (shared with any dock fishing them too).
                 let run = (SALMON_RUN.1 - SALMON_RUN.0) * YEAR_DAYS as f32;
                 let open = 3.0 * SEASON_DAYS as f32 - run;
-                worked(FISH_TICKS as f32) / YEAR_DAYS as f32 * (open / (1 + self.docks_near(index)) as f32 + run * SALMON_CATCH as f32)
+                let per_day = worked(FISH_TICKS as f32) / YEAR_DAYS as f32;
+                let waters = self.fish_most_near(b.pose.x, b.pose.y) * FISH_REGROWTH;
+                per_day.min(waters) * open + per_day * run * SALMON_CATCH as f32
             }
             kind => {
                 let (_, _, _, gives, ticks) = super::npc::recipe(kind)?;
@@ -179,6 +182,25 @@ impl Game {
             }
         };
         Some(year as u32)
+    }
+
+    /// The most fish the water within a dock's reach can hold.
+    pub fn fish_most_near(&self, x: f32, y: f32) -> f32 {
+        let regions = self.world.size / GAME_REGION;
+        let (cx, cy) = (x as usize / GAME_REGION, y as usize / GAME_REGION);
+        let mut all = 0.0;
+        for ry in cy.saturating_sub(1)..=(cy + 1).min(regions - 1) {
+            for rx in cx.saturating_sub(1)..=(cx + 1).min(regions - 1) {
+                let (nx, ny) = (x.clamp((rx * GAME_REGION) as f32, ((rx + 1) * GAME_REGION) as f32), y.clamp((ry * GAME_REGION) as f32, ((ry + 1) * GAME_REGION) as f32));
+                if (nx - x).powi(2) + (ny - y).powi(2) <= DOCK_REACH * DOCK_REACH {
+                    let (x0, y0) = (rx * GAME_REGION, ry * GAME_REGION);
+                    let step = GAME_REGION / 8;
+                    let wet = (0..64).filter(|k| is_water(self.world.ground[self.world.idx(x0 + (k % 8) * step + step / 2, y0 + (k / 8) * step + step / 2)])).count();
+                    all += wet as f32 / 64.0 * FISH_MAX;
+                }
+            }
+        }
+        all
     }
 
     /// How much of what it first dug a mine digs now: all of it when new, half

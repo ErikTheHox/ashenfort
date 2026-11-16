@@ -55,6 +55,64 @@ impl Game {
         let shares: Vec<f32> = (0..regions).map(|r| self.forest_share(r)).collect();
         self.game = shares.iter().map(|s| s * GAME_MAX).collect();
         self.forage = shares.iter().map(|s| s * FORAGE_MAX).collect();
+        self.shoals = (0..regions).map(|r| self.water_share(r) * FISH_MAX).collect();
+    }
+
+    /// How much of a region is open water, 0..=1.
+    fn water_share(&self, region: usize) -> f32 {
+        let per_row = self.world.size / GAME_REGION;
+        let (x0, y0) = ((region % per_row) * GAME_REGION, (region / per_row) * GAME_REGION);
+        let step = GAME_REGION / 8;
+        let wet = (0..64).filter(|k| is_water(self.world.ground[self.world.idx(x0 + (k % 8) * step + step / 2, y0 + (k / 8) * step + step / 2)])).count();
+        wet as f32 / 64.0
+    }
+
+    /// Takes a fish from the water within a dock's reach - from wherever
+    /// there are most. False if those waters are fished out.
+    pub(super) fn take_fish(&mut self, x: f32, y: f32) -> bool {
+        let per_row = (self.world.size / GAME_REGION) as i32;
+        let (cx, cy) = (x as i32 / GAME_REGION as i32, y as i32 / GAME_REGION as i32);
+        let mut best: Option<usize> = None;
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let (rx, ry) = (cx + dx, cy + dy);
+                if rx < 0 || ry < 0 || rx >= per_row || ry >= per_row {
+                    continue;
+                }
+                // Only squares that reach within DOCK_REACH of the dock.
+                let (nx, ny) = (x.clamp((rx * GAME_REGION as i32) as f32, ((rx + 1) * GAME_REGION as i32) as f32), y.clamp((ry * GAME_REGION as i32) as f32, ((ry + 1) * GAME_REGION as i32) as f32));
+                let r = (ry * per_row + rx) as usize;
+                if (nx - x).powi(2) + (ny - y).powi(2) <= DOCK_REACH * DOCK_REACH && best.is_none_or(|b| self.shoals[r] > self.shoals[b]) {
+                    best = Some(r);
+                }
+            }
+        }
+        match best.filter(|&r| self.shoals[r] >= 1.0) {
+            Some(r) => {
+                self.shoals[r] -= 1.0;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The fish in the water within a dock's reach.
+    pub fn fish_near(&self, x: f32, y: f32) -> f32 {
+        let per_row = (self.world.size / GAME_REGION) as i32;
+        let (cx, cy) = (x as i32 / GAME_REGION as i32, y as i32 / GAME_REGION as i32);
+        let mut all = 0.0;
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let (rx, ry) = (cx + dx, cy + dy);
+                if rx >= 0 && ry >= 0 && rx < per_row && ry < per_row {
+                    let (nx, ny) = (x.clamp((rx * GAME_REGION as i32) as f32, ((rx + 1) * GAME_REGION as i32) as f32), y.clamp((ry * GAME_REGION as i32) as f32, ((ry + 1) * GAME_REGION as i32) as f32));
+                    if (nx - x).powi(2) + (ny - y).powi(2) <= DOCK_REACH * DOCK_REACH {
+                        all += self.shoals[(ry * per_row + rx) as usize];
+                    }
+                }
+            }
+        }
+        all
     }
 
     /// Daily: game breeds back toward what the forest can hold - and leaves
@@ -65,6 +123,10 @@ impl Game {
             let share = self.forest_share(r);
             self.game[r] = (self.game[r] + share * GAME_REGROWTH).min(share * GAME_MAX);
             self.forage[r] = if winter { 0.0 } else { (self.forage[r] + share * FORAGE_REGROWTH).min(share * FORAGE_MAX) };
+            if !winter {
+                let most = self.water_share(r) * FISH_MAX;
+                self.shoals[r] = (self.shoals[r] + most * FISH_REGROWTH).min(most);
+            }
         }
     }
 

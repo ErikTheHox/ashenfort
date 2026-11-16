@@ -126,6 +126,8 @@ pub struct Game {
     /// Animals, and things to gather, in each GAME_REGION square of the map.
     pub game: Vec<f32>,
     pub forage: Vec<f32>,
+    /// Fish in the water of each GAME_REGION square.
+    pub shoals: Vec<f32>,
     /// What came into the stores and what was used, per kind of goods: so far
     /// today, and over the whole of yesterday. Each is [in, out].
     pub flow: [[u32; 2]; GOODS],
@@ -221,6 +223,7 @@ impl Game {
             embers: 0,
             game: Vec::new(),
             forage: Vec::new(),
+            shoals: Vec::new(),
             flow: [[0; 2]; GOODS],
             flow_yesterday: [[0; 2]; GOODS],
             saplings: Vec::new(),
@@ -1118,7 +1121,9 @@ impl Game {
         let mut npcs = std::mem::take(&mut self.npcs);
         npcs.retain_mut(|n| {
             let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref());
-            if !winter_night || home.is_some_and(|b| b.heat > 0) {
+            // The homeless who spent the night in the hall or a tavern were warm.
+            let sheltered = home.is_none() && self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern));
+            if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
             } else if n.state != State::Arrive && !n.guest {
                 n.cold += if home.is_some() { COLD_UNHEATED } else { COLD_HOMELESS };

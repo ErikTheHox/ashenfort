@@ -713,6 +713,10 @@ impl Game {
                     Want::Loiter(self.beat(n, hall))
                 } else if n.home != NONE {
                     Want::Home
+                } else if self.clock.season() == WINTER {
+                    // No roof of their own: on a winter night, in out of the
+                    // cold - the tavern, or else the town hall.
+                    Want::Loiter(self.taverns.first().copied().unwrap_or(hall))
                 } else {
                     Want::Loiter(fire)
                 }
@@ -1259,12 +1263,15 @@ impl Game {
         n.work += 1;
         if n.work.is_multiple_of(FISH_TICKS) {
             // While the salmon run there is plenty for every dock; the rest
-            // of the year docks close together share what there is.
+            // of the year a catch comes out of the water near by, which docks
+            // close together empty between them.
+            let at = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or((n.x, n.y), |b| (b.pose.x, b.pose.y));
             let catch = if self.salmon_run() {
                 SALMON_CATCH
+            } else if self.take_fish(at.0, at.1) {
+                FISH_CATCH
             } else {
-                let crowd = self.docks_near(n.job);
-                if self.rng.below(crowd + 1) == 0 { FISH_CATCH } else { 0 }
+                0
             };
             n.cargo = Cargo::Fish;
             n.carry = (n.carry + catch).min(CARRY_MAX);
@@ -1277,13 +1284,6 @@ impl Game {
     /// Are the salmon running?
     pub fn salmon_run(&self) -> bool {
         (SALMON_RUN.0..SALMON_RUN.1).contains(&self.clock.year_frac())
-    }
-
-    /// How many other docks fish the water within DOCK_SPACING of this one.
-    pub fn docks_near(&self, dock: u16) -> u32 {
-        let Some(Some(d)) = self.buildings.get(dock as usize) else { return 0 };
-        let close = |b: &&Building| b.kind() == Kind::Dock && (b.pose.x - d.pose.x).powi(2) + (b.pose.y - d.pose.y).powi(2) < DOCK_SPACING * DOCK_SPACING;
-        self.buildings.iter().flatten().filter(close).count() as u32 - 1
     }
 
     /// One tick of work on a farm or in a mine - or at a workshop, a dock or

@@ -64,9 +64,13 @@ they are finished.
 Villagers build a bridge only where it opens up land they cannot reach yet: over the nearest
 such water, centred on the channel and along the shortest way across.
 
-Fish are plentiful in one season and scarce in the rest. From late summer into early autumn the
-salmon run, and every dock lands three times as much. The rest of the year, docks closer than
-150 pixels share the fish, each landing less; villagers keep their docks that far apart.
+Fish live in the water: each 128-pixel square holds up to 60 in open water (fewer as there is
+less water), growing back by 15% of that a day except in winter. A dock fishes the water within
+72 pixels of it - about a farm's reach - always where there are most, and lands nothing once
+those waters are fished out; docks close together share and empty the same water, so crowding
+them gains nothing. From late summer into early autumn the salmon run: every dock lands three
+times as much, and the water is not emptied. Fishers go out in boats on open water. Pointing at
+a dock shows the fish left in its waters.
 
 Six old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in
 to the edge of the starting glade.
@@ -344,7 +348,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   a year, then leave to make a home of their own.
 - **Old age** takes villagers after five to seven years.
 - **Hunger:** four days with nothing to eat kills.
-- **Cold:** winter nights without a home kill a grown villager after four; in a house with no fuel
+- **Cold:** on winter nights the homeless take shelter in the tavern or the town hall, where it
+  is warm; out in the open, winter nights kill a grown villager after four; in a house with no fuel
   the cold builds slowly — a winter without fuel takes the children and the old.
 - **Newcomers** who come to stay are few: now and then a family walks in, when there is food to
   see everyone through to the next harvest. They do not wait for a bed.
