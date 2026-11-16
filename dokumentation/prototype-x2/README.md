@@ -1,17 +1,12 @@
-# Twice the scale: villagers, homes, town hall, farm, warehouse, tavern, workshops, mines
+# Twice the scale: villagers and every building but the bridge
 
 Screenshots from branch `scale-x2` (2026-11-16), taken with the headless scenarios
 (`--scenario gallery`, `--scenario look`). "Before" is `main` at `39073bf`.
 What changed and why is in [roadmap.md](../roadmap.md) (*Size of things*).
 
-At the new scale so far:
-- the grown villagers
-- the homes
-- the town hall, farm, warehouse and tavern
-- the workshops (mill, bakery, smithy, brewery)
-- the mines
+At the new scale: the grown villagers and every building except the bridge, which keeps its width until the roads are widened.
 
-Still at the old scale: woodcutter, forager, market, dock, stable, fire pit, well, guard post, bridge, and the trees, animals, roads and map generator.
+Still at the old scale: the bridge, trees, animals, roads and the map generator.
 
 ## Every pose of a grown villager
 
@@ -72,9 +67,23 @@ Stone, coal and iron, each on its ore. Each has a stone shaft house round the sh
 
 ![Mines](mines.png)
 
-## The buildings still at the old scale
+## Small buildings
 
-Before: every building at the old scale. After: only those not yet doubled, since the doubled ones have their own sections above.
+Market, stable, well and guard post, facing south and turned, and a fishing dock with its pier out over a pond.
+
+- **Market:** striped stalls with stock behind them. The extra stalls round it grow as it fills.
+- **Stable:** the paddock behind it, and a trough and hay in front.
+- **Well:** coursed stone round the water, with the windlass beam across it.
+- **Guard post:** a crenellated stone tower with its banner.
+- **Dock:** a planked pier, with barrels for the catch.
+
+![Small buildings](small.png)
+
+![Small buildings at night](small_night.png)
+
+## House, fire pit, woodcutter, forager at four angles
+
+Before: the old gallery, every building at the old scale. After: the house, the fire pit (with logs round it to sit on), the woodcutter (cabin, stone tower, split logs) and the forager (thatched hut, hide tent, drying rack). The other buildings have their own sections above.
 
 | Before | After |
 |---|---|
@@ -95,4 +104,5 @@ Before: every building at the old scale. After: only those not yet doubled, sinc
   - The two walking frames are mirror images: one hand forward and the other back, then the other way round.
 - **Job colour:** seen from above, the head covers the middle of the shoulders. A villager's job colour now shows on 2 of the figure's 8 pixels, against 2 of 4 on the old 2×2 villager.
 - **Houses (21×21):** hip lines, roof textures, roof windows, a 3×3 chimney, the porch with a bench in front, and the woodbox, kitchen garden and washing line behind.
-- **Not done yet:** woodcutter, forager, market, dock, stable, fire pit, well, guard post and bridge, and the trees, animals, roads and map generator, at the new scale.
+- **Not done yet:** the bridge, trees, animals, roads and the map generator, at the new scale.
+- **Light at night:** fire pits, doors and lit homes cast pools twice as wide, in the same proportion to the buildings as before.
