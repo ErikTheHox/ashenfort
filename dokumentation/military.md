@@ -1,8 +1,12 @@
 # The military (design)
 
-The village's defence against the dead. Everything here is **built only by the player**:
-villagers never found a military building on their own. Guard posts, which the villagers raise
-on their own today, become player-only too.
+The village's defence against the dead. The fortifications - walls, gates, towers - and the
+arrow supplies are **built only by the player**. The villagers raise everything else on their
+own when it is wanted:
+- a spearmen's and a bowmen's garrison from 60 people;
+- the weaponsmith's, the arrowsmith's and the leatherworker's once a garrison wants kit;
+- an armory from 100 people;
+- guard posts on the roads in, from 50 people.
 
 Status: design, agreed piece by piece in conversation on 2026-11-16. Built in the phases at the end.
 

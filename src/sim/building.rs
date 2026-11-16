@@ -457,10 +457,6 @@ impl Kind {
         matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply)
     }
 
-    /// Military buildings: the player's to place, never the villagers'.
-    pub fn is_military(self) -> bool {
-        matches!(self, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ArrowSupply | Kind::Archery | Kind::Barracks | Kind::Leatherworker | Kind::GuardPost)
-    }
 
     /// How much of a good one store of this kind holds (none, if it is no
     /// store or does not take that good).

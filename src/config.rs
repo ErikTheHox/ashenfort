@@ -476,8 +476,17 @@ pub const IRON_MINE_PEOPLE: usize = 60;
 /// Half the guards are on duty by day and half by night, changing over every
 /// day. By day they stand at the guard posts where the roads come into town and
 /// walk the streets; by night, with a lamp, they walk between the taverns, the
-/// fire pits and the posts. Guard posts are the player's to place.
+/// fire pits and the posts. Villagers raise guard posts on the roads in, from
+/// GUARD_POST_PEOPLE people, up to GUARD_POSTS.
 pub const GUARD_PER_PEOPLE: usize = 25;
+pub const GUARD_POST_PEOPLE: usize = 50;
+pub const GUARD_POSTS: usize = 4;
+/// Villagers raise a spearmen's and a bowmen's garrison from GARRISON_PEOPLE
+/// people, the workshops that arm them once a garrison wants kit, and an
+/// armory from ARMORY_PEOPLE. Walls, towers and arrow supplies are the
+/// player's alone.
+pub const GARRISON_PEOPLE: usize = 60;
+pub const ARMORY_PEOPLE: usize = 100;
 pub const GUARD_MAX: usize = 12;
 pub const GUARD_PAY: u32 = 1;
 pub const GUARD_FUNDED: u32 = 4;
