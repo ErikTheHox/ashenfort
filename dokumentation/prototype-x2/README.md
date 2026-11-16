@@ -1,4 +1,4 @@
-# Prototype: twice the scale, homes and villagers
+# Prototype: twice the scale, homes and villagers, textured homes
 
 Screenshots from branch `scale-x2` (2026-11-16), taken with the headless scenarios
 (`--scenario gallery`, `--scenario look`). "Before" is `main` at `39073bf`.
@@ -24,7 +24,15 @@ A row for each facing: south, east, north, west. The columns, left to right:
 
 A house facing south and one turned, then a town house.
 
+- **Roofs:** wood shingle in staggered rows (left), thatch in streaks down the slope (middle), clay tile in ribs (the town house). Weathered patches show on the faces turned from the light, and soot round the chimney.
+- **Roof windows:** two on a house, four on a town house.
+- **Yard:** a dark bench on every porch, a rain barrel at about half the homes, and a washing line with laundry across the far end of most gardens.
+
 ![Homes and poses](homes_and_poses.png)
+
+At night the roof windows glow, as the doors do:
+
+![Homes at night](homes_night.png)
 
 ## All buildings at game scale
 
@@ -46,7 +54,5 @@ A house facing south and one turned, then a town house.
   - The axe chop reads, mostly in the strike frame.
   - The two walking frames are mirror images: one hand forward and the other back, then the other way round.
 - **Job colour:** seen from above, the head covers the middle of the shoulders. A villager's job colour now shows on 2 of the figure's 8 pixels, against 2 of 4 on the old 2×2 villager.
-- **Houses (21×21):** hip lines, darker roof courses, a 3×3 chimney, the porch in front, and the woodbox and kitchen garden behind.
-- **Not done yet:**
-  - window glow at night
-  - the other buildings, trees, animals, roads and the map generator at the new scale
+- **Houses (21×21):** hip lines, roof textures, roof windows, a 3×3 chimney, the porch with a bench in front, and the woodbox, kitchen garden and washing line behind.
+- **Not done yet:** the other buildings, trees, animals, roads and the map generator, at the new scale and with textures.
