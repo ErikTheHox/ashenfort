@@ -114,7 +114,7 @@ pub fn run(args: &Args) {
                     / homes.len().max(1) as f32;
                 println!("house spacing {near:.0}");
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} town houses {} horse farms {} horses {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} town houses {} horse farms {} horses {} guards {} posts {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -138,6 +138,8 @@ pub fn run(args: &Args) {
                     count(Kind::TownHouse),
                     game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stable).map(|b| if b.built { b.workers as usize * 10 + 1 } else { 0 }).sum::<usize>(),
                     game.horses,
+                    game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or(0, |b| b.workers),
+                    count(Kind::GuardPost),
                     count(Kind::Well),
                     game.dry,
                     game.water,

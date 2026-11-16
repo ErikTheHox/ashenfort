@@ -452,9 +452,9 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let trade = game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
         let watch = game.hall == Some(n.job);
         let (head, body): (Rgb, Rgb) = match n.state {
-            // Travellers: a grey-green cloak. The watch: a dark coat.
+            // Travellers: a grey-green cloak. Guards: a red tabard.
             _ if n.guest => ([176, 150, 116], [84 + tint, 100 + tint, 84]),
-            _ if watch => (skin, [50 + tint, 52 + tint, 78]),
+            _ if watch => ([150, 150, 160], [140 + tint, 40 + tint, 36]),
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
             State::Build | State::ToBuild => (skin, [128 + tint, 104 + tint, 70]),
             State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage => match trade {

@@ -6,6 +6,7 @@ use super::palette::Pal;
 use super::{Camera, Frame, EMISSIVE};
 use crate::rng::hash2;
 use crate::sim::building::Kind;
+use crate::sim::npc::night_shift;
 use crate::sim::npc::State;
 use crate::sim::Game;
 
@@ -83,9 +84,10 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 stamp(buf, fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7);
             }
         }
-        // The night watch carry lamps: brightest on the walker, the light
-        // falling off along the way behind them.
-        for n in game.npcs.iter().filter(|n| game.hall == Some(n.job) && n.visible()) {
+        // Guards on the night shift carry lamps: brightest on the walker, the
+        // light falling off along the way behind them.
+        let day = game.clock.day();
+        for n in game.npcs.iter().filter(|n| game.hall == Some(n.job) && night_shift(n, day) && n.visible()) {
             let (fx, fy) = cam.to_frame(fw, fh, n.x, n.y);
             let r = (15.0 / z).max(1.5);
             if (fx as f32) < -3.0 * r || (fy as f32) < -3.0 * r || (fx as f32) > fw as f32 + 3.0 * r || (fy as f32) > fh as f32 + 3.0 * r {

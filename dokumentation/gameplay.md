@@ -112,7 +112,7 @@ Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
-| Town hall | `T` | Cross | Night watch | 0 | The centre and the first store. Only one. |
+| Town hall | `T` | Cross | Guards | 0 | The centre and the first store. Only one. |
 | House | `H` | Square, with a porch, and a firewood box and a kitchen garden behind | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
 | Farm | `F` | Barn and round silo | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Ring of stones | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
@@ -123,6 +123,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a pier about as long as a river is wide | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
 | Town house | `7` | Two-storey row house as wide as two cottages, two chimneys | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
+| Guard post | `9` | Round stone watchtower with a banner | - | 10 | A guard stands here by day; walked past at night |
 | Horse farm | `8` | Stable with a fenced paddock behind it | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer horses than mines; a horse walks the capstan beside a mine, which then digs half again as fast |
 | Brewery | `6` | Brewhouse with two copper vats | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes; ale is drunk at the tavern first |
 | Smithy | `Y` | Workshop with a glowing forge at its side | 2 | 25 | Forges two tools from a unit of iron |
@@ -339,9 +340,14 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   may wander over to a neighbouring fire, tavern or market: it is these walks between
   neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
   where they sit out the evening before going in.
-- **The night watch:** the town hall keeps one watchman for every 50 people (one to six). They
-  rest by day and walk the town by night from one gathering place to another, each with a lamp
-  that lights the way.
+- **Guards:** the town hall takes one worker as a guard for every 25 people (one to twelve). The
+  first keeps the watch for nothing; every other is paid 1 coin a day, and guards are hired only
+  while the coin would pay them all for 4 days. When it runs short, the last hired go back to
+  ordinary work. Half are on duty by day and half by night, changing over daily: by day they
+  stand at the guard posts and now and then walk to a store or market; by night, each with a
+  lamp, they walk between the taverns (most of all), the fire pits and the posts. Off duty, the
+  night shift sleeps by day. Villagers raise a guard post where a road or a busy path comes into
+  town - up to four, from 50 people. Pointing at the town hall shows the guards and their pay.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **Travellers** walk in by the old roads outside winter, rest a night at the tavern (the town

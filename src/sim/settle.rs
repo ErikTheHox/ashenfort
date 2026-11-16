@@ -160,6 +160,10 @@ impl Game {
         if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (20.0, 60.0)) {
             return;
         }
+        // Guard posts where the roads come into town.
+        if afford(Kind::GuardPost) && of(Kind::GuardPost) < GUARD_POSTS && pop >= GUARD_POST_PEOPLE && self.found_post(centre, town + 30.0) {
+            return;
+        }
         // A horse farm, once there is a mine for its horses to work.
         if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (30.0, 80.0)) {
             return;
@@ -202,6 +206,52 @@ impl Game {
             }
         }
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// A guard post beside a road or a well-trodden path, where it crosses a
+    /// ring around the town - and not by another post.
+    fn found_post(&mut self, centre: (f32, f32), radius: f32) -> bool {
+        const STEPS: usize = 720;
+        let at = |k: usize| {
+            let a = k as f32 / STEPS as f32 * std::f32::consts::TAU;
+            (centre.0 + a.cos() * radius, centre.1 + a.sin() * radius)
+        };
+        let road = |(x, y): (f32, f32)| {
+            self.world.inside(x as i32, y as i32) && {
+                let i = self.world.idx(x as usize, y as usize);
+                is_road(self.world.ground[i], self.world.wear[i]) && !is_water(self.world.ground[i])
+            }
+        };
+        // The middle of each stretch of road on the ring.
+        let mut crossings = Vec::new();
+        let mut run: Option<usize> = None;
+        for k in 0..=STEPS {
+            match (road(at(k % STEPS)), run) {
+                (true, None) => run = Some(k),
+                (false, Some(start)) => {
+                    crossings.push(at((start + k) / 2 % STEPS));
+                    run = None;
+                }
+                _ => {}
+            }
+        }
+        let posts: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::GuardPost).map(|b| (b.pose.x, b.pose.y)).collect();
+        crossings.retain(|&(x, y)| posts.iter().all(|&(px, py)| (px - x).powi(2) + (py - y).powi(2) > 80.0 * 80.0));
+        // The busiest way in first.
+        crossings.sort_by_key(|&(x, y)| std::cmp::Reverse(self.traffic(x, y)));
+        for (x, y) in crossings {
+            // Beside the road, door to it.
+            let (rx, ry) = ((x - centre.0) / radius, (y - centre.1) / radius);
+            for side in [1.0, -1.0, 2.0, -2.0] {
+                let (px, py) = ((x - ry * side * 7.0).floor() + 0.5, (y + rx * side * 7.0).floor() + 0.5);
+                let len = ((x - px).powi(2) + (y - py).powi(2)).sqrt().max(0.1);
+                let pose = Pose { kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
+                if self.free_ground(&pose) {
+                    return self.place(pose).is_ok();
+                }
+            }
+        }
+        false
     }
 
     /// A mine on a seam within a walk of the hall, if one can be found.

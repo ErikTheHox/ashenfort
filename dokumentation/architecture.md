@@ -59,7 +59,7 @@ measures keep it from degenerating into grid staircases or a star of separate li
 Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
 around the town hall is where people walk *between*: they eat at the nearest store, each
 neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
-neighbouring one (`Game::neighbour`), as does the night watch on its beat (`Game::beat`).
+neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: guard posts by day; taverns, fire pits and posts by night).
 Travellers always use the same four gates at the map's edges (`Game::gate`).
 
 ## Navigation
@@ -101,7 +101,7 @@ Workshops (`npc::recipe`: mill, bakery) turn one good into another. Their worker
 ways: a sack of input from a store into `Building::input`, a batch per so many ticks into
 `Building::stored`, and the output back to the store on the way to the next sack. Fishers stand
 on the pier and land a catch every so often. A market stall is a job for a farm family's child
-(`Game::assign`). The night watch is a job at the town hall, worked at night.
+(`Game::assign`). Guards are a job at the town hall (`Game::guards_wanted`, paid in `Game::pay_guards`), on a day or night shift (`npc::night_shift`).
 
 ## Crops
 

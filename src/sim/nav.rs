@@ -220,11 +220,14 @@ impl Nav {
         let (mut cx, mut cy) = ((start.0 / c).floor() as i32, (start.1 / c).floor() as i32);
         if field.dir_at(cx, cy) == DIR_NONE {
             // Standing on a cell the field does not reach (just pushed out of a
-            // new building, say): start from a neighbour that it does.
-            let Some(&(dx, dy)) = DIRS.iter().find(|(dx, dy)| field.dir_at(cx + dx, cy + dy) != DIR_NONE && self.cost_at(cx + dx, cy + dy) != 0)
-            else {
-                return false;
-            };
+            // new building, say, or shut in by a new fence): start from the
+            // nearest cell that it does, up to 12 cells off.
+            let reached = |x: i32, y: i32| field.dir_at(x, y) != DIR_NONE && self.cost_at(x, y) != 0;
+            let near = (1..=12).find_map(|r: i32| {
+                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
+                ring.filter(|&(dx, dy)| reached(cx + dx, cy + dy)).min_by_key(|&(dx, dy)| dx * dx + dy * dy)
+            });
+            let Some((dx, dy)) = near else { return false };
             cx += dx;
             cy += dy;
         }

@@ -264,11 +264,23 @@ pub const PEOPLE_PER_SMITHY: usize = 150;
 pub const COAL_MINE_PEOPLE: usize = 40;
 pub const IRON_MINE_PEOPLE: usize = 60;
 
-// --- Night watch and evenings ---------------------------------------------------
-/// The town hall keeps one watchman for every this many people (at least one,
-/// at most WATCH_MAX). They sleep by day and walk the town with a lamp by night.
-pub const WATCH_PER_PEOPLE: usize = 50;
-pub const WATCH_MAX: usize = 6;
+// --- Guards and evenings -------------------------------------------------------
+/// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least
+/// one, at most GUARD_MAX), taken from the workers. The first keeps the watch
+/// for nothing; every other is paid GUARD_PAY coin a day, and guards are hired
+/// only while the coin would pay them all for GUARD_FUNDED days. When the coin
+/// runs short, the last hired go back to ordinary work.
+/// Half the guards are on duty by day and half by night, changing over every
+/// day. By day they stand at the guard posts where the roads come into town and
+/// walk the streets; by night, with a lamp, they walk between the taverns, the
+/// fire pits and the posts. Villagers raise guard posts on the roads in, from
+/// GUARD_POST_PEOPLE people, up to GUARD_POSTS.
+pub const GUARD_PER_PEOPLE: usize = 25;
+pub const GUARD_MAX: usize = 12;
+pub const GUARD_PAY: u32 = 1;
+pub const GUARD_FUNDED: u32 = 4;
+pub const GUARD_POST_PEOPLE: usize = 50;
+pub const GUARD_POSTS: usize = 4;
 /// Of an evening people wander over to a neighbouring fire, tavern or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
 pub const STROLL_ODDS: u32 = 30;

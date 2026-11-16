@@ -262,6 +262,11 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
     }
 }
 
+/// Is this guard on the night shift today? Half are, changing over daily.
+pub fn night_shift(n: &Npc, day: u32) -> bool {
+    (n.id + day).is_multiple_of(2)
+}
+
 /// What a workshop makes of what: (goods in, goods out, units in, units out,
 /// ticks of work per batch).
 pub fn recipe(kind: Kind) -> Option<Recipe> {
@@ -333,8 +338,8 @@ impl Game {
             Phase::Evening
         };
         let my_turn = (now.tick + n.id as u64).is_multiple_of(20);
-        // The night watch is up when everyone else is abed.
-        let watch = self.hall == Some(n.job);
+        // The guards on the night shift are up when everyone else is abed.
+        let watch = self.hall == Some(n.job) && night_shift(n, now.day);
         match n.state {
             State::Home => {
                 if (phase != Phase::Night || watch) && my_turn {
@@ -605,8 +610,10 @@ impl Game {
         }
         let adult = n.adult(day);
         let trade = self.kind_of(n.job);
-        // The night watch sleep by day; a market stall is minded by day, by a child if may be.
-        let watch = adult && n.job == hall;
+        // Guards keep their shift - those on by night sleep by day; a market
+        // stall is minded by day, by a child if may be.
+        let guard = adult && n.job == hall;
+        let night_duty = guard && night_shift(n, day);
         let keeper = trade == Some(Kind::Market);
         if phase == Phase::Day {
             n.stroll = NONE;
@@ -632,7 +639,7 @@ impl Game {
             }
             return;
         }
-        let working = (adult || keeper) && !watch && self.has_work(n.job);
+        let working = (adult || keeper) && !guard && self.has_work(n.job);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
         // (A well needs nothing brought: its keeper only carries water away.)
@@ -649,11 +656,11 @@ impl Game {
         let hauling = n.carry > 0 && input.is_some_and(|(from, ..)| from == n.cargo);
         let short = !hauling && input.is_some_and(|(.., need, _, _)| self.buildings[n.job as usize].as_ref().is_some_and(|b| b.input < need));
         // Building and carrying are daytime work for whoever has no job to do.
-        let resting = watch && n.home != NONE;
+        let resting = night_duty && n.home != NONE;
         // A carter on the way to a market is still on the errand. (Building
         // a market is building, not carrying.)
         let supplying = self.built_market(n.site);
-        let free = phase == Phase::Day && adult && (n.carry == 0 || supplying) && !working && !resting;
+        let free = phase == Phase::Day && adult && (n.carry == 0 || supplying) && !working && !guard;
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
         // A carter at a store takes a load of what the market wants.
         if at_store
@@ -698,6 +705,8 @@ impl Game {
                     Want::Hub(self.nearest_store(n, hall), State::ToStore)
                 } else if working {
                     Want::Hub(n.job, State::ToWork)
+                } else if guard && !night_duty {
+                    Want::Loiter(self.rounds(n, hall, false))
                 } else if resting {
                     Want::Home
                 } else if errand != NONE {
@@ -729,8 +738,8 @@ impl Game {
                 }
             }
             Phase::Night => {
-                if watch {
-                    Want::Loiter(self.beat(n, hall))
+                if night_duty {
+                    Want::Loiter(self.rounds(n, hall, true))
                 } else if n.home != NONE {
                     Want::Home
                 } else if self.clock.season() == WINTER {
@@ -798,12 +807,23 @@ impl Game {
 
     /// The night watch's beat: from one of the village's gathering places to
     /// another, standing a while at each.
-    fn beat(&self, n: &Npc, hall: u16) -> u16 {
+    /// By day: mostly standing at a guard post, now and then a walk to a
+    /// store or a market. By night: between the taverns, the fire pits and
+    /// the posts.
+    fn rounds(&self, n: &Npc, hall: u16, night: bool) -> u16 {
         let roll = hash2(n.id, self.clock.tick as u32 / 20, 9);
-        if n.state == State::Loiter && n.at != NONE && !roll.is_multiple_of(5) {
+        let linger = if night { 5 } else { 9 };
+        if n.state == State::Loiter && n.at != NONE && !roll.is_multiple_of(linger) {
             return n.at;
         }
-        self.haunts.get((roll >> 8) as usize % self.haunts.len().max(1)).copied().unwrap_or(hall)
+        let list = if night && !self.night_beat.is_empty() {
+            &self.night_beat
+        } else if !night && !self.posts.is_empty() && !roll.is_multiple_of(3) {
+            &self.posts
+        } else {
+            &self.haunts
+        };
+        list.get((roll >> 8) as usize % list.len().max(1)).copied().unwrap_or(hall)
     }
 
     /// Is there room for wood in the stores? Then anyone with nothing else to

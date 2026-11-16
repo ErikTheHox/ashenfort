@@ -164,6 +164,10 @@ pub struct Game {
     /// Where people gather and the night watch passes: fires, taverns,
     /// markets, bakeries, stores.
     pub(crate) haunts: Vec<u16>,
+    /// The guard posts, and where the guards walk by night: taverns, fire
+    /// pits and posts.
+    pub(crate) posts: Vec<u16>,
+    pub(crate) night_beat: Vec<u16>,
     /// A market with someone minding a stall.
     pub(crate) market: Option<u16>,
     next_id: u32,
@@ -249,6 +253,8 @@ impl Game {
             pickups: Vec::new(),
             taverns: Vec::new(),
             haunts: Vec::new(),
+            posts: Vec::new(),
+            night_beat: Vec::new(),
             market: None,
             next_id: 0,
             next_serial: 1,
@@ -316,6 +322,8 @@ impl Game {
         self.pickups.clear();
         self.taverns.clear();
         self.haunts.clear();
+        self.posts.clear();
+        self.night_beat.clear();
         self.market = None;
         let mut hands = 0;
         for (i, b) in self.buildings.iter().enumerate() {
@@ -332,6 +340,15 @@ impl Game {
             }
             if b.kind().is_store() || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
+            }
+            if b.kind() == Kind::GuardPost {
+                self.posts.push(i as u16);
+            }
+            // Taverns twice over: that is where the trouble is.
+            match b.kind() {
+                Kind::Tavern => self.night_beat.extend([i as u16, i as u16]),
+                Kind::FirePit | Kind::GuardPost => self.night_beat.push(i as u16),
+                _ => {}
             }
             if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {
                 self.market = Some(i as u16);
@@ -785,6 +802,33 @@ impl Game {
         c
     }
 
+    /// How many guards the town keeps: one for so many people, as many as
+    /// the coin will pay for a few days.
+    pub fn guards_wanted(&self) -> u8 {
+        let paid = self.coin / (GUARD_PAY * GUARD_FUNDED);
+        (self.pop / GUARD_PER_PEOPLE).clamp(1, GUARD_MAX).min(1 + paid as usize) as u8
+    }
+
+    /// The guards' pay for the day; and if the coin will not keep them all,
+    /// the last hired go back to ordinary work.
+    fn pay_guards(&mut self) {
+        let Some(hall) = self.hall else { return };
+        let Some(Some(b)) = self.buildings.get(hall as usize) else { return };
+        let guards = b.workers as u32;
+        self.coin = self.coin.saturating_sub(guards.saturating_sub(1) * GUARD_PAY);
+        let mut extra = guards.saturating_sub(self.guards_wanted() as u32);
+        for n in self.npcs.iter_mut().rev().filter(|n| n.job == hall) {
+            if extra == 0 {
+                break;
+            }
+            n.job = NONE;
+            extra -= 1;
+            if let Some(Some(b)) = self.buildings.get_mut(hall as usize) {
+                b.workers -= 1;
+            }
+        }
+    }
+
     /// Finished houses, and the beds in them still free for grown villagers
     /// (two to a house; the other beds are for their children).
     pub fn housing(&self) -> (usize, usize) {
@@ -1083,6 +1127,7 @@ impl Game {
         let winter_night = day > 0 && ((day - 1) / SEASON_DAYS % 4) as usize == WINTER;
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
+        self.pay_guards();
         if day.is_multiple_of(YEAR_DAYS) {
             self.year_start = [self.born + self.arrived, self.deaths()];
             for b in self.buildings.iter_mut().flatten() {
@@ -1299,7 +1344,7 @@ impl Game {
         let mut pits: Vec<u16> = Vec::new();
         // A market with a stall nobody minds, if there is one.
         let (mut stall, mut markets) = (NONE, 0);
-        let watch = (self.pop / WATCH_PER_PEOPLE).clamp(1, WATCH_MAX) as u8;
+        let watch = self.guards_wanted();
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             match b.kind() {

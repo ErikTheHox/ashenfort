@@ -33,10 +33,11 @@ pub enum Kind {
     Brewery,
     TownHouse,
     Stable,
+    GuardPost,
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 21;
+pub const KINDS: usize = 22;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -81,6 +82,8 @@ const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 11.5, 6.0)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), disc(10.0, -1.0, 3.5)];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
 const WELL: [Part; 1] = [disc(0.0, 0.0, 3.0)];
+// A round stone watchtower.
+const GUARD_POST: [Part; 1] = [disc(0.0, 0.0, 2.5)];
 // A stable with a fenced paddock behind it.
 const STABLE: [Part; 2] = [rect(0.0, 0.0, 6.0, 4.0), disc(0.0, -11.0, 7.0)];
 // A brewhouse with two round copper vats beside it.
@@ -138,6 +141,7 @@ impl Kind {
             Kind::Bridge => "BRIDGE",
             Kind::Brewery => "BREWERY",
             Kind::Stable => "HORSE FARM",
+            Kind::GuardPost => "GUARD POST",
         }
     }
 
@@ -168,6 +172,7 @@ impl Kind {
             Kind::Bridge => &BRIDGE,
             Kind::Brewery => &BREWERY,
             Kind::Stable => &STABLE,
+            Kind::GuardPost => &GUARD_POST,
         }
     }
 
@@ -210,7 +215,7 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit => 1280,
+            Kind::FirePit | Kind::GuardPost => 1280,
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
             Kind::Tavern => 14400,
@@ -230,7 +235,7 @@ impl Kind {
             Kind::TownHall | Kind::Woodcutter => 0,
             Kind::FirePit => 5,
             Kind::Well => 8,
-            Kind::Hunter => 10,
+            Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable => 25,
             Kind::Warehouse | Kind::Mill => 30,
@@ -586,6 +591,14 @@ impl Pose {
                     M_ASH
                 } else {
                     gable_u(3)
+                }
+            }
+            // A stone tower with a banner on top.
+            (Kind::GuardPost, _) => {
+                if pu * pu + pv * pv < 1.0 {
+                    M_BANNER
+                } else {
+                    M_STONE
                 }
             }
             // The stable, and its paddock.

@@ -93,7 +93,7 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
     ),
     (
         "TOWN",
-        &[("G STORE", Tool::Build(Kind::Warehouse)), ("Z BRIDGE", Tool::Build(Kind::Bridge)), ("X CLEAR", Tool::Bulldoze)],
+        &[("G STORE", Tool::Build(Kind::Warehouse)), ("Z BRIDGE", Tool::Build(Kind::Bridge)), ("9 GUARD POST", Tool::Build(Kind::GuardPost)), ("X CLEAR", Tool::Bulldoze)],
     ),
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
@@ -502,6 +502,25 @@ const ICONS: [Icon; GOODS] = [
     ),
 ];
 
+/// A spear and shield, for the guard post.
+const SPEAR_ICON: Icon = (
+    [
+        "..........o.",
+        ".........olo",
+        "........olo.",
+        "..oooo.olo..",
+        ".orrrrowo...",
+        ".orryrwo....",
+        ".oryyywo....",
+        ".orrywrro...",
+        ".orrwrrro...",
+        "..owrrro....",
+        ".owooro.....",
+        "ow...o......",
+    ],
+    &[(b'r', [150, 44, 40]), (b'y', [220, 180, 80]), (b'w', [130, 96, 60]), (b'l', [200, 200, 210])],
+);
+
 /// A horse's head, for the horse farm.
 const HORSE_ICON: Icon = (
     [
@@ -811,7 +830,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
     }
     let lines: &[&str] = match kind {
-        Kind::TownHall => &["STORES GOODS - THE VILLAGE EATS HERE", "KEEPS THE NIGHT WATCH"],
+        Kind::TownHall => &["STORES GOODS - THE VILLAGE EATS HERE", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
+        Kind::GuardPost => &["A GUARD STANDS HERE BY DAY", "PUT IT WHERE A ROAD COMES INTO TOWN"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MILK, MEAT AND HIDES - HONEY - YARN IN WINTER"],
@@ -878,6 +898,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::TownHouse) => &BUILDING_ICONS[0].1,
         Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
         Some(Kind::Stable) => &HORSE_ICON,
+        Some(Kind::GuardPost) => &SPEAR_ICON,
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
@@ -1378,7 +1399,7 @@ impl Session {
             }
             Kind::Stable => format!("{workers} - {} HORSES FOR {} MINES", g.horses, g.mines().count()),
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
-            Kind::TownHall => format!("TOWN HALL - NIGHT WATCH {}", b.workers),
+            Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
             Kind::Warehouse => kind.name().to_string(),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
@@ -1387,7 +1408,7 @@ impl Session {
             Kind::Dock => format!("{workers} - FISH IN ITS WATERS {:.0} OF {:.0}", g.fish_near(b.pose.x, b.pose.y), g.fish_most_near(b.pose.x, b.pose.y)),
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
-            Kind::Bridge => kind.name().to_string(),
+            Kind::Bridge | Kind::GuardPost => kind.name().to_string(),
         }
     }
 
@@ -1537,7 +1558,7 @@ impl Session {
         });
         let rest = [
             (format!("AT THE MARKET {}", job(Kind::Market)), INK),
-            (format!("NIGHT WATCH {}", job(Kind::TownHall)), INK),
+            (format!("GUARDS {}", job(Kind::TownHall)), INK),
             (format!("WITHOUT WORK {}", c.no_job), if c.no_job > 0 { WARN } else { INK }),
             (format!(" BUILDING {}", c.building), DIM),
             (format!(" CARRYING {}", c.carrying), DIM),
@@ -1793,7 +1814,7 @@ impl Session {
                 lines.push((cost, if kind.wood_cost() > g.wood || kind.stone_cost() > g.stone { WARN } else { INK }));
                 let people = match kind {
                     k if k.is_home() => format!("HOUSES {} ADULTS AND {} CHILDREN", k.beds().1, k.beds().0 - k.beds().1),
-                    Kind::TownHall => format!("THE NIGHT WATCH: 1 FOR EVERY {WATCH_PER_PEOPLE} PEOPLE, UP TO {WATCH_MAX}"),
+                    Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
                     _ => String::new(),
                 };
