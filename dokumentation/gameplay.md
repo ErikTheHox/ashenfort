@@ -116,7 +116,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
 | Town hall | `T` | Cross | Guards | 0 | The centre and the first store. Only one. |
-| House | `H` | Square, with a porch, and a firewood box and a kitchen garden behind | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
+| House | `H` | Square, under thatch or wood shingles, two roof windows lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
 | Farm | `F` | Barn and round silo | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Ring of stones | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long beamed shed | — | 30 | Adds storage; people eat at the nearest store |
@@ -125,7 +125,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Mill | `N` | Round tower with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | House with a glowing oven behind | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a pier about as long as a river is wide | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
-| Town house | `7` | Two-storey row house as wide as two cottages, two chimneys | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
+| Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, four roof windows lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Guard post | `9` | Round stone watchtower with a banner | - | 10 | A guard stands here by day; walked past at night |
 | Horse farm | `8` | Stable with a fenced paddock behind it | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer horses than mines; a horse walks the capstan beside a mine, which then digs half again as fast |
 | Brewery | `6` | Brewhouse with two copper vats | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes; ale is drunk at the tavern first |

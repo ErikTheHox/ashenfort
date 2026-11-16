@@ -200,7 +200,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                     alpha = EMISSIVE;
                     pal.ember[((h >> 5).wrapping_add(flicker) % 3) as usize]
                 }
-            } else if cov == M_DOOR && pal.daylight < 0.5 {
+            } else if (cov == M_DOOR || cov == M_WINDOW) && pal.daylight < 0.5 {
                 alpha = EMISSIVE;
                 pal.mat[cov as usize]
             } else if takes_snow(cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {

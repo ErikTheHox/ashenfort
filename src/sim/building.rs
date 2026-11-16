@@ -4,7 +4,7 @@
 
 use super::sweep::Sweep;
 use crate::config::*;
-use crate::rng::hash01;
+use crate::rng::{hash01, hash2};
 use crate::world::*;
 
 /// "No building" in the u16 references villagers keep.
@@ -478,17 +478,37 @@ impl Pose {
         // A roof with its ridge along u, one with it along v, and one rising to a point.
         let gable_u = |style: u8| if pv.abs() < 0.5 { M_RIDGE } else { roof(style, front * pv.signum()) };
         let gable_v = |style: u8| if pu.abs() < 0.5 { M_RIDGE } else { roof(style, right * pu.signum()) };
-        // Every third course of a home's roof, counted from the ridge or peak, is a shade darker.
-        let course = |m: u8, from_top: f32| if (from_top as i32) % 3 == 2 && (m - M_ROOF) % ROOF_SHADES < ROOF_SHADES - 1 { m + 1 } else { m };
+        // A home's roof is textured by nudging each pixel's shade: thatch in
+        // streaks down the slope, wood shingles in staggered rows, tiles in
+        // ribs with a line at each course. `down` is the distance down the
+        // slope from the ridge or peak, `along` the position across it, and
+        // `extra` any further darkening. No two homes are quite alike: the
+        // faces turned from the light weather in patches.
+        let seed = hash2(self.x as u32, self.y as u32, 61);
+        let texture = |m: u8, style: u8, down: f32, along: f32, extra: i32| {
+            let (d, a) = (down.round() as i32, along.round() as i32);
+            let shade = ((m - M_ROOF) % ROOF_SHADES) as i32;
+            let mut by = extra
+                + match style {
+                    0 => (hash2(a as u32, seed, 62) % 3 == 0 && hash2(a as u32, d as u32 / 3, seed) % 4 != 0) as i32,
+                    1 => (d % 2 == 1 || (a + d / 2 * 2).rem_euclid(4) == 0) as i32,
+                    _ if d % 3 == 2 => 1,
+                    _ => -((a.rem_euclid(2) == 0) as i32),
+                };
+            if shade >= 3 && hash2((a >> 1) as u32, (d >> 1) as u32, seed) % 6 == 0 {
+                by += 1;
+            }
+            m - shade as u8 + (shade + by).clamp(0, ROOF_SHADES as i32 - 1) as u8
+        };
         // A house's roof: four faces meeting at a peak, with the hips between them.
-        let pyramid = |style: u8| {
+        let pyramid = |style: u8, extra: i32| {
             let (au, av) = (pu.abs(), pv.abs());
             if (au - av).abs() < 0.5 {
                 M_RIDGE
             } else if au > av {
-                course(roof(style, right * pu.signum()), au)
+                texture(roof(style, right * pu.signum()), style, au, pv, extra)
             } else {
-                course(roof(style, front * pv.signum()), av)
+                texture(roof(style, front * pv.signum()), style, av, pu, extra)
             }
         };
         // A round thing: bright on the side toward the light, dark on the other.
@@ -504,21 +524,29 @@ impl Pose {
             // A ring of stones around dark water.
             (Kind::Well, _) => M_WELL,
             (Kind::Bridge, _) => C_BRIDGE,
-            // Slate over stone, two chimneys.
+            // Tiles over stone, two chimneys behind, four roof windows in front.
             (Kind::TownHouse, _) => {
-                if ((-16.0..-13.0).contains(&pu) || (13.0..16.0).contains(&pu)) && (-9.0..-6.0).contains(&pv) {
+                // Pixel centres fall on whole local coordinates, so every bound
+                // here lies half a pixel between them.
+                if ((-16.5..-13.5).contains(&pu) || (12.5..15.5).contains(&pu)) && (-9.5..-6.5).contains(&pv) {
                     M_CHIMNEY
+                } else if (5.5..7.5).contains(&pv) && [-17.0, -7.0, 6.0, 16.0].iter().any(|&w| (w - 0.5..w + 1.5).contains(&pu)) {
+                    M_WINDOW
                 } else if pv.abs() < 0.5 {
                     M_RIDGE
                 } else {
-                    course(roof(2, front * pv.signum()), pv.abs())
+                    texture(roof(2, front * pv.signum()), 2, pv.abs(), pu, 0)
                 }
             }
+            // Two roof windows low on the front face; soot round the chimney.
             (Kind::House, _) => {
-                if (4.0..7.0).contains(&pu) && (-9.0..-6.0).contains(&pv) {
+                if (3.5..6.5).contains(&pu) && (-9.5..-6.5).contains(&pv) {
                     M_CHIMNEY
+                } else if ((-5.5..-3.5).contains(&pu) || (2.5..4.5).contains(&pu)) && (6.5..8.5).contains(&pv) {
+                    M_WINDOW
                 } else {
-                    pyramid(style)
+                    let soot = (pu - 5.0).abs() < 2.5 && (pv + 8.0).abs() < 2.5;
+                    pyramid(style, soot as i32)
                 }
             }
             // The barn, and beside it the silo with its golden cap.
@@ -848,6 +876,13 @@ impl Pose {
                     world.canopy[i] = 0;
                 }
             });
+            self.yard(|x, y, m| {
+                let i = world.idx(x as usize, y as usize);
+                if world.inside(x, y) && world.cover[i] < C_BUILDING {
+                    world.cover[i] = m;
+                    world.canopy[i] = 0;
+                }
+            });
             self.garden(|x, y| {
                 let i = world.idx(x as usize, y as usize);
                 if world.inside(x, y) && world.cover[i] == C_NONE && fertility(world.ground[i]) > 0 {
@@ -881,6 +916,44 @@ impl Pose {
         for k in 0..24 {
             let (x, y) = self.world(7.0 + (k % 4) as f32, -13.0 - (k / 4) as f32);
             f(x.floor() as i32, y.floor() as i32);
+        }
+    }
+
+    /// Calls `f(x, y, material)` for the things about a home: a bench by the
+    /// door and, at some homes, a rain barrel at the front corner and a
+    /// washing line across the far end of a house's garden. They stay within
+    /// the home's width, so the next house in the row can stand close.
+    pub fn yard(&self, mut f: impl FnMut(i32, i32, u8)) {
+        if !self.kind.is_home() {
+            return;
+        }
+        let h = hash2(self.x as u32, self.y as u32, 64);
+        let front = (self.front() + 1.0).floor();
+        let mut put = |u: f32, v: f32, m: u8| {
+            let (x, y) = self.world(u, v);
+            f(x.floor() as i32, y.floor() as i32, m);
+        };
+        // The bench is dark wood, to stand out on the planks of the porch.
+        for u in [-7.0, -6.0, -5.0] {
+            put(u, front, M_BARREL);
+        }
+        if h % 2 == 0 {
+            for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                put(8.0 + du, front + dv, if du + dv == 0.0 { M_BARREL + 1 } else { M_BARREL });
+            }
+        }
+        if self.kind == Kind::House && h % 3 != 0 {
+            let v = (-self.front() - 11.0).floor();
+            for k in 0..9u32 {
+                let m = if k == 0 || k == 8 {
+                    M_FRAME
+                } else if (h >> (k + 4)) & 1 == 1 {
+                    M_CLOTH + ((h >> (k * 2)) % 3) as u8
+                } else {
+                    M_LINE
+                };
+                put(-8.0 + k as f32, v, m);
+            }
         }
     }
 
@@ -965,6 +1038,12 @@ impl Pose {
         self.woodbox(|x, y| {
             let i = world.idx(x as usize, y as usize);
             if world.inside(x, y) && world.cover[i] == M_LOGS {
+                world.cover[i] = C_NONE;
+            }
+        });
+        self.yard(|x, y, m| {
+            let i = world.idx(x as usize, y as usize);
+            if world.inside(x, y) && world.cover[i] == m {
                 world.cover[i] = C_NONE;
             }
         });

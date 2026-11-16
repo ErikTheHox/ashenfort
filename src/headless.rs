@@ -499,4 +499,9 @@ fn gallery(args: &Args) {
         }
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
     }
+    // The homes at night, their roof windows lit.
+    game.clock.tick = DAY_TICKS as u64 * 93 / 100;
+    let mut frame = Frame::new(240, 70);
+    renderer.render(&game, &Camera { x: 120.0, y: 605.0, zoom: 1 }, &mut frame, 0.0);
+    save_png(&frame, &Path::new(&args.out).join("gallery_homes_night.png"), 6);
 }

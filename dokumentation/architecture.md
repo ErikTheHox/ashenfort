@@ -21,7 +21,12 @@ Nothing follows a tile grid. A building's footprint is a few rectangles and disc
 rotated coordinates (`Kind::parts`), rasterised into `cover`; a house placed on a field simply
 overwrites the crop. Each roof pixel's material encodes one of five shades, chosen by how
 squarely that face of the roof looks toward the world's one light, so shading stays consistent
-whatever way a building is turned. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
+whatever way a building is turned. A home's roof is textured by nudging that shade a step, in
+the building's own coordinates so the pattern turns with it: thatch in streaks down the slope, wood
+shingles in staggered rows, tiles in ribs, weathered patches on the faces turned from the light,
+soot round the chimney. Roof windows are a material of their own that glows at night, like doors.
+A home's yard things (bench, rain barrel, washing line) are stamped with its porch and cleared with
+it. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
 the palette the renderer uses.
 
 The map is cut into 64×64 chunks carrying three flags: *worn* (wear decay only visits these),

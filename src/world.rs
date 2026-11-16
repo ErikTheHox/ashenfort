@@ -119,7 +119,14 @@ pub const M_WELL: u8 = 90;
 pub const M_VAT: u8 = 91;
 /// A horse paddock's trodden earth.
 pub const M_PADDOCK: u8 = 92;
-pub const MATERIALS: usize = 93;
+/// A roof window: dark glass by day, lit from within at night.
+pub const M_WINDOW: u8 = 93;
+/// A rain barrel: its staves, then the rim on the side toward the light.
+pub const M_BARREL: u8 = 94;
+/// A washing line, and the laundry on it in three colours.
+pub const M_LINE: u8 = 96;
+pub const M_CLOTH: u8 = 97;
+pub const MATERIALS: usize = 100;
 
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]
