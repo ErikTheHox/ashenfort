@@ -149,6 +149,12 @@ Each kind has its own outline so it can be recognised at a glance.
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes to a mine short of its pair, and stays there |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first |
 | Carpenter | `0` | Planked workshop with an open lean-to (a sawhorse with a log across it), barrels and a cart's frame before the door, boards stacked at the end | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 60). It finishes what is on its benches first |
+| Weaponsmith | `F4` | Shingled workshop with a forge of coursed stone at its side | 2 | 30 + 10 stone | A spear from 1 wood and 1 iron, a shield from 2 wood - whichever the spearmen's garrisons are furthest short of (a kit for every free place, up to 20 a garrison). Yours to place only |
+| Arrowsmith | `F5` | Thatched workshop with a lean-to of drying racks | 2 | 30 | A bow from 2 wood, a sheaf of 20 arrows from 1 wood and 1 iron - whichever the bowmen's garrisons are furthest short of (a kit for every free place, up to 20 a garrison, and 60 arrows for each bowman). Yours to place only |
+| Armory | `F6` | Tiled stone house with thick walls | - | 30 + 20 stone | Stores arms and armour only, plenty of them (200 of each, 600 sheaves of arrows), and gathers them from the other stores. Yours to place only |
+| Arrow supply | `F9` | A covered box of arrows, as big as a market stall | - | 8 | Stores 30 sheaves of arrows (600) where the bowmen will want them, and gathers them from the stores. Yours to place only |
+| Bowmen's garrison | `F7` | Long hall with stone gable ends, a range with three straw targets behind | - | 40 + 20 stone | Recruits and houses up to 60 bowmen. Yours to place only |
+| Spearmen's garrison | `F8` | Long hall with stone gable ends, a drill yard with a spear rack behind | - | 40 + 20 stone | Recruits and houses up to 60 spearmen. Yours to place only |
 | Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there | 3 | 25 | Three haulers who do nothing but carry, each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them) |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, an anvil and a quenching trough | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
@@ -552,8 +558,7 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   ordinary work. Half are on duty by day and half by night, changing over daily: by day they
   stand at the guard posts and now and then walk to a store or market; by night, each with a
   lamp, they walk between the taverns (most of all), the fire pits and the posts. Off duty, the
-  night shift sleeps by day. Villagers raise a guard post where a road or a busy path comes into
-  town - up to four, from 50 people. Pointing at the town hall shows the guards and their pay.
+  night shift sleeps by day. Guard posts are yours to place: the villagers never raise one. Pointing at the town hall shows the guards and their pay.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **Travellers** walk in by the old roads by day outside winter, two or three together, rest a night at the tavern (the town

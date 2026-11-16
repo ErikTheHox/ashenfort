@@ -16,6 +16,7 @@ them — and build for themselves when they lack a roof, food, fuel or a fire.
 | [gameplay.md](gameplay.md) | The rules of the world: land, seasons, people, buildings |
 | [architecture.md](architecture.md) | How the code works |
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
+| [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 
 ## Source layout

@@ -873,6 +873,27 @@ fn carpenter_makes_barrels_and_carts() {
     assert!(game.wood < 300, "from the wood in store");
 }
 
+/// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
+/// heads) and shields, and nothing at all with no garrison to arm.
+#[test]
+fn weaponsmith_arms_the_garrison() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Weaponsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Iron, 40);
+    assert_eq!(game.armament(Kind::Weaponsmith), None, "no garrison, no arms wanted");
+    game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    run(&mut game, 4 * DAY_TICKS);
+    assert!(game.spears > 0 && game.shields > 0, "spears {} and shields {} should have been made", game.spears, game.shields);
+    assert!(game.iron < 40, "spearheads take iron");
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]

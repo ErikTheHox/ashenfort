@@ -1,0 +1,62 @@
+# The military (design)
+
+The village's defence against the dead. Everything here is **built only by the player**:
+villagers never found a military building on their own. Guard posts, which the villagers raise
+on their own today, become player-only too.
+
+Status: design, agreed piece by piece in conversation on 2026-11-16. Built in the phases at the end.
+
+## Buildings
+
+| Building | Makes or holds |
+|---|---|
+| Weaponsmith | Spears (1 iron + 1 wood), shields (2 wood), iron armour (2 iron + 1 coal); swords later (2 iron + 1 coal) |
+| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) |
+| Leatherworker | Leather armour (2 hides) |
+| Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
+| Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
+| Bowmen's garrison | Recruits and houses up to 60 bowmen |
+| Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
+| Swordsmen's garrison | Later, with swords |
+| Wooden wall | Later: a palisade with a walkway as wide as a market stall, which soldiers walk along |
+| Wooden tower | Later: about the size of a house, dear to build, longer bow range; archers climb it. Holds 5 times the arrows its archers carry |
+
+The smiths make whatever the garrisons are furthest short of, the way the carpenter does, and
+keep a stock in hand so a garrison can be refilled when it is needed.
+
+## Soldiers
+
+- **Recruits** are adult villagers. A garrison with room enlists one every so often while its kit
+  is in store. The recruit leaves their job and home and lives at the garrison.
+- **Upkeep:** soldiers eat like villagers and are paid 1 coin a day. With no coin, nobody enlists.
+- **Kit:**
+  - A bowman: a bow and up to 60 arrows, refilled at the garrison.
+  - A spearman: a spear and a shield.
+  - Armour if any is in store: bowmen prefer leather, spearmen and swordsmen iron. Iron
+    protects more than leather.
+- **Lance:** soldiers fight in squads of up to 20, three bowmen to each front-line man.
+  - A lance forms up at its garrison before it sets out to hunt the dead.
+  - In the field the front line of spears and shields holds; the bowmen stand behind it and
+    shoot over it.
+  - Front-line men take up bows for tower and wall duty (later).
+- **Town guards** (the town hall's watch, 1 per 25 people) never join the garrisons or the
+  lances. They carry spears. Later they man the towers and walls and take up bows there.
+
+## The dead
+
+- **Skeletons** come in groups of 4 from one place at first, far out in the forest.
+- The first group comes around day 8, then one every 3 days; as the years pass, sometimes two
+  groups at once.
+- They walk slowly toward the town hall and turn on whatever they meet on the way:
+  - One blow kills an ordinary villager.
+  - Soldiers take several, fewer with armour.
+  - A house they strike catches fire and burns slowly down.
+
+## Phases
+
+1. Weaponsmith, arrowsmith, armory, arrow supply, the garrison buildings, and six arms goods (bows, arrows, spears, shields, leather and iron armour), all player-only. Guard posts become player-only. *Done.*
+2. Garrisons: recruiting, upkeep, kit.
+3. Skeletons: waves, walking in, striking people and buildings, houses burning.
+4. Lances: forming up, hunting, the front line and the bowmen behind it, arrows in flight.
+5. Armour: leatherworker, iron armour.
+6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.

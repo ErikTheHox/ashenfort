@@ -217,7 +217,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -361,6 +361,24 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
+
+// --- Arms ---------------------------------------------------------------------
+/// Every military building is the player's to place: the villagers never
+/// found one. A weaponsmith makes a spear from a unit of wood and one of
+/// iron, a shield from two of wood; an arrowsmith a bow from two of wood, a
+/// sheaf of ARROW_SHEAF arrows from a unit of wood and one of iron. Each
+/// makes whatever the garrisons are furthest short of: a kit for every place
+/// free in them, up to KIT_STOCK each, and arrows for the bowmen to refill.
+pub const SPEAR_TICKS: u32 = 600;
+pub const SHIELD_TICKS: u32 = 480;
+pub const BOW_TICKS: u32 = 600;
+pub const ARROW_TICKS: u32 = 480;
+pub const ARROW_SHEAF: u32 = 20;
+pub const KIT_STOCK: u32 = 20;
+/// A garrison houses and recruits up to GARRISON_SIZE soldiers; a bowman
+/// carries up to ARROWS_CARRIED arrows.
+pub const GARRISON_SIZE: u32 = 60;
+pub const ARROWS_CARRIED: u32 = 60;
 pub const TOOL_BOOST: f32 = 0.5;
 pub const TOOL_LIFE: u32 = 16;
 pub const SMITHY_MIN_IRON: u32 = 10;
@@ -377,14 +395,11 @@ pub const IRON_MINE_PEOPLE: usize = 60;
 /// Half the guards are on duty by day and half by night, changing over every
 /// day. By day they stand at the guard posts where the roads come into town and
 /// walk the streets; by night, with a lamp, they walk between the taverns, the
-/// fire pits and the posts. Villagers raise guard posts on the roads in, from
-/// GUARD_POST_PEOPLE people, up to GUARD_POSTS.
+/// fire pits and the posts. Guard posts are the player's to place.
 pub const GUARD_PER_PEOPLE: usize = 25;
 pub const GUARD_MAX: usize = 12;
 pub const GUARD_PAY: u32 = 1;
 pub const GUARD_FUNDED: u32 = 4;
-pub const GUARD_POST_PEOPLE: usize = 50;
-pub const GUARD_POSTS: usize = 4;
 /// Of an evening people wander over to a neighbouring fire, tavern or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
 pub const STROLL_ODDS: u32 = 30;
@@ -392,16 +407,22 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 25;
+pub const GOODS: usize = 31;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
-/// carts, horse carts. What is brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6];
+/// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
+/// armour, iron armour. What is brought in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6, 20, 30, 20, 20, 20, 20];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20];
 /// A storage yard holds only what can stand out in the weather: wood, stone,
 /// coal, iron, stacked hay, and carts.
-pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6];
+pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6, 0, 0, 0, 0, 0, 0];
+/// The armory keeps only arms and armour, and plenty of them: bows, sheaves
+/// of arrows, spears, shields, leather armour, iron armour. An arrow supply
+/// keeps only arrows, a few sheaves where the bowmen will want them.
+pub const ARMORY_STORE: [u32; 6] = [200, 600, 200, 200, 200, 200];
+pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// Loose stones: how many pixels of them make a unit of stone, and how much
 /// one villager picks up before carrying it in.
 pub const STONE_PIXELS: u8 = 4;

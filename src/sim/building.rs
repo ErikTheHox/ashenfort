@@ -37,6 +37,13 @@ pub enum Kind {
     StorageYard,
     Carpenter,
     Logistics,
+    // The military: built only by the player.
+    Weaponsmith,
+    Arrowsmith,
+    Armory,
+    ArrowSupply,
+    Archery,
+    Barracks,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -60,7 +67,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 25;
+pub const KINDS: usize = 31;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -186,6 +193,18 @@ pub const RAIL_SPOTS: [f32; 4] = [-12.0, -7.0, 7.0, 12.0];
 pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
 const CARPENTER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5)];
+// A weaponsmith's: a forge-workshop with its hearth at the side.
+const WEAPONSMITH: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 6.0)];
+// An arrowsmith's: a thatched workshop, and a lean-to where the shafts dry.
+const ARROWSMITH: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(-16.5, -1.0, 5.5, 6.5)];
+// The armory: a strong stone house.
+const ARMORY: [Part; 1] = [rect(0.0, 0.0, 14.5, 10.5)];
+// An arrow supply: a covered box of arrows, as big as a market stall.
+const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
+// A garrison: the soldiers' long hall, and behind it the bowmen's range or
+// the spearmen's drill yard.
+const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.0)];
+const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -27.0);
 
@@ -217,6 +236,12 @@ impl Kind {
             Kind::StorageYard => "STORAGE YARD",
             Kind::Carpenter => "CARPENTER",
             Kind::Logistics => "LOGISTICS",
+            Kind::Weaponsmith => "WEAPONSMITH",
+            Kind::Arrowsmith => "ARROWSMITH",
+            Kind::Armory => "ARMORY",
+            Kind::ArrowSupply => "ARROW SUPPLY",
+            Kind::Archery => "BOWMEN'S GARRISON",
+            Kind::Barracks => "SPEARMEN'S GARRISON",
         }
     }
 
@@ -251,6 +276,12 @@ impl Kind {
             Kind::StorageYard => &STORAGE_YARD,
             Kind::Carpenter => &CARPENTER,
             Kind::Logistics => &LOGISTICS,
+            Kind::Weaponsmith => &WEAPONSMITH,
+            Kind::Arrowsmith => &ARROWSMITH,
+            Kind::Armory => &ARMORY,
+            Kind::ArrowSupply => &ARROW_SUPPLY,
+            Kind::Archery => &ARCHERY,
+            Kind::Barracks => &BARRACKS,
         }
     }
 
@@ -280,6 +311,7 @@ impl Kind {
             Kind::Tavern => Some((-12.0, -7.0)),
             Kind::Bakery => Some((0.0, -15.0)),
             Kind::Smithy => Some((17.0, 0.0)),
+            Kind::Weaponsmith => Some((18.0, 0.0)),
             Kind::Brewery => Some((-6.0, -4.0)),
             Kind::FirePit => Some((0.0, 0.0)),
             _ => None,
@@ -293,13 +325,14 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::GuardPost | Kind::StorageYard => 1280,
+            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply => 1280,
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 9600,
+            Kind::Archery | Kind::Barracks => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
         }
@@ -312,12 +345,13 @@ impl Kind {
         match self {
             Kind::TownHall | Kind::Woodcutter => 0,
             Kind::FirePit => 5,
-            Kind::Well | Kind::StorageYard => 8,
+            Kind::Well | Kind::StorageYard | Kind::ArrowSupply => 8,
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics => 25,
-            Kind::Warehouse | Kind::Mill => 30,
+            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Tavern => 35,
+            Kind::Archery | Kind::Barracks => 40,
             Kind::Bridge => 50,
         }
     }
@@ -325,7 +359,8 @@ impl Kind {
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
         match self {
-            Kind::TownHouse => 20,
+            Kind::TownHouse | Kind::Armory | Kind::Archery | Kind::Barracks => 20,
+            Kind::Weaponsmith => 10,
             _ => 0,
         }
     }
@@ -360,7 +395,7 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
-            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter => 2,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => 2,
             Kind::Well => 1,
             _ => 0,
         }
@@ -387,7 +422,7 @@ impl Kind {
         match self {
             Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine => Some(-8.0),
             Kind::Bakery | Kind::Brewery => Some(5.0),
-            Kind::Smithy => Some(4.0),
+            Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith => Some(4.0),
             Kind::Carpenter => Some(8.0),
             _ => None,
         }
@@ -414,7 +449,12 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply)
+    }
+
+    /// Military buildings: the player's to place, never the villagers'.
+    pub fn is_military(self) -> bool {
+        matches!(self, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ArrowSupply | Kind::Archery | Kind::Barracks | Kind::GuardPost)
     }
 
     /// How much of a good one store of this kind holds (none, if it is no
@@ -430,6 +470,8 @@ impl Kind {
                 c if c == super::npc::Cargo::Hay as usize => LOGISTICS_STORE.2,
                 _ => 0,
             },
+            Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
+            Kind::ArrowSupply if cargo == super::npc::Cargo::Arrows as usize => ARROW_SUPPLY_STORE,
             _ => 0,
         }
     }
@@ -908,6 +950,37 @@ impl Pose {
             }
             // Trodden earth; what is stored there is drawn over it.
             (Kind::StorageYard, _) => M_PADDOCK,
+            // The weaponsmith's under shingles, its forge of coursed stone.
+            (Kind::Weaponsmith, 0) => gable_u(1),
+            (Kind::Weaponsmith, _) => {
+                if pu.abs() < 1.5 && pv.abs() < 1.5 { M_EMBER } else { masonry }
+            }
+            // The arrowsmith's under thatch; in the lean-to, shafts drying in racks.
+            (Kind::Arrowsmith, 0) => gable_u(0),
+            (Kind::Arrowsmith, _) => {
+                if (pu.round() as i32).rem_euclid(3) == 0 { M_FRAME } else if (pv.round() as i32).rem_euclid(2) == 0 { M_LOGS } else { M_BARREL }
+            }
+            // The armory: tiles within thick walls of coursed stone.
+            (Kind::Armory, _) => {
+                if pu.abs() > 11.5 || pv.abs() > 7.5 { masonry } else { gable_u(2) }
+            }
+            // An arrow supply: a box of planks, a lid of shingles.
+            (Kind::ArrowSupply, _) => {
+                if pu.abs() > 4.5 || pv.abs() > 3.0 { M_FRAME } else { gable_u(1) }
+            }
+            // A garrison's hall under shingles, its gable ends of stone.
+            (Kind::Archery | Kind::Barracks, 0) => {
+                if pu.abs() > 15.5 { masonry } else { gable_u(1) }
+            }
+            // The bowmen's range: trodden earth, three straw targets at the back.
+            (Kind::Archery, _) => {
+                let ring = ((pu - (pu / 12.0).round() * 12.0).powi(2) + (pv + 5.0).powi(2)).sqrt();
+                if ring < 1.0 { M_BANNER } else if ring < 3.0 { M_HAY } else { M_PADDOCK }
+            }
+            // The spearmen's drill yard: trodden earth, a rack of spears along the back.
+            (Kind::Barracks, _) => {
+                if pv < -6.5 && (pu.round() as i32).rem_euclid(2) == 0 { M_FRAME } else { M_PADDOCK }
+            }
             // The workshop, and its open lean-to: a plank floor, a sawhorse
             // with a log across it.
             // The cart shed under planks, and the stable behind it.

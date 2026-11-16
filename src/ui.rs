@@ -62,7 +62,7 @@ pub struct Input {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[(&str, Tool)]); 4] = [
+const MENU: [(&str, &[(&str, Tool)]); 5] = [
     (
         "HOMES",
         &[
@@ -104,14 +104,25 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
             ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
             ("Z BRIDGE", Tool::Build(Kind::Bridge)),
-            ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
             ("X CLEAR", Tool::Bulldoze),
+        ],
+    ),
+    (
+        "MILITARY",
+        &[
+            ("F4 WEAPONS", Tool::Build(Kind::Weaponsmith)),
+            ("F5 ARROWS", Tool::Build(Kind::Arrowsmith)),
+            ("F6 ARMORY", Tool::Build(Kind::Armory)),
+            ("F9 SUPPLY", Tool::Build(Kind::ArrowSupply)),
+            ("F7 BOWMEN", Tool::Build(Kind::Archery)),
+            ("F8 SPEARMEN", Tool::Build(Kind::Barracks)),
+            ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
         ],
     ),
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
 /// The building whose picture each category's tab shows.
-const MENU_PICTURES: [Kind; 4] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse];
+const MENU_PICTURES: [Kind; 5] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::GuardPost];
 
 /// What a button in the build menu does.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -585,6 +596,114 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'w', [176, 120, 68]), (b'y', [110, 76, 46]), (b'h', [128, 84, 52])],
     ),
+    // Bows: a bow drawn as an arch, its string across.
+    (
+        [
+            "............",
+            "....oooo....",
+            "..oowwwwoo..",
+            ".owwo..owwo.",
+            ".owo....owo.",
+            "owo......owo",
+            "ow........wo",
+            "ow........wo",
+            "osssssssssso",
+            "............",
+            "............",
+            "............",
+        ],
+        &[(b'w', [150, 104, 58]), (b's', [220, 214, 196])],
+    ),
+    // Arrows: a sheaf of three, iron heads up, red fletching.
+    (
+        [
+            "..o...o...o.",
+            ".olo.olo.olo",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            ".fwf.fwf.fwf",
+            ".fwf.fwf.fwf",
+            "..f...f...f.",
+            "............",
+        ],
+        &[(b'l', [200, 200, 210]), (b'w', [150, 104, 58]), (b'f', [200, 60, 50])],
+    ),
+    // Spears: a long shaft with an iron head.
+    (
+        [
+            "..........o.",
+            ".........olo",
+            "........olo.",
+            ".......owo..",
+            "......owo...",
+            ".....owo....",
+            "....owo.....",
+            "...owo......",
+            "..owo.......",
+            ".owo........",
+            "owo.........",
+            ".o..........",
+        ],
+        &[(b'l', [200, 200, 210]), (b'w', [130, 96, 60])],
+    ),
+    // Shields: painted red, a yellow cross.
+    (
+        [
+            "............",
+            "..oooooooo..",
+            ".orrrryrrro.",
+            ".orrrryrrro.",
+            ".oyyyyyyyyo.",
+            ".orrrryrrro.",
+            ".orrrryrrro.",
+            "..orrryrro..",
+            "..orrryrro..",
+            "...orryro...",
+            "....oyyo....",
+            ".....oo.....",
+        ],
+        &[(b'r', [150, 44, 40]), (b'y', [220, 180, 80])],
+    ),
+    // Leather armour: a jerkin, laced at the front.
+    (
+        [
+            "............",
+            "..oo....oo..",
+            ".obbo..obbo.",
+            "obbbbooobbbo",
+            "obbbbbbbbbbo",
+            ".oobbbbbboo.",
+            "..obbllbbo..",
+            "..obbllbbo..",
+            "..obbbbbbo..",
+            "..obbbbbbo..",
+            "..oooooooo..",
+            "............",
+        ],
+        &[(b'b', [140, 92, 54]), (b'l', [96, 62, 36])],
+    ),
+    // Iron armour: a shirt of mail.
+    (
+        [
+            "............",
+            "..oo....oo..",
+            ".omno..onmo.",
+            "omnmnooonmno",
+            "onmnmnmnmnmo",
+            ".oonmnmnmoo.",
+            "..omnmnmno..",
+            "..onmnmnmo..",
+            "..omnmnmno..",
+            "..onmnmnmo..",
+            "..oooooooo..",
+            "............",
+        ],
+        &[(b'm', [170, 174, 180]), (b'n', [110, 114, 120])],
+    ),
 ];
 
 /// A spear and shield, for the guard post.
@@ -936,6 +1055,12 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
+        Kind::Weaponsmith => &["MAKES A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
+        Kind::Arrowsmith => &["MAKES A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON", "WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
+        Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
+        Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
+        Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
+        Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -992,6 +1117,10 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::StorageYard) => &ICONS[Cargo::Wood as usize],
         Some(Kind::Carpenter) => &ICONS[Cargo::Barrels as usize],
         Some(Kind::Logistics) => &ICONS[Cargo::HorseCarts as usize],
+        Some(Kind::Weaponsmith | Kind::Barracks) => &ICONS[Cargo::Spears as usize],
+        Some(Kind::Arrowsmith | Kind::ArrowSupply) => &ICONS[Cargo::Arrows as usize],
+        Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
+        Some(Kind::Archery) => &ICONS[Cargo::Bows as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
 }
@@ -1541,6 +1670,9 @@ impl Session {
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge | Kind::GuardPost => kind.name().to_string(),
+            Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
+            Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
+            Kind::Archery | Kind::Barracks => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
         }
     }
 

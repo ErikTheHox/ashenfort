@@ -58,7 +58,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 15] = [
+pub const TRADES: [Kind; 17] = [
     Kind::Farm,
     Kind::Well,
     Kind::Hunter,
@@ -74,6 +74,8 @@ pub const TRADES: [Kind; 15] = [
     Kind::Stable,
     Kind::Brewery,
     Kind::Logistics,
+    Kind::Weaponsmith,
+    Kind::Arrowsmith,
 ];
 
 /// Marks the town hall's map-wide field among the results of a refresh.
@@ -137,6 +139,13 @@ pub struct Game {
     pub barrels: u32,
     pub carts: u32,
     pub horse_carts: u32,
+    pub bows: u32,
+    /// In sheaves of ARROW_SHEAF.
+    pub arrows: u32,
+    pub spears: u32,
+    pub shields: u32,
+    pub leather: u32,
+    pub mail: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -275,6 +284,12 @@ impl Game {
             barrels: 0,
             carts: 0,
             horse_carts: 0,
+            bows: 0,
+            arrows: 0,
+            spears: 0,
+            shields: 0,
+            leather: 0,
+            mail: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -438,7 +453,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -468,6 +483,12 @@ impl Game {
             Cargo::Barrels => &mut self.barrels,
             Cargo::Carts => &mut self.carts,
             Cargo::HorseCarts => &mut self.horse_carts,
+            Cargo::Bows => &mut self.bows,
+            Cargo::Arrows => &mut self.arrows,
+            Cargo::Spears => &mut self.spears,
+            Cargo::Shields => &mut self.shields,
+            Cargo::Leather => &mut self.leather,
+            Cargo::Mail => &mut self.mail,
         }
     }
 
@@ -713,6 +734,33 @@ impl Game {
         .map(|(c, ..)| c)
     }
 
+    /// What a weaponsmith's or an arrowsmith's should make next, if anything:
+    /// of its two, whichever the garrisons are furthest short of - a kit for
+    /// every place free in them, up to KIT_STOCK a garrison, and the arrows
+    /// to fill every bowman's quiver - but nothing with an iron head while
+    /// there is no iron.
+    pub fn armament(&self, smith: Kind) -> Option<Cargo> {
+        let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
+        let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
+        let wants = match smith {
+            Kind::Weaponsmith => {
+                let free = room(Kind::Barracks);
+                [(Cargo::Spears, free), (Cargo::Shields, free)]
+            }
+            Kind::Arrowsmith => {
+                let (free, bowmen) = (room(Kind::Archery), garrisons(Kind::Archery).map(|b| b.residents as u32).sum::<u32>());
+                [(Cargo::Bows, free), (Cargo::Arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
+            }
+            _ => return None,
+        };
+        let short = |&(c, want): &(Cargo, u32)| 1.0 - self.stock(c) as f32 / want.max(1) as f32;
+        wants
+            .into_iter()
+            .filter(|&(c, want)| self.stock(c) < want && self.stock(c) < self.capacity(c) && (self.iron > 0 || !matches!(c, Cargo::Spears | Cargo::Arrows)))
+            .max_by(|a, b| short(a).total_cmp(&short(b)))
+            .map(|(c, _)| c)
+    }
+
     /// The middle of the village: the town hall.
     pub(crate) fn centre(&self) -> (f32, f32) {
         self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y))
@@ -901,7 +949,12 @@ impl Game {
             tied: 0,
             stalls: Vec::new(),
             raised: 0,
-            policy: [Flow::Auto; GOODS],
+            // An armory gathers arms and armour, an arrow supply arrows.
+            policy: std::array::from_fn(|c| match pose.kind {
+                Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
+                Kind::ArrowSupply if c == Cargo::Arrows as usize => Flow::Pull,
+                _ => Flow::Auto,
+            }),
             flow: [Flow::Keep; GOODS],
             goods: [0; GOODS],
             trail: Vec::new(),
