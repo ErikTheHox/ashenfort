@@ -1,5 +1,6 @@
 //! CPU renderer: composes the visible part of the world into a small framebuffer.
 
+pub mod figure;
 pub mod font;
 mod light;
 pub mod palette;
@@ -8,9 +9,10 @@ mod particles;
 use crate::config::{WEAR_DIRT, WEAR_TRAMPLED};
 use crate::rng::{hash2, tile_noise};
 use crate::sim::building::Kind;
-use crate::sim::npc::State;
+use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
+use figure::{Act, Figure};
 use palette::{Pal, Rgb};
 use rayon::prelude::*;
 
@@ -146,7 +148,7 @@ impl Renderer {
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
         boats_pass(game, cam, self.time, frame);
-        people_pass(game, cam, frame);
+        people_pass(game, cam, self.time, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
@@ -428,9 +430,10 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, sh
     });
 }
 
-/// Villagers: a head and a body at full zoom, a single pixel from afar. Anyone
-/// under the trees is hidden by the canopy.
-fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+/// Villagers: a figure with hands and tools at full zoom (`figure`), a head
+/// and a body further out, a single pixel from afar. Anyone under the trees
+/// is hidden by the canopy.
+fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     let day = game.clock.day();
@@ -440,15 +443,19 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         }
         // A fisher at work is out in a boat, drawn with the boats.
         let fishing = n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
-        if fishing || w.canopy[w.idx(n.x as usize, n.y as usize)] != 0 {
+        // At a tree, a woodcutter stands back from the trunk, facing it, and
+        // is drawn even under the crown so the axe can be seen.
+        let chopping = n.state == State::Chop && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6;
+        if fishing || (!chopping && w.canopy[w.idx(n.x as usize, n.y as usize)] != 0) {
             continue;
         }
         let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x, n.y);
-        if fx < -2 || fy < -2 || fx > frame.w as i32 + 1 || fy > frame.h as i32 + 1 {
+        if fx < -6 || fy < -6 || fx > frame.w as i32 + 5 || fy > frame.h as i32 + 5 {
             continue;
         }
         let tint = (hash2(n.id, 0, 17) & 15) as u8;
-        let skin: Rgb = [204, 164, 124];
+        // Seen from above, a bare head is hair: dark, brown, fair or grey.
+        let hair: Rgb = [[62, 46, 34], [104, 70, 42], [168, 136, 82], [140, 136, 130]][(hash2(n.id, 0, 31) % 4) as usize];
         let trade = game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
         let watch = game.hall == Some(n.job);
         let (head, body): (Rgb, Rgb) = match n.state {
@@ -456,30 +463,53 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             _ if n.guest => ([176, 150, 116], [84 + tint, 100 + tint, 84]),
             _ if watch => ([150, 150, 160], [140 + tint, 40 + tint, 36]),
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
-            State::Build | State::ToBuild => (skin, [128 + tint, 104 + tint, 70]),
+            State::Build | State::ToBuild => (hair, [128 + tint, 104 + tint, 70]),
             State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage => match trade {
                 // Straw hats in the fields, red for the axe, green for the bow, grey dust for the mines.
-                Some(Kind::Woodcutter) => (skin, [132 + tint, 62 + tint, 50]),
-                Some(Kind::Hunter) => (skin, [62 + tint, 92 + tint, 58]),
+                Some(Kind::Woodcutter) => (hair, [132 + tint, 62 + tint, 50]),
+                Some(Kind::Hunter) => (hair, [62 + tint, 92 + tint, 58]),
                 Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
                 // Floury aprons, a fisher's blue, a stall-keeper's red.
-                Some(Kind::Mill | Kind::Bakery) => (skin, [214 + tint, 208 + tint, 196]),
-                Some(Kind::Dock) => (skin, [62 + tint, 96 + tint, 124]),
-                Some(Kind::Smithy) => (skin, [70 + tint, 54 + tint, 44]),
-                Some(Kind::Market) => (skin, [150 + tint, 70 + tint, 60]),
+                Some(Kind::Mill | Kind::Bakery) => (hair, [214 + tint, 208 + tint, 196]),
+                Some(Kind::Dock) => (hair, [62 + tint, 96 + tint, 124]),
+                Some(Kind::Smithy) => (hair, [70 + tint, 54 + tint, 44]),
+                Some(Kind::Market) => (hair, [150 + tint, 70 + tint, 60]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
-            _ => (skin, [86 + tint, 92 + tint, 112 + tint]),
+            _ => (hair, [86 + tint, 92 + tint, 112 + tint]),
         };
-        if !n.adult(day) {
-            // Children are half the size.
-            frame.put(fx, fy - (z == 1) as i32, head);
-            if z == 1 {
-                frame.put(fx, fy, body);
-            }
-            continue;
-        }
-        if z == 1 {
+        // Pixels across: a grown villager is 4 at full zoom, a child 2, and
+        // both shrink with the world as the view zooms out.
+        let size = (if n.adult(day) { 4 } else { 2 }) / z;
+        if size >= 4 {
+            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state)) {
+                (Act::Walk, Some(p))
+            } else if chopping {
+                (Act::Chop, None)
+            } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
+                (Act::Hammer, game.buildings.get(n.site as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)))
+            } else {
+                (Act::Stand, Some((n.tx, n.ty)))
+            };
+            let face = match toward.map(|(x, y)| (x - n.x, y - n.y)) {
+                Some((dx, dy)) if dx.abs().max(dy.abs()) > 0.3 => {
+                    if dx.abs() > dy.abs() {
+                        if dx > 0.0 { 1 } else { 3 }
+                    } else if dy > 0.0 {
+                        0
+                    } else {
+                        2
+                    }
+                }
+                _ => (hash2(n.id, 0, 23) % 4) as u8,
+            };
+            let (frames, fps) = act.frames();
+            let step = ((time + (hash2(n.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames;
+            let load = (n.carry > 0).then_some(if n.cargo == Cargo::Wood { [126, 92, 58] } else { [222, 200, 140] });
+            let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
+            let fig = Figure { face, act, step, head, body, load, lamp: watch };
+            figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
+        } else if size == 2 {
             // 2 x 2 with a shadow pixel to the south-east.
             frame.blend(fx + 1, fy + 1, [0, 0, 0], 90);
             frame.put(fx - 1, fy - 1, head);
@@ -492,13 +522,21 @@ fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             if watch {
                 frame.glow(fx + 1, fy - 1, [255, 214, 120]);
             }
-        } else if z == 2 {
+        } else if size == 1 {
             frame.put(fx, fy - 1, head);
             frame.put(fx, fy, body);
         } else {
             frame.put(fx, fy, head);
         }
     }
+}
+
+/// States in which a villager is walking a path.
+fn walking(s: State) -> bool {
+    matches!(
+        s,
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStore | State::ToFetch | State::ToDeliver | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave
+    )
 }
 
 /// Windmill sails: four arms turning over the tower, the cap turned into the

@@ -76,9 +76,11 @@ const fn disc(u: f32, v: f32, r: f32) -> Part {
 }
 
 const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 5.5, 10.5), rect(0.0, 0.0, 14.5, 6.5)];
-const HOUSE: [Part; 1] = [rect(0.0, 0.0, 5.5, 5.5)];
+// Homes are drawn at twice the scale of the other buildings: the first step
+// toward a world at twice the scale (dokumentation/roadmap.md).
+const HOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 10.5)];
 // Two storeys of stone and timber, as wide as two cottages.
-const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 11.5, 6.0)];
+const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 22.5, 12.0)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), disc(10.0, -1.0, 3.5)];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
 const WELL: [Part; 1] = [disc(0.0, 0.0, 3.0)];
@@ -208,8 +210,8 @@ impl Kind {
     /// Where its smoke rises, in local coordinates, if it has a fire.
     pub fn chimney(self) -> Option<(f32, f32)> {
         match self {
-            Kind::House => Some((3.0, -3.0)),
-            Kind::TownHouse => Some((-7.0, -3.0)),
+            Kind::House => Some((5.0, -8.0)),
+            Kind::TownHouse => Some((-15.0, -8.0)),
             Kind::TownHall => Some((-9.0, -3.0)),
             Kind::Tavern => Some((-6.0, -3.0)),
             Kind::Bakery => Some((0.0, -7.5)),
@@ -458,7 +460,7 @@ impl Pose {
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
             let in_body = parts[0].holds(u, v, 0.0);
-            let at_door = in_body && v > self.front() - 1.0 && u.abs() < if self.kind.is_home() { 1.0 } else { 2.0 };
+            let at_door = in_body && v > self.front() - 1.0 && u.abs() < 2.0;
             return if matches!(self.kind, Kind::FirePit | Kind::Well) {
                 M_STONE
             } else if at_door {
@@ -476,13 +478,17 @@ impl Pose {
         // A roof with its ridge along u, one with it along v, and one rising to a point.
         let gable_u = |style: u8| if pv.abs() < 0.5 { M_RIDGE } else { roof(style, front * pv.signum()) };
         let gable_v = |style: u8| if pu.abs() < 0.5 { M_RIDGE } else { roof(style, right * pu.signum()) };
+        // Every third course of a home's roof, counted from the ridge or peak, is a shade darker.
+        let course = |m: u8, from_top: f32| if (from_top as i32) % 3 == 2 && (m - M_ROOF) % ROOF_SHADES < ROOF_SHADES - 1 { m + 1 } else { m };
+        // A house's roof: four faces meeting at a peak, with the hips between them.
         let pyramid = |style: u8| {
-            if pu.abs() < 0.5 && pv.abs() < 0.5 {
+            let (au, av) = (pu.abs(), pv.abs());
+            if (au - av).abs() < 0.5 {
                 M_RIDGE
-            } else if pu.abs() > pv.abs() {
-                roof(style, right * pu.signum())
+            } else if au > av {
+                course(roof(style, right * pu.signum()), au)
             } else {
-                roof(style, front * pv.signum())
+                course(roof(style, front * pv.signum()), av)
             }
         };
         // A round thing: bright on the side toward the light, dark on the other.
@@ -500,14 +506,16 @@ impl Pose {
             (Kind::Bridge, _) => C_BRIDGE,
             // Slate over stone, two chimneys.
             (Kind::TownHouse, _) => {
-                if ((-8.0..-6.0).contains(&pu) || (6.0..8.0).contains(&pu)) && (-4.0..-2.0).contains(&pv) {
+                if ((-16.0..-13.0).contains(&pu) || (13.0..16.0).contains(&pu)) && (-9.0..-6.0).contains(&pv) {
                     M_CHIMNEY
+                } else if pv.abs() < 0.5 {
+                    M_RIDGE
                 } else {
-                    gable_u(2)
+                    course(roof(2, front * pv.signum()), pv.abs())
                 }
             }
             (Kind::House, _) => {
-                if (2.0..4.0).contains(&pu) && (-4.0..-2.0).contains(&pv) {
+                if (4.0..7.0).contains(&pu) && (-9.0..-6.0).contains(&pv) {
                     M_CHIMNEY
                 } else {
                     pyramid(style)
@@ -856,8 +864,8 @@ impl Pose {
             return;
         }
         let back = -self.front();
-        self.pixels(7.0, |x, y, u, v| {
-            if u.abs() < 4.5 && v < back - 1.0 && v > back - 6.0 {
+        self.pixels(14.0, |x, y, u, v| {
+            if u.abs() < 9.0 && v < back - 2.0 && v > back - 12.0 {
                 f(x, y);
             }
         });
@@ -870,8 +878,8 @@ impl Pose {
         }
         // Behind the house, at the corner of the garden: the sides are left
         // clear so the next house in the row can stand close.
-        for (u, v) in [(3.5, -7.0), (4.5, -7.0), (3.5, -8.0), (4.5, -8.0), (3.5, -9.0), (4.5, -9.0)] {
-            let (x, y) = self.world(u, v);
+        for k in 0..24 {
+            let (x, y) = self.world(7.0 + (k % 4) as f32, -13.0 - (k / 4) as f32);
             f(x.floor() as i32, y.floor() as i32);
         }
     }
@@ -884,7 +892,7 @@ impl Pose {
         }
         let front = self.front();
         self.pixels(4.0, |x, y, u, v| {
-            if u.abs() < 4.0 && v > front && v < front + 2.0 {
+            if u.abs() < 8.0 && v > front && v < front + 4.0 {
                 f(x, y);
             }
         });
@@ -922,7 +930,7 @@ impl Pose {
 
     /// A point on the porch, `along` (-1..=1) from one end to the other.
     pub fn porch_spot(&self, along: f32) -> (f32, f32) {
-        let (u, v) = (along * 3.0, self.front() + 1.0);
+        let (u, v) = (along * 6.0, self.front() + 2.0);
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 

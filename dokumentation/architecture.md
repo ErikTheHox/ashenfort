@@ -154,7 +154,13 @@ Per frame:
 1. **World** — for each framebuffer pixel: canopy, else cover, else ground by wear level, with
    per-pixel grain and a tiling noise that makes snow, ripening and tone come in patches.
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
-2. **People** — a head and a body; hidden under tree canopy.
+2. **People** — at full zoom a grown villager is a figure 4 pixels across the shoulders and 3
+   deep (`render/figure.rs`): head, shoulders and hands from straight above, facing the way it
+   walks or works (south, east, north or west), the hands swinging as it walks, a load held in
+   front, and a tool swung in frames: an axe at a tree, a hammer on a site, a sword (gallery
+   only, as nobody fights yet). Children, and everyone once zoomed out, are a head and a body.
+   Hidden under tree canopy, except a woodcutter at a tree, who is drawn standing back from the
+   trunk, facing it.
 3. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind; ash; snowfall.
 4. **Light** — ambient day/night colour, plus warm glow from fires, doors (with a spill down
    the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.

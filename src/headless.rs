@@ -1,6 +1,7 @@
 //! Runs the game without a window: scripted scenarios that write PNG screenshots.
 
 use crate::config::*;
+use crate::render::figure::{self, Act, Figure};
 use crate::render::{Camera, Frame, Renderer};
 use crate::sim::building::{Kind, Pose};
 use crate::sim::Game;
@@ -403,7 +404,7 @@ fn ui_shots(game: Game, args: &Args) {
 /// One of every building, at several angles, on open ground: to see that each
 /// can be told apart and that roofs are lit from one side whatever way they turn.
 fn gallery(args: &Args) {
-    let mut world = World::blank(512);
+    let mut world = World::blank(768);
     // Rock, coal and iron for the mines to stand by.
     for (x0, ground) in [(40, G_ROCK), (150, G_COAL), (260, G_IRON)] {
         for y in 300..360 {
@@ -461,9 +462,41 @@ fn gallery(args: &Args) {
             }
         }
     }
+    // The homes, at twice the scale of the other buildings.
+    for (kind, x, degrees) in [(Kind::House, 40.5, 90.0f32), (Kind::House, 84.5, 120.0), (Kind::TownHouse, 160.5, 90.0)] {
+        let (s, c) = degrees.to_radians().sin_cos();
+        if let Err(e) = game.place_built(Pose { span: 0, kind, x, y: 600.5, dx: c, dy: s }) {
+            println!("  could not place {}: {e}", kind.name());
+        }
+    }
     for (name, x, y) in [("gallery_top", 240.0, 135.0), ("gallery_mines", 240.0, 360.0), ("gallery_new", 180.0, 440.0)] {
         let mut frame = Frame::new(480, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
+    }
+    // Every pose of a grown villager: a row for each way it can face (south,
+    // east, north, west), a column for each frame. Below the homes, and again
+    // close up on bare grass.
+    let hair = [104, 70, 42];
+    let walker = (hair, [90, 96, 116], None);
+    let carrier = (hair, [90, 96, 116], Some([126, 92, 58]));
+    let woodcutter = (hair, [140, 66, 52], None);
+    let builder = (hair, [132, 108, 72], None);
+    let guard = ([150, 150, 160], [146, 44, 40], None);
+    let mut poses = vec![(Act::Stand, 0, walker), (Act::Walk, 0, walker), (Act::Walk, 1, walker), (Act::Walk, 0, carrier)];
+    for (act, who) in [(Act::Chop, woodcutter), (Act::Hammer, builder), (Act::Slash, guard)] {
+        poses.extend((0..act.frames().0).map(|step| (act, step, who)));
+    }
+    for (name, w, h, x, y, scale) in [("gallery_people", 240, 135, 120.0, 640.0, 6), ("gallery_poses", 200, 72, 600.0, 600.0, 7)] {
+        let mut frame = Frame::new(w, h);
+        renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+        let top = h as i32 - 66;
+        for face in 0..4u8 {
+            for (col, &(act, step, (head, body, load))) in poses.iter().enumerate() {
+                let fig = Figure { face, act, step, head, body, load, lamp: false };
+                figure::draw(&mut frame, 10 + col as i32 * 13, top + face as i32 * 16, &fig);
+            }
+        }
+        save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
     }
 }

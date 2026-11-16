@@ -79,7 +79,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `settle` | Marks only the town hall: everything else is built by the villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
 | `ui` | The player's view: HUD, farm aura, hover notes |
-| `gallery` | One of every building at several angles |
+| `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
 

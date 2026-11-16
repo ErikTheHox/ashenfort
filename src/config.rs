@@ -320,16 +320,16 @@ pub const PEOPLE_PER_FARM: usize = 20;
 /// A farm that is sowing or reaping takes this many hands more than its jobs.
 pub const FARM_HELPERS: u8 = 4;
 /// Houses are founded in rows: the next plot along a row is this far on from
-/// the last house (wall to wall, a pixel apart), the row across the street
-/// this far over, door facing door.
-pub const ROW_PLOT: f32 = 12.0;
-pub const ROW_STREET: f32 = 20.0;
+/// the last house (wall to wall, two pixels apart), the row across the street
+/// this far over, door facing door. Wider homes add their extra width.
+pub const ROW_PLOT: f32 = 23.0;
+pub const ROW_STREET: f32 = 39.0;
 /// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
 /// cross street before the next row begins.
 pub const ROW_LENGTH: usize = 5;
 /// The player's house snaps into a plot in a row when the cursor is this close to it.
-pub const SNAP_REACH: f32 = 10.0;
-pub const ROW_GAP: f32 = 12.0;
+pub const SNAP_REACH: f32 = 20.0;
+pub const ROW_GAP: f32 = 24.0;
 /// How much a plot that continues or faces a row counts for, and each house
 /// within NEIGHBOURHOOD pixels of it, against foot traffic close by (the
 /// summed wear of 81 points around it, at most about 20000): a plot in a row

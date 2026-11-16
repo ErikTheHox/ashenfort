@@ -33,7 +33,7 @@ fn run(game: &mut Game, ticks: u32) {
 fn foot_traffic_wears_a_consolidated_path() {
     let mut game = bare_game(1);
     game.place_built(pose(Kind::TownHall, 110.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [196.0, 216.0, 236.0, 256.0, 276.0, 296.0, 316.0] {
+    for y in [184.0, 208.0, 232.0, 256.0, 280.0, 304.0, 328.0] {
         game.place_built(pose(Kind::House, 400.0, y, -1.0, 0.0)).unwrap();
     }
     run(&mut game, 5 * DAY_TICKS);

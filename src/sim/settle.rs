@@ -720,15 +720,15 @@ impl Game {
     }
 }
 
-/// How far apart two homes stand side by side in a row: wall to wall, a
-/// pixel between.
+/// How far apart two homes stand side by side in a row: wall to wall, two
+/// pixels between.
 fn row_plot(a: Kind, b: Kind) -> f32 {
-    ROW_PLOT + (half_width(a) - 5.5) + (half_width(b) - 5.5)
+    ROW_PLOT + (half_width(a) - 10.5) + (half_width(b) - 10.5)
 }
 
 /// How far apart two homes stand across a street, door to door.
 fn row_street(a: Kind, b: Kind) -> f32 {
-    ROW_STREET + (a.front() - 5.5) + (b.front() - 5.5)
+    ROW_STREET + (a.front() - 10.5) + (b.front() - 10.5)
 }
 
 /// Half a home's width along its front.
