@@ -73,6 +73,7 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::F7, Key::Tool(Tool::Build(Kind::Archery))),
         (KeyCode::F8, Key::Tool(Tool::Build(Kind::Barracks))),
         (KeyCode::F10, Key::Tool(Tool::Build(Kind::Leatherworker))),
+        (KeyCode::F12, Key::Tool(Tool::Build(Kind::Swordsmen))),
         (KeyCode::F3, Key::Tool(Tool::Build(Kind::Logistics))),
         (KeyCode::Key6, Key::Tool(Tool::Build(Kind::Brewery))),
         (KeyCode::Key7, Key::Tool(Tool::Build(Kind::TownHouse))),

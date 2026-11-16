@@ -30,6 +30,7 @@ pub enum Kit {
     None,
     Spear,
     Bow,
+    Sword,
 }
 
 impl Act {
@@ -174,6 +175,20 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
             frame.put(lx - rx, ly - ry, SHIELD);
             frame.put(lx - rx + fx, ly - ry + fy, SHIELD_RIM);
             frame.put(lx + fx, ly + fy, SHIELD_RIM);
+        }
+        Kit::Sword => {
+            // The shield on the left arm; the blade held up in the right hand,
+            // unless it is being swung (drawn with the swing).
+            let (lx, ly) = hand(b'h');
+            frame.put(lx - rx, ly - ry, SHIELD);
+            frame.put(lx - rx + fx, ly - ry + fy, SHIELD_RIM);
+            frame.put(lx + fx, ly + fy, SHIELD_RIM);
+            if f.act != Act::Slash {
+                let (hx, hy) = hand(b'R');
+                for k in 1..=3 {
+                    frame.put(hx + fx * k, hy + fy * k, STEEL);
+                }
+            }
         }
         Kit::Bow => {
             // The bow across the front, held in the left hand; drawn, an

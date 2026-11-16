@@ -5,7 +5,7 @@ arrow supplies are **built only by the player**. The villagers raise everything 
 own when it is wanted:
 - a spearmen's and a bowmen's garrison from 60 people;
 - the weaponsmith's, the arrowsmith's and the leatherworker's once a garrison wants kit;
-- an armory from 100 people;
+- an armory and a swordsmen's garrison from 100 people;
 - guard posts on the roads in, from 50 people.
 
 Status: design, agreed piece by piece in conversation on 2026-11-16. Built in the phases at the end.
@@ -21,7 +21,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
 | Bowmen's garrison | Recruits and houses up to 60 bowmen |
 | Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
-| Swordsmen's garrison | Later, with swords |
+| Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield); villagers raise one from 100 people |
 | Wooden wall | Later: a palisade with a walkway as wide as a market stall, which soldiers walk along |
 | Wooden tower | Later: about the size of a house, dear to build, longer bow range; archers climb it. Holds 5 times the arrows its archers carry |
 
@@ -106,3 +106,8 @@ keep a stock in hand so a garrison can be refilled when it is needed.
    - **Cost:** 3 coin a day, and they are only hired while the coin covers 4 days of all the pay.
    - **Afterwards:** once the dead are gone and they are back at the garrison, they walk on.
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.
+   - *Swords done:*
+     - The weaponsmith makes swords from 2 iron and 1 coal.
+     - Swordsmen stand in the front line with the spearmen.
+     - They strike within 5 px for two blows every 1.4 seconds: closer in than a spear, but
+       quicker.

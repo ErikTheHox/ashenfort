@@ -213,13 +213,16 @@ impl Game {
                 return;
             }
         }
-        for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
-            let wanted = of(garrison) > of(kind) && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.hides > 0);
+        for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
+            let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.found_at(kind, &stores, (48.0, 120.0)) {
                 return;
             }
         }
-        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) > 0 && self.found_at(Kind::Armory, &stores, (48.0, 120.0)) {
+        if afford(Kind::Swordsmen) && stone(Kind::Swordsmen) && of(Kind::Swordsmen) == 0 && pop >= SWORDSMEN_PEOPLE && self.found_at(Kind::Swordsmen, &stores, (60.0, 180.0)) {
+            return;
+        }
+        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_at(Kind::Armory, &stores, (48.0, 120.0)) {
             return;
         }
         // A carpenter's, once there are people for carts and stores for barrels.

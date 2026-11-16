@@ -889,9 +889,11 @@ fn weaponsmith_arms_the_garrison() {
     game.set_stock(Cargo::Iron, 40);
     assert_eq!(game.armament(Kind::Weaponsmith), None, "no garrison, no arms wanted");
     game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    run(&mut game, 4 * DAY_TICKS);
-    assert!(game.spears > 0 && game.shields > 0, "spears {} and shields {} should have been made", game.spears, game.shields);
-    assert!(game.iron < 40, "spearheads take iron");
+    game.place_built(pose(Kind::Swordsmen, 380.0, 400.0, 0.0, -1.0)).unwrap();
+    game.set_stock(Cargo::Coal, 20);
+    run(&mut game, 6 * DAY_TICKS);
+    assert!(game.spears > 0 && game.shields > 0 && game.swords > 0, "spears {}, shields {} and swords {} should have been made", game.spears, game.shields, game.swords);
+    assert!(game.iron < 40 && game.coal < 20, "spearheads and blades take iron and coal");
 }
 
 /// A garrison enlists grown villagers while it has their kit and the coin to

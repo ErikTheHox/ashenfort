@@ -567,6 +567,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let (mut head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
             Arm::Spear => ([150, 152, 160], [70 + tint, 80 + tint, 120], Kit::Spear),
             Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
+            Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
         };
         // Armour over it: mail grey, leather brown. A hired sword keeps the
         // traveller's hood.
@@ -585,7 +586,11 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
             let fighting = s.fought < 16;
             let act = if fighting || s.drilling {
-                if kit == Kit::Bow { Act::Shoot } else { Act::Thrust }
+                match kit {
+                    Kit::Bow => Act::Shoot,
+                    Kit::Sword => Act::Slash,
+                    _ => Act::Thrust,
+                }
             } else if walking.is_some() {
                 Act::Walk
             } else {

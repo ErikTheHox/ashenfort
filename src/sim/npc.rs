@@ -122,6 +122,7 @@ pub enum Cargo {
     Shields,
     Leather,
     Mail,
+    Swords,
 }
 
 impl Cargo {
@@ -157,10 +158,11 @@ impl Cargo {
         Cargo::Shields,
         Cargo::Leather,
         Cargo::Mail,
+        Cargo::Swords,
     ];
 
     /// Arms and armour, kept in the armory.
-    pub const ARMS: [Cargo; 6] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::Leather, Cargo::Mail];
+    pub const ARMS: [Cargo; 7] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::Leather, Cargo::Mail, Cargo::Swords];
 
     /// Everything that can be eaten.
     pub const EDIBLE: [Cargo; 9] =
@@ -169,7 +171,7 @@ impl Cargo {
     pub fn name(self) -> &'static str {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
-            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR",
+            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS",
         ][self as usize]
     }
 }
@@ -801,6 +803,7 @@ impl Game {
                     Cargo::Bows => (Cargo::Wood, Cargo::Bows, 2, 1, BOW_TICKS),
                     // Nothing is brought for armour: the iron and coal come from the stores.
                     Cargo::Mail => (Cargo::Wood, Cargo::Mail, 0, 1, MAIL_TICKS),
+                    Cargo::Swords => (Cargo::Wood, Cargo::Swords, 0, 1, SWORD_TICKS),
                     _ => (Cargo::Wood, Cargo::Arrows, 1, 1, ARROW_TICKS),
                 })
             }
@@ -1771,7 +1774,7 @@ impl Game {
             // heads; iron armour two of iron and one of coal.
             let metal: &[(Cargo, u32)] = match to {
                 Cargo::Spears | Cargo::Arrows => &[(Cargo::Iron, 1)],
-                Cargo::Mail => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
+                Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
                 _ => &[],
             };
             if metal.iter().any(|&(c, k)| self.stock(c) < k) {

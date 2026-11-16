@@ -15,6 +15,14 @@ use super::*;
 pub enum Arm {
     Bow,
     Spear,
+    Sword,
+}
+
+impl Arm {
+    /// Spearmen and swordsmen stand in the front line.
+    pub fn front(self) -> bool {
+        self != Arm::Bow
+    }
 }
 
 /// What a soldier is doing.
@@ -135,7 +143,25 @@ impl Soldier {
 
 /// The kit a garrison issues to each recruit.
 fn kit(kind: Kind) -> &'static [(Cargo, u32)] {
-    if kind == Kind::Archery { &[(Cargo::Bows, 1), (Cargo::Arrows, ARROWS_CARRIED / ARROW_SHEAF)] } else { &[(Cargo::Spears, 1), (Cargo::Shields, 1)] }
+    match kind {
+        Kind::Archery => &[(Cargo::Bows, 1), (Cargo::Arrows, ARROWS_CARRIED / ARROW_SHEAF)],
+        Kind::Swordsmen => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
+        _ => &[(Cargo::Spears, 1), (Cargo::Shields, 1)],
+    }
+}
+
+/// What a garrison's soldiers fight with.
+fn arm_of(kind: Kind) -> Arm {
+    match kind {
+        Kind::Archery => Arm::Bow,
+        Kind::Swordsmen => Arm::Sword,
+        _ => Arm::Spear,
+    }
+}
+
+/// Garrisons, of every kind.
+pub fn is_garrison(kind: Kind) -> bool {
+    matches!(kind, Kind::Archery | Kind::Barracks | Kind::Swordsmen)
 }
 
 impl Game {
@@ -148,7 +174,7 @@ impl Game {
     pub(super) fn recruit(&mut self) {
         let day = self.clock.day();
         for g in 0..self.buildings.len() {
-            let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Archery | Kind::Barracks)) else { continue };
+            let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
             if b.residents as u32 >= GARRISON_SIZE {
                 continue;
             }
@@ -164,8 +190,7 @@ impl Game {
             }
             let n = self.npcs.swap_remove(i);
             self.release(&n);
-            let arm = if kind == Kind::Archery { Arm::Bow } else { Arm::Spear };
-            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm);
+            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm_of(kind));
             self.route_soldier(&mut s, g as u16);
             if let Some(b) = self.buildings[g].as_mut() {
                 b.residents += 1;
@@ -260,14 +285,15 @@ impl Game {
     /// When the dead come and there are too few soldiers to meet them -
     /// fewer than COUNTER_SOLDIERS for each - travellers out and about in
     /// the village are hired into the garrisons with room: bowmen while there
-    /// are fewer than three to each spearman, else spearmen. They bring their
+    /// are fewer than three to each man in the front line, else spearmen or
+    /// swordsmen. They bring their
     /// own weapons and leather armour, and cost MERCENARY_PAY a day.
     fn hire_mercenaries(&mut self) {
         let wanted = self.skeletons.len() * COUNTER_SOLDIERS;
         while self.soldiers.len() < wanted && self.coin >= (self.daily_pay() + MERCENARY_PAY) * GUARD_FUNDED {
-            let (spears, bows) = self.soldiers.iter().fold((0, 0), |(s, b), m| if m.arm == Arm::Spear { (s + 1, b) } else { (s, b + 1) });
+            let (front, bows) = self.soldiers.iter().fold((0, 0), |(f, b), m| if m.arm.front() { (f + 1, b) } else { (f, b + 1) });
             let room = |kind: Kind| (0..self.buildings.len()).find(|&g| self.buildings[g].as_ref().is_some_and(|b| b.built && b.kind() == kind && (b.residents as u32) < GARRISON_SIZE));
-            let first = if bows < spears * 3 { [Kind::Archery, Kind::Barracks] } else { [Kind::Barracks, Kind::Archery] };
+            let first = if bows < front * 3 { [Kind::Archery, Kind::Barracks, Kind::Swordsmen] } else { [Kind::Barracks, Kind::Swordsmen, Kind::Archery] };
             let Some((g, kind)) = first.into_iter().find_map(|k| room(k).map(|g| (g, k))) else { return };
             let Some(i) = (0..self.npcs.len()).find(|&i| {
                 let n = &self.npcs[i];
@@ -277,8 +303,7 @@ impl Game {
             };
             let n = self.npcs.swap_remove(i);
             self.release(&n);
-            let arm = if kind == Kind::Archery { Arm::Bow } else { Arm::Spear };
-            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm);
+            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm_of(kind));
             (s.merc, s.armour) = (true, 1);
             self.route_soldier(&mut s, g as u16);
             if let Some(b) = self.buildings[g].as_mut() {
@@ -398,8 +423,8 @@ impl Game {
         if !self.dead_near(cx, cy, THREAT_RADIUS) {
             return;
         }
-        let free = |arm: Arm| -> Vec<usize> { (0..self.soldiers.len()).filter(|&i| self.soldiers[i].lance == NONE && self.soldiers[i].arm == arm && matches!(self.soldiers[i].duty, Duty::Garrison | Duty::ToGarrison)).collect() };
-        let (mut spears, mut bows) = (free(Arm::Spear), free(Arm::Bow));
+        let free = |front: bool| -> Vec<usize> { (0..self.soldiers.len()).filter(|&i| self.soldiers[i].lance == NONE && self.soldiers[i].arm.front() == front && matches!(self.soldiers[i].duty, Duty::Garrison | Duty::ToGarrison)).collect() };
+        let (mut spears, mut bows) = (free(true), free(false));
         while !spears.is_empty() || !bows.is_empty() {
             let front: Vec<usize> = spears.drain(..spears.len().min(LANCE_FRONT)).collect();
             let back: Vec<usize> = bows.drain(..bows.len().min(LANCE_SIZE - front.len())).collect();
@@ -461,7 +486,7 @@ impl Game {
                 k += 1;
                 continue;
             }
-            let spears = self.lances[k].members.iter().any(|id| self.soldiers.iter().any(|s| s.id == *id && s.arm == Arm::Spear));
+            let spears = self.lances[k].members.iter().any(|id| self.soldiers.iter().any(|s| s.id == *id && s.arm.front()));
             let hold = if spears { SPEAR_REACH + 3.0 } else { BOW_RANGE * 0.7 };
             self.lances[k].facing = (dx / d, dy / d);
             if d > hold {
@@ -505,7 +530,7 @@ impl Game {
     /// side across the front, bowmen in rows of eight behind them.
     fn place_in(&self, k: usize, place: usize) -> (f32, f32) {
         let lance = &self.lances[k];
-        let front = lance.members.iter().filter(|id| self.soldiers.iter().any(|s| s.id == **id && s.arm == Arm::Spear)).count();
+        let front = lance.members.iter().filter(|id| self.soldiers.iter().any(|s| s.id == **id && s.arm.front())).count();
         let (fx, fy) = lance.facing;
         let (sx, sy) = (-fy, fx);
         let (back, across) = if place < front {
@@ -550,7 +575,11 @@ impl Game {
         self.step_to(s, at);
         let lance = &self.lances[s.lance as usize];
         s.look = (s.x + lance.facing.0 * 10.0, s.y + lance.facing.1 * 10.0);
-        let reach = if s.arm == Arm::Spear { SPEAR_REACH } else { BOW_RANGE };
+        let reach = match s.arm {
+            Arm::Spear => SPEAR_REACH,
+            Arm::Sword => SWORD_REACH,
+            Arm::Bow => BOW_RANGE,
+        };
         let Some(k) = self.nearest_dead(s.x, s.y, reach) else { return };
         let (tx, ty) = (self.skeletons[k].x, self.skeletons[k].y);
         s.look = (tx, ty);
@@ -562,6 +591,11 @@ impl Game {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(SPEAR_HIT);
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
+            }
+            Arm::Sword => {
+                let d = &mut self.skeletons[k];
+                d.hp = d.hp.saturating_sub(SWORD_HIT);
+                (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Bow if s.arrows > 0 => {
                 // Loosed at where they stand, a little off.

@@ -45,6 +45,7 @@ pub enum Kind {
     Archery,
     Barracks,
     Leatherworker,
+    Swordsmen,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -68,7 +69,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 32;
+pub const KINDS: usize = 33;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -246,6 +247,7 @@ impl Kind {
             Kind::Archery => "BOWMEN'S GARRISON",
             Kind::Barracks => "SPEARMEN'S GARRISON",
             Kind::Leatherworker => "LEATHERWORKER",
+            Kind::Swordsmen => "SWORDSMEN'S GARRISON",
         }
     }
 
@@ -285,7 +287,7 @@ impl Kind {
             Kind::Armory => &ARMORY,
             Kind::ArrowSupply => &ARROW_SUPPLY,
             Kind::Archery => &ARCHERY,
-            Kind::Barracks => &BARRACKS,
+            Kind::Barracks | Kind::Swordsmen => &BARRACKS,
             Kind::Leatherworker => &LEATHERWORKER,
         }
     }
@@ -337,7 +339,7 @@ impl Kind {
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker => 9600,
-            Kind::Archery | Kind::Barracks => 12800,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
         }
@@ -356,7 +358,7 @@ impl Kind {
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Tavern => 35,
-            Kind::Archery | Kind::Barracks => 40,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 40,
             Kind::Bridge => 50,
         }
     }
@@ -364,7 +366,7 @@ impl Kind {
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
         match self {
-            Kind::TownHouse | Kind::Armory | Kind::Archery | Kind::Barracks => 20,
+            Kind::TownHouse | Kind::Armory | Kind::Archery | Kind::Barracks | Kind::Swordsmen => 20,
             Kind::Weaponsmith => 10,
             _ => 0,
         }
@@ -970,7 +972,7 @@ impl Pose {
                 if pu.abs() > 4.5 || pv.abs() > 3.0 { M_FRAME } else { gable_u(1) }
             }
             // A garrison's hall under shingles, its gable ends of stone.
-            (Kind::Archery | Kind::Barracks, 0) => {
+            (Kind::Archery | Kind::Barracks | Kind::Swordsmen, 0) => {
                 if pu.abs() > 15.5 { masonry } else { gable_u(1) }
             }
             // The leatherworker's under shingles; a frame of poles with hides stretched on it.
@@ -984,6 +986,10 @@ impl Pose {
                 if ring < 1.0 { M_BANNER } else if ring < 3.0 { M_HAY } else { M_PADDOCK }
             }
             // The spearmen's drill yard: trodden earth, a rack of spears along the back.
+            // The swordsmen's: trodden earth, a row of pells - posts to cut at.
+            (Kind::Swordsmen, _) => {
+                if ((pu / 6.0).round() * 6.0 - pu).abs() < 1.0 && (pv + 3.0).abs() < 1.0 { M_FRAME } else { M_PADDOCK }
+            }
             (Kind::Barracks, _) => {
                 if pv < -6.5 && (pu.round() as i32).rem_euclid(2) == 0 { M_FRAME } else { M_PADDOCK }
             }

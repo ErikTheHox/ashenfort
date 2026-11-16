@@ -217,7 +217,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -379,6 +379,14 @@ pub const ARROW_SHEAF: u32 = 20;
 /// hides. Soldiers put it on at their garrison - bowmen leather first,
 /// spearmen iron - and fall to LEATHER_WOUNDS or IRON_WOUNDS more blows.
 pub const MAIL_TICKS: u32 = 900;
+/// A sword, from two units of iron and one of coal, takes SWORD_TICKS.
+/// Swordsmen stand in the front line with the spearmen: they strike within
+/// SWORD_REACH, for SWORD_HIT blows every SWORD_SWING ticks - closer in than
+/// a spear, but quicker.
+pub const SWORD_TICKS: u32 = 900;
+pub const SWORD_REACH: f32 = 5.0;
+pub const SWORD_HIT: u8 = 2;
+pub const SWORD_SWING: u16 = 28;
 pub const LEATHER_TICKS: u32 = 600;
 pub const LEATHER_WOUNDS: u8 = 1;
 pub const IRON_WOUNDS: u8 = 3;
@@ -487,6 +495,7 @@ pub const GUARD_POSTS: usize = 4;
 /// player's alone.
 pub const GARRISON_PEOPLE: usize = 60;
 pub const ARMORY_PEOPLE: usize = 100;
+pub const SWORDSMEN_PEOPLE: usize = 100;
 pub const GUARD_MAX: usize = 12;
 pub const GUARD_PAY: u32 = 1;
 pub const GUARD_FUNDED: u32 = 4;
@@ -497,21 +506,21 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 31;
+pub const GOODS: usize = 32;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour. What is brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6, 20, 30, 20, 20, 20, 20];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20];
+/// armour, iron armour, swords. What is brought in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6, 20, 30, 20, 20, 20, 20, 20];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20];
 /// A storage yard holds only what can stand out in the weather: wood, stone,
 /// coal, iron, stacked hay, and carts.
-pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6, 0, 0, 0, 0, 0, 0];
+pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6, 0, 0, 0, 0, 0, 0, 0];
 /// The armory keeps only arms and armour, and plenty of them: bows, sheaves
-/// of arrows, spears, shields, leather armour, iron armour. An arrow supply
+/// of arrows, spears, shields, leather armour, iron armour, swords. An arrow supply
 /// keeps only arrows, a few sheaves where the bowmen will want them.
-pub const ARMORY_STORE: [u32; 6] = [200, 600, 200, 200, 200, 200];
+pub const ARMORY_STORE: [u32; 7] = [200, 600, 200, 200, 200, 200, 200];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// Loose stones: how many pixels of them make a unit of stone, and how much
 /// one villager picks up before carrying it in.

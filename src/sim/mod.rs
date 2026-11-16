@@ -29,7 +29,6 @@ use std::sync::Arc;
 use sweep::{Sweep, Task};
 
 /// A head count by occupation.
-#[derive(Default)]
 pub struct Census {
     pub by_job: [usize; KINDS],
     /// How many places each kind of workplace has in all.
@@ -38,6 +37,12 @@ pub struct Census {
     pub building: usize,
     pub carrying: usize,
     pub children: usize,
+}
+
+impl Default for Census {
+    fn default() -> Census {
+        Census { by_job: [0; KINDS], places: [0; KINDS], no_job: 0, building: 0, carrying: 0, children: 0 }
+    }
 }
 
 /// A camp on the road: where a group stopped for the night.
@@ -171,6 +176,7 @@ pub struct Game {
     pub shields: u32,
     pub leather: u32,
     pub mail: u32,
+    pub swords: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -331,6 +337,7 @@ impl Game {
             shields: 0,
             leather: 0,
             mail: 0,
+            swords: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -502,7 +509,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail, s.swords][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -538,6 +545,7 @@ impl Game {
             Cargo::Shields => &mut self.shields,
             Cargo::Leather => &mut self.leather,
             Cargo::Mail => &mut self.mail,
+            Cargo::Swords => &mut self.swords,
         }
     }
 
@@ -795,8 +803,9 @@ impl Game {
         let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                let free = room(Kind::Barracks);
-                vec![(Cargo::Spears, free), (Cargo::Shields, free), (Cargo::Mail, bare(war::Arm::Spear) + free)]
+                let (spears, swords) = (room(Kind::Barracks), room(Kind::Swordsmen));
+                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + spears + swords;
+                vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords), (Cargo::Swords, swords), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (room(Kind::Archery), garrisons(Kind::Archery).map(|b| b.residents as u32).sum::<u32>());
@@ -811,7 +820,7 @@ impl Game {
             .filter(|&(c, want)| {
                 let metal = match c {
                     Cargo::Spears | Cargo::Arrows => self.iron > 0,
-                    Cargo::Mail => self.iron >= 2 && self.coal > 0,
+                    Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
                     _ => true,
                 };
                 self.stock(c) < want && self.stock(c) < self.capacity(c) && metal
