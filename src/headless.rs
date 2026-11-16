@@ -404,7 +404,7 @@ fn ui_shots(game: Game, args: &Args) {
 /// One of every building, at several angles, on open ground: to see that each
 /// can be told apart and that roofs are lit from one side whatever way they turn.
 fn gallery(args: &Args) {
-    let mut world = World::blank(768);
+    let mut world = World::blank(1024);
     // Rock, coal and iron for the mines to stand by.
     for (x0, ground) in [(40, G_ROCK), (150, G_COAL), (260, G_IRON)] {
         for y in 300..360 {
@@ -415,9 +415,12 @@ fn gallery(args: &Args) {
     }
     let mut game = Game::with_world(world, args.seed);
     game.autonomy = false;
-    let kinds = [
-        Kind::TownHall, Kind::House, Kind::Farm, Kind::FirePit, Kind::Warehouse, Kind::Woodcutter, Kind::Hunter,
-    ];
+    // Everything else needs a town hall first. It stands with the other
+    // kinds at twice the scale, which have rows of their own further down.
+    if let Err(e) = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
+        println!("  could not place TOWN HALL: {e}");
+    }
+    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Hunter];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
@@ -453,11 +456,20 @@ fn gallery(args: &Args) {
             w.ground[y * w.size + x] = crate::world::G_WATER;
         }
     }
-    for (i, kind) in [Kind::Tavern, Kind::Mill, Kind::Bakery, Kind::Market, Kind::Dock, Kind::Smithy, Kind::Well].iter().enumerate() {
+    for (i, kind) in [Kind::Mill, Kind::Bakery, Kind::Market, Kind::Dock, Kind::Smithy, Kind::Well].iter().enumerate() {
         for (k, degrees) in [270.0f32, 30.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
             let pose = Pose { span: 0, kind: *kind, x: 40.0 + i as f32 * 62.0 + 0.5, y: 462.5 - k as f32 * 36.0, dx: c, dy: s };
             if let Err(e) = game.place_built(pose) {
+                println!("  could not place {}: {e}", kind.name());
+            }
+        }
+    }
+    // A farm, a warehouse and the tavern, facing south and turned.
+    for (kind, x) in [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5)] {
+        for (y, degrees) in [(820.5, 90.0f32), (950.5, 20.0)] {
+            let (s, c) = degrees.to_radians().sin_cos();
+            if let Err(e) = game.place_built(Pose { span: 0, kind, x, y, dx: c, dy: s }) {
                 println!("  could not place {}: {e}", kind.name());
             }
         }
@@ -499,9 +511,15 @@ fn gallery(args: &Args) {
         }
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
     }
-    // The homes at night, their roof windows lit.
+    let mut frame = Frame::new(600, 270);
+    renderer.render(&game, &Camera { x: 300.0, y: 885.0, zoom: 1 }, &mut frame, 0.0);
+    save_png(&frame, &Path::new(&args.out).join("gallery_big.png"), 3);
+    // At night: lit roof windows and doors.
     game.clock.tick = DAY_TICKS as u64 * 93 / 100;
     let mut frame = Frame::new(240, 70);
     renderer.render(&game, &Camera { x: 120.0, y: 605.0, zoom: 1 }, &mut frame, 0.0);
     save_png(&frame, &Path::new(&args.out).join("gallery_homes_night.png"), 6);
+    let mut frame = Frame::new(600, 270);
+    renderer.render(&game, &Camera { x: 300.0, y: 885.0, zoom: 1 }, &mut frame, 0.0);
+    save_png(&frame, &Path::new(&args.out).join("gallery_big_night.png"), 3);
 }

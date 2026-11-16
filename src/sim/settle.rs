@@ -138,7 +138,7 @@ impl Game {
         // A tavern for every two hundred people and a market for a village
         // of some size, both where it is busiest.
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect();
-        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (18.0, 50.0)) {
+        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (48.0, 120.0)) {
             return;
         }
         // A market for every so many people, in a neighbourhood that has none.
@@ -328,7 +328,7 @@ impl Game {
         for _ in 0..32 {
             let (ax, ay) = producers[self.rng.below(producers.len() as u32) as usize];
             let (ux, uy) = self.unit();
-            let r = self.rng.range(24.0, 60.0);
+            let r = self.rng.range(48.0, 110.0);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
             let pose = Pose { span: 0, kind: Kind::Warehouse, x, y, dx, dy };

@@ -80,13 +80,16 @@ fn crops_spread_grow_and_yield_to_buildings() {
         }
     }
 
-    // Find a crop pixel well clear of the barn and build on it.
-    let (x, y) = (330usize..360)
-        .flat_map(|x| (275usize..300).map(move |y| (x, y)))
-        .find(|&(x, y)| is_crop(game.world.cover[game.world.idx(x, y)]))
-        .expect("some crops south of the barn");
-    let house = pose(Kind::House, x as f32 + 0.5, y as f32 + 0.5, 0.0, 1.0);
-    game.place(house).unwrap();
+    // Build a house on the field, on the first crop pixel where it fits.
+    let field: Vec<(usize, usize)> = (260usize..400)
+        .flat_map(|x| (186usize..326).map(move |y| (x, y)))
+        .filter(|&(x, y)| is_crop(game.world.cover[game.world.idx(x, y)]))
+        .collect();
+    let house = field
+        .iter()
+        .map(|&(x, y)| pose(Kind::House, x as f32 + 0.5, y as f32 + 0.5, 0.0, 1.0))
+        .find(|&house| game.place(house).is_ok())
+        .expect("a house fits somewhere on the field");
     house.pixels(0.0, |px, py, _, _| {
         assert!(game.world.cover[game.world.idx(px as usize, py as usize)] >= C_BUILDING);
     });
@@ -350,8 +353,8 @@ fn households_have_children() {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
     // No water on this map but what the wells give.
-    game.place_built(pose(Kind::Well, 225.0, 256.0, 1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::Well, 290.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Well, 212.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Well, 300.0, 256.0, 1.0, 0.0)).unwrap();
     game.food = 100_000;
     game.wood = 100_000;
     run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);

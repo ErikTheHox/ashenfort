@@ -6,7 +6,7 @@
 |---|---|
 | Stack | Rust, macroquad as a thin window shell, everything else drawn and simulated on the CPU |
 | Scale | 4096×4096 pixel map, 10,000+ villagers |
-| Size of things | Everything at twice the old scale, so villagers can show what they do (an axe or sword swing needs a 4-pixel tool on a 4-pixel body). Started 2026-11-16 with the homes (a house 21×21, a town house 45×25, their rows and streets) and grown villagers (4×3, facing, walking, swinging tools); the other buildings, trees, animals, roads and the map generator are still at the old scale |
+| Size of things | Everything at twice the old scale, so villagers can show what they do (an axe or sword swing needs a 4-pixel tool on a 4-pixel body). Started 2026-11-16 with the homes (a house 21×21, a town house 45×25, their rows and streets) and grown villagers (4×3, facing, walking, swinging tools); then the town hall (57×41), farm (barn 29×17, silo 15 across), warehouse (37×21) and tavern (65 wide), each with textured roofs, roof windows lit at night where people live or drink, and things in the yard. The workshops, mines, small buildings, trees, animals, roads and the map generator are still at the old scale |
 | Player role | A god, not a ruler: marks sites; villagers build, and provide for themselves |
 | Buildings | Any position, any angle, drawn in code |
 | Day and night | Dark nights with firelight |

@@ -58,9 +58,9 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             let (x, y, radius, strength) = match b.kind() {
                 Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 46.0, 1.15),
-                Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.8),
+                Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 48.0, 0.8),
                 // The tavern is never dark.
-                Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 22.0, 1.0),
+                Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 44.0, 1.0),
                 // A baker's oven burns through the night.
                 Kind::Bakery => (b.pose.x - b.pose.dx * 7.5, b.pose.y - b.pose.dy * 7.5, 14.0, 0.7),
                 Kind::Smithy => (b.pose.x - b.pose.dy * 8.5, b.pose.y + b.pose.dx * 8.5, 14.0, 0.8),
