@@ -141,6 +141,13 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Economy, phase 6: the carpenter (2026-11-16)
+
+- **Carpenter** (the rightmost building in the workshops picture): a planked workshop with an open lean-to (a sawhorse with a log across it). Barrels and a cart's frame stand by the door, with boards stacked at the end.
+- **What it makes:** barrels, carts or horse carts, whichever the village is furthest short of.
+- **Barrels:** the brewery fills one with every batch. They give a store more room for food and ale, and keep fish and meat from spoiling.
+- **Self-built village:** `village_settled_after.png` shows a village that built itself. At about 230 people it had founded a carpenter's, which had made about 220 barrels and 10 carts.
+
 ## Economy, phase 5: hay and horses (2026-11-16)
 
 - **Horse gins:** each mine has one past its shed, a fenced ring round a pole. Two horses walk it while the miners work, which you can see in the top row of the mines picture. Otherwise they rest in the pen beside it, by the hay and a trough.
