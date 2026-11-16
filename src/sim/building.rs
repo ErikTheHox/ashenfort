@@ -75,9 +75,8 @@ const fn disc(u: f32, v: f32, r: f32) -> Part {
     Part { u, v, shape: Shape::Disc(r) }
 }
 
-// Every kind but the bridge is drawn at twice the old scale, on the way to a
-// world at twice the scale (dokumentation/roadmap.md). A bridge keeps the old
-// width until the roads it carries are widened.
+// Every kind is drawn at twice the old scale, on the way to a world at twice
+// the scale (dokumentation/roadmap.md).
 const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 10.5, 20.5), rect(0.0, 0.0, 28.5, 12.5)];
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 10.5)];
 // Two storeys of stone and timber, as wide as two cottages.
@@ -92,7 +91,7 @@ const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), disc(0.0, -22.0, 14.0)];
 // A brewhouse with two round copper vats beside it.
 const BREWERY: [Part; 3] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
-const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 4.5, 30.0)];
+const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 8.5, 30.0)];
 /// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST.
 pub const BRIDGE_SHORTEST: u8 = 8;
 pub const BRIDGE_LONGEST: u8 = 30;
@@ -100,7 +99,7 @@ static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
     let mut all = [BRIDGE; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize];
     let mut i = 0;
     while i < all.len() {
-        all[i] = [rect(0.0, 0.0, 4.5, (BRIDGE_SHORTEST as usize + i) as f32)];
+        all[i] = [rect(0.0, 0.0, 8.5, (BRIDGE_SHORTEST as usize + i) as f32)];
         i += 1;
     }
     all
@@ -455,7 +454,7 @@ impl Pose {
         let mine = self.kind.quarries().is_some();
         // A bridge is not built up but walked on: planks, with a rail each side.
         if self.kind == Kind::Bridge {
-            return if u.abs() > 3.5 { C_RAIL } else { C_BRIDGE };
+            return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
         }
 
         // The outline runs around the whole shape, and between its parts.
@@ -894,11 +893,11 @@ impl Pose {
                 world.canopy[i] = 0;
             }
         });
-        let patch = if self.kind.is_home() { -1 } else { 2 };
+        let patch = if self.kind.is_home() { -1 } else { 4 };
         for dy in -patch..=patch {
             for dx in -patch..=patch {
                 let (x, y) = (door.0 as i32 + dx, door.1 as i32 + dy);
-                if dx * dx + dy * dy <= 6 && world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
+                if dx * dx + dy * dy <= 24 && world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
                     world.add_wear(x as usize, y as usize, 150);
                 }
             }

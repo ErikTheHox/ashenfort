@@ -526,9 +526,9 @@ impl World {
         }
     }
 
-    /// One step of an old road: a few pixels of packed earth.
+    /// One step of an old road: a round patch of packed earth six pixels across.
     fn lay_road(&mut self, (cx, cy): (f32, f32)) {
-        for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)] {
+        for (ox, oy) in (-2i32..=3).flat_map(|ox| (-2i32..=3).map(move |oy| (ox, oy))).filter(|&(ox, oy)| (2 * ox - 1).pow(2) + (2 * oy - 1).pow(2) <= 36) {
             let (x, y) = (cx as i32 + ox, cy as i32 + oy);
             if self.inside(x, y) {
                 let i = self.idx(x as usize, y as usize);
@@ -540,7 +540,7 @@ impl World {
     }
 
     /// An old wooden bridge in a straight line from one bank to the other: a
-    /// deck seven planks wide, railed at its sides, the road running on to it.
+    /// deck thirteen pixels wide, railed at its sides, the road running on to it.
     fn lay_old_bridge(&mut self, from: (f32, f32), to: (f32, f32)) {
         let (dx, dy) = (to.0 - from.0, to.1 - from.1);
         let len = (dx * dx + dy * dy).sqrt().max(1.0);
@@ -552,11 +552,11 @@ impl World {
                 self.lay_road((cx, cy));
                 continue;
             }
-            for o in -3i32..=3 {
+            for o in -6i32..=6 {
                 let (x, y) = ((cx - uy * o as f32) as i32, (cy + ux * o as f32) as i32);
                 if self.inside(x, y) {
                     let j = self.idx(x as usize, y as usize);
-                    self.cover[j] = if o.abs() == 3 { C_RAIL } else { C_BRIDGE };
+                    self.cover[j] = if o.abs() >= 5 { C_RAIL } else { C_BRIDGE };
                 }
             }
         }
@@ -785,17 +785,22 @@ impl World {
         }
     }
 
-    /// Wear left by one footstep: the pixel itself and a little on its neighbours.
+    /// Wear left by one footstep: the two-by-two pixels under the foot, and a
+    /// little on the ring of pixels round them.
     pub fn footstep(&mut self, x: i32, y: i32) {
-        if x < 1 || y < 1 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
+        if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
             return;
         }
-        let (x, y) = (x as usize, y as usize);
-        self.add_wear(x, y, WEAR_STEP);
-        self.add_wear(x + 1, y, WEAR_SPILL);
-        self.add_wear(x - 1, y, WEAR_SPILL);
-        self.add_wear(x, y + 1, WEAR_SPILL);
-        self.add_wear(x, y - 1, WEAR_SPILL);
+        let (x, y) = (x as usize - 1, y as usize - 1);
+        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            self.add_wear(x + dx, y + dy, WEAR_STEP);
+        }
+        for k in 0..2 {
+            self.add_wear(x - 1, y + k, WEAR_SPILL);
+            self.add_wear(x + 2, y + k, WEAR_SPILL);
+            self.add_wear(x + k, y - 1, WEAR_SPILL);
+            self.add_wear(x + k, y + 2, WEAR_SPILL);
+        }
     }
 
     /// Decays a slice of the worn chunks; every chunk gets its turn once per

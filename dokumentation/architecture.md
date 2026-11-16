@@ -21,8 +21,8 @@ Nothing follows a tile grid. A building's footprint is a few rectangles and disc
 rotated coordinates (`Kind::parts`), rasterised into `cover`; a house placed on a field simply
 overwrites the crop. Each roof pixel's material encodes one of five shades, chosen by how
 squarely that face of the roof looks toward the world's one light, so shading stays consistent
-whatever way a building is turned. On every building but the bridge, now drawn at twice
-the scale, a roof is textured by nudging that shade a step, in the building's
+whatever way a building is turned. On every building, now drawn at twice the scale,
+a roof is textured by nudging that shade a step, in the building's
 own coordinates so the pattern turns with it: thatch in streaks down the slope, wood shingles in
 staggered rows, tiles in ribs, planks down the slope with the odd paler board, weathered patches on
 the faces turned from the light, soot round a house's chimney. Stonework (the town hall's walls, ovens, forges,
@@ -49,7 +49,9 @@ regrowth, game breeding.
 
 ## Roads
 
-Each footstep adds wear to the pixel stepped on and a little to its neighbours. Wear decays
+Each footstep adds wear to the two-by-two pixels under the foot and a little to the ring round
+them; villagers walk 1.4 pixels a tick, so at twice the scale a road wears as fast per pixel as it
+did before, only twice as wide. Wear decays
 *proportionally*, so it settles at a level that reflects traffic: a faint trace for one walker,
 packed dirt for a main street, and nothing a year after a path is abandoned. Wear kills crops
 and, at high levels, tree canopy — so forest trails become visible.
@@ -57,12 +59,13 @@ and, at high levels, tree canopy — so forest trails become visible.
 Worn ground is cheaper to walk, which is the feedback loop that turns traffic into roads. Three
 measures keep it from degenerating into grid staircases or a star of separate lines:
 
-- Wear is blurred over the cells two either way before it becomes a cost, so trails running
+- Wear is blurred over the cells four either way before it becomes a cost, so trails running
   close together merge into one.
 - Worn ground is at most about three times as cheap as grass. More gives absurd detours.
 - A bridge costs ten times ordinary ground, so people cross one only when they must.
 - Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
-  and each walker strays a pixel or two, so busy roads widen instead of becoming a 1-pixel line.
+  and each walker strays up to three pixels, so busy roads widen to some ten pixels instead of
+  becoming a thin line.
 
 Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
 around the town hall is where people walk *between*: they eat at the nearest store, each

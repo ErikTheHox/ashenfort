@@ -355,7 +355,7 @@ impl Game {
                 }
             }
             State::Porch => {
-                self.drift(n, 0.2);
+                self.drift(n, 0.4);
                 if my_turn {
                     if phase != Phase::Night || watch {
                         self.decide(n, phase, now.day);
@@ -373,7 +373,7 @@ impl Game {
                 // until they are called in.
                 // Re-aimed on arrival, and every so often on the way, so the
                 // gang moves as one as its meeting point wanders.
-                if self.drift(n, 0.8) || (now.tick + n.id as u64).is_multiple_of(30) {
+                if self.drift(n, 1.6) || (now.tick + n.id as u64).is_multiple_of(30) {
                     self.pick_play_spot(n);
                 }
                 if my_turn {
@@ -400,7 +400,7 @@ impl Game {
             State::Forage => self.forage(n, phase, now.day),
             State::Build => self.build(n, phase, now.day, my_turn),
             State::Loiter => {
-                self.drift(n, 0.25);
+                self.drift(n, 0.5);
                 if my_turn {
                     if self.rng.below(24) == 0 {
                         self.pick_loiter_spot(n);
@@ -1306,7 +1306,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         let every = ((MINE_TICKS as f32 / (self.mine_yield(b) * self.tool_pace)) as u32).max(1);
-        if self.drift(n, 0.4) && n.work.is_multiple_of(40) {
+        if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);
         }
         n.work += 1;
@@ -1393,7 +1393,7 @@ impl Game {
         if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
             return self.rethink(n, phase, day);
         }
-        if self.drift(n, 0.4) && n.work.is_multiple_of(40) {
+        if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);
         }
         n.work += 1;
@@ -1471,7 +1471,7 @@ impl Game {
         if phase != Phase::Day || !wanted {
             return self.rethink(n, phase, day);
         }
-        if !self.drift(n, 0.5) {
+        if !self.drift(n, 1.0) {
             return;
         }
         if n.timer > 0 {
@@ -1517,7 +1517,7 @@ impl Game {
         if phase != Phase::Day || n.carry >= PACK {
             return self.rethink(n, phase, day);
         }
-        if !self.drift(n, 0.55) {
+        if !self.drift(n, 1.1) {
             return;
         }
         if n.timer > 0 {
@@ -1557,7 +1557,7 @@ impl Game {
                 return;
             }
         }
-        self.drift(n, 0.3);
+        self.drift(n, 0.6);
         let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
         // Building uses up wood as it goes; with none left the work stops.
         let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
@@ -1594,7 +1594,9 @@ impl Game {
         if d < 0.6 {
             return true;
         }
-        let (nx, ny) = (n.x + dx / d * speed, n.y + dy / d * speed);
+        // Never past the spot: at a walking pace a step can be longer than what is left.
+        let step = speed.min(d);
+        let (nx, ny) = (n.x + dx / d * step, n.y + dy / d * step);
         if !self.open_px(nx, ny) {
             n.tx = n.x;
             n.ty = n.y;

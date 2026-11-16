@@ -77,8 +77,8 @@ a dock shows the fish left in its waters.
 Six old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in
 to the edge of the starting glade.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
-them, and nothing is built or sown on them. Where one meets water an old wooden bridge carries
-it straight across to the other bank; roads never run through water. Of a dozen ways each road
+them, and nothing is built or sown on them. An old road is six pixels across. Where one meets water an old wooden
+bridge, thirteen pixels wide, carries it straight across to the other bank; roads never run through water. Of a dozen ways each road
 could wind, it takes the one with the shortest crossing, so old roads bridge rivers, not lakes. Travellers come in by one road and leave by another, and newcomers arrive by them too,
 so the town's paths join them early.
 
@@ -131,7 +131,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes; ale is drunk at the tavern first |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, an anvil and a quenching trough | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
-| Bridge | `Z` | Plank deck with rails | — | 50 | The only way over water |
+| Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
 | Woodcutter | `L` | Shingled cabin and round stone tower, split logs and a chopping block | 2 | 0 | Fells trees, as far away as it takes, and replants |
 | Forager | `U` | Thatched round hut and a tent of hides, a rack of hides drying | 2 | 10 | Roams the woods for game, mushrooms and berries |
 | Stone mine | `M` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front | 3 | 20 | Digs stone at a stone node |

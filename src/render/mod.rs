@@ -243,7 +243,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             if cov == C_RAIL {
                 pal.mat[M_RIDGE as usize]
             } else {
-                if (x + y).is_multiple_of(3) {
+                if ((x + y) / 2).is_multiple_of(3) {
                     f = (f * 214) >> 8;
                 }
                 pal.mat[M_FRAME as usize]

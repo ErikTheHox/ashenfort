@@ -88,7 +88,7 @@ pub const CHORD_SLACK: f32 = 1.05;
 
 // --- People ----------------------------------------------------------------
 /// Walking speed in pixels per tick.
-pub const NPC_SPEED: f32 = 0.7;
+pub const NPC_SPEED: f32 = 1.4;
 /// Walking is faster on ground others have walked before, and the more it has
 /// been walked the faster: from nothing extra on fresh ground up to this much
 /// on a road worn as far as it goes. Faster paths draw more feet, which wears

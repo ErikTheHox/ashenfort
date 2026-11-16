@@ -50,7 +50,8 @@ fn foot_traffic_wears_a_consolidated_path() {
     }
     assert_eq!(walked, columns.len(), "the path should be unbroken from the hall to the houses");
     assert!(dirt_pixels >= columns.len(), "most of it should have worn down to dirt ({dirt_pixels} dirt pixels)");
-    assert!(dirt_pixels <= columns.len() * 8, "traffic should share one path, not smear ({dirt_pixels} dirt pixels)");
+    // A road at twice the scale is some ten pixels wide.
+    assert!(dirt_pixels <= columns.len() * 16, "traffic should share one path, not smear ({dirt_pixels} dirt pixels)");
 }
 
 /// A farm sows the free ground around it; the crop then grows through its
