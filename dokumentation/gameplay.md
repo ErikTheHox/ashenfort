@@ -122,7 +122,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store |
 | Storage yard | `5` | A yard of trodden earth behind a rail fence, its piles of logs, stone, coal and iron as high as the stores are full | — | 8 | Stores wood, stone, coal and iron in the open (200, 150, 100, 100); quick to build |
 | Tavern | `K` | The longest house in the village: a thatched inn with two chimneys, a row of windows lit at night and a red sign, a storehouse with barrels behind one end, a stable behind the other, four tables with benches and four lanterns in front | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
-| Market | `R` | Three striped stalls with stock behind them, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
+| Market | `R` | Three striped stalls with stock behind them | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a planked pier about as long as a river is wide, barrels for the catch | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
@@ -337,8 +337,7 @@ water - which the haulers bring from the nearest store that has it, like any oth
 loads at a time, and urgently when the market has run out of what it wants. Households eat
 supper at the market near them if it has food, else at a store, and draw their day's water from
 it. All of that only while someone minds a stall: a market with nobody at it is brought nothing
-and hands nothing out. Travellers buy their provisions from its stalls. A market sets out more
-stalls the more it holds.
+and hands nothing out. Travellers buy their provisions from its stalls.
 
 Ale is drunk at the tavern first: of an evening every grown-up there has a mug while there is
 any. At supper the rest of the village has one too, while more than 20 is left. The more of the

@@ -149,7 +149,6 @@ impl Renderer {
         camps_pass(game, cam, flicker, frame);
         carts_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
-        stalls_pass(game, cam, frame);
         yards_pass(game, cam, frame);
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
@@ -658,33 +657,6 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 if k >= 4 {
                     let (fx, fy) = cam.to_frame(frame.w, frame.h, x + px / len, y + py / len);
                     frame.put(fx, fy, [214, 208, 194]);
-                }
-            }
-        }
-    }
-}
-
-/// A market's stalls: more of them, round about it, the more it holds - a
-/// striped awning over a counter of goods, up to eight. Only to look at.
-fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
-    if cam.zoom > 2 {
-        return;
-    }
-    const AWNINGS: [Rgb; 4] = [[150, 40, 38], [214, 178, 84], [70, 110, 150], [100, 140, 70]];
-    const RING: [(f32, f32); 8] = [(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (0.0, 1.4), (0.0, -1.4), (-1.4, 0.0), (1.4, 0.0)];
-    let z = cam.zoom;
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Market) {
-        let held = b.goods.iter().sum::<u32>();
-        let stalls = (1 + held / 12).min(8) as usize;
-        for (k, (u, v)) in RING.iter().enumerate().take(stalls) {
-            let (x, y) = b.pose.world(u * 32.0, v * 26.0);
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            // A stall is a few pixels: a striped awning over a counter.
-            let (w, h) = if z == 1 { (4, 4) } else { (2, 2) };
-            for dy in -h..h {
-                for dx in -w..=w {
-                    let colour = if dy < 0 { if (dx >> (z == 1) as i32) & 1 == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
-                    frame.put(fx + dx, fy + dy, colour);
                 }
             }
         }
