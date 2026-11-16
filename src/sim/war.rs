@@ -62,6 +62,8 @@ pub struct Arrow {
     pub vy: f32,
     /// Ticks until it comes down.
     pub left: u16,
+    /// Iron-headed, or of wood alone (and less likely to do harm).
+    pub iron: bool,
 }
 
 pub struct Soldier {
@@ -70,8 +72,9 @@ pub struct Soldier {
     pub y: f32,
     pub garrison: u16,
     pub arm: Arm,
-    /// Arrows in the quiver.
+    /// Arrows in the quiver, and how many of them are iron-headed.
     pub arrows: u8,
+    pub iron_arrows: u8,
     /// Days gone without a meal, and blows taken.
     pub hunger: u8,
     pub wounds: u8,
@@ -96,7 +99,7 @@ pub struct Soldier {
 
 impl Soldier {
     fn new(id: u32, x: f32, y: f32, garrison: u16, arm: Arm) -> Soldier {
-        let arrows = if arm == Arm::Bow { ARROWS_CARRIED as u8 } else { 0 };
+        let arrows = 0;
         Soldier {
             id,
             x,
@@ -104,6 +107,7 @@ impl Soldier {
             garrison,
             arm,
             arrows,
+            iron_arrows: 0,
             hunger: 0,
             wounds: 0,
             duty: Duty::ToGarrison,
@@ -144,7 +148,8 @@ impl Soldier {
 /// The kit a garrison issues to each recruit.
 fn kit(kind: Kind) -> &'static [(Cargo, u32)] {
     match kind {
-        Kind::Archery => &[(Cargo::Bows, 1), (Cargo::Arrows, ARROWS_CARRIED / ARROW_SHEAF)],
+        // (And a quiver of arrows, of either kind: `Game::fill_quiver`.)
+        Kind::Archery => &[(Cargo::Bows, 1)],
         Kind::Swordsmen => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
         _ => &[(Cargo::Spears, 1), (Cargo::Shields, 1)],
     }
@@ -180,7 +185,8 @@ impl Game {
             }
             let (kind, at) = (b.kind(), (b.pose.x, b.pose.y));
             let paid = (self.daily_pay() + SOLDIER_PAY) * GUARD_FUNDED;
-            if kit(kind).iter().any(|&(c, n)| self.stock(c) < n) || self.coin < paid {
+            let quiver = kind != Kind::Archery || (self.arrows + self.wood_arrows) * ARROW_SHEAF >= ARROWS_CARRIED;
+            if kit(kind).iter().any(|&(c, n)| self.stock(c) < n) || !quiver || self.coin < paid {
                 continue;
             }
             let Some(i) = self.recruit_from(day) else { return };
@@ -191,6 +197,7 @@ impl Game {
             let n = self.npcs.swap_remove(i);
             self.release(&n);
             let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm_of(kind));
+            self.fill_quiver(&mut s, g as u16);
             self.route_soldier(&mut s, g as u16);
             if let Some(b) = self.buildings[g].as_mut() {
                 b.residents += 1;
@@ -305,6 +312,9 @@ impl Game {
             self.release(&n);
             let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm_of(kind));
             (s.merc, s.armour) = (true, 1);
+            if s.arm == Arm::Bow {
+                (s.arrows, s.iron_arrows) = (ARROWS_CARRIED as u8, ARROWS_CARRIED as u8);
+            }
             self.route_soldier(&mut s, g as u16);
             if let Some(b) = self.buildings[g].as_mut() {
                 b.residents += 1;
@@ -388,9 +398,8 @@ impl Game {
                         continue;
                     };
                     if (door.0 - s.x).hypot(door.1 - s.y) < 4.0 {
-                        let got = self.take(s.store, Cargo::Arrows, (ARROWS_CARRIED / ARROW_SHEAF).saturating_sub(s.arrows as u32 / ARROW_SHEAF));
-                        self.tally(Cargo::Arrows, 0, got);
-                        s.arrows = (s.arrows as u32 + got * ARROW_SHEAF).min(ARROWS_CARRIED) as u8;
+                        let store = s.store;
+                        self.quiver_from(s, |game, c, n| game.take(store, c, n));
                         s.duty = Duty::Line;
                     } else {
                         self.step_to(s, door);
@@ -421,14 +430,15 @@ impl Game {
                 let Some(k) = self.nearest_dead(at.0, at.1, BOW_RANGE * TOWER_REACH) else { continue };
                 let target = (self.skeletons[k].x, self.skeletons[k].y);
                 self.npcs[i].look = target;
-                if !(self.clock.tick + self.npcs[i].id as u64).is_multiple_of(SHOOT_TICKS as u64) || !self.draw_arrow(tower) {
+                if !(self.clock.tick + self.npcs[i].id as u64).is_multiple_of(SHOOT_TICKS as u64) {
                     continue;
                 }
+                let Some(iron) = self.draw_arrow(tower) else { continue };
                 let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * ARROW_SPREAD;
                 let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
                 let d = (ax - at.0).hypot(ay - at.1).max(0.01);
                 let left = (d / ARROW_SPEED).ceil() as u16;
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left });
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron });
             }
         }
     }
@@ -440,21 +450,29 @@ impl Game {
 
     /// An arrow from the tower's store: the loose ones first, then a new
     /// sheaf opened. False if it has none.
-    fn draw_arrow(&mut self, tower: u16) -> bool {
-        let loose = self.buildings[tower as usize].as_ref().map_or(0, |b| b.stored);
-        if loose == 0 {
-            if self.take(tower, Cargo::Arrows, 1) == 0 {
-                return false;
-            }
-            self.tally(Cargo::Arrows, 0, 1);
-            if let Some(b) = self.buildings[tower as usize].as_mut() {
+    /// (The loose iron-headed ones are counted in `Building::stored`, the
+    /// wooden in `Building::input`; iron is shot first.) None if it has none,
+    /// else whether the arrow is iron-headed.
+    fn draw_arrow(&mut self, tower: u16) -> Option<bool> {
+        let Some(b) = self.buildings[tower as usize].as_ref() else { return None };
+        if b.stored == 0 && b.input == 0 {
+            let c = Cargo::QUIVER.into_iter().find(|&c| self.take(tower, c, 1) == 1)?;
+            self.tally(c, 0, 1);
+            let b = self.buildings[tower as usize].as_mut()?;
+            if c == Cargo::Arrows {
                 b.stored = ARROW_SHEAF as u8;
+            } else {
+                b.input = ARROW_SHEAF as u8;
             }
         }
-        if let Some(b) = self.buildings[tower as usize].as_mut() {
+        let b = self.buildings[tower as usize].as_mut()?;
+        if b.stored > 0 {
             b.stored -= 1;
+            Some(true)
+        } else {
+            b.input -= 1;
+            Some(false)
         }
-        true
     }
 
     /// A bowman tops up their quiver from the stores nearest `at`.
@@ -463,10 +481,23 @@ impl Game {
             return;
         }
         let at = self.buildings.get(garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
-        let want = (ARROWS_CARRIED - s.arrows as u32).div_ceil(ARROW_SHEAF);
-        let got = self.take_near(Cargo::Arrows, want, at);
-        self.tally(Cargo::Arrows, 0, got);
-        s.arrows = (s.arrows as u32 + got * ARROW_SHEAF).min(ARROWS_CARRIED) as u8;
+        self.quiver_from(s, |game, c, n| game.take_near(c, n, at));
+    }
+
+    /// Fills a quiver with sheaves taken by `take`: iron-headed arrows
+    /// first, then wooden ones.
+    fn quiver_from(&mut self, s: &mut Soldier, take: impl Fn(&mut Game, Cargo, u32) -> u32) {
+        for c in Cargo::QUIVER {
+            let want = (ARROWS_CARRIED - s.arrows as u32).div_ceil(ARROW_SHEAF);
+            let got = take(self, c, want);
+            self.tally(c, 0, got);
+            let room = ARROWS_CARRIED - s.arrows as u32;
+            let more = (got * ARROW_SHEAF).min(room) as u8;
+            s.arrows += more;
+            if c == Cargo::Arrows {
+                s.iron_arrows += more;
+            }
+        }
     }
 
     /// While any of the dead are within THREAT_RADIUS of the town hall, the
@@ -661,8 +692,10 @@ impl Game {
                 let (ax, ay) = (tx + spread(&mut self.rng), ty + spread(&mut self.rng));
                 let d = (ax - s.x).hypot(ay - s.y).max(0.01);
                 let left = (d / ARROW_SPEED).ceil() as u16;
-                self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left });
+                let iron = s.iron_arrows > 0;
+                self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron });
                 s.arrows -= 1;
+                s.iron_arrows -= iron as u8;
                 (s.cool, s.fought) = (SHOOT_TICKS, 0);
             }
             Arm::Bow => {
@@ -679,7 +712,7 @@ impl Game {
             .iter()
             .copied()
             .filter_map(|i| {
-                let b = self.buildings[i as usize].as_ref().filter(|b| b.goods[Cargo::Arrows as usize] > 0)?;
+                let b = self.buildings[i as usize].as_ref().filter(|b| Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0))?;
                 let d = (b.pose.x - x).hypot(b.pose.y - y);
                 (d < REFILL_REACH).then_some((d, i))
             })
@@ -728,7 +761,10 @@ impl Game {
             if a.left > 0 {
                 return true;
             }
-            if let Some(k) = self.nearest_dead(a.x, a.y, ARROW_HIT) {
+            // A wooden point as often glances off the bone as bites.
+            if let Some(k) = self.nearest_dead(a.x, a.y, ARROW_HIT)
+                && (a.iron || self.rng.f32() < WOOD_ARROW_BITE)
+            {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(1);
             }

@@ -15,7 +15,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Building | Makes or holds |
 |---|---|
 | Weaponsmith | Spears (1 iron + 1 wood), shields (2 wood), iron armour (2 iron + 1 coal); swords later (2 iron + 1 coal) |
-| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) |
+| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first |
 | Leatherworker | Leather armour (2 hides) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |

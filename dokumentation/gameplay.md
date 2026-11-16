@@ -150,7 +150,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first |
 | Carpenter | `0` | Planked workshop with an open lean-to (a sawhorse with a log across it), barrels and a cart's frame before the door, boards stacked at the end | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 60). It finishes what is on its benches first |
 | Weaponsmith | `F4` | Shingled workshop with a forge of coursed stone at its side | 2 | 30 + 10 stone | A spear from 1 wood and 1 iron, a shield from 2 wood, iron armour from 2 iron and 1 coal - whichever the spearmen's garrisons are furthest short of (a kit for every free place, up to 20 a garrison). Villagers raise one once a spearmen's garrison wants kit |
-| Arrowsmith | `F5` | Thatched workshop with a lean-to of drying racks | 2 | 30 | A bow from 2 wood, a sheaf of 20 arrows from 1 wood and 1 iron - whichever the bowmen's garrisons are furthest short of (a kit for every free place, up to 20 a garrison, and 60 arrows for each bowman). Villagers raise one once a bowmen's garrison wants kit |
+| Arrowsmith | `F5` | Thatched workshop with a lean-to of drying racks | 2 | 30 | A bow from 2 wood, a sheaf of 20 arrows from 1 wood and 1 iron - or, with no iron in store, 20 wooden arrows, fire-hardened, from 1 wood (half their hits glance off) - whichever the bowmen's garrisons are furthest short of (a kit for every free place, up to 20 a garrison, and 60 arrows for each bowman). Villagers raise one once a bowmen's garrison wants kit |
 | Armory | `F6` | Tiled stone house with thick walls | - | 30 + 20 stone | Stores arms and armour only, plenty of them (200 of each, 600 sheaves of arrows), and gathers them from the other stores. Villagers raise one from 100 people, once there is a garrison |
 | Arrow supply | `F9` | A covered box of arrows, as big as a market stall | - | 8 | Stores 30 sheaves of arrows (600) where the bowmen will want them, and gathers them from the stores. Yours to place only, like walls and towers |
 | Bowmen's garrison | `F7` | Long hall with stone gable ends, a range with three straw targets behind | - | 40 + 20 stone | Recruits and houses up to 60 bowmen. Villagers raise one from 60 people |
@@ -207,7 +207,7 @@ still a site (two, for houses). In order of urgency:
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A market in the busiest spot of a neighbourhood with none within 250 px |
 | Grain in store | A mill by the stores (on the water if it can be), then a bakery by the stores; a pair for every 100 people |
-| 40 people / 60 people | A coal mine / an iron mine, if there is a seam within 500 px |
+| 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px |
 | Iron in store | A smithy by the stores; one for every 150 people |
 | 60 people, and barley, honey or potatoes to brew | A brewery by the stores |
 | 80 people | A stone mine on a stone node |

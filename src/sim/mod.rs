@@ -177,6 +177,7 @@ pub struct Game {
     pub leather: u32,
     pub mail: u32,
     pub swords: u32,
+    pub wood_arrows: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -340,6 +341,7 @@ impl Game {
             leather: 0,
             mail: 0,
             swords: 0,
+            wood_arrows: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -517,7 +519,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail, s.swords][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail, s.swords, s.wood_arrows][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -554,6 +556,7 @@ impl Game {
             Cargo::Leather => &mut self.leather,
             Cargo::Mail => &mut self.mail,
             Cargo::Swords => &mut self.swords,
+            Cargo::WoodArrows => &mut self.wood_arrows,
         }
     }
 
@@ -817,12 +820,16 @@ impl Game {
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (room(Kind::Archery), garrisons(Kind::Archery).map(|b| b.residents as u32).sum::<u32>());
-                vec![(Cargo::Bows, free), (Cargo::Arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
+                // Iron-headed arrows while there is iron, else wooden ones.
+                let arrows = if self.iron > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
+                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
             }
             Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + room(Kind::Archery))],
             _ => return None,
         };
-        let short = |&(c, want): &(Cargo, u32)| 1.0 - self.stock(c) as f32 / want.max(1) as f32;
+        // Arrows are counted together, of whichever kind.
+        let have = |c: Cargo| if Cargo::QUIVER.contains(&c) { self.arrows + self.wood_arrows } else { self.stock(c) };
+        let short = |&(c, want): &(Cargo, u32)| 1.0 - have(c) as f32 / want.max(1) as f32;
         wants
             .into_iter()
             .filter(|&(c, want)| {
@@ -831,7 +838,7 @@ impl Game {
                     Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
                     _ => true,
                 };
-                self.stock(c) < want && self.stock(c) < self.capacity(c) && metal
+                have(c) < want && self.stock(c) < self.capacity(c) && metal
             })
             .max_by(|a, b| short(a).total_cmp(&short(b)))
             .map(|(c, _)| c)
@@ -1055,7 +1062,7 @@ impl Game {
             // An armory gathers arms and armour, an arrow supply arrows.
             policy: std::array::from_fn(|c| match pose.kind {
                 Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
-                Kind::ArrowSupply | Kind::Tower if c == Cargo::Arrows as usize => Flow::Pull,
+                Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],

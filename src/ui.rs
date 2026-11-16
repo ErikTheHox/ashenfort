@@ -727,6 +727,24 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'l', [200, 200, 210]), (b'y', [220, 180, 80]), (b'w', [110, 76, 46])],
     ),
+    // Wooden arrows: a sheaf of three, blackened wooden points, grey fletching.
+    (
+        [
+            "..o...o...o.",
+            ".odo.odo.odo",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            "..w...w...w.",
+            ".fwf.fwf.fwf",
+            ".fwf.fwf.fwf",
+            "..f...f...f.",
+            "............",
+        ],
+        &[(b'd', [60, 44, 30]), (b'w', [150, 104, 58]), (b'f', [150, 150, 150])],
+    ),
 ];
 
 /// A spear and shield, for the guard post.
@@ -1079,7 +1097,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
         Kind::Weaponsmith => &["A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
-        Kind::Arrowsmith => &["MAKES A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON", "WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
+        Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],

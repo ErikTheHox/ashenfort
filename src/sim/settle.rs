@@ -340,7 +340,8 @@ impl Game {
         let Some(ore) = kind.quarries() else { return false };
         // The free nodes of that ore within a walk, nearest first.
         let far = |&&(x, y, _): &&(f32, f32, u8)| (x - centre.0).powi(2) + (y - centre.1).powi(2);
-        let mut nodes: Vec<(f32, f32, u8)> = self.world.nodes.iter().filter(|n| n.2 == ore && far(n) < 900.0 * 900.0).copied().collect();
+        let reach = if kind == Kind::IronMine { IRON_SEARCH } else { MINE_SEARCH };
+        let mut nodes: Vec<(f32, f32, u8)> = self.world.nodes.iter().filter(|n| n.2 == ore && far(n) < reach * reach).copied().collect();
         nodes.sort_by(|a, b| far(&a).total_cmp(&far(&b)));
         for (x, y, _) in nodes {
             if self.node_at(kind, x, y).is_none_or(|(_, taken)| taken) {

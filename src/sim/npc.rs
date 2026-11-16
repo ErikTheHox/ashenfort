@@ -123,6 +123,8 @@ pub enum Cargo {
     Leather,
     Mail,
     Swords,
+    /// Arrows of wood alone, fire-hardened: made with no iron, and poorer.
+    WoodArrows,
 }
 
 impl Cargo {
@@ -159,10 +161,14 @@ impl Cargo {
         Cargo::Leather,
         Cargo::Mail,
         Cargo::Swords,
+        Cargo::WoodArrows,
     ];
 
     /// Arms and armour, kept in the armory.
-    pub const ARMS: [Cargo; 7] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::Leather, Cargo::Mail, Cargo::Swords];
+    pub const ARMS: [Cargo; 8] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::Leather, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows];
+
+    /// Arrows of either kind, iron-headed first.
+    pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
 
     /// Everything that can be eaten.
     pub const EDIBLE: [Cargo; 9] =
@@ -171,7 +177,7 @@ impl Cargo {
     pub fn name(self) -> &'static str {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
-            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS",
+            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS",
         ][self as usize]
     }
 }
@@ -804,6 +810,7 @@ impl Game {
                     // Nothing is brought for armour: the iron and coal come from the stores.
                     Cargo::Mail => (Cargo::Wood, Cargo::Mail, 0, 1, MAIL_TICKS),
                     Cargo::Swords => (Cargo::Wood, Cargo::Swords, 0, 1, SWORD_TICKS),
+                    Cargo::WoodArrows => (Cargo::Wood, Cargo::WoodArrows, 1, 1, WOOD_ARROW_TICKS),
                     _ => (Cargo::Wood, Cargo::Arrows, 1, 1, ARROW_TICKS),
                 })
             }

@@ -217,7 +217,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -373,6 +373,12 @@ pub const SPEAR_TICKS: u32 = 600;
 pub const SHIELD_TICKS: u32 = 480;
 pub const BOW_TICKS: u32 = 600;
 pub const ARROW_TICKS: u32 = 480;
+/// With no iron, an arrowsmith makes arrows of wood alone, their points
+/// hardened in the fire: a sheaf from a unit of wood in WOOD_ARROW_TICKS.
+/// Only WOOD_ARROW_BITE of the hits they make do any harm; bowmen shoot the
+/// iron-headed ones first.
+pub const WOOD_ARROW_TICKS: u32 = 360;
+pub const WOOD_ARROW_BITE: f32 = 0.5;
 pub const ARROW_SHEAF: u32 = 20;
 /// A weaponsmith also makes iron armour from two units of iron and one of
 /// coal, drawn from the stores; a leatherworker leather armour from two
@@ -473,7 +479,11 @@ pub const TOOL_LIFE: u32 = 16;
 pub const SMITHY_MIN_IRON: u32 = 10;
 pub const PEOPLE_PER_SMITHY: usize = 150;
 pub const COAL_MINE_PEOPLE: usize = 40;
-pub const IRON_MINE_PEOPLE: usize = 60;
+pub const IRON_MINE_PEOPLE: usize = 40;
+/// Villagers open a mine on a node within MINE_SEARCH of the town hall -
+/// iron, which is scarce, within IRON_SEARCH.
+pub const MINE_SEARCH: f32 = 900.0;
+pub const IRON_SEARCH: f32 = 1600.0;
 
 // --- Guards and evenings -------------------------------------------------------
 /// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least
@@ -523,21 +533,23 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 32;
+pub const GOODS: usize = 33;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour, swords. What is brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6, 20, 30, 20, 20, 20, 20, 20];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20];
+/// armour, iron armour, swords, sheaves of wooden arrows. What is brought in
+/// beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
 /// A storage yard holds only what can stand out in the weather: wood, stone,
 /// coal, iron, stacked hay, and carts.
-pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6, 0, 0, 0, 0, 0, 0, 0];
+pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6, 0, 0, 0, 0, 0, 0, 0, 0];
 /// The armory keeps only arms and armour, and plenty of them: bows, sheaves
-/// of arrows, spears, shields, leather armour, iron armour, swords. An arrow supply
+/// of arrows, spears, shields, leather armour, iron armour, swords, sheaves of
+/// wooden arrows. An arrow supply
 /// keeps only arrows, a few sheaves where the bowmen will want them.
-pub const ARMORY_STORE: [u32; 7] = [200, 600, 200, 200, 200, 200, 200];
+pub const ARMORY_STORE: [u32; 8] = [200, 600, 200, 200, 200, 200, 200, 600];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// Loose stones: how many pixels of them make a unit of stone, and how much
 /// one villager picks up before carrying it in.

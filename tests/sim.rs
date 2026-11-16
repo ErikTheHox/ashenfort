@@ -896,6 +896,27 @@ fn weaponsmith_arms_the_garrison() {
     assert!(game.iron < 40 && game.coal < 20, "spearheads and blades take iron and coal");
 }
 
+/// With no iron an arrowsmith's makes wooden arrows, and bowmen take them.
+#[test]
+fn wooden_arrows_without_iron() {
+    let mut game = bare_game(45);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Arrowsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Iron, 0);
+    game.coin = 1_000;
+    run(&mut game, 4 * DAY_TICKS);
+    assert_eq!(game.arrows, 0, "no iron, no iron-headed arrows");
+    let bowmen: Vec<_> = game.soldiers.iter().filter(|s| s.arrows > 0).collect();
+    assert!(!bowmen.is_empty() && bowmen.iter().all(|s| s.iron_arrows == 0), "bowmen should enlist with wooden arrows");
+}
+
 /// A garrison enlists grown villagers while it has their kit and the coin to
 /// pay them - never more than a third of the grown - and they leave the
 /// villagers for it.

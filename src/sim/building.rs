@@ -492,8 +492,8 @@ impl Kind {
                 _ => 0,
             },
             Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
-            Kind::ArrowSupply if cargo == super::npc::Cargo::Arrows as usize => ARROW_SUPPLY_STORE,
-            Kind::Tower if cargo == super::npc::Cargo::Arrows as usize => TOWER_ARROWS,
+            Kind::ArrowSupply if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => ARROW_SUPPLY_STORE,
+            Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
             _ => 0,
         }
     }
