@@ -155,8 +155,9 @@ spots and the bales - is only drawn (`horses_pass`), from the time.
 ## Stores and carrying
 
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
-to its `Kind::store_room` of each (warehouses take everything, storage yards only wood, stone, coal
-and iron). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
+to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, storage
+yards only wood, stone, coal, iron, hay and carts), and for food, meat, fish and ale more for the
+barrels it holds. The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
 over the stores; `Game::capacity` is the sum of their room. Every change goes through four helpers:
 `put` and `take` at one store, and `put_near` and `take_near` at the stores nearest a point, for
 what nobody carries - a site's timber and building materials, wood a farm clears or fences with, a

@@ -96,6 +96,7 @@ const MENU: [(&str, &[(&str, Tool)]); 4] = [
         &[
             ("G STORE", Tool::Build(Kind::Warehouse)),
             ("5 YARD", Tool::Build(Kind::StorageYard)),
+            ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("Z BRIDGE", Tool::Build(Kind::Bridge)),
             ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
             ("X CLEAR", Tool::Bulldoze),
@@ -524,6 +525,60 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'h', [222, 186, 92]), (b'd', [176, 140, 64]), (b's', [120, 84, 50])],
     ),
+    // Barrels: one standing, hooped.
+    (
+        [
+            "............",
+            "...oooooo...",
+            "..owwwwwwo..",
+            "..oiiiiiio..",
+            ".owwlwwwwwo.",
+            ".owwlwwwwwo.",
+            ".owwlwwwwwo.",
+            ".owwlwwwwwo.",
+            "..oiiiiiio..",
+            "..owwwwwwo..",
+            "...oooooo...",
+            "............",
+        ],
+        &[(b'w', [164, 108, 60]), (b'l', [200, 144, 88]), (b'i', [96, 96, 104])],
+    ),
+    // Carts: a hand cart from the side, two shafts and a wheel.
+    (
+        [
+            "............",
+            "............",
+            "............",
+            "..oooooooo..",
+            "..owwwwwwo..",
+            "..owwwwwwooo",
+            "..oooooooo..",
+            "....oyyo....",
+            "...oyooyo...",
+            "...oyooyo...",
+            "....oyyo....",
+            "............",
+        ],
+        &[(b'w', [176, 120, 68]), (b'y', [110, 76, 46])],
+    ),
+    // Horse carts: a wagon with two wheels and a horse's head.
+    (
+        [
+            "............",
+            "..........o.",
+            ".........ohh",
+            "ooooooo..oh.",
+            "owwwwwo.ohh.",
+            "owwwwwooohh.",
+            "ooooooo.ohh.",
+            ".oyo.oyo.h.h",
+            "oyoyooyoy...",
+            ".oyo.oyo....",
+            "............",
+            "............",
+        ],
+        &[(b'w', [176, 120, 68]), (b'y', [110, 76, 46]), (b'h', [128, 84, 52])],
+    ),
 ];
 
 /// A spear and shield, for the guard post.
@@ -871,8 +926,9 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, CARRIED UP FROM THE STORES", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
-        Kind::Stable => &["RAISES HORSES, ONE FOR EACH MINE", "A HORSE AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
-        Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
+        Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY, OR GRAIN", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
+        Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -927,6 +983,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
         Some(Kind::StorageYard) => &ICONS[Cargo::Wood as usize],
+        Some(Kind::Carpenter) => &ICONS[Cargo::Barrels as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
 }
@@ -1428,6 +1485,7 @@ impl Session {
             Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
             Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
+            Kind::Carpenter => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
             Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
             Kind::Dock if g.salmon_run() => format!("{workers} - THE SALMON ARE RUNNING"),
@@ -1459,7 +1517,7 @@ impl Session {
         }
         if b.kind().is_store() {
             let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-            let here: Vec<String> = main.iter().filter(|&&c| b.kind().store_room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.kind().store_room(c as usize), c.name())).collect();
+            let here: Vec<String> = main.iter().filter(|&&c| b.room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.room(c as usize), c.name())).collect();
             let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
             return vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
         }

@@ -45,7 +45,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 13] = [
+pub const TRADES: [Kind; 14] = [
     Kind::Farm,
     Kind::Well,
     Kind::Hunter,
@@ -56,6 +56,7 @@ pub const TRADES: [Kind; 13] = [
     Kind::Bakery,
     Kind::IronMine,
     Kind::Smithy,
+    Kind::Carpenter,
     Kind::Mine,
     Kind::Stable,
     Kind::Brewery,
@@ -119,6 +120,9 @@ pub struct Game {
     pub barley: u32,
     pub ale: u32,
     pub hay: u32,
+    pub barrels: u32,
+    pub carts: u32,
+    pub horse_carts: u32,
     /// Horses raised: each one powers a mine.
     pub horses: u32,
     /// The share of the grown-ups who had ale yesterday: it cheers the work.
@@ -235,6 +239,9 @@ impl Game {
             barley: 0,
             ale: 0,
             hay: 0,
+            barrels: 0,
+            carts: 0,
+            horse_carts: 0,
             horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
@@ -384,7 +391,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -411,6 +418,9 @@ impl Game {
             Cargo::Barley => &mut self.barley,
             Cargo::Ale => &mut self.ale,
             Cargo::Hay => &mut self.hay,
+            Cargo::Barrels => &mut self.barrels,
+            Cargo::Carts => &mut self.carts,
+            Cargo::HorseCarts => &mut self.horse_carts,
         }
     }
 
@@ -435,7 +445,7 @@ impl Game {
     pub(crate) fn put(&mut self, store: u16, cargo: Cargo, n: u32) -> u32 {
         let c = cargo as usize;
         let Some(b) = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().is_store()) else { return 0 };
-        let n = n.min(b.kind().store_room(c).saturating_sub(b.goods[c]));
+        let n = n.min(b.room(c).saturating_sub(b.goods[c]));
         b.goods[c] += n;
         *self.stock_mut(cargo) += n;
         n
@@ -510,12 +520,12 @@ impl Game {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
             let at = (b.pose.x, b.pose.y);
             for c in Cargo::ALL {
-                let room = b.kind().store_room(c as usize);
+                let room = b.room(c as usize);
                 if room == 0 || held(b, c) * 10 < room * 9 {
                     continue;
                 }
                 let target = self.stores_near(at).into_iter().find(|&t| {
-                    t != s && self.buildings[t as usize].as_ref().is_some_and(|t| t.built && held(t, c) + CARRY_MAX as u32 <= t.kind().store_room(c as usize))
+                    t != s && self.buildings[t as usize].as_ref().is_some_and(|t| t.built && held(t, c) + CARRY_MAX as u32 <= t.room(c as usize))
                 });
                 if let Some(t) = target {
                     self.transfers.push((s, t, c));
@@ -524,7 +534,7 @@ impl Game {
         }
         for &t in &stores {
             let Some(b) = self.buildings[t as usize].as_ref().filter(|b| b.built) else { continue };
-            let room = b.kind().store_room(Cargo::Food as usize);
+            let room = b.room(Cargo::Food as usize);
             if room == 0 || Cargo::EDIBLE.iter().map(|&c| held(b, c)).sum::<u32>() * 10 >= room {
                 continue;
             }
@@ -574,6 +584,24 @@ impl Game {
                 b.horsed = fed;
             }
         }
+    }
+
+    /// What a carpenter's should make next, if anything: of barrels (for the
+    /// first BARRELS_COUNTED in every store that keeps food, and a few for each brewery),
+    /// carts and horse carts (for the people), whichever falls furthest short.
+    pub fn carpentry(&self) -> Option<Cargo> {
+        let breweries = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Brewery).count() as u32;
+        let larders = self.store_list().iter().filter(|&&s| self.buildings[s as usize].as_ref().is_some_and(|b| b.kind().store_room(Cargo::Food as usize) > 0)).count() as u32;
+        let pop = self.pop as u32;
+        [
+            (Cargo::Barrels, self.barrels, larders * BARRELS_COUNTED + breweries * 4),
+            (Cargo::Carts, self.carts, pop / CART_PEOPLE),
+            (Cargo::HorseCarts, self.horse_carts, pop / HORSE_CART_PEOPLE),
+        ]
+        .into_iter()
+        .filter(|&(c, have, want)| have < want && self.stock(c) < self.capacity(c))
+        .max_by(|a, b| (1.0 - a.1 as f32 / a.2 as f32).total_cmp(&(1.0 - b.1 as f32 / b.2 as f32)))
+        .map(|(c, ..)| c)
     }
 
     /// The middle of the village: the town hall.
@@ -658,8 +686,9 @@ impl Game {
     /// How much of something the town hall and the warehouses can hold.
     pub fn capacity(&self, cargo: Cargo) -> u32 {
         // The hall's room counts from the start; every other store's once it is built.
-        let others: u32 = self.buildings.iter().flatten().filter(|b| b.built && b.kind() != Kind::TownHall).map(|b| b.kind().store_room(cargo as usize)).sum();
-        HALL_STORE[cargo as usize] + others
+        let c = cargo as usize;
+        let hall = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map_or(HALL_STORE[c], |b| b.room(c));
+        hall + self.buildings.iter().flatten().filter(|b| b.built && b.kind() != Kind::TownHall).map(|b| b.room(c)).sum::<u32>()
     }
 
     /// Days of food per head the village wants in store: enough to reach the
@@ -754,6 +783,7 @@ impl Game {
             fishing_at: (0.0, 0.0),
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
+            making: Cargo::Barrels,
             goods: [0; GOODS],
             trail: Vec::new(),
             yard: [0; 6],
@@ -814,6 +844,7 @@ impl Game {
             self.put(idx as u16, Cargo::Food, START_FOOD);
             self.put(idx as u16, Cargo::Water, START_WATER);
             self.put(idx as u16, Cargo::Wood, START_WOOD);
+            self.put(idx as u16, Cargo::Barrels, START_BARRELS);
             self.next_far = self.clock.tick;
             self.add_settlers(START_SETTLERS);
             // And their children, of every age short of grown.

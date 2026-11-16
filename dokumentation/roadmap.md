@@ -113,6 +113,6 @@ Decided 2026-11-16, in this order:
 5. Hay, mowed from meadow and given as straw by wheat, feeds horses (grain if there is no hay).
    Mines work two horses on a fenced capstan, with a feeding pen. The horse farm has a pen. *(done)*
 6. A carpenter makes barrels, carts and horse carts from wood. Barrels go to the brewery, add
-   storage, and keep fish and meat from spoiling.
+   storage, and keep fish and meat from spoiling. *(done)*
 7. Haulers (anyone with nothing to do) carry with carts. A logistics center has dedicated haulers
    and horse carts at a hitching rail.

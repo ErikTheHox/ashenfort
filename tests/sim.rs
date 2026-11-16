@@ -749,3 +749,51 @@ fn farms_make_hay_for_horses() {
     let waiting = game.buildings[farm as usize].as_ref().unwrap().yard[5] as u32;
     assert!(game.hay + waiting > 0, "the farm should have made hay (stores {}, at the farm {waiting})", game.hay);
 }
+
+/// Barrels: each in a store adds room for food and ale, and a brewery fills
+/// one with every batch - without barrels it brews nothing.
+#[test]
+fn breweries_need_barrels_which_add_room() {
+    let mut game = bare_game(18);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.set_stock(Cargo::Barrels, 0);
+    let room = game.capacity(Cargo::Food);
+    game.set_stock(Cargo::Barrels, 5);
+    assert_eq!(game.capacity(Cargo::Food), room + 5 * BARREL_ROOM, "barrels add room for food");
+    game.set_stock(Cargo::Barrels, 0);
+    let brewery = game.place_built(pose(Kind::Brewery, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 200);
+    game.set_stock(Cargo::Barley, 100);
+    let brewed = |game: &Game| game.buildings[brewery as usize].as_ref().unwrap().made[0];
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(brewed(&game), 0, "no ale without barrels");
+    game.set_stock(Cargo::Barrels, 5);
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(brewed(&game) > 0, "with barrels, the brewery brews");
+    assert_eq!(game.barrels, 0, "each batch fills a barrel, and it stops when they are gone");
+    assert_eq!(brewed(&game), 5 * 2, "five barrels, five batches of two");
+}
+
+/// A carpenter's turns wood into the barrels the stores want and the carts
+/// the people want.
+#[test]
+fn carpenter_makes_barrels_and_carts() {
+    let mut game = bare_game(19);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 210.0, 300.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Carpenter, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Barrels, 0);
+    assert_eq!(game.carpentry(), Some(Cargo::Barrels), "nothing is wanted more than barrels for the empty store");
+    run(&mut game, 4 * DAY_TICKS);
+    assert!(game.barrels > 0 && game.carts > 0, "barrels {} and carts {} should have been made", game.barrels, game.carts);
+    assert!(game.wood < 300, "from the wood in store");
+}

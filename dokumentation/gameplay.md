@@ -129,7 +129,8 @@ Each kind has its own outline so it can be recognised at a glance.
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, four roof windows lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Guard post | `9` | Round stone watchtower, its parapet cut by embrasures, a banner on top | - | 10 | A guard stands here by day; walked past at night |
 | Horse farm | `8` | Stable with a fenced pen behind it where the spare horses graze in pairs and go to the hay, a trough and hay in front | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer than two horses for every mine and its horses are fed; a pair walks the capstan of a mine, which then digs half again as fast |
-| Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes; ale is drunk at the tavern first |
+| Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first |
+| Carpenter | `0` | Planked workshop with an open lean-to (a sawhorse with a log across it), barrels and a cart's frame before the door, boards stacked at the end | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 60). It finishes what is on its benches first |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, an anvil and a quenching trough | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
@@ -181,6 +182,7 @@ still a site (two, for houses). In order of urgency:
 | 60 people, and barley, honey or potatoes to brew | A brewery by the stores |
 | 80 people | A stone mine on a stone node |
 | 70 people and a mine | A horse farm by the stores |
+| 40 people | A carpenter's by the stores |
 | 100 people, and 20 stone | Town houses instead of cottages |
 | A home with no fire within 110 px | A fire pit nearby: about one for every eight houses |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
@@ -219,6 +221,12 @@ Idle villagers even the stores out: a store nearly full of something passes it o
 store with room, and one that has run low on food is brought some from the store with most.
 Fires, building sites and the like draw on the stores nearest them. Pointing at a store shows
 what it holds, and what the village holds in all.
+
+Barrels: the first settlers bring ten. Each of the first twenty in a store gives it room for ten
+more food, meat, fish and ale. Each also keeps twenty of fish and meat: of a catch or a load of
+meat handed in at a store whose barrels are already full, a third spoils. A brewery fills one with
+every batch, so the barrels go out of the stores with the ale. Carts and horse carts are made and
+stored (a storage yard holds them too) for the haulers to come.
 
 Horses eat: each morning a unit of hay each, or grain when there is no hay, from the stores
 nearest where they are. They go two to a mine, the oldest mines first: a pair whose miners are at

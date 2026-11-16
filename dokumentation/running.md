@@ -45,6 +45,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `7` | Mark a town house |
 | `8` | Mark a horse farm |
 | `5` | Mark a storage yard |
+| `0` | Mark a carpenter's |
 | `9` | Mark a guard post |
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
@@ -90,7 +91,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs sixteen integration tests (`tests/sim.rs`):
+`cargo test` runs 27 integration tests (`tests/sim.rs`):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -108,6 +109,17 @@ screen and quits. It proves the window path works on a given machine.
 14. A river blocks the way until a bridge is built; a bridge must cross water.
 15. A house without water loses its people to thirst; a well's keeper fills the stores and the house drinks; a well by the water is a source.
 16. In winter farmers spin hemp from the stores into yarn.
+17. A dock fishes water far out from its pier.
+18. At the start, settlers mark out houses, a fire pit and a woodcutter's besides the hall, and at most a quarter fell trees.
+19. Farms side by side split the land and each still sows a full field.
+20. A farm clears forest on its land in autumn and winter.
+21. Loose stones are picked up, and do not come back.
+22. A woodcutter far from the stores gets a storage yard.
+23. Every store keeps its own goods; the village totals are their sum.
+24. Horses eat hay, then grain; unfed, they do not work the mine.
+25. Farms make hay while there are horses to feed.
+26. A brewery fills a barrel with every batch and brews nothing without; barrels add room for food.
+27. A carpenter's makes barrels and carts from wood.
 
 ## Measured performance
 

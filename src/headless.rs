@@ -116,7 +116,7 @@ pub fn run(args: &Args) {
                     / homes.len().max(1) as f32;
                 println!("house spacing {near:.0}");
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} town houses {} horse farms {} horses {} guards {} posts {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} town houses {} horse farms {} horses {} guards {} posts {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -137,6 +137,7 @@ pub fn run(args: &Args) {
                     count(Kind::CoalMine) + count(Kind::IronMine),
                     count(Kind::Smithy),
                     count(Kind::Brewery),
+                    count(Kind::Carpenter),
                     count(Kind::TownHouse),
                     game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stable).map(|b| if b.built { b.workers as usize * 10 + 1 } else { 0 }).sum::<usize>(),
                     game.horses,
@@ -155,6 +156,8 @@ pub fn run(args: &Args) {
                     game.iron,
                     game.tools,
                     game.ale,
+                    game.barrels,
+                    game.carts,
                     game.coin,
                     game.born,
                     game.arrived,
@@ -513,8 +516,8 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place FISHING DOCK: {e}");
     }
-    // A farm, a warehouse, the tavern and the workshops, facing south and turned.
-    let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5)];
+    // A farm, a warehouse, the tavern and the workshops (the carpenter last), facing south and turned.
+    let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5), (Kind::Carpenter, 1030.5)];
     for (kind, x) in big {
         for (y, degrees) in [(820.5, 90.0f32), (950.5, 20.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
@@ -567,7 +570,7 @@ fn gallery(args: &Args) {
         }
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
     }
-    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 480, 780.0, 885.0), ("gallery_small", 540, 270.0, 410.0), ("gallery_mines", 480, 300.0, 1145.0)];
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 540, 270.0, 410.0), ("gallery_mines", 480, 300.0, 1145.0)];
     for (name, w, x, y) in big_shots {
         let mut frame = Frame::new(w, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);

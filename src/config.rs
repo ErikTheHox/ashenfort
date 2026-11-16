@@ -154,7 +154,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -182,6 +182,24 @@ pub const BREW_TICKS: u32 = 480;
 pub const HORSE_TICKS: u32 = 4800;
 pub const HORSE_BOOST: f32 = 1.5;
 pub const HORSES_PER_MINE: u32 = 2;
+/// A carpenter makes from wood: two barrels from a unit, a cart from three,
+/// a horse cart from five, each batch in so many ticks.
+pub const BARREL_TICKS: u32 = 240;
+pub const CART_TICKS: u32 = 600;
+pub const HORSE_CART_TICKS: u32 = 900;
+/// Barrels in a store: each keeps BARREL_KEEPS of fish and meat from
+/// spoiling (without, a third of a catch handed in spoils), and each of the
+/// first BARRELS_COUNTED adds BARREL_ROOM of room for food, meat, fish and ale.
+/// A brewery fills one with every batch. The first settlers bring START_BARRELS.
+pub const BARREL_KEEPS: u32 = 20;
+pub const BARRELS_COUNTED: u32 = 20;
+pub const BARREL_ROOM: u32 = 10;
+pub const START_BARRELS: u32 = 10;
+/// Villagers found a carpenter's once they are CARPENTER_PEOPLE; it makes
+/// carts for one in CART_PEOPLE and horse carts for one in HORSE_CART_PEOPLE.
+pub const CARPENTER_PEOPLE: usize = 40;
+pub const CART_PEOPLE: u32 = 25;
+pub const HORSE_CART_PEOPLE: u32 = 60;
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
 pub const ALE_RESERVE: u32 = 20;
@@ -292,16 +310,16 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 22;
+pub const GOODS: usize = 25;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
-/// bread, tools, yarn, water, fish, potatoes, barley, ale, hay. What is
-/// brought in beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100];
+/// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
+/// carts, horse carts. What is brought in beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6];
 /// A storage yard holds only what can stand out in the weather: wood, stone,
-/// coal, iron and stacked hay.
-pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150];
+/// coal, iron, stacked hay, and carts.
+pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6];
 /// Loose stones: how many pixels of them make a unit of stone, and how much
 /// one villager picks up before carrying it in.
 pub const STONE_PIXELS: u8 = 4;

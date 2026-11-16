@@ -35,10 +35,11 @@ pub enum Kind {
     Stable,
     GuardPost,
     StorageYard,
+    Carpenter,
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 23;
+pub const KINDS: usize = 24;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -138,6 +139,8 @@ const DOCK: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -23.0, 2.5, 16.0)];
 const SMITHY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0)];
 // An open yard of trodden earth behind a rail fence, its gate in front.
 const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
+// A carpenter's workshop under planks, with an open lean-to for the sawing.
+const CARPENTER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -36.0);
 
@@ -167,6 +170,7 @@ impl Kind {
             Kind::Stable => "HORSE FARM",
             Kind::GuardPost => "GUARD POST",
             Kind::StorageYard => "STORAGE YARD",
+            Kind::Carpenter => "CARPENTER",
         }
     }
 
@@ -199,6 +203,7 @@ impl Kind {
             Kind::Stable => &STABLE,
             Kind::GuardPost => &GUARD_POST,
             Kind::StorageYard => &STORAGE_YARD,
+            Kind::Carpenter => &CARPENTER,
         }
     }
 
@@ -247,7 +252,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter => 9600,
             Kind::Dock => 8000,
             Kind::Market => 6400,
         }
@@ -263,7 +268,7 @@ impl Kind {
             Kind::Well | Kind::StorageYard => 8,
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter => 25,
             Kind::Warehouse | Kind::Mill => 30,
             Kind::Tavern => 35,
             Kind::Bridge => 50,
@@ -308,7 +313,7 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
-            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable => 2,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter => 2,
             Kind::Well => 1,
             _ => 0,
         }
@@ -768,6 +773,20 @@ impl Pose {
             }
             // Trodden earth; what is stored there is drawn over it.
             (Kind::StorageYard, _) => M_PADDOCK,
+            // The workshop, and its open lean-to: a plank floor, a sawhorse
+            // with a log across it.
+            (Kind::Carpenter, 0) => gable_u(3),
+            (Kind::Carpenter, _) => {
+                if pu.abs() < 0.6 && (-4.5..4.5).contains(&pv) {
+                    M_LOGS
+                } else if (pv.abs() - 2.0).abs() < 0.6 && pu.abs() < 2.5 {
+                    M_FRAME
+                } else if (pu.round() as i32).rem_euclid(3) == 0 {
+                    M_BARREL + 1
+                } else {
+                    M_BARREL
+                }
+            }
             // The fishers' hut, and the pier: planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
             (Kind::Dock, _) => {
@@ -1185,6 +1204,22 @@ impl Pose {
                     }
                 }
             }
+            Kind::Carpenter => {
+                // Barrels made, a cart's frame and wheel before the door, and boards.
+                for u in [3.0, 6.0] {
+                    for (du, dv, m) in BARREL {
+                        put(u + du, front + dv, m);
+                    }
+                }
+                for du in 0..5 {
+                    for dv in 0..3 {
+                        put(-9.0 + du as f32, front + dv as f32, if dv == 1 && (1..4).contains(&du) { M_BARREL } else { M_FRAME });
+                    }
+                }
+                for k in 0..10 {
+                    put(-26.0 + (k % 2) as f32, -6.0 + (k / 2) as f32 * 2.0, M_BARREL + 1);
+                }
+            }
             Kind::Brewery => {
                 for u in [-9.0, -6.0, -3.0] {
                     for (du, dv, m) in BARREL {
@@ -1382,6 +1417,8 @@ pub struct Building {
     /// A mine whose pair of horses walks its capstan today, fed; a horse
     /// farm whose spare horses were fed today.
     pub horsed: bool,
+    /// What a carpenter's has on its benches: barrels, carts or horse carts.
+    pub making: super::npc::Cargo,
     /// Where a woodcutter's or forager's people have worked lately.
     pub trail: Vec<(u16, u16)>,
     /// What a farm's animals, bees and winter spinning have given and nobody
@@ -1394,6 +1431,16 @@ pub struct Building {
 impl Building {
     pub fn kind(&self) -> Kind {
         self.pose.kind
+    }
+
+    /// How much of a good this store has room for: its kind's room and, for
+    /// food, meat, fish and ale, BARREL_ROOM more for each of the first
+    /// BARRELS_COUNTED barrels it holds.
+    pub fn room(&self, cargo: usize) -> u32 {
+        use super::npc::Cargo;
+        let base = self.kind().store_room(cargo);
+        let barrelled = [Cargo::Food, Cargo::Meat, Cargo::Fish, Cargo::Ale].iter().any(|&c| c as usize == cargo);
+        if base > 0 && barrelled { base + self.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { base }
     }
 
     pub fn door_px(&self) -> (f32, f32) {

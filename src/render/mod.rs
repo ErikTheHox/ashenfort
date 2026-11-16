@@ -449,7 +449,7 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     let piles = [(Cargo::Wood, [126, 92, 58], [96, 70, 44]), (Cargo::Stone, [158, 154, 146], [108, 104, 100]), (Cargo::Coal, [44, 42, 46], [28, 26, 30]), (Cargo::Iron, [150, 92, 64], [110, 66, 48])];
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::StorageYard) {
         for (k, &(cargo, top, side)) in piles.iter().enumerate() {
-            let full = b.goods[cargo as usize] as f32 / b.kind().store_room(cargo as usize).max(1) as f32;
+            let full = b.goods[cargo as usize] as f32 / b.room(cargo as usize).max(1) as f32;
             // A bay of 4 x 12 pixels, filled from the back as the stock grows.
             let rows = (full.min(1.0) * 12.0).round() as i32;
             let u0 = -10.0 + k as f32 * 5.5;
