@@ -78,7 +78,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
 |---|---|
-| `map` | The generated map at every zoom and in every season |
+| `map` | The generated map at every zoom and in every season, and the old roads' two longest bridges close up |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
@@ -87,6 +87,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
+| `market` | A market the villagers set up between two rows of houses, full: its stalls set out where there was room |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
@@ -96,7 +97,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 37 integration tests (`tests/sim.rs`):
+`cargo test` runs 42 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -135,6 +136,11 @@ screen and quits. It proves the window path works on a given machine.
 35. Haulers stock a market while a stall is minded, and bring nothing to one that is not.
 36. A hauler takes a cart where it loads and carries three loads; no cart is lost or made.
 37. Logistics haulers take horse carts while fed spare horses are free, hand carts without.
+38. A farm founded mid-spring sows a full field at once with no wood for its pen, and harvests; a farm in the forest sows its first spring.
+39. A new mine in the forest clears its horse gin and pen first, for wood, and then digs.
+40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
+41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
+42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
 
 ## Measured performance
 

@@ -99,6 +99,11 @@ pub struct Sweep {
     pub hives: bool,
 }
 
+/// Fields are sown from the first day of spring to early summer.
+fn sow_season(season: usize, year_frac: f32) -> bool {
+    season == SPRING || (season == SUMMER && year_frac < 0.40)
+}
+
 impl Sweep {
     pub fn new(radius: i32) -> Sweep {
         Sweep {
@@ -139,6 +144,11 @@ impl Sweep {
     /// Marks this year's choice as made.
     pub fn chosen(&mut self, year: u32) {
         self.chose_year = year + 1;
+    }
+
+    /// Is it the sowing season, with this year's sowing not yet done?
+    pub fn sowing_due(&self, season: usize, year_frac: f32, year: u32) -> bool {
+        sow_season(season, year_frac) && (self.sow_year != year + 1 || self.task == Task::Sow)
     }
 
     /// A crop farm whose land could not hold a full field this year: it
@@ -227,7 +237,7 @@ impl Sweep {
     /// reaping is done, and through the winter. `land` is the farm's land
     /// (`Game::farm_land`), taken up when a sweep begins.
     pub fn farm_calendar(&mut self, pose: &Pose, world: &World, land: (Vec<(f32, f32)>, i32), season: usize, year: u32, day: u32, year_frac: f32) {
-        if season == SPRING || (season == SUMMER && year_frac < 0.40) {
+        if sow_season(season, year_frac) {
             if self.sow_year != year + 1 {
                 self.sow_year = year + 1;
                 self.sown = 0;

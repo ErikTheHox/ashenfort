@@ -802,9 +802,10 @@ impl Game {
             Kind::Brewery => self.barrels > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry().is_some() && self.can_process(b, self.recipe_of(job))),
-            // More horses while there are fewer than a pair for every mine, and they are fed.
-            // And one for every horse cart.
-            Kind::Stable => self.horses < HORSES_PER_MINE * self.mines().count() as u32 + self.horse_carts + self.carts_out[1] && b.horsed,
+            // More horses while mines want their pairs or horse carts their
+            // horses - and while the herd is fed.
+            // (First, its pen is to be cleared.)
+            Kind::Stable => !b.yard_clear || (self.horses_wanted() > 0 && b.horsed),
             Kind::Market => true,
             _ => false,
         }
@@ -1396,6 +1397,21 @@ impl Game {
 
     /// Plans the walk home from the hub the villager stands at: the way from
     /// home to that hub, walked backwards.
+    /// A child out at play goes home by way of its fire pit (or the hall):
+    /// houses have no way-field of their own.
+    fn route_child_home(&mut self, n: &mut Npc, door: (f32, f32)) -> bool {
+        let hub = if n.pit != NONE { n.pit } else { self.hall.unwrap_or(NONE) };
+        let (Some(Some(f)), Some(Some(b))) = (self.fields.get(hub as usize), self.buildings.get(hub as usize)) else { return false };
+        let seed = hash2(n.id, self.clock.tick as u32, 9);
+        let mut back = Vec::new();
+        if !self.nav.route(f, (n.x, n.y), b.door_px(), false, seed, &mut n.path) || !self.nav.route(f, door, door, true, seed, &mut back) {
+            return false;
+        }
+        n.path.extend(back);
+        (n.dest, n.at, n.next) = (n.home, NONE, 0);
+        true
+    }
+
     fn route_home(&mut self, n: &mut Npc) -> bool {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
         let door = home.door_px();
@@ -1597,7 +1613,7 @@ impl Game {
                         let food = self.put(n.at, Cargo::Food, WAGON_FOOD);
                         self.tally(Cargo::Food, food, 0);
                         self.put(n.at, Cargo::HorseCarts, 1);
-                        self.horses += 1;
+                        self.stable_horse((n.x, n.y));
                     }
                     self.eat(n, phase, day);
                 }
@@ -1624,7 +1640,7 @@ impl Game {
                 n.state = State::Work;
                 match kind {
                     // Out on the pier.
-                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -20.0 - (n.id % 2 * 12) as f32),
+                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -16.0 - (n.id % 2 * 8) as f32),
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
@@ -1703,6 +1719,12 @@ impl Game {
         if phase != Phase::Day || b.stored >= SLOTS_FULL {
             return self.rethink(n, phase, day);
         }
+        // The first work at a new mine: felling the trees where the horse gin
+        // and its pen are to stand.
+        if self.clearing_yard(n) {
+            return;
+        }
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
         let every = ((MINE_TICKS as f32 / (self.mine_yield(b) * self.tool_pace)) as u32).max(1);
         if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);
@@ -1720,10 +1742,53 @@ impl Game {
         }
     }
 
-    /// One tick of tending horses, until one more is raised.
+    /// Until the ground for a mine's horse gin and pen, or a horse farm's
+    /// pen, is clear: a tick of felling the trees there, a patch at a time,
+    /// standing at the tree. The trees are wood for the village. False once
+    /// it is clear.
+    fn clearing_yard(&mut self, n: &mut Npc) -> bool {
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
+        if b.yard_clear {
+            return false;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            self.drift(n, 0.8);
+            return true;
+        }
+        let (tree, at) = (b.pose.tree_in_gin(&self.world), (b.pose.x, b.pose.y));
+        let Some((x, y)) = tree else {
+            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                b.yard_clear = true;
+            }
+            return false;
+        };
+        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)] {
+            if self.world.inside(x + dx, y + dy) {
+                let j = self.world.idx((x + dx) as usize, (y + dy) as usize);
+                n.reaped += (self.world.canopy[j] != 0) as u32;
+                self.world.canopy[j] = 0;
+            }
+        }
+        self.world.touch(x as usize, y as usize);
+        if n.reaped >= CANOPY_PER_WOOD {
+            n.reaped -= CANOPY_PER_WOOD;
+            let wood = self.put_near(Cargo::Wood, 1, at);
+            self.tally(Cargo::Wood, wood, 0);
+        }
+        (n.tx, n.ty, n.timer) = (x as f32 + 1.5, y as f32 + 0.5, CLEARING_WORK * SOW_TICKS);
+        true
+    }
+
+    /// One tick of tending horses, until one more is raised - once the pen
+    /// is cleared.
     fn breed(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if phase != Phase::Day || !self.has_work(n.job) {
+        let clearing = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.yard_clear);
+        if phase != Phase::Day || (!clearing && !self.has_work(n.job)) {
             return self.rethink(n, phase, day);
+        }
+        if self.clearing_yard(n) {
+            return;
         }
         // The farm keeps count of the care given (in `stored`, by the 60
         // ticks), since nobody's day is long enough to raise a horse alone.
@@ -1735,6 +1800,7 @@ impl Game {
             if b.stored as u32 >= HORSE_TICKS / 60 {
                 b.stored = 0;
                 b.made[0] += 1;
+                b.horses = b.horses.saturating_add(1);
                 self.horses += 1;
             }
         }
@@ -1742,15 +1808,29 @@ impl Game {
 
     /// One tick of fishing from the pier.
     fn fish(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
-            // Back ashore.
+        // The row out to the water being fished, and back, takes this long.
+        let sail = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.sail_ticks());
+        if n.timer > 0 || phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
+            // Rowing back - then ashore.
+            if n.timer == 0 && n.work > 0 {
+                n.timer = n.work.min(sail).max(1);
+            }
+            n.timer = n.timer.saturating_sub(1);
+            if n.timer > 0 {
+                return;
+            }
             if let Some(Some(b)) = self.buildings.get(n.job as usize) {
                 (n.x, n.y) = b.door_px();
             }
+            n.work = 0;
             return self.rethink(n, phase, day);
         }
         n.work += 1;
-        if n.work.is_multiple_of(FISH_TICKS) {
+        // Rowing out: no catch until the boat is there.
+        if n.work <= sail {
+            return;
+        }
+        if (n.work - sail).is_multiple_of(FISH_TICKS) {
             // While the salmon run there is plenty for every dock; the rest
             // of the year a catch comes out of the water near by, which docks
             // close together empty between them.
@@ -2097,9 +2177,14 @@ impl Game {
     fn pick_play_spot(&mut self, n: &mut Npc) {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return };
         let door = home.door_px();
-        // After dark children keep to their own porch.
+        // After dark children keep to their own porch - and one far from it
+        // walks home by the way, not straight at it (a house may be in between).
         let (rise, set) = self.clock.sun();
         if !(rise..set).contains(&self.clock.day_frac()) {
+            if (door.0 - n.x).hypot(door.1 - n.y) > 20.0 && self.route_child_home(n, door) {
+                n.state = State::ToHome;
+                return;
+            }
             let own = hash2(n.id, (self.clock.tick / 60) as u32, 21);
             let (tx, ty) = (door.0 + (own & 7) as f32 - 3.5, door.1 + ((own >> 3) & 7) as f32 - 3.5);
             if self.open_px(tx, ty) {

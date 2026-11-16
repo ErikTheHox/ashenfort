@@ -22,7 +22,7 @@ differently.
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
 | Sand | Nothing grows | Slow | Lake shores, and bars on the insides of the river's bends |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
-| Marsh | Nothing grows | Very slow | Too wet to build on |
+| Marsh | Nothing grows | Very slow | Too wet to build on. Only along the rivers, within 70 px of a bank; trees grow on it, a quarter as thick as on grass |
 | Water | — | Impassable | Lakes, and the river: crossed only by bridge |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
@@ -30,10 +30,15 @@ There is always an outcrop with coal and one with iron a short walk from the sta
 A river runs through the land, in at one edge of the map and out at the opposite one; it never
 loops back on itself. It sweeps in long curves with tighter bends on top, runs narrow on its
 straights and up to three times as wide on its bends,
-and here and there opens into a pool up to 96 pixels across. In places an arm forks off and runs
-to the edge on its own. It never runs through the starting glade but passes some 260 pixels
-from it. There are no fords: water is crossed by bridge or not at all. Fishing docks stand on
-its banks, or on a lake's.
+and here and there opens into a long, smooth-sided pool up to 150 pixels across - a lake of its
+own, with the river running in at one end and out at the other. In places an arm forks off and
+runs to the edge on its own; an arm never opens into a pool. It never runs through the starting
+glade but passes some 260 pixels from it. There are no fords: water is crossed by bridge or not
+at all. Fishing docks stand on its banks, or on a lake's.
+
+Lakes lie in the land on their own, none within 150 pixels of a river, so no river runs in or
+out of a lake twice. They are larger than they were before 2026-11-16, a few hundred pixels
+across. Marsh lies along the rivers' banks, not round the lakes.
 
 ## Water
 
@@ -71,16 +76,28 @@ less water), growing back by 15% of that a day except in winter. A dock fishes t
 200 pixels of the tip of its pier, always where there are most - its boats go out to that water -
 and lands nothing once those waters are fished out; docks close together share and empty the same water, so crowding
 them gains nothing. From late summer into early autumn the salmon run: every dock lands three
-times as much, and the water is not emptied. Fishers go out in boats on open water. Pointing at
-a dock shows the fish left in its waters.
+times as much, and the water is not emptied. Fishers go out in boats on open water: each rows
+from its mooring at the pier out to the water being fished, a pixel a tick, catches nothing on
+the way, and rows back when the boat is full or the day is done - so water far out is fished
+more slowly. A boat with nobody out lies moored by the pier. Pointing at a dock shows the fish
+left in its waters.
 
-Six old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in
-to the edge of the starting glade.
+Four old roads run from gates at the map's edges - one from each side - winding in wide sweeps
+and tighter bends, in to the edge of the starting glade.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
-them, and nothing is built or sown on them. An old road is six pixels across. Where one meets water an old wooden
-bridge, thirteen pixels wide, carries it straight across to the other bank; roads never run through water. Of a dozen ways each road
-could wind, it takes the one with the shortest crossing, so old roads bridge rivers, not lakes. Travellers come in by one road and leave by another, and newcomers arrive by them too,
-so the town's paths join them early.
+them, and nothing is built or sown on them. An old road is six pixels across. Roads never run
+through water, and they bridge it as little as they can:
+- Of 24 ways each road could wind, it takes the one with least water to cross. Each bridge counts
+  as much as 225 px of extra road, and a long one more than in proportion to its length, so a
+  road would rather wind round, and would rather bridge a stream twice than a lake once.
+- Where it meets water it first looks for a way round on dry land within 320 px. It goes round
+  if that way is no more than three times as long as the way across.
+- Where it must cross, it looks up to 90 px along both banks for the narrowest place, and an
+  old wooden bridge, thirteen pixels wide, carries it straight across there.
+
+On the maps of seeds 1 and 2 that is 14 bridges over 732 px of water, where six roads without
+these rules made 63 bridges over 5,177 px. Travellers come in by one road and leave by another,
+and newcomers arrive by them too, so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been
 walked before is faster, and the more it has been walked the faster: up to 70% on a road worn
@@ -116,30 +133,30 @@ Each kind has its own outline so it can be recognised at a glance.
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
 | Town hall | `T` | Cross of tiled roofs within coursed stone walls, a banner over the crossing, windows lit at night, benches by the door | Guards | 0 | The centre and the first store. Only one. |
-| House | `H` | Square, under thatch or wood shingles, windows in its walls lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
+| House | `H` | 19 px square, under thatch or wood shingles, in one of four shapes: a hipped roof; the same with crates stacked behind; an L - a gabled house across the back and a gabled wing down to the door, a woodshed of stacked logs in the corner between; or gabled, with a woodshed lean-to along a side (mirrored for some). Windows in its walls lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn |
 | Farm | `F` | Planked barn and round silo, hay bales in front | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store |
 | Storage yard | `5` | A yard of trodden earth behind a rail fence, its piles of logs, stone, coal and iron as high as the stores are full | — | 8 | Stores wood, stone, coal and iron in the open (200, 150, 100, 100); quick to build |
-| Tavern | `K` | The longest house in the village: a thatched inn with two chimneys, a row of windows lit at night and a red sign, a storehouse with barrels behind one end, a stable behind the other, four tables with benches and four lanterns in front | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
-| Market | `R` | Three striped stalls with stock behind them | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
+| Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night and a red sign; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers' horses - one to every two of them, three at most - are tied at the rail for the night with hay from the stores nearest; with no hay, none are. A tavern gathers hay to its nearest store |
+| Market | `R` | Placed by you: three striped stalls in a row with stock behind them. Set up by the villagers: one stall, and up to eight more set out about it on open ground within 60 px - snug against walls if they can, into the gaps between houses - each turned square to the nearest building, showing as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves |
-| Fishing dock | `O` | Hut with a planked pier about as long as a river is wide, barrels for the catch | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
+| Fishing dock | `O` | Hut with a deck of planks behind it toward the water and a short pier out from the deck, its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Guard post | `9` | Round stone watchtower, its parapet cut by embrasures, a banner on top | - | 10 | A guard stands here by day; walked past at night |
-| Horse farm | `8` | Stable with a fenced pen behind it where the spare horses graze in pairs and go to the hay, a trough and hay in front | 2 | 25 | Raises a horse every 4800 ticks of work while there are fewer than two horses for every mine and its horses are fed; a pair walks the capstan of a mine, which then digs half again as fast |
+| Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes to a mine short of its pair, and stays there |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first |
 | Carpenter | `0` | Planked workshop with an open lean-to (a sawhorse with a log across it), barrels and a cart's frame before the door, boards stacked at the end | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 60). It finishes what is on its benches first |
 | Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there | 3 | 25 | Three haulers who do nothing but carry, each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them) |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, an anvil and a quenching trough | 2 | 25 | Forges two tools from a unit of iron |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
-| Woodcutter | `L` | Shingled cabin and round stone tower, split logs and a chopping block | 2 | 0 | Fells trees, as far away as it takes, and replants |
+| Woodcutter | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 2 | 0 | Fells trees, as far away as it takes, and replants |
 | Forager | `U` | Thatched round hut and a tent of hides, a rack of hides drying | 2 | 10 | Roams the woods for game, mushrooms and berries |
-| Stone mine | `M` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node |
-| Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs coal at a coal node |
-| Iron mine | `I` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs iron at an iron node |
+| Stone mine | `M` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node |
+| Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs coal at a coal node |
+| Iron mine | `I` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs iron at an iron node |
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one
@@ -189,6 +206,12 @@ still a site (two, for houses). In order of urgency:
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
+
+Workshops and warehouses are built tight: a site is turned square to the nearest building (the
+one of the four ways that best brings its door to the path; one in three a little askew, five to
+fifteen degrees), then moved in toward it until two pixels separate them - only the six pixels
+before the door must stay clear. Buildings with large yards (horse farms, taverns, markets,
+logistics centers) keep their room, and a mill on the water stands where its wheel can turn.
 
 Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
 so the ground between is left for the town to grow into.
@@ -302,12 +325,19 @@ nothing to haul they wait at the center; they never go felling or foraging. Spar
 with a cart stand tied at its rail, four to a center, noses in the hay. A logistics center
 gathers carts, horse carts and hay from the other stores.
 
-Horses eat: each morning a unit of hay each, or grain when there is no hay, from the stores
-nearest where they are. They go two to a mine, the oldest mines first: a pair whose miners are at
-work walks the mine's horse gin, round and round the pole, and the mine digs half again as fast -
-but only on a day both were fed; otherwise they rest in the mine's pen by the hay. The rest wait
-at the horse farms, going about the pen in pairs between the grass and the hay. A horse farm
-raises more only while its horses are fed. Hay comes from the farms: while the stores hold less
+A new mine's first work is clearing the ground for its horse gin and pen: until no tree stands
+there, its miners fell trees instead of digging, and the trees are wood for the village.
+
+Every horse belongs somewhere: to a mine, to a horse farm, or - one that came with a settlers'
+wagon - to the nearest horse farm, else a logistics center, else the town hall. Each morning a
+mine short of its pair is sent a horse, from the nearest horse farm with more than its breeding
+pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
+where they are: a unit of hay each, or grain when there is no hay, from the stores nearest. A
+mine's pair walks the horse gin while its miners are at work, round and round the pole, and the
+mine digs half again as fast - but only on a day both were fed; otherwise they rest in the
+mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the
+hay; it raises more only while its herd is fed and horses are wanted. Fed horses beyond the
+farms' breeding pairs, and wagon horses, are the spare ones that draw horse carts. Hay comes from the farms: while the stores hold less
 than eight days of it per horse, a farm mows the grass on its land in summer once the day's
 reaping is done (up to 300 pixels a day, 20 to a unit of hay; the mown grass grows back as
 stubble that can be mown again), and every second unit of wheat reaped leaves one of straw. The
@@ -405,10 +435,9 @@ and as soon as its first fields are sown it sets out three bee hives behind the 
 bees make honey and the fields give up to 30% more; both count for more the closer the fields
 lie, on average, to the hives.
 
-A farm in the forest is as good as one on open land: in its first year it keeps cattle, and
-once the pasture's fence is closed the trees inside it are felled (they are wood for the
-village), and any old field inside goes back to grass; after that it chooses like any farm.
-Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
+A farm in the forest is as good as one on open land: it chooses what to grow like any farm and
+sows its first spring, its people felling the trees in the way as they sow (they are wood for
+the village). Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
 the farm, except within 24 pixels of the barn, where the trees are cleared first so the farmers
 do not walk round them.
 
@@ -429,6 +458,11 @@ Farms can stand side by side. Each works only its own land - the ground nearer i
 any other farm's - so neighbours split the ground between them, and a farm with neighbours close
 by (within 72 px) reaches further out for a full field: up to twice as far. The farm aura shows
 the ground that would be a neighbour's in orange. A farm chooses what to grow once a year.
+
+A crop farm sows as soon as it stands, if it is the sowing season (spring and the first part of
+summer) - a farm finished in the middle of spring sows that spring. Its fields come before its
+animals' pen: it fences the pen only once the sowing is done, and with no wood in store for the
+posts the fence waits, half built if need be, while the fields are sown and reaped.
 
 A crop farm that could not sow a full field - hemmed in by forest, or finished after the sowing
 - clears the forest on its land in autumn, once the day's reaping is done, and through the

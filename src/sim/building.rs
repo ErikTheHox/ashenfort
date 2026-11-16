@@ -101,7 +101,7 @@ const fn disc(u: f32, v: f32, r: f32) -> Part {
 // Every kind is drawn at twice the old scale, on the way to a world at twice
 // the scale (dokumentation/roadmap.md).
 const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 10.5, 20.5), rect(0.0, 0.0, 28.5, 12.5)];
-const HOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 10.5)];
+const HOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 // Two storeys of stone and timber, as wide as two cottages.
 const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 22.5, 12.0)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 14.5, 8.5), disc(20.0, -2.0, 7.0)];
@@ -114,10 +114,11 @@ const GUARD_POST: [Part; 1] = [disc(0.0, 0.0, 5.0)];
 // 12 further toward the front), and a stable's pen: its middle, its radius
 // and the hay bales set out in it.
 pub const GIN: (f32, f32) = (-31.0, 2.0);
-pub const STABLE_PEN: (f32, f32) = (0.0, -24.0);
-pub const STABLE_PEN_RADIUS: f32 = 15.0;
-pub const BALES: [(f32, f32); 3] = [(-7.0, -2.0), (5.0, -6.0), (2.0, 7.0)];
-const STABLE: [Part; 1] = [rect(0.0, 0.0, 12.0, 8.0)];
+pub const STABLE_PEN: (f32, f32) = (0.0, -33.0);
+pub const STABLE_PEN_RADIUS: f32 = 22.5;
+pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4.0, 13.0)];
+// The stable, and its barn for the hay beside it.
+const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), rect(21.0, -3.0, 7.5, 10.5)];
 // A brewhouse with two round copper vats beside it.
 const BREWERY: [Part; 3] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
@@ -134,21 +135,29 @@ static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
     }
     all
 };
-// A cabin, with a round tower at its side.
-const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), disc(-14.0, -1.0, 7.0)];
+// A cabin, and beside it the cutting line: logs laid end to end along a
+// row of poles, where the trees are cut to length.
+const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(-15.0, 0.0, 3.5, 11.5)];
 // A round hut, with a tent pitched beside it.
 const HUNTER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
 // The shaft house, the ore yard behind it, the headframe tower over the
 // shaft with its winding wheel, and a tool shed at the other side.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(0.0, -14.0, 10.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
-/// Where a tavern's tables stand before it (the first of each one's four
-/// pixels along the front), and its lanterns.
-pub const TAVERN_TABLES: [f32; 4] = [-24.0, -14.0, 11.0, 21.0];
-pub const TAVERN_LANTERNS: [f32; 4] = [-30.0, -6.0, 6.0, 30.0];
-// A great inn - the longest house in the village - with a storehouse for its
-// barrels behind one end and a stable behind the other.
-const TAVERN: [Part; 3] = [rect(0.0, 0.0, 32.5, 12.0), rect(-18.0, -20.0, 14.5, 8.0), rect(23.0, -19.0, 8.0, 6.5)];
+/// Where a tavern's tables stand before it - the first of each one's four
+/// pixels along the front, in two rows (TAVERN_ROWS out from the front), an
+/// aisle left to the door - and its lanterns (along, and out from the front).
+pub const TAVERN_TABLES: [f32; 4] = [-21.0, -12.0, 9.0, 18.0];
+pub const TAVERN_ROWS: [f32; 2] = [0.0, 7.0];
+pub const TAVERN_LANTERNS: [(f32, f32); 4] = [(-26.0, 1.0), (26.0, 1.0), (-5.0, 12.0), (5.0, 12.0)];
+/// The hitching rail in the yard behind a tavern, between its storehouse
+/// and its stable: where travellers' horses stand, along it (u) and how far
+/// back (v); the rail and the hay lie further back.
+pub const TAVERN_HORSES: [f32; 3] = [1.0, 5.0, 9.0];
+pub const TAVERN_HORSE_V: f32 = -15.0;
+// An inn, with a storehouse for its barrels behind one end and a stable
+// behind the other, the hitching yard between them.
+const TAVERN: [Part; 3] = [rect(0.0, 0.0, 26.5, 10.0), rect(-15.0, -16.0, 11.5, 6.5), rect(19.0, -15.5, 7.0, 5.5)];
 // A round tower, and its sails: seen from above, a long bar across the back.
 // A round tower with a shed beside it; a windmill's sails, or a
 // watermill's wheel, are drawn turning at its other side.
@@ -157,9 +166,13 @@ const MILL: [Part; 2] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0)];
 const BAKERY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), disc(0.0, -15.0, 7.0)];
 // Three stalls in a row.
 const MARKET: [Part; 3] = [rect(0.0, 0.0, 6.0, 4.5), rect(-15.0, 0.0, 6.0, 4.5), rect(15.0, 0.0, 6.0, 4.5)];
-// A hut on the bank, and a pier out over the water behind it.
-// The pier runs out about as far as a river is wide, a little less.
-const DOCK: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -23.0, 2.5, 16.0)];
+/// A market the villagers set up themselves (`Pose::span` 1): one stall to
+/// begin with, the others set out about it where there is room
+/// (`Building::stalls`).
+const MARKET_LOOSE: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
+// A hut on the bank, a deck of planks behind it toward the water, and a
+// short pier out from the deck.
+const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
 // A workshop with a square forge at its side.
 const SMITHY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0)];
 // An open yard of trodden earth behind a rail fence, its gate in front.
@@ -174,7 +187,7 @@ pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
 const CARPENTER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
-const PIER_TIP: (f32, f32) = (0.0, -36.0);
+const PIER_TIP: (f32, f32) = (0.0, -27.0);
 
 impl Kind {
     pub fn name(self) -> &'static str {
@@ -387,11 +400,12 @@ impl Kind {
         let front = self.front();
         match self {
             Kind::FirePit => [(2.0, 10.0), (10.0, 2.0)].into_iter().flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).map(|at| (at, (0.0, 0.0))).collect(),
-            Kind::Tavern => TAVERN_TABLES
+            Kind::Tavern => TAVERN_ROWS
                 .into_iter()
-                .flat_map(|u| {
-                    let table = (u + 1.5, front + 1.5);
-                    [(u + 0.5, front + 4.5), (u + 2.5, front + 4.5), (u - 1.5, front + 1.5), (u + 4.5, front + 1.5)].map(|at| (at, table))
+                .flat_map(|r| TAVERN_TABLES.into_iter().map(move |u| (u, front + r)))
+                .flat_map(|(u, v)| {
+                    let table = (u + 1.5, v + 1.5);
+                    [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
                 })
                 .collect(),
             kind => kind.bench().map_or(Vec::new(), |u| [u + 0.5, u + 2.5].map(|u| ((u, front + 1.5), (u, front + 9.0))).to_vec()),
@@ -453,6 +467,8 @@ impl Pose {
     pub fn parts(&self) -> &'static [Part] {
         if self.kind == Kind::Bridge && self.span >= BRIDGE_SHORTEST {
             &BRIDGES[(self.span.min(BRIDGE_LONGEST) - BRIDGE_SHORTEST) as usize]
+        } else if self.kind == Kind::Market && self.span == 1 {
+            &MARKET_LOOSE
         } else {
             self.kind.parts()
         }
@@ -540,6 +556,8 @@ impl Pose {
     /// and back, but only the front of the tavern, with sheds behind it.
     fn wall_window(&self, u: f32, v: f32) -> bool {
         let (wall, at, back): (f32, &[f32], bool) = match self.kind {
+            // Not on the woodshed in an L-shaped cottage's corner.
+            Kind::House if self.house_shape().0 == 1 && v > 0.0 && (u * if self.house_shape().1 { -1.0 } else { 1.0 }) > 2.5 => return false,
             Kind::House => (10.5, &[-4.5, 3.5], true),
             Kind::TownHouse => (12.0, &[-16.5, -6.5, 6.5, 16.5], true),
             Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
@@ -670,13 +688,39 @@ impl Pose {
                     texture(roof(2, front * pv.signum()), 2, pv.abs(), pu, 0)
                 }
             }
+            // A cottage, in one of four shapes on the same plot (`Pose::house_shape`):
+            // under a hipped roof (twice); an L, a gabled house across the back
+            // and a gabled wing down to the door, a woodshed in the corner
+            // between; or a gabled house with a woodshed lean-to along a side.
             // Soot round the chimney.
             (Kind::House, _) => {
-                if (3.5..6.5).contains(&pu) && (-9.5..-6.5).contains(&pv) {
+                let (shape, flip) = self.house_shape();
+                // Across the house, mirrored for some: the door stays in the middle.
+                let qu = if flip { -pu } else { pu };
+                let chimney = (3.5..6.5).contains(&qu) && (-8.5..-5.5).contains(&pv);
+                let soot = (qu - 5.0).abs() < 2.5 && (pv + 7.0).abs() < 2.5;
+                // A woodshed: a lean-to of planks over stacked logs, their ends to the front.
+                let shed = |front_v: f32| if pv > front_v { M_LOGS } else if (pv.round() as i32).rem_euclid(3) == 0 { M_BARREL + 1 } else { M_BARREL };
+                let across = |centre: f32| {
+                    let d = pv - centre;
+                    if d.abs() < 0.5 { M_RIDGE } else { texture(roof(style, front * d.signum()), style, d.abs(), pu, soot as i32) }
+                };
+                let along = |centre: f32| {
+                    let d = qu - centre;
+                    let facing = right * d.signum() * if flip { -1.0 } else { 1.0 };
+                    if d.abs() < 0.5 { M_RIDGE } else { texture(roof(style, facing), style, d.abs(), pv, 0) }
+                };
+                if chimney {
                     M_CHIMNEY
                 } else {
-                    let soot = (pu - 5.0).abs() < 2.5 && (pv + 8.0).abs() < 2.5;
-                    pyramid(style, soot as i32)
+                    match shape {
+                        1 if pv > 0.5 && qu > 2.5 => shed(6.5),
+                        1 if pv > 0.5 => along(-3.5),
+                        1 => across(-4.5),
+                        2 if qu > 4.5 => shed(6.5),
+                        2 => along(-2.5),
+                        _ => pyramid(style, soot as i32),
+                    }
                 }
             }
             // The barn under planks, and beside it the silo: its golden cap
@@ -692,13 +736,16 @@ impl Pose {
                     M_SILO + !lit as u8
                 }
             }
-            // The cabin under shingles, and beside it a round stone tower with a dark top.
+            // The cabin under shingles, and the cutting line: logs end to end
+            // down the middle, poles either side, trodden earth between.
             (Kind::Woodcutter, 0) => gable_u(1),
             (Kind::Woodcutter, _) => {
-                if pu * pu + pv * pv < 6.0 {
-                    M_RIDGE
+                if pu.abs() < 1.5 {
+                    if (pv.round() as i32).rem_euclid(7) == 0 { M_BARREL + 1 } else { M_LOGS }
+                } else if pu.abs() > 2.5 && (pv.round() as i32).rem_euclid(4) == 0 {
+                    M_FRAME
                 } else {
-                    M_SPOIL + !lit as u8
+                    M_PADDOCK
                 }
             }
             // The round hut under a cone of thatch, and the tent of hides sewn in strips.
@@ -759,9 +806,9 @@ impl Pose {
             // Thatch, two chimneys behind, and a red sign by the door. Bounds
             // lie between pixel centres.
             (Kind::Tavern, 0) => {
-                if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-8.5..-5.5).contains(&pv) {
+                if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-7.5..-4.5).contains(&pv) {
                     M_CHIMNEY
-                } else if pu > 24.5 && pv > 4.5 {
+                } else if pu > 20.5 && pv > 3.5 {
                     M_BANNER
                 } else {
                     gable_u(0)
@@ -772,7 +819,7 @@ impl Pose {
             // The storehouse: a plank roof crossed by beams, a row of barrels along it.
             (Kind::Tavern, _) => {
                 let k = pu.round() as i32;
-                if pv > 5.5 && k.rem_euclid(6) < 2 {
+                if pv > 4.0 && k.rem_euclid(6) < 2 {
                     M_SILO
                 } else if k.rem_euclid(8) < 2 {
                     M_RIDGE
@@ -824,8 +871,16 @@ impl Pose {
                     masonry
                 }
             }
-            // The stable.
-            (Kind::Stable, _) => gable_u(1),
+            // The stable; and the barn, a plank roof with its ridge front to
+            // back and the hay showing at its loft door.
+            (Kind::Stable, 0) => gable_u(1),
+            (Kind::Stable, _) => {
+                if pu.abs() < 2.5 && pv > 7.5 {
+                    M_HAY
+                } else {
+                    gable_v(3)
+                }
+            }
             // The brewhouse under planks with its chimney, and the copper vats:
             // bright on the side toward the light, the mash dark within.
             (Kind::Brewery, 0) => {
@@ -869,8 +924,12 @@ impl Pose {
                     M_BARREL
                 }
             }
-            // The fishers' hut, and the pier: planks laid across it.
+            // The fishers' hut; the deck, its planks laid along the shore;
+            // and the pier, planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
+            (Kind::Dock, 1) => {
+                if (pv.round() as i32).rem_euclid(2) == 0 { M_BARREL } else { M_LOGS }
+            }
             (Kind::Dock, _) => {
                 if (pv.round() as i32).rem_euclid(3) == 0 {
                     M_BARREL
@@ -1149,6 +1208,14 @@ impl Pose {
                         put(8.0 + du, front + dv, m);
                     }
                 }
+                // Crates stacked behind some cottages, by the woodbox.
+                if self.kind == Kind::House && self.house_shape().0 == 3 {
+                    for (u, v) in [(-9.0, -12.0), (-5.0, -12.0), (-9.0, -16.0)] {
+                        for (du, dv, m) in CRATE {
+                            put(u + du, v + dv, m);
+                        }
+                    }
+                }
                 if self.kind == Kind::House && h % 3 != 0 {
                     let v = (-self.front() - 11.0).floor();
                     for k in 0..9u32 {
@@ -1189,12 +1256,14 @@ impl Pose {
                 }
             }
             Kind::Woodcutter => {
-                // A stack of split logs, and the chopping block.
-                for k in 0..24 {
-                    put(3.0 + (k % 4) as f32, front + (k / 4) as f32, M_LOGS);
+                // The woodpile behind the cabin, split logs stacked along it.
+                let back = -(self.front() + 4.0).floor();
+                for k in 0..36 {
+                    put(-7.0 + (k % 12) as f32 + 1.0, back + (k / 12) as f32, if k % 12 == 0 || k % 12 == 11 { M_FRAME } else { M_LOGS });
                 }
-                for (du, dv, _) in BARREL {
-                    put(-5.0 + du, front + 1.0 + dv, M_BARREL + 1);
+                // And before it, the round chopping block, its cut top pale.
+                for (du, dv) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                    put(4.0 + du, front + 2.0 + dv, if du == 0.0 && dv == 0.0 { M_BARREL + 1 } else { M_BARREL });
                 }
             }
             Kind::Hunter => {
@@ -1208,21 +1277,30 @@ impl Pose {
                 }
             }
             Kind::Market => {
-                // Crates and barrels of stock behind the stalls.
+                // Crates and barrels of stock behind the stalls (behind the
+                // one, at a market set up by the villagers).
                 let back = -(self.front() + 4.0).floor();
-                for u in [-10.0, 7.0] {
+                for u in if self.span == 1 { [-4.0, 1.0] } else { [-10.0, 7.0] } {
                     for (du, dv, m) in CRATE {
                         put(u + du, back + dv, m);
                     }
                 }
-                for (du, dv, m) in BARREL {
-                    put(-1.0 + du, back + dv, m);
+                if self.span != 1 {
+                    for (du, dv, m) in BARREL {
+                        put(-1.0 + du, back + dv, m);
+                    }
                 }
             }
             Kind::Dock => {
-                // Barrels for the catch by the hut.
-                for u in [4.0, 7.0] {
+                // Barrels for the catch along the hut's side, and crates of
+                // nets and gear by its door.
+                for v in [-4.0, -1.0, 2.0] {
                     for (du, dv, m) in BARREL {
+                        put(10.0 + du, v + dv, m);
+                    }
+                }
+                for u in [-9.0, -5.0] {
+                    for (du, dv, m) in CRATE {
                         put(u + du, front + dv, m);
                     }
                 }
@@ -1230,8 +1308,8 @@ impl Pose {
             Kind::Stable => {
                 // The pen behind the stable, fenced, with hay set out in it.
                 let (pu, pv) = STABLE_PEN;
-                for k in 0..96 {
-                    let a = k as f32 / 96.0 * std::f32::consts::TAU;
+                for k in 0..144 {
+                    let a = k as f32 / 144.0 * std::f32::consts::TAU;
                     put(pu + a.cos() * STABLE_PEN_RADIUS, pv + a.sin() * STABLE_PEN_RADIUS, C_FENCE);
                 }
                 for &(bu, bv) in &BALES {
@@ -1339,6 +1417,12 @@ impl Pose {
                 for k in 0..12 {
                     put(-18.0 + (k % 3) as f32, front + (k / 3) as f32, M_LOGS);
                 }
+                // Crates of stone by the shaft house.
+                for v in [-6.0, -2.0] {
+                    for (du, dv, m) in CRATE {
+                        put(19.0 + du, v + dv, if m == M_BARREL { M_STONE } else { m });
+                    }
+                }
                 // The horse gin past the shed: a fenced ring round the
                 // capstan's pole, which a pair of horses walks.
                 let (gu, gv) = GIN;
@@ -1362,19 +1446,26 @@ impl Pose {
                 }
             }
             Kind::Tavern => {
-                // Lanterns on posts along the front.
-                for u in TAVERN_LANTERNS {
-                    put(u, front + 1.0, M_LANTERN);
+                // Lanterns on posts about the drinking yard.
+                for (u, v) in TAVERN_LANTERNS {
+                    put(u, front + v, M_LANTERN);
                 }
-                // Tables, a bench along each side.
-                for u in TAVERN_TABLES {
-                    for du in 0..4 {
-                        let u = u + du as f32;
-                        put(u, front, M_BARREL);
-                        put(u, front + 1.0, M_BARREL + 1);
-                        put(u, front + 2.0, M_BARREL + 1);
-                        put(u, front + 3.0, M_BARREL);
+                // Two rows of tables, a bench along each side.
+                for r in TAVERN_ROWS {
+                    for u in TAVERN_TABLES {
+                        for du in 0..4 {
+                            let u = u + du as f32;
+                            put(u, front + r, M_BARREL);
+                            put(u, front + r + 1.0, M_BARREL + 1);
+                            put(u, front + r + 2.0, M_BARREL + 1);
+                            put(u, front + r + 3.0, M_BARREL);
+                        }
                     }
+                }
+                // The hitching rail in the yard behind, on posts.
+                for u in -1..=11i32 {
+                    let post = u == -1 || u == 11 || u == 5;
+                    put(u as f32, TAVERN_HORSE_V - 4.0, if post { M_LOGS } else { M_FRAME });
                 }
             }
             _ => {}
@@ -1425,9 +1516,47 @@ impl Pose {
         });
     }
 
+    /// A tree standing where a mine's horse gin and pen, or a horse farm's
+    /// pen, are to be: the ground its people clear before anything else.
+    pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
+        let ((u0, u1), (v0, v1), round) = match self.kind {
+            Kind::Stable => {
+                let (pu, pv) = STABLE_PEN;
+                ((pu - STABLE_PEN_RADIUS, pu + STABLE_PEN_RADIUS), (pv - STABLE_PEN_RADIUS, pv + STABLE_PEN_RADIUS), true)
+            }
+            _ => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0), false),
+        };
+        for v in v0 as i32..=v1 as i32 {
+            for u in u0 as i32..=u1 as i32 {
+                if round && (u as f32 - STABLE_PEN.0).hypot(v as f32 - STABLE_PEN.1) > STABLE_PEN_RADIUS {
+                    continue;
+                }
+                let (x, y) = self.world(u as f32, v as f32);
+                let (x, y) = (x.floor() as i32, y.floor() as i32);
+                if world.inside(x, y) && world.canopy[world.idx(x as usize, y as usize)] != 0 {
+                    return Some((x, y));
+                }
+            }
+        }
+        None
+    }
+
+    /// Where a dock's boats lie moored: alongside the pier, one either side.
+    pub fn mooring(&self, k: usize) -> (f32, f32) {
+        self.world(if k % 2 == 0 { 6.0 } else { -6.0 }, -21.0)
+    }
+
     /// The end of a dock's pier, out over the water.
     pub fn pier_tip(&self) -> (f32, f32) {
         self.world(PIER_TIP.0, PIER_TIP.1)
+    }
+
+    /// A cottage's shape, from where it stands: 0 or 3 under a hipped roof
+    /// (3 with crates stacked behind), 1 an L with a woodshed in its corner,
+    /// 2 gabled with a woodshed lean-to; and whether it is mirrored.
+    pub fn house_shape(&self) -> (u8, bool) {
+        let h = hash2(self.x as u32, self.y as u32, 66);
+        ((h % 4) as u8, (h >> 8) & 1 == 1)
     }
 
     /// A point on the porch, `along` (-1..=1) from one end to the other.
@@ -1522,9 +1651,20 @@ pub struct Building {
     /// A mine whose pair of horses walks its capstan today, fed; a horse
     /// farm whose spare horses were fed today.
     pub horsed: bool,
+    /// A mine whose horse gin and pen, or a horse farm whose pen, has been
+    /// cleared of trees.
+    pub yard_clear: bool,
+    /// The horses kept here: a mine's pair at its gin, a horse farm's herd,
+    /// or horses that came with a wagon, at a logistics center or the hall.
+    pub horses: u8,
     /// The tick at which villagers finished building it (0: it was not
     /// built by them): a flag flies from it for a while after.
     pub raised: u64,
+    /// Where a market the villagers set up sets out its other stalls, as it
+    /// fills: the middle of each, and its heading.
+    pub stalls: Vec<(f32, f32, f32)>,
+    /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
+    pub tied: u8,
     /// Which of its seats is offered next to someone looking for one.
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it
@@ -1543,6 +1683,14 @@ pub struct Building {
 }
 
 impl Building {
+    /// How long a dock's boats take to row from the pier to the water it last
+    /// fished (or a little way off the pier, before it has fished any).
+    pub fn sail_ticks(&self) -> u32 {
+        let tip = self.pose.pier_tip();
+        let to = if self.fishing_at != (0.0, 0.0) { self.fishing_at } else { self.pose.world(0.0, -40.0) };
+        ((to.0 - tip.0).hypot(to.1 - tip.1) / BOAT_PACE) as u32
+    }
+
     pub fn kind(&self) -> Kind {
         self.pose.kind
     }

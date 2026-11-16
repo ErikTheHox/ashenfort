@@ -555,51 +555,144 @@ impl Game {
         self.buildings.get(store as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_store()).map_or(0, |b| b.goods[cargo as usize])
     }
 
-    /// Each morning the horses are fed: a unit of hay a horse, or of grain if
-    /// there is no hay, from the stores nearest where they work. They go two
-    /// to a mine, the oldest first; a mine's pair walks its capstan today
-    /// only if both were fed. The rest wait at the horse farms.
+    /// Each morning, first the horses are sent where they are wanted: a mine
+    /// short of its pair is given one from the nearest horse farm with more
+    /// than its breeding pair, or one that came with a wagon - and keeps it
+    /// for good. Then every horse is fed where it stands: a unit of hay, or
+    /// of grain if there is no hay, from the stores nearest. A mine's pair
+    /// walks its capstan today only if both were fed; a horse farm breeds
+    /// only while its herd is fed; fed horses beyond the pairs may draw the
+    /// horse carts.
     fn feed_horses(&mut self) {
-        let mut left = self.horses;
-        let eat = |game: &mut Game, i: usize, horses: u32| -> bool {
-            let Some(at) = game.buildings[i].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return false };
-            let hay = game.take_near(Cargo::Hay, horses, at);
-            let grain = game.take_near(Cargo::Grain, horses - hay, at);
-            game.tally(Cargo::Hay, 0, hay);
-            game.tally(Cargo::Grain, 0, grain);
-            hay + grain == horses
-        };
+        let has = |b: &Option<Building>, kind: fn(Kind) -> bool| b.as_ref().is_some_and(|b| b.built && kind(b.kind()));
+        let mines: Vec<usize> = (0..self.buildings.len()).filter(|&i| has(&self.buildings[i], |k| k.quarries().is_some())).collect();
+        for &m in &mines {
+            let Some(at) = self.buildings[m].as_ref().filter(|b| b.yard_clear && (b.horses as u32) < HORSES_PER_MINE).map(|b| (b.pose.x, b.pose.y)) else { continue };
+            let spare = |b: &Building| b.built && (if b.kind() == Kind::Stable { b.horses > STABLE_KEEPS } else { b.horses > 0 && !b.kind().quarries().is_some() });
+            let from = (0..self.buildings.len())
+                .filter(|&i| self.buildings[i].as_ref().is_some_and(spare))
+                .min_by(|&a, &b| {
+                    let d = |i: usize| self.buildings[i].as_ref().map_or(f32::MAX, |b| (b.pose.x - at.0).hypot(b.pose.y - at.1));
+                    d(a).total_cmp(&d(b))
+                });
+            if let Some(f) = from {
+                if let Some(b) = self.buildings[f].as_mut() {
+                    b.horses -= 1;
+                }
+                if let Some(b) = self.buildings[m].as_mut() {
+                    b.horses += 1;
+                }
+            }
+        }
+        let (mut total, mut spare) = (0, 0);
         for i in 0..self.buildings.len() {
-            if !self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind().quarries().is_some()) {
-                continue;
+            let Some((at, kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| ((b.pose.x, b.pose.y), b.kind(), b.horses as u32)) else { continue };
+            let hay = self.take_near(Cargo::Hay, horses, at);
+            let grain = self.take_near(Cargo::Grain, horses - hay, at);
+            self.tally(Cargo::Hay, 0, hay);
+            self.tally(Cargo::Grain, 0, grain);
+            let fed = hay + grain == horses;
+            total += horses;
+            if fed && kind.quarries().is_none() {
+                spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
             }
-            let pair = left.min(HORSES_PER_MINE);
-            left -= pair;
-            let fed = pair == HORSES_PER_MINE && eat(self, i, pair);
             if let Some(b) = self.buildings[i].as_mut() {
-                b.horsed = fed;
+                b.horsed = fed && (kind.quarries().is_none() || horses >= HORSES_PER_MINE);
             }
         }
-        // The rest at the horse farms - or, with none, at a logistics
-        // center, or the town hall.
-        let at = |kind: Kind| (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == kind)).collect::<Vec<usize>>();
-        let mut stables = at(Kind::Stable);
-        let homes = !stables.is_empty();
-        if !homes {
-            stables = at(Kind::Logistics).into_iter().take(1).chain(self.hall.map(|h| h as usize)).take(1).collect();
+        // (A new horse farm has its pair from the day it stands.)
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Stable && b.horses == 0) {
+            b.horsed = true;
         }
-        let count = stables.len() as u32;
-        let mut fed_all = left == 0 || count > 0;
-        for (k, &i) in stables.iter().enumerate() {
-            let share = left / count.max(1) + (k < (left % count.max(1)) as usize) as u32;
-            let fed = share == 0 || eat(self, i, share);
-            fed_all &= fed;
-            if let Some(b) = self.buildings[i].as_mut().filter(|_| homes) {
-                b.horsed = fed;
+        (self.horses, self.spare_horses) = (total, spare);
+    }
+
+    /// The travellers at a tavern tonight came on horseback, one horse to
+    /// every two: tied at its rail with hay from the stores nearest, three at
+    /// most. With no hay to set out, no horse is tied there.
+    fn stable_travellers(&mut self) {
+        for i in 0..self.buildings.len() {
+            let Some(at) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::Tavern).map(|b| (b.pose.x, b.pose.y)) else { continue };
+            let guests = self.npcs.iter().filter(|n| n.guest && n.at == i as u16).count() as u32;
+            let horses = guests.div_ceil(2).min(crate::sim::building::TAVERN_HORSES.len() as u32);
+            let hay = self.take_near(Cargo::Hay, horses, at);
+            self.tally(Cargo::Hay, 0, hay);
+            if let Some(b) = self.buildings[i].as_mut() {
+                b.tied = hay as u8;
             }
         }
-        // Those fed may draw the horse carts.
-        self.spare_horses = if fed_all { left } else { 0 };
+    }
+
+    /// Up to eight places for a market's other stalls: on open ground (no
+    /// building, water, road or tree, clear of the other stalls) within 60 px,
+    /// nearest first but rather against a wall - so they fill the alleys
+    /// between houses - each turned square to the nearest building.
+    fn set_out_stalls(&self, pose: &Pose) -> Vec<(f32, f32, f32)> {
+        const HALF: (f32, f32) = (6.0, 4.5);
+        let w = &self.world;
+        let blocked = |x: f32, y: f32| {
+            let (x, y) = (x.floor() as i32, y.floor() as i32);
+            if !w.inside(x, y) {
+                return true;
+            }
+            let i = w.idx(x as usize, y as usize);
+            w.cover[i] >= C_BUILDING || w.cover[i] == C_FENCE || is_water(w.ground[i]) || w.ground[i] == G_ROAD || w.canopy[i] != 0
+        };
+        let others: Vec<&Building> = self.buildings.iter().flatten().filter(|b| b.pose.kind != Kind::Bridge && (b.pose.x - pose.x).hypot(b.pose.y - pose.y) < 120.0).collect();
+        let mut stalls: Vec<(f32, f32, f32)> = vec![(pose.x, pose.y, pose.dy.atan2(pose.dx))];
+        let mut placed = Vec::new();
+        for _ in 0..8 {
+            let mut best: Option<(f32, (f32, f32, f32))> = None;
+            for k in 0..240u32 {
+                let h = hash2(pose.x as u32 + k, pose.y as u32, 0x5A + placed.len() as u32);
+                let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, 14.0 + ((h >> 10) % 47) as f32);
+                let (x, y) = (pose.x + a.cos() * r, pose.y + a.sin() * r);
+                // Square to the nearest building, its front or its side.
+                let (wall, near) = others.iter().map(|b| ((b.pose.x - x).hypot(b.pose.y - y) - b.kind().radius(), b)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or((f32::MAX, None), |(d, b)| (d, Some(b)));
+                let facing = near.map_or(a, |b| b.pose.dy.atan2(b.pose.dx) + if (h >> 20) & 1 == 1 { std::f32::consts::FRAC_PI_2 } else { 0.0 });
+                let (c, s) = (facing.cos(), facing.sin());
+                let fits = (-1..=1).all(|i| (-1..=1).all(|j| {
+                    let (u, v) = (i as f32 * (HALF.0 + 1.0), j as f32 * (HALF.1 + 1.0));
+                    !blocked(x - u * s + v * c, y + u * c + v * s)
+                }));
+                let apart = stalls.iter().all(|&(sx, sy, _)| (sx - x).hypot(sy - y) > 15.0);
+                if !fits || !apart {
+                    continue;
+                }
+                // Near the first stall, and snug against a wall.
+                let score = r + if wall.abs() < 6.0 { 0.0 } else { 25.0 };
+                if best.is_none_or(|(s, _)| score < s) {
+                    best = Some((score, (x, y, facing)));
+                }
+            }
+            let Some((_, stall)) = best else { break };
+            stalls.push(stall);
+            placed.push(stall);
+        }
+        placed
+    }
+
+    /// Horses wanted that are not yet there: a pair at every mine, and one
+    /// for every horse cart, less the spare ones.
+    pub fn horses_wanted(&self) -> u32 {
+        let at_mines: u32 = self.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some()).map(|b| HORSES_PER_MINE.saturating_sub(b.horses as u32)).sum();
+        let carts = (self.horse_carts + self.carts_out[1]).saturating_sub(self.spare_horses);
+        at_mines + carts
+    }
+
+    /// Where a horse that came with a wagon is kept: at the nearest horse
+    /// farm, else a logistics center, else the town hall.
+    pub(crate) fn stable_horse(&mut self, at: (f32, f32)) {
+        let d = |b: &Building| (b.pose.x - at.0).hypot(b.pose.y - at.1);
+        let pick = [Kind::Stable, Kind::Logistics, Kind::TownHall].into_iter().find_map(|kind| {
+            (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == kind)).min_by(|&a, &b| {
+                d(self.buildings[a].as_ref().unwrap()).total_cmp(&d(self.buildings[b].as_ref().unwrap()))
+            })
+        });
+        if let Some(b) = pick.and_then(|i| self.buildings[i].as_mut()) {
+            b.horses = b.horses.saturating_add(1);
+            self.horses += 1;
+        }
     }
 
     /// What a carpenter's should make next, if anything: of barrels (for the
@@ -800,8 +893,13 @@ impl Game {
             fishing_at: (0.0, 0.0),
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
+            yard_clear: false,
+            // A horse farm starts with its breeding pair.
+            horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
             seat_next: 0,
+            tied: 0,
+            stalls: Vec::new(),
             raised: 0,
             policy: [Flow::Auto; GOODS],
             flow: [Flow::Keep; GOODS],
@@ -909,6 +1007,13 @@ impl Game {
         if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
+        }
+        // A market the villagers set up looks for room for its other stalls.
+        if kind == Kind::Market && pose.span == 1 {
+            let stalls = self.set_out_stalls(&pose);
+            if let Some(b) = self.buildings[idx as usize].as_mut() {
+                b.stalls = stalls;
+            }
         }
         // A finished bridge opens the way across.
         if kind == Kind::Bridge {
@@ -1233,17 +1338,12 @@ impl Game {
             let (x, y) = (b.pose.x, b.pose.y);
             // Once a year, not again while the fence goes up or sowing waits for spring.
             let choosing = b.sweep.as_ref().is_some_and(|s| s.choosing(year));
-            // A farm in the forest keeps animals its first year, while it clears.
-            let first_in_forest = b.sweep.as_ref().is_some_and(|s| s.years == 0) && self.farm_potential(x, y, Some(i as u16)).forest > 0.5;
-            let choice = if !choosing {
-                None
-            } else if first_in_forest {
-                Some(CATTLE)
-            } else {
-                Some(self.pick_crop(x, y, i as u16, &mut chosen))
-            };
+            // (A farm in the forest sows at once too: its people fell the
+            // trees in the way as they sow.)
+            let choice = choosing.then(|| self.pick_crop(x, y, i as u16, &mut chosen));
             let land = self.farm_land(x, y, Some(i as u16));
             let hay_wanted = self.hay < self.horses * HAY_DAYS;
+            let no_wood = self.wood == 0;
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
             sweep.mow = hay_wanted;
@@ -1280,6 +1380,23 @@ impl Game {
             };
             // A pen around the barn has a gate toward its door.
             let gate = (sweep.crop >= CATTLE).then_some((p.dx, p.dy));
+            // A crop farm's fields come before its pen: it sows first, while the
+            // season lasts, and with no wood for posts the fence waits (half
+            // built, if need be) while the fields are worked.
+            if sweep.crop < CATTLE {
+                let sowing = sweep.sowing_due(season, yf, year);
+                if sweep.fencing() && (no_wood || sowing) {
+                    sweep.task = Task::Idle;
+                }
+                if !sweep.fencing() && (no_wood || sowing) {
+                    sweep.farm_calendar(&b.pose, &self.world, land, season, year, day, yf);
+                    continue;
+                }
+                // The fields idle and wood to hand: on with a fence left half built.
+                if sweep.ring_at == want && !sweep.fenced && sweep.task == Task::Idle {
+                    sweep.task = Task::Fence;
+                }
+            }
             if sweep.fencing() {
                 continue;
             }
@@ -1484,6 +1601,7 @@ impl Game {
         }
         self.tend_herds(day);
         self.feed_horses();
+        self.stable_travellers();
         self.gather_settlers();
         self.grow_saplings();
         self.regrow_forest();

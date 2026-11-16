@@ -65,8 +65,8 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             // A tavern's lanterns, along its front.
             if b.kind() == Kind::Tavern {
-                for u in crate::sim::building::TAVERN_LANTERNS {
-                    let (lx, ly) = b.pose.world(u, b.kind().front() + 1.0);
+                for (u, v) in crate::sim::building::TAVERN_LANTERNS {
+                    let (lx, ly) = b.pose.world(u, b.kind().front() + v);
                     let (fx, fy) = cam.to_frame(fw, fh, lx, ly);
                     stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, (20.0 / z).max(1.5), 0.85 * dark.powf(0.7));
                 }

@@ -141,6 +141,34 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Houses, a villagers' market, tight workshops (2026-11-16)
+
+- **Houses** (`market_loose.png`): 19 px instead of 21, in four shapes on the same plot. Some have a hipped roof, some the same with crates behind, some are L-shaped with a woodshed in the corner, and some are gabled with a woodshed lean-to. Some are mirrored.
+- **Villagers' market** (same picture): one stall, with the others set out on open ground about it, each turned square to the nearest house.
+- **Self-built village** (`village_settled_after.png`): the market at the top, workshops placed tight against their neighbours, and mixed house shapes.
+
+## Tavern (2026-11-16)
+
+- **Tavern** (`big.png`, right): a smaller inn with a drinking yard in front, two rows of tables and an aisle to the door.
+- **Hitching yard:** behind the inn, between the storehouse and the stable, a rail where travellers' horses are tied for the night. Hay is set out for them only when the stores can supply it.
+
+## Rivers, lakes and marsh (2026-11-16)
+
+- **Map 2 at 1:8** (`map_rivers_lakes.png`): lakes lie apart from the rivers and are larger. A river runs through only its own pools, one way in and one way out.
+- **Marsh** lies along the riverbanks, with half as many trees as before.
+
+## Woodcutter, dock and fishing boats (2026-11-16)
+
+- **Woodcutter** (`top_after.png`, third column): the round tower is gone. In its place is the cutting line, logs laid end to end between poles. A woodpile stands behind the cabin and a round chopping block before it.
+- **Dock** (`small.png`, by the pond): the pier is half as long, with a deck of planks between the hut and the water. Two boats lie moored either side of the pier. Barrels stand along the hut's side and crates of gear by the door.
+- **Fishing boats** row out from their mooring to the water being fished and back, instead of appearing out there.
+
+## Old roads: four, with few and short bridges (2026-11-16)
+
+- **Longest bridge** (`old_road_bridge.png`): the longest old bridge on map 1 now crosses where a river narrows into the lake. The roads go round the lake itself.
+- **Fewer roads:** four old roads, one from each side of the map, instead of six.
+- **Fewer bridges:** on two maps, 14 bridges over 732 px of water, where there were 63 over 5,177 px.
+
 ## Economy, phase 7b: carts and the logistics center (2026-11-16)
 
 - **Horse cart** (`carts_on_the_way.png`): a logistics hauler bringing wood from the yard by the woodcutter, at the right edge. The driver leads, then the horse, then the wagon with its load. A hand cart is a small box on two wheels behind its hauler.

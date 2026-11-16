@@ -63,6 +63,13 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, c + 500.0, c + 300.0, 1, &format!("map_{name}"), &args.out);
                 shot(&game, &mut renderer, c + 1250.0, c + 200.0, 2, &format!("forest_{name}"), &args.out);
             }
+            // The old roads' longest bridges, close up.
+            let mut bridges = game.world.old_bridges.clone();
+            bridges.sort_by(|a, b| ((b.1.0 - b.0.0).hypot(b.1.1 - b.0.1)).total_cmp(&(a.1.0 - a.0.0).hypot(a.1.1 - a.0.1)));
+            for (k, &((ax, ay), (bx, by))) in bridges.iter().take(2).enumerate() {
+                shot(&game, &mut renderer, (ax + bx) / 2.0, (ay + by) / 2.0, 2, &format!("map_old_bridge_{k}"), &args.out);
+            }
+            println!("old roads: {} bridges", bridges.len());
             // How much of the land is what.
             let w = &game.world;
             let mut ground = [0usize; crate::world::GROUND_KINDS];
@@ -308,7 +315,9 @@ pub fn run(args: &Args) {
             game.set_stock(Cargo::Wood, 0);
             game.put(center, Cargo::HorseCarts, 2);
             game.put(center, Cargo::Carts, 2);
-            game.horses = 6;
+            if let Some(b) = game.buildings[center as usize].as_mut() {
+                b.horses = 6;
+            }
             for _ in 0..DAY_TICKS + DAY_TICKS / 4 {
                 game.tick();
             }
@@ -327,6 +336,27 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("carts_on_the_way.png"), 4);
             let _ = hall;
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
+        }
+        "market" => {
+            // A market the villagers set up between two rows of houses, full
+            // of goods: its stalls set out where there was room.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 256.5, y: 220.5, dx: 0.0, dy: 1.0 });
+            for (k, x) in [166.5, 192.5, 218.5, 294.5, 320.5, 346.5].into_iter().enumerate() {
+                let (dx, dy) = if k % 2 == 0 { (0.0, 1.0) } else { (0.26, 0.966) };
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 300.5, dx, dy });
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 350.5, dx: 0.0, dy: -1.0 });
+            }
+            if let Ok(m) = game.place_built(Pose { span: 1, kind: Kind::Market, x: 256.5, y: 325.5, dx: 0.0, dy: -1.0 }) {
+                if let Some(b) = game.buildings[m as usize].as_mut() {
+                    b.goods[Cargo::Food as usize] = 120;
+                }
+            }
+            game.clock.tick = DAY_TICKS as u64 / 2;
+            let mut frame = Frame::new(240, 135);
+            renderer.render(&game, &Camera { x: 256.0, y: 325.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("market_loose.png"), 6);
         }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group
@@ -607,7 +637,7 @@ fn gallery(args: &Args) {
                     // give it a fed pair of horses.
                     if let Some(b) = game.buildings[idx as usize].as_mut() {
                         b.stored = SLOT_UNITS * (k as u8 + 1);
-                        b.horsed = true;
+                        (b.horsed, b.horses, b.yard_clear) = (true, HORSES_PER_MINE as u8, true);
                         let b = &*b;
                         b.restamp(&mut game.world);
                     }
@@ -624,9 +654,6 @@ fn gallery(args: &Args) {
         }
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
-    // A pair of horses for every mine, eight at the logistics centers' rails
-    // and four to spare at the horse farms.
-    game.horses = HORSES_PER_MINE * 6 + 12;
     let mut renderer = Renderer::new();
     // The market, stable, well, guard post and storage yard facing south and turned, and a
     // dock with its pier out over a pond; and the logistics center.
@@ -706,6 +733,14 @@ fn gallery(args: &Args) {
             }
         }
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
+    }
+    // Four horses at each logistics center's rail, and six at each horse farm.
+    for b in game.buildings.iter_mut().flatten() {
+        match b.kind() {
+            Kind::Logistics => b.horses = 4,
+            Kind::Stable => b.horses = 6,
+            _ => {}
+        }
     }
     let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 480, 300.0, 1145.0)];
     for (name, w, x, y) in big_shots {

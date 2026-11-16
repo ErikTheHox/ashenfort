@@ -33,7 +33,7 @@ Then water: wells and thirst, fields richer near water, watermills, a river that
 edge with forks and pools and no fords, wooden bridges (chainable), a build menu by category,
 houses founded in rows along streets, lumpy pens whose fences block paths, a larger tavern,
 longer build times for the trades' buildings; fishing as a main food source; fences where
-fields meet roads; 90% daylight in summer and 40% in winter; six permanent old roads with old
+fields meet roads; 90% daylight in summer and 40% in winter; four permanent old roads (six until 2026-11-16) with old
 bridges; two crops on a wheat farm; lamps at every door; buildings 2.5 times as costly in
 wood; travellers as the main source of new villagers; a closer zoom; mines with a headframe.
 
