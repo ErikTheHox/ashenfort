@@ -42,16 +42,22 @@ windmills (and setting their speed) and carrying smoke, rows of five houses with
 streets, lamp light trailing behind the watch, a larger tavern, forest farms that start with
 animals, lighter snow on roofs, longer piers, smaller quarries.
 
+Then: barley and a brewery (ale drunk at the tavern first, cheering the work), fish stocks
+in the water that docks empty and that grow back, fishing boats, houses that keep and fetch
+their own fuel, the homeless sheltering in the hall or tavern on winter nights, town houses of
+stone for two households from 100 people, horse farms whose horses power the mines, guards
+paid in coin on day and night shifts with guard posts on the roads in.
+
 Asked for and still to design: house levels that need space and resources to upgrade; stone
 circles and solstice festivals that boost those who take part for eight days; taxes from 100
-people, split between building, roads and bridges, and the military; fuller fishing.
+people, split between building, roads and bridges, and the military.
 
 Not yet: sound, save and load.
 
 ## Milestone 2 — economy
 
 - Blacksmith turning iron and coal into weapons and tools, in a set proportion.
-- Brewery (hops), ropewalk or weaver (hemp), tanner (hides): the first uses for those goods.
+- Ropewalk or weaver (hemp), tanner (hides): the first uses for those goods. Hops for the brewery.
 - Alcohol as a morale good for soldiers and traders; it lowers what trades cost by about 5%.
 - Traders: arrive at the end of spring, leave once about 80% of their stock is sold, or at the
   end of summer at the latest. Barter or coin is still to be decided.
