@@ -1,0 +1,702 @@
+//! CPU renderer: composes the visible part of the world into a small framebuffer.
+
+pub mod font;
+mod light;
+pub mod palette;
+mod particles;
+
+use crate::config::{WEAR_DIRT, WEAR_TRAMPLED};
+use crate::rng::{hash2, tile_noise};
+use crate::sim::building::Kind;
+use crate::sim::npc::State;
+use crate::sim::Game;
+use crate::world::*;
+use palette::{Pal, Rgb};
+use rayon::prelude::*;
+
+/// Alpha value marking a pixel that glows on its own and ignores darkness.
+pub(crate) const EMISSIVE: u8 = 254;
+
+pub struct Frame {
+    pub w: usize,
+    pub h: usize,
+    pub px: Vec<[u8; 4]>,
+}
+
+impl Frame {
+    pub fn new(w: usize, h: usize) -> Frame {
+        Frame { w, h, px: vec![[0, 0, 0, 255]; w * h] }
+    }
+
+    pub fn resize(&mut self, w: usize, h: usize) {
+        if w != self.w || h != self.h {
+            *self = Frame::new(w, h);
+        }
+    }
+
+    /// RGBA8 bytes, row-major, ready for a texture upload or a PNG.
+    pub fn bytes(&self) -> &[u8] {
+        self.px.as_flattened()
+    }
+
+    #[inline]
+    pub fn put(&mut self, x: i32, y: i32, c: Rgb) {
+        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
+            self.px[y as usize * self.w + x as usize] = [c[0], c[1], c[2], 255];
+        }
+    }
+
+    /// Alpha blend, `a` in 0..=256.
+    /// A pixel that shines by its own light: night does not darken it.
+    #[inline]
+    pub fn glow(&mut self, x: i32, y: i32, c: Rgb) {
+        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
+            self.px[y as usize * self.w + x as usize] = [c[0], c[1], c[2], EMISSIVE];
+        }
+    }
+
+    #[inline]
+    pub fn blend(&mut self, x: i32, y: i32, c: Rgb, a: u32) {
+        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
+            let p = &mut self.px[y as usize * self.w + x as usize];
+            for k in 0..3 {
+                p[k] = ((p[k] as u32 * (256 - a) + c[k] as u32 * a) >> 8) as u8;
+            }
+        }
+    }
+
+    pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
+        for yy in y.max(0)..(y + h).min(self.h as i32) {
+            for xx in x.max(0)..(x + w).min(self.w as i32) {
+                self.px[yy as usize * self.w + xx as usize] = [c[0], c[1], c[2], 255];
+            }
+        }
+    }
+
+    pub fn rect_blend(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb, a: u32) {
+        for yy in y..y + h {
+            for xx in x..x + w {
+                self.blend(xx, yy, c, a);
+            }
+        }
+    }
+
+    pub fn outline(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
+        self.rect(x, y, w, 1, c);
+        self.rect(x, y + h - 1, w, 1, c);
+        self.rect(x, y, 1, h, c);
+        self.rect(x + w - 1, y, 1, h, c);
+    }
+}
+
+/// Where the view is centred, and how many world pixels one framebuffer pixel covers.
+#[derive(Clone, Copy)]
+pub struct Camera {
+    pub x: f32,
+    pub y: f32,
+    pub zoom: i32,
+}
+
+impl Camera {
+    /// World coordinate of framebuffer pixel (0, 0), snapped to the zoom grid so
+    /// that zoomed-out sampling does not shimmer while panning.
+    pub fn origin(&self, fw: usize, fh: usize) -> (i32, i32) {
+        let z = self.zoom;
+        let ox = (self.x - (fw as i32 * z) as f32 / 2.0).floor() as i32;
+        let oy = (self.y - (fh as i32 * z) as f32 / 2.0).floor() as i32;
+        (ox.div_euclid(z) * z, oy.div_euclid(z) * z)
+    }
+
+    pub fn to_world(&self, fw: usize, fh: usize, fx: i32, fy: i32) -> (f32, f32) {
+        let (ox, oy) = self.origin(fw, fh);
+        let z = self.zoom as f32;
+        (ox as f32 + (fx as f32 + 0.5) * z, oy as f32 + (fy as f32 + 0.5) * z)
+    }
+
+    pub fn to_frame(&self, fw: usize, fh: usize, wx: f32, wy: f32) -> (i32, i32) {
+        let (ox, oy) = self.origin(fw, fh);
+        (((wx - ox as f32) / self.zoom as f32).floor() as i32, ((wy - oy as f32) / self.zoom as f32).floor() as i32)
+    }
+}
+
+/// Edge of the tiling noise texture; a power of two.
+const NOISE: usize = 256;
+
+pub struct Renderer {
+    time: f32,
+    noise: Vec<u8>,
+    light: Vec<f32>,
+    particles: particles::Particles,
+}
+
+impl Renderer {
+    pub fn new() -> Renderer {
+        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new() }
+    }
+
+    /// Draws the world as seen by `cam`. `dt` is the visual time step in
+    /// seconds: it moves smoke and flicker, and is zero while paused.
+    pub fn render(&mut self, game: &Game, cam: &Camera, frame: &mut Frame, dt: f32) {
+        self.time += dt;
+        let flicker = (self.time * 9.0) as u32;
+        let pal = Pal::new(&game.clock);
+        world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
+        animals_pass(game, cam, self.time, frame);
+        horses_pass(game, cam, self.time, frame);
+        sails_pass(game, cam, self.time, frame);
+        stalls_pass(game, cam, frame);
+        boats_pass(game, cam, self.time, frame);
+        people_pass(game, cam, frame);
+        self.particles.update(game, cam, frame.w, frame.h, dt);
+        self.particles.draw(game, cam, frame);
+        light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
+    }
+
+    /// Lets smoke build up before a still picture is taken.
+    pub fn warm_up(&mut self, game: &Game, cam: &Camera, frame: &Frame) {
+        for _ in 0..360 {
+            self.particles.update(game, cam, frame.w, frame.h, 1.0 / 30.0);
+        }
+    }
+}
+
+impl Default for Renderer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Colour of one world pixel. `wear` is passed in because zoomed-out views use
+/// the maximum over the block they cover.
+#[inline]
+fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
+    let Scene { w, pal, noise, flicker, shadow } = *scene;
+    let i = y * w.size + x;
+    let h = hash2(x as u32, y as u32, 7);
+    let roll = (h >> 8) & 255;
+    // Smooth noise, so that snow, ripening and ground tone come in patches.
+    let patch = noise[(y & (NOISE - 1)) * NOISE + (x & (NOISE - 1))] as u32;
+    // The lie of the land: snow comes first to the heights and leaves them last.
+    let hill = w.height(x as f32, y as f32);
+    let snow_roll = if pal.snow_ground.max(pal.snow_wall) > 0 { (((patch * 3 + roll) >> 2) as f32 * (1.3 - 0.6 * hill)) as u32 } else { 256 };
+    let field_roll = (patch * 3 + roll) >> 2;
+    let snow = pal.snow[((h >> 3) & 1) as usize];
+    let mut alpha = 255;
+    // Per-pixel grain on top of a slow drift in tone.
+    let mut f = 222 + ((h >> 24) & 31) + (patch >> 3);
+    let can = w.canopy[i];
+    let c: Rgb = if can != 0 {
+        if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
+    } else {
+        let cov = w.cover[i];
+        if cov >= C_BUILDING {
+            if cov == M_EMBER {
+                // A fire with no wood is cold ash.
+                if w.wear[i] == 0 {
+                    pal.mat[M_ASH as usize]
+                } else {
+                    alpha = EMISSIVE;
+                    pal.ember[((h >> 5).wrapping_add(flicker) % 3) as usize]
+                }
+            } else if cov == M_DOOR && pal.daylight < 0.5 {
+                alpha = EMISSIVE;
+                pal.mat[cov as usize]
+            } else if takes_snow(cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {
+                // Under a building the wear layer holds its warmth: a heated
+                // roof stays clear while a cold one is dusted white. The roof
+                // and the shading of its faces always show through.
+                palette::mix(pal.mat[cov as usize], snow, 0.28)
+            } else {
+                pal.mat[cov as usize]
+            }
+        } else if is_crop(cov) {
+            // Each crop is laid out its own way, so fields can be told apart:
+            // wheat in close furrows, potatoes in ridged rows with bare earth
+            // between, hemp in tall lines up and down, hops on a grid of poles.
+            let (crop, stage) = (crop_of(cov), (cov & 7) as usize);
+            let color = pal.crop[crop as usize][stage];
+            let up = stage > 2;
+            match crop {
+                POTATO if up && y.is_multiple_of(3) => pal.soil,
+                HEMP if up && x & 1 == 0 => {
+                    f = (f * 200) >> 8;
+                    color
+                }
+                HOPS if up && x.is_multiple_of(3) && y.is_multiple_of(3) => pal.mat[M_RIDGE as usize],
+                HOPS if up && (x.is_multiple_of(3) || y.is_multiple_of(3)) => pal.soil,
+                WHEAT if y & 1 == 0 => {
+                    f = (f * 232) >> 8;
+                    color
+                }
+                _ => color,
+            }
+        } else if cov == C_FIELD_FENCE {
+            // Split rails: a post every few pixels, pale wood between.
+            if (x + y).is_multiple_of(4) { pal.mat[M_RIDGE as usize] } else { pal.mat[M_LOGS as usize] }
+        } else if cov == C_FENCE {
+            // Posts, a little lighter where the rail catches the light.
+            if (x + y) & 1 == 0 { pal.mat[M_FRAME as usize] } else { pal.mat[M_RIDGE as usize] }
+        } else if is_bridge(cov) {
+            // Planks across the deck, rails along its sides.
+            if cov == C_RAIL {
+                pal.mat[M_RIDGE as usize]
+            } else {
+                if (x + y).is_multiple_of(3) {
+                    f = (f * 214) >> 8;
+                }
+                pal.mat[M_FRAME as usize]
+            }
+        } else if cov == C_PORCH {
+            // Planks.
+            if (x + y) & 1 == 0 {
+                f = (f * 226) >> 8;
+            }
+            pal.mat[M_FRAME as usize]
+        } else if cov == C_GARDEN {
+            // Rows of green on dark earth, with something red or yellow
+            // ripening here and there; bare under the snow.
+            if snow_roll < pal.snow_wall {
+                snow
+            } else if (x + y).is_multiple_of(3) {
+                pal.soil
+            } else if h & 7 == 0 {
+                [[190, 60, 44], [214, 178, 84]][((h >> 4) & 1) as usize]
+            } else {
+                pal.crop[POTATO as usize][5]
+            }
+        } else if cov == C_STUBBLE {
+            pal.stubble[(field_roll < pal.stubble_thr) as usize]
+        } else {
+            let g = w.ground[i];
+            // An old road looks as worn as roads get, whatever the traffic.
+            let wear = if g == G_ROAD { wear.max(crate::config::WEAR_PACKED) } else { wear };
+            if wear < WEAR_DIRT && !is_water(g) && snow_lies(w, pal, x, y, snow_roll) {
+                // Paths stay dark through the snow; light traffic only packs it down.
+                if wear >= WEAR_TRAMPLED { pal.snow_trodden } else { snow }
+            } else {
+                if wear < 24 && !is_water(g) {
+                    // Tufts and pebbles.
+                    if h & 63 == 0 {
+                        f = (f * 200) >> 8;
+                    } else if h & 127 == 3 {
+                        f = (f * 284) >> 8;
+                    }
+                }
+                // Dither between wear levels.
+                let lvl = ((wear as u32 + (h & 15)) >> 4).min(15);
+                if g == G_ROCK && wear < 24 && (h >> 16) & 63 == 0 {
+                    // Now and then a tuft in a crack of the rock.
+                    pal.scrub
+                } else if g == G_MARSH && (h >> 16) & 31 < 3 {
+                    // Standing water.
+                    pal.ground[G_WATER as usize][0]
+                } else {
+                    pal.ground[g as usize][lvl as usize]
+                }
+            }
+        }
+    };
+    // Faint shading of the slopes, lit from the north-west, to give the land shape.
+    let slope = w.height(x as f32 - 12.0, y as f32 - 12.0) - w.height(x as f32 + 12.0, y as f32 + 12.0);
+    f = (f as f32 * (1.0 + (slope * 2.5).clamp(-0.12, 0.12))) as u32;
+    // Whatever stands up from the ground throws a shadow the way the clock's
+    // hour hand points: the pixels toward the light, a step or a few away,
+    // are the ones that can shade this one. Trees cast only a short one.
+    if can == 0 && w.cover[i] < C_BUILDING {
+        let shaded = shadow.iter().take_while(|s| s.0 != 0 || s.1 != 0).enumerate().any(|(k, &(dx, dy))| {
+            let (sx, sy) = (x as i32 + dx, y as i32 + dy);
+            w.inside(sx, sy) && {
+                let j = sy as usize * w.size + sx as usize;
+                w.cover[j] >= C_BUILDING || (k == 0 && w.canopy[j] != 0)
+            }
+        });
+        if shaded {
+            f = (f * pal.shadow) >> 8;
+        }
+    }
+    [
+        ((c[0] as u32 * f) >> 8).min(255) as u8,
+        ((c[1] as u32 * f) >> 8).min(255) as u8,
+        ((c[2] as u32 * f) >> 8).min(255) as u8,
+        alpha,
+    ]
+}
+
+/// Does snow lie on this pixel of open ground? Out in the open it comes
+/// first; near a worn road or a building it comes late.
+#[inline]
+fn snow_lies(w: &World, pal: &Pal, x: usize, y: usize, roll: u32) -> bool {
+    let (ground, road, wall) = (pal.snow_ground, pal.snow_road, pal.snow_wall);
+    // Most of the time the answer is the same wherever the pixel is.
+    if roll >= ground.max(wall) {
+        return false;
+    }
+    if roll < road.min(wall) {
+        return true;
+    }
+    // The heaviest wear close by (the further ring counts half), and whether
+    // a building stands within a few pixels.
+    const RING: [(i32, i32); 16] =
+        [(3, 0), (-3, 0), (0, 3), (0, -3), (2, 2), (-2, 2), (2, -2), (-2, -2), (7, 0), (-7, 0), (0, 7), (0, -7), (5, 5), (-5, 5), (5, -5), (-5, -5)];
+    let (mut worn, mut built) = (w.wear[y * w.size + x] as u32, false);
+    for (k, (dx, dy)) in RING.iter().enumerate() {
+        let (px, py) = (x as i32 + dx, y as i32 + dy);
+        if w.inside(px, py) {
+            let j = py as usize * w.size + px as usize;
+            if w.cover[j] >= C_BUILDING {
+                built = true;
+            } else {
+                worn = worn.max(w.wear[j] as u32 >> (k / 8));
+            }
+        }
+    }
+    let sheltered = (worn * 2).min(255);
+    roll < if built { wall } else { (ground * (255 - sheltered) + road * sheltered) / 255 }
+}
+
+/// What every pixel of the world pass needs to know.
+#[derive(Clone, Copy)]
+struct Scene<'a> {
+    w: &'a World,
+    pal: &'a Pal,
+    noise: &'a [u8],
+    flicker: u32,
+    /// Where to look for whatever casts a shadow onto a pixel: offsets toward
+    /// the light, nearest first, ending at the first (0, 0). All (0, 0) at
+    /// night and from far out, where a shadow a few pixels long is only noise.
+    shadow: [(i32, i32); 8],
+}
+
+/// The shadow offsets for this moment. Shadows fall the way the hour hand
+/// points - north at noon, south at six in the morning, west at nine, east at
+/// three - long when the sun is low and short at midday.
+fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
+    let mut steps = [(0, 0); 8];
+    let (rise, set) = clock.sun();
+    let t = clock.day_frac();
+    if zoom > 2 || t <= rise || t >= set {
+        return steps;
+    }
+    let hour = (t * 24.0) % 12.0;
+    let a = hour / 12.0 * std::f32::consts::TAU;
+    let (fall_x, fall_y) = (a.sin(), -a.cos());
+    let height = ((t - rise) / (set - rise) * std::f32::consts::PI).sin();
+    let length = (8.0 - 6.0 * height).round() as usize;
+    for (k, step) in steps.iter_mut().enumerate().take(length.clamp(2, 8)) {
+        let r = (k + 1) as f32;
+        *step = ((-fall_x * r).round() as i32, (-fall_y * r).round() as i32);
+    }
+    steps
+}
+
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, shadow: [(i32, i32); 8], frame: &mut Frame) {
+    let scene = Scene { w, pal, noise, flicker, shadow };
+    let (ox, oy) = cam.origin(frame.w, frame.h);
+    let z = cam.zoom;
+    let size = w.size as i32;
+    let fw = frame.w;
+    frame.px.par_chunks_mut(fw).enumerate().for_each(|(fy, row)| {
+        let wy = oy + fy as i32 * z;
+        for (fx, px) in row.iter_mut().enumerate() {
+            let wx = ox + fx as i32 * z;
+            // Sample the middle of the block this framebuffer pixel covers.
+            let (sx, sy) = (wx + z / 2, wy + z / 2);
+            if sx < 0 || sy < 0 || sx >= size || sy >= size {
+                let v = 14 + (hash2(fx as u32, fy as u32, 3) & 3) as u8;
+                *px = [v, v - 2, v, 255];
+                continue;
+            }
+            let wear = if z == 1 {
+                w.wear[sy as usize * w.size + sx as usize]
+            } else {
+                // Thin paths must not vanish when zoomed out: take the block maximum.
+                // From very far out every other row (or every fourth) is enough.
+                let (x0, x1) = (wx.max(0) as usize, (wx + z).min(size) as usize);
+                let mut m = 0u8;
+                for yy in (wy.max(0)..(wy + z).min(size)).step_by((z as usize / 8).max(1)) {
+                    let r = yy as usize * w.size + x0..yy as usize * w.size + x1;
+                    m = m.max(*w.wear[r.clone()].iter().max().unwrap_or(&0));
+                    // An old road shows from afar like a worn one.
+                    if w.ground[r].contains(&G_ROAD) {
+                        m = m.max(crate::config::WEAR_PACKED);
+                    }
+                }
+                m
+            };
+            *px = world_pixel(&scene, sx as usize, sy as usize, wear);
+        }
+    });
+}
+
+/// Villagers: a head and a body at full zoom, a single pixel from afar. Anyone
+/// under the trees is hidden by the canopy.
+fn people_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    let w = &game.world;
+    let z = cam.zoom;
+    let day = game.clock.day();
+    for n in &game.npcs {
+        if !n.visible() || !w.inside(n.x as i32, n.y as i32) {
+            continue;
+        }
+        // A fisher at work is out in a boat, drawn with the boats.
+        let fishing = n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
+        if fishing || w.canopy[w.idx(n.x as usize, n.y as usize)] != 0 {
+            continue;
+        }
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x, n.y);
+        if fx < -2 || fy < -2 || fx > frame.w as i32 + 1 || fy > frame.h as i32 + 1 {
+            continue;
+        }
+        let tint = (hash2(n.id, 0, 17) & 15) as u8;
+        let skin: Rgb = [204, 164, 124];
+        let trade = game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
+        let watch = game.hall == Some(n.job);
+        let (head, body): (Rgb, Rgb) = match n.state {
+            // Travellers: a grey-green cloak. Guards: a red tabard.
+            _ if n.guest => ([176, 150, 116], [84 + tint, 100 + tint, 84]),
+            _ if watch => ([150, 150, 160], [140 + tint, 40 + tint, 36]),
+            State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
+            State::Build | State::ToBuild => (skin, [128 + tint, 104 + tint, 70]),
+            State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage => match trade {
+                // Straw hats in the fields, red for the axe, green for the bow, grey dust for the mines.
+                Some(Kind::Woodcutter) => (skin, [132 + tint, 62 + tint, 50]),
+                Some(Kind::Hunter) => (skin, [62 + tint, 92 + tint, 58]),
+                Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
+                // Floury aprons, a fisher's blue, a stall-keeper's red.
+                Some(Kind::Mill | Kind::Bakery) => (skin, [214 + tint, 208 + tint, 196]),
+                Some(Kind::Dock) => (skin, [62 + tint, 96 + tint, 124]),
+                Some(Kind::Smithy) => (skin, [70 + tint, 54 + tint, 44]),
+                Some(Kind::Market) => (skin, [150 + tint, 70 + tint, 60]),
+                _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
+            },
+            _ => (skin, [86 + tint, 92 + tint, 112 + tint]),
+        };
+        if !n.adult(day) {
+            // Children are half the size.
+            frame.put(fx, fy - (z == 1) as i32, head);
+            if z == 1 {
+                frame.put(fx, fy, body);
+            }
+            continue;
+        }
+        if z == 1 {
+            // 2 x 2 with a shadow pixel to the south-east.
+            frame.blend(fx + 1, fy + 1, [0, 0, 0], 90);
+            frame.put(fx - 1, fy - 1, head);
+            frame.put(fx, fy - 1, head);
+            frame.put(fx - 1, fy, body);
+            frame.put(fx, fy, body);
+            if n.carry > 0 {
+                frame.put(fx + 1, fy, [222, 200, 140]);
+            }
+            if watch {
+                frame.glow(fx + 1, fy - 1, [255, 214, 120]);
+            }
+        } else if z == 2 {
+            frame.put(fx, fy - 1, head);
+            frame.put(fx, fy, body);
+        } else {
+            frame.put(fx, fy, head);
+        }
+    }
+}
+
+/// Windmill sails: four arms turning over the tower, the cap turned into the
+/// wind, faster the harder it blows. A watermill's wheel needs no sails.
+fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let (strength, toward) = game.clock.wind();
+    // How far round the sails have gone: they creep in a calm and race in a gale.
+    let turn = time * (0.3 + strength * 3.0);
+    let z = cam.zoom as f32;
+    let w = &game.world;
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Mill) else { continue };
+        if b.water <= crate::config::MILL_WATER {
+            // A watermill: its wheel on the side toward the water, turning
+            // steadily, the water stirring white around it.
+            let toward = crate::sim::nav::DIRS.iter().map(|&(dx, dy)| {
+                let len = ((dx * dx + dy * dy) as f32).sqrt();
+                let (ux, uy) = (dx as f32 / len, dy as f32 / len);
+                let near = (6..40).find(|&r| {
+                    let (x, y) = ((b.pose.x + ux * r as f32) as i32, (b.pose.y + uy * r as f32) as i32);
+                    w.inside(x, y) && is_water(w.ground[w.idx(x as usize, y as usize)])
+                });
+                (near.unwrap_or(99), ux, uy)
+            });
+            let Some((_, ux, uy)) = toward.min_by_key(|t| t.0) else { continue };
+            let (hx, hy) = (b.pose.x + ux * 7.0, b.pose.y + uy * 7.0);
+            let spin = time * 2.0 + i as f32;
+            for k in 0..6 {
+                let (s, c) = (spin + k as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
+                for r in 1..5 {
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + c * r as f32, hy + s * r as f32 * 0.5);
+                    frame.put(fx, fy, if r == 4 { [150, 112, 66] } else { [96, 70, 44] });
+                }
+            }
+            for k in 0..10u32 {
+                let h = crate::rng::hash2(i as u32, k, (time * 6.0) as u32);
+                let (ox, oy) = ((h & 15) as f32 / 2.0 - 4.0, ((h >> 4) & 7) as f32 / 2.0);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx + ux * 4.0 + ox, hy + uy * 4.0 + oy);
+                frame.put(fx, fy, [210, 228, 240]);
+            }
+            continue;
+        }
+        // A windmill: its sails on the cap, at the edge of the tower facing
+        // into the wind, standing across it - seen from above, a turning
+        // white cross, foreshortened.
+        let into = toward * std::f32::consts::TAU;
+        let (hx, hy) = (b.pose.x - into.cos() * 5.5, b.pose.y - into.sin() * 5.5);
+        let across = (toward + 0.25) * std::f32::consts::TAU;
+        let (ax, ay) = (across.cos(), across.sin());
+        let (wx, wy) = (-ay, ax);
+        for arm in 0..4 {
+            let a = turn + i as f32 + arm as f32 * std::f32::consts::FRAC_PI_2;
+            let (s, c) = a.sin_cos();
+            for k in 1..9 {
+                let r = k as f32;
+                let (x, y) = (hx + ax * c * r + wx * s * r * 0.35, hy + ay * c * r + wy * s * r * 0.35);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, if k < 2 { [70, 54, 40] } else if (k as f32 * z) as i32 % 3 == 0 { [196, 190, 176] } else { [238, 234, 226] });
+            }
+        }
+    }
+}
+
+/// A market's stalls: more of them, round about it, the more it holds - a
+/// striped awning over a counter of goods, up to eight. Only to look at.
+fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    const AWNINGS: [Rgb; 4] = [[150, 40, 38], [214, 178, 84], [70, 110, 150], [100, 140, 70]];
+    const RING: [(f32, f32); 8] = [(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (0.0, 1.4), (0.0, -1.4), (-1.4, 0.0), (1.4, 0.0)];
+    let z = cam.zoom;
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Market) {
+        let held = b.goods.iter().map(|&g| g as u32).sum::<u32>();
+        let stalls = (1 + held / 12).min(8) as usize;
+        for (k, (u, v)) in RING.iter().enumerate().take(stalls) {
+            let (x, y) = b.pose.world(u * 16.0, v * 13.0);
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            // A stall is a few pixels: a striped awning over a counter.
+            let (w, h) = if z == 1 { (2, 2) } else { (1, 1) };
+            for dy in -h..h {
+                for dx in -w..=w {
+                    let colour = if dy < 0 { if (dx & 1) == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
+                    frame.put(fx + dx, fy + dy, colour);
+                }
+            }
+        }
+    }
+}
+
+/// The fishers' boats: one for each fisher out, rowing slowly about the
+/// water off the pier. Only to look at.
+fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let w = &game.world;
+    let mut out = vec![0u32; game.buildings.len()];
+    for n in game.npcs.iter().filter(|n| n.state == State::Work) {
+        if let Some(count) = out.get_mut(n.job as usize) {
+            *count += 1;
+        }
+    }
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Dock && out[i] > 0) else { continue };
+        let (tx, ty) = b.pose.world(0.0, -20.0);
+        let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
+        // Each boat keeps to a spot of open water off the pier tip, drifting
+        // a little about it.
+        let spots: Vec<(f32, f32)> = (0..24)
+            .map(|j| {
+                let (a, r) = (j as f32 * 2.4, 6.0 + (j % 4) as f32 * 3.0);
+                (tx + a.cos() * r, ty + a.sin() * r)
+            })
+            .filter(|&(x, y)| (-3..=3).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
+            .collect();
+        for k in 0..out[i] as usize {
+            let Some(&(sx, sy)) = spots.get((k * 7 + i) % spots.len().max(1)) else { break };
+            let t = time * 0.3 + k as f32;
+            let (x, y) = (sx + t.sin() * 1.5, sy + (t * 0.7).cos());
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            for dx in -2..=2 {
+                frame.put(fx + dx, fy, [110, 78, 48]);
+            }
+            frame.put(fx - 1, fy - 1, [96, 70, 44]);
+            frame.put(fx + 1, fy - 1, [96, 70, 44]);
+            frame.put(fx, fy - 1, [62, 96, 124]);
+        }
+    }
+}
+
+/// Horses: the spare ones in their paddock, and one walking the capstan
+/// beside each horse-powered mine.
+fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| {
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+        let (hx, hy) = (a.cos().round() as i32, a.sin().round() as i32);
+        frame.put(fx, fy, [128, 84, 52]);
+        frame.put(fx - hx, fy - hy, [118, 76, 46]);
+        frame.put(fx + hx, fy + hy, [52, 36, 28]);
+    };
+    let at_work: Vec<_> = game.mines().take(game.horses as usize).collect();
+    for b in &at_work {
+        let (cx, cy) = b.pose.world(-(b.kind().radius() + 4.0), 0.0);
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, cx, cy);
+        frame.put(fx, fy, [70, 52, 36]);
+        let a = time * 0.6;
+        horse(frame, cx + a.cos() * 3.0, cy + a.sin() * 3.0, a + std::f32::consts::FRAC_PI_2);
+    }
+    let spare = game.horses as usize - at_work.len();
+    for (i, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).enumerate() {
+        for k in (0..spare).skip(i * 4).take(4) {
+            let h = hash2(k as u32, 7, 33);
+            let a = (h & 1023) as f32 / 1023.0 * std::f32::consts::TAU + time * 0.05;
+            let r = 2.0 + ((h >> 10) & 3) as f32;
+            let (x, y) = b.pose.world(a.cos() * r, -11.0 + a.sin() * r);
+            horse(frame, x, y, a + std::f32::consts::FRAC_PI_2);
+        }
+    }
+}
+
+/// Cattle, sheep and pigs inside their fences. Purely for the eye: each animal
+/// ambles slowly around a spot of its own, inside the ring.
+fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(sweep) = b.as_ref().filter(|b| b.built).and_then(|b| b.sweep.as_ref()).filter(|s| s.fenced) else { continue };
+        let Some(b) = b else { continue };
+        let (cx, cy, radius) = sweep.ring_at;
+        // The fence wanders in and out; keep the animals well inside it.
+        let reach = radius * 0.75 - 1.0;
+        let (body, spot): (Rgb, Rgb) = match sweep.animals {
+            CATTLE => ([104, 70, 48], [214, 206, 190]),
+            SHEEP => ([222, 216, 200], [70, 64, 60]),
+            _ => ([214, 150, 140], [170, 110, 104]),
+        };
+        for k in 0..sweep.herd as u32 {
+            let h = hash2(i as u32, k, 71);
+            // A home spot in the pasture, and a slow circle around it.
+            let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, ((h >> 10) & 255) as f32 / 255.0 * (reach - 2.0));
+            let t = time * 0.12 + (h >> 18) as f32;
+            let (x, y) = (cx + a.cos() * r + t.cos() * 1.5, cy + a.sin() * r + (t * 0.7).sin() * 1.5);
+            if !b.pose.contains(x, y, 2.0) {
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, body);
+                if cam.zoom == 1 {
+                    frame.put(fx + 1, fy, if sweep.animals == SHEEP { body } else { spot });
+                    frame.put(fx + if t.cos() > 0.0 { 2 } else { -1 }, fy, spot);
+                }
+            }
+        }
+    }
+}

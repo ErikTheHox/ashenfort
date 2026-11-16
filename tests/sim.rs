@@ -1,0 +1,495 @@
+//! The few tests that guard what the game is built on: roads that wear in,
+//! fields that spread, people who find their way, and a simulation that repeats.
+
+use final_defense::config::*;
+use final_defense::headless::build_village;
+use final_defense::sim::building::{Kind, Pose, NONE};
+use final_defense::sim::land::Soil;
+use final_defense::sim::npc::{Cargo, State};
+use final_defense::sim::nav::build_field;
+use final_defense::sim::Game;
+use final_defense::world::*;
+
+fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
+    Pose { span: 0, kind, x, y, dx, dy }
+}
+
+/// A flat grass world where only what the test places gets built.
+fn bare_game(seed: u64) -> Game {
+    let mut game = Game::with_world(World::blank(512), seed);
+    game.autonomy = false;
+    game
+}
+
+fn run(game: &mut Game, ticks: u32) {
+    for _ in 0..ticks {
+        game.tick();
+    }
+}
+
+/// People walking between their houses and the town hall wear a path that is
+/// continuous and narrow: traffic consolidates instead of smearing.
+#[test]
+fn foot_traffic_wears_a_consolidated_path() {
+    let mut game = bare_game(1);
+    game.place_built(pose(Kind::TownHall, 110.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [196.0, 216.0, 236.0, 256.0, 276.0, 296.0, 316.0] {
+        game.place_built(pose(Kind::House, 400.0, y, -1.0, 0.0)).unwrap();
+    }
+    run(&mut game, 5 * DAY_TICKS);
+
+    let w = &game.world;
+    let columns = 150..380usize;
+    let rows = 150..362usize;
+    let mut walked = 0;
+    let mut dirt_pixels = 0;
+    for x in columns.clone() {
+        let column: Vec<u8> = rows.clone().map(|y| w.wear[w.idx(x, y)]).collect();
+        walked += column.iter().any(|&v| v >= WEAR_TRAMPLED) as usize;
+        dirt_pixels += column.iter().filter(|&&v| v >= WEAR_DIRT).count();
+    }
+    assert_eq!(walked, columns.len(), "the path should be unbroken from the hall to the houses");
+    assert!(dirt_pixels >= columns.len(), "most of it should have worn down to dirt ({dirt_pixels} dirt pixels)");
+    assert!(dirt_pixels <= columns.len() * 8, "traffic should share one path, not smear ({dirt_pixels} dirt pixels)");
+}
+
+/// A farm sows the free ground around it; the crop then grows through its
+/// stages to ripeness; and a house built on the field replaces what is under it.
+#[test]
+fn crops_spread_grow_and_yield_to_buildings() {
+    let mut game = bare_game(2);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 250.0, 220.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::House, 250.0, 290.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    run(&mut game, 4 * DAY_TICKS);
+
+    let count = |game: &Game, wanted: fn(u8) -> bool| game.world.cover.iter().filter(|&&c| wanted(c)).count();
+    let crops = count(&game, is_crop);
+    assert!(crops > 400, "the farm should have sown a field by now ({crops} pixels)");
+    let ripe = count(&game, is_ripe);
+    assert!(ripe * 20 < crops, "four days after sowing began almost nothing can be ripe ({ripe} of {crops})");
+    assert!(count(&game, |c| is_crop(c) && c & 7 > STAGE_SOWN) > 0, "the first crops should be coming up");
+    let w = &game.world;
+    for y in 0..w.size {
+        for x in 0..w.size {
+            if is_crop(w.cover[w.idx(x, y)]) {
+                let far = (x as f32 - 330.0).powi(2) + (y as f32 - 256.0).powi(2) > (FIELD_RADIUS as f32 + 1.0).powi(2);
+                assert!(!far, "a crop at ({x}, {y}) is beyond the farm's reach");
+            }
+        }
+    }
+
+    // Find a crop pixel well clear of the barn and build on it.
+    let (x, y) = (330usize..360)
+        .flat_map(|x| (275usize..300).map(move |y| (x, y)))
+        .find(|&(x, y)| is_crop(game.world.cover[game.world.idx(x, y)]))
+        .expect("some crops south of the barn");
+    let house = pose(Kind::House, x as f32 + 0.5, y as f32 + 0.5, 0.0, 1.0);
+    game.place(house).unwrap();
+    house.pixels(0.0, |px, py, _, _| {
+        assert!(game.world.cover[game.world.idx(px as usize, py as usize)] >= C_BUILDING);
+    });
+    assert!(count(&game, is_crop) < crops, "building on the field should remove crops");
+
+    // By late autumn the crop has ripened and been brought in.
+    game.food = 100_000;
+    run(&mut game, 18 * DAY_TICKS);
+    assert!(count(&game, |c| c == C_STUBBLE) > 200, "the ripe crop should have been reaped");
+}
+
+/// The land is read the way the farm aura shows it: good soil promises a full
+/// field, a neighbouring farm takes its share, and rock promises nothing.
+#[test]
+fn land_tells_what_a_farm_could_be() {
+    let mut game = bare_game(5);
+    let open = game.farm_potential(256.0, 256.0, None);
+    assert!(open.share > 0.95 && open.forest == 0.0, "open lush grass is as good as it gets: {open:?}");
+    assert_eq!(open.feeds, FIELD_CAP / HARVEST_PX_PER_FOOD / YEAR_DAYS);
+    assert_eq!(game.soil(256, 256), Soil::Open(100));
+
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Farm, 280.0, 256.0, -1.0, 0.0)).unwrap();
+    let shared = game.farm_potential(256.0, 256.0, None);
+    assert!(shared.share < open.share * 0.8, "ground another farm reaches counts for less: {shared:?}");
+
+    // A slab of rock where the second farm would stand.
+    let size = game.world.size;
+    for y in 120..400 {
+        for x in 150..360 {
+            game.world.ground[y * size + x] = G_ROCK;
+        }
+    }
+    assert_eq!(game.soil(256, 256), Soil::Barren);
+    assert!(game.farm_potential(256.0, 256.0, None).share < 0.05, "nothing grows on rock");
+}
+
+/// Woodcutters, hunters and miners go out for what the village lacks and bring
+/// it back to the town hall.
+#[test]
+fn trades_bring_in_wood_game_and_stone() {
+    // A wood to the east, a slab of rock to the north-west.
+    let mut world = World::blank(512);
+    for y in (40..470).step_by(6) {
+        for x in (330..480).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let trees = |game: &Game| game.world.canopy.iter().filter(|&&c| c != 0).count();
+    let rock = |game: &Game| game.world.ground.iter().filter(|&&g| g == G_ROCK).count();
+
+    let mut game = Game::with_world(world, 8);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 300.0), (230.0, 320.0), (280.0, 320.0), (310.0, 300.0), (256.0, 340.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Woodcutter, 300.0, 200.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Hunter, 300.0, 250.0, -1.0, 0.0)).unwrap();
+    // The rock is a node; the mine stands on it.
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).expect("the rock should make a node");
+    game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
+    let room = game.capacity(Cargo::Stone);
+    game.place_built(pose(Kind::Warehouse, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    assert!(game.capacity(Cargo::Stone) > room, "a warehouse adds storage");
+    assert!(game.place(pose(Kind::Mine, 256.0, 420.0, 0.0, -1.0)).is_err(), "a mine must stand on a node");
+    assert!(game.place(pose(Kind::Mine, nx + 6.0, ny + 6.0, 0.0, -1.0)).is_err(), "one mine to a node");
+    game.add_settlers(6);
+    // Short of everything, so nobody rests.
+    game.wood = 0;
+    game.food = 30;
+    let (trees_before, rock_before, game_before) = (trees(&game), rock(&game), game.game.iter().sum::<f32>());
+    assert!(game_before > 1.0, "there should be game in the wood");
+    run(&mut game, 3 * DAY_TICKS);
+
+    assert!(trees(&game) < trees_before, "trees should have been felled");
+    assert!(game.wood > 0, "wood should have reached the town hall");
+    assert_eq!(rock(&game), rock_before, "a mine on a node never wears the rock away");
+    assert!(game.stone > 0, "stone should have reached the town hall");
+    assert!(game.game.iter().sum::<f32>() < game_before, "game should have been taken");
+}
+
+/// Grain is carried to the mill, flour to the bakery, and bread comes back to
+/// the stores; fishers bring in food from the pier; the hall keeps a watch.
+#[test]
+fn workshops_and_docks_feed_the_village() {
+    let mut world = World::blank(512);
+    for y in 330..400 {
+        for x in 100..400 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 4);
+    game.autonomy = false;
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Mill, 180.0, 250.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Bakery, 330.0, 250.0, 0.0, -1.0)).unwrap();
+    assert!(game.place(pose(Kind::Dock, 256.0, 120.0, 0.0, -1.0)).is_err(), "a dock needs water under its pier");
+    game.place_built(pose(Kind::Dock, 256.0, 318.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.food = 20;
+    game.grain = 150;
+    let (mut baked, mut fish_in) = (0, 0);
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        baked = baked.max(game.bread);
+        fish_in = fish_in.max(game.flow[Cargo::Fish as usize][0]);
+    }
+    assert!(game.grain < 150, "grain should have gone to the mill");
+    assert!(baked > 0, "bread should have reached the stores");
+    assert!(fish_in > 0, "the fishers should have brought in their catch");
+    assert!(game.buildings[hall as usize].as_ref().unwrap().workers >= 1, "the hall should keep a night watch");
+}
+
+/// The work order decides which trade gets the hands: moving a trade to the
+/// top fills it, drawing people from the trades below.
+#[test]
+fn the_work_order_decides_who_works_where() {
+    let mut world = World::blank(512);
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [200.0, 230.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
+    let workers = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().workers;
+    // Six adults have a home: one keeps watch, and the farm - first in the
+    // order, and sowing, so with room for helpers too - takes the rest.
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, farm), 5, "the farm should be filled first");
+    assert_eq!(workers(&game, mine), 0);
+    for _ in 0..game.order.len() {
+        game.apply(final_defense::sim::Command::Promote(Kind::Mine)).unwrap();
+    }
+    assert_eq!(game.order[0], Kind::Mine);
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), 3, "the mine should now be filled first");
+    assert_eq!(workers(&game, farm), 2);
+}
+
+/// In winter the farmers leave the snowed-over fields and spin hemp into yarn.
+#[test]
+fn farmers_spin_yarn_in_winter() {
+    let mut game = bare_game(9);
+    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [200.0, 230.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Well, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    game.food = 5000;
+    game.wood = 5000;
+    game.hemp = 40;
+    run(&mut game, 2 * DAY_TICKS);
+    let spun = game.yarn + game.buildings[farm as usize].as_ref().unwrap().yard[4] as u32;
+    assert!(spun > 0, "the farmers should have spun yarn");
+    assert!(game.hemp < 40, "the yarn should have been spun from the hemp in store");
+}
+
+/// Travellers walk in by the old roads, rest a night, buy provisions at the
+/// market if a stall is minded, and walk on.
+#[test]
+fn travellers_pass_through_and_buy_at_the_market() {
+    let mut game = bare_game(6);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 300.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Farm, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Market, 256.0, 310.0, 0.0, -1.0)).unwrap();
+    let tavern = game.place_built(pose(Kind::Tavern, 320.0, 290.0, -1.0, 0.0)).unwrap();
+    game.food = 3000;
+    let mut lodged = 0;
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        lodged = lodged.max(game.buildings[tavern as usize].as_ref().unwrap().residents);
+    }
+    assert!(lodged > 0, "travellers should have slept in the tavern");
+    assert!(game.visitors > 0, "travellers should have come by");
+    assert!(game.visitors as usize > game.guests() + game.stayed as usize, "most should have walked on");
+    assert!(game.coin > 0, "they should have bought provisions at the market");
+    assert_eq!(game.starved, 0);
+}
+
+/// A river can only be crossed where there is a bridge - and once one is
+/// built, the way is open.
+#[test]
+fn a_bridge_opens_the_way_across() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 240..258 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 2);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    let across = |game: &Game| {
+        let n = game.nav.n;
+        build_field(&game.nav.cost, n, (10, 64), None).reaches(400.0, 256.0)
+    };
+    assert!(!across(&game), "the river should be in the way");
+    assert!(game.place(pose(Kind::Bridge, 120.0, 400.0, 1.0, 0.0)).is_err(), "a bridge must cross water");
+    game.place_built(pose(Kind::Bridge, 249.0, 300.5, 1.0, 0.0)).unwrap();
+    assert!(across(&game), "the bridge should open the way");
+}
+
+/// A household needs water every day: from open water beside it, or else
+/// from the stores, which a well's keeper fills. With none, people die of thirst.
+#[test]
+fn households_need_water() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 420..512 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 5);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::House, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 380.0, 200.0, -1.0, 0.0)).unwrap();
+    game.food = 100_000;
+    game.water = 0;
+    run(&mut game, 11 * DAY_TICKS);
+    assert_eq!(game.dry, 1, "only the house far from the water should be dry");
+    assert!(game.parched > 0, "people in the dry house should have died of thirst");
+    let well = game.place_built(pose(Kind::Well, 200.0, 330.0, 0.0, -1.0)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.flow_yesterday[Cargo::Water as usize][0] > 0, "the well's keeper should have brought water in");
+    assert_eq!(game.dry, 0, "the well's water should reach the dry house");
+    let by_water = game.place_built(pose(Kind::Well, 400.0, 330.0, 1.0, 0.0)).unwrap();
+    let source = |i: u16| game.buildings[i as usize].as_ref().unwrap().water <= WELL_SOURCE;
+    assert!(source(by_water) && !source(well), "a well at the water's edge is a water source");
+}
+
+/// Two adults with a house of their own and food in store have children, who
+/// grow up without working.
+#[test]
+fn households_have_children() {
+    let mut game = bare_game(6);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 320.0), (256.0, 320.0), (312.0, 320.0), (200.0, 190.0), (256.0, 190.0), (312.0, 190.0), (150.0, 256.0), (360.0, 256.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    // No water on this map but what the wells give.
+    game.place_built(pose(Kind::Well, 225.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Well, 290.0, 256.0, 1.0, 0.0)).unwrap();
+    game.food = 100_000;
+    game.wood = 100_000;
+    run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);
+    assert!(game.born > 0, "eight households should have had a child in two years");
+    for house in game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House) {
+        assert!(house.residents <= HOUSE_CAPACITY);
+    }
+    let day = game.clock.day();
+    for (i, grown) in game.adults_by_home().iter().enumerate() {
+        assert!(*grown <= HOUSE_ADULTS, "house {i} holds {grown} adults");
+    }
+    assert!(game.npcs.iter().filter(|n| !n.adult(day)).all(|n| n.job == NONE), "children do not work");
+}
+
+/// Routes go around buildings, and a newcomer at the edge of the map reaches
+/// the town hall.
+#[test]
+fn people_find_their_way() {
+    let mut game = bare_game(3);
+    let hall = game.place_built(pose(Kind::TownHall, 110.0, 256.0, 1.0, 0.0)).unwrap();
+    // A house standing askew, squarely in the way.
+    let obstacle = pose(Kind::House, 220.0, 256.0, 0.866, 0.5);
+    game.place_built(obstacle).unwrap();
+    // Let the flow fields be rebuilt around it.
+    run(&mut game, NAV_INSTALL_DELAY as u32 + 5);
+
+    let field = game.fields[hall as usize].as_ref().expect("the hall has a flow field");
+    let start = (330.0, 256.0);
+    let door = game.buildings[hall as usize].as_ref().unwrap().door_px();
+    let mut path = Vec::new();
+    assert!(game.nav.route(field, start, door, false, 1, &mut path), "there is a way to the hall");
+    let mut from = start;
+    let mut length = 0.0;
+    for &to in &path {
+        assert!(!obstacle.crosses(from, to), "the route cuts through the house between {from:?} and {to:?}");
+        length += ((to.0 - from.0).powi(2) + (to.1 - from.1).powi(2)).sqrt();
+        from = to;
+    }
+    let straight = ((door.0 - start.0).powi(2) + (door.1 - start.1).powi(2)).sqrt();
+    assert!(length < straight * 1.3, "the detour is too long: {length:.0} px for {straight:.0} px");
+
+    game.spawn_immigrant(506.0, 40.0);
+    let newcomer = game.npcs.last().expect("a newcomer at the edge of the map").id;
+    assert_eq!(game.npcs.last().unwrap().state, State::Arrive);
+    run(&mut game, 1200);
+    let now = game.npcs.iter().find(|n| n.id == newcomer).expect("the newcomer is still alive");
+    assert_ne!(now.state, State::Arrive, "the newcomer should have reached the hall");
+}
+
+/// The player only marks a site. Villagers build it, and then provide for
+/// themselves: houses for the homeless, a farm to eat from.
+#[test]
+fn villagers_build_what_is_marked_and_what_they_lack() {
+    let mut game = Game::with_world(World::blank(512), 4);
+    let hall = game.place(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    assert!(!game.buildings[hall as usize].as_ref().unwrap().built, "a marked site is not yet a building");
+    run(&mut game, (GRACE_DAYS + 2) * DAY_TICKS);
+
+    let built = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).count();
+    assert_eq!(built(Kind::TownHall), 1, "the settlers should have built the hall");
+    assert!(built(Kind::House) >= 1, "the homeless should have built themselves a house");
+    assert!(game.buildings.iter().flatten().any(|b| b.kind() == Kind::Farm), "they should have founded a farm");
+    assert!(game.npcs.iter().any(|n| n.home != NONE), "someone should have moved in");
+}
+
+/// On poor grazing land a farm chooses by itself to keep animals: the farmers
+/// fence a pasture, which costs wood, and a herd grows inside and gives food.
+#[test]
+fn poor_land_becomes_fenced_pasture() {
+    let mut world = World::blank(512);
+    world.ground.fill(G_GRASS_DRY);
+    let mut game = Game::with_world(world, 9);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [200.0, 230.0, 290.0] {
+        game.place_built(pose(Kind::House, 250.0, y, 1.0, 0.0)).unwrap();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 350.0, 256.0, -1.0, 0.0)).unwrap();
+    game.wood = 200;
+    run(&mut game, 6 * DAY_TICKS);
+
+    let sweep = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
+    assert!(sweep.crop >= CATTLE, "poor soil should be grazed, not sown ({})", FARM_NAMES[sweep.crop as usize]);
+    assert!(sweep.fenced, "the farmers should have closed the fence");
+    assert!(sweep.herd >= 2, "there should be animals in the pasture");
+    let fence = game.world.cover.iter().filter(|&&c| c == C_FENCE).count();
+    assert!(fence > 150, "a fence should ring the pasture ({fence} pixels)");
+    assert!(game.wood < 200, "the fence should have cost wood");
+
+    // The animals give milk every day, and it is carried to the store (where
+    // it is the first thing eaten, so watch for it arriving).
+    let mut most_milk_in_store = 0;
+    for _ in 0..8 * DAY_TICKS / 100 {
+        run(&mut game, 100);
+        most_milk_in_store = most_milk_in_store.max(game.milk);
+    }
+    assert!(most_milk_in_store > 0, "the herd's milk should have been carried to the store");
+}
+
+/// Forest is the land's default state: a patch cut bare grows trees again by
+/// itself when it is left alone - slowly, from saplings.
+#[test]
+fn forest_grows_back() {
+    let mut game = Game::new(512, 11);
+    let size = game.world.size;
+    // The most wooded 64-pixel block on the map.
+    let trees_in = |game: &Game, bx: usize, by: usize| {
+        (by..by + 64).flat_map(|y| (bx..bx + 64).map(move |x| (x, y))).filter(|&(x, y)| game.world.canopy[y * size + x] != 0).count()
+    };
+    let (bx, by) = (0..size / 64)
+        .flat_map(|j| (0..size / 64).map(move |i| (i * 64, j * 64)))
+        .max_by_key(|&(bx, by)| trees_in(&game, bx, by))
+        .unwrap();
+    assert!(trees_in(&game, bx, by) > 3000, "the map should have dense forest somewhere");
+    for y in by..by + 64 {
+        for x in bx..bx + 64 {
+            game.world.canopy[y * size + x] = 0;
+        }
+    }
+    run(&mut game, YEAR_DAYS * DAY_TICKS);
+    let young = trees_in(&game, bx, by);
+    assert!(young > 20, "a year on, saplings should be up ({young} pixels of canopy)");
+    run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);
+    let regrown = trees_in(&game, bx, by);
+    assert!(regrown > young * 2, "they should keep growing into trees ({young} then {regrown} pixels)");
+}
+
+/// The same seed and the same actions give exactly the same world, although
+/// flow fields are built on other threads.
+#[test]
+fn simulation_is_deterministic() {
+    let play = || {
+        let mut game = Game::new(512, 7);
+        build_village(&mut game, 256.0, 256.0);
+        run(&mut game, 3000);
+        (game.checksum(), game.npcs.len())
+    };
+    let (a, b) = (play(), play());
+    assert!(a.1 > 0, "the village should have people in it");
+    assert_eq!(a, b);
+}

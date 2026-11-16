@@ -1,0 +1,855 @@
+//! The world: four byte layers over a square pixel map, plus map generation.
+
+use crate::config::*;
+use crate::rng::{fbm, hash01, hash2, smoothstep};
+use crate::time::WINTER;
+use rayon::prelude::*;
+
+// Ground types. Each behaves differently: see `fertility`, `pace`, `can_build`.
+pub const G_GRASS: u8 = 0; // lush: the best farmland
+pub const G_GRASS_DRY: u8 = 1; // poor soil
+pub const G_DIRT: u8 = 2; // bare earth: middling soil
+pub const G_ROCK: u8 = 3; // grows nothing, slow going; mines quarry it for stone
+pub const G_COAL: u8 = 4; // a coal seam in the rock
+pub const G_IRON: u8 = 5; // a vein of iron ore in the rock
+pub const G_SAND: u8 = 6; // grows nothing, slower still
+pub const G_GRAVEL: u8 = 7; // what a quarry leaves behind
+pub const G_MARSH: u8 = 8; // very slow, and too wet to build on
+pub const G_WATER: u8 = 9;
+pub const G_DEEP: u8 = 10;
+pub const G_ROAD: u8 = 11; // an old road: packed for good, never grown over
+pub const GROUND_KINDS: usize = 12;
+pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road"];
+
+/// How well crops do on this ground, 0..=100. Zero: nothing grows.
+#[inline]
+pub fn fertility(g: u8) -> u32 {
+    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
+}
+
+/// Walking speed on this ground relative to grass.
+#[inline]
+pub fn pace(g: u8) -> f32 {
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE][g as usize]
+}
+
+#[inline]
+pub fn can_build(g: u8) -> bool {
+    g < G_MARSH
+}
+
+/// Packed road, whether worn in by feet or an old road.
+#[inline]
+pub fn is_road(g: u8, wear: u8) -> bool {
+    g == G_ROAD || wear >= WEAR_DIRT
+}
+
+/// Rock of any kind: stone, coal or iron.
+#[inline]
+pub fn is_rocky(g: u8) -> bool {
+    (G_ROCK..=G_IRON).contains(&g)
+}
+
+// Cover: fields, then building materials. A crop pixel holds which crop it is
+// and how far it has grown: crop * 8 + stage, stage 1 (just sown) to 7 (ripe),
+// so the five crops take 0..40.
+// Reaped or dead it is C_STUBBLE.
+pub const C_NONE: u8 = 0;
+pub const CROPS: usize = 5;
+pub const WHEAT: u8 = 0;
+pub const POTATO: u8 = 1;
+pub const HEMP: u8 = 2;
+pub const HOPS: u8 = 3;
+pub const BARLEY: u8 = 4;
+/// A farm may keep animals instead of growing a crop.
+pub const CATTLE: u8 = 5;
+pub const SHEEP: u8 = 6;
+pub const PIGS: u8 = 7;
+pub const FARM_KINDS: usize = 8;
+pub const FARM_NAMES: [&str; FARM_KINDS] = ["WHEAT", "POTATOES", "HEMP", "HOPS", "BARLEY", "CATTLE", "SHEEP", "PIGS"];
+pub const STAGE_SOWN: u8 = 1;
+pub const STAGE_RIPE: u8 = 7;
+pub const C_STUBBLE: u8 = 40;
+/// The planks in front of a house door: walked on, never sown.
+pub const C_PORCH: u8 = 41;
+/// A pasture fence: nothing is sown across it, and nobody walks through it.
+pub const C_FENCE: u8 = 42;
+/// A house's kitchen garden: rows of vegetables behind the back wall.
+pub const C_GARDEN: u8 = 43;
+/// A fence along a field's edge where it meets a road: it keeps the road off
+/// the crop. Unlike a pen's fence it can be climbed, but it is slow going.
+pub const C_FIELD_FENCE: u8 = 46;
+/// A wooden bridge's planks, and its rails: walked on, over the water.
+pub const C_BRIDGE: u8 = 44;
+pub const C_RAIL: u8 = 45;
+/// Everything from here up is part of a building and blocks movement.
+pub const C_BUILDING: u8 = 48;
+pub const M_EDGE: u8 = 48;
+/// Four roof styles, five shades each from brightest to darkest:
+/// M_ROOF + style * ROOF_SHADES + shade. The shade is how squarely that face
+/// of the roof looks toward the world's one light, in the north-west.
+pub const M_ROOF: u8 = 49;
+pub const ROOF_SHADES: u8 = 5;
+pub const M_ROOF_END: u8 = 69;
+pub const M_RIDGE: u8 = 69;
+pub const M_CHIMNEY: u8 = 70;
+pub const M_DOOR: u8 = 71;
+pub const M_STONE: u8 = 72;
+pub const M_EMBER: u8 = 73;
+pub const M_HAY: u8 = 74;
+pub const M_BANNER: u8 = 75;
+pub const M_ASH: u8 = 76;
+/// A building site: bare earth inside a timber frame.
+pub const M_SITE: u8 = 77;
+pub const M_FRAME: u8 = 78;
+// From here on, things that lie open to the sky.
+pub const M_LOGS: u8 = 79;
+pub const M_HIDE: u8 = 80;
+pub const M_ORE: u8 = 81;
+/// A silo's wall, a stone mine's spoil heap and an iron mine's ore heap, each
+/// as lit side then dark side.
+pub const M_SILO: u8 = 82;
+pub const M_SPOIL: u8 = 84;
+pub const M_RUST: u8 = 86;
+/// Bee hives: the box, and its lid.
+pub const M_HIVE: u8 = 88;
+/// The water down a well.
+pub const M_WELL: u8 = 90;
+/// A brewery's copper vats.
+pub const M_VAT: u8 = 91;
+/// A horse paddock's trodden earth.
+pub const M_PADDOCK: u8 = 92;
+pub const MATERIALS: usize = 93;
+
+/// Materials that lie open to the sky, so snow settles on them.
+#[inline]
+pub fn takes_snow(m: u8) -> bool {
+    (M_ROOF..M_ROOF_END).contains(&m) || (M_LOGS..=M_HIVE + 1).contains(&m)
+}
+
+/// A growing (or ripe) crop of any kind.
+#[inline]
+pub fn is_crop(c: u8) -> bool {
+    c < C_STUBBLE && c & 7 != 0
+}
+
+#[inline]
+pub fn is_ripe(c: u8) -> bool {
+    c < C_STUBBLE && c & 7 == STAGE_RIPE
+}
+
+/// Which crop a crop pixel is.
+#[inline]
+pub fn crop_of(c: u8) -> u8 {
+    c >> 3
+}
+
+#[inline]
+pub fn is_bridge(c: u8) -> bool {
+    c == C_BRIDGE || c == C_RAIL
+}
+
+#[inline]
+pub fn is_field(c: u8) -> bool {
+    is_crop(c) || c == C_STUBBLE
+}
+
+// Canopy: 0 = none, then three shades (lit, mid, dark) each of two deciduous
+// species (1-3, 4-6) and conifers (7-9).
+pub const CANOPY_KINDS: usize = 10;
+
+pub struct World {
+    pub size: usize,
+    pub ground: Vec<u8>,
+    pub cover: Vec<u8>,
+    pub wear: Vec<u8>,
+    pub canopy: Vec<u8>,
+    /// One flag per CHUNK x CHUNK block: true if any pixel in it may have wear.
+    pub chunk_worn: Vec<bool>,
+    /// True if something that affects walking cost changed in the chunk since
+    /// navigation last looked at it.
+    pub chunk_dirty: Vec<bool>,
+    /// True if the chunk may hold growing crops.
+    pub chunk_crop: Vec<bool>,
+    /// The lie of the land: a height 0..=255 for every RELIEF_CELL square,
+    /// for shading slopes and for where snow settles first.
+    pub relief: Vec<u8>,
+    /// Seed of the generated map; 0 and `natural_forest` false for a blank world.
+    pub seed: u32,
+    /// Whether forest is this land's natural state, so trees return when it is left alone.
+    pub natural_forest: bool,
+    /// The nodes mines stand on: position and the ore (G_ROCK, G_COAL, G_IRON).
+    pub nodes: Vec<(f32, f32, u8)>,
+}
+
+/// The river: how far it swings from side to side and over what length (long
+/// sweeps, with tighter bends on top), how far from the start it passes, its
+/// half width in pixels where it runs as a stream, and how wide it spreads
+/// where it opens into a lake-like pool (up to 96 pixels across).
+const RIVER_SWING: f32 = 1100.0;
+const RIVER_BEND: f32 = 1400.0;
+const RIVER_WIGGLE: (f32, f32) = (160.0, 280.0);
+const RIVER_PASS: f32 = 260.0;
+const RIVER_HALF_WIDTH: (f32, f32) = (4.8, 10.8);
+const RIVER_POOL: f32 = 48.0;
+/// How sharply the river turns is measured over this many pixels either way;
+/// a turn that bows this far out of line doubles its width, and a sharper one
+/// up to triples it. Straight stretches stay narrow.
+const RIVER_BEND_SPAN: usize = 40;
+const RIVER_BEND_WIDEN: f32 = 6.0;
+const RIVER_BEND_MOST: f32 = 2.0;
+
+/// Where a river runs: its centre across the map, at every step along it.
+/// It flows one way from edge to edge, never doubling back and never closing
+/// a loop. Here and there an arm forks off and runs to the edge on its own.
+struct River {
+    /// Whether it runs west to east (else north to south).
+    across: bool,
+    /// Centre line of each channel at every point along: the main stream and
+    /// its side channels, with each one's half width.
+    channels: Vec<Vec<(f32, f32)>>,
+    /// How far the main stream bows at each point, and to which side.
+    bends: Vec<f32>,
+}
+
+impl River {
+    fn new(size: usize, seed: u32) -> River {
+        let half = size as f32 / 2.0;
+        let across = hash01(seed, 7, 0x79) < 0.5;
+        let raw = |t: f32| {
+            (fbm(t / RIVER_BEND, 0.5, 3, seed ^ 0x77) - 0.5) * 2.0 * RIVER_SWING
+                + (fbm(t / RIVER_WIGGLE.1, 2.5, 2, seed ^ 0x7B) - 0.5) * 2.0 * RIVER_WIGGLE.0
+        };
+        // Passing the start a little way off, on one side or the other.
+        let side = if hash01(seed, 8, 0x79) < 0.5 { 1.0 } else { -1.0 };
+        let shift = half + side * RIVER_PASS - raw(half);
+        // A stream that narrows and widens, and here and there opens into a pool.
+        let width = |t: f32| {
+            let stream = RIVER_HALF_WIDTH.0 + (RIVER_HALF_WIDTH.1 - RIVER_HALF_WIDTH.0) * smoothstep(0.3, 0.7, fbm(t / 300.0, 1.5, 2, seed ^ 0x7A));
+            let pool = smoothstep(0.60, 0.74, fbm(t / 700.0, 3.5, 2, seed ^ 0x7C));
+            stream + (RIVER_POOL - stream) * pool
+        };
+        let centre: Vec<f32> = (0..size).map(|t| raw(t as f32) + shift).collect();
+        // Water spreads on the bends: the sharper the turn, the wider the river.
+        let bow = |t: usize| {
+            let (a, b) = (t.saturating_sub(RIVER_BEND_SPAN), (t + RIVER_BEND_SPAN).min(size - 1));
+            (centre[a] + centre[b]) / 2.0 - centre[t]
+        };
+        let bends: Vec<f32> = (0..size).map(bow).collect();
+        let bend = |t: usize| bends[t].abs();
+        let main: Vec<(f32, f32)> = (0..size).map(|t| (centre[t], width(t as f32) * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(RIVER_BEND_MOST)))).collect();
+        let mut channels = vec![main];
+        // Two forks, each an arm that leaves the main stream - away from the
+        // start - and draws further from it all the way to the edge of the map.
+        for k in 0..2u32 {
+            let from = size as f32 * (0.1 + 0.4 * k as f32 + 0.3 * hash01(seed, 9 + k, 0x79));
+            let len = 900.0 + 900.0 * hash01(seed, 11 + k, 0x79);
+            let out = side * (250.0 + 350.0 * hash01(seed, 13 + k, 0x79));
+            let branch = (0..size)
+                .map(|t| {
+                    let u = (t as f32 - from) / len;
+                    let (c, wd) = channels[0][t];
+                    // Before the fork the arm does not exist.
+                    if u < 0.0 { (f32::MAX, 0.0) } else { (c + out * smoothstep(0.0, 1.0, u) + out * 0.3 * (u - 1.0).max(0.0), wd * 0.7) }
+                })
+                .collect();
+            channels.push(branch);
+        }
+        River { across, channels, bends }
+    }
+
+    /// Is this pixel on a sand bar? Where the main stream bends, sand
+    /// builds up on the inside of the turn, in the slack water near the bank.
+    fn bar(&self, x: usize, y: usize, seed: u32) -> bool {
+        let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
+        let (centre, hw) = self.channels[0][t];
+        let bow = self.bends[t];
+        if bow.abs() < RIVER_BEND_WIDEN * 0.6 {
+            return false;
+        }
+        // The inside of the turn is the side the chord lies on.
+        let off = (c - centre) * bow.signum();
+        let lump = fbm(x as f32 / 9.0, y as f32 / 9.0, 2, seed ^ 0x7D) * 0.3;
+        off > 0.0 && off < hw && off / hw > 0.5 + lump - (bow.abs() / RIVER_BEND_WIDEN - 0.6).min(1.0) * 0.15
+    }
+
+    /// How deep in the river a pixel lies: 0 outside, 1 at a channel's edge
+    /// rising to 2 in its middle; and how wide the channel is there. Distance
+    /// is measured square to the channel's course, so bends are as wide as
+    /// straight stretches.
+    fn depth(&self, x: usize, y: usize) -> (f32, f32) {
+        let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
+        let (mut best, mut wide) = (0.0f32, 0.0f32);
+        for ch in &self.channels {
+            let (centre, hw) = ch[t];
+            if hw == 0.0 {
+                continue;
+            }
+            let next = ch[(t + 1).min(ch.len() - 1)].0;
+            let slope = if next == f32::MAX { 0.0 } else { next - centre };
+            let d = (c - centre).abs() / (1.0 + slope * slope).sqrt();
+            if d < hw && 2.0 - d / hw > best {
+                (best, wide) = (2.0 - d / hw, hw);
+            }
+        }
+        (best, wide)
+    }
+}
+
+/// Edge of the squares the land's height is kept for.
+pub const RELIEF_CELL: usize = 16;
+
+/// How readily trees grow on each ground type.
+const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0];
+
+#[inline]
+pub fn is_water(g: u8) -> bool {
+    g == G_WATER || g == G_DEEP
+}
+
+#[inline]
+pub fn is_arable(g: u8) -> bool {
+    fertility(g) > 0
+}
+
+impl World {
+    /// A flat grass world, for tests.
+    pub fn blank(size: usize) -> World {
+        assert!(size.is_multiple_of(CHUNK));
+        let n = size * size;
+        let chunks = (size / CHUNK) * (size / CHUNK);
+        World {
+            size,
+            ground: vec![G_GRASS; n],
+            cover: vec![C_NONE; n],
+            wear: vec![0; n],
+            canopy: vec![0; n],
+            chunk_worn: vec![false; chunks],
+            chunk_dirty: vec![false; chunks],
+            chunk_crop: vec![false; chunks],
+            relief: vec![0; (size / RELIEF_CELL) * (size / RELIEF_CELL)],
+            seed: 0,
+            natural_forest: false,
+            nodes: Vec::new(),
+        }
+    }
+
+    /// Forest is the default state of the land: dense, closed forest over more
+    /// than half the map, right up to the small glade in the middle where the
+    /// game starts. In it lie lakes ringed with marsh, rocky highlands, and
+    /// glades of lush or dry grass, and through it winds a river that can only
+    /// be crossed by bridge.
+    pub fn generate(size: usize, seed: u64) -> World {
+        let mut w = World::blank(size);
+        let s = seed as u32 ^ (seed >> 32) as u32;
+        let half = size as f32 / 2.0;
+        w.seed = s;
+        w.natural_forest = true;
+        // The river never runs through the start, but is never far from it.
+        let river = River::new(size, s);
+
+        w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
+            for (x, g) in row.iter_mut().enumerate() {
+                let (fx, fy) = (x as f32, y as f32);
+                // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
+                let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
+                let home = (1.0 - from_start / 700.0).max(0.0);
+                let sand_bar = river.bar(x, y, s);
+                let (river, _) = river.depth(x, y);
+                // Per-pixel jitter turns hard borders into dithered ones.
+                let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
+                let lake = fbm(fx / 420.0, fy / 420.0, 4, s ^ 0x11) + home * 0.2;
+                *g = if lake < 0.275 {
+                    G_DEEP
+                } else if lake < 0.305 {
+                    G_WATER
+                } else if river > 0.0 {
+                    // No fords: the river is crossed by bridge or not at all.
+                    // Sand bars lie on the insides of the bends.
+                    if sand_bar {
+                        G_SAND
+                    } else if river > 1.5 {
+                        G_DEEP
+                    } else {
+                        G_WATER
+                    }
+                } else if lake + j * 0.3 < 0.32 {
+                    G_SAND
+                } else {
+                    let wet = fbm(fx / 110.0, fy / 110.0, 2, s ^ 0x12) + j;
+                    let hill = fbm(fx / 560.0, fy / 560.0, 4, s ^ 0x22) + j * 0.6 - home * 0.2;
+                    let stone = fbm(fx / 150.0, fy / 150.0, 4, s ^ 0x23) + j;
+                    // Wetter near water; large dry regions elsewhere.
+                    let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (0.40 - lake).max(0.0) * 1.5 + home * 0.15;
+                    let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x34) + j;
+                    if lake < 0.352 && wet > 0.47 {
+                        G_MARSH
+                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 {
+                        // Rock stands in solid masses with clean edges. Here
+                        // and there a seam of coal or a vein of iron runs through it.
+                        if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j * 0.3 > 0.69 {
+                            G_COAL
+                        } else if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x25) + j * 0.3 > 0.70 {
+                            G_IRON
+                        } else {
+                            G_ROCK
+                        }
+                    } else if patch > 0.71 {
+                        G_DIRT
+                    } else if moist < 0.47 || hill > 0.62 {
+                        G_GRASS_DRY
+                    } else {
+                        G_GRASS
+                    }
+                };
+            }
+        });
+
+        // Whatever the noise gave, there is always coal and iron near the start:
+        // two outcrops a short walk from the middle, in different directions.
+        let turn = hash01(s, 1, 0x26) * std::f32::consts::TAU;
+        for (k, vein) in [(0.0f32, G_COAL), (1.0, G_IRON)] {
+            let angle = turn + k * (2.0 + hash01(s, 2, 0x26) * 2.2);
+            let reach = 230.0 + hash01(s, 3 + k as u32, 0x26) * 70.0;
+            w.outcrop(half + angle.cos() * reach, half + angle.sin() * reach, vein, s);
+        }
+
+        // The lie of the land, from the same noise that raises the rock and
+        // dries the grass on the heights.
+        let cells = size / RELIEF_CELL;
+        w.relief.par_chunks_mut(cells).enumerate().for_each(|(cy, row)| {
+            for (cx, h) in row.iter_mut().enumerate() {
+                let (fx, fy) = (((cx as f32) + 0.5) * RELIEF_CELL as f32, ((cy as f32) + 0.5) * RELIEF_CELL as f32);
+                let home = (1.0 - ((fx - half).powi(2) + (fy - half).powi(2)).sqrt() / 700.0).max(0.0);
+                let hill = fbm(fx / 560.0, fy / 560.0, 4, s ^ 0x22) - home * 0.2;
+                *h = (((hill - 0.3) / 0.45).clamp(0.0, 1.0) * 255.0) as u8;
+            }
+        });
+        w.lay_old_roads();
+
+        // Trees on a jittered grid; later trees overlap earlier ones.
+        const STEP: usize = 5;
+        for gy in 0..size / STEP {
+            for gx in 0..size / STEP {
+                let (ux, uy) = (gx as u32, gy as u32);
+                let tx = (gx * STEP) as f32 + hash01(ux, uy, s ^ 0x44) * STEP as f32;
+                let ty = (gy * STEP) as f32 + hash01(ux, uy, s ^ 0x55) * STEP as f32;
+                if hash01(ux, uy, s ^ 0x66) < w.forest_chance(tx, ty) {
+                    w.plant(tx, ty, 3.4 + hash01(ux, uy, s ^ 0x77) * 3.2);
+                }
+            }
+        }
+        w
+    }
+
+    /// Where an old road reaches the edge of the map. The roads run in from
+    /// all four sides; where along each side depends on the map.
+    pub fn gate(&self, road: u32) -> (f32, f32) {
+        let size = self.size as f32;
+        let along = size * (0.15 + 0.7 * hash01(self.seed, road, 0x31));
+        match road % 4 {
+            0 => (along, 6.0),
+            1 => (along, size - 6.0),
+            2 => (6.0, along),
+            _ => (size - 6.0, along),
+        }
+    }
+
+    /// Lays the old roads: from each gate, winding gently, in to the edge of
+    /// the starting glade. Where a road meets water an old wooden bridge
+    /// carries it across; everywhere else the water is for the villagers to bridge.
+    fn lay_old_roads(&mut self) {
+        let half = self.size as f32 / 2.0;
+        for road in 0..OLD_ROADS {
+            let from = self.gate(road);
+            let (dx, dy) = (half - from.0, half - from.1);
+            let len = (dx * dx + dy * dy).sqrt();
+            let (ux, uy) = (dx / len, dy / len);
+            // It ends a little way out from the start, where the town will reach it.
+            let length = len - 110.0;
+            let steps = (length / 1.5) as usize;
+            // The road's course, point by point, for one way of winding.
+            let course = |way: u32| -> Vec<(f32, f32)> {
+                (0..=steps)
+                    .map(|k| {
+                        let along = k as f32 / steps as f32 * length;
+                        // Wide sweeps, with tighter bends on top. The sweeps settle
+                        // over the first and last stretch so the road meets its gate
+                        // and the glade; the bends go on winding almost to the end.
+                        let lane = road as f32 + way as f32 * 11.0;
+                        let sweep = (fbm(along / 520.0, lane * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 400.0;
+                        let bend = (fbm(along / 110.0, lane * 5.3, 2, self.seed ^ 0x33) - 0.5) * 2.0 * 70.0;
+                        let fade = |span: f32| (along / span).min(1.0) * ((length - along) / span).clamp(0.0, 1.0);
+                        let swing = sweep * fade(600.0) + bend * fade(40.0);
+                        (from.0 + ux * along - uy * swing, from.1 + uy * along + ux * swing)
+                    })
+                    .collect()
+            };
+            let wet = |w: &World, (x, y): (f32, f32)| is_water(w.ground[w.idx((x as usize).min(w.size - 1), (y as usize).min(w.size - 1))]);
+            // Of a dozen ways of winding, the one whose longest crossing is
+            // shortest: old roads bridge rivers, not lakes.
+            let crossing = |c: &[(f32, f32)]| {
+                let (mut longest, mut run) = (0, 0);
+                for &p in c {
+                    run = if wet(self, p) { run + 1 } else { 0 };
+                    longest = longest.max(run);
+                }
+                longest
+            };
+            let course = (0..12).map(course).min_by_key(|c| crossing(c)).unwrap_or_default();
+            let mut k = 0;
+            while k < course.len() {
+                if !wet(self, course[k]) {
+                    self.lay_road(course[k]);
+                    k += 1;
+                    continue;
+                }
+                // Water: an old bridge carries the road straight across, from
+                // the last point on this bank to the first on the far one.
+                let start = course[k.saturating_sub(1)];
+                let mut end = k;
+                while end < course.len() - 1 && wet(self, course[end]) {
+                    end += 1;
+                }
+                self.lay_old_bridge(start, course[end]);
+                k = end;
+            }
+        }
+    }
+
+    /// One step of an old road: a few pixels of packed earth.
+    fn lay_road(&mut self, (cx, cy): (f32, f32)) {
+        for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)] {
+            let (x, y) = (cx as i32 + ox, cy as i32 + oy);
+            if self.inside(x, y) {
+                let i = self.idx(x as usize, y as usize);
+                if !is_water(self.ground[i]) {
+                    self.ground[i] = G_ROAD;
+                }
+            }
+        }
+    }
+
+    /// An old wooden bridge in a straight line from one bank to the other: a
+    /// deck seven planks wide, railed at its sides, the road running on to it.
+    fn lay_old_bridge(&mut self, from: (f32, f32), to: (f32, f32)) {
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        let len = (dx * dx + dy * dy).sqrt().max(1.0);
+        let (ux, uy) = (dx / len, dy / len);
+        for k in 0..=(len * 2.0) as i32 {
+            let (cx, cy) = (from.0 + ux * k as f32 / 2.0, from.1 + uy * k as f32 / 2.0);
+            let i = self.idx((cx as usize).min(self.size - 1), (cy as usize).min(self.size - 1));
+            if !is_water(self.ground[i]) {
+                self.lay_road((cx, cy));
+                continue;
+            }
+            for o in -3i32..=3 {
+                let (x, y) = ((cx - uy * o as f32) as i32, (cy + ux * o as f32) as i32);
+                if self.inside(x, y) {
+                    let j = self.idx(x as usize, y as usize);
+                    self.cover[j] = if o.abs() == 3 { C_RAIL } else { C_BRIDGE };
+                }
+            }
+        }
+    }
+
+    /// Finds the nodes mines can stand on: in every NODE_CELL square, the
+    /// middle of each ore if there is enough of it; then, richest first, no
+    /// two of a kind closer than NODE_SPACING.
+    pub fn find_nodes(&mut self) {
+        const STEP: usize = 4;
+        let samples = (NODE_CELL / STEP) * (NODE_CELL / STEP);
+        let cells = self.size / NODE_CELL;
+        let mut found: Vec<(usize, f32, f32, u8)> = Vec::new();
+        for cy in 0..cells {
+            for cx in 0..cells {
+                let mut sums = [(0usize, 0usize, 0usize); 3];
+                for y in (cy * NODE_CELL..(cy + 1) * NODE_CELL).step_by(STEP) {
+                    for x in (cx * NODE_CELL..(cx + 1) * NODE_CELL).step_by(STEP) {
+                        let k = match self.ground[self.idx(x, y)] {
+                            G_ROCK => 0,
+                            G_COAL => 1,
+                            G_IRON => 2,
+                            _ => continue,
+                        };
+                        sums[k] = (sums[k].0 + 1, sums[k].1 + x, sums[k].2 + y);
+                    }
+                }
+                for (k, &(n, sx, sy)) in sums.iter().enumerate() {
+                    if n as f32 >= samples as f32 * NODE_SHARE {
+                        found.push((n, (sx / n) as f32 + 0.5, (sy / n) as f32 + 0.5, [G_ROCK, G_COAL, G_IRON][k]));
+                    }
+                }
+            }
+        }
+        found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+        self.nodes.clear();
+        for (_, x, y, ore) in found {
+            if !self.nodes.iter().any(|&(nx, ny, o)| o == ore && (nx - x).powi(2) + (ny - y).powi(2) < NODE_SPACING * NODE_SPACING) {
+                self.nodes.push((x, y, ore));
+            }
+        }
+        // Coal and iron show only where they can be mined: a seam away from
+        // every node of its ore is plain rock.
+        const KEEP: f32 = 96.0;
+        for cy in 0..cells {
+            for cx in 0..cells {
+                let (mx, my) = (((cx * 2 + 1) * NODE_CELL / 2) as f32, ((cy * 2 + 1) * NODE_CELL / 2) as f32);
+                let reach = KEEP + NODE_CELL as f32;
+                let near: Vec<(f32, f32, u8)> = self.nodes.iter().copied().filter(|&(x, y, o)| o != G_ROCK && (x - mx).powi(2) + (y - my).powi(2) < reach * reach).collect();
+                for y in cy * NODE_CELL..(cy + 1) * NODE_CELL {
+                    for x in cx * NODE_CELL..(cx + 1) * NODE_CELL {
+                        let i = self.idx(x, y);
+                        let g = self.ground[i];
+                        if (g == G_COAL || g == G_IRON) && !near.iter().any(|&(nx, ny, o)| o == g && (nx - x as f32).powi(2) + (ny - y as f32).powi(2) < KEEP * KEEP) {
+                            self.ground[i] = G_ROCK;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The height of the land at a point, 0..=1, smoothly between cells.
+    #[inline]
+    pub fn height(&self, x: f32, y: f32) -> f32 {
+        let cells = self.size / RELIEF_CELL;
+        let (gx, gy) = ((x / RELIEF_CELL as f32 - 0.5).max(0.0), (y / RELIEF_CELL as f32 - 0.5).max(0.0));
+        let (x0, y0) = ((gx as usize).min(cells - 1), (gy as usize).min(cells - 1));
+        let (x1, y1) = ((x0 + 1).min(cells - 1), (y0 + 1).min(cells - 1));
+        let (tx, ty) = (gx - x0 as f32, gy - y0 as f32);
+        let at = |cx: usize, cy: usize| self.relief[cy * cells + cx] as f32;
+        let top = at(x0, y0) + (at(x1, y0) - at(x0, y0)) * tx;
+        let bottom = at(x0, y1) + (at(x1, y1) - at(x0, y1)) * tx;
+        (top + (bottom - top) * ty) / 255.0
+    }
+
+    #[inline]
+    pub fn idx(&self, x: usize, y: usize) -> usize {
+        y * self.size + x
+    }
+
+    #[inline]
+    pub fn inside(&self, x: i32, y: i32) -> bool {
+        x >= 0 && y >= 0 && (x as usize) < self.size && (y as usize) < self.size
+    }
+
+    /// Raises a rocky outcrop around a point, with a seam of `vein` through it.
+    fn outcrop(&mut self, cx: f32, cy: f32, vein: u8, seed: u32) {
+        for y in (cy - 70.0) as i32..(cy + 70.0) as i32 {
+            for x in (cx - 70.0) as i32..(cx + 70.0) as i32 {
+                if !self.inside(x, y) {
+                    continue;
+                }
+                let i = self.idx(x as usize, y as usize);
+                // A ragged blob of rock about 45 px across, the seam at its heart.
+                let d = ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt();
+                let ragged = 0.55 + 0.9 * fbm(x as f32 / 40.0, y as f32 / 40.0, 3, seed ^ 0x27);
+                let grain = hash01(x as u32, y as u32, seed ^ 0x28) * 1.5;
+                if is_water(self.ground[i]) || d + grain > 46.0 * ragged {
+                    continue;
+                }
+                self.ground[i] = if d + grain < 22.0 * ragged { vein } else { G_ROCK };
+            }
+        }
+    }
+
+    /// Chance of a tree at a point: the forest's natural density there, less on
+    /// rock, in marsh and on dry ground, none on sand or water.
+    pub fn forest_chance(&self, x: f32, y: f32) -> f32 {
+        let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
+        forest_density(x, y, self.size as f32 / 2.0, self.seed) * TREE_FACTOR[g as usize]
+    }
+
+    /// Grows a tree of the given crown radius; its species follows the region.
+    pub fn plant(&mut self, x: f32, y: f32, r: f32) {
+        let (ux, uy, s) = (x as u32, y as u32, self.seed);
+        let conifer = hash01(ux, uy, s ^ 0x88) < fbm(x / 300.0, y / 300.0, 2, s ^ 0x99) * 1.3 - 0.35;
+        let species = if conifer { 2 } else { (hash2(ux, uy, s ^ 0xDD) % 5 < 2) as u8 };
+        self.stamp_tree(x, y, r, species);
+    }
+
+    fn stamp_tree(&mut self, cx: f32, cy: f32, r: f32, species: u8) {
+        let base = 1 + species * 3;
+        for y in (cy - r).floor() as i32..=(cy + r).ceil() as i32 {
+            for x in (cx - r).floor() as i32..=(cx + r).ceil() as i32 {
+                if !self.inside(x, y) {
+                    continue;
+                }
+                let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+                let d2 = dx * dx + dy * dy;
+                if d2 > r * r {
+                    continue;
+                }
+                let i = self.idx(x as usize, y as usize);
+                // No crown hangs over water or an old road.
+                if is_water(self.ground[i]) || self.ground[i] == G_ROAD {
+                    continue;
+                }
+                // Lit from the north-west, dark rim on the far side.
+                let lit = (-dx - dy) / (r * 1.414);
+                let rim = d2 > (r - 1.1) * (r - 1.1);
+                let shade = if lit > 0.28 {
+                    0
+                } else if lit < -0.30 || (rim && lit < 0.05) {
+                    2
+                } else {
+                    1
+                };
+                self.canopy[i] = base + shade;
+            }
+        }
+    }
+
+    /// Adds wear to one pixel, with its side effects: crops are trampled and
+    /// canopy over a busy trail is worn away.
+    #[inline]
+    pub fn add_wear(&mut self, x: usize, y: usize, amount: u8) {
+        let i = y * self.size + x;
+        if self.cover[i] >= C_BUILDING {
+            // Under a building the wear layer holds its warmth instead.
+            return;
+        }
+        let w = self.wear[i].saturating_add(amount);
+        self.wear[i] = w;
+        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+        self.chunk_worn[c] = true;
+        self.chunk_dirty[c] = true;
+        if w > WEAR_KILLS_CROP && is_field(self.cover[i]) {
+            self.cover[i] = C_NONE;
+        }
+        if w > WEAR_KILLS_CANOPY && self.canopy[i] != 0 {
+            self.canopy[i] = 0;
+        }
+    }
+
+    /// Notes that something affecting walking cost changed at a pixel.
+    #[inline]
+    pub fn touch(&mut self, x: usize, y: usize) {
+        self.chunk_dirty[(y / CHUNK) * (self.size / CHUNK) + x / CHUNK] = true;
+    }
+
+    /// Sets the field cover of a pixel (sown, or reaped to stubble).
+    #[inline]
+    pub fn set_field(&mut self, x: usize, y: usize, cover: u8) {
+        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+        self.cover[y * self.size + x] = cover;
+        self.chunk_dirty[c] = true;
+        self.chunk_crop[c] |= is_crop(cover);
+    }
+
+    /// Lets crops grow in a slice of the chunks that hold any: every such chunk
+    /// gets its turn once per GROW_TICKS. Each crop pixel moves on a stage with
+    /// some probability, a little faster on better soil, so a field ripens pixel
+    /// by pixel. In winter whatever still stands dies back to stubble.
+    pub fn grow_crops(&mut self, tick: u64, season: usize) {
+        let per_row = self.size / CHUNK;
+        let round = (tick / GROW_TICKS as u64) as u32;
+        // Chance out of 256 per turn on the best soil: spring, summer, autumn.
+        let chance = [12u32, 16, 8, 0][season];
+        let mut c = (tick % GROW_TICKS as u64) as usize;
+        while c < per_row * per_row {
+            if self.chunk_crop[c] {
+                let (cx, cy) = (c % per_row, c / per_row);
+                let mut any = false;
+                for y in cy * CHUNK..(cy + 1) * CHUNK {
+                    for x in cx * CHUNK..(cx + 1) * CHUNK {
+                        let i = y * self.size + x;
+                        let cover = self.cover[i];
+                        if !is_crop(cover) {
+                            continue;
+                        }
+                        any = true;
+                        let roll = hash2(x as u32, y as u32, round) & 255;
+                        if season == WINTER {
+                            if roll < 80 {
+                                self.cover[i] = C_STUBBLE;
+                            }
+                        } else if !is_ripe(cover) && roll < chance * (60 + fertility(self.ground[i]) * 2 / 5) / 100 {
+                            self.cover[i] = cover + 1;
+                        }
+                    }
+                }
+                self.chunk_crop[c] = any;
+            }
+            c += GROW_TICKS as usize;
+        }
+    }
+
+    /// Wear left by one footstep: the pixel itself and a little on its neighbours.
+    pub fn footstep(&mut self, x: i32, y: i32) {
+        if x < 1 || y < 1 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
+            return;
+        }
+        let (x, y) = (x as usize, y as usize);
+        self.add_wear(x, y, WEAR_STEP);
+        self.add_wear(x + 1, y, WEAR_SPILL);
+        self.add_wear(x - 1, y, WEAR_SPILL);
+        self.add_wear(x, y + 1, WEAR_SPILL);
+        self.add_wear(x, y - 1, WEAR_SPILL);
+    }
+
+    /// Decays a slice of the worn chunks; every chunk gets its turn once per
+    /// WEAR_DECAY_TICKS. Decay is proportional, so wear settles at a level that
+    /// reflects traffic instead of being all or nothing.
+    pub fn decay_wear(&mut self, tick: u64) {
+        let per_row = self.size / CHUNK;
+        let chunks = per_row * per_row;
+        let phase = (tick % WEAR_DECAY_TICKS as u64) as usize;
+        let mut c = phase;
+        while c < chunks {
+            if self.chunk_worn[c] {
+                let (cx, cy) = (c % per_row, c / per_row);
+                let mut any = false;
+                for y in cy * CHUNK..(cy + 1) * CHUNK {
+                    let row = &mut self.wear[y * self.size + cx * CHUNK..y * self.size + (cx + 1) * CHUNK];
+                    for w in row.iter_mut() {
+                        if *w > 0 {
+                            *w -= (*w >> 5).max(1);
+                            any |= *w > 0;
+                        }
+                    }
+                }
+                self.chunk_worn[c] = any;
+                self.chunk_dirty[c] = true;
+            }
+            c += WEAR_DECAY_TICKS as usize;
+        }
+    }
+
+    /// Digest of the whole world, for the determinism test. Blocks are hashed
+    /// with their index and summed, so the parallel reduction order cannot matter.
+    pub fn checksum(&self) -> u64 {
+        let fold = |v: &Vec<u8>| -> u64 {
+            v.par_chunks(4096)
+                .enumerate()
+                .map(|(i, c)| {
+                    let mut h = 0xCBF2_9CE4_8422_2325u64 ^ (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                    for &b in c {
+                        h = (h ^ b as u64).wrapping_mul(0x0100_0000_01B3);
+                    }
+                    h
+                })
+                .reduce(|| 0, |a, b| a.wrapping_add(b))
+        };
+        fold(&self.ground) ^ fold(&self.cover).rotate_left(13) ^ fold(&self.wear).rotate_left(29) ^ fold(&self.canopy).rotate_left(43)
+    }
+}
+
+/// Chance of a tree at a point. Forest is the rule: where the noise is above
+/// its middle the canopy is closed, a narrow band below that is open woodland,
+/// and only the rest - and a small glade around the start - is open ground.
+fn forest_density(x: f32, y: f32, half: f32, seed: u32) -> f32 {
+    let d = ((x - half).powi(2) + (y - half).powi(2)).sqrt();
+    let f = fbm(x / 480.0, y / 480.0, 4, seed ^ 0xAA);
+    // Open within ~80 px of the start, thinning forest out to ~190: the first
+    // houses are built of the trees that stand where the town will be.
+    let glade = (1.0 - (d - 80.0) / 110.0).clamp(0.0, 1.0);
+    // Whatever the noise says, there are woods around the start: thickest
+    // some 350 px out, where the town's timber will come from.
+    let home_woods = (1.0 - (d - 350.0).abs() / 350.0).max(0.0);
+    let v = f - 0.36 - glade * 0.6 + home_woods * 0.22;
+    // A few lone trees everywhere.
+    let lone = if hash2(x as u32 / 24, y as u32 / 24, seed ^ 0xBB).is_multiple_of(7) { 0.035 } else { 0.004 };
+    (v * 20.0).clamp(lone, 1.0)
+}

@@ -1,0 +1,740 @@
+//! What villagers build on their own. The player marks sites, but nobody waits
+//! for orders: people without a roof found a house, a hungry village a farm or
+//! a hunter's hut, a cold one a woodcutter, and homes far from any fire get a
+//! fire pit.
+
+use super::building::*;
+use super::nav::DIRS;
+use super::npc::State;
+use super::Game;
+use crate::config::*;
+use crate::world::*;
+
+impl Game {
+    /// Founds at most one new site, for the most pressing unmet need.
+    pub(super) fn settle(&mut self) {
+        let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
+        // The first days are the player's, to lay the village out.
+        if self.grace_left() > 0 {
+            return;
+        }
+        // Sites are founded in working hours.
+        let (wake, evening, _) = self.clock.schedule();
+        if !(wake..evening).contains(&self.clock.day_frac()) {
+            return;
+        }
+        let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
+
+        let day = self.clock.day();
+        let pop = self.villagers();
+        let homeless = self.npcs.iter().filter(|n| n.home == NONE && n.state != State::Arrive && !n.guest && n.adult(day)).count();
+        let adults = self.adults_by_home();
+        let (mut beds, mut farms, mut hunters, mut cutters, mut hearths) = (0usize, 0usize, 0usize, 0usize, 0usize);
+        let (mut stores_coming, mut promised) = (0u32, 0u32);
+        // How many there are of each kind, sites included; and how far the
+        // houses reach from the hall. Farms and workshops are founded beyond
+        // that, so the ground between is left for the town to grow into.
+        let (mut count, mut pending) = ([0usize; KINDS], [0usize; KINDS]);
+        let mut spread = 0.0;
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b else { continue };
+            count[b.kind() as usize] += 1;
+            pending[b.kind() as usize] += !b.built as usize;
+            if b.kind().is_home() {
+                spread += ((b.pose.x - centre.0).powi(2) + (b.pose.y - centre.1).powi(2)).sqrt();
+            }
+            // Wood already spoken for by sites under way.
+            if !b.built {
+                let (cost, work) = (b.kind().wood_cost(), b.kind().build_work());
+                promised += cost - b.progress * cost / work;
+            }
+            match b.kind() {
+                // Room for grown villagers: two to a house. Houses still being
+                // built count, since they are on their way.
+                k if k.is_home() => {
+                    beds += k.beds().1.saturating_sub(adults[i]) as usize;
+                    hearths += 1;
+                }
+                Kind::FirePit => hearths += 1,
+                Kind::Farm => farms += 1,
+                Kind::Hunter => hunters += 1,
+                Kind::Woodcutter => cutters += 1,
+                Kind::Warehouse => stores_coming += !b.built as u32,
+                _ => {}
+            }
+        }
+        // Wood nobody has a claim on yet. Nothing is started that the
+        // woodpile cannot pay for, or it would only stand half built.
+        let spare = self.wood.saturating_sub(promised);
+        let of = |kind: Kind| count[kind as usize];
+        // Houses filling a disc lie two thirds of its radius out on average.
+        let town = (spread / of(Kind::House).max(1) as f32 * 1.5).max(60.0);
+        // Nor is another of a kind founded while one is still a site - two,
+        // for houses: the blueprints out are built first.
+        let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { 2 } else { 1 };
+        let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind);
+
+        // Timber first, because everything else is built of it: a woodcutter's
+        // hut costs nothing and is always allowed. One to begin with, and more
+        // while wood is short and there are hands for it.
+        let short = spare < 24 + hearths as u32 * 2;
+        if short && !waiting(Kind::Woodcutter) && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.found_lodge(Kind::Woodcutter, centre, town) {
+            return;
+        }
+        // Beyond that, only while few sites are open: what has been started
+        // (the player's sites included) comes first.
+        // Then water, which people cannot do without for long: a well may
+        // take wood already spoken for by other sites.
+        if self.wood >= Kind::Well.wood_cost() && !waiting(Kind::Well) && self.found_well() {
+            return;
+        }
+        if self.sites.len() >= MAX_OPEN_SITES {
+            return;
+        }
+        // Then food. When the stores will not last to the harvest, a forager's
+        // hut: the woods feed people now, a new field only next year.
+        if afford(Kind::Hunter) && self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre, town) {
+            return;
+        }
+        // Food from the water: a fishing dock for every so many people,
+        // wherever there is a bank within reach.
+        let docks = of(Kind::Dock);
+        if afford(Kind::Dock) && docks * PEOPLE_PER_DOCK < pop && self.found_dock(centre) {
+            return;
+        }
+        // Otherwise a farm where the soil is good, else a forager where the forest is.
+        if afford(Kind::Farm)
+            // A dock counts for half: the water freezes in winter.
+            && pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER + docks * PEOPLE_PER_DOCK / 2
+            && (self.found_farm(centre, town, 0.45) || self.found_lodge(Kind::Hunter, centre, town) || self.found_farm(centre, town, 0.2))
+        {
+            return;
+        }
+        // Then shelter.
+        // A town house once the village is large and there is stone for it.
+        let town_house = pop >= TOWN_HOUSE_PEOPLE && self.stone >= Kind::TownHouse.stone_cost() && afford(Kind::TownHouse);
+        let home = if town_house { Kind::TownHouse } else { Kind::House };
+        if afford(home) && homeless > beds && self.found_house(centre, home) {
+            return;
+        }
+        // A bridge over the river, and more as the village grows.
+        if afford(Kind::Bridge) && pop >= BRIDGE_PEOPLE + of(Kind::Bridge) * PEOPLE_PER_BRIDGE && self.found_bridge(centre) {
+            return;
+        }
+        // Room for the harvest: a warehouse before the stores overflow - and
+        // one wherever people work a long way from any store.
+        let room = self.capacity(super::npc::Cargo::Food) + stores_coming * WAREHOUSE_STORE[0];
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
+        let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
+        let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market).map(at).collect();
+        let remote: Vec<(f32, f32)> = producers.iter().copied().filter(far_off).collect();
+        if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(&remote, &stores) {
+            return;
+        }
+        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse(&producers, &stores) {
+            return;
+        }
+        // A tavern for every two hundred people and a market for a village
+        // of some size, both where it is busiest.
+        let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect();
+        if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (18.0, 50.0)) {
+            return;
+        }
+        // A market for every so many people, in a neighbourhood that has none.
+        if afford(Kind::Market) && pop >= (of(Kind::Market) + 1) * MARKET_PEOPLE {
+            let markets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(at).collect();
+            let far = |h: &&(f32, f32)| markets.iter().all(|m| (m.0 - h.0).powi(2) + (m.1 - h.1).powi(2) > MARKET_SPACING * MARKET_SPACING);
+            let unserved: Vec<(f32, f32)> = homes.iter().filter(far).copied().collect();
+            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (24.0, 90.0)) {
+                return;
+            }
+        }
+        // Once there is grain to grind, a mill out by the farms, and for
+        // every mill a bakery in the village.
+        let (mills, bakeries) = (of(Kind::Mill), of(Kind::Bakery));
+        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_at(Kind::Mill, &stores, (20.0, 70.0)) {
+            return;
+        }
+        // Workshops stand by the stores they draw on.
+        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (20.0, 60.0)) {
+            return;
+        }
+        // Guard posts where the roads come into town.
+        if afford(Kind::GuardPost) && of(Kind::GuardPost) < GUARD_POSTS && pop >= GUARD_POST_PEOPLE && self.found_post(centre, town + 30.0) {
+            return;
+        }
+        // A horse farm, once there is a mine for its horses to work.
+        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (30.0, 80.0)) {
+            return;
+        }
+        // A brewery, once there are people to drink and something to brew.
+        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_at(Kind::Brewery, &stores, (20.0, 60.0)) {
+            return;
+        }
+        // A village of some size opens a coal mine and an iron mine, where
+        // there is a seam within reach; and with iron in store, a smithy.
+        for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE), (Kind::Mine, STONE_MINE_PEOPLE)] {
+            if afford(kind) && of(kind) == 0 && pop >= people && self.found_mine(kind, centre) {
+                return;
+            }
+        }
+        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (20.0, 60.0)) {
+            return;
+        }
+        if afford(Kind::FirePit) {
+            self.found_fire();
+        }
+    }
+
+    /// Marks out a building near one of the anchors, `reach` pixels from it,
+    /// on the busiest ground that still has room for it: door to the path.
+    fn found_at(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32)) -> bool {
+        let mut best: Option<(u32, Pose)> = None;
+        for _ in 0..48.min(anchors.len() * 48) {
+            let (ax, ay) = anchors[self.rng.below(anchors.len() as u32) as usize];
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(reach.0, reach.1);
+            let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
+            let (dx, dy) = self.face_path(x, y);
+            let pose = Pose { span: 0, kind, x, y, dx, dy };
+            // On the same bank as what it is put by.
+            if self.over_water((ax, ay), (x, y)) {
+                continue;
+            }
+            // A mill, and a well, go on the water if they can.
+            let wheel = matches!(kind, Kind::Mill | Kind::Well) && self.water_distance(x, y, MILL_WATER + 1.0) <= MILL_WATER.min(WELL_SOURCE);
+            let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
+            if best.as_ref().is_none_or(|(most, _)| busy > *most) && self.free_ground(&pose) {
+                best = Some((busy, pose));
+            }
+        }
+        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// A guard post beside a road or a well-trodden path, where it crosses a
+    /// ring around the town - and not by another post.
+    fn found_post(&mut self, centre: (f32, f32), radius: f32) -> bool {
+        const STEPS: usize = 720;
+        let at = |k: usize| {
+            let a = k as f32 / STEPS as f32 * std::f32::consts::TAU;
+            (centre.0 + a.cos() * radius, centre.1 + a.sin() * radius)
+        };
+        let road = |(x, y): (f32, f32)| {
+            self.world.inside(x as i32, y as i32) && {
+                let i = self.world.idx(x as usize, y as usize);
+                is_road(self.world.ground[i], self.world.wear[i]) && !is_water(self.world.ground[i])
+            }
+        };
+        // The middle of each stretch of road on the ring.
+        let mut crossings = Vec::new();
+        let mut run: Option<usize> = None;
+        for k in 0..=STEPS {
+            match (road(at(k % STEPS)), run) {
+                (true, None) => run = Some(k),
+                (false, Some(start)) => {
+                    crossings.push(at((start + k) / 2 % STEPS));
+                    run = None;
+                }
+                _ => {}
+            }
+        }
+        let posts: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::GuardPost).map(|b| (b.pose.x, b.pose.y)).collect();
+        crossings.retain(|&(x, y)| posts.iter().all(|&(px, py)| (px - x).powi(2) + (py - y).powi(2) > 80.0 * 80.0));
+        // The busiest way in first.
+        crossings.sort_by_key(|&(x, y)| std::cmp::Reverse(self.traffic(x, y)));
+        for (x, y) in crossings {
+            // Beside the road, door to it.
+            let (rx, ry) = ((x - centre.0) / radius, (y - centre.1) / radius);
+            for side in [1.0, -1.0, 2.0, -2.0] {
+                let (px, py) = ((x - ry * side * 7.0).floor() + 0.5, (y + rx * side * 7.0).floor() + 0.5);
+                let len = ((x - px).powi(2) + (y - py).powi(2)).sqrt().max(0.1);
+                let pose = Pose { span: 0, kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
+                if self.free_ground(&pose) {
+                    return self.place(pose).is_ok();
+                }
+            }
+        }
+        false
+    }
+
+    /// A mine on a seam within a walk of the hall, if one can be found.
+    fn found_mine(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
+        let Some(ore) = kind.quarries() else { return false };
+        // The free nodes of that ore within a walk, nearest first.
+        let far = |&&(x, y, _): &&(f32, f32, u8)| (x - centre.0).powi(2) + (y - centre.1).powi(2);
+        let mut nodes: Vec<(f32, f32, u8)> = self.world.nodes.iter().filter(|n| n.2 == ore && far(n) < 900.0 * 900.0).copied().collect();
+        nodes.sort_by(|a, b| far(&a).total_cmp(&far(&b)));
+        for (x, y, _) in nodes {
+            if self.node_at(kind, x, y).is_none_or(|(_, taken)| taken) {
+                continue;
+            }
+            for (dx, dy) in DIRS {
+                let len = ((dx * dx + dy * dy) as f32).sqrt();
+                let pose = Pose { span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: dx as f32 / len, dy: dy as f32 / len };
+                if self.free_ground(&pose) {
+                    return self.place(pose).is_ok();
+                }
+            }
+        }
+        false
+    }
+
+    /// A fishing dock on the nearest bank that can be found: the hut on dry
+    /// land, the pier out over the water.
+    fn found_dock(&mut self, centre: (f32, f32)) -> bool {
+        let docks: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Dock).map(|b| (b.pose.x, b.pose.y)).collect();
+        for _ in 0..60 {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(60.0, DOCK_SEARCH);
+            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+            // Away from the other docks, which would share the fish.
+            if docks.iter().any(|d| (d.0 - x).powi(2) + (d.1 - y).powi(2) < DOCK_SPACING * DOCK_SPACING) {
+                continue;
+            }
+            // Pier straight out from the shore: the way with the most water
+            // along it, door turned to the land.
+            let mut ways: Vec<(usize, f32, f32)> = DIRS
+                .iter()
+                .map(|&(dx, dy)| {
+                    let len = ((dx * dx + dy * dy) as f32).sqrt();
+                    let (ux, uy) = (dx as f32 / len, dy as f32 / len);
+                    let wet = (4..22).filter(|&r| {
+                        let (px, py) = ((x + ux * r as f32) as i32, (y + uy * r as f32) as i32);
+                        self.world.inside(px, py) && is_water(self.world.ground[self.world.idx(px as usize, py as usize)])
+                    });
+                    (wet.count(), ux, uy)
+                })
+                .collect();
+            ways.sort_by_key(|w| std::cmp::Reverse(w.0));
+            for (wet, ux, uy) in ways {
+                let pose = Pose { span: 0, kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
+                if wet > 0 && self.free_ground(&pose) {
+                    return self.place(pose).is_ok();
+                }
+            }
+        }
+        false
+    }
+
+    /// A warehouse where it saves the most walking: by one of the given
+    /// places goods come from (farms, lodges, mines, workshops), beside a
+    /// well-used path, and well away from the stores there already are.
+    fn found_warehouse(&mut self, producers: &[(f32, f32)], stores: &[(f32, f32)]) -> bool {
+        if producers.is_empty() {
+            return false;
+        }
+        let mut best: Option<(f32, Pose)> = None;
+        for _ in 0..32 {
+            let (ax, ay) = producers[self.rng.below(producers.len() as u32) as usize];
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(24.0, 60.0);
+            let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
+            let (dx, dy) = self.face_path(x, y);
+            let pose = Pose { span: 0, kind: Kind::Warehouse, x, y, dx, dy };
+            // On the same bank as what it serves.
+            if self.over_water((ax, ay), (x, y)) {
+                continue;
+            }
+            let nearest_store = stores.iter().map(|s| ((s.0 - x).powi(2) + (s.1 - y).powi(2)).sqrt()).fold(f32::MAX, f32::min);
+            let worth = self.traffic(x, y) as f32 + nearest_store.min(300.0) * 4.0;
+            if best.as_ref().is_none_or(|(most, _)| worth > *most) && self.free_ground(&pose) {
+                best = Some((worth, pose));
+            }
+        }
+        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// A house where people want to live: beside the most travelled paths,
+    /// with easy going to work and to everything else, and not far from the
+    /// houses already standing. Houses go up in rows - the next plot along a
+    /// row, or the row across the street from one - so the town grows in
+    /// streets; failing that, a free plot by any house, door to the path.
+    fn found_house(&mut self, centre: (f32, f32), kind: Kind) -> bool {
+        let anchors: Vec<(Pose, f32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.kind().is_home() || matches!(b.kind(), Kind::TownHall | Kind::Dock))
+            .map(|b| (b.pose, if b.kind().is_home() { b.kind().radius() + kind.radius() * 0.5 + 4.0 } else { 26.0 }))
+            .collect();
+        let mut best: Option<(f32, Pose)> = None;
+        for k in 0..48 {
+            let (anchor, clear) = anchors[self.rng.below(anchors.len() as u32) as usize];
+            let in_row = anchor.kind.is_home() && k % 3 != 0;
+            let pose = if in_row {
+                // Along the row either way, or across the street, facing it.
+                // A row that is full goes on past a gap: a cross street.
+                let (along, across) = match self.rng.below(3) {
+                    0 => (row_plot(anchor.kind, kind), 0.0),
+                    1 => (-row_plot(anchor.kind, kind), 0.0),
+                    _ => (0.0, row_street(anchor.kind, kind)),
+                };
+                let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
+                let (x, y) = anchor.world(along, across);
+                let turn = if across > 0.0 { -1.0 } else { 1.0 };
+                Pose { span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
+            } else {
+                let (ux, uy) = self.unit();
+                let r = clear + self.rng.range(0.0, 8.0);
+                let (x, y) = ((anchor.x + ux * r).floor() + 0.5, (anchor.y + uy * r).floor() + 0.5);
+                let (dx, dy) = self.face_path(x, y);
+                Pose { span: 0, kind, x, y, dx, dy }
+            };
+            let (x, y) = (pose.x, pose.y);
+            // Foot traffic close by counts for most; being in a row for a
+            // good deal; being near the middle of the village for a little.
+            let far = ((x - centre.0).powi(2) + (y - centre.1).powi(2)).sqrt();
+            let neighbours = anchors.iter().filter(|(a, _)| (a.x - x).powi(2) + (a.y - y).powi(2) < NEIGHBOURHOOD * NEIGHBOURHOOD).count();
+            let worth = self.traffic(x, y) as f32 + if in_row { ROW_WORTH } else { 0.0 } + neighbours as f32 * NEIGHBOUR_WORTH - far * 2.0;
+            if best.as_ref().is_none_or(|(most, _)| worth > *most) && self.free_ground(&pose) {
+                best = Some((worth, pose));
+            }
+        }
+        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// The free plot beside a house that (x, y) is close to - within
+    /// SNAP_REACH: the next one along its row (past a cross street if the row
+    /// is full), or across the street, door to door. For the player's house
+    /// tool; away from any such plot the house goes where it is put.
+    /// The house keeps the way the player has turned it, to the nearest
+    /// quarter turn, so a square house still fits its plot.
+    pub fn plot_beside_house(&self, kind: Kind, x: f32, y: f32, angle: f32) -> Option<Pose> {
+        use std::f32::consts::FRAC_PI_2;
+        let near = |b: &&Building| b.kind().is_home() && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < (2.0 * ROW_STREET + 12.0).powi(2);
+        let mut best: Option<(f32, Pose)> = None;
+        for b in self.buildings.iter().flatten().filter(near) {
+            let p = b.pose;
+            let (plot, street) = (row_plot(p.kind, kind), row_street(p.kind, kind));
+            for (along, across) in [(plot, 0.0), (-plot, 0.0), (0.0, street)] {
+                let along = if along != 0.0 && self.row_length(&p, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
+                let (px, py) = p.world(along, across);
+                let turn = if across > 0.0 { -1.0 } else { 1.0 };
+                let row = (p.dy * turn).atan2(p.dx * turn);
+                let a = row + ((angle - row) / FRAC_PI_2).round() * FRAC_PI_2;
+                let pose = Pose { span: 0, kind, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
+                let d = (pose.x - x).powi(2) + (pose.y - y).powi(2);
+                if best.as_ref().is_none_or(|(most, _)| d < *most) && self.check_place(&pose).is_ok() {
+                    best = Some((d, pose));
+                }
+            }
+        }
+        best.filter(|(d, _)| *d < SNAP_REACH * SNAP_REACH).map(|(_, pose)| pose)
+    }
+
+    /// How many houses stand in the row this house is in, counting from it
+    /// toward `side` (+1 or -1 along its front) and the other way: neighbours
+    /// a plot apart, facing the same way.
+    fn row_length(&self, house: &Pose, side: f32) -> usize {
+        let at = |k: f32| {
+            let (x, y) = house.world(k * row_plot(house.kind, house.kind), 0.0);
+            self.buildings.iter().flatten().any(|b| {
+                b.kind() == house.kind && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < 9.0 && b.pose.dx * house.dx + b.pose.dy * house.dy > 0.9
+            })
+        };
+        let count = |dir: f32| (1..ROW_LENGTH).take_while(|&k| at(dir * k as f32)).count();
+        1 + count(side) + count(-side)
+    }
+
+    /// How much walking goes on around a point: the wear of the ground in a
+    /// ring about a house's width away.
+    fn traffic(&self, x: f32, y: f32) -> u32 {
+        let w = &self.world;
+        let mut worn = 0;
+        for dy in (-16i32..=16).step_by(4) {
+            for dx in (-16i32..=16).step_by(4) {
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                if w.inside(px, py) && w.cover[w.idx(px as usize, py as usize)] < C_BUILDING {
+                    worn += w.wear[w.idx(px as usize, py as usize)] as u32;
+                }
+            }
+        }
+        worn
+    }
+
+    /// A farm where the land promises the most: outside the town (`town` is
+    /// how far its houses reach), but not too far out. Open ground is
+    /// preferred to forest, which must be cleared before it can be sown.
+    fn found_farm(&mut self, centre: (f32, f32), town: f32, at_least: f32) -> bool {
+        let farms = self.other_farms(None);
+        let reach = (130.0 + 14.0 * farms.len() as f32).min(500.0);
+        let mut best: Option<(f32, Pose)> = None;
+        for _ in 0..16 {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(town + 50.0, town + 50.0 + reach);
+            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+            if farms.iter().any(|f| (f.0 - x).powi(2) + (f.1 - y).powi(2) < 110.0 * 110.0) {
+                continue;
+            }
+            let (dx, dy) = self.face_path(x, y);
+            let pose = Pose { span: 0, kind: Kind::Farm, x, y, dx, dy };
+            if !self.free_ground(&pose) {
+                continue;
+            }
+            // Forest is no worse than open land: a farm there keeps animals
+            // first and clears the trees as it goes.
+            let land = self.farm_potential(x, y, None);
+            let promise = land.share;
+            if best.as_ref().is_none_or(|(most, _)| promise > *most) {
+                best = Some((promise, pose));
+            }
+        }
+        let Some((_, farm)) = best.filter(|(promise, _)| *promise >= at_least) else { return false };
+        if self.place(farm).is_err() {
+            return false;
+        }
+        // The farmhouse, a few steps from the barn door and set at its own angle.
+        let turn = self.rng.range(0.4, 1.1) * if self.rng.below(2) == 0 { 1.0 } else { -1.0 };
+        let (c, s) = (turn.cos(), turn.sin());
+        let (dx, dy) = (farm.dx * c - farm.dy * s, farm.dx * s + farm.dy * c);
+        for (u, v) in [(12.0, 9.0), (-12.0, 9.0), (15.0, 15.0), (-15.0, 15.0), (0.0, 18.0)] {
+            let (x, y) = farm.world(u, farm.kind.front() + v);
+            let house = Pose { span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
+            if self.free_ground(&house) {
+                let _ = self.place(house);
+                break;
+            }
+        }
+        true
+    }
+
+    /// A woodcutter's or hunter's hut at the forest's edge: outside the town,
+    /// and as near it as there are trees around. Its people will walk as far
+    /// as they must, but every step out is time not spent working.
+    fn found_lodge(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
+        let mut fallback: Option<Pose> = None;
+        let out = town - 60.0;
+        for (near, far) in [(70.0, 200.0), (200.0, 380.0), (380.0, 600.0), (600.0, 900.0)] {
+            let mut best: Option<(f32, Pose)> = None;
+            for _ in 0..10 {
+                let (ux, uy) = self.unit();
+                let r = self.rng.range(near + out, far + out);
+                let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
+                let (dx, dy) = self.face_path(x, y);
+                let pose = Pose { span: 0, kind, x, y, dx, dy };
+                // A hunter's hut is no use where the game has been hunted out.
+                if !self.free_ground(&pose) || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
+                    continue;
+                }
+                fallback.get_or_insert(pose);
+                let forest = self.forest_around(x, y, 100);
+                if best.as_ref().is_none_or(|(most, _)| forest > *most) {
+                    best = Some((forest, pose));
+                }
+            }
+            if let Some((forest, pose)) = best
+                && forest >= 0.25
+            {
+                return self.place(pose).is_ok();
+            }
+        }
+        // No forest anywhere near: build close by and let them walk.
+        fallback.is_some_and(|pose| self.place(pose).is_ok())
+    }
+
+    /// A well, when the houses that need one outnumber what the wells there
+    /// are can serve: at the water's edge if it can be - a water source -
+    /// else among the houses.
+    fn found_well(&mut self) -> bool {
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let needing = self.buildings.iter().flatten().filter(|b| b.kind().is_home() && b.water > WELL_REACH).count();
+        let serve: usize = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Well).map(|b| if b.water <= WELL_SOURCE { SOURCE_FACTOR as usize } else { 1 }).sum::<usize>() * WELL_HOUSES;
+        if needing <= serve {
+            return false;
+        }
+        // Among the houses - or at the water by a dock or bridge, if that is
+        // close to the village: a well far out would be slow to build and to serve.
+        let Some(hall) = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(at) else { return false };
+        let close = |b: &&Building| (b.pose.x - hall.0).powi(2) + (b.pose.y - hall.1).powi(2) < WELL_SEARCH * WELL_SEARCH;
+        let anchors: Vec<(f32, f32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall || (matches!(b.kind(), Kind::Dock | Kind::Bridge) && close(b)))
+            .map(at)
+            .collect();
+        self.found_at(Kind::Well, &anchors, (14.0, 60.0))
+    }
+
+    /// A bridge where it opens up land the village cannot reach yet: over
+    /// the nearest water whose far bank is cut off, centred on the channel
+    /// and along the shortest way across.
+    fn found_bridge(&mut self, centre: (f32, f32)) -> bool {
+        // Sixteen ways to lay a bridge: eight axes, each either way round.
+        const AXES: [(f32, f32); 8] = [(1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, -1.0), (2.0, 1.0), (1.0, 2.0), (2.0, -1.0), (1.0, -2.0)];
+        let points: Vec<(f32, f32, f32)> = (0..160)
+            .map(|_| {
+                let (ux, uy) = self.unit();
+                let r = self.rng.range(40.0, BRIDGE_SEARCH);
+                (centre.0 + ux * r, centre.1 + uy * r, r)
+            })
+            .collect();
+        let Some(far) = self.far.as_ref() else { return false };
+        let w = &self.world;
+        let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
+        let longest = 2.0 * BRIDGE_LONGEST as f32;
+        let mut best: Option<(f32, Pose)> = None;
+        for &(x, y, r) in &points {
+            if !wet(x, y) {
+                continue;
+            }
+            // How far the water runs each way along an axis.
+            let run = |ux: f32, uy: f32| (1..=longest as i32).take_while(|&k| wet(x + ux * k as f32, y + uy * k as f32)).count() as f32;
+            // Straight across: the axis the water is narrowest along.
+            let Some((span, ux, uy, ahead, behind)) = AXES
+                .iter()
+                .map(|&(ax, ay)| {
+                    let len = (ax * ax + ay * ay).sqrt();
+                    let (ux, uy) = (ax / len, ay / len);
+                    let (ahead, behind) = (run(ux, uy), run(-ux, -uy));
+                    (ahead + behind + 1.0, ux, uy, ahead, behind)
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+            else {
+                continue;
+            };
+            // The shortest crossing counts for far more than the nearest.
+            let score = span * 16.0 + r * 0.25;
+            if span > longest - 6.0 || best.as_ref().is_some_and(|(most, _)| score >= *most) {
+                continue;
+            }
+            // Centred on the channel, a few pixels onto each bank, its door
+            // on the bank the village can reach.
+            let (mx, my) = (x + ux * (ahead - behind) / 2.0, y + uy * (ahead - behind) / 2.0);
+            let half = ((span / 2.0).ceil() as u8 + 3).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
+            let end = half as f32 + 1.0;
+            let (dx, dy) = match (far.reaches(mx + ux * end, my + uy * end), far.reaches(mx - ux * end, my - uy * end)) {
+                (true, false) => (ux, uy),
+                (false, true) => (-ux, -uy),
+                _ => continue,
+            };
+            let pose = Pose { span: half, kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
+            if self.check_place(&pose).is_ok() {
+                best = Some((score, pose));
+            }
+        }
+        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// Does the straight way from a to b cross water?
+    fn over_water(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let w = &self.world;
+        (1..16).any(|k| {
+            let t = k as f32 / 16.0;
+            let (x, y) = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)])
+        })
+    }
+
+    /// A bridge fitted to the water under it: just long enough to reach a
+    /// few pixels onto each bank along its axis.
+    pub fn fit_bridge(&self, mut pose: Pose) -> Pose {
+        let w = &self.world;
+        let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
+        let longest = 2 * BRIDGE_LONGEST as i32;
+        let run = |s: f32| (1..=longest).take_while(|&k| wet(pose.x + pose.dx * s * k as f32, pose.y + pose.dy * s * k as f32)).count() as f32;
+        // Only over water: on dry land (or chained from another bridge) it keeps its full length.
+        if wet(pose.x, pose.y) {
+            let (ahead, behind) = (run(1.0), run(-1.0));
+            let half = (ahead.max(behind) as u8 + 3).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
+            pose.span = half;
+        }
+        pose
+    }
+
+    /// A fire pit near a home that has none within reach.
+    fn found_fire(&mut self) -> bool {
+        let pits: Vec<(f32, f32)> =
+            self.buildings.iter().flatten().filter(|b| b.kind() == Kind::FirePit).map(|b| (b.pose.x, b.pose.y)).collect();
+        // Ask a handful of villagers, starting from a random one.
+        let count = self.npcs.len();
+        let first = self.rng.below(count.max(1) as u32) as usize;
+        let cold_home = (0..count.min(64)).find_map(|k| {
+            let home = self.buildings.get(self.npcs[(first + k) % count].home as usize)?.as_ref()?;
+            let far = |p: &(f32, f32)| (p.0 - home.pose.x).powi(2) + (p.1 - home.pose.y).powi(2) > FIRE_REACH * FIRE_REACH;
+            pits.iter().all(far).then_some((home.pose.x, home.pose.y))
+        });
+        let Some((hx, hy)) = cold_home else { return false };
+        for _ in 0..16 {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(16.0, 30.0);
+            let pose = Pose { span: 0, kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
+            if self.free_ground(&pose) {
+                return self.place(pose).is_ok();
+            }
+        }
+        false
+    }
+
+    /// True if the building fits and would stand on open ground: clear of other
+    /// buildings, fields and paths, with room to walk around it. Trees do not
+    /// count; they are felled to make room.
+    fn free_ground(&self, pose: &Pose) -> bool {
+        if self.check_place(pose).is_err() {
+            return false;
+        }
+        // Somewhere the villagers can walk to - not across water they cannot cross.
+        if !self.far.as_ref().is_some_and(|f| f.reaches(pose.x, pose.y)) {
+            return false;
+        }
+        let mut free = true;
+        // Houses may stand close: a neighbour's porch, woodbox or garden can
+        // be a step away. Everything else keeps a wider berth.
+        let margin = if pose.kind.is_home() { 0.5 } else { 5.0 };
+        pose.pixels(margin, |x, y, _, _| {
+            if self.world.inside(x, y) {
+                let i = self.world.idx(x as usize, y as usize);
+                free &= self.world.cover[i] == C_NONE && self.world.wear[i] < 2 * WEAR_TRAMPLED;
+            } else {
+                free = false;
+            }
+        });
+        free
+    }
+
+    /// The direction a door at (x, y) should face: toward the most worn ground
+    /// close by, or any which way if there is no path. Nothing is lined up on
+    /// the town hall.
+    fn face_path(&mut self, x: f32, y: f32) -> (f32, f32) {
+        let mut best = (2 * WEAR_DIRT as u32, None);
+        for (dx, dy) in DIRS {
+            let len = ((dx * dx + dy * dy) as f32).sqrt();
+            let (ux, uy) = (dx as f32 / len, dy as f32 / len);
+            let mut worn = 0u32;
+            for r in [8.0, 12.0, 16.0, 20.0] {
+                let (px, py) = ((x + ux * r) as i32, (y + uy * r) as i32);
+                // Under a building the wear layer holds warmth, not traffic.
+                if self.world.inside(px, py) && self.world.cover[self.world.idx(px as usize, py as usize)] < C_BUILDING {
+                    worn += self.world.wear[self.world.idx(px as usize, py as usize)] as u32;
+                }
+            }
+            if worn > best.0 {
+                best = (worn, Some((ux, uy)));
+            }
+        }
+        match best.1 {
+            Some(toward_path) => toward_path,
+            None => self.unit(),
+        }
+    }
+}
+
+/// How far apart two homes stand side by side in a row: wall to wall, a
+/// pixel between.
+fn row_plot(a: Kind, b: Kind) -> f32 {
+    ROW_PLOT + (half_width(a) - 5.5) + (half_width(b) - 5.5)
+}
+
+/// How far apart two homes stand across a street, door to door.
+fn row_street(a: Kind, b: Kind) -> f32 {
+    ROW_STREET + (a.front() - 5.5) + (b.front() - 5.5)
+}
+
+/// Half a home's width along its front.
+fn half_width(kind: Kind) -> f32 {
+    match kind.parts()[0].shape {
+        Shape::Rect(hw, _) => hw,
+        Shape::Disc(r) => r,
+    }
+}

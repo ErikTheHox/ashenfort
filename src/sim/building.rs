@@ -1,0 +1,1048 @@
+//! Buildings: shapes made of rotated rectangles and discs, rasterised into the
+//! world's cover layer. Every kind has its own outline, so they can be told
+//! apart at a glance.
+
+use super::sweep::Sweep;
+use crate::config::*;
+use crate::rng::hash01;
+use crate::world::*;
+
+/// "No building" in the u16 references villagers keep.
+pub const NONE: u16 = u16::MAX;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    TownHall,
+    House,
+    Farm,
+    FirePit,
+    Woodcutter,
+    Hunter,
+    Mine,
+    CoalMine,
+    IronMine,
+    Warehouse,
+    Tavern,
+    Mill,
+    Bakery,
+    Market,
+    Dock,
+    Smithy,
+    Well,
+    Bridge,
+    Brewery,
+    TownHouse,
+    Stable,
+    GuardPost,
+}
+
+/// How many kinds of building there are.
+pub const KINDS: usize = 22;
+
+#[derive(Clone, Copy)]
+pub enum Shape {
+    /// Half width (along u) and half depth (along v).
+    Rect(f32, f32),
+    /// Radius.
+    Disc(f32),
+}
+
+/// One piece of a footprint, centred at local (u, v).
+#[derive(Clone, Copy)]
+pub struct Part {
+    pub u: f32,
+    pub v: f32,
+    pub shape: Shape,
+}
+
+impl Part {
+    /// Does the piece, grown by `margin`, hold the local point?
+    #[inline]
+    fn holds(&self, u: f32, v: f32, margin: f32) -> bool {
+        let (du, dv) = (u - self.u, v - self.v);
+        match self.shape {
+            Shape::Rect(hw, hd) => du.abs() <= hw + margin && dv.abs() <= hd + margin,
+            Shape::Disc(r) => r + margin > 0.0 && du * du + dv * dv <= (r + margin) * (r + margin),
+        }
+    }
+}
+
+const fn rect(u: f32, v: f32, hw: f32, hd: f32) -> Part {
+    Part { u, v, shape: Shape::Rect(hw, hd) }
+}
+
+const fn disc(u: f32, v: f32, r: f32) -> Part {
+    Part { u, v, shape: Shape::Disc(r) }
+}
+
+const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 5.5, 10.5), rect(0.0, 0.0, 14.5, 6.5)];
+const HOUSE: [Part; 1] = [rect(0.0, 0.0, 5.5, 5.5)];
+// Two storeys of stone and timber, as wide as two cottages.
+const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 11.5, 6.0)];
+const FARM: [Part; 2] = [rect(0.0, 0.0, 7.5, 4.5), disc(10.0, -1.0, 3.5)];
+const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
+const WELL: [Part; 1] = [disc(0.0, 0.0, 3.0)];
+// A round stone watchtower.
+const GUARD_POST: [Part; 1] = [disc(0.0, 0.0, 2.5)];
+// A stable with a fenced paddock behind it.
+const STABLE: [Part; 2] = [rect(0.0, 0.0, 6.0, 4.0), disc(0.0, -11.0, 7.0)];
+// A brewhouse with two round copper vats beside it.
+const BREWERY: [Part; 3] = [rect(0.0, 0.0, 6.5, 5.0), disc(9.5, -1.5, 3.0), disc(9.5, 4.5, 2.5)];
+// A deck of planks, its length along v: from bank to bank, the door at one end.
+const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 4.5, 30.0)];
+/// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST.
+pub const BRIDGE_SHORTEST: u8 = 8;
+pub const BRIDGE_LONGEST: u8 = 30;
+static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
+    let mut all = [BRIDGE; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize];
+    let mut i = 0;
+    while i < all.len() {
+        all[i] = [rect(0.0, 0.0, 4.5, (BRIDGE_SHORTEST as usize + i) as f32)];
+        i += 1;
+    }
+    all
+};
+// A cabin, with a round tower at its side.
+const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), disc(-7.0, -0.5, 3.5)];
+// A round hut, with a tent pitched beside it.
+const HUNTER: [Part; 2] = [disc(0.0, 0.0, 4.5), rect(7.0, 0.5, 2.5, 3.5)];
+// The shaft house, the ore yard behind it, the headframe tower over the
+// shaft with its winding wheel, and a tool shed at the other side.
+const MINE: [Part; 4] = [rect(0.0, 0.0, 4.5, 4.5), rect(0.0, -7.0, 5.5, 2.5), disc(7.5, 1.0, 3.0), rect(-7.5, 1.0, 2.5, 3.5)];
+const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 5.5)];
+// A great inn - the longest house in the village - with a storehouse for its
+// barrels behind one end and a stable behind the other.
+const TAVERN: [Part; 3] = [rect(0.0, 0.0, 16.5, 6.0), rect(-9.0, -10.0, 7.5, 4.0), rect(11.5, -9.5, 4.0, 3.5)];
+// A round tower, and its sails: seen from above, a long bar across the back.
+// A round tower with a shed beside it; a windmill's sails, or a
+// watermill's wheel, are drawn turning at its other side.
+const MILL: [Part; 2] = [disc(0.0, 0.0, 5.0), rect(-8.0, 1.0, 2.5, 3.0)];
+// A house with a round oven behind it.
+const BAKERY: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), disc(0.0, -7.5, 3.5)];
+// Three stalls in a row.
+const MARKET: [Part; 3] = [rect(0.0, 0.0, 3.0, 2.5), rect(-7.5, 0.0, 3.0, 2.5), rect(7.5, 0.0, 3.0, 2.5)];
+// A hut on the bank, and a pier out over the water behind it.
+// The pier runs out about as far as a river is wide, a little less.
+const DOCK: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), rect(0.0, -11.5, 1.5, 8.0)];
+// A workshop with a square forge at its side.
+const SMITHY: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), rect(8.5, 0.0, 3.0, 3.0)];
+/// Where a dock's pier ends, in local coordinates: this must be over water.
+const PIER_TIP: (f32, f32) = (0.0, -18.0);
+
+impl Kind {
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::TownHall => "TOWN HALL",
+            Kind::House => "HOUSE",
+            Kind::TownHouse => "TOWN HOUSE",
+            Kind::Farm => "FARM",
+            Kind::FirePit => "FIRE PIT",
+            Kind::Woodcutter => "WOODCUTTER",
+            Kind::Hunter => "FORAGER",
+            Kind::Mine => "STONE MINE",
+            Kind::CoalMine => "COAL MINE",
+            Kind::IronMine => "IRON MINE",
+            Kind::Warehouse => "WAREHOUSE",
+            Kind::Tavern => "TAVERN",
+            Kind::Mill => "MILL",
+            Kind::Bakery => "BAKERY",
+            Kind::Market => "MARKET",
+            Kind::Dock => "FISHING DOCK",
+            Kind::Smithy => "SMITHY",
+            Kind::Well => "WELL",
+            Kind::Bridge => "BRIDGE",
+            Kind::Brewery => "BREWERY",
+            Kind::Stable => "HORSE FARM",
+            Kind::GuardPost => "GUARD POST",
+        }
+    }
+
+    /// The footprint: one or more parts in local coordinates (u along the
+    /// front, v toward the door), the first being the main body with the door
+    /// in its front edge. Square houses; a barn with a round silo; a hunter's
+    /// cabin with a drying shed; a woodcutter's hut with a log stack behind
+    /// it; mines with a yard of storage slots; a long warehouse; and a
+    /// cross-shaped town hall.
+    pub fn parts(self) -> &'static [Part] {
+        match self {
+            Kind::TownHall => &TOWN_HALL,
+            Kind::House => &HOUSE,
+            Kind::TownHouse => &TOWN_HOUSE,
+            Kind::Farm => &FARM,
+            Kind::FirePit => &FIRE_PIT,
+            Kind::Woodcutter => &WOODCUTTER,
+            Kind::Hunter => &HUNTER,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
+            Kind::Warehouse => &WAREHOUSE,
+            Kind::Tavern => &TAVERN,
+            Kind::Mill => &MILL,
+            Kind::Bakery => &BAKERY,
+            Kind::Market => &MARKET,
+            Kind::Dock => &DOCK,
+            Kind::Smithy => &SMITHY,
+            Kind::Well => &WELL,
+            Kind::Bridge => &BRIDGE,
+            Kind::Brewery => &BREWERY,
+            Kind::Stable => &STABLE,
+            Kind::GuardPost => &GUARD_POST,
+        }
+    }
+
+    /// How far the front edge, where the door is, lies from the centre.
+    pub fn front(self) -> f32 {
+        match self.parts()[0].shape {
+            Shape::Rect(_, hd) => hd,
+            Shape::Disc(r) => r,
+        }
+    }
+
+    /// Radius of a circle around the centre that holds the whole footprint.
+    pub fn radius(self) -> f32 {
+        let reach = |p: &Part| match p.shape {
+            Shape::Rect(hw, hd) => ((p.u.abs() + hw).powi(2) + (p.v.abs() + hd).powi(2)).sqrt(),
+            Shape::Disc(r) => (p.u * p.u + p.v * p.v).sqrt() + r,
+        };
+        self.parts().iter().map(reach).fold(0.0, f32::max)
+    }
+
+    /// Where its smoke rises, in local coordinates, if it has a fire.
+    pub fn chimney(self) -> Option<(f32, f32)> {
+        match self {
+            Kind::House => Some((3.0, -3.0)),
+            Kind::TownHouse => Some((-7.0, -3.0)),
+            Kind::TownHall => Some((-9.0, -3.0)),
+            Kind::Tavern => Some((-6.0, -3.0)),
+            Kind::Bakery => Some((0.0, -7.5)),
+            Kind::Smithy => Some((8.5, 0.0)),
+            Kind::Brewery => Some((-3.0, -2.0)),
+            Kind::FirePit => Some((0.0, 0.0)),
+            _ => None,
+        }
+    }
+
+    /// Ticks of labour it takes to build one. Homes and huts go up quickly;
+    /// the trades' buildings, the stores and the bridges take a long time.
+    pub fn build_work(self) -> u32 {
+        match self {
+            Kind::TownHall => 7200,
+            Kind::House => 4000,
+            Kind::TownHouse => 8000,
+            Kind::FirePit | Kind::GuardPost => 1280,
+            Kind::Well => 1600,
+            Kind::Woodcutter | Kind::Hunter => 2880,
+            Kind::Tavern => 14400,
+            Kind::Warehouse | Kind::Mill => 12800,
+            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable => 9600,
+            Kind::Dock => 8000,
+            Kind::Market => 6400,
+        }
+    }
+
+    /// Wood it takes to build one. The town hall is raised from what the first
+    /// settlers bring, and a woodcutter's hut from what lies around, so neither
+    /// can be stopped by an empty woodpile.
+    pub fn wood_cost(self) -> u32 {
+        match self {
+            Kind::TownHall | Kind::Woodcutter => 0,
+            Kind::FirePit => 5,
+            Kind::Well => 8,
+            Kind::Hunter | Kind::GuardPost => 10,
+            Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable => 25,
+            Kind::Warehouse | Kind::Mill => 30,
+            Kind::Tavern => 35,
+            Kind::Bridge => 50,
+        }
+    }
+
+    /// Stone it takes to build one, besides the wood.
+    pub fn stone_cost(self) -> u32 {
+        match self {
+            Kind::TownHouse => 20,
+            _ => 0,
+        }
+    }
+
+    /// A home: a house, or a town house.
+    pub fn is_home(self) -> bool {
+        matches!(self, Kind::House | Kind::TownHouse)
+    }
+
+    /// How many a home sleeps, and how many of them may be grown.
+    pub fn beds(self) -> (u8, u8) {
+        match self {
+            Kind::TownHouse => (TOWN_HOUSE_CAPACITY, TOWN_HOUSE_ADULTS),
+            _ => (HOUSE_CAPACITY, HOUSE_ADULTS),
+        }
+    }
+
+    /// How many villagers can work on one site at a time.
+    pub fn max_builders(self) -> u8 {
+        match self {
+            Kind::TownHall => 6,
+            Kind::Farm | Kind::Warehouse | Kind::Tavern | Kind::Mill | Kind::Bridge => 4,
+            Kind::FirePit | Kind::Well => 2,
+            _ => 3,
+        }
+    }
+
+    /// How many villagers it employs once built. (The town hall keeps the
+    /// night watch, as many as the village's size calls for; a market's
+    /// stalls are minded by farm children.)
+    pub fn jobs(self) -> u8 {
+        match self {
+            Kind::Farm => 4,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable => 2,
+            Kind::Well => 1,
+            _ => 0,
+        }
+    }
+
+    /// Trades whose work goes faster with tools.
+    pub fn uses_tools(self) -> bool {
+        matches!(self, Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine)
+    }
+
+    /// The ground a mine digs out, if this is a mine.
+    pub fn quarries(self) -> Option<u8> {
+        match self {
+            Kind::Mine => Some(G_ROCK),
+            Kind::CoalMine => Some(G_COAL),
+            Kind::IronMine => Some(G_IRON),
+            _ => None,
+        }
+    }
+
+    /// Goods are kept in the town hall and in warehouses.
+    pub fn is_store(self) -> bool {
+        matches!(self, Kind::TownHall | Kind::Warehouse)
+    }
+
+    /// Hubs are destinations many villagers share; each gets a flow field.
+    pub fn is_hub(self) -> bool {
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge)
+    }
+
+    /// How far (in cells) a hub's flow field reaches.
+    pub fn field_radius(self) -> usize {
+        match self {
+            Kind::TownHall => HALL_RADIUS,
+            Kind::Woodcutter | Kind::Hunter => LODGE_RADIUS,
+            _ => HUB_RADIUS,
+        }
+    }
+}
+
+/// Where a building stands and which way its door faces. (dx, dy) is a unit vector.
+#[derive(Clone, Copy)]
+pub struct Pose {
+    pub kind: Kind,
+    /// A bridge's half-length, fitted to the water it crosses (0: the
+    /// longest, BRIDGE_LONGEST). Nothing else uses it.
+    pub span: u8,
+    pub x: f32,
+    pub y: f32,
+    pub dx: f32,
+    pub dy: f32,
+}
+
+impl Pose {
+    /// The footprint: the kind's, but a bridge's as long as its span.
+    pub fn parts(&self) -> &'static [Part] {
+        if self.kind == Kind::Bridge && self.span >= BRIDGE_SHORTEST {
+            &BRIDGES[(self.span.min(BRIDGE_LONGEST) - BRIDGE_SHORTEST) as usize]
+        } else {
+            self.kind.parts()
+        }
+    }
+
+    /// Half the depth of the main part: how far the door is from the centre.
+    pub fn front(&self) -> f32 {
+        match self.parts()[0].shape {
+            Shape::Rect(_, hd) => hd,
+            Shape::Disc(r) => r,
+        }
+    }
+
+    /// Radius of a circle around the centre that holds the whole footprint.
+    pub fn radius(&self) -> f32 {
+        if self.kind == Kind::Bridge { self.front() + 5.0 } else { self.kind.radius() }
+    }
+
+    /// Local coordinates of a world point: u runs along the front edge, v toward the door.
+    #[inline]
+    pub fn local(&self, px: f32, py: f32) -> (f32, f32) {
+        let (rx, ry) = (px - self.x, py - self.y);
+        (-rx * self.dy + ry * self.dx, rx * self.dx + ry * self.dy)
+    }
+
+    /// The world point at local (u, v).
+    #[inline]
+    pub fn world(&self, u: f32, v: f32) -> (f32, f32) {
+        (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
+    }
+
+    #[inline]
+    pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
+        let (u, v) = self.local(px, py);
+        self.parts().iter().any(|p| p.holds(u, v, margin))
+    }
+
+    /// True if the straight walk from `a` to `b` passes through the footprint
+    /// (round parts are treated as their bounding squares).
+    pub fn crosses(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let (au, av) = self.local(a.0, a.1);
+        let (bu, bv) = self.local(b.0, b.1);
+        self.parts().iter().any(|part| {
+            let (hw, hd) = match part.shape {
+                Shape::Rect(hw, hd) => (hw, hd),
+                Shape::Disc(r) => (r, r),
+            };
+            // Clip the segment against the two slabs of the rectangle.
+            let (mut t0, mut t1) = (0.0f32, 1.0f32);
+            for (p, d, h) in [(au - part.u, bu - au, hw), (av - part.v, bv - av, hd)] {
+                if d.abs() < 1e-6 {
+                    if p.abs() > h {
+                        return false;
+                    }
+                } else {
+                    let (ta, tb) = ((-h - p) / d, (h - p) / d);
+                    t0 = t0.max(ta.min(tb));
+                    t1 = t1.min(ta.max(tb));
+                    if t0 > t1 {
+                        return false;
+                    }
+                }
+            }
+            true
+        })
+    }
+
+    /// Calls `f(x, y, u, v)` for every pixel whose centre lies inside the footprint
+    /// grown by `margin`.
+    pub fn pixels(&self, margin: f32, mut f: impl FnMut(i32, i32, f32, f32)) {
+        let r = self.radius() + margin + 1.0;
+        for py in (self.y - r).floor() as i32..=(self.y + r).ceil() as i32 {
+            for px in (self.x - r).floor() as i32..=(self.x + r).ceil() as i32 {
+                let (cx, cy) = (px as f32 + 0.5, py as f32 + 0.5);
+                if self.contains(cx, cy, margin) {
+                    let (u, v) = self.local(cx, cy);
+                    f(px, py, u, v);
+                }
+            }
+        }
+    }
+
+    /// Material of the footprint pixel at local (u, v). `slots` is how many of
+    /// a mine's storage slots are full.
+    ///
+    /// The whole world is lit by one light in the north-west. Every roof face
+    /// is shaded by how squarely it looks toward that light, whatever way the
+    /// building is turned, in five steps from brightest to darkest.
+    fn material(&self, style: u8, slots: u8, u: f32, v: f32) -> u8 {
+        use std::f32::consts::FRAC_1_SQRT_2;
+        const L: (f32, f32) = (-FRAC_1_SQRT_2, -FRAC_1_SQRT_2);
+        // How much the building's front and its right-hand side face the light.
+        let front = self.dx * L.0 + self.dy * L.1;
+        let right = -self.dy * L.0 + self.dx * L.1;
+        let roof = |style: u8, facing: f32| M_ROOF + style * ROOF_SHADES + ((1.0 - facing) * 2.0).round().clamp(0.0, 4.0) as u8;
+        let parts = self.parts();
+        let mine = self.kind.quarries().is_some();
+        // A bridge is not built up but walked on: planks, with a rail each side.
+        if self.kind == Kind::Bridge {
+            return if u.abs() > 3.5 { C_RAIL } else { C_BRIDGE };
+        }
+
+        // The outline runs around the whole shape, and between its parts.
+        if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
+            let in_body = parts[0].holds(u, v, 0.0);
+            let at_door = in_body && v > self.front() - 1.0 && u.abs() < if self.kind.is_home() { 1.0 } else { 2.0 };
+            return if matches!(self.kind, Kind::FirePit | Kind::Well) {
+                M_STONE
+            } else if at_door {
+                M_DOOR
+            } else if (mine || matches!(self.kind, Kind::Dock | Kind::Stable)) && !in_body {
+                // A mine's storage yard is fenced with timber; a pier is timber.
+                M_FRAME
+            } else {
+                M_EDGE
+            };
+        }
+        // Which part this pixel belongs to, and where in it.
+        let part = parts.iter().position(|p| p.holds(u, v, -1.0)).unwrap_or(0);
+        let (pu, pv) = (u - parts[part].u, v - parts[part].v);
+        // A roof with its ridge along u, one with it along v, and one rising to a point.
+        let gable_u = |style: u8| if pv.abs() < 0.5 { M_RIDGE } else { roof(style, front * pv.signum()) };
+        let gable_v = |style: u8| if pu.abs() < 0.5 { M_RIDGE } else { roof(style, right * pu.signum()) };
+        let pyramid = |style: u8| {
+            if pu.abs() < 0.5 && pv.abs() < 0.5 {
+                M_RIDGE
+            } else if pu.abs() > pv.abs() {
+                roof(style, right * pu.signum())
+            } else {
+                roof(style, front * pv.signum())
+            }
+        };
+        // A round thing: bright on the side toward the light, dark on the other.
+        let lit = (pu * right + pv * front) > 0.0;
+        match (self.kind, part) {
+            (Kind::FirePit, _) => {
+                if pu * pu + pv * pv < 1.7 {
+                    M_EMBER
+                } else {
+                    M_ASH
+                }
+            }
+            // A ring of stones around dark water.
+            (Kind::Well, _) => M_WELL,
+            (Kind::Bridge, _) => C_BRIDGE,
+            // Slate over stone, two chimneys.
+            (Kind::TownHouse, _) => {
+                if ((-8.0..-6.0).contains(&pu) || (6.0..8.0).contains(&pu)) && (-4.0..-2.0).contains(&pv) {
+                    M_CHIMNEY
+                } else {
+                    gable_u(2)
+                }
+            }
+            (Kind::House, _) => {
+                if (2.0..4.0).contains(&pu) && (-4.0..-2.0).contains(&pv) {
+                    M_CHIMNEY
+                } else {
+                    pyramid(style)
+                }
+            }
+            // The barn, and beside it the silo with its golden cap.
+            (Kind::Farm, 0) => gable_u(3),
+            (Kind::Farm, _) => {
+                if pu * pu + pv * pv < 1.5 {
+                    M_HAY
+                } else {
+                    M_SILO + !lit as u8
+                }
+            }
+            // The cabin, and beside it a round stone tower with a dark top.
+            (Kind::Woodcutter, 0) => gable_u(1),
+            (Kind::Woodcutter, _) => {
+                if pu * pu + pv * pv < 1.5 {
+                    M_RIDGE
+                } else {
+                    M_SPOIL + !lit as u8
+                }
+            }
+            // The round hut under a cone of thatch, and the tent of hides.
+            (Kind::Hunter, 0) => {
+                let d = (pu * pu + pv * pv).sqrt();
+                if d < 0.8 { M_RIDGE } else { roof(0, (pu * right + pv * front) / d) }
+            }
+            (Kind::Hunter, _) => {
+                if pu.abs() < 0.5 {
+                    M_RIDGE
+                } else {
+                    M_HIDE
+                }
+            }
+            // Stone walls around a black shaft.
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 0) => {
+                if pu.abs() < 1.5 && pv.abs() < 1.5 {
+                    M_ASH
+                } else {
+                    M_STONE
+                }
+            }
+            // The headframe: a timber ring, the winding wheel's spokes across it.
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 2) => {
+                if pu.abs() < 0.5 || pv.abs() < 0.5 {
+                    M_RIDGE
+                } else if pu * pu + pv * pv > 4.0 {
+                    M_FRAME
+                } else {
+                    M_ASH
+                }
+            }
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3) => gable_v(1),
+            // The yard: three slots, each a square block of what was dug once it is full.
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => {
+                let slot = ((pu + 4.5) / 3.0).floor().clamp(0.0, 2.0);
+                let middle = (pu - (slot * 3.0 - 3.0)).abs() < 0.5 && pv.abs() < 0.5;
+                if slot as u8 >= slots {
+                    M_SITE
+                } else {
+                    match self.kind {
+                        Kind::Mine => M_SPOIL + !middle as u8,
+                        Kind::IronMine => M_RUST + !middle as u8,
+                        _ if middle => M_ORE,
+                        _ => M_ASH,
+                    }
+                }
+            }
+            // Thatch, two chimneys, and a red sign by the door.
+            (Kind::Tavern, 0) => {
+                if ((-7.0..-5.0).contains(&pu) || (5.0..7.0).contains(&pu)) && (-4.0..-2.0).contains(&pv) {
+                    M_CHIMNEY
+                } else if pu > 12.0 && pv > 2.0 {
+                    M_BANNER
+                } else {
+                    gable_u(0)
+                }
+            }
+            // The stable: a plank roof with its ridge front to back.
+            (Kind::Tavern, 2) => gable_v(3),
+            // The storehouse: a plank roof crossed by beams, a row of barrels along it.
+            (Kind::Tavern, _) => {
+                if pv > 2.0 && (pu.round() as i32).rem_euclid(3) == 0 {
+                    M_SILO
+                } else if (pu.round() as i32).rem_euclid(4) == 0 {
+                    M_RIDGE
+                } else {
+                    gable_u(3)
+                }
+            }
+            // A round tower under a red cap, and the pale cloth of the sails.
+            (Kind::Mill, 0) => {
+                let d = (pu * pu + pv * pv).sqrt();
+                if d < 0.8 { M_RIDGE } else { roof(2, (pu * right + pv * front) / d) }
+            }
+            (Kind::Mill, _) => gable_v(1),
+            // The bakehouse, and the oven behind it with its fire showing.
+            (Kind::Bakery, 0) => gable_u(1),
+            (Kind::Bakery, _) => {
+                if pu * pu + pv * pv < 1.7 {
+                    M_EMBER
+                } else {
+                    M_STONE
+                }
+            }
+            // Striped awnings, each stall its own colour.
+            (Kind::Market, stall) => {
+                if (pu.floor() as i32).rem_euclid(2) == 0 {
+                    M_HIDE
+                } else {
+                    [M_BANNER, M_HAY, M_RUST][stall]
+                }
+            }
+            // A dark-roofed workshop, and the forge with its fire showing.
+            (Kind::Smithy, 0) => {
+                if (pu.round() as i32).rem_euclid(3) == 0 {
+                    M_ASH
+                } else {
+                    gable_u(3)
+                }
+            }
+            // A stone tower with a banner on top.
+            (Kind::GuardPost, _) => {
+                if pu * pu + pv * pv < 1.0 {
+                    M_BANNER
+                } else {
+                    M_STONE
+                }
+            }
+            // The stable, and its paddock.
+            (Kind::Stable, 0) => gable_u(1),
+            (Kind::Stable, _) => M_PADDOCK,
+            // The brewhouse, and its copper vats.
+            (Kind::Brewery, 0) => gable_u(3),
+            (Kind::Brewery, _) => {
+                if pu * pu + pv * pv < 1.5 {
+                    M_RIDGE
+                } else {
+                    M_VAT
+                }
+            }
+            (Kind::Smithy, _) => {
+                if pu.abs() < 1.0 && pv.abs() < 1.0 {
+                    M_EMBER
+                } else {
+                    M_STONE
+                }
+            }
+            // The fishers' hut, and the planks of the pier.
+            (Kind::Dock, 0) => gable_u(1),
+            (Kind::Dock, _) => M_LOGS,
+            // A long shed: a plank roof crossed by beams.
+            (Kind::Warehouse, _) => {
+                if (pu.round() as i32).rem_euclid(4) == 0 {
+                    M_RIDGE
+                } else {
+                    gable_u(3)
+                }
+            }
+            // A cross: the wing with the entrance, and the long hall across it.
+            (Kind::TownHall, 0) => {
+                if pu.abs() < 1.5 && pv.abs() < 1.5 {
+                    M_BANNER
+                } else if pu.abs() > 3.5 || pv.abs() > 8.5 {
+                    M_STONE
+                } else {
+                    gable_v(2)
+                }
+            }
+            (Kind::TownHall, _) => {
+                if pu.abs() > 12.5 || pv.abs() > 4.5 {
+                    M_STONE
+                } else {
+                    gable_u(2)
+                }
+            }
+        }
+    }
+
+    /// The centre of the first navigation cell in front of the door that is
+    /// entirely free of this building, other buildings and water.
+    pub fn find_door(&self, world: &World) -> Option<(u16, u16)> {
+        let front = self.front();
+        let c = CELL as i32;
+        let mut t = front + 2.5;
+        while t < front + 16.0 {
+            let (px, py) = (self.x + self.dx * t, self.y + self.dy * t);
+            let (cx, cy) = ((px / c as f32).floor() as i32, (py / c as f32).floor() as i32);
+            let mut free = true;
+            for yy in cy * c..cy * c + c {
+                for xx in cx * c..cx * c + c {
+                    if !world.inside(xx, yy) || self.contains(xx as f32 + 0.5, yy as f32 + 0.5, 0.0) {
+                        free = false;
+                    } else {
+                        let i = world.idx(xx as usize, yy as usize);
+                        free &= world.cover[i] < C_BUILDING && !is_water(world.ground[i]);
+                    }
+                }
+            }
+            if free {
+                return Some(((cx * c + c / 2) as u16, (cy * c + c / 2) as u16));
+            }
+            t += 1.0;
+        }
+        None
+    }
+
+    /// Checks that the building fits here; returns its door point.
+    pub fn can_place(&self, world: &World, buildings: &[Option<Building>]) -> Result<(u16, u16), &'static str> {
+        let edge = 32.0;
+        let s = world.size as f32;
+        if self.x < edge || self.y < edge || self.x > s - edge || self.y > s - edge {
+            return Err("TOO CLOSE TO THE EDGE");
+        }
+        let mut reason = None;
+        let dock = self.kind == Kind::Dock;
+        let bridge = self.kind == Kind::Bridge;
+        let mut wet = false;
+        self.pixels(0.0, |x, y, u, v| {
+            let i = world.idx(x as usize, y as usize);
+            wet |= is_water(world.ground[i]);
+            // A dock's pier stands in the water, and a bridge over it;
+            // everything else on dry land.
+            let pier = dock && !self.parts()[0].holds(u, v, 0.0);
+            if world.cover[i] >= C_BUILDING || (is_bridge(world.cover[i]) && !bridge) {
+                reason = Some("SOMETHING IS IN THE WAY");
+            } else if pier || bridge {
+            } else if is_water(world.ground[i]) {
+                reason = Some("CANNOT BUILD ON WATER");
+            } else if !can_build(world.ground[i]) {
+                reason = Some("TOO WET TO BUILD HERE");
+            }
+        });
+        let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);
+        if dock && !is_water(world.ground[world.idx(tx as usize, ty as usize)]) {
+            reason = Some("THE PIER MUST REACH OPEN WATER");
+        }
+        if bridge {
+            let front = self.front() - 1.5;
+            // Each end rests on land - or on another bridge, so wide water
+            // is crossed by a chain of them.
+            let ends = [self.world(0.0, front), self.world(0.0, -front)];
+            let rests = |&(x, y): &(f32, f32)| {
+                let i = world.idx(x as usize, y as usize);
+                can_build(world.ground[i]) || is_bridge(world.cover[i])
+            };
+            if !ends.iter().all(rests) {
+                reason = Some("A BRIDGE MUST REACH LAND OR A BRIDGE AT BOTH ENDS");
+            } else if !wet {
+                reason = Some("A BRIDGE MUST CROSS WATER");
+            }
+        }
+        if let Some(r) = reason {
+            return Err(r);
+        }
+        let door = self.find_door(world).ok_or("NO ROOM FOR THE DOOR")?;
+        // Do not wall in a neighbour's door.
+        let c = CELL as i32;
+        for b in buildings.iter().flatten() {
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 {
+                continue;
+            }
+            let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
+            for yy in cy..cy + c {
+                for xx in cx..cx + c {
+                    if self.contains(xx as f32 + 0.5, yy as f32 + 0.5, 0.0) {
+                        return Err("BLOCKS A DOOR");
+                    }
+                }
+            }
+        }
+        Ok(door)
+    }
+
+    /// Prepares the ground for a new site: the trees around it are cleared,
+    /// and a patch of bare earth marks the door (a house starts on clean
+    /// ground). Returns how many pixels of canopy came down, which is wood for
+    /// the village.
+    pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) -> u32 {
+        // The trees close around it come down too, and are its first timber.
+        let mut felled = 0;
+        self.pixels(6.0, |x, y, _, _| {
+            if world.inside(x, y) {
+                let i = world.idx(x as usize, y as usize);
+                felled += (world.canopy[i] != 0) as u32;
+                world.canopy[i] = 0;
+            }
+        });
+        let patch = if self.kind.is_home() { -1 } else { 2 };
+        for dy in -patch..=patch {
+            for dx in -patch..=patch {
+                let (x, y) = (door.0 as i32 + dx, door.1 as i32 + dy);
+                if dx * dx + dy * dy <= 6 && world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
+                    world.add_wear(x as usize, y as usize, 150);
+                }
+            }
+        }
+        felled
+    }
+
+    /// Writes the building into the world. `progress` (0..=1) is how much of it
+    /// stands: the rest shows as bare earth inside a timber frame. `slots` is
+    /// how many of a mine's storage slots are full.
+    pub fn stamp(&self, world: &mut World, style: u8, progress: f32, slots: u8) {
+        let parts = self.parts();
+        self.pixels(0.0, |x, y, u, v| {
+            let i = world.idx(x as usize, y as usize);
+            let rim = !parts.iter().any(|p| p.holds(u, v, -1.0));
+            world.cover[i] = if hash01(x as u32, y as u32, 57) < progress {
+                self.material(style, slots, u, v)
+            } else if rim {
+                M_FRAME
+            } else {
+                M_SITE
+            };
+            world.wear[i] = 0;
+        });
+        if progress >= 1.0 {
+            self.porch(|x, y| {
+                let i = world.idx(x as usize, y as usize);
+                if world.cover[i] < C_BUILDING {
+                    world.cover[i] = C_PORCH;
+                }
+            });
+            self.woodbox(|x, y| {
+                let i = world.idx(x as usize, y as usize);
+                if world.inside(x, y) && world.cover[i] < C_BUILDING {
+                    world.cover[i] = M_LOGS;
+                    world.canopy[i] = 0;
+                }
+            });
+            self.garden(|x, y| {
+                let i = world.idx(x as usize, y as usize);
+                if world.inside(x, y) && world.cover[i] == C_NONE && fertility(world.ground[i]) > 0 {
+                    world.cover[i] = C_GARDEN;
+                    world.canopy[i] = 0;
+                }
+            });
+        }
+    }
+
+    /// Calls `f(x, y)` for every pixel of the kitchen garden behind a house.
+    pub fn garden(&self, mut f: impl FnMut(i32, i32)) {
+        if self.kind != Kind::House {
+            return;
+        }
+        let back = -self.front();
+        self.pixels(7.0, |x, y, u, v| {
+            if u.abs() < 4.5 && v < back - 1.0 && v > back - 6.0 {
+                f(x, y);
+            }
+        });
+    }
+
+    /// Calls `f(x, y)` for every pixel of the firewood box behind a house.
+    pub fn woodbox(&self, mut f: impl FnMut(i32, i32)) {
+        if !self.kind.is_home() {
+            return;
+        }
+        // Behind the house, at the corner of the garden: the sides are left
+        // clear so the next house in the row can stand close.
+        for (u, v) in [(3.5, -7.0), (4.5, -7.0), (3.5, -8.0), (4.5, -8.0), (3.5, -9.0), (4.5, -9.0)] {
+            let (x, y) = self.world(u, v);
+            f(x.floor() as i32, y.floor() as i32);
+        }
+    }
+
+    /// Calls `f(x, y)` for every pixel of the porch: the planks before a
+    /// house door, where people sit out the evening. Other kinds have none.
+    pub fn porch(&self, mut f: impl FnMut(i32, i32)) {
+        if !self.kind.is_home() {
+            return;
+        }
+        let front = self.front();
+        self.pixels(4.0, |x, y, u, v| {
+            if u.abs() < 4.0 && v > front && v < front + 2.0 {
+                f(x, y);
+            }
+        });
+    }
+
+    /// Calls `f(x, y, lid)` for every pixel of a farm's three bee hives, which
+    /// stand in a row behind the barn: pale boxes with dark lids.
+    pub fn hives(&self, mut f: impl FnMut(i32, i32, bool)) {
+        let back = -(self.front() + 4.0);
+        for box_u in [-5.0f32, 0.0, 5.0] {
+            for dv in -1..=1 {
+                for du in -1..=1 {
+                    let (u, v) = (box_u + du as f32, back + dv as f32);
+                    let (x, y) = (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy);
+                    f(x.floor() as i32, y.floor() as i32, du == 0 && dv == 0);
+                }
+            }
+        }
+    }
+
+    /// Sets a farm's hives out (or, with `out` false, takes them away).
+    pub fn set_hives(&self, world: &mut World, out: bool) {
+        self.hives(|x, y, lid| {
+            if world.inside(x, y) {
+                let i = world.idx(x as usize, y as usize);
+                if out && world.cover[i] < C_BUILDING {
+                    world.cover[i] = M_HIVE + lid as u8;
+                    world.canopy[i] = 0;
+                } else if !out && (world.cover[i] == M_HIVE || world.cover[i] == M_HIVE + 1) {
+                    world.cover[i] = C_NONE;
+                }
+            }
+        });
+    }
+
+    /// A point on the porch, `along` (-1..=1) from one end to the other.
+    pub fn porch_spot(&self, along: f32) -> (f32, f32) {
+        let (u, v) = (along * 3.0, self.front() + 1.0);
+        (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
+    }
+
+    /// Records how warm the building is (0 = cold) in the wear layer beneath
+    /// it, where the renderer reads it: a warm roof sheds snow, and a fire
+    /// without fuel shows dead embers.
+    pub fn set_heat(&self, world: &mut World, heat: u8) {
+        self.pixels(0.0, |x, y, _, _| {
+            let i = world.idx(x as usize, y as usize);
+            if world.cover[i] >= C_BUILDING {
+                world.wear[i] = heat;
+            }
+        });
+    }
+
+    /// Removes the building, leaving bare earth that grows over as its wear decays.
+    pub fn unstamp(&self, world: &mut World) {
+        self.pixels(0.0, |x, y, _, _| {
+            let i = world.idx(x as usize, y as usize);
+            if world.cover[i] >= C_BUILDING || is_bridge(world.cover[i]) {
+                world.cover[i] = C_NONE;
+                world.wear[i] = 0;
+                world.add_wear(x as usize, y as usize, 150);
+            }
+        });
+        self.porch(|x, y| {
+            let i = world.idx(x as usize, y as usize);
+            if world.cover[i] == C_PORCH {
+                world.cover[i] = C_NONE;
+            }
+        });
+        self.woodbox(|x, y| {
+            let i = world.idx(x as usize, y as usize);
+            if world.inside(x, y) && world.cover[i] == M_LOGS {
+                world.cover[i] = C_NONE;
+            }
+        });
+        self.garden(|x, y| {
+            let i = world.idx(x as usize, y as usize);
+            if world.inside(x, y) && world.cover[i] == C_GARDEN {
+                world.cover[i] = C_NONE;
+            }
+        });
+    }
+}
+
+pub struct Building {
+    pub pose: Pose,
+    pub door: (u16, u16),
+    /// Villagers living here (houses) or working here.
+    pub residents: u8,
+    pub workers: u8,
+    /// Unique per building ever placed; slots in the building list are reused.
+    pub serial: u32,
+    pub style: u8,
+    /// A site until the villagers have put in `Kind::build_work` ticks of labour.
+    pub built: bool,
+    pub progress: u32,
+    /// Villagers building it, or - once built - on their way to fetch from it.
+    pub builders: u8,
+    /// Warmth: a house with fuel in winter, a fire pit with wood. 0 = cold.
+    pub heat: u8,
+    /// What a mine has dug, a mill ground or a bakery baked and nobody has
+    /// carried away yet; and what a mill or bakery has been brought to work on.
+    pub stored: u8,
+    pub input: u8,
+    /// How far it is to open water, up to WATER_SEARCH: what a farm's fields,
+    /// a mill's wheel and a household's drinking water depend on.
+    pub water: f32,
+    /// A house that had no water this morning.
+    pub dry: bool,
+    /// The day it was finished: a mine digs less as it ages.
+    pub since: u32,
+    /// What it has made: so far this year, and all of last year.
+    pub made: [u32; 2],
+    /// A market's own stock, by `Cargo`.
+    pub goods: [u16; GOODS],
+    /// Where a woodcutter's or forager's people have worked lately.
+    pub trail: Vec<(u16, u16)>,
+    /// What a farm's animals, bees and winter spinning have given and nobody
+    /// has fetched yet: milk, meat, hides, honey, yarn.
+    pub yard: [u8; 5],
+    /// Fields of a farm, or the rock face of a mine.
+    pub sweep: Option<Sweep>,
+}
+
+impl Building {
+    pub fn kind(&self) -> Kind {
+        self.pose.kind
+    }
+
+    pub fn door_px(&self) -> (f32, f32) {
+        (self.door.0 as f32, self.door.1 as f32)
+    }
+
+    /// What a workshop has made and not yet had carried away: for a farm,
+    /// the yarn spun in winter; for anything else its storage slots.
+    pub fn made(&self) -> u8 {
+        if self.kind() == Kind::Farm { self.yard[4] } else { self.stored }
+    }
+
+    pub fn made_mut(&mut self) -> &mut u8 {
+        if self.kind() == Kind::Farm { &mut self.yard[4] } else { &mut self.stored }
+    }
+
+    /// Notes a place its people worked, keeping the last TRAIL_LENGTH.
+    pub fn note_work(&mut self, x: f32, y: f32) {
+        if self.trail.len() >= TRAIL_LENGTH {
+            self.trail.remove(0);
+        }
+        self.trail.push((x as u16, y as u16));
+    }
+
+    /// How many of a mine's storage slots are full.
+    pub fn slots(&self) -> u8 {
+        self.stored / SLOT_UNITS
+    }
+
+    /// Redraws the building as it stands (after its storage slots changed).
+    pub fn restamp(&self, world: &mut World) {
+        self.pose.stamp(world, self.style, 1.0, self.slots());
+    }
+}

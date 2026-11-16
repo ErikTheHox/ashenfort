@@ -1,0 +1,165 @@
+# Architecture
+
+One cargo package: a library with everything, and a small binary. Only `src/app.rs` uses
+macroquad, so the simulation and the renderer run the same with or without a window. That is
+what makes headless screenshots and tests possible.
+
+The rules of the game are in [gameplay.md](gameplay.md); this file is about how the code does it.
+
+## World
+
+A square pixel map (default 16384×16384) stored as four byte layers:
+
+| Layer | Holds |
+|---|---|
+| `ground` | grass, dry grass, bare earth, rock, coal, iron, sand, gravel, marsh, water |
+| `cover` | crops (which crop and how far grown), stubble, porches, and building materials |
+| `wear` | how trodden each pixel is, 0–255; under a building, its warmth instead |
+| `canopy` | tree crowns: species and shade |
+
+Nothing follows a tile grid. A building's footprint is a few rectangles and discs in its own
+rotated coordinates (`Kind::parts`), rasterised into `cover`; a house placed on a field simply
+overwrites the crop. Each roof pixel's material encodes one of five shades, chosen by how
+squarely that face of the roof looks toward the world's one light, so shading stays consistent
+whatever way a building is turned. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
+the palette the renderer uses.
+
+The map is cut into 64×64 chunks carrying three flags: *worn* (wear decay only visits these),
+*dirty* (navigation costs need recomputing) and *crop* (growth only visits these).
+
+## Simulation
+
+Fixed step, 20 ticks per second of game time; the speed setting runs more ticks per frame.
+The simulation is single-threaded and deterministic: the same seed and the same player actions
+give the same world (`Game::checksum`, tested). Player actions are applied between ticks, so
+building works while paused.
+
+A day is 7,200 ticks (6 minutes at ×1), a season 8 days, a year 32 days. Rates of work are
+set per tick so that a day's work is the same whatever the day's length. Once a day, at midnight,
+`Game::new_day` does the slow things: old age and cold, coming of age, births, fuel, forest
+regrowth, game breeding.
+
+## Roads
+
+Each footstep adds wear to the pixel stepped on and a little to its neighbours. Wear decays
+*proportionally*, so it settles at a level that reflects traffic: a faint trace for one walker,
+packed dirt for a main street, and nothing a year after a path is abandoned. Wear kills crops
+and, at high levels, tree canopy — so forest trails become visible.
+
+Worn ground is cheaper to walk, which is the feedback loop that turns traffic into roads. Three
+measures keep it from degenerating into grid staircases or a star of separate lines:
+
+- Wear is blurred over the cells two either way before it becomes a cost, so trails running
+  close together merge into one.
+- Worn ground is at most about three times as cheap as grass. More gives absurd detours.
+- A bridge costs ten times ordinary ground, so people cross one only when they must.
+- Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
+  and each walker strays a pixel or two, so busy roads widen instead of becoming a 1-pixel line.
+
+Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
+around the town hall is where people walk *between*: they eat at the nearest store, each
+neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
+neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: guard posts by day; taverns, fire pits and posts by night).
+Travellers always use the same four gates at the map's edges (`Game::gate`).
+
+## Navigation
+
+A cost grid of 4×4-pixel cells. A cell is blocked when 7 or more of its 16 pixels are built on.
+
+Every shared destination — the town hall, each fire pit, each workplace — has a **flow field**:
+for each cell, the direction of the next step toward it (one Dijkstra with a bucket queue).
+Fields cover a window around their building: 144 cells for farms, pits and mines, 384 for the
+town hall and for woodcutters' and hunters' huts, whose people range far. The town hall has a
+second field covering the whole map, for newcomers walking in; it is large (4 million cells,
+about half a second to build), so it runs on its own slow schedule. All fields are built on
+background threads from a snapshot of the cost grid and installed at a fixed later tick, which
+keeps the simulation deterministic.
+
+Houses have no field. The walk home from a hub is that hub's field traced from the house door
+and reversed; the walk from a hut out to a tree or a hunting ground is the hut's field traced
+from that spot and reversed. So every trip a villager makes is a short trace through an existing
+field; there is no per-villager pathfinding. *(The original plan had A\* for home↔farm trips. Windowed fields
+for farms made it unnecessary, which is simpler and cheaper.)*
+
+When a building is placed, villagers whose remaining path crosses it stop and re-plan once the
+fields have been rebuilt around it.
+
+## Villagers
+
+A small state machine per villager (`sim/npc.rs`), driven by three phases of the day that follow
+sunrise and sunset. `decide` picks what to do and can be called at any time: if the villager is
+already doing the right thing, nothing changes.
+
+Jobs are of two kinds. Farmers and miners work a **sweep** (`sim/sweep.rs`): a best-first flood
+outward from the building, ordered by distance bent with noise, so the worked ground grows as a
+ragged shape that flows around obstacles and stops at paths. Sowing, reaping and quarrying are
+the same sweep with a different action. Woodcutters and hunters go out into the wild
+(`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game is counted per
+128-pixel square of forest, and the hunter heads for the nearest square that has any.
+
+Workshops (`npc::recipe`: mill, bakery) turn one good into another. Their workers carry both
+ways: a sack of input from a store into `Building::input`, a batch per so many ticks into
+`Building::stored`, and the output back to the store on the way to the next sack. Fishers stand
+on the pier and land a catch every so often. A market stall is a job for a farm family's child
+(`Game::assign`). Guards are a job at the town hall (`Game::guards_wanted`, paid in `Game::pay_guards`), on a day or night shift (`npc::night_shift`).
+
+## Crops
+
+A crop pixel's `cover` value is `crop * 8 + stage`: which of the four crops it is, and how far
+it has grown. Chunks holding crops get a growth turn every
+300 ticks, in which each crop pixel advances with a probability that depends on season and soil.
+That is what makes a field ripen pixel by pixel instead of all at once.
+
+## Building and settling
+
+Placing a building only marks a **site**, stamped as bare earth in a timber frame. Each builder
+adds a tick of labour per tick; the footprint is re-stamped in stages as it rises.
+
+`sim/settle.rs` lets villagers found sites themselves, and `sim/land.rs` gives the numbers both
+they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground up to
+the yearly cap, weighted by fertility, halved where another farm reaches), forest share, game,
+and mineral deposits.
+
+## Stores and carrying
+
+The village's goods are fifteen counters on `Game` (plus coin, which is not stored), capped by `Game::capacity` (the town hall plus
+each warehouse). Villagers carrying something walk to the nearest store. Mines, mills and
+bakeries keep their output in `Building::stored`; idle villagers claim one slot's worth as an errand, fetch it
+and carry it to a store. Errands and building sites share the same claim mechanism.
+
+## Warmth
+
+A building's warmth is written into the `wear` layer under its footprint — a layer that is
+otherwise unused there. The renderer reads it per pixel: a warm roof sheds snow, and the embers
+of a fire pit with no wood are drawn as ash. No separate layer or per-pixel building lookup is
+needed.
+
+The river (`world::River`) is a centre line per step along one axis, so it can only run from
+edge to edge; forks are copies of it pushed steadily aside. Its width grows on bends, measured
+by how far the centre bows out of line over 40 pixels either way.
+
+Fences and bridges are cover values below `C_BUILDING`. A cell with any fence pixel is blocked
+(`nav::scan_cell`); since the pathfinder never cuts corners, a one-pixel fence seals what it
+encloses. A cell with any bridge pixel costs as much as a road, whatever water lies beneath.
+
+Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
+the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and
+any building found on two small rings of samples around the pixel.
+
+## Renderer
+
+The framebuffer is the window divided by the pixel size (default 4: 480×270 at 1080p).
+Per frame:
+
+1. **World** — for each framebuffer pixel: canopy, else cover, else ground by wear level, with
+   per-pixel grain and a tiling noise that makes snow, ripening and tone come in patches.
+   Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
+2. **People** — a head and a body; hidden under tree canopy.
+3. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind; ash; snowfall.
+4. **Light** — ambient day/night colour, plus warm glow from fires, doors (with a spill down
+   the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.
+5. **HUD** — drawn last, in a 3×5 pixel font.
+
+## Tunables
+
+Every number that shapes the game lives in `src/config.rs`.

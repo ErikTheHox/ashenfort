@@ -1,0 +1,506 @@
+//! Every tunable in one place.
+
+// --- World -----------------------------------------------------------------
+/// World edge length in pixels (default map).
+pub const WORLD_SIZE: usize = 16384;
+/// Chunk edge in pixels; chunks carry the "has wear" flag.
+pub const CHUNK: usize = 64;
+/// Navigation cell edge in pixels.
+pub const CELL: usize = 4;
+
+// --- Time ------------------------------------------------------------------
+pub const TICKS_PER_SEC: u32 = 20;
+/// One day = 6 minutes at speed x1. Every rate of work below is set so that a
+/// day's work comes to the same whatever the day's length.
+pub const DAY_TICKS: u32 = 7200;
+/// Eight days to a season, thirty-two to a year.
+pub const SEASON_DAYS: u32 = 8;
+pub const YEAR_DAYS: u32 = SEASON_DAYS * 4;
+pub const YEAR_TICKS: u32 = YEAR_DAYS * DAY_TICKS;
+/// Simulation speeds, picked with the keys 1-4 or the buttons in the top bar.
+pub const SPEEDS: [u32; 4] = [1, 2, 4, 8];
+
+// --- Daily schedule (fractions of a day) --------------------------------------
+// Work follows the light: people rise just before sunrise, stop work a while
+// before sunset to eat and gather, and go home some time after dark.
+pub const WAKE_BEFORE_SUNRISE: f32 = 0.01;
+pub const EVENING_BEFORE_SUNSET: f32 = 0.09;
+pub const SLEEP_AFTER_SUNSET: f32 = 0.13;
+/// However long the summer day, nobody rises before this, works past this,
+/// or stays up past this.
+pub const WORK_EARLIEST: f32 = 0.20;
+pub const WORK_LATEST: f32 = 0.75;
+pub const SLEEP_LATEST: f32 = 0.90;
+/// How long people sit on their porches before going in for the night.
+pub const PORCH_TIME: f32 = 0.09;
+/// Each villager shifts the schedule by up to this much, so they do not move as one.
+pub const T_STAGGER: f32 = 0.05;
+
+// --- Wear / roads ----------------------------------------------------------
+/// Wear added to the pixel an NPC steps on, and to its 4 neighbours.
+pub const WEAR_STEP: u8 = 7;
+pub const WEAR_SPILL: u8 = 2;
+/// Every pixel of a worn chunk decays once per this many ticks, by max(1, wear/32).
+pub const WEAR_DECAY_TICKS: u32 = 800;
+/// Wear levels at which the ground changes look.
+pub const WEAR_TRAMPLED: u8 = 24;
+pub const WEAR_DIRT: u8 = 80;
+pub const WEAR_PACKED: u8 = 160;
+/// Wheat dies above this wear; fields do not spread onto ground above WEAR_NO_SOW.
+pub const WEAR_KILLS_CROP: u8 = 56;
+pub const WEAR_NO_SOW: u8 = 36;
+/// Tree canopy is worn away above this wear, so forest trails become visible.
+pub const WEAR_KILLS_CANOPY: u8 = 120;
+
+// --- Navigation costs (per cell; 0 = blocked) ------------------------------
+/// A cell is blocked when at least this many of its 16 pixels are built on.
+/// Lower and narrow gaps between houses seal shut; higher and people cut corners.
+pub const BLOCK_PIXELS: u32 = 7;
+pub const COST_ROAD: u32 = 6;
+/// A bridge costs ten times ordinary ground to cross, so people take one
+/// only when they must cross the water.
+pub const COST_BRIDGE: u32 = 200;
+pub const COST_GRASS: u32 = 20;
+pub const COST_ROUGH: u32 = 26;
+pub const COST_MARSH: u32 = 56;
+pub const COST_FIELD: u32 = 32;
+pub const COST_FOREST: u32 = 34;
+/// Cell-average wear at which ground is as cheap as it gets.
+pub const WEAR_FULL_ROAD: u32 = 80;
+/// Fields are rebuilt this often (ticks) and installed INSTALL_DELAY ticks later.
+pub const NAV_REFRESH_TICKS: u64 = 120;
+pub const NAV_INSTALL_DELAY: u64 = 40;
+/// Radius (cells) of the windowed flow field around farms and fire pits, and
+/// of the town hall's everyday field.
+pub const HUB_RADIUS: usize = 144;
+pub const HALL_RADIUS: usize = 384;
+/// Woodcutters and hunters go as far as they must: their huts get a field as
+/// wide as the hall's, and distance costs them only time.
+pub const LODGE_RADIUS: usize = 384;
+/// The hall also has a field covering the whole map, for newcomers and anyone
+/// far out. It is big, so it is rebuilt rarely and given longer to finish.
+pub const FAR_REFRESH_TICKS: u64 = 1800;
+pub const FAR_INSTALL_DELAY: u64 = 1200;
+/// Most windowed fields rebuilt per refresh round.
+pub const HUB_FIELDS_PER_ROUND: usize = 96;
+/// A straight chord replaces a grid path when it costs at most this factor more.
+pub const CHORD_SLACK: f32 = 1.05;
+
+// --- People ----------------------------------------------------------------
+/// Walking speed in pixels per tick.
+pub const NPC_SPEED: f32 = 0.7;
+/// Walking is faster on ground others have walked before, and the more it has
+/// been walked the faster: from nothing extra on fresh ground up to this much
+/// on a road worn as far as it goes. Faster paths draw more feet, which wears
+/// them further.
+pub const ROAD_PACE: f32 = 1.7;
+pub const START_SETTLERS: u32 = 32;
+pub const START_CHILDREN: u32 = 6;
+pub const START_FOOD: u32 = 800;
+/// Water the settlers bring, for the days before the first well is dug.
+pub const START_WATER: u32 = 120;
+/// Wood for ten houses.
+pub const START_WOOD: u32 = 200;
+/// A house is one household: two adults and their children.
+pub const HOUSE_CAPACITY: u8 = 5;
+pub const HOUSE_ADULTS: u8 = 2;
+/// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
+/// holds two households: TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS
+/// grown-ups. Villagers open a stone mine at STONE_MINE_PEOPLE.
+pub const TOWN_HOUSE_CAPACITY: u8 = 6;
+pub const TOWN_HOUSE_ADULTS: u8 = 4;
+pub const TOWN_HOUSE_PEOPLE: usize = 100;
+pub const STONE_MINE_PEOPLE: usize = 80;
+/// Days without food before a villager dies.
+pub const STARVE_DAYS: u8 = 4;
+/// Immigrants are considered this often - rarely: most who come to stay are
+/// travellers who liked what they saw. They come if there is food in store
+/// to see everyone through to the next harvest, and not too many are already
+/// without a roof.
+pub const IMMIGRATION_TICKS: u64 = 2400;
+
+// --- Old roads -------------------------------------------------------------------
+/// Roads laid long ago run from this many gates at the map's edges in toward
+/// the start. They never fade, are quick to walk, and nothing is built or sown
+/// on them; travellers and newcomers come and go by them.
+pub const OLD_ROADS: u32 = 6;
+/// Walking speed on an old road, relative to grass.
+pub const OLD_ROAD_PACE: f32 = 1.6;
+
+// --- Taverns and travellers --------------------------------------------------
+/// Villagers found a tavern for every this many people (the player may build
+/// one sooner).
+pub const PEOPLE_PER_TAVERN: usize = 200;
+/// A tavern lodges up to TAVERN_BEDS travellers a night, at TAVERN_NIGHT coin each.
+pub const TAVERN_BEDS: u8 = 20;
+pub const TAVERN_NIGHT: u32 = 2;
+/// Travellers are considered this often (outside winter), and come this likely.
+pub const TRAVELLER_TICKS: u64 = 900;
+pub const TRAVELLER_CHANCE: f32 = 0.7;
+/// The chance that a traveller stays for good after a night: in a village
+/// that is short of food, in one that is fed, and what a tavern adds.
+pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
+
+// --- Market, mill, bakery and dock ----------------------------------------------
+/// Markets hand out food and water to the houses around them. Villagers
+/// found one for every MARKET_PEOPLE of them, in a neighbourhood with none
+/// within MARKET_SPACING; households eat and draw water at a market within
+/// MARKET_REACH. Carters keep each one stocked with up to MARKET_FOOD food and
+/// MARKET_WATER water from the stores. Travellers buy up to PROVISIONS things
+/// there for the road, at these prices in coin (in `Cargo` order).
+pub const MARKET_PEOPLE: usize = 40;
+pub const MARKET_SPACING: f32 = 250.0;
+pub const MARKET_REACH: f32 = 250.0;
+pub const MARKET_FOOD: u32 = 60;
+pub const MARKET_WATER: u32 = 30;
+pub const PROVISIONS: u8 = 3;
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3];
+/// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
+/// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
+/// there is this much grain in store, a bakery for every mill, and a pair of
+/// them for every PEOPLE_PER_BAKERY people.
+pub const MILL_TICKS: u32 = 60;
+/// The wind changes over about this many ticks (some hours of a day). A
+/// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
+/// times as fast as in a calm, where it grinds WIND_MILL.0 times as fast.
+pub const WIND_TICKS: f32 = 1800.0;
+pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
+/// A brewery makes two ale from two barley, honey or potatoes every
+/// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
+/// something to brew. Ale is drunk at the tavern first: of an evening every
+/// grown-up there has one while there is any; at supper the rest of the
+/// village has one too while more than ALE_RESERVE is left. The share of the
+/// grown-ups who had ale the evening before makes everyone's work up to
+/// ALE_CHEER faster.
+pub const BREW_TICKS: u32 = 480;
+/// A horse farm raises a horse every HORSE_TICKS of work, while there are
+/// fewer horses than mines. Each horse walks the capstan of one mine, which
+/// then digs HORSE_BOOST times as fast. Villagers found a horse farm by the
+/// stores once they have a mine and HORSE_PEOPLE people.
+pub const HORSE_TICKS: u32 = 4800;
+pub const HORSE_BOOST: f32 = 1.5;
+pub const HORSE_PEOPLE: usize = 70;
+pub const BREWERY_PEOPLE: usize = 60;
+pub const ALE_RESERVE: u32 = 20;
+pub const ALE_CHEER: f32 = 0.1;
+/// In winter, when the fields lie under snow, farmers spin yarn in the barn:
+/// a unit of hemp into a unit of yarn every SPIN_TICKS.
+pub const SPIN_TICKS: u32 = 240;
+pub const BAKE_TICKS: u32 = 120;
+pub const MILL_MIN_GRAIN: u32 = 60;
+pub const PEOPLE_PER_BAKERY: usize = 100;
+/// A fisher lands FISH_CATCH food every FISH_TICKS, except in winter when the
+/// water is frozen, and fishes whenever the stores have room. Villagers found
+/// a dock for every PEOPLE_PER_DOCK of them, on a bank within DOCK_SEARCH
+/// pixels of the hall.
+pub const FISH_TICKS: u32 = 300;
+pub const FISH_CATCH: u8 = 1;
+/// The water holds fish: up to FISH_MAX in a GAME_REGION square of open
+/// water (less as there is less water), growing back by FISH_REGROWTH of
+/// that a day, but not in winter. A dock fishes the water within DOCK_REACH
+/// of it - about a farm's reach - so docks close together share and empty
+/// the same water. Except while the salmon run (from SALMON_RUN.0 to
+/// SALMON_RUN.1 of the year: late summer into early autumn): then there is
+/// plenty for all, every catch is SALMON_CATCH, and the water is not emptied.
+/// Villagers keep their docks DOCK_SPACING apart.
+pub const FISH_MAX: f32 = 60.0;
+pub const FISH_REGROWTH: f32 = 0.15;
+pub const DOCK_REACH: f32 = 72.0;
+pub const DOCK_SPACING: f32 = 150.0;
+pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
+pub const SALMON_CATCH: u8 = 3;
+pub const PEOPLE_PER_DOCK: usize = 20;
+pub const DOCK_SEARCH: f32 = 700.0;
+
+// --- Water --------------------------------------------------------------------
+/// A household needs water every day. One with open water (a lake, the river)
+/// within WELL_REACH pixels drinks from it; any other draws a unit a day from
+/// the stores, which the wells fill. Without water a house has no children,
+/// and its people die of thirst after THIRST_DAYS (the young and old sooner).
+pub const WELL_REACH: f32 = 120.0;
+/// A well's keeper draws a unit of water every WELL_TICKS; a well within
+/// WELL_SOURCE pixels of open water is a water source and draws SOURCE_FACTOR
+/// times as fast. Villagers dig a well for every WELL_HOUSES houses that need
+/// one (a source counts SOURCE_FACTOR times).
+pub const WELL_TICKS: u32 = 200;
+pub const WELL_SOURCE: f32 = 30.0;
+pub const SOURCE_FACTOR: u32 = 3;
+pub const WELL_HOUSES: usize = 10;
+/// A water source is looked for only by docks and bridges this close to the hall.
+pub const WELL_SEARCH: f32 = 300.0;
+pub const THIRST_DAYS: u8 = 10;
+pub const THIRST_DAYS_FRAIL: u8 = 6;
+/// How far out water is looked for, at most.
+pub const WATER_SEARCH: f32 = 400.0;
+/// Fields near water give up to WATER_BONUS percent more, falling to nothing
+/// at WATER_REACH pixels; with no water within WATER_SEARCH they give WATER_DRY
+/// percent less.
+pub const WATER_BONUS: f32 = 25.0;
+pub const WATER_REACH: f32 = 200.0;
+pub const WATER_DRY: i32 = 10;
+/// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
+pub const MILL_WATER: f32 = 30.0;
+
+/// Villagers build a wooden bridge over the river once they are this many,
+/// and another for every PEOPLE_PER_BRIDGE more, at least BRIDGE_SPACING
+/// pixels from any other and within BRIDGE_SEARCH of the hall.
+pub const BRIDGE_PEOPLE: usize = 40;
+pub const PEOPLE_PER_BRIDGE: usize = 150;
+pub const BRIDGE_SPACING: f32 = 300.0;
+pub const BRIDGE_SEARCH: f32 = 800.0;
+
+// --- Tools --------------------------------------------------------------------
+/// A smithy forges two tools from a unit of iron in TOOL_TICKS. With a tool
+/// for every farmer, woodcutter and miner their work goes TOOL_BOOST faster
+/// (less in proportion when there are fewer tools than hands); one tool in
+/// TOOL_LIFE wears out each day. Villagers found a smithy once there is this
+/// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
+/// coal mine and an iron mine themselves once they are this many.
+pub const TOOL_TICKS: u32 = 480;
+pub const TOOL_BOOST: f32 = 0.5;
+pub const TOOL_LIFE: u32 = 16;
+pub const SMITHY_MIN_IRON: u32 = 10;
+pub const PEOPLE_PER_SMITHY: usize = 150;
+pub const COAL_MINE_PEOPLE: usize = 40;
+pub const IRON_MINE_PEOPLE: usize = 60;
+
+// --- Guards and evenings -------------------------------------------------------
+/// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least
+/// one, at most GUARD_MAX), taken from the workers. The first keeps the watch
+/// for nothing; every other is paid GUARD_PAY coin a day, and guards are hired
+/// only while the coin would pay them all for GUARD_FUNDED days. When the coin
+/// runs short, the last hired go back to ordinary work.
+/// Half the guards are on duty by day and half by night, changing over every
+/// day. By day they stand at the guard posts where the roads come into town and
+/// walk the streets; by night, with a lamp, they walk between the taverns, the
+/// fire pits and the posts. Villagers raise guard posts on the roads in, from
+/// GUARD_POST_PEOPLE people, up to GUARD_POSTS.
+pub const GUARD_PER_PEOPLE: usize = 25;
+pub const GUARD_MAX: usize = 12;
+pub const GUARD_PAY: u32 = 1;
+pub const GUARD_FUNDED: u32 = 4;
+pub const GUARD_POST_PEOPLE: usize = 50;
+pub const GUARD_POSTS: usize = 4;
+/// Of an evening people wander over to a neighbouring fire, tavern or market
+/// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
+pub const STROLL_ODDS: u32 = 30;
+pub const STROLL_REACH: f32 = 260.0;
+
+// --- Stores ----------------------------------------------------------------
+/// How many kinds of goods there are (see `sim::npc::Cargo`).
+pub const GOODS: usize = 21;
+/// What the town hall can hold, and what each warehouse adds: food, wood,
+/// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
+/// bread, tools, yarn, water, fish, potatoes, barley, ale. What is brought in
+/// beyond that is lost.
+pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150];
+/// Villagers found another warehouse while there is room for less than this
+/// many days of food per head.
+pub const STORE_FOOD_DAYS: u32 = 22;
+/// ... or when a farm, a lodge, a mine or a workshop stands further than this
+/// from any store: stores belong where the goods come from.
+pub const STORE_REACH: f32 = 240.0;
+/// A mine keeps what it digs (and an apiary its honey) in MINE_SLOTS storage
+/// slots of SLOT_UNITS each, until someone carries it to a store, one slot's
+/// worth at a time.
+pub const MINE_SLOTS: u8 = 3;
+pub const SLOT_UNITS: u8 = 5;
+
+// --- Building --------------------------------------------------------------
+/// The player marks sites; villagers do the building. Left to themselves they
+/// also found what they lack, but never more than this many sites at once, so
+/// what has been started (the player's sites included) is finished first.
+pub const MAX_OPEN_SITES: usize = 8;
+/// For this many days after the town hall is marked the villagers build only
+/// what the player marks, so there is time to lay the village out.
+pub const GRACE_DAYS: u32 = 2;
+/// Villagers found another farm when there are more than this many of them per farm.
+pub const PEOPLE_PER_FARM: usize = 20;
+/// A farm that is sowing or reaping takes this many hands more than its jobs.
+pub const FARM_HELPERS: u8 = 4;
+/// Houses are founded in rows: the next plot along a row is this far on from
+/// the last house (wall to wall, a pixel apart), the row across the street
+/// this far over, door facing door.
+pub const ROW_PLOT: f32 = 12.0;
+pub const ROW_STREET: f32 = 20.0;
+/// A row holds at most ROW_LENGTH houses; then a gap of ROW_GAP is left for a
+/// cross street before the next row begins.
+pub const ROW_LENGTH: usize = 5;
+/// The player's house snaps into a plot in a row when the cursor is this close to it.
+pub const SNAP_REACH: f32 = 10.0;
+pub const ROW_GAP: f32 = 12.0;
+/// How much a plot that continues or faces a row counts for, and each house
+/// within NEIGHBOURHOOD pixels of it, against foot traffic close by (the
+/// summed wear of 81 points around it, at most about 20000): a plot in a row
+/// among other houses beats any plot on its own.
+pub const ROW_WORTH: f32 = 30000.0;
+pub const NEIGHBOURHOOD: f32 = 40.0;
+pub const NEIGHBOUR_WORTH: f32 = 2000.0;
+/// A fire pit is founded for homes with none within this many pixels: one
+/// for every eight houses or so. Each is a neighbourhood's own meeting place,
+/// and the paths between them are the town's cross streets.
+pub const FIRE_REACH: f32 = 110.0;
+/// Newcomers stop arriving while this many people have no roof.
+pub const MAX_HOMELESS: usize = 8;
+
+// --- Life ------------------------------------------------------------------
+/// In summer and autumn the kitchen garden behind every lived-in house gives
+/// a unit of food every this many days.
+pub const GARDEN_DAYS: u32 = 2;
+/// Children play in gangs: those whose homes lie in the same GANG_PATCH-pixel
+/// square split into GANGS gangs (about six each in a full patch), and a
+/// gang's meeting point moves on every GANG_TICKS.
+pub const GANG_PATCH: f32 = 64.0;
+pub const GANGS: u32 = 2;
+pub const GANG_TICKS: u64 = 240;
+/// Days of childhood (a year): children do not work.
+pub const CHILD_DAYS: i32 = YEAR_DAYS as i32;
+/// Villagers die of old age somewhere between these ages, in days (5-7 years).
+pub const LIFE_DAYS: (u32, u32) = (5 * YEAR_DAYS, 7 * YEAR_DAYS);
+/// Chance per day that a house with two adults, a free bed and a fed village
+/// has a child, by season: spring, summer, autumn, winter.
+pub const BIRTH_CHANCE: [f32; 4] = [0.05, 0.026, 0.011, 0.004];
+/// Cold builds up each winter night: fast without a home, slowly in a home
+/// with no fuel. A warm night clears it. At COLD_LIMIT a grown villager
+/// freezes to death; children and the very old at COLD_LIMIT_FRAIL, so a
+/// winter without fuel takes the weakest rather than everyone.
+pub const COLD_HOMELESS: u8 = 3;
+pub const COLD_UNHEATED: u8 = 1;
+pub const COLD_LIMIT: u8 = 10;
+pub const COLD_LIMIT_FRAIL: u8 = 5;
+/// The last days of a life count as old age.
+pub const FRAIL_DAYS: i32 = 24;
+/// Heat a lived-in house needs each day, by season: nothing in spring and
+/// summer, a log's worth in autumn, two in winter. A log gives one unit of
+/// heat, a lump of coal COAL_HEAT. Fire pits burn FIRE_LOGS a day.
+pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
+/// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
+/// winter's worth - and burns only that. From summer on, while there is room
+/// for a load, its grown-ups (and children past half their childhood) carry
+/// a load home from a store of an evening: coal if there is any, else wood.
+pub const HOUSE_FUEL: u8 = 24;
+pub const COAL_HEAT: u32 = 2;
+pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
+/// Walking speed in deep snow (off the trodden paths), relative to normal.
+pub const SNOW_PACE: f32 = 0.7;
+/// How eagerly newcomers arrive, by season.
+pub const IMMIGRATION_BY_SEASON: [f32; 4] = [1.0, 1.0, 1.0, 0.3];
+
+// --- Farms -----------------------------------------------------------------
+/// Every chunk with crops gets a growth turn once per this many ticks.
+pub const GROW_TICKS: u32 = 600;
+/// Sowing a pixel under trees means clearing it first: this many times the work.
+pub const CLEARING_WORK: u32 = 5;
+/// Fields grow onto open grass before forest: a forested pixel counts as
+/// FIELD_FOREST_DETOUR pixels further from the farm - except within
+/// FIELD_CLEAR_NEAR of it, where the trees are cleared first so the farmers
+/// are not walking around them.
+pub const FIELD_FOREST_DETOUR: f32 = 40.0;
+pub const FIELD_CLEAR_NEAR: f32 = 24.0;
+/// Most pixels one farm sows per year, and how far from the barn it reaches.
+pub const FIELD_CAP: u32 = 3000;
+pub const FIELD_RADIUS: i32 = 72;
+/// Ticks of work per pixel sown / harvested, per farmer.
+pub const SOW_TICKS: u32 = 6;
+pub const HARVEST_TICKS: u32 = 4;
+pub const HARVEST_PX_PER_FOOD: u32 = 4;
+/// Food a farmer carries before walking it to the town hall.
+pub const CARRY_MAX: u8 = 10;
+
+// --- Forest, game and stone ------------------------------------------------
+/// Ticks to fell one tree, the wood it gives, and how much is carried before
+/// walking it to the hall.
+pub const CHOP_TICKS: u32 = 300;
+pub const WOOD_PER_TREE: u8 = 2;
+pub const WOOD_CARRY: u8 = 6;
+/// Anyone with nothing else to do fells trees while the stores have room for
+/// wood, and forages while there is less than FOOD_SHORT_DAYS of food per head.
+pub const FOOD_SHORT_DAYS: u32 = 10;
+/// A woodcutter's time is split between felling and planting: after each tree
+/// felled, this long is spent setting a sapling on bare ground near by.
+pub const PLANT_TICKS: u32 = 200;
+/// Woodcutters rest while the village has this much wood per house and fire.
+pub const WOOD_PER_HEARTH: u32 = 20;
+/// Canopy pixels that make one unit of wood when land is cleared for a
+/// building site or a field.
+pub const CANOPY_PER_WOOD: u32 = 30;
+/// A sapling takes this long to become a full-grown tree: two years.
+pub const TREE_GROW_DAYS: i32 = 2 * YEAR_DAYS as i32;
+/// Trees return to land left alone: saplings tried per day, per million pixels.
+pub const SAPLINGS_PER_MILLION: usize = 200;
+/// Game lives in the forest, counted per GAME_REGION-pixel square: at most
+/// GAME_MAX animals where it is all trees, growing back by GAME_REGROWTH a day.
+pub const GAME_REGION: usize = 128;
+pub const GAME_MAX: f32 = 4.0;
+pub const GAME_REGROWTH: f32 = 0.5;
+/// Food from one kill.
+pub const GAME_FOOD: u8 = 5;
+/// The woods also give mushrooms, berries and roots: at most FORAGE_MAX
+/// gatherings per region where it is all trees, growing back by
+/// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.
+pub const FORAGE_MAX: f32 = 6.0;
+pub const FORAGE_REGROWTH: f32 = 1.5;
+pub const FORAGE_FOOD: u8 = 2;
+/// Ticks a forager spends at each spot, and how much the pack holds before
+/// it is brought in.
+pub const FORAGE_TICKS: u32 = 300;
+pub const PACK: u8 = 12;
+/// Bees work best close to their hives and not at all beyond this many
+/// pixels. A farm's own fields give up to 30% more for them, the more the
+/// nearer they lie on average. Honey a day at most, in the warm seasons.
+pub const BEE_REACH: f32 = 90.0;
+pub const HONEY_PER_DAY: f32 = 4.0;
+/// Livestock: how far a pasture's fence stands from the barn (a pig pen is
+/// small), the fence pixels one unit of wood makes, and the largest herds.
+pub const PASTURE_RADIUS: f32 = 40.0;
+pub const PEN_RADIUS: f32 = 17.0;
+/// Half the width of the gap left in a pasture's fence toward the barn door.
+pub const GATE_HALF_WIDTH: f32 = 6.0;
+pub const FENCE_PX_PER_WOOD: u32 = 10;
+pub const HERD_MAX: [u8; 3] = [8, 12, 6];
+/// Every farm, whatever it grows, keeps a few animals in a pen at its side,
+/// clear of the barn and of the fields: this wide at least, and up to
+/// SIDE_PEN_SPREAD pixels wider from one farm to the next.
+pub const SIDE_PEN_RADIUS: f32 = 15.0;
+pub const SIDE_PEN_SPREAD: u32 = 5;
+pub const SIDE_PEN_HERD: u8 = 3;
+/// Once a herd is full, an animal is slaughtered every few days for its meat
+/// and its hide: meat from one head of cattle, one sheep, one pig.
+pub const MEAT_PER_HEAD: [u8; 3] = [6, 3, 4];
+/// Pigs are for a large village with food to spare: they eat from the stores.
+pub const PIGS_MIN_PEOPLE: usize = 150;
+/// A farm sets out its hives once it has sown this many pixels in a year.
+pub const HIVES_AT_FIELD: u32 = 400;
+/// Villagers only found a hunter's hut where there is at least this much game about.
+pub const GAME_WORTH_HUNTING: f32 = 24.0;
+/// Ticks of work per pixel of pasture fence.
+pub const FENCE_TICKS: u32 = 24;
+/// Mines stand on nodes: the richest spots of stone, coal and iron, found
+/// where at least NODE_SHARE of a NODE_CELL-pixel square is that ore, no two
+/// of a kind closer than NODE_SPACING. A mine goes within NODE_REACH of one,
+/// one mine to a node. It never runs out: a miner brings up a unit every
+/// MINE_TICKS, but a mine digs less as it ages, down to half after
+/// MINE_DECLINE_YEARS, and no less after that.
+pub const NODE_CELL: usize = 128;
+pub const NODE_SHARE: f32 = 0.2;
+pub const NODE_SPACING: f32 = 600.0;
+pub const NODE_REACH: f32 = 24.0;
+pub const MINE_TICKS: u32 = 480;
+pub const MINE_DECLINE_YEARS: u32 = 20;
+/// For the expected yearly output shown on a building: the share of a day a
+/// worker spends at the work itself, once walking, eating and rest are taken off.
+pub const WORK_SHARE: f32 = 0.45;
+/// Villagers found a woodcutter when there are more hearths than this per hut,
+/// and a hunter when farms and hunters together cannot feed everyone.
+pub const HEARTHS_PER_WOODCUTTER: usize = 10;
+pub const PEOPLE_PER_HUNTER: usize = 8;
+/// A woodcutter or forager remembers this many of the places worked lately.
+pub const TRAIL_LENGTH: usize = 40;
+
+// --- Rendering -------------------------------------------------------------
+/// Screen pixels per framebuffer pixel (F2 cycles).
+pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
+/// World pixels per framebuffer pixel (mouse wheel).
+pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
+pub const MAX_SMOKE: usize = 4000;

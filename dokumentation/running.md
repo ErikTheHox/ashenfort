@@ -1,0 +1,121 @@
+# Running
+
+## Build and play
+
+| Where | Command |
+|---|---|
+| Windows (the real target) | `cargo xwin build --release --target x86_64-pc-windows-msvc`, then run the `.exe` |
+| WSL window (development) | `cargo run --release` |
+
+The Windows `.exe` lands in the cargo target directory under
+`x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
+from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
+
+WSL on the development machine has only a software GPU. The game still runs there at 60 fps
+because the picture is drawn on the CPU, but Windows is where it should be played.
+
+Options: `--seed N` picks the map (without it, a new map every game; its number shows on the
+start screen; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
+the map takes several seconds to generate and up to about 1.1 GB of memory at that size).
+
+### Build output location
+
+The repository sits on a Windows drive, which is slow from WSL. Put cargo's output on the Linux
+side with a local, git-ignored `.cargo/config.toml`:
+
+```toml
+[build]
+target-dir = "/home/<you>/.cache/cargo-target/final-defense"
+```
+
+## Controls
+
+| Input | Action |
+|---|---|
+| `W` `A` `S` `D`, arrows, right-drag | Move the view |
+| Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size); with a building in hand, turn it |
+| `Ctrl` + mouse wheel | Zoom while a building is in hand |
+| `Tab`, or click the town hall | The town screen: who does what, and the outlook |
+| `T` | Mark the town hall (only until there is one) |
+| Build menu (bottom row) | Click a category, then a building |
+| `H` `V` `P` `K` `R` | Mark a house, well, fire pit, tavern, market |
+| `F` `U` `O` `N` `B` | Mark a farm, forager, fishing dock, mill, bakery |
+| `L` `M` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
+| `6` | Mark a brewery |
+| `7` | Mark a town house |
+| `8` | Mark a horse farm |
+| `9` | Mark a guard post |
+| `G` `Z` | Mark a warehouse, bridge |
+| Click a trade on the town screen | Move it up the work order |
+| `X` | Remove a building or site |
+| Click | Mark the site (the tool stays active) |
+| Press and drag | Aim the door, release to mark |
+| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with the wheel in quarter turns; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
+| `Q` `E` | Turn the building being placed, to any angle |
+| Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
+| `Space`, or the `II` button | Pause |
+| `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
+| `F1` | Help |
+| `F2` | Pixel size |
+| `F11` | Fullscreen |
+
+Start by marking the town hall. Thirty-two settlers and six children arrive, and build it. From then on they found
+what they need themselves; anything you mark is built first. Point at a building to see who
+lives or works there.
+
+The top bar shows people, children, houses, free beds, the homeless and newcomers on the road;
+below that every good in store against the room there is for it; at the right the speed buttons
+and the date.
+
+## Headless scenarios
+
+`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N]`
+runs without a window and writes PNG screenshots (default directory `shots/`).
+
+| Scenario | What it does |
+|---|---|
+| `map` | The generated map at every zoom and in every season |
+| `village` | Marks out a small town and follows it for a year (or `--ticks`) |
+| `settle` | Marks only the town hall: everything else is built by the villagers |
+| `look` | The village at chosen moments: noon, dusk, night, each season |
+| `ui` | The player's view: HUD, farm aura, hover notes |
+| `gallery` | One of every building at several angles |
+| `pasture` | A farm on poor ground a week on: its fence and herd |
+| `bench` | A ready-made town of about 10,000; prints tick and frame times |
+
+`final-defense --selftest FILE.png` opens the window, runs for 240 frames, saves what is on
+screen and quits. It proves the window path works on a given machine.
+
+## Tests
+
+`cargo test` runs sixteen integration tests (`tests/sim.rs`):
+
+1. Foot traffic wears an unbroken, narrow path.
+2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
+3. The land is read correctly for the farm aura: soil, a neighbouring farm, rock.
+4. Routes go around buildings; a newcomer reaches the town hall.
+5. Villagers build what is marked, and found a house and a farm on their own.
+6. Woodcutters, foragers and miners bring in their goods; a mine needs rock in reach; a warehouse adds storage.
+7. Households have children; houses hold at most two adults; children do not work.
+8. On poor land a farm fences a pasture by itself, pays for it in wood, and stocks it.
+9. A patch of forest cut bare grows back by itself.
+10. The same seed and actions give the same world.
+11. Grain goes to the mill and comes back as bread; fishers land a catch; a dock needs water; the hall keeps a watch.
+12. Travellers come by, most walk on, and they buy at the market.
+13. The work order fills the top trade first and draws people from the ones below.
+14. A river blocks the way until a bridge is built; a bridge must cross water.
+15. A house without water loses its people to thirst; a well's keeper fills the stores and the house drinks; a well by the water is a source.
+16. In winter farmers spin hemp from the stores into yarn.
+
+## Measured performance
+
+Development machine (24 threads), `--scenario bench`, 10,290 villagers on the 8192×8192 map,
+paced at speed ×8:
+
+| | |
+|---|---|
+| Simulation tick | mean 1.05 ms, 99th percentile 4.2 ms, worst 65 ms (once, at set-up) |
+| Needed at ×8 and 60 fps | 2.7 ticks per frame |
+| Frame at 480×270 | 5–7 ms depending on zoom (smoke is the largest part) |
+| Map generation | about 2 s |
+| Map-wide flow field | about 450 ms, on a background thread, every 30 s of game time |

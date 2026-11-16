@@ -1,0 +1,1877 @@
+//! The player's side of the game: camera, build tools and the HUD. Knows nothing
+//! about windows; it is fed an `Input` each frame and draws into a `Frame`.
+
+use crate::config::*;
+use crate::render::font::{text, text_shadow, text_width};
+use crate::render::{Camera, Frame, Renderer};
+use crate::sim::building::{Building, Kind, Pose};
+use crate::sim::land::{water_bonus, Soil};
+use crate::sim::npc::{recipe, Cargo};
+use crate::sim::{Command, Game};
+
+/// The town screen: its width for clicks, and the line its work order starts on.
+const PEOPLE_W: i32 = 112;
+const ORDER_LINE: i32 = 4;
+use crate::time::SEASON_NAMES;
+use crate::world::{CATTLE, FARM_NAMES};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tool {
+    None,
+    Build(Kind),
+    Bulldoze,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Pause,
+    Speed(usize),
+    Tool(Tool),
+    Cancel,
+    Help,
+    People,
+    /// Turns the house tool's snapping into rows on or off.
+    Snap,
+}
+
+/// What the player did this frame. Mouse position is in framebuffer pixels.
+#[derive(Default)]
+pub struct Input {
+    pub mx: i32,
+    pub my: i32,
+    pub left_pressed: bool,
+    pub left_down: bool,
+    pub right_down: bool,
+    pub middle_down: bool,
+    /// Ctrl held: the wheel zooms even while a building is being placed.
+    pub ctrl: bool,
+    /// Shift held: a house goes exactly where it is put, not into the row beside it.
+    pub shift: bool,
+    /// +1 = zoom in one step, -1 = zoom out.
+    pub wheel: i32,
+    /// Direction held on the keyboard, each component -1, 0 or 1.
+    pub pan: (f32, f32),
+    pub rotate: f32,
+    pub keys: Vec<Key>,
+}
+
+/// The build menu: a row of categories, and above it the buildings of the
+/// one that is open. Before there is a town hall only that is offered.
+const MENU: [(&str, &[(&str, Tool)]); 4] = [
+    (
+        "HOMES",
+        &[
+            ("H HOUSE", Tool::Build(Kind::House)),
+            ("7 TOWN HOUSE", Tool::Build(Kind::TownHouse)),
+            ("V WELL", Tool::Build(Kind::Well)),
+            ("P FIRE PIT", Tool::Build(Kind::FirePit)),
+            ("K TAVERN", Tool::Build(Kind::Tavern)),
+            ("R MARKET", Tool::Build(Kind::Market)),
+        ],
+    ),
+    (
+        "FOOD",
+        &[
+            ("F FARM", Tool::Build(Kind::Farm)),
+            ("U FORAGER", Tool::Build(Kind::Hunter)),
+            ("O DOCK", Tool::Build(Kind::Dock)),
+            ("N MILL", Tool::Build(Kind::Mill)),
+            ("B BAKERY", Tool::Build(Kind::Bakery)),
+            ("6 BREWERY", Tool::Build(Kind::Brewery)),
+        ],
+    ),
+    (
+        "INDUSTRY",
+        &[
+            ("L WOODCUT", Tool::Build(Kind::Woodcutter)),
+            ("M STONE", Tool::Build(Kind::Mine)),
+            ("C COAL", Tool::Build(Kind::CoalMine)),
+            ("I IRON", Tool::Build(Kind::IronMine)),
+            ("Y SMITHY", Tool::Build(Kind::Smithy)),
+            ("8 HORSES", Tool::Build(Kind::Stable)),
+        ],
+    ),
+    (
+        "TOWN",
+        &[("G STORE", Tool::Build(Kind::Warehouse)), ("Z BRIDGE", Tool::Build(Kind::Bridge)), ("9 GUARD POST", Tool::Build(Kind::GuardPost)), ("X CLEAR", Tool::Bulldoze)],
+    ),
+];
+const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
+/// The building whose picture each category's tab shows.
+const MENU_PICTURES: [Kind; 4] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse];
+
+/// What a button in the build menu does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Button {
+    Tab(usize),
+    Pick(Tool),
+}
+
+/// The category a tool is listed under.
+fn category(tool: Tool) -> Option<usize> {
+    MENU.iter().position(|(_, tools)| tools.iter().any(|t| t.1 == tool))
+}
+
+const BUTTON_W: i32 = 62;
+const BUTTON_H: i32 = 15;
+/// A building's button in the build menu: a square with its picture.
+const TILE: i32 = 24;
+const TOP_BAR: i32 = 28;
+/// A 12 x 12 pixel picture of each kind of goods for the top bar, in `Cargo`
+/// order: rows of pixels (`.` for none, `o` for the dark outline) and the
+/// colour of every other letter used.
+type Icon = ([&'static str; 12], &'static [(u8, [u8; 3])]);
+const ICONS: [Icon; GOODS] = [
+    // Food: a basket of berries and greens.
+    (
+        [
+            "............",
+            "...gg..rr...",
+            "..gggg.rrr..",
+            ".ggrrgrrrrr.",
+            "oooooooooooo",
+            "obbbbbbbbbbo",
+            "obcbcbcbcbbo",
+            ".obbbbbbbbo.",
+            ".obcbcbcbbo.",
+            "..obbbbbbo..",
+            "...oooooo...",
+            "............",
+        ],
+        &[(b'g', [96, 156, 64]), (b'r', [206, 62, 52]), (b'b', [176, 130, 72]), (b'c', [112, 78, 42])],
+    ),
+    // Wood: two logs, their cut ends showing.
+    (
+        [
+            "............",
+            ".ooooooooooo",
+            "occcbbdbbdbo",
+            "ocecbbbbdbbo",
+            "occcbdbbbbdo",
+            ".ooooooooooo",
+            "occcbbbdbbdo",
+            "ocecbdbbbbbo",
+            "occcbbbbdbbo",
+            ".ooooooooooo",
+            "............",
+            "............",
+        ],
+        &[(b'b', [120, 84, 50]), (b'd', [84, 58, 36]), (b'c', [206, 164, 104]), (b'e', [150, 110, 64])],
+    ),
+    // Stone: a faceted boulder.
+    (
+        [
+            "............",
+            "............",
+            "....ooooo...",
+            "...obbbbbo..",
+            "..obaabbbbo.",
+            ".obaabbbbcbo",
+            ".obabbbbccco",
+            "obbbbbbcccco",
+            "obbbbbccccco",
+            ".occcccccco.",
+            "..oooooooo..",
+            "............",
+        ],
+        &[(b'a', [204, 200, 190]), (b'b', [150, 146, 138]), (b'c', [96, 92, 88])],
+    ),
+    // Coal: a heap of black lumps with a glint.
+    (
+        [
+            "............",
+            "............",
+            "....oooo....",
+            "...oaabao...",
+            "..oaaaaaaoo.",
+            ".oaabaaaaabo",
+            ".oaaaaaaaaao",
+            "oaaaaabaaaao",
+            "oaaaaaaaaaco",
+            ".occcaaaccco",
+            "..oooooooooo",
+            "............",
+        ],
+        &[(b'a', [50, 48, 54]), (b'b', [150, 150, 166]), (b'c', [30, 28, 32])],
+    ),
+    // Iron: an ingot.
+    (
+        [
+            "............",
+            "............",
+            "............",
+            "...oooooooo.",
+            "..obbbbbbbao",
+            ".obbbbbbbaao",
+            "occccccccaao",
+            "occcccccccao",
+            "occcccccccao",
+            "oooooooooooo",
+            "............",
+            "............",
+        ],
+        &[(b'b', [214, 158, 118]), (b'a', [150, 90, 64]), (b'c', [176, 108, 74])],
+    ),
+    // Hemp: a leaf of seven fingers.
+    (
+        [
+            ".....a......",
+            "..a..a..a...",
+            "...a.a.a....",
+            "a...aaa...a.",
+            ".aa.aca.aa..",
+            "..aaacaaa...",
+            "....aca.....",
+            ".....b......",
+            ".....b......",
+            ".....b......",
+            "............",
+            "............",
+        ],
+        &[(b'a', [104, 160, 76]), (b'c', [64, 110, 52]), (b'b', [110, 84, 50])],
+    ),
+    // Hops: a cone on its stem.
+    (
+        [
+            ".....b......",
+            "....bb......",
+            "....oooo....",
+            "...oaaaao...",
+            "..oacaacao..",
+            "..oaaaaaao..",
+            "..oacaacao..",
+            "..oaaaaaao..",
+            "...oacaao...",
+            "....oaao....",
+            ".....oo.....",
+            "............",
+        ],
+        &[(b'a', [176, 196, 88]), (b'c', [126, 150, 56]), (b'b', [110, 84, 50])],
+    ),
+    // Honey: a jar under a cloth lid.
+    (
+        [
+            "............",
+            "...oooooo...",
+            "...obbbbo...",
+            "..oooooooo..",
+            ".oaccccccao.",
+            "oaccdcccccao",
+            "oacdccccccao",
+            "oaccccccccao",
+            "oaccccccccao",
+            ".oaccccccao.",
+            "..oooooooo..",
+            "............",
+        ],
+        &[(b'a', [200, 170, 110]), (b'b', [170, 60, 50]), (b'c', [236, 172, 56]), (b'd', [255, 230, 150])],
+    ),
+    // Meat: a joint on the bone.
+    (
+        [
+            "......oooo..",
+            ".....oaaaao.",
+            "....oaacaaao",
+            "...oaaaaacao",
+            "...oaacaaaao",
+            "..ooaaaaaao.",
+            ".obboaaaoo..",
+            "obbo.ooo....",
+            "obbo........",
+            ".oo.........",
+            "............",
+            "............",
+        ],
+        &[(b'a', [184, 74, 60]), (b'c', [230, 170, 150]), (b'b', [236, 228, 210])],
+    ),
+    // Milk: a jug, full.
+    (
+        [
+            "............",
+            "...oooo.....",
+            "..oddddo....",
+            "..obbbbo....",
+            ".obbbbbboo..",
+            "obbbbbbcobo.",
+            "obbbbbbco.o.",
+            "obbbbbbcobo.",
+            "obbbbbbcoo..",
+            "obbbbbbco...",
+            ".oooooooo...",
+            "............",
+        ],
+        &[(b'b', [220, 220, 214]), (b'c', [170, 170, 170]), (b'd', [250, 250, 245])],
+    ),
+    // Hides: a skin stretched on its frame.
+    (
+        [
+            "o..........o",
+            ".o........o.",
+            "..oooooooo..",
+            ".obbbbbbbbo.",
+            "obbcbbbbbbbo",
+            ".obbbbbcbbo.",
+            ".obbbbbbbbo.",
+            "obbbbcbbbbbo",
+            ".obbbbbbbbo.",
+            "..oooooooo..",
+            ".o........o.",
+            "o..........o",
+        ],
+        &[(b'b', [200, 170, 126]), (b'c', [150, 116, 80])],
+    ),
+    // Grain: a sheaf of wheat, tied.
+    (
+        [
+            "..c.c.c.c...",
+            ".acacacaca..",
+            ".aaaaaaaaa..",
+            "..aaaaaaa...",
+            "...ababa....",
+            "....bbb.....",
+            "...ooooo....",
+            "....bbb.....",
+            "...b.b.b....",
+            "..b..b..b...",
+            ".b...b...b..",
+            "............",
+        ],
+        &[(b'a', [230, 192, 92]), (b'c', [250, 226, 150]), (b'b', [180, 146, 72])],
+    ),
+    // Flour: a tied sack, dusted white.
+    (
+        [
+            "............",
+            "....o..o....",
+            ".....oo.....",
+            "....oddo....",
+            "...obbbbo...",
+            "..obbbbbbo..",
+            ".obbcbbcbbo.",
+            ".obbbccbbbo.",
+            "obbbbbbbbbbo",
+            "obbbbbbbbbbo",
+            ".oooooooooo.",
+            "............",
+        ],
+        &[(b'b', [226, 218, 198]), (b'c', [170, 150, 120]), (b'd', [250, 248, 240])],
+    ),
+    // Bread: a scored loaf.
+    (
+        [
+            "............",
+            "............",
+            "............",
+            "...oooooo...",
+            ".ooaaaaaaoo.",
+            "oaabaabaabao",
+            "oaaabaabaaao",
+            "oaaaaaaaaaao",
+            "occcccccccco",
+            ".oooooooooo.",
+            "............",
+            "............",
+        ],
+        &[(b'a', [204, 140, 72]), (b'b', [240, 200, 130]), (b'c', [150, 96, 52])],
+    ),
+    // Tools: a hammer.
+    (
+        [
+            "............",
+            ".oooooo.....",
+            "oaaaaaao....",
+            "oacaaaao....",
+            ".oooho......",
+            "....oho.....",
+            ".....oho....",
+            "......oho...",
+            ".......oho..",
+            "........oho.",
+            ".........oo.",
+            "............",
+        ],
+        &[(b'a', [160, 164, 176]), (b'c', [220, 224, 232]), (b'h', [150, 110, 64])],
+    ),
+    // Yarn: a ball, its end loose.
+    (
+        [
+            "............",
+            "....oooo....",
+            "..ooaabaoo..",
+            ".oaabaabaao.",
+            ".obaaabaabo.",
+            "oaabaabaaabo",
+            "oabaabaabaao",
+            "oaaabaabaabo",
+            ".oabaaabaao.",
+            "..ooaabaoo..",
+            "....oooo..cc",
+            "..........c.",
+        ],
+        &[(b'a', [218, 208, 180]), (b'b', [168, 150, 118]), (b'c', [218, 208, 180])],
+    ),
+    // Water: a drop.
+    (
+        [
+            "............",
+            ".....o......",
+            "....oao.....",
+            "....oao.....",
+            "...oaaao....",
+            "..oaaaaao...",
+            "..oabaaao...",
+            ".oabaaaaao..",
+            ".oabaaaaao..",
+            ".oaaaaaaao..",
+            "..oaaaaao...",
+            "...ooooo....",
+        ],
+        &[(b'a', [70, 130, 200]), (b'b', [190, 220, 250])],
+    ),
+    // Fish: one from the river.
+    (
+        [
+            "............",
+            "............",
+            "........o...",
+            "...ooooooo.o",
+            ".oobbbbbbooo",
+            "obebbbbbbbbo",
+            "obbbbbbbbbbo",
+            ".oowwwwwwooo",
+            "...ooooooo.o",
+            "........o...",
+            "............",
+            "............",
+        ],
+        &[(b'b', [110, 150, 176]), (b'w', [200, 220, 232]), (b'e', [20, 20, 24])],
+    ),
+    // Potatoes: a tuber, earthy.
+    (
+        [
+            "............",
+            "............",
+            "...oooo.....",
+            "..obbbboo...",
+            ".obbcbbbbo..",
+            ".obbbbbcbbo.",
+            "obbcbbbbbbo.",
+            "obbbbbbcbbo.",
+            ".obbbcbbbo..",
+            "..oobbbbo...",
+            "....oooo....",
+            "............",
+        ],
+        &[(b'b', [178, 142, 92]), (b'c', [118, 88, 54])],
+    ),
+    // Barley: a bearded ear.
+    (
+        [
+            ".c.c.c.c....",
+            "..aaaaaa....",
+            ".c.c.c.c....",
+            "..aaaaaa....",
+            ".c.c.c.c....",
+            "..aaaaaa....",
+            "....bb......",
+            "....b.......",
+            "...b........",
+            "...b........",
+            "..b.........",
+            "............",
+        ],
+        &[(b'a', [214, 196, 140]), (b'b', [150, 140, 90]), (b'c', [236, 226, 190])],
+    ),
+    // Ale: a foaming mug.
+    (
+        [
+            "............",
+            "..ffffff....",
+            ".offffffo...",
+            ".oaaaaaaoooo",
+            ".oabaaaaao.o",
+            ".oabaaaaao.o",
+            ".oabaaaaao.o",
+            ".oaaaaaaoooo",
+            ".oaaaaaao...",
+            ".oaaaaaao...",
+            ".oooooooo...",
+            "............",
+        ],
+        &[(b'f', [240, 236, 220]), (b'a', [200, 140, 50]), (b'b', [240, 190, 100])],
+    ),
+];
+
+/// A spear and shield, for the guard post.
+const SPEAR_ICON: Icon = (
+    [
+        "..........o.",
+        ".........olo",
+        "........olo.",
+        "..oooo.olo..",
+        ".orrrrowo...",
+        ".orryrwo....",
+        ".oryyywo....",
+        ".orrywrro...",
+        ".orrwrrro...",
+        "..owrrro....",
+        ".owooro.....",
+        "ow...o......",
+    ],
+    &[(b'r', [150, 44, 40]), (b'y', [220, 180, 80]), (b'w', [130, 96, 60]), (b'l', [200, 200, 210])],
+);
+
+/// A horse's head, for the horse farm.
+const HORSE_ICON: Icon = (
+    [
+        "......o.o...",
+        ".....obobo..",
+        "....obbbbo..",
+        "...obbbbbbo.",
+        "..obbwbbbbo.",
+        ".obbbbbbbbbo",
+        "obbbbbbmbbbo",
+        "obnbbbbmmbbo",
+        ".ooobbbmmbo.",
+        "....obbbmbo.",
+        "....obbbbbo.",
+        "....oooooo..",
+    ],
+    &[(b'b', [128, 84, 52]), (b'm', [52, 36, 28]), (b'w', [240, 230, 210]), (b'n', [40, 30, 26])],
+);
+
+/// A 12 x 12 picture for each building on the build menu: what it is for,
+/// not what it looks like. Made like the goods' icons.
+const BUILDING_ICONS: [(Option<Kind>, Icon); 15] = [
+    // A house.
+    (Some(Kind::House), (
+        [
+            "............",
+            ".....oo.....",
+            "....orro....",
+            "...orrrro...",
+            "..orrrrrro..",
+            ".orrrrrrrro.",
+            "oooooooooooo",
+            ".owwwwwwwwo.",
+            ".ownnwwddwo.",
+            ".ownnwwddwo.",
+            ".owwwwwddwo.",
+            ".oooooooooo.",
+        ],
+        &[(b'r', [176, 72, 52]), (b'w', [204, 172, 120]), (b'd', [96, 62, 40]), (b'n', [250, 210, 110])],
+    )),
+    // A bucket of water.
+    (Some(Kind::Well), (
+        [
+            "...oooooo...",
+            "..o......o..",
+            "..o......o..",
+            ".oooooooooo.",
+            ".owwwwwwwwo.",
+            ".obbbbbbbbo.",
+            ".occcccccco.",
+            "..obbbbbbo..",
+            "..obbbbbbo..",
+            "..occcccco..",
+            "...oooooo...",
+            "............",
+        ],
+        &[(b'w', [90, 150, 210]), (b'b', [150, 110, 64]), (b'c', [90, 90, 96])],
+    )),
+    // A fire.
+    (Some(Kind::FirePit), (
+        [
+            "......o.....",
+            ".....oro....",
+            ".....orro...",
+            "....orrro...",
+            "...orryrro..",
+            "..orryyrro..",
+            "..oryyyyro..",
+            "..oryyyyro..",
+            "...oryyro...",
+            "..oooooooo..",
+            ".obbbbbbbbo.",
+            "..oooooooo..",
+        ],
+        &[(b'r', [222, 84, 40]), (b'y', [255, 212, 92]), (b'b', [120, 84, 50])],
+    )),
+    // A mug of ale.
+    (Some(Kind::Tavern), (
+        [
+            "............",
+            "..ffffff....",
+            ".offfffffo..",
+            ".oaaaaaaaooo",
+            ".oabaaaaaa.o",
+            ".oabaaaaaa.o",
+            ".oabaaaaaa.o",
+            ".oaaaaaaaooo",
+            ".oaaaaaaao..",
+            ".oaaaaaaao..",
+            ".oooooooooo.",
+            "............",
+        ],
+        &[(b'f', [240, 236, 220]), (b'a', [200, 140, 50]), (b'b', [240, 190, 100])],
+    )),
+    // A stall under a striped awning.
+    (Some(Kind::Market), (
+        [
+            "............",
+            "oooooooooooo",
+            "orwrwrwrwrwo",
+            "orwrwrwrwrwo",
+            "oooooooooooo",
+            ".o........o.",
+            ".o.yy.gg..o.",
+            ".oooooooooo.",
+            ".obbbbbbbbo.",
+            ".obbbbbbbbo.",
+            ".oooooooooo.",
+            "............",
+        ],
+        &[(b'r', [170, 48, 44]), (b'w', [232, 220, 196]), (b'y', [232, 190, 80]), (b'g', [100, 160, 70]), (b'b', [140, 100, 60])],
+    )),
+    // A mushroom.
+    (Some(Kind::Hunter), (
+        [
+            "............",
+            "....oooo....",
+            "..oorrrroo..",
+            ".orrwrrrwro.",
+            ".orrrrrrrro.",
+            "oorwrrrrwroo",
+            ".oooooooooo.",
+            "....owwo....",
+            "....owwo....",
+            "....owwo....",
+            "...owwwwo...",
+            "...oooooo...",
+        ],
+        &[(b'r', [196, 64, 48]), (b'w', [236, 226, 206])],
+    )),
+    // A fish.
+    (Some(Kind::Dock), (
+        [
+            "............",
+            "............",
+            "........o...",
+            "...ooooooo.o",
+            ".oobbbbbbooo",
+            "obebbbbbbbbo",
+            "obbbbbbbbbbo",
+            ".oowwwwwwooo",
+            "...ooooooo.o",
+            "........o...",
+            "............",
+            "............",
+        ],
+        &[(b'b', [110, 150, 176]), (b'w', [200, 220, 232]), (b'e', [20, 20, 24])],
+    )),
+    // Windmill sails.
+    (Some(Kind::Mill), (
+        [
+            "s....s....s.",
+            ".s...s...s..",
+            "..s..s..s...",
+            "...s.s.s....",
+            "....sss.....",
+            "sssssbsssss.",
+            "....sss.....",
+            "...s.s.s....",
+            "..s..s..s...",
+            ".s...s...s..",
+            "s....s....s.",
+            "............",
+        ],
+        &[(b's', [226, 216, 196]), (b'b', [176, 90, 64])],
+    )),
+    // An axe.
+    (Some(Kind::Woodcutter), (
+        [
+            "..ooo.......",
+            ".oaaao......",
+            "oaaccao.....",
+            "oaacccho....",
+            "oaaccaoh....",
+            ".oaaao..h...",
+            "..ooo....h..",
+            "..........h.",
+            "...........h",
+            "............",
+            "............",
+            "............",
+        ],
+        &[(b'a', [160, 164, 176]), (b'c', [220, 224, 232]), (b'h', [150, 110, 64])],
+    )),
+    // A pickaxe.
+    (Some(Kind::Mine), (
+        [
+            ".oooooooooo.",
+            "oaaaaaaaaaao",
+            "oo...h....oo",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            ".....h......",
+            "....ooo.....",
+            "............",
+        ],
+        &[(b'a', [160, 164, 176]), (b'h', [150, 110, 64])],
+    )),
+    // An anvil.
+    (Some(Kind::Smithy), (
+        [
+            "............",
+            "............",
+            "oooooooooo..",
+            "oaaaaaaaaaoo",
+            ".oaaaaaaaaao",
+            "..ooaaaaoo..",
+            "....oaao....",
+            "....oaao....",
+            "...oaaaao...",
+            "..oooooooo..",
+            "............",
+            "............",
+        ],
+        &[(b'a', [110, 112, 124])],
+    )),
+    // A crate.
+    (Some(Kind::Warehouse), (
+        [
+            "oooooooooooo",
+            "obbbbbbbbbbo",
+            "obcbbbbbbcbo",
+            "obbcbbbbcbbo",
+            "obbbcbbcbbbo",
+            "obbbbccbbbbo",
+            "obbbbccbbbbo",
+            "obbbcbbcbbbo",
+            "obbcbbbbcbbo",
+            "obcbbbbbbcbo",
+            "obbbbbbbbbbo",
+            "oooooooooooo",
+        ],
+        &[(b'b', [176, 130, 72]), (b'c', [110, 76, 42])],
+    )),
+    // A bridge over water.
+    (Some(Kind::Bridge), (
+        [
+            "............",
+            "............",
+            "............",
+            "............",
+            "...oooooo...",
+            "oooobbbboooo",
+            "obbbbbbbbbbo",
+            "obooo..ooobo",
+            "obo......obo",
+            "wwwwwwwwwwww",
+            "wvwwwwvwwwww",
+            "wwwwvwwwwwvw",
+        ],
+        &[(b'b', [150, 110, 64]), (b'w', [70, 120, 170]), (b'v', [140, 180, 220])],
+    )),
+    // A banner.
+    (Some(Kind::TownHall), (
+        [
+            "o...........",
+            "orrrrrrrro..",
+            "oryyrrrrro..",
+            "orrrryyrro..",
+            "orrrrrrrro..",
+            "orrrrrrro...",
+            "orrrrrro....",
+            "o...........",
+            "o...........",
+            "o...........",
+            "o...........",
+            "oo..........",
+        ],
+        &[(b'r', [170, 48, 44]), (b'y', [232, 190, 80])],
+    )),
+    // Clearing away.
+    (None, (
+        [
+            "............",
+            ".oo......oo.",
+            ".orro..orro.",
+            "..orro.orro.",
+            "...orrorro..",
+            "....orrro...",
+            "....orrro...",
+            "...orrorro..",
+            "..orro..orro",
+            ".orro....oro",
+            ".oo......oo.",
+            "............",
+        ],
+        &[(b'r', [214, 80, 64])],
+    )),
+];
+
+/// What a building is for, in a line or two for its card on the build menu:
+/// what it makes, from what, and what else it does.
+fn kind_makes(kind: Kind) -> Vec<String> {
+    // Workshops: straight from their recipes, so the card cannot go stale.
+    if let Some((from, to, need, gives, _)) = recipe(kind) {
+        let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {gives} {} FROM {need} {}", to.name(), from.name()) };
+        let extra = match kind {
+            Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
+            Kind::Well => format!("ENOUGH FOR {WELL_HOUSES} HOUSES - {} AT THE WATER'S EDGE", WELL_HOUSES * SOURCE_FACTOR as usize),
+            Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
+            _ => String::new(),
+        };
+        return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
+    }
+    let lines: &[&str] = match kind {
+        Kind::TownHall => &["STORES GOODS - THE VILLAGE EATS HERE", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
+        Kind::GuardPost => &["A GUARD STANDS HERE BY DAY", "PUT IT WHERE A ROAD COMES INTO TOWN"],
+        Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN"],
+        Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN - NO GARDEN"],
+        Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MILK, MEAT AND HIDES - HONEY - YARN IN WINTER"],
+        Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
+        Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
+        Kind::Hunter => &["MAKES FOOD FROM GAME, MUSHROOMS AND BERRIES"],
+        Kind::Dock => &["MAKES FISH - NOT IN WINTER, WHEN THE WATER IS FROZEN", "FISHES THE WATER WITHIN 72 PX, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
+        Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::CoalMine => &["MAKES COAL - A LUMP HEATS LIKE 2 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::IronMine => &["MAKES IRON - FOR THE SMITHY", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
+        Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
+        Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, CARRIED UP FROM THE STORES", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
+        Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
+        Kind::Stable => &["RAISES HORSES, ONE FOR EACH MINE", "A HORSE AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
+        _ => &[],
+    };
+    lines.iter().map(|l| l.to_string()).collect()
+}
+
+/// Breaks a line of text into lines no wider than `width`, at its " - "
+/// separators where it can, else between words.
+fn wrap(line: &str, width: i32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for piece in line.split(" - ").flat_map(|p| {
+        // A single piece too wide is broken between words.
+        let mut parts: Vec<String> = vec![String::new()];
+        for word in p.split(' ') {
+            let last = parts.last_mut().unwrap();
+            if !last.is_empty() && text_width(&format!("{last} {word}")) > width {
+                parts.push(word.to_string());
+            } else if last.is_empty() {
+                last.push_str(word);
+            } else {
+                last.push(' ');
+                last.push_str(word);
+            }
+        }
+        parts
+    }) {
+        match lines.last_mut() {
+            Some(last) if text_width(&format!("{last} - {piece}")) <= width => {
+                last.push_str(" - ");
+                last.push_str(&piece);
+            }
+            _ => lines.push(piece),
+        }
+    }
+    lines
+}
+
+/// Draws one of the goods' icons with its top-left corner at (x, y).
+fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
+    draw_picture(frame, &ICONS[cargo], x, y, 1);
+}
+
+/// The picture for a building on the build menu (`None`: clearing away):
+/// its own, or that of the goods it makes.
+fn building_icon(kind: Option<Kind>) -> &'static Icon {
+    match kind {
+        Some(Kind::Farm) => &ICONS[Cargo::Grain as usize],
+        Some(Kind::Bakery) => &ICONS[Cargo::Bread as usize],
+        Some(Kind::TownHouse) => &BUILDING_ICONS[0].1,
+        Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
+        Some(Kind::Stable) => &HORSE_ICON,
+        Some(Kind::GuardPost) => &SPEAR_ICON,
+        Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
+        Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
+        kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
+    }
+}
+
+/// Draws a 12 x 12 picture at (x, y), every pixel `scale` pixels square.
+fn draw_picture(frame: &mut Frame, (rows, colours): &Icon, x: i32, y: i32, scale: i32) {
+    for (j, row) in rows.iter().enumerate() {
+        for (i, ch) in row.bytes().enumerate() {
+            let colour = if ch == b'o' { Some([24, 20, 18]) } else { colours.iter().find(|(c, _)| *c == ch).map(|(_, rgb)| *rgb) };
+            if let Some(rgb) = colour {
+                for (sx, sy) in (0..scale * scale).map(|k| (k % scale, k / scale)) {
+                    frame.put(x + i as i32 * scale + sx, y + j as i32 * scale + sy, rgb);
+                }
+            }
+        }
+    }
+}
+
+/// Pause and the speeds, at the right of the top bar.
+const SPEED_W: i32 = 13;
+
+const HELP: [&str; 21] = [
+    "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
+    "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
+    "",
+    "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
+    "MOUSE WHEEL                  ZOOM - OR TURN THE BUILDING IN HAND",
+    "CTRL + MOUSE WHEEL           ZOOM WHILE PLACING A BUILDING",
+    "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
+    "BOTTOM ROW                   BUILD MENU BY CATEGORY - OR THE KEYS:",
+    "H V P K R                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
+    "F U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
+    "L M C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
+    "G Z                          WAREHOUSE, BRIDGE",
+    "X                            REMOVE A BUILDING OR SITE",
+    "CLICK                        MARK THE SITE",
+    "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
+    "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
+    "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
+    "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
+    "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
+    "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
+    "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
+];
+
+const INK: [u8; 3] = [222, 214, 196];
+const DIM: [u8; 3] = [150, 142, 128];
+const WARN: [u8; 3] = [255, 190, 120];
+const GOOD: [u8; 3] = [170, 220, 150];
+const PANEL: [u8; 3] = [18, 16, 16];
+
+pub struct Session {
+    pub game: Game,
+    pub cam: Camera,
+    pub renderer: Renderer,
+    pub tool: Tool,
+    pub paused: bool,
+    pub speed: usize,
+    pub help: bool,
+    /// Whether the list of who does what is showing.
+    pub people: bool,
+    /// The build menu's open category, if any.
+    menu: Option<usize>,
+    /// Zoomed in past 1:1: the world is drawn at half the size and shown
+    /// twice as large; the menus and the top bar stay as they are.
+    pub magnified: bool,
+    /// Where the world is drawn while magnified.
+    zoomed: Frame,
+    /// Whether a house in hand settles into the plot beside a house (J toggles).
+    snap: bool,
+    /// Facing of the building being placed, in radians. It is the player's to
+    /// set, and stays as set from one building to the next.
+    angle: f32,
+    /// Where the mouse went down with a build tool: the building goes there,
+    /// and dragging away from it aims the door.
+    anchor: Option<(f32, f32)>,
+    message: String,
+    message_time: f32,
+    ticks_owed: f32,
+    /// Mouse position while a pan drag is in progress, and whether it has moved.
+    drag: Option<(i32, i32)>,
+    dragged: bool,
+    right_was_down: bool,
+    /// Where the mouse is, in framebuffer pixels.
+    mouse: (i32, i32),
+    /// Deaths already reported: starved, frozen.
+    seen: (u32, u32, u32),
+}
+
+/// Where a row of buttons goes: wrapped onto as many rows as it takes, the
+/// last ending just above `bottom`.
+struct Layout {
+    w: i32,
+    h: i32,
+    per_row: i32,
+    x: i32,
+    y: i32,
+}
+
+impl Layout {
+    fn new(count: usize, fw: i32, bottom: i32, (w, h): (i32, i32)) -> Layout {
+        let per_row = ((fw - 4) / (w + 2)).clamp(1, count.max(1) as i32);
+        let rows = (count as i32 + per_row - 1) / per_row;
+        Layout { w, h, per_row, x: (fw - (per_row * (w + 2) - 2)) / 2, y: bottom - rows * (h + 2) }
+    }
+
+    fn button(&self, i: usize) -> (i32, i32) {
+        (self.x + (i as i32 % self.per_row) * (self.w + 2), self.y + (i as i32 / self.per_row) * (self.h + 2))
+    }
+
+    fn hit(&self, i: usize, mx: i32, my: i32) -> bool {
+        let (x, y) = self.button(i);
+        (x..x + self.w).contains(&mx) && (y..y + self.h).contains(&my)
+    }
+}
+
+impl Session {
+    pub fn new(size: usize, seed: u64) -> Session {
+        let centre = size as f32 / 2.0;
+        Session {
+            game: Game::new(size, seed),
+            cam: Camera { x: centre, y: centre, zoom: 1 },
+            renderer: Renderer::new(),
+            tool: Tool::None,
+            paused: false,
+            speed: 0,
+            help: false,
+            people: false,
+            menu: None,
+            magnified: false,
+            zoomed: Frame::new(1, 1),
+            snap: true,
+            angle: std::f32::consts::FRAC_PI_2,
+            anchor: None,
+            message: String::new(),
+            message_time: 0.0,
+            ticks_owed: 0.0,
+            drag: None,
+            dragged: false,
+            right_was_down: false,
+            mouse: (0, 0),
+            seen: (0, 0, 0),
+        }
+    }
+
+    fn say(&mut self, message: &str) {
+        self.message = message.to_string();
+        self.message_time = 2.5;
+    }
+
+    /// The build menu as it stands: the buildings of the open category (or
+    /// the town hall, before there is one), then the categories.
+    fn menu_rows(&self) -> [Vec<(&'static str, Button)>; 2] {
+        if self.game.hall.is_none() {
+            return [vec![(HALL_BUTTON.0, Button::Pick(HALL_BUTTON.1))], Vec::new()];
+        }
+        let items = self.menu.map_or(Vec::new(), |c| MENU[c].1.iter().map(|&(label, tool)| (label, Button::Pick(tool))).collect());
+        [items, MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()]
+    }
+
+    /// Picks up a tool (or puts it away if it is already in hand), opening its category.
+    pub fn pick(&mut self, tool: Tool) {
+        let offered = if self.game.hall.is_none() { tool == HALL_BUTTON.1 } else { category(tool).is_some() };
+        if offered {
+            self.tool = if self.tool == tool { Tool::None } else { tool };
+            self.menu = category(tool).or(self.menu);
+        }
+    }
+
+    /// One frame: handle input, advance the simulation, draw. `dt` in seconds.
+    pub fn frame(&mut self, input: &Input, dt: f32, frame: &mut Frame) {
+        let (fw, fh) = (frame.w, frame.h);
+        self.mouse = (input.mx, input.my);
+        for key in &input.keys {
+            match *key {
+                Key::Pause => self.paused = !self.paused,
+                Key::Speed(i) => {
+                    self.speed = i.min(SPEEDS.len() - 1);
+                    self.paused = false;
+                }
+                Key::Tool(t) => self.pick(t),
+                Key::Cancel if self.help => self.help = false,
+                Key::Cancel if self.tool == Tool::None => self.menu = None,
+                Key::Cancel => self.tool = Tool::None,
+                Key::Help => self.help = !self.help,
+                Key::People => self.people = !self.people,
+                Key::Snap => {
+                    self.snap = !self.snap;
+                    self.say(if self.snap { "HOUSES SNAP INTO ROWS" } else { "HOUSES GO WHERE YOU PUT THEM" });
+                }
+            }
+        }
+
+        // Clicks on the build menu and on the speed buttons.
+        let rows = self.menu_rows();
+        let tabs = Layout::new(rows[1].len(), fw as i32, fh as i32, (BUTTON_W, BUTTON_H));
+        let items = Layout::new(rows[0].len(), fw as i32, tabs.y, (TILE, TILE));
+        let layouts = [&items, &tabs];
+        let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
+        let menu_top = if rows[0].is_empty() { tabs.y } else { items.y };
+        let speed_x = |k: i32| fw as i32 - 3 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1);
+        let speed_hover = (0..=SPEEDS.len() as i32).find(|&k| (speed_x(k)..speed_x(k) + SPEED_W).contains(&input.mx) && (1..9).contains(&input.my));
+        // The town screen's work order: a click moves a trade up a place.
+        let order_row = (input.my - TOP_BAR - 3).div_euclid(7) - ORDER_LINE;
+        let on_people = self.people && self.game.hall.is_some() && input.mx < PEOPLE_W && input.my >= TOP_BAR;
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people;
+        if input.left_pressed {
+            if let Some(&kind) = self.game.order.get(order_row as usize).filter(|_| on_people && order_row >= 0) {
+                let _ = self.game.apply(Command::Promote(kind));
+            }
+            match hover.map(|(r, i)| rows[r][i].1) {
+                Some(Button::Pick(tool)) => self.pick(tool),
+                Some(Button::Tab(c)) => self.menu = if self.menu == Some(c) { None } else { Some(c) },
+                None => {}
+            }
+            match speed_hover {
+                Some(0) => self.paused = !self.paused,
+                Some(k) => {
+                    self.speed = k as usize - 1;
+                    self.paused = false;
+                }
+                None => {}
+            }
+        }
+
+        // While a building is being placed the wheel turns it, a twelfth of a
+        // quarter-turn a notch; with Ctrl, or with no building in hand, it zooms.
+        let placing = matches!(self.tool, Tool::Build(_));
+        let turning = placing && !input.ctrl;
+        if turning {
+            self.angle += input.wheel as f32 * std::f32::consts::PI / 8.0;
+        }
+        self.move_camera(input, if turning { 0 } else { input.wheel }, dt, fw, fh);
+
+        // Tool under the cursor. Magnified, the world is drawn into a frame
+        // half the size, so its pixels and the cursor's are halved too.
+        let m = if self.magnified { 2 } else { 1 };
+        let (wfw, wfh) = (fw / m, fh / m);
+        let (wx, wy) = self.cam.to_world(wfw, wfh, input.mx / m as i32, input.my / m as i32);
+        let mut ghost = None;
+        match self.tool {
+            Tool::Build(kind) => {
+                if input.left_pressed && !over_ui {
+                    self.anchor = Some((wx, wy));
+                }
+                // The building stands where the mouse went down; dragging away
+                // from there aims its door. Otherwise it keeps the angle it
+                // was last given - it is never turned for the player.
+                let (x, y) = self.anchor.unwrap_or((wx, wy));
+                let (ax, ay) = (wx - x, wy - y);
+                if ax * ax + ay * ay > (3 * self.cam.zoom).pow(2) as f32 {
+                    self.angle = ay.atan2(ax);
+                } else {
+                    self.angle += input.rotate * 7.0 * dt;
+                }
+                let free = Pose { span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
+                // A house in hand settles into the nearest free plot beside a
+                // house, unless Shift is held or it was aimed by dragging.
+                // A bridge in hand is fitted to the water under it.
+                let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { free };
+                let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
+                    self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
+                } else {
+                    free
+                };
+                ghost = Some((pose, self.game.check_place(&pose).err()));
+                if self.anchor.is_some() && !input.left_down {
+                    self.anchor = None;
+                    match self.game.apply(Command::Place(pose)) {
+                        // One town hall, and one mine to a node: the tool is put away.
+                        Ok(()) if kind == Kind::TownHall || kind.quarries().is_some() => self.tool = Tool::None,
+                        Ok(()) => {}
+                        Err(why) => self.say(why),
+                    }
+                }
+            }
+            Tool::Bulldoze if input.left_pressed && !over_ui => {
+                if let Err(why) = self.game.apply(Command::Bulldoze(wx, wy)) {
+                    self.say(why);
+                }
+            }
+            // A click on the town hall opens (or closes) the list of who does what.
+            Tool::None if input.left_pressed && !over_ui && self.game.hall.is_some() && self.game.building_at(wx, wy) == self.game.hall => {
+                self.people = !self.people;
+            }
+            _ => {}
+        }
+        if !matches!(self.tool, Tool::Build(_)) {
+            self.anchor = None;
+        }
+
+        // Simulation.
+        if !self.paused {
+            self.ticks_owed += dt * TICKS_PER_SEC as f32 * SPEEDS[self.speed] as f32;
+            let n = (self.ticks_owed as u32).min(40);
+            for _ in 0..n {
+                self.game.tick();
+            }
+            // If the machine cannot keep up, slow the game rather than fall behind.
+            self.ticks_owed = (self.ticks_owed - n as f32).min(1.0);
+        }
+        let (starved, frozen) = (self.game.starved, self.game.frozen);
+        let parched = self.game.parched;
+        if parched > self.seen.2 {
+            self.say("A VILLAGER HAS DIED OF THIRST - BUILD A WELL");
+        } else if starved > self.seen.0 {
+            self.say("A VILLAGER HAS STARVED");
+        } else if frozen > self.seen.1 {
+            self.say("A VILLAGER HAS FROZEN TO DEATH");
+        }
+        self.seen = (starved, frozen, parched);
+
+        // The world, and over it what the land offers and the ghost of what
+        // is being placed - drawn at the world's own scale.
+        let mut zoomed = std::mem::replace(&mut self.zoomed, Frame::new(1, 1));
+        let hovered = if over_ui { None } else { self.game.building_at(wx, wy) };
+        let hovered_building = hovered.and_then(|i| self.game.buildings[i as usize].as_ref());
+        let mut note: Option<(String, [u8; 3])> = None;
+        let mut details: Vec<String> = Vec::new();
+        {
+            let target: &mut Frame = if m == 2 {
+                zoomed.resize(wfw, wfh);
+                &mut zoomed
+            } else {
+                &mut *frame
+            };
+            self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
+            if let Some((pose, problem)) = &ghost {
+                if pose.kind == Kind::Farm {
+                    self.draw_aura(pose.x, pose.y, target);
+                }
+                if pose.kind.quarries().is_some() {
+                    self.draw_nodes(pose.kind, target);
+                }
+                self.draw_ghost(pose, problem.is_none(), target);
+                note = Some(match problem {
+                    Some(why) => (why.to_string(), WARN),
+                    None => (self.promise(pose), INK),
+                });
+            } else if let Some(b) = hovered_building {
+                if self.tool == Tool::Bulldoze {
+                    self.draw_ghost(&b.pose, false, target);
+                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Hunter) {
+                    // Where its people have worked lately: a mark at each place.
+                    for &(x, y) in &b.trail {
+                        let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
+                        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                            target.blend(fx + dx, fy + dy, [250, 220, 120], 200);
+                        }
+                    }
+                }
+                note = Some((self.describe(b, hovered), INK));
+                details = self.details(b, hovered);
+            }
+        }
+        if m == 2 {
+            // Every world pixel shown as a block of four.
+            for y in 0..fh {
+                let row = (y / 2).min(wfh - 1) * wfw;
+                for x in 0..fw {
+                    frame.px[y * fw + x] = zoomed.px[row + (x / 2).min(wfw - 1)];
+                }
+            }
+        }
+        self.zoomed = zoomed;
+        if let Some((line, color)) = note {
+            // A card under the cursor: the line about it, and below, dimmer,
+            // the figures. Too long for the screen, lines are broken at their dashes.
+            let mut lines: Vec<(String, [u8; 3])> = wrap(&line, fw as i32 - 16).into_iter().map(|l| (l, color)).collect();
+            lines.extend(details.iter().flat_map(|d| wrap(d, fw as i32 - 16)).map(|l| (l, DIM)));
+            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 8;
+            let h = lines.len() as i32 * 8 + 4;
+            let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
+            let y = (input.my + 12).min(menu_top - 6 - h).max(TOP_BAR + 1);
+            frame.rect_blend(x, y, w, h, PANEL, 200);
+            for (k, (part, colour)) in lines.iter().enumerate() {
+                text(frame, x + 4, y + 3 + 8 * k as i32, part, *colour);
+            }
+        }
+
+        self.message_time = (self.message_time - dt).max(0.0);
+        self.draw_hud(frame, &rows, layouts, hover, speed_x);
+    }
+
+    fn move_camera(&mut self, input: &Input, wheel: i32, dt: f32, fw: usize, fh: usize) {
+        // World pixels per screen pixel: half a pixel each when magnified.
+        let z = self.cam.zoom as f32 / if self.magnified { 2.0 } else { 1.0 };
+        self.cam.x += input.pan.0 * 260.0 * z * dt;
+        self.cam.y += input.pan.1 * 260.0 * z * dt;
+
+        // Drag with the right or middle button. A right click that did not drag
+        // puts the current tool away.
+        if input.right_down || input.middle_down {
+            if let Some((lx, ly)) = self.drag {
+                let (dx, dy) = (input.mx - lx, input.my - ly);
+                if dx != 0 || dy != 0 {
+                    self.cam.x -= dx as f32 * z;
+                    self.cam.y -= dy as f32 * z;
+                    self.dragged = true;
+                }
+            }
+            self.drag = Some((input.mx, input.my));
+        } else {
+            if self.right_was_down && !self.dragged {
+                self.tool = Tool::None;
+            }
+            self.drag = None;
+            self.dragged = false;
+        }
+        self.right_was_down = input.right_down;
+
+        // One step in past 1:1 doubles the pixels on screen; one step out undoes it.
+        if wheel > 0 && self.cam.zoom == ZOOMS[0] {
+            self.magnified = true;
+        } else if wheel < 0 && self.magnified {
+            self.magnified = false;
+        } else if wheel != 0 {
+            let i = ZOOMS.iter().position(|&z| z == self.cam.zoom).unwrap_or(0) as i32;
+            let j = (i - wheel).clamp(0, ZOOMS.len() as i32 - 1);
+            if j != i {
+                let before = self.cam.to_world(fw, fh, input.mx, input.my);
+                self.cam.zoom = ZOOMS[j as usize];
+                let after = self.cam.to_world(fw, fh, input.mx, input.my);
+                self.cam.x += before.0 - after.0;
+                self.cam.y += before.1 - after.1;
+            }
+        }
+        let size = self.game.world.size as f32;
+        self.cam.x = self.cam.x.clamp(0.0, size);
+        self.cam.y = self.cam.y.clamp(0.0, size);
+    }
+
+    /// What the land promises a building placed here.
+    fn promise(&self, pose: &Pose) -> String {
+        let g = &self.game;
+        match pose.kind {
+            Kind::Farm => {
+                let land = g.farm_potential(pose.x, pose.y, None);
+                let clearing = if land.forest > 0.05 { format!(" - {:.0}% FOREST TO CLEAR", land.forest * 100.0) } else { String::new() };
+                let wet = match water_bonus(g.water_distance(pose.x, pose.y, WATER_SEARCH)) {
+                    0 => String::new(),
+                    w => format!(" - WATER {w:+}%"),
+                };
+                format!("SOIL {:.0}% - FEEDS {}{clearing}{wet}", land.share * 100.0, land.feeds)
+            }
+            Kind::Hunter => format!("GAME NEARBY: {:.0}", g.game_around(pose.x, pose.y)),
+            Kind::Woodcutter => format!("FOREST NEARBY: {:.0}%", g.forest_around(pose.x, pose.y, 120) * 100.0),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => "ON A NODE - IT WILL NEVER RUN OUT".to_string(),
+            Kind::Mill if g.water_distance(pose.x, pose.y, MILL_WATER + 1.0) <= MILL_WATER => "WATERMILL - GRINDS TWICE AS FAST".to_string(),
+            Kind::Mill => "MILL - NO WATER HERE, SO WIND ONLY".to_string(),
+            Kind::House if g.water_distance(pose.x, pose.y, WELL_REACH + 1.0) > WELL_REACH => "HOUSE - NO OPEN WATER NEAR: IT WILL DRAW ON THE WELLS".to_string(),
+            Kind::Well if g.water_distance(pose.x, pose.y, WELL_SOURCE + 1.0) <= WELL_SOURCE => "WATER SOURCE - DRAWS THREE TIMES AS MUCH".to_string(),
+            kind => kind.name().to_string(),
+        }
+    }
+
+    /// A line about a building: who lives or works there, and how it fares.
+    fn describe(&self, b: &Building, index: Option<u16>) -> String {
+        let (g, kind) = (&self.game, b.kind());
+        if !b.built {
+            let waiting = if kind.wood_cost() > 0 && g.wood == 0 { " - WAITING FOR WOOD" } else { "" };
+            return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / kind.build_work());
+        }
+        let name = match kind {
+            Kind::Mill if b.water <= MILL_WATER => "WATERMILL",
+            Kind::Well if b.water <= WELL_SOURCE => "WATER SOURCE",
+            _ => kind.name(),
+        };
+        let workers = format!("{name} {}/{}", b.workers, kind.jobs());
+        let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
+        match kind {
+            k if k.is_home() && b.residents == 0 => format!("{} - EMPTY", k.name()),
+            k @ (Kind::House | Kind::TownHouse) => {
+                let (beds, grown) = k.beds();
+                let adults = index.map_or(0, |i| g.adults_by_home()[i as usize]);
+                let children = b.residents.saturating_sub(adults);
+                let warm = if b.heat > 0 { " - WARM" } else { "" };
+                let dry = if b.dry { " - NO WATER" } else { "" };
+                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL}{warm}{dry}", k.name(), beds - grown, b.input)
+            }
+            Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
+            Kind::Farm => match b.sweep.as_ref() {
+                Some(s) if s.crop >= CATTLE && s.fenced => format!("{workers} - {} {}{held}", s.herd, FARM_NAMES[s.crop as usize]),
+                Some(s) if s.crop >= CATTLE => format!("{workers} - FENCING FOR {}", FARM_NAMES[s.crop as usize]),
+                Some(s) => {
+                    let second = s.second.map_or(String::new(), |(crop, ..)| format!(" AND {}", FARM_NAMES[crop as usize]));
+                    format!("{workers} - {}{second} - FEEDS {}{held}", FARM_NAMES[s.crop as usize], g.farm_potential(b.pose.x, b.pose.y, index).feeds)
+                }
+                None => workers,
+            },
+            Kind::FirePit => format!("FIRE PIT - {}", if b.heat > 0 { "BURNING" } else { "NO WOOD" }),
+            Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", g.game_around(b.pose.x, b.pose.y)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+                let horse = if g.horsed(b) { " - HORSE-POWERED" } else { "" };
+                format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
+            }
+            Kind::Stable => format!("{workers} - {} HORSES FOR {} MINES", g.horses, g.mines().count()),
+            Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
+            Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
+            Kind::Warehouse => kind.name().to_string(),
+            Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
+            Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
+            Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
+            Kind::Dock if g.salmon_run() => format!("{workers} - THE SALMON ARE RUNNING"),
+            Kind::Dock => format!("{workers} - FISH IN ITS WATERS {:.0} OF {:.0}", g.fish_near(b.pose.x, b.pose.y), g.fish_most_near(b.pose.x, b.pose.y)),
+            Kind::Woodcutter => workers,
+            Kind::Well => format!("{workers}{held}"),
+            Kind::Bridge | Kind::GuardPost => kind.name().to_string(),
+        }
+    }
+
+    /// The figures about a building, below its line: what it has made this
+    /// year and last, and what it can be expected to make in a year; for a
+    /// store, the room it adds and what the village holds.
+    fn details(&self, b: &Building, index: Option<u16>) -> Vec<String> {
+        let g = &self.game;
+        if !b.built {
+            return Vec::new();
+        }
+        if b.kind() == Kind::Market {
+            let held: Vec<String> = Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| format!("{} {}", b.goods[c as usize], c.name())).collect();
+            let stalls = if held.is_empty() { "NOTHING".to_string() } else { held.join(", ") };
+            return vec![
+                format!("ON THE STALLS: {stalls}"),
+                format!("FEEDS AND WATERS THE HOUSES WITHIN {MARKET_REACH:.0} PX - CARTERS BRING UP TO {MARKET_FOOD} FOOD AND {MARKET_WATER} WATER"),
+            ];
+        }
+        if b.kind().is_store() {
+            let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
+            let room = if b.kind() == Kind::Warehouse { &WAREHOUSE_STORE } else { &HALL_STORE };
+            let adds: Vec<String> = main.iter().map(|&c| format!("{} {}", room[c as usize], c.name())).collect();
+            let holds: Vec<String> = main.iter().map(|&c| format!("{} {}", g.stock(c), c.name())).collect();
+            return vec![
+                format!("ROOM FOR {}", adds.join(", ")),
+                format!("THE STORES ARE SHARED - THE VILLAGE HOLDS {}", holds.join(", ")),
+            ];
+        }
+        let product = match b.kind() {
+            Kind::Farm if b.sweep.as_ref().is_some_and(|s| s.crop >= CATTLE) => "MILK, MEAT AND HIDES",
+            Kind::Farm => b.sweep.as_ref().map_or("CROPS", |s| FARM_NAMES[s.crop as usize]),
+            Kind::Woodcutter => "WOOD",
+            Kind::Hunter => "FORAGE",
+            Kind::Dock => "FISH",
+            kind => match crate::sim::npc::output_of(b) {
+                Some(c) => c.name(),
+                None if kind == Kind::Mill => "FLOUR",
+                None => return Vec::new(),
+            },
+        };
+        let mut line = format!("{product}: {} THIS YEAR, {} LAST YEAR", b.made[0], b.made[1]);
+        if let Some(year) = index.and_then(|i| g.expected_year(b, i)) {
+            line.push_str(&format!(" - ABOUT {year} A YEAR WITH A FULL CREW"));
+        }
+        vec![line]
+    }
+
+    /// Tints the ground a farm at (x, y) could reach by what it is worth:
+    /// nothing where nothing grows, red for poor soil, yellow for middling,
+    /// green for good, and a faint orange where another farm already reaches
+    /// (faint, because neighbours can work such ground together). Forest is
+    /// tinted thinly: good land, once the trees are cleared.
+    fn draw_aura(&self, x: f32, y: f32, frame: &mut Frame) {
+        let (fw, fh) = (frame.w, frame.h);
+        let z = self.cam.zoom as f32;
+        let others = self.game.other_farms(None);
+        let reach2 = (FIELD_RADIUS * FIELD_RADIUS) as f32;
+        let r = (FIELD_RADIUS as f32 / z).ceil() as i32;
+        let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
+        for fy in cy - r..=cy + r {
+            for fx in cx - r..=cx + r {
+                let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                if (wx - x).powi(2) + (wy - y).powi(2) >= reach2 {
+                    continue;
+                }
+                let (fertility, forest) = match self.game.soil(wx as i32, wy as i32) {
+                    Soil::Barren => continue,
+                    Soil::Forest(f) => (f, true),
+                    Soil::Open(f) => (f, false),
+                };
+                // A dither keeps the land visible underneath.
+                if (fx + fy) & 1 != 0 || (forest && fy & 2 != 0) {
+                    continue;
+                }
+                let shared = others.iter().any(|o| (o.0 - wx).powi(2) + (o.1 - wy).powi(2) < reach2);
+                let color = if shared {
+                    [240, 150, 40]
+                } else if fertility < 60 {
+                    [226, 70, 60]
+                } else if fertility < 90 {
+                    [232, 204, 70]
+                } else {
+                    [110, 214, 100]
+                };
+                frame.blend(fx, fy, color, if shared { 60 } else { 120 });
+            }
+        }
+    }
+
+    /// While a mine is being placed: a ring round every node in view that a
+    /// mine of this kind could stand on - green if free, red if taken.
+    fn draw_nodes(&self, kind: Kind, frame: &mut Frame) {
+        let (fw, fh) = (frame.w, frame.h);
+        let z = self.cam.zoom as f32;
+        let r = (NODE_REACH / z).max(3.0);
+        for &(x, y, ore) in &self.game.world.nodes {
+            if Some(ore) != kind.quarries() {
+                continue;
+            }
+            let taken = self.game.node_at(kind, x, y).is_some_and(|(_, taken)| taken);
+            let colour = if taken { [226, 70, 60] } else { [110, 214, 100] };
+            let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
+            if cx < -(r as i32) || cy < -(r as i32) || cx > fw as i32 + r as i32 || cy > fh as i32 + r as i32 {
+                continue;
+            }
+            let steps = (r * 8.0) as i32;
+            for k in 0..steps {
+                let a = k as f32 / steps as f32 * std::f32::consts::TAU;
+                frame.blend(cx + (a.cos() * r) as i32, cy + (a.sin() * r) as i32, colour, 220);
+            }
+        }
+    }
+
+    /// The list of who does what, down the left side.
+    fn draw_people(&self, frame: &mut Frame) {
+        let g = &self.game;
+        let c = g.census();
+        let job = |kind: Kind| c.by_job[kind as usize];
+        // Everything edible counts as food here.
+        let flow = &g.flow_yesterday;
+        let eaten = Cargo::EDIBLE.iter().fold([0, 0], |t, &c| [t[0] + flow[c as usize][0], t[1] + flow[c as usize][1]]);
+        let wood = flow[Cargo::Wood as usize];
+        // How the year looks: people, and whether food and wood will last.
+        let (came, died) = g.this_year();
+        let food_days = g.edible() / (g.npcs.len() as u32).max(1);
+        let harvest_in = g.days_to_harvest();
+        let food_outlook = if harvest_in == 0 {
+            format!(" FOOD FOR {food_days} DAYS - HARVEST IS ON")
+        } else {
+            format!(" FOOD FOR {food_days} DAYS - HARVEST IN {harvest_in}")
+        };
+        let (houses, _) = g.housing();
+        // Fuel in logs' worth, and what the houses burn through a winter.
+        let fuel = g.wood + g.coal * COAL_HEAT;
+        let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3];
+        let lines = [
+            (format!("PEOPLE {}", g.villagers()), INK),
+            (format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed), DIM),
+            (format!("CHILDREN {}", c.children), INK),
+            ("WORK ORDER - CLICK TO MOVE UP".to_string(), DIM),
+        ];
+        // The trades in the order they are filled: hands at work of the places there are.
+        let trades = g.order.iter().enumerate().map(|(i, &k)| {
+            let (at, places) = (job(k), c.places[k as usize]);
+            (format!(" {} {} {at}/{places}", i + 1, k.name()), if places == 0 { DIM } else if at < places { WARN } else { GOOD })
+        });
+        let rest = [
+            (format!("AT THE MARKET {}", job(Kind::Market)), INK),
+            (format!("GUARDS {}", job(Kind::TownHall)), INK),
+            (format!("WITHOUT WORK {}", c.no_job), if c.no_job > 0 { WARN } else { INK }),
+            (format!(" BUILDING {}", c.building), DIM),
+            (format!(" CARRYING {}", c.carrying), DIM),
+            (format!(" IDLE {}", c.no_job - c.building - c.carrying), DIM),
+            ("YESTERDAY".to_string(), INK),
+            (format!(" FOOD +{} -{}", eaten[0], eaten[1]), if eaten[1] > eaten[0] { WARN } else { GOOD }),
+            (format!(" WOOD +{} -{}", wood[0], wood[1]), if wood[1] > wood[0] { WARN } else { GOOD }),
+            ("THIS YEAR".to_string(), INK),
+            (format!(" PEOPLE +{came} -{died}"), if died > came { WARN } else { GOOD }),
+            (food_outlook, if food_days < harvest_in { WARN } else { GOOD }),
+            (format!(" FUEL {fuel} - WINTER NEEDS {winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }),
+            ("TAB OR TOWN HALL: HIDE".to_string(), DIM),
+        ];
+        let lines: Vec<(String, [u8; 3])> = lines.into_iter().chain(trades).chain(rest).collect();
+        let w = (lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8).max(PEOPLE_W);
+        frame.rect_blend(0, TOP_BAR, w, lines.len() as i32 * 7 + 5, PANEL, 170);
+        for (i, (line, color)) in lines.iter().enumerate() {
+            text(frame, 4, TOP_BAR + 3 + i as i32 * 7, line, *color);
+        }
+    }
+
+    /// Tints the footprint green (fits) or red (does not), and marks the door side.
+    fn draw_ghost(&self, pose: &Pose, ok: bool, frame: &mut Frame) {
+        let (fw, fh) = (frame.w, frame.h);
+        let z = self.cam.zoom as f32;
+        let color = if ok { [120, 220, 120] } else { [230, 80, 70] };
+        let front = pose.front();
+        let r = ((pose.radius() + 6.0) / z).ceil() as i32 + 1;
+        let (cx, cy) = self.cam.to_frame(fw, fh, pose.x, pose.y);
+        for fy in cy - r..=cy + r {
+            for fx in cx - r..=cx + r {
+                let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                if pose.contains(wx, wy, 0.0) {
+                    frame.blend(fx, fy, color, 120);
+                } else {
+                    // A short stub out of the front shows where the door will be.
+                    let (u, v) = pose.local(wx, wy);
+                    // (A fire pit is round: it has no front.)
+                    if !matches!(pose.kind, Kind::FirePit | Kind::Well | Kind::Bridge) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
+                        frame.blend(fx, fy, [255, 240, 200], 170);
+                    }
+                }
+            }
+        }
+    }
+
+    fn draw_hud(&self, frame: &mut Frame, rows: &[Vec<(&str, Button)>; 2], layouts: [&Layout; 2], hover: Option<(usize, usize)>, speed_x: impl Fn(i32) -> i32) {
+        let (fw, fh) = (frame.w as i32, frame.h as i32);
+        let g = &self.game;
+        frame.rect_blend(0, 0, fw, TOP_BAR, PANEL, 196);
+        // Both rows stop short of the speed buttons and the date at the right.
+        let right = speed_x(0) - 6;
+        let put = |frame: &mut Frame, x: &mut i32, y: i32, s: String, c: [u8; 3]| {
+            if *x + text_width(&s) <= right {
+                text(frame, *x, y, &s, c);
+            }
+            *x += text_width(&s) + 7;
+        };
+
+        // Row 1: the people.
+        let (_, free_beds) = g.housing();
+        let census = g.census();
+        let mut x = 3;
+        let people_x = x;
+        put(frame, &mut x, 2, format!("PEOPLE {}", g.villagers()), INK);
+        let people_hover = (people_x..x).contains(&self.mouse.0) && (0..9).contains(&self.mouse.1);
+        put(frame, &mut x, 2, format!("KIDS {}", census.children), DIM);
+        put(frame, &mut x, 2, format!("FREE BEDS {free_beds}"), if free_beds > 0 { GOOD } else { INK });
+        put(frame, &mut x, 2, format!("NO WORK {}", census.no_job), if census.no_job > 0 { INK } else { DIM });
+        if g.homeless() > 0 {
+            put(frame, &mut x, 2, format!("HOMELESS {}", g.homeless()), WARN);
+        }
+        if g.dry > 0 {
+            put(frame, &mut x, 2, format!("NO WATER {}", g.dry), WARN);
+        }
+        if g.coin > 0 {
+            put(frame, &mut x, 2, format!("COIN {}", g.coin), [240, 208, 110]);
+        }
+        if g.arriving() > 0 {
+            put(frame, &mut x, 2, format!("COMING {}", g.arriving()), DIM);
+        }
+
+        // Row 2: the stores, as a row of coloured chips with a number each.
+        // Only what the village has (and always food and wood). A number turns
+        // amber when the store for it is nearly full. Pointing at a chip names it.
+        let mut x = 3;
+        let mut pointed: Option<String> = None;
+        // All that can be eaten shows as one: the food icon, with the whole
+        // larder listed when pointed at.
+        let mut larder = false;
+        for (i, cargo) in Cargo::ALL.iter().enumerate() {
+            let food = *cargo == Cargo::Food;
+            if !food && Cargo::EDIBLE.contains(cargo) {
+                continue;
+            }
+            let (have, room) = if food { (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum()) } else { (g.stock(*cargo), g.capacity(*cargo)) };
+            if have == 0 && i > 1 {
+                continue;
+            }
+            let label = have.to_string();
+            let w = 14 + text_width(&label);
+            if x + w > right {
+                break;
+            }
+            draw_icon(frame, i, x, 13);
+            text(frame, x + 14, 17, &label, if have * 10 >= room * 9 { WARN } else { INK });
+            if (x - 2..x + w + 3).contains(&self.mouse.0) && (9..TOP_BAR).contains(&self.mouse.1) {
+                let flow = g.flow_yesterday[i];
+                larder = food;
+                pointed = Some(format!("{} {have} OF {room} - YESTERDAY +{} -{}", cargo.name(), flow[0], flow[1]));
+            }
+            x += w + 6;
+        }
+
+        // Right: pause and speed buttons, the date below.
+        for k in 0..=SPEEDS.len() as i32 {
+            let label = if k == 0 { "II".to_string() } else { format!("X{}", SPEEDS[k as usize - 1]) };
+            let on = if k == 0 { self.paused } else { !self.paused && self.speed == k as usize - 1 };
+            let bx = speed_x(k);
+            frame.outline(bx, 1, SPEED_W, 8, if on { [226, 172, 88] } else { [70, 64, 58] });
+            text(frame, bx + (SPEED_W - text_width(&label)) / 2, 3, &label, if on { [250, 226, 170] } else { DIM });
+        }
+        let hours = g.clock.day_frac() * 24.0;
+        let date = format!(
+            "Y{} {} {}  {:02}:{:02}",
+            g.clock.year() + 1,
+            SEASON_NAMES[g.clock.season()],
+            g.clock.day_of_season() + 1,
+            hours as u32,
+            (hours.fract() * 60.0) as u32
+        );
+        text(frame, fw - text_width(&date) - 3, 17, &date, DIM);
+        if people_hover {
+            // Who the village is: grown-ups and children, who works and who does not.
+            let adults = g.villagers() - census.children;
+            let lines = [
+                format!("GROWN-UPS {adults} - CHILDREN {}", census.children),
+                format!("AT WORK {}", adults - census.no_job),
+                format!("WITHOUT WORK {}: BUILDING {}, CARRYING {}, IDLE {}", census.no_job, census.building, census.carrying, census.no_job - census.building - census.carrying),
+                format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
+            ];
+            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 8;
+            let h = lines.len() as i32 * 8 + 4;
+            frame.rect_blend(2, TOP_BAR + 1, w, h, PANEL, 236);
+            frame.outline(2, TOP_BAR + 1, w, h, [110, 100, 86]);
+            for (k, line) in lines.iter().enumerate() {
+                text(frame, 6, TOP_BAR + 4 + 8 * k as i32, line, INK);
+            }
+        } else if larder {
+            // Every kind of food in store, each with its icon.
+            let lines: Vec<(usize, String)> = Cargo::EDIBLE
+                .iter()
+                .map(|&c| {
+                    let flow = g.flow_yesterday[c as usize];
+                    let markets = match g.at_markets(c) {
+                        0 => String::new(),
+                        m => format!(" (+{m} AT MARKETS)"),
+                    };
+                    (c as usize, format!("{} {} OF {}{markets} - YESTERDAY +{} -{}", c.name(), g.stock(c), g.capacity(c), flow[0], flow[1]))
+                })
+                .collect();
+            let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + 22;
+            let h = lines.len() as i32 * 14 + 4;
+            let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
+            frame.rect_blend(tx, TOP_BAR + 1, w, h, PANEL, 236);
+            frame.outline(tx, TOP_BAR + 1, w, h, [110, 100, 86]);
+            for (k, (cargo, line)) in lines.iter().enumerate() {
+                let y = TOP_BAR + 3 + k as i32 * 14;
+                draw_icon(frame, *cargo, tx + 3, y);
+                text(frame, tx + 18, y + 4, line, if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK });
+            }
+        } else if let Some(line) = pointed {
+            let w = text_width(&line) + 6;
+            let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
+            frame.rect_blend(tx, TOP_BAR + 1, w, 9, PANEL, 230);
+            text(frame, tx + 3, TOP_BAR + 3, &line, INK);
+        }
+
+        if self.people && g.hall.is_some() {
+            self.draw_people(frame);
+        }
+
+        // Build menu: on a panel across the bottom, the open category's
+        // buildings above the row of categories.
+        let top = if rows[0].is_empty() { layouts[1].y } else { layouts[0].y } - 3;
+        frame.rect_blend(0, top, fw, fh - top, PANEL, 214);
+        frame.rect(0, top, fw, 1, [86, 76, 64]);
+        for (r, row) in rows.iter().enumerate() {
+            for (i, (label, button)) in row.iter().enumerate() {
+                let (bx, by) = layouts[r].button(i);
+                let active = match *button {
+                    Button::Pick(tool) => self.tool == tool,
+                    Button::Tab(c) => self.menu == Some(c),
+                };
+                let (w, h) = (layouts[r].w, layouts[r].h);
+                frame.rect(bx, by, w, h, if active { [52, 42, 32] } else if r == 1 { [30, 26, 24] } else { [24, 21, 19] });
+                let edge = if active {
+                    [226, 172, 88]
+                } else if hover == Some((r, i)) {
+                    [150, 140, 120]
+                } else {
+                    [70, 64, 58]
+                };
+                frame.outline(bx, by, w, h, edge);
+                match *button {
+                    // A building: its picture, its key in the corner.
+                    // Dimmed while the woodpile cannot pay for it.
+                    Button::Pick(tool) => {
+                        let kind = match tool {
+                            Tool::Build(kind) => Some(kind),
+                            _ => None,
+                        };
+                        draw_picture(frame, building_icon(kind), bx, by, 2);
+                        frame.outline(bx, by, w, h, edge);
+                        if kind.is_some_and(|k| k.wood_cost() > g.wood || k.stone_cost() > g.stone) {
+                            frame.rect_blend(bx + 1, by + 1, w - 2, h - 2, [0, 0, 0], 130);
+                        }
+                        text_shadow(frame, bx + 2, by + 2, &label[..1], if active { [250, 226, 170] } else { INK });
+                    }
+                    // A category: a picture for it, and its name.
+                    Button::Tab(c) => {
+                        draw_picture(frame, building_icon(Some(MENU_PICTURES[c])), bx + 2, by + 2, 1);
+                        text(frame, bx + 17, by + 5, label, if active { [250, 226, 170] } else { INK });
+                    }
+                }
+            }
+        }
+        let layout = if rows[0].is_empty() { layouts[1] } else { layouts[0] };
+
+        // A centred line above the menu; if too long for the screen, broken
+        // into lines that rise from there.
+        let centred = |frame: &mut Frame, y: i32, s: &str, c: [u8; 3]| {
+            let lines = wrap(s, fw - 8);
+            for (k, part) in lines.iter().enumerate() {
+                text_shadow(frame, (fw - text_width(part)) / 2, y - 8 * (lines.len() - 1 - k) as i32, part, c);
+            }
+        };
+        let pointed_tool = hover.filter(|&(r, _)| r == 0).map(|(_, i)| rows[0][i].0);
+        if self.message_time > 0.0 {
+            centred(frame, layout.y - 9, &self.message, WARN);
+        } else if let Some(label) = pointed_tool {
+            // A card for the building under the cursor: what it costs, who
+            // lives or works there, and what it makes.
+            let kind = hover.and_then(|(_, i)| match rows[0][i].1 {
+                Button::Pick(Tool::Build(kind)) => Some(kind),
+                _ => None,
+            });
+            let mut lines: Vec<(String, [u8; 3])> = vec![(label[2..].to_string(), [250, 226, 170])];
+            if let Some(kind) = kind {
+                let hours = kind.build_work() / (DAY_TICKS / 24);
+                let stone = if kind.stone_cost() > 0 { format!(" AND {} STONE", kind.stone_cost()) } else { String::new() };
+                let cost = format!("COSTS {} WOOD{stone} - {hours} HOURS OF LABOUR, UP TO {} BUILDERS", kind.wood_cost(), kind.max_builders());
+                lines.push((cost, if kind.wood_cost() > g.wood || kind.stone_cost() > g.stone { WARN } else { INK }));
+                let people = match kind {
+                    k if k.is_home() => format!("HOUSES {} ADULTS AND {} CHILDREN", k.beds().1, k.beds().0 - k.beds().1),
+                    Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
+                    k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
+                    _ => String::new(),
+                };
+                if !people.is_empty() {
+                    lines.push((people, INK));
+                }
+                lines.extend(kind_makes(kind).into_iter().map(|l| (l, DIM)));
+                if kind == Kind::Smithy {
+                    lines.push(("FORGES ONLY AS MANY TOOLS AS THERE ARE HANDS TO USE THEM".to_string(), DIM));
+                }
+                if kind == Kind::Farm {
+                    lines.push((format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
+                }
+                if kind.uses_tools() {
+                    let faster = (TOOL_BOOST * 100.0) as u32;
+                    lines.push((format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE EACH - 1 IN {TOOL_LIFE} WEARS OUT A DAY"), DIM));
+                }
+            } else {
+                lines.push(("REMOVES A BUILDING OR SITE".to_string(), DIM));
+            }
+            let lines: Vec<(String, [u8; 3])> = lines.into_iter().flat_map(|(l, c)| wrap(&l, fw - 16).into_iter().map(move |part| (part, c))).collect();
+            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 10;
+            let h = lines.len() as i32 * 8 + 6;
+            let (x, y) = ((fw - w) / 2, layout.y - 6 - h);
+            frame.rect_blend(x, y, w, h, PANEL, 236);
+            frame.outline(x, y, w, h, [110, 100, 86]);
+            for (k, (line, colour)) in lines.iter().enumerate() {
+                text(frame, x + 5, y + 4 + 8 * k as i32, line, *colour);
+            }
+        } else if matches!(self.tool, Tool::Build(_)) {
+            let hint = if matches!(self.tool, Tool::Build(k) if k.is_home()) {
+                if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - SCROLL TO TURN - J: SNAP INTO ROWS" }
+            } else {
+                "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"
+            };
+            centred(frame, layout.y - 9, hint, DIM);
+        } else if g.grace_left() > 0 {
+            // One line at a time above the menu: this one only when nothing else has it.
+            let hours = g.grace_left() * 24 / DAY_TICKS as u64 + 1;
+            centred(frame, layout.y - 9, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
+        }
+        if g.hall.is_none() && self.tool == Tool::None && !self.help {
+            centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);
+            centred(frame, fh / 2 - 15, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);
+            centred(frame, fh / 2 - 6, "F1 FOR HELP", DIM);
+            centred(frame, fh / 2 + 3, &format!("MAP {}", g.world.seed), DIM);
+        }
+
+        if self.help {
+            let w = HELP.iter().map(|l| text_width(l)).max().unwrap_or(0) + 12;
+            let h = HELP.len() as i32 * 8 + 10;
+            let (hx, hy) = ((fw - w) / 2, (fh - h) / 2);
+            frame.rect_blend(hx, hy, w, h, PANEL, 226);
+            frame.outline(hx, hy, w, h, [110, 100, 86]);
+            for (i, line) in HELP.iter().enumerate() {
+                text(frame, hx + 6, hy + 6 + i as i32 * 8, line, INK);
+            }
+        }
+    }
+}
