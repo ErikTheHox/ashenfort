@@ -1013,3 +1013,42 @@ fn villagers_sit_by_the_fire_and_take_breaks() {
     }
     assert_eq!(breaks, 0, "nobody sits down while food is short");
 }
+
+/// People standing about go and watch others build; when the building is
+/// finished those near by stop to look, and a flag goes up; and after dark
+/// children at play keep to their own porch.
+#[test]
+fn a_finished_building_draws_a_crowd() {
+    let mut game = bare_game(26);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 210.0, 300.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 180.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::FirePit, 200.0, 256.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    game.set_stock(Cargo::Wood, 400);
+    let site = game.place(pose(Kind::Bakery, 150.0, 256.0, 0.0, 1.0)).unwrap();
+    let centre = (150.0, 256.0);
+    let (mut watchers, mut crowd, mut strays) = (0, 0, 0);
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        let b = game.buildings[site as usize].as_ref().unwrap();
+        if !b.built {
+            watchers += game.npcs.iter().filter(|n| n.state == State::Loiter && n.look == centre).count();
+        }
+        crowd = crowd.max(game.npcs.iter().filter(|n| n.state == State::Cheer && n.look == centre).count());
+        // An hour after sunset, the children still up are by their own door.
+        let (day, t, (_, set)) = (game.clock.day(), game.clock.day_frac(), game.clock.sun());
+        if (set + 0.04..set + 0.05).contains(&t) {
+            let door = |n: &final_defense::sim::npc::Npc| game.buildings[n.home as usize].as_ref().unwrap().door_px();
+            strays += game.npcs.iter().filter(|n| !n.adult(day) && n.state == State::Play && (door(n).0 - n.x).hypot(door(n).1 - n.y) > 9.0).count();
+        }
+    }
+    let b = game.buildings[site as usize].as_ref().unwrap();
+    assert!(b.built && b.raised > 0, "the bakery should be finished, and its flag raised");
+    assert!(watchers > 0, "someone should have gone to watch the building");
+    assert!(crowd >= 3, "a small crowd should have stopped to look at it ({crowd})");
+    assert!(!game.npcs.iter().any(|n| n.state == State::Cheer), "and gone on its way");
+    assert_eq!(strays, 0, "no child at play far from its porch after dark");
+}

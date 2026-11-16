@@ -1,7 +1,8 @@
 //! What villagers are saying and thinking: a small picture in a bubble over
 //! the head. Those who have stopped to talk show what they talk of - their
-//! trade, what they are short of, or nothing much (a heart) - and now and
-//! then someone on their own shows what is on their mind. Drawn over the
+//! trade, what they are short of, or nothing much (a heart) - those looking
+//! at a building just finished show hearts and cheers, and now and then
+//! someone on their own shows what is on their mind. Drawn over the
 //! night's darkness, at full zoom only, and never more than MAX_BUBBLES.
 
 use super::{Camera, Frame};
@@ -27,10 +28,11 @@ pub enum Icon {
     Farmer,
     Traveller,
     Trader,
+    Alarm,
 }
 
 /// Five rows of five: `.` is the bubble, each letter a colour.
-const ICONS: [[&str; 5]; 10] = [
+const ICONS: [[&str; 5]; 11] = [
     ["..g..", ".rrr.", "rrrrr", "rrrrr", ".rrr."],
     ["..b..", "..b..", ".bbb.", "bbbbb", ".bbb."],
     ["..r..", ".rrr.", "rrrrr", ".www.", ".wdw."],
@@ -41,6 +43,7 @@ const ICONS: [[&str; 5]; 10] = [
     [".y.y.", "yyyyy", ".yyy.", "..y..", "..y.."],
     ["...ww", "..wbb", ".w.bb", "w....", "....."],
     [".yyy.", "yyoyy", "yoyoy", "yyoyy", ".yyy."],
+    ["..r..", "..r..", "..r..", ".....", "..r.."],
 ];
 
 fn colour(c: u8) -> Option<[u8; 3]> {
@@ -122,7 +125,13 @@ pub fn bubbles_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             if shown >= MAX_BUBBLES {
                 return;
             }
-            let icon = if talking {
+            let icon = if talking && n.state == State::Cheer {
+                // A burst of hearts and cheers at a building just finished.
+                if (beat + n.id).is_multiple_of(3) {
+                    continue;
+                }
+                if hash2(n.id, beat, 73).is_multiple_of(2) { Icon::Heart } else { Icon::Alarm }
+            } else if talking {
                 if n.state != State::Chat || !(beat + n.id).is_multiple_of(2) {
                     continue;
                 }

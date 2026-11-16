@@ -46,6 +46,9 @@ pub enum State {
     Chat,
     /// Sitting out a break on the bench outside the workplace (till `Npc::chat_until`).
     Rest,
+    /// Stopped to look at a building just finished (till `Npc::chat_until`,
+    /// then `Npc::back`).
+    Cheer,
     /// Carrying food or water from a store to a market.
     ToDeliver,
     ToLoiter,
@@ -219,6 +222,8 @@ pub struct Npc {
     /// are turned toward meanwhile.
     pub chat_until: u64,
     pub look: (f32, f32),
+    /// Moving into a house just built, with a bundle of belongings.
+    pub bundle: bool,
     pub exit: (f32, f32),
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
@@ -267,6 +272,7 @@ impl Npc {
             back: State::Wait,
             chat_until: 0,
             look: (x, y),
+            bundle: false,
             exit: (x, y),
             stroll: NONE,
             drop: NONE,
@@ -379,6 +385,21 @@ impl Game {
         self.npcs = npcs;
     }
 
+    /// Goes to stand by a site near by where people are building, turned to
+    /// it: a little way off, on the side they come from.
+    fn watch_site(&mut self, n: &mut Npc) -> bool {
+        let Some(b) = self.site_at_work(n.x, n.y, WATCH_REACH) else { return false };
+        let (cx, cy, r) = (b.pose.x, b.pose.y, b.kind().radius() + 7.0);
+        let d = (n.x - cx).hypot(n.y - cy).max(1.0);
+        let (ux, uy) = self.unit();
+        let (tx, ty) = (cx + (n.x - cx) / d * r + ux * 4.0, cy + (n.y - cy) / d * r + uy * 4.0);
+        if !self.open_px(tx, ty) {
+            return false;
+        }
+        (n.tx, n.ty, n.look) = (tx, ty, (cx, cy));
+        true
+    }
+
     /// At work by a bench: now and then, down on it for a while - unless the
     /// village is short of food or of wood.
     fn takes_break(&mut self, n: &mut Npc, tick: u64) -> bool {
@@ -473,7 +494,7 @@ impl Game {
                     self.break_camp(n);
                 }
             }
-            State::Chat => {
+            State::Chat | State::Cheer => {
                 if now.tick >= n.chat_until {
                     n.state = n.back;
                 }
@@ -550,7 +571,10 @@ impl Game {
                 }
                 if my_turn {
                     if self.rng.below(24) == 0 {
-                        self.pick_loiter_spot(n);
+                        // One time in three, over to watch people building near by.
+                        if self.rng.below(3) > 0 || !self.watch_site(n) {
+                            self.pick_loiter_spot(n);
+                        }
                         n.timer = IDLE_PAUSE.0 + self.rng.below(IDLE_PAUSE.1 - IDLE_PAUSE.0);
                     }
                     self.decide(n, phase, now.day);
@@ -1373,6 +1397,7 @@ impl Game {
                 }
                 // Nobody goes straight indoors: the house is dark, and the
                 // porch is where the evening is.
+                n.bundle = false;
                 n.state = State::Porch;
                 n.at = NONE;
                 if let Some(Some(home)) = self.buildings.get(n.home as usize) {
@@ -1919,6 +1944,7 @@ impl Game {
         let stage = work / 8;
         if b.progress >= work {
             self.finish(n.site);
+            self.cheers.push(n.site);
             n.site = NONE;
             n.state = State::Wait;
             n.timer = 0;
@@ -1992,6 +2018,16 @@ impl Game {
     fn pick_play_spot(&mut self, n: &mut Npc) {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return };
         let door = home.door_px();
+        // After dark children keep to their own porch.
+        let (rise, set) = self.clock.sun();
+        if !(rise..set).contains(&self.clock.day_frac()) {
+            let own = hash2(n.id, (self.clock.tick / 60) as u32, 21);
+            let (tx, ty) = (door.0 + (own & 7) as f32 - 3.5, door.1 + ((own >> 3) & 7) as f32 - 3.5);
+            if self.open_px(tx, ty) {
+                (n.tx, n.ty) = (tx, ty);
+            }
+            return;
+        }
         let (gx, gy) = ((door.0 / GANG_PATCH) as u32, (door.1 / GANG_PATCH) as u32);
         let gang = hash2(gx, gy, n.id % GANGS);
         // Where the gang is headed: a new spot every GANG_TICKS, on the
@@ -2010,6 +2046,17 @@ impl Game {
             let wear = self.world.wear[self.world.idx(x as usize, y as usize)];
             if wear >= best.1 {
                 best = ((x, y), wear);
+            }
+        }
+        // Every other time, where people are building in the patch, the gang
+        // gathers by the site to watch.
+        if epoch.is_multiple_of(2)
+            && let Some(b) = self.site_at_work(centre.0, centre.1, GANG_PATCH)
+        {
+            let (a, r) = ((gang & 1023) as f32 / 1023.0 * std::f32::consts::TAU, b.kind().radius() + 9.0);
+            let by = (b.pose.x + a.cos() * r, b.pose.y + a.sin() * r);
+            if self.open_px(by.0, by.1) {
+                best = (by, u8::MAX);
             }
         }
         // Each child's own place in the flock, shifting a little as they run.

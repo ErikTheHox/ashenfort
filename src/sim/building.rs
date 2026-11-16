@@ -1481,6 +1481,9 @@ pub struct Building {
     /// A mine whose pair of horses walks its capstan today, fed; a horse
     /// farm whose spare horses were fed today.
     pub horsed: bool,
+    /// The tick at which villagers finished building it (0: it was not
+    /// built by them): a flag flies from it for a while after.
+    pub raised: u64,
     /// Which of its seats is offered next to someone looking for one.
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it

@@ -191,6 +191,8 @@ pub struct Game {
     groups_today: u8,
     next_party: u32,
     pub camps: Vec<Camp>,
+    /// Buildings finished this tick, for the cheer.
+    pub(crate) cheers: Vec<u16>,
     /// Loads for the haulers to move (`Game::plan_hauls`).
     pub hauls: Vec<haul::Haul>,
     /// How many buildings and sites there were when the stores last worked
@@ -298,6 +300,7 @@ impl Game {
             groups_today: 0,
             next_party: 1,
             camps: Vec::new(),
+            cheers: Vec::new(),
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
@@ -364,6 +367,7 @@ impl Game {
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
         }
+        self.celebrate();
         self.step_npcs();
         self.world.decay_wear(tick);
         self.world.grow_crops(tick, self.clock.season());
@@ -778,6 +782,7 @@ impl Game {
             horsed: pose.kind == Kind::Stable,
             making: Cargo::Barrels,
             seat_next: 0,
+            raised: 0,
             policy: [Flow::Auto; GOODS],
             flow: [Flow::Keep; GOODS],
             goods: [0; GOODS],
@@ -1666,6 +1671,8 @@ impl Game {
                 if let Some(k) = best {
                     let h = houses[k];
                     let b = self.buildings[h as usize].as_mut().unwrap();
+                    // The first into a house just built carries a bundle in.
+                    n.bundle = b.residents == 0 && b.raised > 0 && self.clock.tick < b.raised + FLAG_TICKS;
                     b.residents += 1;
                     adults[h as usize] += grown as u8;
                     n.home = h;
@@ -1735,6 +1742,35 @@ impl Game {
                 n.pit = nearest(&pits, &self.buildings, &self.fields, door).map_or(NONE, |(_, p)| p);
             }
         }
+    }
+
+    /// A building just finished: a flag goes up, and whoever built it or is
+    /// standing near - children too - stops to look at it for a moment.
+    fn celebrate(&mut self) {
+        let tick = self.clock.tick;
+        for idx in std::mem::take(&mut self.cheers) {
+            let Some(b) = self.buildings[idx as usize].as_mut() else { continue };
+            b.raised = tick;
+            let (at, reach) = ((b.pose.x, b.pose.y), b.kind().radius() + CHEER_REACH);
+            for n in self.npcs.iter_mut() {
+                let near = (n.x - at.0).hypot(n.y - at.1) < reach;
+                if near && !n.guest && matches!(n.state, State::Wait | State::Build | State::ToBuild | State::Loiter | State::ToLoiter | State::Play | State::Chat) {
+                    // (A talk interrupted is over; a builder's work here is done.)
+                    let back = match n.state {
+                        State::Chat => n.back,
+                        State::Build | State::ToBuild => State::Wait,
+                        state => state,
+                    };
+                    (n.back, n.state, n.chat_until, n.look) = (back, State::Cheer, tick + CHEER_TICKS, at);
+                }
+            }
+        }
+    }
+
+    /// The nearest site where people are building, within `reach` of a point.
+    pub(crate) fn site_at_work(&self, x: f32, y: f32, reach: f32) -> Option<&Building> {
+        let away = |b: &&Building| (b.pose.x - x).hypot(b.pose.y - y);
+        self.sites.iter().filter_map(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.builders > 0 && b.progress > 0 && away(b) < reach).min_by(|a, b| away(a).total_cmp(&away(b)))
     }
 
     /// Villagers who come close to one another by day sometimes stop to

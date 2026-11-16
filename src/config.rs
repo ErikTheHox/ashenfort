@@ -46,6 +46,16 @@ pub const CHAT_REACH: f32 = 8.0;
 pub const CHAT_ODDS: u32 = 12;
 pub const CHAT_TICKS: (u32, u32) = (60, 160);
 pub const CHAT_REST: u64 = 900;
+/// When villagers finish a building, whoever is within CHEER_REACH of it
+/// stops to look for CHEER_TICKS, and a flag flies from it for FLAG_TICKS;
+/// the first to move into a house so new carries a bundle in.
+pub const CHEER_REACH: f32 = 50.0;
+pub const CHEER_TICKS: u64 = 100;
+pub const FLAG_TICKS: u64 = 2 * DAY_TICKS as u64;
+/// Someone standing about within WATCH_REACH of a site where people are
+/// building goes over to watch, one time in three they move; and children
+/// at play gather by one within their patch.
+pub const WATCH_REACH: f32 = 70.0;
 /// A worker at a workshop or a mine with a bench outside sits down on it now
 /// and then: for BREAK_TICKS, one time in BREAK_ODDS each second at work -
 /// about a twentieth of the working day - but never while the village is

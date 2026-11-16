@@ -141,6 +141,11 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Life, part 3: watching and moments (2026-11-16)
+
+- **Watching** (`life_moment_watching.png`): a house frame going up, builders at its door, and a villager standing off to the side turned to the work.
+- **Finished** (`life_moment_finished.png`): the same house a moment after the last plank. A flag flies from the roof, and the people round the fire next door have turned to it with hearts and exclamation marks over their heads.
+
 ## Life, part 2: places to be (2026-11-16)
 
 - **Tavern** (`life_tavern_lanterns.png`, right): four lanterns along the front light the tables, where people sit of an evening.

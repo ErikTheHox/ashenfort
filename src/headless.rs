@@ -246,6 +246,45 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 300.0, y: 256.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("pasture.png"), 4);
         }
+        "moment" => {
+            // A house being built, with people watching; and the moment it
+            // is finished: the crowd, the hearts, the flag.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 256.5, y: 256.5, dx: 0.0, dy: 1.0 });
+            for x in [120.5, 150.5, 180.5, 210.5, 300.5, 330.5, 360.5, 390.5] {
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 180.5, dx: 0.0, dy: 1.0 });
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 330.5, dx: 0.0, dy: -1.0 });
+            }
+            let _ = game.place_built(Pose { span: 0, kind: Kind::FirePit, x: 200.5, y: 256.5, dx: 0.0, dy: 1.0 });
+            game.set_stock(Cargo::Food, 3000);
+            game.set_stock(Cargo::Wood, 400);
+            let site = game.place(Pose { span: 0, kind: Kind::House, x: 150.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
+            let mut frame = Frame::new(240, 135);
+            let cam = Camera { x: 170.0, y: 256.0, zoom: 1 };
+            let mut watched = false;
+            for _ in 0..6 * DAY_TICKS {
+                game.tick();
+                let built = game.buildings[site as usize].as_ref().is_some_and(|b| b.built);
+                let watching = game.npcs.iter().filter(|n| n.state == State::Loiter && n.look == (150.5, 256.5)).count();
+                if !built && !watched && watching >= 2 && game.clock.day_frac() > 0.3 && game.clock.day_frac() < 0.6 {
+                    watched = true;
+                    renderer.render(&game, &cam, &mut frame, 0.0);
+                    save_png(&frame, &Path::new(&args.out).join("moment_watching.png"), 6);
+                }
+                if game.npcs.iter().filter(|n| n.state == State::Cheer).count() >= 3 {
+                    for _ in 0..40 {
+                        game.tick();
+                    }
+                    for _ in 0..8 {
+                        renderer.render(&game, &cam, &mut frame, 0.2);
+                    }
+                    save_png(&frame, &Path::new(&args.out).join("moment_finished.png"), 6);
+                    println!("{} cheering", game.npcs.iter().filter(|n| n.state == State::Cheer).count());
+                    break;
+                }
+            }
+        }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group
             // caught out by nightfall, in camp.

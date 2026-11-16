@@ -473,6 +473,16 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Breaks:** a worker at a workplace with a bench sits down on it now and then, for six seconds
   at a time - about a twentieth of the working day, and the work waits meanwhile. Nobody takes a
   break while the village has less than ten days' food per head, or less than two logs per hearth.
+- **Watching:** someone standing about within 70 px of a site where people are building goes
+  over, one time in three they move, and stands a little way off turned to the work. Children at
+  play gather by a site in their patch every other time their gang moves on.
+- **A building finished:** when villagers finish a building, everyone within 50 px of it who is
+  building there, standing about or at play stops for five seconds and turns to it, hearts and
+  exclamation marks over their heads, and a flag flies from its roof for two days. The first to
+  be given a bed in a house so new carries a bundle home. (A building put up whole - at the start
+  of a scenario - gets neither.)
+- **Children after dark:** from sunset children at play keep to their own porch, until they are
+  called in.
 - **Lamps:** a house is lit while someone is at home, and a workplace's door lamp burns only
   while someone is at work there (or on a break outside). The town hall, the tavern, a baker's
   oven, a smith's forge and a burning fire pit are never dark.

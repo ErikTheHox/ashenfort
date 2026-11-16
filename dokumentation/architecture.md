@@ -189,6 +189,13 @@ turned toward there (`Kind::bench()` gives a workplace's bench; `TAVERN_TABLES` 
 `State::Rest` until `Npc::chat_until`. The benches, tables and lanterns themselves are yard
 things, so walkers go round them - which is why a seat is the open pixel beside its bench.
 
+`Npc::build` notes a finished building in `Game::cheers` (the villagers are out of `Game::npcs`
+while they are stepped); `Game::celebrate` handles it at the start of the next tick: it sets
+`Building::raised` (the flag is drawn from it for `FLAG_TICKS`) and puts those near into
+`State::Cheer`, which ends like a talk. `Game::site_at_work` finds a site being built near a
+point, for the watchers (`watch_site`) and the children's gangs (`pick_play_spot`).
+`Npc::bundle` is set by `assign` and cleared on the porch.
+
 Each villager's hours are shifted by `Npc::stagger`, from `-T_EARLY` to `1 - T_EARLY` of
 `T_STAGGER`.
 

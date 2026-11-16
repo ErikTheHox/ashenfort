@@ -151,6 +151,7 @@ impl Renderer {
         stalls_pass(game, cam, frame);
         yards_pass(game, cam, frame);
         boats_pass(game, cam, self.time, frame);
+        flags_pass(game, cam, self.time, frame);
         people_pass(game, cam, self.time, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
@@ -525,9 +526,10 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (Act::Chop, None)
             } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
                 (Act::Hammer, game.buildings.get(n.site as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)))
-            } else if n.state == State::Chat || (matches!(n.state, State::Loiter | State::Rest) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6) {
-                // Turned to whoever they are talking with; or, in their
-                // place, to the fire, the table or the street.
+            } else if matches!(n.state, State::Chat | State::Cheer) || (matches!(n.state, State::Loiter | State::Rest) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6) {
+                // Turned to whoever they are talking with, or the building
+                // just finished; or, in their place, to the fire, the table,
+                // the street or the work they are watching.
                 (Act::Stand, Some(n.look))
             } else {
                 (Act::Stand, Some((n.tx, n.ty)))
@@ -546,15 +548,17 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             };
             let (frames, fps) = act.frames();
             let step = ((time + (hash2(n.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames;
-            // Logs, a basket of mushrooms and berries, meat, fish, stone; else a sack.
-            let load = (n.carry > 0).then_some(match n.cargo {
+            // Logs, a basket of mushrooms and berries, meat, fish, stone; else a
+            // sack. Or all they own in a bundle, on the way to a new house.
+            let load = if n.bundle && n.carry == 0 { Some([198, 170, 120]) } else { None };
+            let load = load.or((n.carry > 0).then_some(match n.cargo {
                 Cargo::Wood => [126, 92, 58],
                 Cargo::Food => [176, 128, 74],
                 Cargo::Meat => [150, 62, 52],
                 Cargo::Fish => [170, 184, 192],
                 Cargo::Stone => [140, 138, 132],
                 _ => [222, 200, 140],
-            });
+            }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
             let fig = Figure { face, act, step, head, body, load, lamp: watch };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
@@ -837,6 +841,31 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 frame.put(fx + k * hx - 2 * hy, fy + k * hy + 2 * hx, [50, 38, 30]);
                 frame.put(fx + k * hx + 2 * hy, fy + k * hy - 2 * hx, [50, 38, 30]);
             }
+        }
+    }
+}
+
+/// A flag flies for a while from a building the villagers have just
+/// finished: a pole at its middle, the cloth streaming, never still.
+fn flags_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let tick = game.clock.tick;
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.raised > 0 && tick < b.raised + crate::config::FLAG_TICKS) else { continue };
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
+        if fx < -8 || fy < -8 || fx > frame.w as i32 + 8 || fy > frame.h as i32 + 8 {
+            continue;
+        }
+        for dy in 0..5 {
+            frame.put(fx, fy - dy, [60, 46, 36]);
+        }
+        let wave = ((time * 4.0) as u32 + i as u32) % 2;
+        for dx in 1..=4i32 {
+            let lift = ((dx as u32 + wave) % 2) as i32;
+            frame.put(fx + dx, fy - 4 + lift, [214, 60, 48]);
+            frame.put(fx + dx, fy - 3 + lift, [236, 220, 190]);
         }
     }
 }

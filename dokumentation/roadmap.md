@@ -133,6 +133,6 @@ Bubbles are small (7 x 7) and hidden when zoomed out; breaks and talks cost real
    lamps lit only while someone is home or at work. *(done)*
 3. Watching and moments: idle villagers and children watch work and building; children chase
    through anything walkable and keep to the porch after dark; a finished building gets a small
-   crowd, a burst of hearts and a flag, and its first resident moves in with a bundle.
+   crowd, a burst of hearts and a flag, and its first resident moves in with a bundle. *(done)*
 4. The market is stocked by the haulers' pull, and people fetch food and water there while a stall
    is minded; people walking at night keep together.
