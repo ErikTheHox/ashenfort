@@ -1,12 +1,16 @@
-# Twice the scale: villagers and every building but the bridge
+# Twice the scale: villagers, buildings, roads and bridges
 
 Screenshots from branch `scale-x2` (2026-11-16), taken with the headless scenarios
 (`--scenario gallery`, `--scenario look`). "Before" is `main` at `39073bf`.
 What changed and why is in [roadmap.md](../roadmap.md) (*Size of things*).
 
-At the new scale: the grown villagers and every building except the bridge, which keeps its width until the roads are widened.
+At the new scale: the grown villagers, every building, and roads and bridges.
 
-Still at the old scale: the bridge, trees, animals, roads and the map generator.
+- **Roads** wear in about ten pixels wide: a 2×2 footstep, and walkers straying up to three pixels.
+- **Walking speed** is doubled to 1.4 px a tick, so walks across the doubled town take as long as before.
+- **Bridges:** old roads are six pixels across, old bridges thirteen wide, and the player's bridge seventeen.
+
+Still at the old scale: trees, animals and the map generator. The map stays 16384 across, so it plays like a map half that size.
 
 ## Every pose of a grown villager
 
@@ -96,6 +100,12 @@ Before: the old gallery, every building at the old scale. After: the house, the 
 | ![](village_noon_before.png) | ![](village_noon_after.png) |
 | ![](village_night_before.png) | ![](village_night_after.png) |
 
+In summer, with the roads worn in:
+
+| Before | After |
+|---|---|
+| ![](village_summer_before.png) | ![](village_summer_after.png) |
+
 ## What to look at
 
 - **Villager size (4×3):**
@@ -104,5 +114,5 @@ Before: the old gallery, every building at the old scale. After: the house, the 
   - The two walking frames are mirror images: one hand forward and the other back, then the other way round.
 - **Job colour:** seen from above, the head covers the middle of the shoulders. A villager's job colour now shows on 2 of the figure's 8 pixels, against 2 of 4 on the old 2×2 villager.
 - **Houses (21×21):** hip lines, roof textures, roof windows, a 3×3 chimney, the porch with a bench in front, and the woodbox, kitchen garden and washing line behind.
-- **Not done yet:** the bridge, trees, animals, roads and the map generator, at the new scale.
+- **Not done yet:** trees, animals and the map generator, at the new scale.
 - **Light at night:** fire pits, doors and lit homes cast pools twice as wide, in the same proportion to the buildings as before.
