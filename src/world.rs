@@ -133,7 +133,16 @@ pub const M_CLOTH: u8 = 97;
 pub const M_MORTAR: u8 = 100;
 /// A lantern on its post.
 pub const M_LANTERN: u8 = 101;
-pub const MATERIALS: usize = 102;
+/// A kitchen garden within a house's own square: part of the building's
+/// footprint, but drawn as a garden and standing no higher than the ground.
+pub const M_GARDEN: u8 = 102;
+pub const MATERIALS: usize = 103;
+
+/// Does this cover stand up from the ground - a building, not its garden?
+#[inline]
+pub fn stands_up(c: u8) -> bool {
+    c >= C_BUILDING && c != M_GARDEN
+}
 
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]

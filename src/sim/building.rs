@@ -556,8 +556,6 @@ impl Pose {
     /// and back, but only the front of the tavern, with sheds behind it.
     fn wall_window(&self, u: f32, v: f32) -> bool {
         let (wall, at, back): (f32, &[f32], bool) = match self.kind {
-            // Not on the woodshed in an L-shaped cottage's corner.
-            Kind::House if self.house_shape().0 == 1 && v > 0.0 && (u * if self.house_shape().1 { -1.0 } else { 1.0 }) > 2.5 => return false,
             Kind::House => (10.5, &[-4.5, 3.5], true),
             Kind::TownHouse => (12.0, &[-16.5, -6.5, 6.5, 16.5], true),
             Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
@@ -606,6 +604,10 @@ impl Pose {
             } else {
                 M_EDGE
             };
+        }
+        // A cottage's wall along the garden within its square.
+        if [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().any(|&(du, dv)| self.in_garden(u + du, v + dv)) {
+            return M_EDGE;
         }
         // Which part this pixel belongs to, and where in it.
         let part = parts.iter().position(|p| p.holds(u, v, -1.0)).unwrap_or(0);
@@ -697,10 +699,10 @@ impl Pose {
                 let (shape, flip) = self.house_shape();
                 // Across the house, mirrored for some: the door stays in the middle.
                 let qu = if flip { -pu } else { pu };
-                let chimney = (3.5..6.5).contains(&qu) && (-8.5..-5.5).contains(&pv);
-                let soot = (qu - 5.0).abs() < 2.5 && (pv + 7.0).abs() < 2.5;
-                // A woodshed: a lean-to of planks over stacked logs, their ends to the front.
-                let shed = |front_v: f32| if pv > front_v { M_LOGS } else if (pv.round() as i32).rem_euclid(3) == 0 { M_BARREL + 1 } else { M_BARREL };
+                // The chimney at the back, on the house's own side of a narrow one.
+                let stack = if shape == 2 { -6.0 } else { 5.0 };
+                let chimney = (qu - stack).abs() < 1.5 && (-8.5..-5.5).contains(&pv);
+                let soot = (qu - stack).abs() < 2.5 && (pv + 7.0).abs() < 2.5;
                 let across = |centre: f32| {
                     let d = pv - centre;
                     if d.abs() < 0.5 { M_RIDGE } else { texture(roof(style, front * d.signum()), style, d.abs(), pu, soot as i32) }
@@ -714,11 +716,9 @@ impl Pose {
                     M_CHIMNEY
                 } else {
                     match shape {
-                        1 if pv > 0.5 && qu > 2.5 => shed(6.5),
                         1 if pv > 0.5 => along(-3.5),
                         1 => across(-4.5),
-                        2 if qu > 4.5 => shed(6.5),
-                        2 => along(-2.5),
+                        2 => along(-3.5),
                         _ => pyramid(style, soot as i32),
                     }
                 }
@@ -1098,7 +1098,9 @@ impl Pose {
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
             let rim = !parts.iter().any(|p| p.holds(u, v, -1.0));
-            world.cover[i] = if hash01(x as u32, y as u32, 57) < progress {
+            world.cover[i] = if self.in_garden(u, v) {
+                if progress >= 1.0 { M_GARDEN } else { M_SITE }
+            } else if hash01(x as u32, y as u32, 57) < progress {
                 self.material(style, slots, u, v)
             } else if rim {
                 M_FRAME
@@ -1479,8 +1481,9 @@ impl Pose {
             return;
         }
         let front = self.front();
+        let (mid, half) = self.frontage();
         self.pixels(4.0, |x, y, u, v| {
-            if u.abs() < 8.0 && v > front && v < front + 4.0 {
+            if (u - mid).abs() < half - 1.0 && v > front && v < front + 4.0 {
                 f(x, y);
             }
         });
@@ -1552,16 +1555,45 @@ impl Pose {
     }
 
     /// A cottage's shape, from where it stands: 0 or 3 under a hipped roof
-    /// (3 with crates stacked behind), 1 an L with a woodshed in its corner,
-    /// 2 gabled with a woodshed lean-to; and whether it is mirrored.
+    /// (3 with crates stacked behind), 1 an L with a garden in its front
+    /// corner, 2 a narrow gabled house with a garden all down one side; and
+    /// whether it is mirrored. The footprint is the same square for all.
     pub fn house_shape(&self) -> (u8, bool) {
         let h = hash2(self.x as u32, self.y as u32, 66);
         ((h % 4) as u8, (h >> 8) & 1 == 1)
     }
 
+    /// Is this pixel of a cottage's square (walls included) its garden?
+    pub fn in_garden(&self, u: f32, v: f32) -> bool {
+        if self.kind != Kind::House {
+            return false;
+        }
+        let (shape, flip) = self.house_shape();
+        let qu = if flip { -u } else { u };
+        qu > 2.5 && (shape == 2 || (shape == 1 && v > 0.5))
+    }
+
+    /// The front of a home that is house, not garden: its middle across, and half its width.
+    fn frontage(&self) -> (f32, f32) {
+        let (shape, flip) = self.house_shape();
+        if self.kind == Kind::House && (shape == 1 || shape == 2) { (if flip { 3.5 } else { -3.5 }, 6.0) } else { (0.0, 9.0) }
+    }
+
+    /// A unit of food from the kitchen gardens, in the `harvest`th harvest:
+    /// a narrow cottage's garden down its side gives twice as much, an L's
+    /// corner a third more.
+    pub fn garden_food(&self, harvest: u32) -> u32 {
+        match self.house_shape().0 {
+            2 => 2,
+            1 => 1 + harvest.is_multiple_of(3) as u32,
+            _ => 1,
+        }
+    }
+
     /// A point on the porch, `along` (-1..=1) from one end to the other.
     pub fn porch_spot(&self, along: f32) -> (f32, f32) {
-        let (u, v) = (along * 6.0, self.front() + 2.0);
+        let (mid, half) = self.frontage();
+        let (u, v) = (mid + along * (half - 3.0), self.front() + 2.0);
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 

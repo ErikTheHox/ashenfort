@@ -197,7 +197,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
         let cov = w.cover[i];
-        if cov >= C_BUILDING {
+        if stands_up(cov) {
             if cov == M_EMBER {
                 // A fire with no wood is cold ash.
                 if w.wear[i] == 0 {
@@ -260,7 +260,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 f = (f * 226) >> 8;
             }
             pal.mat[M_FRAME as usize]
-        } else if cov == C_GARDEN {
+        } else if cov == C_GARDEN || cov == M_GARDEN {
             // Rows of green on dark earth, with something red or yellow
             // ripening here and there; bare under the snow.
             if snow_roll < pal.snow_wall {
@@ -319,12 +319,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.
-    if can == 0 && w.cover[i] < C_BUILDING {
+    if can == 0 && !stands_up(w.cover[i]) {
         let shaded = shadow.iter().take_while(|s| s.0 != 0 || s.1 != 0).enumerate().any(|(k, &(dx, dy))| {
             let (sx, sy) = (x as i32 + dx, y as i32 + dy);
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
-                w.cover[j] >= C_BUILDING || (k == 0 && w.canopy[j] != 0)
+                stands_up(w.cover[j]) || (k == 0 && w.canopy[j] != 0)
             }
         });
         if shaded {
@@ -360,7 +360,7 @@ fn snow_lies(w: &World, pal: &Pal, x: usize, y: usize, roll: u32) -> bool {
         let (px, py) = (x as i32 + dx, y as i32 + dy);
         if w.inside(px, py) {
             let j = py as usize * w.size + px as usize;
-            if w.cover[j] >= C_BUILDING {
+            if stands_up(w.cover[j]) {
                 built = true;
             } else {
                 worn = worn.max(w.wear[j] as u32 >> (k / 8));

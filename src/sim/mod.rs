@@ -1595,8 +1595,9 @@ impl Game {
         // Kitchen gardens: a little from behind every lived-in house, in the
         // warm half of the year.
         if (season == SUMMER || season == AUTUMN) && day.is_multiple_of(GARDEN_DAYS) {
-            let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0).map(|b| (b.pose.x, b.pose.y)).collect();
-            let grown: u32 = homes.into_iter().map(|at| self.put_near(Cargo::Food, 1, at)).sum();
+            let harvest = day / GARDEN_DAYS;
+            let homes: Vec<(f32, f32, u32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0).map(|b| (b.pose.x, b.pose.y, b.pose.garden_food(harvest))).collect();
+            let grown: u32 = homes.into_iter().map(|(x, y, food)| self.put_near(Cargo::Food, food, (x, y))).sum();
             self.tally(Cargo::Food, grown, 0);
         }
         self.tend_herds(day);
