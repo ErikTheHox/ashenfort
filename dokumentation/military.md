@@ -74,6 +74,19 @@ keep a stock in hand so a garrison can be refilled when it is needed.
    - **Fleeing:** villagers who see the dead within 64 px run for the nearest building with a way
      in that is not burning, and hide there till the dead are gone.
    - **Not in tests:** `Game::raids` is on for real games only.
-4. Lances: forming up, hunting, the front line and the bowmen behind it, arrows in flight.
+4. Lances: forming up, hunting, the front line and the bowmen behind it, arrows in flight. *Done*
+   (`sim::war`):
+   - **Forming up:** while any of the dead are within 900 px of the town hall, the soldiers at
+     their garrisons form lances: up to 5 spearmen and bowmen up to 20 in all.
+   - **Mustering:** each lance musters at a garrison door - till all are in place, or 30 seconds.
+   - **Marching:** then it marches by its own flow field on the nearest of the dead:
+     - The spearmen side by side across the front, the bowmen in rows of eight behind.
+     - It halts with its front at spear's reach, or, all bowmen, at 63 px.
+   - **Spearmen** strike within 7 px for two blows every 2 seconds.
+   - **Bowmen** loose an arrow every 2.5 seconds at the dead within 90 px. It flies, lands up to
+     3 px off, and strikes what is within 3 px of where it lands.
+   - **Refilling:** a bowman with an empty quiver fetches more from the nearest store with arrows
+     within 400 px - the arrow supply is for this - and refills at the garrison on getting back.
+   - **Standing down:** when the dead are gone, the lances go back to their garrisons.
 5. Armour: leatherworker, iron armour.
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.

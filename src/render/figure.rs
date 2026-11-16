@@ -183,7 +183,7 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
             for k in -1..=1 {
                 frame.put(bx + rx * k, by + ry * k, BOW);
             }
-            if f.act == Act::Shoot && f.step % 2 == 0 {
+            if f.act == Act::Shoot && f.step.is_multiple_of(2) {
                 frame.put(bx + fx, by + fy, STEEL);
                 frame.put(bx, by, STRING);
             }

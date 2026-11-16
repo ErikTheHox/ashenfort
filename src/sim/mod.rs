@@ -107,6 +107,11 @@ pub struct Game {
     pub soldiers: Vec<war::Soldier>,
     /// How many have enlisted since the start.
     pub enlisted: u32,
+    /// The lances out against the dead, and the arrows in the air.
+    pub lances: Vec<war::Lance>,
+    pub arrows_flying: Vec<war::Arrow>,
+    /// The dead put down.
+    pub slain: u32,
     /// The dead walking, where they come from, how many groups have set out,
     /// and the next one's number.
     pub skeletons: Vec<dead::Skeleton>,
@@ -276,6 +281,9 @@ impl Game {
             npcs: Vec::new(),
             soldiers: Vec::new(),
             enlisted: 0,
+            lances: Vec::new(),
+            arrows_flying: Vec::new(),
+            slain: 0,
             skeletons: Vec::new(),
             raid_from: None,
             raids_sent: 0,

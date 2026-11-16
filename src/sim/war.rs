@@ -1,10 +1,12 @@
-//! The military: soldiers recruited into their garrisons, kept and drilled.
+//! The military: soldiers recruited into their garrisons, kept and drilled,
+//! and sent out in lances against the dead.
 //!
 //! A soldier is no longer a villager: on enlisting they leave the villagers
 //! (their job and their bed) and are kept here, with a simpler life of
 //! their own.
 
-use super::building::Kind;
+use super::building::{Kind, NONE};
+use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, build_field};
 use super::npc::{Cargo, MEALS};
 use super::*;
 
@@ -22,6 +24,36 @@ pub enum Duty {
     ToGarrison,
     /// At the garrison: inside, or drilling in its yard by day.
     Garrison,
+    /// In a lance, in their place in it.
+    Line,
+    /// Out of arrows: off to the store `Soldier::store` for more.
+    Refill,
+}
+
+/// A lance: up to LANCE_SIZE soldiers who form up at a garrison and go out
+/// together after the dead - a front line of spearmen and the bowmen in rows
+/// behind it.
+pub struct Lance {
+    /// Spearmen first, then bowmen; each one's place is their order here.
+    pub members: Vec<u32>,
+    /// The middle of the front line, and the way it faces.
+    pub anchor: (f32, f32),
+    pub facing: (f32, f32),
+    /// Forming up, since this tick; else out.
+    pub mustering: Option<u64>,
+    /// The way to the dead, and the cell it leads to.
+    field: Option<Field>,
+    goal: (i32, i32),
+}
+
+/// An arrow in flight.
+pub struct Arrow {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    /// Ticks until it comes down.
+    pub left: u16,
 }
 
 pub struct Soldier {
@@ -41,12 +73,37 @@ pub struct Soldier {
     /// Drilling in the yard (and so drawn), turned toward `look`.
     pub drilling: bool,
     pub look: (f32, f32),
+    /// The lance they are in (an index into `Game::lances`), if any; ticks
+    /// till they can strike or shoot again, and since they last did.
+    pub lance: u16,
+    pub cool: u16,
+    pub fought: u16,
+    /// The store they are fetching arrows from.
+    pub store: u16,
 }
 
 impl Soldier {
     fn new(id: u32, x: f32, y: f32, garrison: u16, arm: Arm) -> Soldier {
         let arrows = if arm == Arm::Bow { ARROWS_CARRIED as u8 } else { 0 };
-        Soldier { id, x, y, garrison, arm, arrows, hunger: 0, wounds: 0, duty: Duty::ToGarrison, path: Vec::new(), next: 0, drilling: false, look: (x, y + 1.0) }
+        Soldier {
+            id,
+            x,
+            y,
+            garrison,
+            arm,
+            arrows,
+            hunger: 0,
+            wounds: 0,
+            duty: Duty::ToGarrison,
+            path: Vec::new(),
+            next: 0,
+            drilling: false,
+            look: (x, y + 1.0),
+            lance: NONE,
+            cool: 0,
+            fought: u16::MAX,
+            store: NONE,
+        }
     }
 
     /// Is the soldier out where they can be seen?
@@ -168,19 +225,27 @@ impl Game {
         self.soldiers.retain(|s| s.garrison != garrison);
     }
 
-    /// One tick for every soldier: walking to the garrison, and by day the
-    /// first DRILL_PLACES drilling in its yard in rows - the bowmen facing
-    /// the targets, the spearmen the rack.
+    /// One tick for the military: lances formed while the dead are near,
+    /// soldiers walking, drilling, standing in line and fighting, and the
+    /// arrows in the air.
     pub(super) fn step_soldiers(&mut self) {
+        if self.clock.tick.is_multiple_of(20) {
+            self.form_lances();
+        }
+        self.step_lances();
         let t = self.clock.day_frac();
         let (wake, evening, _) = self.clock.schedule();
         let daytime = t >= wake && t < evening;
         let mut drilled = vec![0usize; self.buildings.len()];
-        for s in self.soldiers.iter_mut() {
+        let mut soldiers = std::mem::take(&mut self.soldiers);
+        for s in soldiers.iter_mut() {
+            s.cool = s.cool.saturating_sub(1);
+            s.fought = s.fought.saturating_add(1);
             match s.duty {
                 Duty::ToGarrison => {
                     if walk(s, SOLDIER_SPEED) {
                         s.duty = Duty::Garrison;
+                        self.fill_quiver(s, s.garrison);
                     }
                 }
                 Duty::Garrison => {
@@ -194,8 +259,289 @@ impl Game {
                         s.look = b.pose.world(u, -40.0);
                     }
                 }
+                Duty::Line => self.fight(s),
+                Duty::Refill => {
+                    let Some(door) = self.buildings.get(s.store as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else {
+                        s.duty = Duty::Line;
+                        continue;
+                    };
+                    if (door.0 - s.x).hypot(door.1 - s.y) < 4.0 {
+                        let got = self.take(s.store, Cargo::Arrows, (ARROWS_CARRIED / ARROW_SHEAF).saturating_sub(s.arrows as u32 / ARROW_SHEAF));
+                        self.tally(Cargo::Arrows, 0, got);
+                        s.arrows = (s.arrows as u32 + got * ARROW_SHEAF).min(ARROWS_CARRIED) as u8;
+                        s.duty = Duty::Line;
+                    } else {
+                        self.step_to(s, door);
+                    }
+                }
             }
         }
+        self.soldiers = soldiers;
+        self.fly_arrows();
+    }
+
+    /// A bowman tops up their quiver from the stores nearest `at`.
+    fn fill_quiver(&mut self, s: &mut Soldier, garrison: u16) {
+        if s.arm != Arm::Bow || s.arrows as u32 >= ARROWS_CARRIED {
+            return;
+        }
+        let at = self.buildings.get(garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
+        let want = (ARROWS_CARRIED - s.arrows as u32).div_ceil(ARROW_SHEAF);
+        let got = self.take_near(Cargo::Arrows, want, at);
+        self.tally(Cargo::Arrows, 0, got);
+        s.arrows = (s.arrows as u32 + got * ARROW_SHEAF).min(ARROWS_CARRIED) as u8;
+    }
+
+    /// While any of the dead are within THREAT_RADIUS of the town hall, the
+    /// soldiers at their garrisons form lances: up to LANCE_FRONT spearmen
+    /// and the rest of LANCE_SIZE bowmen - three bows to a spear - each lance
+    /// mustering at the door of its first man's garrison.
+    fn form_lances(&mut self) {
+        let (cx, cy) = self.centre();
+        if !self.dead_near(cx, cy, THREAT_RADIUS) {
+            return;
+        }
+        let free = |arm: Arm| -> Vec<usize> { (0..self.soldiers.len()).filter(|&i| self.soldiers[i].lance == NONE && self.soldiers[i].arm == arm && matches!(self.soldiers[i].duty, Duty::Garrison | Duty::ToGarrison)).collect() };
+        let (mut spears, mut bows) = (free(Arm::Spear), free(Arm::Bow));
+        while !spears.is_empty() || !bows.is_empty() {
+            let front: Vec<usize> = spears.drain(..spears.len().min(LANCE_FRONT)).collect();
+            let back: Vec<usize> = bows.drain(..bows.len().min(LANCE_SIZE - front.len())).collect();
+            let first = front.first().or(back.first()).copied().unwrap_or(0);
+            let muster = self.buildings.get(self.soldiers[first].garrison as usize).and_then(|b| b.as_ref()).map_or((cx, cy), |b| b.door_px());
+            let k = self.lances.len() as u16;
+            let mut members = Vec::new();
+            for &i in front.iter().chain(back.iter()) {
+                let s = &mut self.soldiers[i];
+                // Out of the door, if they were inside.
+                if s.duty == Duty::Garrison {
+                    (s.x, s.y) = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map_or(muster, |b| b.door_px());
+                }
+                (s.lance, s.duty, s.drilling) = (k, Duty::Line, false);
+                s.path.clear();
+                members.push(s.id);
+            }
+            self.lances.push(Lance { members, anchor: muster, facing: (0.0, 1.0), mustering: Some(self.clock.tick), field: None, goal: (-1, -1) });
+        }
+    }
+
+    /// Moves every lance: mustering until all are in their places (or
+    /// MUSTER_TICKS have gone by), then out toward the nearest of the dead,
+    /// halting when they are near - the front line close up, a lance of
+    /// bowmen alone at a distance. With no dead left near the town, home.
+    fn step_lances(&mut self) {
+        let (cx, cy) = self.centre();
+        let mut k = 0;
+        while k < self.lances.len() {
+            let ids: std::collections::HashSet<u32> = self.soldiers.iter().map(|s| s.id).collect();
+            self.lances[k].members.retain(|id| ids.contains(id));
+            let threat = self.dead_near(cx, cy, THREAT_RADIUS * 1.2);
+            if self.lances[k].members.is_empty() || !threat {
+                self.stand_down(k);
+                continue;
+            }
+            let lance = &self.lances[k];
+            let target = self.skeletons.iter().map(|d| (d.x, d.y)).min_by(|a, b| {
+                let da = (a.0 - lance.anchor.0).powi(2) + (a.1 - lance.anchor.1).powi(2);
+                let db = (b.0 - lance.anchor.0).powi(2) + (b.1 - lance.anchor.1).powi(2);
+                da.total_cmp(&db)
+            });
+            let Some(target) = target else {
+                self.stand_down(k);
+                continue;
+            };
+            let (dx, dy) = (target.0 - lance.anchor.0, target.1 - lance.anchor.1);
+            let d = dx.hypot(dy).max(0.01);
+            if let Some(since) = lance.mustering {
+                // Formed up, facing the dead, before setting out.
+                let formed = self.lances[k].members.iter().enumerate().all(|(place, id)| {
+                    let at = self.place_in(k, place);
+                    self.soldiers.iter().find(|s| s.id == *id).is_none_or(|s| (s.x - at.0).hypot(s.y - at.1) < 6.0)
+                });
+                self.lances[k].facing = (dx / d, dy / d);
+                if formed || self.clock.tick >= since + MUSTER_TICKS {
+                    self.lances[k].mustering = None;
+                }
+                k += 1;
+                continue;
+            }
+            let spears = self.lances[k].members.iter().any(|id| self.soldiers.iter().any(|s| s.id == *id && s.arm == Arm::Spear));
+            let hold = if spears { SPEAR_REACH + 3.0 } else { BOW_RANGE * 0.7 };
+            self.lances[k].facing = (dx / d, dy / d);
+            if d > hold {
+                self.advance(k, target);
+            }
+            k += 1;
+        }
+    }
+
+    /// One step of the lance's front toward `target`, by the lance's own
+    /// flow field, made afresh as the dead move.
+    fn advance(&mut self, k: usize, target: (f32, f32)) {
+        let c = CELL as f32;
+        let goal = ((target.0 / c) as i32, (target.1 / c) as i32);
+        let lance = &self.lances[k];
+        let stale = lance.field.is_none() || (goal.0 - lance.goal.0).abs() + (goal.1 - lance.goal.1).abs() > 4;
+        if stale && (self.clock.tick + k as u64).is_multiple_of(10) {
+            let n = self.nav.n;
+            let g = (goal.0.clamp(0, n as i32 - 1) as usize, goal.1.clamp(0, n as i32 - 1) as usize);
+            let field = build_field(&self.nav.cost, n, g, Some(LANCE_FIELD_CELLS));
+            let lance = &mut self.lances[k];
+            (lance.field, lance.goal) = (Some(field), goal);
+        }
+        let lance = &mut self.lances[k];
+        let (ax, ay) = lance.anchor;
+        let (cx, cy) = ((ax / c).floor() as i32, (ay / c).floor() as i32);
+        let dir = lance.field.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
+        let to = match dir {
+            DIR_NONE | DIR_GOAL => target,
+            d => {
+                let (dx, dy) = DIRS[d as usize];
+                ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0)
+            }
+        };
+        let d = (to.0 - ax).hypot(to.1 - ay).max(0.01);
+        let pace = SOLDIER_SPEED * LANCE_PACE;
+        lance.anchor = (ax + (to.0 - ax) / d * pace, ay + (to.1 - ay) / d * pace);
+    }
+
+    /// Where the soldier in `place` stands in lance `k`: spearmen side by
+    /// side across the front, bowmen in rows of eight behind them.
+    fn place_in(&self, k: usize, place: usize) -> (f32, f32) {
+        let lance = &self.lances[k];
+        let front = lance.members.iter().filter(|id| self.soldiers.iter().any(|s| s.id == **id && s.arm == Arm::Spear)).count();
+        let (fx, fy) = lance.facing;
+        let (sx, sy) = (-fy, fx);
+        let (back, across) = if place < front {
+            (0.0, (place as f32 - (front as f32 - 1.0) / 2.0) * 5.0)
+        } else {
+            let j = place - front;
+            let rows_from = if front > 0 { 8.0 } else { 0.0 };
+            let in_row = (lance.members.len() - front - j / 8 * 8).min(8);
+            (rows_from + (j / 8) as f32 * 5.0, ((j % 8) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
+        };
+        (lance.anchor.0 - fx * back + sx * across, lance.anchor.1 - fy * back + sy * across)
+    }
+
+    /// The lance is done: its soldiers go back to their garrisons.
+    fn stand_down(&mut self, k: usize) {
+        let lance = self.lances.swap_remove(k);
+        let moved = self.lances.len() as u16;
+        let mut soldiers = std::mem::take(&mut self.soldiers);
+        for s in soldiers.iter_mut() {
+            if lance.members.contains(&s.id) {
+                s.lance = NONE;
+                let g = s.garrison;
+                self.route_soldier(s, g);
+            } else if s.lance == moved {
+                // The last lance took the place of the one stood down.
+                s.lance = k as u16;
+            }
+        }
+        self.soldiers = soldiers;
+    }
+
+    /// A soldier in a lance: to their place, and at the dead within reach -
+    /// a spearman striking, a bowman shooting; a bowman with an empty quiver
+    /// goes for arrows to the nearest store that has them.
+    fn fight(&mut self, s: &mut Soldier) {
+        let Some(place) = self.lances.get(s.lance as usize).and_then(|l| l.members.iter().position(|&id| id == s.id)) else {
+            s.lance = NONE;
+            let g = s.garrison;
+            return self.route_soldier(s, g);
+        };
+        let at = self.place_in(s.lance as usize, place);
+        self.step_to(s, at);
+        let lance = &self.lances[s.lance as usize];
+        s.look = (s.x + lance.facing.0 * 10.0, s.y + lance.facing.1 * 10.0);
+        let reach = if s.arm == Arm::Spear { SPEAR_REACH } else { BOW_RANGE };
+        let Some(k) = self.nearest_dead(s.x, s.y, reach) else { return };
+        let (tx, ty) = (self.skeletons[k].x, self.skeletons[k].y);
+        s.look = (tx, ty);
+        if s.cool > 0 {
+            return;
+        }
+        match s.arm {
+            Arm::Spear => {
+                let d = &mut self.skeletons[k];
+                d.hp = d.hp.saturating_sub(SPEAR_HIT);
+                (s.cool, s.fought) = (THRUST_TICKS, 0);
+            }
+            Arm::Bow if s.arrows > 0 => {
+                // Loosed at where they stand, a little off.
+                let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * ARROW_SPREAD;
+                let (ax, ay) = (tx + spread(&mut self.rng), ty + spread(&mut self.rng));
+                let d = (ax - s.x).hypot(ay - s.y).max(0.01);
+                let left = (d / ARROW_SPEED).ceil() as u16;
+                self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left });
+                s.arrows -= 1;
+                (s.cool, s.fought) = (SHOOT_TICKS, 0);
+            }
+            Arm::Bow => {
+                if let Some(store) = self.arrow_store(s.x, s.y) {
+                    (s.duty, s.store) = (Duty::Refill, store);
+                }
+            }
+        }
+    }
+
+    /// The nearest store with arrows in it, within REFILL_REACH.
+    fn arrow_store(&self, x: f32, y: f32) -> Option<u16> {
+        self.stores
+            .iter()
+            .copied()
+            .filter_map(|i| {
+                let b = self.buildings[i as usize].as_ref().filter(|b| b.goods[Cargo::Arrows as usize] > 0)?;
+                let d = (b.pose.x - x).hypot(b.pose.y - y);
+                (d < REFILL_REACH).then_some((d, i))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, i)| i)
+    }
+
+    /// The nearest of the dead within `r`.
+    fn nearest_dead(&self, x: f32, y: f32, r: f32) -> Option<usize> {
+        (0..self.skeletons.len())
+            .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
+            .filter(|&(d, _)| d < r * r)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, k)| k)
+    }
+
+    /// A step toward `to` - straight, or along a wall in the way.
+    fn step_to(&self, s: &mut Soldier, to: (f32, f32)) {
+        let (dx, dy) = (to.0 - s.x, to.1 - s.y);
+        let d = dx.hypot(dy);
+        if d < 0.3 {
+            return;
+        }
+        let step = SOLDIER_SPEED.min(d);
+        let (mx, my) = (dx / d * step, dy / d * step);
+        let free = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && !stands_up(self.world.cover[self.world.idx(x as usize, y as usize)]);
+        for (ox, oy) in [(mx, my), (step * dx.signum(), 0.0), (0.0, step * dy.signum())] {
+            if (ox != 0.0 || oy != 0.0) && free(s.x + ox, s.y + oy) {
+                (s.x, s.y) = (s.x + ox, s.y + oy);
+                return;
+            }
+        }
+    }
+
+    /// Arrows fly on; where one comes down within ARROW_HIT of one of the
+    /// dead, it strikes.
+    fn fly_arrows(&mut self) {
+        let mut arrows = std::mem::take(&mut self.arrows_flying);
+        arrows.retain_mut(|a| {
+            (a.x, a.y) = (a.x + a.vx, a.y + a.vy);
+            a.left -= 1;
+            if a.left > 0 {
+                return true;
+            }
+            if let Some(k) = self.nearest_dead(a.x, a.y, ARROW_HIT) {
+                let d = &mut self.skeletons[k];
+                d.hp = d.hp.saturating_sub(1);
+            }
+            false
+        });
+        self.arrows_flying = arrows;
     }
 
     /// Soldiers under arms, and how many of them are bowmen.

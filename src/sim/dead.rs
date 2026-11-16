@@ -128,7 +128,9 @@ impl Game {
         for s in skeletons.iter_mut() {
             self.step_skeleton(s);
         }
+        let before = skeletons.len();
         skeletons.retain(|s| s.hp > 0);
+        self.slain += (before - skeletons.len()) as u32;
         self.skeletons = skeletons;
     }
 

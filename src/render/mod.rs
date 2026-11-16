@@ -156,6 +156,7 @@ impl Renderer {
         people_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, frame);
         dead_pass(game, cam, self.time, frame);
+        arrows_pass(game, cam, frame);
         flames_pass(game, cam, self.time, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
@@ -503,6 +504,21 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
+/// Arrows in flight: a dark shaft and a pale head, along the way they fly.
+fn arrows_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    for a in &game.arrows_flying {
+        let d = a.vx.hypot(a.vy).max(0.01);
+        let (ux, uy) = (a.vx / d, a.vy / d);
+        for k in 0..3 {
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, a.x - ux * k as f32, a.y - uy * k as f32);
+            frame.put(fx, fy, if k == 0 { [200, 200, 210] } else { [96, 70, 44] });
+        }
+    }
+}
+
 /// Flames dancing over the roof of every building on fire.
 fn flames_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     const FLAME: [Rgb; 3] = [[255, 214, 96], [244, 132, 44], [196, 62, 30]];
@@ -557,9 +573,17 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let toward = walking.copied().unwrap_or(s.look);
             let (dx, dy) = (toward.0 - s.x, toward.1 - s.y);
             let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
-            let act = if walking.is_some() { Act::Walk } else if s.drilling { if kit == Kit::Bow { Act::Shoot } else { Act::Thrust } } else { Act::Stand };
+            let fighting = s.fought < 16;
+            let act = if fighting || s.drilling {
+                if kit == Kit::Bow { Act::Shoot } else { Act::Thrust }
+            } else if walking.is_some() {
+                Act::Walk
+            } else {
+                Act::Stand
+            };
             let (frames, fps) = act.frames();
-            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames;
+            // In a fight the blow lands on the beat: the thrust out, the arrow loosed.
+            let step = if fighting { 1 } else { ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames };
             figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit });
         } else {
             frame.put(fx, fy - 1, head);

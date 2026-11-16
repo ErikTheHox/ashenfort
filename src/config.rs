@@ -389,6 +389,32 @@ pub const SOLDIER_SHARE: usize = 3;
 pub const SOLDIER_PAY: u32 = 1;
 pub const DRILL_PLACES: usize = 16;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
+/// While any of the dead are within THREAT_RADIUS of the town hall, the
+/// soldiers form lances of up to LANCE_SIZE: up to LANCE_FRONT spearmen and
+/// bowmen for the rest. A lance musters at a garrison's door for at most
+/// MUSTER_TICKS, then marches on the nearest of the dead at LANCE_PACE of a
+/// soldier's pace, by its own flow field (LANCE_FIELD_CELLS cells either way).
+pub const THREAT_RADIUS: f32 = 900.0;
+pub const LANCE_SIZE: usize = 20;
+pub const LANCE_FRONT: usize = 5;
+pub const MUSTER_TICKS: u64 = 600;
+pub const LANCE_PACE: f32 = 0.8;
+pub const LANCE_FIELD_CELLS: usize = 200;
+/// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
+/// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every
+/// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where
+/// it was aimed, and strikes if one of the dead is within ARROW_HIT of where
+/// it lands. With an empty quiver a bowman goes for arrows to the nearest
+/// store that has them within REFILL_REACH.
+pub const SPEAR_REACH: f32 = 7.0;
+pub const SPEAR_HIT: u8 = 2;
+pub const THRUST_TICKS: u16 = 40;
+pub const BOW_RANGE: f32 = 90.0;
+pub const SHOOT_TICKS: u16 = 50;
+pub const ARROW_SPEED: f32 = 4.0;
+pub const ARROW_SPREAD: f32 = 3.0;
+pub const ARROW_HIT: f32 = 3.0;
+pub const REFILL_REACH: f32 = 400.0;
 
 // --- The dead -------------------------------------------------------------------
 /// The dead come in groups of RAID_GROUP skeletons from one place

@@ -951,6 +951,36 @@ fn the_dead_come_and_houses_burn() {
     assert!(game.burnt > 0 && game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).count() < houses, "a house on fire burns down");
 }
 
+/// When the dead come near, the soldiers form lances and put them down, and
+/// then go back to their garrisons.
+#[test]
+fn lances_put_down_the_dead() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = bare_game(37);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Barracks, 180.0, 400.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Archery, 340.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    for (c, n) in [(Cargo::Food, 1_000), (Cargo::Spears, 10), (Cargo::Shields, 10), (Cargo::Bows, 10), (Cargo::Arrows, 30)] {
+        game.set_stock(c, n);
+    }
+    game.coin = 1_000;
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.under_arms().1 > 0 && game.under_arms().0 > game.under_arms().1, "both garrisons should have recruited: {:?}", game.under_arms());
+    for k in 0..4 {
+        let (x, y) = (420.0 + k as f32 * 6.0, 300.0);
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+    }
+    run(&mut game, 40);
+    assert!(!game.lances.is_empty(), "the soldiers should form up");
+    run(&mut game, DAY_TICKS / 4);
+    assert!(game.skeletons.is_empty() && game.slain == 4, "the dead should be put down: {} left", game.skeletons.len());
+    assert!(game.lances.is_empty(), "and the lances stood down");
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]
