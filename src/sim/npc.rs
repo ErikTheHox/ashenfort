@@ -235,8 +235,8 @@ pub struct Npc {
     pub ale_day: u32,
     /// The store a load fetched from another store is being carried to.
     pub drop: u16,
-    /// What is being carried is fuel for the house.
-    pub fuel_load: bool,
+    /// What is being carried goes home: fuel, or food for the pantry.
+    pub home_load: bool,
 }
 
 impl Npc {
@@ -280,7 +280,7 @@ impl Npc {
             drop: NONE,
             thirst: 0,
             ale_day: u32::MAX,
-            fuel_load: false,
+            home_load: false,
         }
     }
 
@@ -372,6 +372,10 @@ pub type Recipe = (Cargo, Cargo, u8, u8, u32);
 
 /// As much as a building's storage slots hold.
 const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
+/// What is eaten, in the order it is eaten: what keeps least first - milk,
+/// then meat and fish, then bread, then whatever else is in store - wheat
+/// and flour as porridge - and honey when there is nothing else.
+pub(super) const MEALS: [Cargo; 9] = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
 
 impl Game {
     pub(super) fn step_npcs(&mut self) {
@@ -386,6 +390,7 @@ impl Game {
             bed: (sleep + PORCH_TIME).min(0.97),
             deep_snow: self.clock.snow() > 0.5,
         };
+        self.pantry_spare = self.edible() > self.npcs.len() as u32 * PANTRY_DAYS;
         let mut npcs = std::mem::take(&mut self.npcs);
         let mut i = 0;
         while i < npcs.len() {
@@ -839,7 +844,7 @@ impl Game {
                 n.hunger = 0;
             }
             // A load being carried on to another store is not handed in here.
-            if !n.fuel_load && (n.drop == NONE || n.drop == n.at) {
+            if !n.home_load && (n.drop == NONE || n.drop == n.at) {
                 self.unload(n);
             }
             // A cart goes back into store once its load is delivered - a
@@ -852,12 +857,19 @@ impl Game {
                 self.take_cart(n, n.at);
             }
             self.eat(n, phase, day);
-            // Of an evening, a load of fuel to carry home.
+            // Of an evening, a load of fuel to carry home - or of food for
+            // the pantry, of what is eaten first.
             if phase == Phase::Evening && self.needs_fuel(n, day) {
                 let cargo = if self.held_at(n.at, Cargo::Coal) > 0 { Cargo::Coal } else { Cargo::Wood };
                 let load = self.take(n.at, cargo, CARRY_MAX as u32);
                 self.tally(cargo, 0, load);
-                (n.cargo, n.carry, n.fuel_load) = (cargo, load as u8, true);
+                (n.cargo, n.carry, n.home_load) = (cargo, load as u8, true);
+            } else if phase == Phase::Evening
+                && let Some(room) = self.pantry_room(n, day)
+                && let Some(cargo) = MEALS.into_iter().find(|&c| self.held_at(n.at, c) > 0)
+            {
+                let load = self.take(n.at, cargo, room.min(CARRY_MAX as u32));
+                (n.cargo, n.carry, n.home_load) = (cargo, load as u8, true);
             }
         }
         // A load hauled to a workshop is set down inside, for its people to
@@ -909,8 +921,13 @@ impl Game {
         let fire = if n.stroll != NONE { n.stroll } else { own_fire };
         // A child's day is spent at play around the house, coming away only to
         // eat - or to mind a stall.
+        // Whoever is at their door of an evening has supper there, if the pantry has food.
+        let at_door = self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).is_some_and(|b| (b.door.0 as f32 - n.x).hypot(b.door.1 as f32 - n.y) < 12.0);
+        if phase == Phase::Evening && n.fed_day != day && at_door && matches!(n.state, State::Home | State::Porch) {
+            self.eat_at_home(n, day);
+        }
         let hungry = phase == Phase::Evening && n.fed_day != day;
-        let chore = phase == Phase::Evening && (self.needs_fuel(n, day) || n.fuel_load);
+        let chore = phase == Phase::Evening && (self.needs_fuel(n, day) || self.pantry_room(n, day).is_some() || n.home_load);
         if !adult && !hungry && !chore && !(keeper && phase == Phase::Day) && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
             if n.state != State::Play {
                 n.state = State::Play;
@@ -1008,20 +1025,27 @@ impl Game {
                 }
             }
             Phase::Evening => {
-                // Fuel for the house goes home. Else to a store with what was
-                // gathered; for supper, to the market near by if it has food,
-                // else to a store; and then, if the house wants fuel, to a store for it.
-                if n.fuel_load && n.carry > 0 {
+                // Fuel or food for the house goes home. Else to a store with
+                // what was gathered; for supper, home if the pantry has food,
+                // else to the market near by if it has, else to a store; and
+                // then, if the house wants fuel or food, to a store for it.
+                if n.home_load && n.carry > 0 {
                     Want::Home
                 } else if n.carry > 0 && n.drop != NONE {
                     Want::Hub(n.drop, State::ToStore)
                 } else if n.carry > 0 {
                     Want::Hub(self.nearest_store(n, hall, Need::Room(n.cargo)), State::ToStore)
+                } else if n.fed_day != day && self.pantry(n.home) > 0 && n.state != State::Play {
+                    // (A child out at play has no way home but by the hall,
+                    // and goes to the market for supper, as ever.)
+                    Want::Home
                 } else if n.fed_day != day {
                     let market = self.nearest_market(n).filter(|&m| self.buildings[m as usize].as_ref().is_some_and(|b| Game::market_food(b) > 0));
                     Want::Hub(market.unwrap_or_else(|| self.nearest_store(n, hall, Need::Food)), State::ToStore)
                 } else if self.needs_fuel(n, day) {
                     Want::Hub(self.nearest_store(n, hall, Need::Fuel), State::ToStore)
+                } else if self.pantry_room(n, day).is_some() {
+                    Want::Hub(self.nearest_store(n, hall, Need::Food), State::ToStore)
                 } else if ((n.pit != NONE || tavern.is_some()) && adult) || n.home == NONE {
                     Want::Loiter(fire)
                 } else {
@@ -1209,6 +1233,31 @@ impl Game {
             && (self.wood > 0 || self.coal > 0)
     }
 
+    /// Supper at home, from the pantry, if it has food.
+    fn eat_at_home(&mut self, n: &mut Npc, day: u32) -> bool {
+        let Some(Some(home)) = self.buildings.get_mut(n.home as usize) else { return false };
+        let Some(c) = MEALS.into_iter().find(|&c| home.goods[c as usize] > 0) else { return false };
+        home.goods[c as usize] -= 1;
+        self.tally(c, 0, 1);
+        (n.fed_day, n.hunger) = (day, 0);
+        true
+    }
+
+    /// Food in a home's pantry.
+    pub(super) fn pantry(&self, home: u16) -> u32 {
+        self.buildings.get(home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home()).map_or(0, |b| MEALS.iter().map(|&c| b.goods[c as usize]).sum())
+    }
+
+    /// Should this villager fetch food for the pantry, and how much has it
+    /// room for? A grown-up, fed, with nothing in hand, while the pantry has
+    /// room for half its fill and the stores have food to spare.
+    fn pantry_room(&self, n: &Npc, day: u32) -> Option<u32> {
+        let Some(Some(home)) = self.buildings.get(n.home as usize) else { return None };
+        let fill = PANTRY_DAYS * home.kind().beds().0 as u32;
+        let room = fill.saturating_sub(self.pantry(n.home));
+        (n.adult(day) && n.carry == 0 && !n.guest && n.fed_day == day && home.kind().is_home() && room * 2 >= fill && self.pantry_spare).then_some(room)
+    }
+
     /// The nearest market within MARKET_REACH of the villager's home (or of
     /// the villager, for the homeless).
     pub(super) fn nearest_market(&self, n: &Npc) -> Option<u16> {
@@ -1284,10 +1333,7 @@ impl Game {
             return;
         }
         let last_fed = std::mem::replace(&mut n.fed_day, day);
-        // What keeps least is eaten first: milk, then meat and fish, then bread,
-        // then whatever else is in store - wheat and flour as porridge - and
-        // honey when there is nothing else.
-        let order = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
+        let order = MEALS;
         // At a market, from its stalls first.
         if let Some(Some(m)) = self.buildings.get_mut(n.at as usize).filter(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Market && b.workers > 0))
             && let Some(c) = order.into_iter().find(|&c| m.goods[c as usize] > 0)
@@ -1425,13 +1471,20 @@ impl Game {
     fn arrive(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match n.state {
             State::ToHome => {
-                // Fuel carried home goes in the house's store.
-                if n.fuel_load
+                // Fuel carried home goes in the house's store, food in its pantry.
+                if n.home_load
                     && let Some(Some(home)) = self.buildings.get_mut(n.home as usize)
                 {
-                    let heat = n.carry * if n.cargo == Cargo::Coal { COAL_HEAT as u8 } else { 1 };
-                    home.input = (home.input + heat).min(HOUSE_FUEL);
-                    (n.carry, n.fuel_load) = (0, false);
+                    if Cargo::EDIBLE.contains(&n.cargo) {
+                        home.goods[n.cargo as usize] += n.carry as u32;
+                    } else {
+                        let heat = n.carry * if n.cargo == Cargo::Coal { COAL_HEAT as u8 } else { 1 };
+                        home.input = (home.input + heat).min(HOUSE_FUEL);
+                    }
+                    (n.carry, n.home_load) = (0, false);
+                }
+                if n.fed_day != day && phase != Phase::Day {
+                    self.eat_at_home(n, day);
                 }
                 // Nobody goes straight indoors: the house is dark, and the
                 // porch is where the evening is.
@@ -2085,10 +2138,19 @@ impl Game {
                 best = (by, u8::MAX);
             }
         }
-        // Each child's own place in the flock, shifting a little as they run.
+        // Each child's own place in the flock, shifting a little as they run -
+        // but only where the way home is clear: children walk home in a
+        // straight line, and a house in the way would leave them out after
+        // dark. Else they stay by their own door.
         let own = hash2(n.id, (self.clock.tick / 60) as u32, 21);
         let (ox, oy) = ((own & 15) as f32 / 2.0 - 4.0, ((own >> 4) & 15) as f32 / 2.0 - 4.0);
         let (tx, ty) = (best.0.0 + ox, best.0.1 + oy);
+        let steps = (tx - door.0).hypot(ty - door.1) as i32 + 1;
+        let clear = (0..=steps).all(|k| {
+            let f = k as f32 / steps as f32;
+            self.open_px(door.0 + (tx - door.0) * f, door.1 + (ty - door.1) * f)
+        });
+        let (tx, ty) = if clear { (tx, ty) } else { (door.0 + ox, door.1 + oy) };
         if self.open_px(tx, ty) {
             n.tx = tx;
             n.ty = ty;

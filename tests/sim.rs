@@ -1186,3 +1186,37 @@ fn a_felled_tree_goes_whole() {
     }
     assert!(felled > 0, "trees should have been felled");
 }
+
+/// Households carry food home to a pantry of a couple of days, and eat
+/// supper from it - while the stores have food to spare.
+#[test]
+fn households_keep_a_pantry() {
+    let mut game = bare_game(27);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap()).collect();
+    game.set_stock(Cargo::Food, 3000);
+    let pantry = |game: &Game, h: u16| Cargo::EDIBLE.iter().map(|&c| game.buildings[h as usize].as_ref().unwrap().goods[c as usize]).sum::<u32>();
+    let (mut most, mut eaten) = (0, 0);
+    let mut last: Vec<u32> = houses.iter().map(|&h| pantry(&game, h)).collect();
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        for (k, &h) in houses.iter().enumerate() {
+            let now = pantry(&game, h);
+            most = most.max(now);
+            eaten += last[k].saturating_sub(now);
+            last[k] = now;
+        }
+    }
+    assert!(most > 0 && most <= PANTRY_DAYS * HOUSE_CAPACITY as u32, "pantries should fill, to at most their size ({most})");
+    assert!(eaten > 0, "suppers should be eaten from the pantry");
+    // With nothing to spare in the stores, nobody fills a pantry.
+    let mut lean = bare_game(27);
+    lean.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let h = lean.place_built(pose(Kind::House, 150.0, 200.0, 0.0, 1.0)).unwrap();
+    for c in Cargo::EDIBLE {
+        lean.set_stock(c, 0);
+    }
+    lean.set_stock(Cargo::Food, 20);
+    run(&mut lean, 2 * DAY_TICKS);
+    assert_eq!(pantry(&lean, h), 0, "no pantry is filled while food is short");
+}

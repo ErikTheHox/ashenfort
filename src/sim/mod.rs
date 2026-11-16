@@ -193,6 +193,9 @@ pub struct Game {
     /// next group goes by, and the camps on the roads tonight.
     pub settlers_due: f32,
     groups_today: u8,
+    /// The stores hold food enough to fill the pantries (set each tick,
+    /// before the villagers are stepped).
+    pantry_spare: bool,
     next_party: u32,
     pub camps: Vec<Camp>,
     /// Buildings finished this tick, for the cheer.
@@ -303,6 +306,7 @@ impl Game {
             stores: Vec::new(),
             settlers_due: 0.0,
             groups_today: 0,
+            pantry_spare: false,
             next_party: 1,
             camps: Vec::new(),
             cheers: Vec::new(),

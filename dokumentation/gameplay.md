@@ -335,8 +335,8 @@ each day. The smithy forges only as many as are wanted: one for every such worke
 Markets are where the village is fed. Each keeps a stock of its own - up to 60 food and 30
 water - which the haulers bring from the nearest store that has it, like any other load: two
 loads at a time, and urgently when the market has run out of what it wants. Households eat
-supper at the market near them if it has food, else at a store, and draw their day's water from
-it. All of that only while someone minds a stall: a market with nobody at it is brought nothing
+supper at home from their pantry while it has food, else at the market near them if it has
+food, else at a store, and draw their day's water from it. All of that only while someone minds a stall: a market with nobody at it is brought nothing
 and hands nothing out. Travellers buy their provisions from its stalls.
 
 Ale is drunk at the tavern first: of an evening every grown-up there has a mug while there is
@@ -566,6 +566,16 @@ to harvest, and whether the wood will cover winter.
 
 While a mine is being placed, the view is tinted green where a mine would have enough to dig and
 red where it would not.
+
+## Pantries
+
+Every home keeps a pantry of two days' food for each of its beds (10 in a cottage, 12 in a town
+house). Its grown-ups eat supper at home while the pantry has food, rather than walking to the
+market. After supper, while the pantry has room for at least half its fill and the stores hold
+more than two days' food for every villager, one of them carries a load home from a store -
+what is eaten first. So in a lean time nobody hoards. Children out at play still go to the
+market for supper, as ever, but eat from the pantry when they are home. Pointing at a house
+shows its food.
 
 ## Fuel and warmth
 

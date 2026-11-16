@@ -1504,7 +1504,8 @@ impl Session {
                 let children = b.residents.saturating_sub(adults);
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
                 let dry = if b.dry { " - NO WATER" } else { "" };
-                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL}{warm}{dry}", k.name(), beds - grown, b.input)
+                let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
+                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}{dry}", k.name(), beds - grown, b.input, PANTRY_DAYS * beds as u32)
             }
             Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {

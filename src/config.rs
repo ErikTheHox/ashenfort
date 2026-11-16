@@ -475,6 +475,12 @@ pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
 /// for a load, its grown-ups (and children past half their childhood) carry
 /// a load home from a store of an evening: coal if there is any, else wood.
 pub const HOUSE_FUEL: u8 = 24;
+/// A home keeps a pantry of PANTRY_DAYS meals for each of its beds. Its
+/// people eat supper from it at home while it has food; and when it has room
+/// for half its fill, and the stores hold more than PANTRY_DAYS meals for
+/// every villager, one of them carries a load home from a store of an
+/// evening, after supper.
+pub const PANTRY_DAYS: u32 = 2;
 pub const COAL_HEAT: u32 = 2;
 pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
