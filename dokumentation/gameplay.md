@@ -22,7 +22,7 @@ differently.
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
 | Sand | Nothing grows | Slow | Lake shores, and bars on the insides of the river's bends |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
-| Marsh | Nothing grows | Very slow | Too wet to build on. Only along the rivers, within 70 px of a bank; trees grow on it, a quarter as thick as on grass |
+| Marsh | Nothing grows | Very slow | Too wet to build on. Only along the rivers, within 45 px of a bank, in patches; trees grow on it, a quarter as thick as on grass |
 | Water | — | Impassable | Lakes, and the river: crossed only by bridge |
 
 There is always an outcrop with coal and one with iron a short walk from the start.

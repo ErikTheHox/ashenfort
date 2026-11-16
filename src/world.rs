@@ -216,7 +216,7 @@ const RIVER_POOL: f32 = 75.0;
 /// river runs through are its own pools - one way in, one way out. Marsh
 /// lies only within MARSH_REACH of a river's banks.
 const LAKE_GAP: f32 = 150.0;
-const MARSH_REACH: f32 = 70.0;
+const MARSH_REACH: f32 = 45.0;
 /// The lakes' noise is this coarse: the larger, the larger the lakes.
 const LAKE_SCALE: f32 = 560.0;
 /// How sharply the river turns is measured over this many pixels either way;
@@ -451,7 +451,7 @@ impl World {
                     let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (0.40 - lake).max(0.0) * 1.5 + home * 0.15;
                     let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x34) + j;
                     // Marsh along the rivers, thickest by the banks.
-                    if bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.52 {
+                    if bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.55 {
                         G_MARSH
                     } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 {
                         // Rock stands in solid masses with clean edges. Here
