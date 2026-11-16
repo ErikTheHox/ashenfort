@@ -565,6 +565,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   lamp, they walk between the taverns (most of all), the fire pits and the posts. Off duty, the
   night shift sleeps by day. Villagers raise a guard post where a road or a busy path comes into
   town - up to four, from 50 people. Pointing at the town hall shows the guards and their pay.
+- **Taxes:** at midnight the grown villagers pay a coin for every 5 of them, before the guards
+  and soldiers are paid. The top bar shows the coin, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **Travellers** walk in by the old roads by day outside winter, two or three together, rest a night at the tavern (the town

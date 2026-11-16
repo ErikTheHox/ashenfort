@@ -34,6 +34,8 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 - **Recruits** are adult villagers. A garrison with room enlists one every so often while its kit
   is in store. The recruit leaves their job and home and lives at the garrison.
 - **Upkeep:** soldiers eat like villagers and are paid 1 coin a day. With no coin, nobody enlists.
+- **Taxes pay for it:** at midnight the grown villagers pay a coin for every 5 of them. A town of
+  100 grown people brings in 20 a day, enough to keep about that many soldiers.
 - **Kit:**
   - A bowman: a bow and up to 60 arrows, refilled at the garrison.
   - A spearman: a spear and a shield.

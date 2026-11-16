@@ -116,6 +116,8 @@ pub struct Game {
     /// The lances out against the dead, and the arrows in the air.
     pub lances: Vec<war::Lance>,
     pub arrows_flying: Vec<war::Arrow>,
+    /// What the taxes brought in last midnight.
+    pub taxed: u32,
     /// The dead put down, and travellers hired to fight them.
     pub slain: u32,
     pub hired: u32,
@@ -296,6 +298,7 @@ impl Game {
             arrows_flying: Vec::new(),
             slain: 0,
             hired: 0,
+            taxed: 0,
             skeletons: Vec::new(),
             raid_from: None,
             raids_sent: 0,
@@ -1675,6 +1678,9 @@ impl Game {
         let winter_night = day > 0 && ((day - 1) / SEASON_DAYS % 4) as usize == WINTER;
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
+        // Taxes in, then the guards' and the soldiers' pay out.
+        self.taxed = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count() as u32 / TAX_ADULTS;
+        self.coin += self.taxed;
         self.pay_guards();
         self.keep_soldiers();
         if day.is_multiple_of(YEAR_DAYS) {

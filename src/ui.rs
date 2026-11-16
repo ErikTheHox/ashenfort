@@ -2040,7 +2040,8 @@ impl Session {
             put(frame, &mut x, 2, format!("NO WATER {}", g.dry), WARN);
         }
         if g.coin > 0 {
-            put(frame, &mut x, 2, format!("COIN {}", g.coin), [240, 208, 110]);
+            let tax = if g.taxed > 0 { format!(" (+{} TAX)", g.taxed) } else { String::new() };
+            put(frame, &mut x, 2, format!("COIN {}{tax}", g.coin), [240, 208, 110]);
         }
         if g.arriving() > 0 {
             put(frame, &mut x, 2, format!("COMING {}", g.arriving()), DIM);

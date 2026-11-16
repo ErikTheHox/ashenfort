@@ -407,6 +407,9 @@ pub const ARROWS_CARRIED: u32 = 60;
 /// people. A soldier is paid SOLDIER_PAY coin a day and eats from the
 /// stores; by day the first DRILL_PLACES of each garrison drill in its yard.
 pub const RECRUIT_TICKS: u64 = 1800;
+/// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
+/// them - what keeps the soldiers and the guards.
+pub const TAX_ADULTS: u32 = 5;
 pub const SOLDIER_SHARE: usize = 3;
 pub const SOLDIER_PAY: u32 = 1;
 pub const DRILL_PLACES: usize = 16;
