@@ -194,8 +194,12 @@ impl Game {
         }
         let (dx, dy) = DIRS[dir as usize];
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
+        // The way leads through gates; the dead stop at them, and strike.
         let d = (tx - s.x).hypot(ty - s.y).max(0.01);
-        (s.x, s.y) = (s.x + (tx - s.x) / d * SKELETON_SPEED, s.y + (ty - s.y) / d * SKELETON_SPEED);
+        let (nx, ny) = (s.x + (tx - s.x) / d * SKELETON_SPEED, s.y + (ty - s.y) / d * SKELETON_SPEED);
+        if !self.walled(nx, ny) {
+            (s.x, s.y) = (nx, ny);
+        }
         s.look = (tx, ty);
     }
 

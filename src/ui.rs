@@ -119,6 +119,8 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("F12 SWORDSMEN", Tool::Build(Kind::Swordsmen)),
             ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
             ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
+            ("WALL", Tool::Build(Kind::Wall)),
+            ("GATE", Tool::Build(Kind::Gate)),
         ],
     ),
 ];
@@ -1082,6 +1084,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         Kind::Swordsmen => &["RECRUITS AND HOUSES UP TO 60 SWORDSMEN", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
+        Kind::Wall => &["A PALISADE: CLICK WHERE IT STARTS, THEN WHERE EACH LENGTH ENDS - RIGHT CLICK TO STOP", "THE DEAD MUST GO ROUND, OR BURN THEIR WAY THROUGH - 6 WOOD EVERY 24 PX"],
+        Kind::Gate => &["SET INTO A WALL: THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -1143,6 +1147,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
         Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
+        Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
         Some(Kind::Archery) => &ICONS[Cargo::Bows as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
@@ -1223,6 +1228,8 @@ pub struct Session {
     /// Where the mouse went down with a build tool: the building goes there,
     /// and dragging away from it aims the door.
     anchor: Option<(f32, f32)>,
+    /// Where the wall being laid starts: the last click.
+    wall_from: Option<(f32, f32)>,
     message: String,
     message_time: f32,
     ticks_owed: f32,
@@ -1282,6 +1289,7 @@ impl Session {
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
             anchor: None,
+            wall_from: None,
             message: String::new(),
             message_time: 0.0,
             ticks_owed: 0.0,
@@ -1404,8 +1412,23 @@ impl Session {
         let m = if self.magnified { 2 } else { 1 };
         let (wfw, wfh) = (fw / m, fh / m);
         let (wx, wy) = self.cam.to_world(wfw, wfh, input.mx / m as i32, input.my / m as i32);
-        let mut ghost = None;
+        let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
         match self.tool {
+            // A wall goes from click to click, each click starting the next
+            // length from the last; a right click ends it.
+            Tool::Build(Kind::Wall) => {
+                if let Some(from) = self.wall_from {
+                    ghost = self.game.wall_line(from, (wx, wy)).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                }
+                if input.left_pressed && !over_ui {
+                    for (pose, _) in &ghost {
+                        if let Err(why) = self.game.apply(Command::Place(*pose)) {
+                            self.say(why);
+                        }
+                    }
+                    self.wall_from = Some((wx, wy));
+                }
+            }
             Tool::Build(kind) => {
                 if input.left_pressed && !over_ui {
                     self.anchor = Some((wx, wy));
@@ -1425,12 +1448,17 @@ impl Session {
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
                 let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { free };
+                // A gate in hand fits itself into the wall under it.
+                let free = match self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()) {
+                    Some(b) if kind == Kind::Gate && b.kind() == Kind::Wall => Pose { kind: Kind::Gate, ..b.pose },
+                    _ => free,
+                };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
                     free
                 };
-                ghost = Some((pose, self.game.check_place(&pose).err()));
+                ghost = vec![(pose, self.game.check_place(&pose).err())];
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
@@ -1462,6 +1490,9 @@ impl Session {
         }
         if !matches!(self.tool, Tool::Build(_)) {
             self.anchor = None;
+        }
+        if self.tool != Tool::Build(Kind::Wall) {
+            self.wall_from = None;
         }
 
         // Simulation.
@@ -1500,7 +1531,10 @@ impl Session {
                 &mut *frame
             };
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
-            if let Some((pose, problem)) = &ghost {
+            for (pose, problem) in ghost.iter().skip(1) {
+                self.draw_ghost(pose, problem.is_none(), target);
+            }
+            if let Some((pose, problem)) = ghost.first() {
                 if pose.kind == Kind::Farm {
                     self.draw_aura(pose.x, pose.y, target);
                 }
@@ -1581,7 +1615,8 @@ impl Session {
             }
             self.drag = Some((input.mx, input.my));
         } else {
-            if self.right_was_down && !self.dragged {
+            // (While laying a wall, it ends the wall.)
+            if self.right_was_down && !self.dragged && self.wall_from.take().is_none() {
                 self.tool = Tool::None;
             }
             self.drag = None;
@@ -1692,7 +1727,7 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
-            Kind::Bridge | Kind::GuardPost => kind.name().to_string(),
+            Kind::Bridge | Kind::GuardPost | Kind::Wall | Kind::Gate => kind.name().to_string(),
             Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),

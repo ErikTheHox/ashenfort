@@ -496,6 +496,14 @@ pub const GUARD_POSTS: usize = 4;
 pub const GARRISON_PEOPLE: usize = 60;
 pub const ARMORY_PEOPLE: usize = 100;
 pub const SWORDSMEN_PEOPLE: usize = 100;
+
+// --- Fortifications ---------------------------------------------------------
+/// A wall is laid from one point to another as a row of pieces WALL_PIECE
+/// long (overlapping a little, so there is no gap), WALL_DEPTH deep - as
+/// deep as a market stall is wide, for a walkway along the top. A gate is
+/// a piece the living pass through; the dead have to burn it.
+pub const WALL_PIECE: f32 = 24.0;
+pub const WALL_DEPTH: f32 = 12.0;
 pub const GUARD_MAX: usize = 12;
 pub const GUARD_PAY: u32 = 1;
 pub const GUARD_FUNDED: u32 = 4;

@@ -980,9 +980,35 @@ impl Game {
         Ok(door)
     }
 
+    /// The pieces of a wall from `from` to `to`, end to end, each turned
+    /// along it.
+    pub fn wall_line(&self, from: (f32, f32), to: (f32, f32)) -> Vec<Pose> {
+        let (ex, ey) = (to.0 - from.0, to.1 - from.1);
+        let len = ex.hypot(ey);
+        if len < 1.0 {
+            return Vec::new();
+        }
+        let (ux, uy) = (ex / len, ey / len);
+        let n = (len / WALL_PIECE).ceil().max(1.0) as usize;
+        let step = len / n as f32;
+        (0..n)
+            .map(|i| {
+                let t = (i as f32 + 0.5) * step;
+                Pose { span: 0, kind: Kind::Wall, x: from.0 + ux * t, y: from.1 + uy * t, dx: uy, dy: -ux }
+            })
+            .collect()
+    }
+
     /// Marks out a building site. It becomes a building once villagers have
-    /// built it; until then it only occupies the ground.
+    /// built it; until then it only occupies the ground. A gate set into a
+    /// wall takes the place of the piece it stands on.
     pub fn place(&mut self, pose: Pose) -> Result<u16, &'static str> {
+        if pose.kind == Kind::Gate {
+            let under: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall && (b.pose.x - pose.x).hypot(b.pose.y - pose.y) < WALL_PIECE * 0.6).map(|b| (b.pose.x, b.pose.y)).collect();
+            for (x, y) in under {
+                let _ = self.bulldoze(x, y);
+            }
+        }
         let door = self.check_place(&pose)?;
         let style = (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8;
         // The trees that stood on the site are the first of its timber.

@@ -136,7 +136,21 @@ pub const M_LANTERN: u8 = 101;
 /// A kitchen garden within a house's own square: part of the building's
 /// footprint, but drawn as a garden and standing no higher than the ground.
 pub const M_GARDEN: u8 = 102;
-pub const MATERIALS: usize = 103;
+/// A palisade: pointed stakes along its two faces, the planked walkway
+/// between them; and a gate's leaves, which the living pass through and the
+/// dead do not.
+pub const M_STAKE: u8 = 103;
+pub const M_WALK: u8 = 104;
+pub const M_GATE: u8 = 105;
+/// Every other stake catches the light.
+pub const M_STAKE_LIT: u8 = 106;
+pub const MATERIALS: usize = 107;
+
+/// Part of a wall or a gate? Pieces of wall may overlap one another.
+#[inline]
+pub fn is_wall(c: u8) -> bool {
+    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE)
+}
 
 /// Does this cover stand up from the ground - a building, not its garden?
 #[inline]

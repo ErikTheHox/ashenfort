@@ -22,7 +22,8 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Bowmen's garrison | Recruits and houses up to 60 bowmen |
 | Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
 | Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield); villagers raise one from 100 people |
-| Wooden wall | Later: a palisade with a walkway as wide as a market stall, which soldiers walk along |
+| Wooden wall | A palisade laid click to click at any angle, in pieces 24 px long and 12 px deep (a walkway as wide as a market stall), 6 wood a piece. The dead must go round it or burn through |
+| Gate | Set into a wall, in place of a piece: the living pass, the dead stop at it and strike it till it burns |
 | Wooden tower | Later: about the size of a house, dear to build, longer bow range; archers climb it. Holds 5 times the arrows its archers carry |
 
 The smiths make whatever the garrisons are furthest short of, the way the carpenter does, and
@@ -106,6 +107,7 @@ keep a stock in hand so a garrison can be refilled when it is needed.
    - **Cost:** 3 coin a day, and they are only hired while the coin covers 4 days of all the pay.
    - **Afterwards:** once the dead are gone and they are back at the garrison, they walk on.
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.
+   - *Walls and gates done.*
    - *Swords done:*
      - The weaponsmith makes swords from 2 iron and 1 coal.
      - Swordsmen stand in the front line with the spearmen.

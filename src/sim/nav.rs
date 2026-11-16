@@ -34,6 +34,11 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
             let (g, c) = (world.ground[i], world.cover[i]);
+            // A gate is open to the living.
+            if c == M_GATE {
+                road += 1;
+                continue;
+            }
             if c >= C_BUILDING {
                 // Under a building the wear layer holds warmth, not traffic.
                 building += 1;

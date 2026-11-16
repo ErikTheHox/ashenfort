@@ -1015,6 +1015,34 @@ fn lances_put_down_the_dead() {
     assert!(game.lances.is_empty(), "and the lances stood down");
 }
 
+/// A wall laid from point to point shuts the way with no gap in it, at any
+/// angle; a gate set into it opens the way again for the living.
+#[test]
+fn walls_shut_the_way_and_gates_open_it() {
+    let mut game = bare_game(41);
+    game.place_built(pose(Kind::TownHall, 80.0, 440.0, 0.0, -1.0)).unwrap();
+    let pieces = game.wall_line((60.0, 120.0), (460.0, 260.0));
+    assert!(pieces.len() >= 400.0f32.hypot(140.0) as usize / 24);
+    for p in &pieces {
+        game.place_built(*p).unwrap();
+    }
+    game.nav.rebuild(&game.world);
+    // Walking straight across, cell by cell, somewhere the way is shut.
+    let crossing = |game: &Game, x: f32| {
+        let c = CELL as f32;
+        (0..512 / CELL as i32).all(|cy| game.nav.cost_at((x / c) as i32, cy) != 0)
+    };
+    for x in [150.0, 200.0, 256.0, 330.0, 420.0] {
+        assert!(!crossing(&game, x), "the wall should shut the way at x {x}");
+    }
+    let mid = pieces[pieces.len() / 2];
+    game.place_built(Pose { kind: Kind::Gate, ..mid }).unwrap();
+    game.nav.rebuild(&game.world);
+    let open = (-8..=8).any(|d| crossing(&game, mid.x + d as f32));
+    assert!(open, "the gate opens the way");
+    assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall).count(), pieces.len() - 1, "the gate takes the piece's place");
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]
