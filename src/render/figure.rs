@@ -15,9 +15,21 @@ pub enum Act {
     Chop,
     /// A short hammer: a builder on a site.
     Hammer,
-    /// A sword swept from the right side across to the left. Nobody fights
-    /// yet, so only the gallery shows it.
+    /// A sword swept from the right side across to the left.
     Slash,
+    /// A spear driven forward and drawn back.
+    Thrust,
+    /// A bow drawn, an arrow on the string, and loosed.
+    Shoot,
+}
+
+/// What a soldier carries: nothing, a spear with a shield on the left arm,
+/// or a bow in the left hand.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kit {
+    None,
+    Spear,
+    Bow,
 }
 
 impl Act {
@@ -29,6 +41,8 @@ impl Act {
             Act::Chop => (CHOP.len() as u32, 5.0),
             Act::Hammer => (HAMMER.len() as u32, 4.0),
             Act::Slash => (SLASH.len() as u32, 10.0),
+            Act::Thrust => (2, 4.0),
+            Act::Shoot => (2, 2.0),
         }
     }
 }
@@ -45,6 +59,7 @@ pub struct Figure {
     pub load: Option<Rgb>,
     /// The watch's lamp, carried in the left hand.
     pub lamp: bool,
+    pub kit: Kit,
 }
 
 /// An adult facing south and facing east: `o` head, `#` shoulders, `R` the
@@ -64,6 +79,10 @@ const HAMMER: [(i32, i32, i32); 2] = [(0, -1, 1), (0, 1, 2)];
 const SLASH: [(i32, i32, i32); 5] = [(1, 0, 4), (1, 1, 3), (0, 1, 4), (-1, 1, 3), (-1, 0, 4)];
 
 const SKIN: Rgb = [204, 164, 124];
+const SHIELD: Rgb = [150, 44, 40];
+const SHIELD_RIM: Rgb = [220, 180, 80];
+const BOW: Rgb = [150, 104, 58];
+const STRING: Rgb = [220, 214, 196];
 const SHAFT: Rgb = [112, 82, 52];
 const STEEL: Rgb = [184, 186, 192];
 const IRON: Rgb = [72, 72, 78];
@@ -137,5 +156,37 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
     if f.lamp {
         let (lx, ly) = hand(b'h');
         frame.glow(lx, ly, [255, 214, 120]);
+    }
+    let (fx, fy) = forward(f.face);
+    // To the soldier's right.
+    let (rx, ry) = (-fy, fx);
+    match f.kit {
+        Kit::None => {}
+        Kit::Spear => {
+            // The spear held forward in the right hand, driven further when
+            // thrusting; the shield on the left arm, its rim toward the front.
+            let (hx, hy) = hand(b'R');
+            let reach = if f.act == Act::Thrust && f.step % 2 == 1 { 7 } else { 5 };
+            for k in 1..=reach {
+                frame.put(hx + fx * k, hy + fy * k, if k == reach { STEEL } else { SHAFT });
+            }
+            let (lx, ly) = hand(b'h');
+            frame.put(lx - rx, ly - ry, SHIELD);
+            frame.put(lx - rx + fx, ly - ry + fy, SHIELD_RIM);
+            frame.put(lx + fx, ly + fy, SHIELD_RIM);
+        }
+        Kit::Bow => {
+            // The bow across the front, held in the left hand; drawn, an
+            // arrow lies on the string.
+            let (lx, ly) = hand(b'h');
+            let (bx, by) = (lx + fx, ly + fy);
+            for k in -1..=1 {
+                frame.put(bx + rx * k, by + ry * k, BOW);
+            }
+            if f.act == Act::Shoot && f.step % 2 == 0 {
+                frame.put(bx + fx, by + fy, STEEL);
+                frame.put(bx, by, STRING);
+            }
+        }
     }
 }

@@ -55,7 +55,11 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 ## Phases
 
 1. Weaponsmith, arrowsmith, armory, arrow supply, the garrison buildings, and six arms goods (bows, arrows, spears, shields, leather and iron armour), all player-only. Guard posts become player-only. *Done.*
-2. Garrisons: recruiting, upkeep, kit.
+2. Garrisons: recruiting, upkeep, kit. *Done:* every 1800 ticks a garrison with room enlists the
+   most easily spared grown villager (the jobless, then the trades last in the work order),
+   while its kit is in store and the coin covers every soldier's pay for 4 days, and never
+   past one in three of the grown people. Soldiers eat a meal a day from the stores, are paid
+   1 coin a day, and by day the first 16 drill in the yard (`sim::war`).
 3. Skeletons: waves, walking in, striking people and buildings, houses burning.
 4. Lances: forming up, hunting, the front line and the bowmen behind it, arrows in flight.
 5. Armour: leatherworker, iron armour.

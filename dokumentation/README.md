@@ -37,6 +37,7 @@ src/sim/sweep.rs       work spreading out from a building: sowing, reaping, quar
 src/sim/wild.rs        forest regrowth, game, finding trees and hunting grounds
 src/sim/land.rs        what a spot promises a farm, a hunter, a mine
 src/sim/settle.rs      what villagers found on their own
+src/sim/war.rs         the military: soldiers, garrisons, the dead, fighting
 src/sim/nav.rs         cost grid, flow fields, path smoothing
 src/render/            compositor, palettes, light, smoke, font
 tests/sim.rs           sixteen integration tests

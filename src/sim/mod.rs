@@ -12,6 +12,7 @@ pub mod nav;
 pub mod npc;
 mod settle;
 pub mod sweep;
+pub mod war;
 mod wild;
 
 use crate::config::*;
@@ -101,6 +102,10 @@ pub struct Game {
     /// walking in and for anyone beyond the reach of its everyday one.
     pub far: Option<Field>,
     pub npcs: Vec<Npc>,
+    /// Soldiers: villagers no longer, kept by their garrisons.
+    pub soldiers: Vec<war::Soldier>,
+    /// How many have enlisted since the start.
+    pub enlisted: u32,
     pub hall: Option<u16>,
     /// Buildings still under construction.
     pub sites: Vec<u16>,
@@ -254,6 +259,8 @@ impl Game {
             fields: Vec::new(),
             far: None,
             npcs: Vec::new(),
+            soldiers: Vec::new(),
+            enlisted: 0,
             hall: None,
             sites: Vec::new(),
             autonomy: true,
@@ -391,8 +398,12 @@ impl Game {
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
         }
+        if tick % RECRUIT_TICKS == 29 {
+            self.recruit();
+        }
         self.celebrate();
         self.step_npcs();
+        self.step_soldiers();
         self.world.decay_wear(tick);
         self.world.grow_crops(tick, self.clock.season());
         self.clock.tick += 1;
@@ -400,7 +411,7 @@ impl Game {
 
     /// Counts what the villagers need to know this tick.
     fn take_stock(&mut self) {
-        self.pop = self.npcs.len();
+        self.pop = self.npcs.len() + self.soldiers.len();
         self.hearths = 0;
         self.stores.clear();
         self.pickups.clear();
@@ -1126,6 +1137,7 @@ impl Game {
         }
         self.fields[idx as usize] = None;
         self.sites.retain(|&s| s != idx);
+        self.disband(idx);
         b.pose.unstamp(&mut self.world);
         self.rebuild_nav_around(&b.pose);
         for n in self.npcs.iter_mut() {
@@ -1565,6 +1577,7 @@ impl Game {
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
         self.pay_guards();
+        self.keep_soldiers();
         if day.is_multiple_of(YEAR_DAYS) {
             self.year_start = [self.born + self.arrived, self.deaths()];
             for b in self.buildings.iter_mut().flatten() {

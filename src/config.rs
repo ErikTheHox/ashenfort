@@ -379,6 +379,16 @@ pub const KIT_STOCK: u32 = 20;
 /// carries up to ARROWS_CARRIED arrows.
 pub const GARRISON_SIZE: u32 = 60;
 pub const ARROWS_CARRIED: u32 = 60;
+/// Each garrison with room enlists a grown villager every RECRUIT_TICKS,
+/// while its kit is in store and the coin will pay every soldier for
+/// GUARD_FUNDED days - never more than one in SOLDIER_SHARE of the grown
+/// people. A soldier is paid SOLDIER_PAY coin a day and eats from the
+/// stores; by day the first DRILL_PLACES of each garrison drill in its yard.
+pub const RECRUIT_TICKS: u64 = 1800;
+pub const SOLDIER_SHARE: usize = 3;
+pub const SOLDIER_PAY: u32 = 1;
+pub const DRILL_PLACES: usize = 16;
+pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 pub const TOOL_BOOST: f32 = 0.5;
 pub const TOOL_LIFE: u32 = 16;
 pub const SMITHY_MIN_IRON: u32 = 10;

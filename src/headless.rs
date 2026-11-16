@@ -728,7 +728,7 @@ fn gallery(args: &Args) {
         let top = h as i32 - 66;
         for face in 0..4u8 {
             for (col, &(act, step, (head, body, load))) in poses.iter().enumerate() {
-                let fig = Figure { face, act, step, head, body, load, lamp: false };
+                let fig = Figure { face, act, step, head, body, load, lamp: false, kit: figure::Kit::None };
                 figure::draw(&mut frame, 10 + col as i32 * 13, top + face as i32 * 16, &fig);
             }
         }

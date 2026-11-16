@@ -13,7 +13,7 @@ use crate::sim::building::Kind;
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
-use figure::{Act, Figure};
+use figure::{Act, Figure, Kit};
 use palette::{Pal, Rgb};
 use rayon::prelude::*;
 
@@ -154,6 +154,7 @@ impl Renderer {
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
         people_pass(game, cam, self.time, frame);
+        soldiers_pass(game, cam, self.time, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
@@ -472,6 +473,41 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
 /// Villagers: a figure with hands and tools at full zoom (`figure`), a head
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
+/// The soldiers out of doors: spearmen in iron caps and blue-grey, with
+/// spear and shield; bowmen hooded in green, with the bow.
+fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    use crate::sim::war::Arm;
+    let w = &game.world;
+    let z = cam.zoom;
+    for s in game.soldiers.iter().filter(|s| s.visible() && w.inside(s.x as i32, s.y as i32)) {
+        if w.canopy[w.idx(s.x as usize, s.y as usize)] != 0 {
+            continue;
+        }
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y);
+        if fx < -8 || fy < -8 || fx > frame.w as i32 + 7 || fy > frame.h as i32 + 7 {
+            continue;
+        }
+        let tint = (hash2(s.id, 0, 17) & 7) as u8;
+        let (head, body, kit): (Rgb, Rgb, Kit) = match s.arm {
+            Arm::Spear => ([150, 152, 160], [70 + tint, 80 + tint, 120], Kit::Spear),
+            Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
+        };
+        if 4 / z >= 4 {
+            let walking = s.path.get(s.next).filter(|_| !s.drilling);
+            let toward = walking.copied().unwrap_or(s.look);
+            let (dx, dy) = (toward.0 - s.x, toward.1 - s.y);
+            let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+            let act = if walking.is_some() { Act::Walk } else if s.drilling { if kit == Kit::Bow { Act::Shoot } else { Act::Thrust } } else { Act::Stand };
+            let (frames, fps) = act.frames();
+            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames;
+            figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit });
+        } else {
+            frame.put(fx, fy - 1, head);
+            frame.put(fx, fy, body);
+        }
+    }
+}
+
 fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
@@ -561,7 +597,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
-            let fig = Figure { face, act, step, head, body, load, lamp: watch };
+            let fig = Figure { face, act, step, head, body, load, lamp: watch, kit: Kit::None };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
         } else if size == 2 {
             // 2 x 2 with a shadow pixel to the south-east.

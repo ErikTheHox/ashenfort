@@ -894,6 +894,35 @@ fn weaponsmith_arms_the_garrison() {
     assert!(game.iron < 40, "spearheads take iron");
 }
 
+/// A garrison enlists grown villagers while it has their kit and the coin to
+/// pay them - never more than a third of the grown - and they leave the
+/// villagers for it.
+#[test]
+fn garrison_enlists_villagers() {
+    let mut game = bare_game(33);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Spears, 20);
+    game.set_stock(Cargo::Shields, 20);
+    game.coin = 0;
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.soldiers.is_empty(), "nobody enlists with no coin to pay them");
+    game.coin = 1_000;
+    run(&mut game, 2 * DAY_TICKS);
+    let soldiers = game.soldiers.len();
+    assert!(soldiers > 0, "the garrison should have enlisted someone");
+    assert!(game.soldiers.iter().all(|s| game.npcs.iter().all(|n| n.id != s.id)), "soldiers leave the villagers");
+    let grown = game.npcs.iter().filter(|n| !n.guest && n.adult(game.clock.day())).count();
+    assert!(soldiers * 3 <= grown + soldiers, "at most a third under arms: {soldiers} of {}", grown + soldiers);
+    assert_eq!(game.buildings[g as usize].as_ref().unwrap().residents as usize, soldiers);
+    assert_eq!(game.spears, 20 - soldiers as u32, "each took a spear");
+}
+
 /// Settlers come in groups, of a morning, with children among them, and
 /// travellers two or three together; nobody sets out after dark.
 #[test]
