@@ -75,20 +75,20 @@ const fn disc(u: f32, v: f32, r: f32) -> Part {
     Part { u, v, shape: Shape::Disc(r) }
 }
 
-// Homes, the town hall, farms, warehouses, the tavern, the workshops and the
-// mines are drawn at twice the scale of the other buildings, on the way to a
-// world at twice the scale (dokumentation/roadmap.md).
+// Every kind but the bridge is drawn at twice the old scale, on the way to a
+// world at twice the scale (dokumentation/roadmap.md). A bridge keeps the old
+// width until the roads it carries are widened.
 const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 10.5, 20.5), rect(0.0, 0.0, 28.5, 12.5)];
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 10.5)];
 // Two storeys of stone and timber, as wide as two cottages.
 const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 22.5, 12.0)];
 const FARM: [Part; 2] = [rect(0.0, 0.0, 14.5, 8.5), disc(20.0, -2.0, 7.0)];
-const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 3.5)];
-const WELL: [Part; 1] = [disc(0.0, 0.0, 3.0)];
+const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 7.0)];
+const WELL: [Part; 1] = [disc(0.0, 0.0, 6.0)];
 // A round stone watchtower.
-const GUARD_POST: [Part; 1] = [disc(0.0, 0.0, 2.5)];
+const GUARD_POST: [Part; 1] = [disc(0.0, 0.0, 5.0)];
 // A stable with a fenced paddock behind it.
-const STABLE: [Part; 2] = [rect(0.0, 0.0, 6.0, 4.0), disc(0.0, -11.0, 7.0)];
+const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), disc(0.0, -22.0, 14.0)];
 // A brewhouse with two round copper vats beside it.
 const BREWERY: [Part; 3] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
@@ -106,9 +106,9 @@ static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
     all
 };
 // A cabin, with a round tower at its side.
-const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), disc(-7.0, -0.5, 3.5)];
+const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), disc(-14.0, -1.0, 7.0)];
 // A round hut, with a tent pitched beside it.
-const HUNTER: [Part; 2] = [disc(0.0, 0.0, 4.5), rect(7.0, 0.5, 2.5, 3.5)];
+const HUNTER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
 // The shaft house, the ore yard behind it, the headframe tower over the
 // shaft with its winding wheel, and a tool shed at the other side.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(0.0, -14.0, 10.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
@@ -123,14 +123,14 @@ const MILL: [Part; 2] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0)];
 // A house with a round oven behind it.
 const BAKERY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), disc(0.0, -15.0, 7.0)];
 // Three stalls in a row.
-const MARKET: [Part; 3] = [rect(0.0, 0.0, 3.0, 2.5), rect(-7.5, 0.0, 3.0, 2.5), rect(7.5, 0.0, 3.0, 2.5)];
+const MARKET: [Part; 3] = [rect(0.0, 0.0, 6.0, 4.5), rect(-15.0, 0.0, 6.0, 4.5), rect(15.0, 0.0, 6.0, 4.5)];
 // A hut on the bank, and a pier out over the water behind it.
 // The pier runs out about as far as a river is wide, a little less.
-const DOCK: [Part; 2] = [rect(0.0, 0.0, 4.5, 3.5), rect(0.0, -11.5, 1.5, 8.0)];
+const DOCK: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -23.0, 2.5, 16.0)];
 // A workshop with a square forge at its side.
 const SMITHY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
-const PIER_TIP: (f32, f32) = (0.0, -18.0);
+const PIER_TIP: (f32, f32) = (0.0, -36.0);
 
 impl Kind {
     pub fn name(self) -> &'static str {
@@ -476,8 +476,6 @@ impl Pose {
         // Which part this pixel belongs to, and where in it.
         let part = parts.iter().position(|p| p.holds(u, v, -1.0)).unwrap_or(0);
         let (pu, pv) = (u - parts[part].u, v - parts[part].v);
-        // A plain roof with its ridge along u, for the kinds not yet drawn at twice the scale.
-        let gable_u = |style: u8| if pv.abs() < 0.5 { M_RIDGE } else { roof(style, front * pv.signum()) };
         // A roof is textured by nudging each pixel's shade: thatch in streaks
         // down the slope, wood shingles in staggered rows, tiles in ribs with
         // a line at each course, planks down the slope with the odd paler
@@ -515,22 +513,34 @@ impl Pose {
             }
         };
         // Gabled roofs with the texture of their material.
-        let tgable_u = |style: u8| if pv.abs() < 0.5 { M_RIDGE } else { texture(roof(style, front * pv.signum()), style, pv.abs(), pu, 0) };
-        let tgable_v = |style: u8| if pu.abs() < 0.5 { M_RIDGE } else { texture(roof(style, right * pu.signum()), style, pu.abs(), pv, 0) };
+        let gable_u = |style: u8| if pv.abs() < 0.5 { M_RIDGE } else { texture(roof(style, front * pv.signum()), style, pv.abs(), pu, 0) };
+        let gable_v = |style: u8| if pu.abs() < 0.5 { M_RIDGE } else { texture(roof(style, right * pu.signum()), style, pu.abs(), pv, 0) };
         // Stone laid in blocks, with a line of mortar every third pixel.
         let masonry = if ((pu.round() + pv.round()) as i32).rem_euclid(3) == 0 { M_MORTAR } else { M_STONE };
         // A round thing: bright on the side toward the light, dark on the other.
         let lit = (pu * right + pv * front) > 0.0;
         match (self.kind, part) {
+            // Embers in a bed of ash, ringed with coursed stone.
             (Kind::FirePit, _) => {
-                if pu * pu + pv * pv < 1.7 {
+                let r2 = pu * pu + pv * pv;
+                if r2 < 6.5 {
                     M_EMBER
-                } else {
+                } else if r2 < 20.0 {
                     M_ASH
+                } else {
+                    masonry
                 }
             }
-            // A ring of stones around dark water.
-            (Kind::Well, _) => M_WELL,
+            // A ring of coursed stone round dark water, the windlass beam across it.
+            (Kind::Well, _) => {
+                if pu * pu + pv * pv >= 12.0 {
+                    masonry
+                } else if pv.abs() < 0.5 {
+                    M_FRAME
+                } else {
+                    M_WELL
+                }
+            }
             (Kind::Bridge, _) => C_BRIDGE,
             // Tiles over stone, two chimneys behind, four roof windows in front.
             (Kind::TownHouse, _) => {
@@ -559,7 +569,7 @@ impl Pose {
             }
             // The barn under planks, and beside it the silo: its golden cap
             // within a dark rim, the wall lit on one side.
-            (Kind::Farm, 0) => tgable_u(3),
+            (Kind::Farm, 0) => gable_u(3),
             (Kind::Farm, _) => {
                 let r = (pu * pu + pv * pv).sqrt();
                 if r < 2.5 {
@@ -570,23 +580,25 @@ impl Pose {
                     M_SILO + !lit as u8
                 }
             }
-            // The cabin, and beside it a round stone tower with a dark top.
+            // The cabin under shingles, and beside it a round stone tower with a dark top.
             (Kind::Woodcutter, 0) => gable_u(1),
             (Kind::Woodcutter, _) => {
-                if pu * pu + pv * pv < 1.5 {
+                if pu * pu + pv * pv < 6.0 {
                     M_RIDGE
                 } else {
                     M_SPOIL + !lit as u8
                 }
             }
-            // The round hut under a cone of thatch, and the tent of hides.
+            // The round hut under a cone of thatch, and the tent of hides sewn in strips.
             (Kind::Hunter, 0) => {
                 let d = (pu * pu + pv * pv).sqrt();
-                if d < 0.8 { M_RIDGE } else { roof(0, (pu * right + pv * front) / d) }
+                if d < 1.5 { M_RIDGE } else { texture(roof(0, (pu * right + pv * front) / d), 0, d, pv.atan2(pu) * d, 0) }
             }
             (Kind::Hunter, _) => {
                 if pu.abs() < 0.5 {
                     M_RIDGE
+                } else if (pv.round() as i32).rem_euclid(4) == 0 {
+                    M_SILO + 1
                 } else {
                     M_HIDE
                 }
@@ -616,7 +628,7 @@ impl Pose {
                     M_ASH
                 }
             }
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3) => tgable_v(1),
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3) => gable_v(1),
             // The yard: three slots, each a square block of what was dug once it is full.
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => {
                 let slot = ((pu + 9.0) / 6.0).floor().clamp(0.0, 2.0);
@@ -642,11 +654,11 @@ impl Pose {
                 } else if (5.5..7.5).contains(&pv) && pu < 22.0 && (pu.round() as i32 + 2).rem_euclid(8) < 2 {
                     M_WINDOW
                 } else {
-                    tgable_u(0)
+                    gable_u(0)
                 }
             }
             // The stable: a plank roof with its ridge front to back.
-            (Kind::Tavern, 2) => tgable_v(3),
+            (Kind::Tavern, 2) => gable_v(3),
             // The storehouse: a plank roof crossed by beams, a row of barrels along it.
             (Kind::Tavern, _) => {
                 let k = pu.round() as i32;
@@ -655,7 +667,7 @@ impl Pose {
                 } else if k.rem_euclid(8) < 2 {
                     M_RIDGE
                 } else {
-                    tgable_u(3)
+                    gable_u(3)
                 }
             }
             // A round tower under a red cap tiled in rings, and the shed beside it.
@@ -663,9 +675,9 @@ impl Pose {
                 let d = (pu * pu + pv * pv).sqrt();
                 if d < 1.5 { M_RIDGE } else { texture(roof(2, (pu * right + pv * front) / d), 2, d, pv.atan2(pu) * d, 0) }
             }
-            (Kind::Mill, _) => tgable_v(1),
+            (Kind::Mill, _) => gable_v(1),
             // The bakehouse, and behind it the oven of coursed stone with its fire showing.
-            (Kind::Bakery, 0) => tgable_u(1),
+            (Kind::Bakery, 0) => gable_u(1),
             (Kind::Bakery, _) => {
                 if pu * pu + pv * pv < 6.5 {
                     M_EMBER
@@ -673,9 +685,9 @@ impl Pose {
                     masonry
                 }
             }
-            // Striped awnings, each stall its own colour.
+            // Striped awnings, each stall its own colour, the stripes two pixels wide.
             (Kind::Market, stall) => {
-                if (pu.floor() as i32).rem_euclid(2) == 0 {
+                if ((pu / 2.0).floor() as i32).rem_euclid(2) == 0 {
                     M_HIDE
                 } else {
                     [M_BANNER, M_HAY, M_RUST][stall]
@@ -687,15 +699,19 @@ impl Pose {
                 if (pu.round() as i32).rem_euclid(6) < 2 {
                     M_ASH
                 } else {
-                    tgable_u(3)
+                    gable_u(3)
                 }
             }
-            // A stone tower with a banner on top.
+            // A round tower of coursed stone with a banner on top, the parapet
+            // cut by eight embrasures.
             (Kind::GuardPost, _) => {
-                if pu * pu + pv * pv < 1.0 {
+                let r2 = pu * pu + pv * pv;
+                if r2 < 2.5 {
                     M_BANNER
+                } else if r2 > 9.0 && ((pv.atan2(pu) / std::f32::consts::TAU * 16.0).floor() as i32).rem_euclid(2) == 0 {
+                    M_ASH
                 } else {
-                    M_STONE
+                    masonry
                 }
             }
             // The stable, and its paddock.
@@ -707,7 +723,7 @@ impl Pose {
                 if (-7.5..-4.5).contains(&pu) && (-5.5..-2.5).contains(&pv) {
                     M_CHIMNEY
                 } else {
-                    tgable_u(3)
+                    gable_u(3)
                 }
             }
             (Kind::Brewery, _) => {
@@ -726,15 +742,21 @@ impl Pose {
                     masonry
                 }
             }
-            // The fishers' hut, and the planks of the pier.
+            // The fishers' hut, and the pier: planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
-            (Kind::Dock, _) => M_LOGS,
+            (Kind::Dock, _) => {
+                if (pv.round() as i32).rem_euclid(3) == 0 {
+                    M_BARREL
+                } else {
+                    M_LOGS
+                }
+            }
             // A long shed: a plank roof crossed by beams.
             (Kind::Warehouse, _) => {
                 if (pu.round() as i32).rem_euclid(8) < 2 {
                     M_RIDGE
                 } else {
-                    tgable_u(3)
+                    gable_u(3)
                 }
             }
             // A cross: the wing with the entrance, and the long hall across it,
@@ -746,7 +768,7 @@ impl Pose {
                 } else if pu.abs() > 7.5 || pv.abs() > 17.5 {
                     masonry
                 } else {
-                    tgable_v(2)
+                    gable_v(2)
                 }
             }
             (Kind::TownHall, _) => {
@@ -757,7 +779,7 @@ impl Pose {
                 } else if (5.5..7.5).contains(&pv) && [-21.0, -15.0, 14.0, 20.0].iter().any(|&w| (w - 0.5..w + 1.5).contains(&pu)) {
                     M_WINDOW
                 } else {
-                    tgable_u(2)
+                    gable_u(2)
                 }
             }
         }
@@ -965,8 +987,11 @@ impl Pose {
     /// door; hay bales before a barn; crates and barrels by a warehouse door;
     /// tables with benches before the tavern; sacks by a mill; firewood by a
     /// bakery's oven (behind); an anvil and a trough at a smithy; barrels at a
-    /// brewery; an ore cart and pit props at a mine. A home's things stay
-    /// within its width, so the next house in the row can stand close.
+    /// brewery; an ore cart and pit props at a mine; logs and a chopping
+    /// block at a woodcutter's; a rack of hides at a forager's; stock behind
+    /// the market stalls; barrels at a dock; a trough and hay at a stable;
+    /// logs to sit on round a fire pit; a bucket by a well. A home's things
+    /// stay within its width, so the next house in the row can stand close.
     pub fn yard(&self, mut f: impl FnMut(i32, i32, u8)) {
         // A barrel from above, its rim lit on the side toward the light; a
         // crate of pale boards round a dark middle.
@@ -1030,6 +1055,71 @@ impl Pose {
                     for (du, dv, m) in BARREL {
                         put(u + du, front + dv, m);
                     }
+                }
+            }
+            Kind::Woodcutter => {
+                // A stack of split logs, and the chopping block.
+                for k in 0..24 {
+                    put(3.0 + (k % 4) as f32, front + (k / 4) as f32, M_LOGS);
+                }
+                for (du, dv, _) in BARREL {
+                    put(-5.0 + du, front + 1.0 + dv, M_BARREL + 1);
+                }
+            }
+            Kind::Hunter => {
+                // A rack of hides drying between two posts.
+                for u in -6..=0 {
+                    let post = u == -6 || u == 0;
+                    put(u as f32, front, if post { M_FRAME } else { M_HIDE });
+                    if !post {
+                        put(u as f32, front + 1.0, M_HIDE);
+                    }
+                }
+            }
+            Kind::Market => {
+                // Crates and barrels of stock behind the stalls.
+                let back = -(self.front() + 4.0).floor();
+                for u in [-10.0, 7.0] {
+                    for (du, dv, m) in CRATE {
+                        put(u + du, back + dv, m);
+                    }
+                }
+                for (du, dv, m) in BARREL {
+                    put(-1.0 + du, back + dv, m);
+                }
+            }
+            Kind::Dock => {
+                // Barrels for the catch by the hut.
+                for u in [4.0, 7.0] {
+                    for (du, dv, m) in BARREL {
+                        put(u + du, front + dv, m);
+                    }
+                }
+            }
+            Kind::Stable => {
+                // A water trough and hay before the stable.
+                for du in 0..6 {
+                    for dv in 0..3 {
+                        let inside = (1..5).contains(&du) && dv == 1;
+                        put(-10.0 + du as f32, front + dv as f32, if inside { M_WELL } else { M_FRAME });
+                    }
+                }
+                for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.0, 2.0), (1.0, 2.0)] {
+                    put(5.0 + du, front + dv, if dv == 2.0 { M_SILO + 1 } else { M_HAY });
+                }
+            }
+            Kind::FirePit => {
+                // Four logs to sit on, round the fire.
+                for k in -2..=2 {
+                    let k = k as f32;
+                    for (u, v) in [(k, 10.0), (k, -10.0), (10.0, k), (-10.0, k)] {
+                        put(u, v, M_LOGS);
+                    }
+                }
+            }
+            Kind::Well => {
+                for (du, dv, m) in BARREL {
+                    put(6.0 + du, 3.0 + dv, m);
                 }
             }
             Kind::Mill => {

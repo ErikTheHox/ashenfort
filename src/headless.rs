@@ -452,21 +452,24 @@ fn gallery(args: &Args) {
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
     let mut renderer = Renderer::new();
-    // The newer kinds on a row of their own, the dock with its pier in a pond.
+    // The market, stable, well and guard post facing south and turned, and a
+    // dock with its pier out over a pond.
     let w = &mut game.world;
-    for y in 468..512 {
-        for x in 250..330 {
+    for y in 300..378 {
+        for x in 420..520 {
             w.ground[y * w.size + x] = crate::world::G_WATER;
         }
     }
-    for (i, kind) in [Kind::Market, Kind::Dock, Kind::Well].iter().enumerate() {
-        for (k, degrees) in [270.0f32, 30.0].iter().enumerate() {
+    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::GuardPost, 350.5)] {
+        for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
-            let pose = Pose { span: 0, kind: *kind, x: 40.0 + i as f32 * 62.0 + 0.5, y: 462.5 - k as f32 * 36.0, dx: c, dy: s };
-            if let Err(e) = game.place_built(pose) {
+            if let Err(e) = game.place_built(Pose { span: 0, kind, x, y, dx: c, dy: s }) {
                 println!("  could not place {}: {e}", kind.name());
             }
         }
+    }
+    if let Err(e) = game.place_built(Pose { span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
+        println!("  could not place FISHING DOCK: {e}");
     }
     // A farm, a warehouse, the tavern and the workshops, facing south and turned.
     let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5)];
@@ -485,7 +488,7 @@ fn gallery(args: &Args) {
             println!("  could not place {}: {e}", kind.name());
         }
     }
-    for (name, x, y) in [("gallery_top", 240.0, 135.0), ("gallery_new", 180.0, 440.0)] {
+    for (name, x, y) in [("gallery_top", 240.0, 135.0)] {
         let mut frame = Frame::new(480, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
@@ -515,7 +518,7 @@ fn gallery(args: &Args) {
         }
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
     }
-    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 480, 780.0, 885.0), ("gallery_mines", 480, 300.0, 1145.0)];
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 480, 780.0, 885.0), ("gallery_small", 540, 270.0, 410.0), ("gallery_mines", 480, 300.0, 1145.0)];
     for (name, w, x, y) in big_shots {
         let mut frame = Frame::new(w, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
@@ -526,7 +529,7 @@ fn gallery(args: &Args) {
     let mut frame = Frame::new(240, 70);
     renderer.render(&game, &Camera { x: 120.0, y: 605.0, zoom: 1 }, &mut frame, 0.0);
     save_png(&frame, &Path::new(&args.out).join("gallery_homes_night.png"), 6);
-    for (name, w, x, y) in &big_shots[..2] {
+    for (name, w, x, y) in &big_shots[..3] {
         let mut frame = Frame::new(*w, 270);
         renderer.render(&game, &Camera { x: *x, y: *y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}_night.png")), 3);

@@ -146,7 +146,7 @@ impl Game {
             let markets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(at).collect();
             let far = |h: &&(f32, f32)| markets.iter().all(|m| (m.0 - h.0).powi(2) + (m.1 - h.1).powi(2) > MARKET_SPACING * MARKET_SPACING);
             let unserved: Vec<(f32, f32)> = homes.iter().filter(far).copied().collect();
-            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (24.0, 90.0)) {
+            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (48.0, 180.0)) {
                 return;
             }
         }
@@ -165,7 +165,7 @@ impl Game {
             return;
         }
         // A horse farm, once there is a mine for its horses to work.
-        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (30.0, 80.0)) {
+        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (80.0, 160.0)) {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
@@ -247,7 +247,7 @@ impl Game {
             // Beside the road, door to it.
             let (rx, ry) = ((x - centre.0) / radius, (y - centre.1) / radius);
             for side in [1.0, -1.0, 2.0, -2.0] {
-                let (px, py) = ((x - ry * side * 7.0).floor() + 0.5, (y + rx * side * 7.0).floor() + 0.5);
+                let (px, py) = ((x - ry * side * 14.0).floor() + 0.5, (y + rx * side * 14.0).floor() + 0.5);
                 let len = ((x - px).powi(2) + (y - py).powi(2)).sqrt().max(0.1);
                 let pose = Pose { span: 0, kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
                 if self.free_ground(&pose) {
@@ -554,7 +554,7 @@ impl Game {
             .filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall || (matches!(b.kind(), Kind::Dock | Kind::Bridge) && close(b)))
             .map(at)
             .collect();
-        self.found_at(Kind::Well, &anchors, (14.0, 60.0))
+        self.found_at(Kind::Well, &anchors, (28.0, 120.0))
     }
 
     /// A bridge where it opens up land the village cannot reach yet: over
@@ -658,7 +658,7 @@ impl Game {
         let Some((hx, hy)) = cold_home else { return false };
         for _ in 0..16 {
             let (ux, uy) = self.unit();
-            let r = self.rng.range(16.0, 30.0);
+            let r = self.rng.range(32.0, 60.0);
             let pose = Pose { span: 0, kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
             if self.free_ground(&pose) {
                 return self.place(pose).is_ok();

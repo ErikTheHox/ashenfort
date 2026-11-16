@@ -623,13 +623,13 @@ fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let held = b.goods.iter().map(|&g| g as u32).sum::<u32>();
         let stalls = (1 + held / 12).min(8) as usize;
         for (k, (u, v)) in RING.iter().enumerate().take(stalls) {
-            let (x, y) = b.pose.world(u * 16.0, v * 13.0);
+            let (x, y) = b.pose.world(u * 32.0, v * 26.0);
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
             // A stall is a few pixels: a striped awning over a counter.
-            let (w, h) = if z == 1 { (2, 2) } else { (1, 1) };
+            let (w, h) = if z == 1 { (4, 4) } else { (2, 2) };
             for dy in -h..h {
                 for dx in -w..=w {
-                    let colour = if dy < 0 { if (dx & 1) == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
+                    let colour = if dy < 0 { if (dx >> (z == 1) as i32) & 1 == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
                     frame.put(fx + dx, fy + dy, colour);
                 }
             }
@@ -652,28 +652,30 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Dock && out[i] > 0) else { continue };
-        let (tx, ty) = b.pose.world(0.0, -20.0);
+        let (tx, ty) = b.pose.world(0.0, -40.0);
         let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
         // Each boat keeps to a spot of open water off the pier tip, drifting
         // a little about it.
         let spots: Vec<(f32, f32)> = (0..24)
             .map(|j| {
-                let (a, r) = (j as f32 * 2.4, 6.0 + (j % 4) as f32 * 3.0);
+                let (a, r) = (j as f32 * 2.4, 12.0 + (j % 4) as f32 * 6.0);
                 (tx + a.cos() * r, ty + a.sin() * r)
             })
-            .filter(|&(x, y)| (-3..=3).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
+            .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)))
             .collect();
         for k in 0..out[i] as usize {
             let Some(&(sx, sy)) = spots.get((k * 7 + i) % spots.len().max(1)) else { break };
             let t = time * 0.3 + k as f32;
             let (x, y) = (sx + t.sin() * 1.5, sy + (t * 0.7).cos());
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            for dx in -2..=2 {
+            // A boat nine pixels long, the fisher amidships.
+            for dx in -4..=4 {
                 frame.put(fx + dx, fy, [110, 78, 48]);
             }
-            frame.put(fx - 1, fy - 1, [96, 70, 44]);
-            frame.put(fx + 1, fy - 1, [96, 70, 44]);
-            frame.put(fx, fy - 1, [62, 96, 124]);
+            for dx in -3..=3 {
+                frame.put(fx + dx, fy + 1, [86, 62, 40]);
+                frame.put(fx + dx, fy - 1, if dx.abs() <= 1 { [62, 96, 124] } else { [96, 70, 44] });
+            }
         }
     }
 }
@@ -704,8 +706,8 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         for k in (0..spare).skip(i * 4).take(4) {
             let h = hash2(k as u32, 7, 33);
             let a = (h & 1023) as f32 / 1023.0 * std::f32::consts::TAU + time * 0.05;
-            let r = 2.0 + ((h >> 10) & 3) as f32;
-            let (x, y) = b.pose.world(a.cos() * r, -11.0 + a.sin() * r);
+            let r = 4.0 + ((h >> 10) & 3) as f32 * 2.0;
+            let (x, y) = b.pose.world(a.cos() * r, -22.0 + a.sin() * r);
             horse(frame, x, y, a + std::f32::consts::FRAC_PI_2);
         }
     }

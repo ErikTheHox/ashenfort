@@ -1238,7 +1238,7 @@ impl Game {
                 n.state = State::Work;
                 match kind {
                     // Out on the pier.
-                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -10.0 - (n.id % 2 * 6) as f32),
+                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -20.0 - (n.id % 2 * 12) as f32),
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
@@ -1697,10 +1697,11 @@ impl Game {
         let (is_pit, centre, door) = (b.kind() == Kind::FirePit, (b.pose.x, b.pose.y), b.door_px());
         let (ux, uy) = self.unit();
         let (tx, ty) = if is_pit {
-            let r = self.rng.range(5.5, 9.5);
+            // Beyond the logs set round the fire.
+            let r = self.rng.range(12.0, 19.0);
             (centre.0 + ux * r, centre.1 + uy * r)
         } else {
-            let r = self.rng.range(1.0, 9.0);
+            let r = self.rng.range(2.0, 18.0);
             (door.0 + ux * r, door.1 + uy * r)
         };
         if self.open_px(tx, ty) {
