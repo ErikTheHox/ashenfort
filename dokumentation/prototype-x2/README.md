@@ -141,6 +141,16 @@ Also in this phase:
 - **Evening out:** idle villagers move goods from a store that is nearly full to one with room, and bring food to a store that has run low.
 - **What you can see:** a storage yard's piles show its own stock (the small-buildings picture above), and pointing at a store shows what it holds.
 
+## Tavern (2026-11-16)
+
+- **Tavern** (`big.png`, right): a smaller inn with a drinking yard in front, two rows of tables and an aisle to the door.
+- **Hitching yard:** behind the inn, between the storehouse and the stable, a rail where travellers' horses are tied for the night. Hay is set out for them only when the stores can supply it.
+
+## Rivers, lakes and marsh (2026-11-16)
+
+- **Map 2 at 1:8** (`map_rivers_lakes.png`): lakes lie apart from the rivers and are larger. A river runs through only its own pools, one way in and one way out.
+- **Marsh** lies along the riverbanks, with half as many trees as before.
+
 ## Woodcutter, dock and fishing boats (2026-11-16)
 
 - **Woodcutter** (`top_after.png`, third column): the round tower is gone. In its place is the cutting line, logs laid end to end between poles. A woodpile stands behind the cabin and a round chopping block before it.

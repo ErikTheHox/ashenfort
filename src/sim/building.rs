@@ -144,13 +144,20 @@ const HUNTER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
 // shaft with its winding wheel, and a tool shed at the other side.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(0.0, -14.0, 10.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
-/// Where a tavern's tables stand before it (the first of each one's four
-/// pixels along the front), and its lanterns.
-pub const TAVERN_TABLES: [f32; 4] = [-24.0, -14.0, 11.0, 21.0];
-pub const TAVERN_LANTERNS: [f32; 4] = [-30.0, -6.0, 6.0, 30.0];
-// A great inn - the longest house in the village - with a storehouse for its
-// barrels behind one end and a stable behind the other.
-const TAVERN: [Part; 3] = [rect(0.0, 0.0, 32.5, 12.0), rect(-18.0, -20.0, 14.5, 8.0), rect(23.0, -19.0, 8.0, 6.5)];
+/// Where a tavern's tables stand before it - the first of each one's four
+/// pixels along the front, in two rows (TAVERN_ROWS out from the front), an
+/// aisle left to the door - and its lanterns (along, and out from the front).
+pub const TAVERN_TABLES: [f32; 4] = [-21.0, -12.0, 9.0, 18.0];
+pub const TAVERN_ROWS: [f32; 2] = [0.0, 7.0];
+pub const TAVERN_LANTERNS: [(f32, f32); 4] = [(-26.0, 1.0), (26.0, 1.0), (-5.0, 12.0), (5.0, 12.0)];
+/// The hitching rail in the yard behind a tavern, between its storehouse
+/// and its stable: where travellers' horses stand, along it (u) and how far
+/// back (v); the rail and the hay lie further back.
+pub const TAVERN_HORSES: [f32; 3] = [1.0, 5.0, 9.0];
+pub const TAVERN_HORSE_V: f32 = -15.0;
+// An inn, with a storehouse for its barrels behind one end and a stable
+// behind the other, the hitching yard between them.
+const TAVERN: [Part; 3] = [rect(0.0, 0.0, 26.5, 10.0), rect(-15.0, -16.0, 11.5, 6.5), rect(19.0, -15.5, 7.0, 5.5)];
 // A round tower, and its sails: seen from above, a long bar across the back.
 // A round tower with a shed beside it; a windmill's sails, or a
 // watermill's wheel, are drawn turning at its other side.
@@ -389,11 +396,12 @@ impl Kind {
         let front = self.front();
         match self {
             Kind::FirePit => [(2.0, 10.0), (10.0, 2.0)].into_iter().flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).map(|at| (at, (0.0, 0.0))).collect(),
-            Kind::Tavern => TAVERN_TABLES
+            Kind::Tavern => TAVERN_ROWS
                 .into_iter()
-                .flat_map(|u| {
-                    let table = (u + 1.5, front + 1.5);
-                    [(u + 0.5, front + 4.5), (u + 2.5, front + 4.5), (u - 1.5, front + 1.5), (u + 4.5, front + 1.5)].map(|at| (at, table))
+                .flat_map(|r| TAVERN_TABLES.into_iter().map(move |u| (u, front + r)))
+                .flat_map(|(u, v)| {
+                    let table = (u + 1.5, v + 1.5);
+                    [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
                 })
                 .collect(),
             kind => kind.bench().map_or(Vec::new(), |u| [u + 0.5, u + 2.5].map(|u| ((u, front + 1.5), (u, front + 9.0))).to_vec()),
@@ -752,11 +760,11 @@ impl Pose {
             // Thatch, two chimneys behind, a row of lit windows in front, and
             // a red sign by the door. Bounds lie between pixel centres.
             (Kind::Tavern, 0) => {
-                if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-8.5..-5.5).contains(&pv) {
+                if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-7.5..-4.5).contains(&pv) {
                     M_CHIMNEY
-                } else if pu > 24.5 && pv > 4.5 {
+                } else if pu > 20.5 && pv > 3.5 {
                     M_BANNER
-                } else if (5.5..7.5).contains(&pv) && pu < 22.0 && (pu.round() as i32 + 2).rem_euclid(8) < 2 {
+                } else if (4.5..6.5).contains(&pv) && pu < 18.0 && (pu.round() as i32 + 2).rem_euclid(8) < 2 {
                     M_WINDOW
                 } else {
                     gable_u(0)
@@ -767,7 +775,7 @@ impl Pose {
             // The storehouse: a plank roof crossed by beams, a row of barrels along it.
             (Kind::Tavern, _) => {
                 let k = pu.round() as i32;
-                if pv > 5.5 && k.rem_euclid(6) < 2 {
+                if pv > 4.0 && k.rem_euclid(6) < 2 {
                     M_SILO
                 } else if k.rem_euclid(8) < 2 {
                     M_RIDGE
@@ -1385,19 +1393,26 @@ impl Pose {
                 }
             }
             Kind::Tavern => {
-                // Lanterns on posts along the front.
-                for u in TAVERN_LANTERNS {
-                    put(u, front + 1.0, M_LANTERN);
+                // Lanterns on posts about the drinking yard.
+                for (u, v) in TAVERN_LANTERNS {
+                    put(u, front + v, M_LANTERN);
                 }
-                // Tables, a bench along each side.
-                for u in TAVERN_TABLES {
-                    for du in 0..4 {
-                        let u = u + du as f32;
-                        put(u, front, M_BARREL);
-                        put(u, front + 1.0, M_BARREL + 1);
-                        put(u, front + 2.0, M_BARREL + 1);
-                        put(u, front + 3.0, M_BARREL);
+                // Two rows of tables, a bench along each side.
+                for r in TAVERN_ROWS {
+                    for u in TAVERN_TABLES {
+                        for du in 0..4 {
+                            let u = u + du as f32;
+                            put(u, front + r, M_BARREL);
+                            put(u, front + r + 1.0, M_BARREL + 1);
+                            put(u, front + r + 2.0, M_BARREL + 1);
+                            put(u, front + r + 3.0, M_BARREL);
+                        }
                     }
+                }
+                // The hitching rail in the yard behind, on posts.
+                for u in -1..=11i32 {
+                    let post = u == -1 || u == 11 || u == 5;
+                    put(u as f32, TAVERN_HORSE_V - 4.0, if post { M_LOGS } else { M_FRAME });
                 }
             }
             _ => {}
@@ -1584,6 +1599,8 @@ pub struct Building {
     /// The tick at which villagers finished building it (0: it was not
     /// built by them): a flag flies from it for a while after.
     pub raised: u64,
+    /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
+    pub tied: u8,
     /// Which of its seats is offered next to someone looking for one.
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it

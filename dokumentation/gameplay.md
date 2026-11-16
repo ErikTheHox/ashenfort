@@ -22,7 +22,7 @@ differently.
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
 | Sand | Nothing grows | Slow | Lake shores, and bars on the insides of the river's bends |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
-| Marsh | Nothing grows | Very slow | Too wet to build on |
+| Marsh | Nothing grows | Very slow | Too wet to build on. Only along the rivers, within 70 px of a bank; trees grow on it, a quarter as thick as on grass |
 | Water | — | Impassable | Lakes, and the river: crossed only by bridge |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
@@ -30,10 +30,15 @@ There is always an outcrop with coal and one with iron a short walk from the sta
 A river runs through the land, in at one edge of the map and out at the opposite one; it never
 loops back on itself. It sweeps in long curves with tighter bends on top, runs narrow on its
 straights and up to three times as wide on its bends,
-and here and there opens into a pool up to 96 pixels across. In places an arm forks off and runs
-to the edge on its own. It never runs through the starting glade but passes some 260 pixels
-from it. There are no fords: water is crossed by bridge or not at all. Fishing docks stand on
-its banks, or on a lake's.
+and here and there opens into a long, smooth-sided pool up to 150 pixels across - a lake of its
+own, with the river running in at one end and out at the other. In places an arm forks off and
+runs to the edge on its own; an arm never opens into a pool. It never runs through the starting
+glade but passes some 260 pixels from it. There are no fords: water is crossed by bridge or not
+at all. Fishing docks stand on its banks, or on a lake's.
+
+Lakes lie in the land on their own, none within 150 pixels of a river, so no river runs in or
+out of a lake twice. They are larger than they were before 2026-11-16, a few hundred pixels
+across. Marsh lies along the rivers' banks, not round the lakes.
 
 ## Water
 
@@ -133,7 +138,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store |
 | Storage yard | `5` | A yard of trodden earth behind a rail fence, its piles of logs, stone, coal and iron as high as the stores are full | — | 8 | Stores wood, stone, coal and iron in the open (200, 150, 100, 100); quick to build |
-| Tavern | `K` | The longest house in the village: a thatched inn with two chimneys, a row of windows lit at night and a red sign, a storehouse with barrels behind one end, a stable behind the other, four tables with benches and four lanterns in front | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest |
+| Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night and a red sign; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers' horses - one to every two of them, three at most - are tied at the rail for the night with hay from the stores nearest; with no hay, none are. A tavern gathers hay to its nearest store |
 | Market | `R` | Three striped stalls with stock behind them, and more stalls round it as it fills | 2 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves |

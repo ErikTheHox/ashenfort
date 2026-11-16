@@ -605,6 +605,22 @@ impl Game {
         (self.horses, self.spare_horses) = (total, spare);
     }
 
+    /// The travellers at a tavern tonight came on horseback, one horse to
+    /// every two: tied at its rail with hay from the stores nearest, three at
+    /// most. With no hay to set out, no horse is tied there.
+    fn stable_travellers(&mut self) {
+        for i in 0..self.buildings.len() {
+            let Some(at) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::Tavern).map(|b| (b.pose.x, b.pose.y)) else { continue };
+            let guests = self.npcs.iter().filter(|n| n.guest && n.at == i as u16).count() as u32;
+            let horses = guests.div_ceil(2).min(crate::sim::building::TAVERN_HORSES.len() as u32);
+            let hay = self.take_near(Cargo::Hay, horses, at);
+            self.tally(Cargo::Hay, 0, hay);
+            if let Some(b) = self.buildings[i].as_mut() {
+                b.tied = hay as u8;
+            }
+        }
+    }
+
     /// Horses wanted that are not yet there: a pair at every mine, and one
     /// for every horse cart, less the spare ones.
     pub fn horses_wanted(&self) -> u32 {
@@ -831,6 +847,7 @@ impl Game {
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
             seat_next: 0,
+            tied: 0,
             raised: 0,
             policy: [Flow::Auto; GOODS],
             flow: [Flow::Keep; GOODS],
@@ -1525,6 +1542,7 @@ impl Game {
         }
         self.tend_herds(day);
         self.feed_horses();
+        self.stable_travellers();
         self.gather_settlers();
         self.grow_saplings();
         self.regrow_forest();

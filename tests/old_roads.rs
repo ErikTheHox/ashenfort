@@ -22,8 +22,9 @@ fn spans(w: &World) -> Vec<usize> {
 }
 
 /// On the maps of seeds 1 and 2 the six roads there were bridged 63 times,
-/// over 5,177 px of water, up to 293 px at once. Four roads that go round
-/// where they can, and bridge at the narrows, need well under a third.
+/// over 5,177 px of water, up to 293 px at once (before 2026-11-16). Four
+/// roads that go round where they can, and bridge at the narrows, need well
+/// under a third - also now that the lakes are larger.
 #[test]
 fn old_roads_bridge_seldom_and_short() {
     assert_eq!(OLD_ROADS, 4);

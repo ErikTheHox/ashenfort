@@ -821,6 +821,19 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             horse(frame, x, y, heading(b, 0.0, -1.0));
         }
     }
+    // Travellers' horses at a tavern's rail, nose to the hay.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Tavern && b.tied > 0) {
+        use crate::sim::building::{TAVERN_HORSES, TAVERN_HORSE_V};
+        for &u in &TAVERN_HORSES[..(b.tied as usize).min(TAVERN_HORSES.len())] {
+            let (x, y) = b.pose.world(u, TAVERN_HORSE_V);
+            horse(frame, x, y, heading(b, 0.0, -1.0));
+            for (du, dv) in [(0.0, -6.0), (1.0, -6.0), (0.0, -7.0), (1.0, -7.0)] {
+                let (hx, hy) = b.pose.world(u + du - 0.5, TAVERN_HORSE_V + dv);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx, hy);
+                frame.put(fx, fy, [212, 178, 96]);
+            }
+        }
+    }
     // The spare horses at the horse farms, in pairs: from a grazing spot
     // to one of the hay bales and back, now and then.
     let stables: Vec<&crate::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).collect();

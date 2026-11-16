@@ -46,7 +46,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
     match b.kind() {
         Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Milk, Potatoes, Honey, Water, Wood, Coal], &[]),
         Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes, Honey, Water], &[]),
-        Kind::Tavern => (&[Ale], &[]),
+        Kind::Tavern => (&[Ale, Hay], &[]),
         Kind::FirePit => (&[Wood], &[]),
         Kind::Mill => (&[Grain], &[Flour]),
         Kind::Bakery => (&[Flour], &[Bread]),
@@ -120,8 +120,9 @@ impl Game {
                 (0..STORE_KINDS.len()).filter(keeps).min_by(|&a, &b| near[a].1.total_cmp(&near[b].1)).map(|k| near[k].0)
             };
             for &c in uses {
-                // Hay is for horses: nobody wants it before there are any.
-                if let Some(k) = nearest(c).filter(|_| c != Cargo::Hay || self.horses > 0) {
+                // Hay is for horses: nobody wants it before there are any (a
+                // tavern's are travellers').
+                if let Some(k) = nearest(c).filter(|_| c != Cargo::Hay || self.horses > 0 || b.kind() == Kind::Tavern) {
                     wants[k][c as usize] = true;
                 }
             }

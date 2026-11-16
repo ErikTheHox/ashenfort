@@ -1290,3 +1290,29 @@ fn horse_farms_deliver_horses_to_mines() {
     assert!(fewest >= STABLE_KEEPS, "the farm keeps its breeding pair (fewest {fewest})");
     assert_eq!(game.horses, s.horses as u32 + m.horses as u32, "every horse is somewhere");
 }
+
+/// Travellers resting at the tavern tie their horses at its rail - one to
+/// every two of them - with hay from the stores; with no hay, none.
+#[test]
+fn travellers_tie_horses_at_the_tavern_with_hay() {
+    let village = |hay: u32| {
+        let mut game = bare_game(33);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        for x in [180.0, 210.0, 300.0, 330.0] {
+            game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+        }
+        let tavern = game.place_built(pose(Kind::Tavern, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        game.set_stock(Cargo::Food, 3000);
+        game.set_stock(Cargo::Hay, hay);
+        let mut tied = 0;
+        for _ in 0..5 * DAY_TICKS {
+            game.tick();
+            tied = tied.max(game.buildings[tavern as usize].as_ref().unwrap().tied);
+        }
+        (tied, game.visitors)
+    };
+    let (tied, visitors) = village(50);
+    assert!(visitors > 0 && tied > 0, "with hay in store, travellers' horses at the rail ({visitors} visitors, at most {tied} tied)");
+    let (tied, _) = village(0);
+    assert_eq!(tied, 0, "no hay, no horses tied");
+}

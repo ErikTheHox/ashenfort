@@ -96,7 +96,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 40 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps):
+`cargo test` runs 41 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -138,6 +138,7 @@ screen and quits. It proves the window path works on a given machine.
 38. A farm founded mid-spring sows a full field at once with no wood for its pen, and harvests; a farm in the forest sows its first spring.
 39. A new mine in the forest clears its horse gin and pen first, for wood, and then digs.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
+41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
 
 ## Measured performance
 
