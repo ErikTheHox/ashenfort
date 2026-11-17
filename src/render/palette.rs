@@ -97,6 +97,10 @@ impl Pal {
         let gravel = key([[118, 108, 94], [126, 116, 100], [118, 106, 92], [120, 116, 112]], yf);
         let marsh = key([[58, 76, 58], [62, 78, 54], [72, 70, 52], [86, 92, 90]], yf);
         let water = key([[58, 82, 98], [56, 86, 100], [54, 74, 88], [142, 158, 168]], yf);
+        // A range's rock is cold and bare, unlike the mossy rock of the land;
+        // the sea is darker than any lake, and never freezes.
+        let mountain = key([[100, 102, 112], [108, 108, 116], [102, 98, 104], [118, 122, 134]], yf);
+        let sea = key([[40, 68, 94], [38, 72, 98], [36, 60, 82], [44, 62, 84]], yf);
         let deep = key([[44, 66, 84], [42, 70, 86], [40, 58, 74], [116, 136, 152]], yf);
 
         let weather = clock.weather();
@@ -131,6 +135,8 @@ impl Pal {
             ground[G_DEEP as usize][lvl] = deep;
             // An old road: packed earth, as a worn road at its most.
             ground[G_ROAD as usize][lvl] = ramp(bare);
+            ground[G_MOUNTAIN as usize][lvl] = mountain;
+            ground[G_SEA as usize][lvl] = sea;
             for g in 0..G_WATER as usize {
                 ground[g][lvl] = scale(ground[g][lvl], soak);
             }

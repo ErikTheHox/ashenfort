@@ -18,19 +18,21 @@ pub const G_MARSH: u8 = 8; // very slow, and too wet to build on
 pub const G_WATER: u8 = 9;
 pub const G_DEEP: u8 = 10;
 pub const G_ROAD: u8 = 11; // an old road: packed for good, never grown over
-pub const GROUND_KINDS: usize = 12;
-pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road"];
+pub const G_MOUNTAIN: u8 = 12; // a mountain range: nobody crosses it, nothing is built on it
+pub const G_SEA: u8 = 13; // the open sea: deep, and it never freezes
+pub const GROUND_KINDS: usize = 14;
+pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road", "mountain", "sea"];
 
 /// How well crops do on this ground, 0..=100. Zero: nothing grows.
 #[inline]
 pub fn fertility(g: u8) -> u32 {
-    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
+    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
 }
 
 /// Walking speed on this ground relative to grass.
 #[inline]
 pub fn pace(g: u8) -> f32 {
-    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE][g as usize]
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE, 0.0, 0.0][g as usize]
 }
 
 #[inline]
@@ -42,6 +44,12 @@ pub fn can_build(g: u8) -> bool {
 #[inline]
 pub fn is_road(g: u8, wear: u8) -> bool {
     g == G_ROAD || wear >= WEAR_DIRT
+}
+
+/// Ground anyone can walk on: not water, not a mountain.
+#[inline]
+pub fn passable(g: u8) -> bool {
+    !is_water(g) && g != G_MOUNTAIN
 }
 
 /// Rock of any kind: stone, coal or iron.
@@ -230,6 +238,11 @@ pub struct World {
     pub natural_forest: bool,
     /// The nodes mines stand on: position and the ore (G_ROCK, G_COAL, G_IRON).
     pub nodes: Vec<(f32, f32, u8)>,
+    /// The old roads' gates at the map's edge (empty: one road from each
+    /// side, `World::gate`), and the ways into the valley the game starts in:
+    /// the middle of each, and the way out from it.
+    pub gates: Vec<(f32, f32)>,
+    pub ways_in: Vec<((f32, f32), (f32, f32))>,
 }
 
 /// The river: how far it swings from side to side and over what length (long
@@ -247,8 +260,11 @@ const RIVER_POOL: f32 = 75.0;
 /// lies only within MARSH_REACH of a river's banks.
 const LAKE_GAP: f32 = 150.0;
 const MARSH_REACH: f32 = 45.0;
-/// The lakes' noise is this coarse: the larger, the larger the lakes.
+/// The lakes' noise is this coarse: the larger, the larger the lakes - and
+/// coarser still out beyond a valley's range, over LAKE_BLEND.
 const LAKE_SCALE: f32 = 560.0;
+const LAKE_SCALE_WILD: f32 = 1100.0;
+const LAKE_BLEND: f32 = 400.0;
 /// How sharply the river turns is measured over this many pixels either way;
 /// a turn that bows this far out of line doubles its width, and a sharper one
 /// up to triples it. Straight stretches stay narrow.
@@ -279,11 +295,13 @@ struct River {
 }
 
 impl River {
-    fn new(size: usize, seed: u32) -> River {
+    /// A river across the map, west to east or north to south (`across`, or
+    /// as the seed has it), swinging `swing` from side to side.
+    fn new(size: usize, seed: u32, across: Option<bool>, swing: f32) -> River {
         let half = size as f32 / 2.0;
-        let across = hash01(seed, 7, 0x79) < 0.5;
+        let across = across.unwrap_or(hash01(seed, 7, 0x79) < 0.5);
         let raw = |t: f32| {
-            (fbm(t / RIVER_BEND, 0.5, 3, seed ^ 0x77) - 0.5) * 2.0 * RIVER_SWING
+            (fbm(t / RIVER_BEND, 0.5, 3, seed ^ 0x77) - 0.5) * 2.0 * swing
                 + (fbm(t / RIVER_WIGGLE.1, 2.5, 2, seed ^ 0x7B) - 0.5) * 2.0 * RIVER_WIGGLE.0
         };
         // Passing the start a little way off, on one side or the other.
@@ -424,15 +442,180 @@ impl River {
     }
 }
 
+/// The valley the game starts in: the range's spine VALLEY_SPINE out from
+/// the start at the back and the sides, its corners cut VALLEY_CORNER back,
+/// half as wide as RIDGE_HALF (least, most), wandering up to RIDGE_WANDER
+/// either way (less near its ends and passes); a pass PASS_HALF wide
+/// either side of its middle, the range narrowing to it over PASS_TAPER; the
+/// shore COAST_OUT out toward the sea, swinging COAST_SWING; on the open side
+/// the range stops COAST_GAP short of the shore, on the other it runs
+/// HEADLAND out into the sea. The river in the valley swings VALLEY_RIVER_SWING.
+/// A map whose half is less than VALLEY_MIN has no valley.
+const VALLEY_SPINE: f32 = 1650.0;
+const VALLEY_CORNER: f32 = 500.0;
+const RIDGE_HALF: (f32, f32) = (35.0, 95.0);
+const RIDGE_WANDER: f32 = 420.0;
+const PASS_HALF: f32 = 35.0;
+const PASS_TAPER: f32 = 80.0;
+const COAST_OUT: f32 = 1750.0;
+const COAST_SWING: f32 = 220.0;
+const COAST_GAP: f32 = 260.0;
+const HEADLAND: f32 = 250.0;
+const VALLEY_RIVER_SWING: f32 = 450.0;
+const VALLEY_MIN: f32 = 2600.0;
+
+/// The valley the game starts in, on a map large enough for it: a mountain
+/// range round three sides, the sea along the fourth, and three ways in - a
+/// pass through the range at the back, one through a side, and a gap between
+/// the other side's end and the shore. Everything is worked out in the
+/// valley's own terms: how far toward the sea (`a`) and across (`b`).
+struct Valley {
+    centre: (f32, f32),
+    /// Unit vectors: toward the sea, and square to it.
+    sea: (f32, f32),
+    side: (f32, f32),
+    /// How far toward the sea the shore lies, at every step across.
+    coast: Vec<f32>,
+    /// The range's spine, from where it runs into the sea round the back
+    /// to where it stops short of the shore, and its length; and its two
+    /// passes, by length along it.
+    spine: [(f32, f32); 6],
+    length: f32,
+    passes: [f32; 2],
+    seed: u32,
+}
+
+impl Valley {
+    fn new(size: usize, seed: u32) -> Option<Valley> {
+        let half = size as f32 / 2.0;
+        if half < VALLEY_MIN {
+            return None;
+        }
+        let sea = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)][(hash2(seed, 21, 0xA0) % 4) as usize];
+        let side = (-sea.1, sea.0);
+        let coast: Vec<f32> = (0..size)
+            .map(|i| {
+                let b = i as f32 - half;
+                COAST_OUT + (fbm(b / 1400.0, 0.5, 3, seed ^ 0xA1) - 0.5) * 2.0 * COAST_SWING + (fbm(b / 260.0, 4.5, 2, seed ^ 0xA2) - 0.5) * 120.0
+            })
+            .collect();
+        let shore = |b: f32| coast[((b + half) as usize).min(size - 1)];
+        // The range runs into the sea on one side, and stops short of it on the open one.
+        let open = if hash01(seed, 22, 0xA0) < 0.5 { 1.0 } else { -1.0 };
+        let (w, c) = (VALLEY_SPINE, VALLEY_CORNER);
+        let spine = [(shore(-open * w) + HEADLAND, -open * w), (c - w, -open * w), (-w, -open * (w - c)), (-w, open * (w - c)), (c - w, open * w), (shore(open * w) - COAST_GAP, open * w)];
+        let lens: Vec<f32> = spine.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).collect();
+        // A pass at the back, within 500 px of the middle; one in the side
+        // running into the sea, between 800 px behind the start and 600 before it.
+        let back = lens[0] + lens[1] + lens[2] / 2.0 + (hash01(seed, 23, 0xA0) - 0.5) * 1000.0;
+        let flank = spine[0].0 - (-800.0 + hash01(seed, 24, 0xA0) * 1400.0);
+        Some(Valley { centre: (half, half), sea, side, coast, spine, length: lens.iter().sum(), passes: [back, flank], seed })
+    }
+
+    /// A point in the valley's own terms: toward the sea, and across.
+    fn local(&self, x: f32, y: f32) -> (f32, f32) {
+        let (dx, dy) = (x - self.centre.0, y - self.centre.1);
+        (dx * self.sea.0 + dy * self.sea.1, dx * self.side.0 + dy * self.side.1)
+    }
+
+    /// The map point for (toward the sea, across).
+    fn world(&self, a: f32, b: f32) -> (f32, f32) {
+        (self.centre.0 + self.sea.0 * a + self.side.0 * b, self.centre.1 + self.sea.1 * a + self.side.1 * b)
+    }
+
+    fn shore(&self, b: f32) -> f32 {
+        let half = self.centre.0;
+        self.coast[((b + half).max(0.0) as usize).min(self.coast.len() - 1)]
+    }
+
+    /// How far out into the sea a point lies (below 0 on land).
+    fn sea_depth(&self, x: f32, y: f32) -> f32 {
+        let (a, b) = self.local(x, y);
+        a - self.shore(b)
+    }
+
+    /// The nearest point of the range's spine to (a, b): how far off it,
+    /// and how far along the spine.
+    fn spine_at(&self, a: f32, b: f32) -> (f32, f32) {
+        let (mut best, mut at, mut run) = (f32::MAX, 0.0, 0.0);
+        for pair in self.spine.windows(2) {
+            let (p, q) = (pair[0], pair[1]);
+            let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+            let len = dx.hypot(dy);
+            let t = (((a - p.0) * dx + (b - p.1) * dy) / (len * len)).clamp(0.0, 1.0);
+            let d = (a - p.0 - dx * t).hypot(b - p.1 - dy * t);
+            if d < best {
+                (best, at) = (d, run + t * len);
+            }
+            run += len;
+        }
+        (best, at)
+    }
+
+    /// How far into the range a point lies: 1 on its crest, 0 at its foot,
+    /// below 0 off it (-1 far off). The spine wanders, the range is wider
+    /// in some places than others, and at a pass it narrows to nothing.
+    fn ridge(&self, x: f32, y: f32) -> f32 {
+        let (a, b) = self.local(x, y);
+        let (off, along) = self.spine_at(a, b);
+        if off > RIDGE_WANDER + 2.0 * RIDGE_HALF.1 {
+            return -1.0;
+        }
+        // It wanders in long sweeps and short kinks - but holds still at its
+        // ends and its passes, so the ways in are where they are said to be.
+        let still = [along, self.length - along].into_iter().chain(self.passes.iter().map(|&p| (along - p).abs())).map(|d| smoothstep(150.0, 700.0, d)).fold(1.0f32, f32::min);
+        let wander = |seed: u32, off: f32| ((fbm(x / 1600.0 + off, y / 1600.0, 2, self.seed ^ seed) - 0.5) * 2.0 * RIDGE_WANDER + (fbm(x / 300.0 + off, y / 300.0, 2, self.seed ^ seed ^ 0x55) - 0.5) * 120.0) * still;
+        let (d, s) = self.spine_at(a + wander(0xA3, 0.0), b + wander(0xA4, 9.1));
+        let open = self.passes.iter().map(|&p| smoothstep(PASS_HALF, PASS_HALF + PASS_TAPER, (s - p).abs())).fold(1.0f32, f32::min);
+        let half = (RIDGE_HALF.0 + (RIDGE_HALF.1 - RIDGE_HALF.0) * smoothstep(0.3, 0.7, fbm(s / 450.0, 7.3, 2, self.seed ^ 0xA5))) * open;
+        // A ragged foot.
+        let ragged = (fbm(x / 40.0, y / 40.0, 2, self.seed ^ 0xA6) - 0.5) * 0.6;
+        if half < 1.0 { -1.0 } else { (1.0 - d / half + ragged).max(-1.0) }
+    }
+
+    /// The three ways in - the back pass, the side pass, the gap by the
+    /// shore - each with its middle, the way out from it, and the gate at the
+    /// map's edge its old road comes in from.
+    fn ways(&self, size: usize) -> Vec<((f32, f32), (f32, f32), (f32, f32))> {
+        let (half, edge) = (size as f32 / 2.0, size as f32 / 2.0 - 6.0);
+        let open = self.spine[5].1.signum();
+        let along = |s: f32| {
+            let mut run = 0.0;
+            for pair in self.spine.windows(2) {
+                let (p, q) = (pair[0], pair[1]);
+                let len = (q.0 - p.0).hypot(q.1 - p.1);
+                if s <= run + len {
+                    let t = (s - run) / len;
+                    return (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+                }
+                run += len;
+            }
+            self.spine[5]
+        };
+        let roam = |k: u32| (hash01(self.seed, 30 + k, 0xA0) - 0.5) * 2.0;
+        let (back, flank) = (along(self.passes[0]), along(self.passes[1]));
+        let gap = (self.shore(open * VALLEY_SPINE) - COAST_GAP / 2.0, open * VALLEY_SPINE);
+        let inland = |a: f32| a.clamp(-half + 600.0, self.shore(open * edge) - 300.0);
+        [
+            (back, (-1.0, 0.0), (-edge, (back.1 + roam(0) * 1200.0).clamp(-half + 600.0, half - 600.0))),
+            (flank, (0.0, -open), (inland(flank.0 + roam(1) * 1200.0), -open * edge)),
+            (gap, (0.0, open), (inland(gap.0 - 300.0 - roam(2).abs() * 900.0), open * edge)),
+        ]
+        .into_iter()
+        .map(|(mid, out, gate)| (self.world(mid.0, mid.1), (self.sea.0 * out.0 + self.side.0 * out.1, self.sea.1 * out.0 + self.side.1 * out.1), self.world(gate.0, gate.1)))
+        .collect()
+    }
+}
+
 /// Edge of the squares the land's height is kept for.
 pub const RELIEF_CELL: usize = 16;
 
 /// How readily trees grow on each ground type.
-const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0];
+const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 #[inline]
 pub fn is_water(g: u8) -> bool {
-    g == G_WATER || g == G_DEEP
+    g == G_WATER || g == G_DEEP || g == G_SEA
 }
 
 #[inline]
@@ -463,6 +646,8 @@ impl World {
             seed: 0,
             natural_forest: false,
             nodes: Vec::new(),
+            gates: Vec::new(),
+            ways_in: Vec::new(),
         }
     }
 
@@ -470,29 +655,68 @@ impl World {
     /// than half the map, right up to the small glade in the middle where the
     /// game starts. In it lie lakes ringed with marsh, rocky highlands, and
     /// glades of lush or dry grass, and through it winds a river that can only
-    /// be crossed by bridge.
+    /// be crossed by bridge. On a map large enough, the start lies in a valley:
+    /// a mountain range round three sides, the sea along the fourth, three
+    /// ways in, and the river running down it from the range to the sea.
     pub fn generate(size: usize, seed: u64) -> World {
         let mut w = World::blank(size);
         let s = seed as u32 ^ (seed >> 32) as u32;
         let half = size as f32 / 2.0;
         w.seed = s;
         w.natural_forest = true;
+        let valley = Valley::new(size, s);
+        let ways = valley.as_ref().map_or(Vec::new(), |v| v.ways(size));
         // The river never runs through the start, but is never far from it.
-        let river = River::new(size, s);
+        // In the valley it runs down its length, rising in the range.
+        let river = match &valley {
+            Some(v) => River::new(size, s, Some(v.sea.0 != 0.0), VALLEY_RIVER_SWING),
+            None => River::new(size, s, None, RIVER_SWING),
+        };
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
                 let from_start = ((fx - half).powi(2) + (fy - half).powi(2)).sqrt();
                 let home = (1.0 - from_start / 700.0).max(0.0);
-                let bank = river.bank(x, y);
-                let (depth, _) = river.depth(x, y);
-                let sand_bar = depth > 0.0 && river.bar(x, y, s);
-                let river = depth;
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
-                // No lake near a river: its own pools are its lakes.
-                let lake = fbm(fx / LAKE_SCALE, fy / LAKE_SCALE, 4, s ^ 0x11) + home * 0.2 + (1.0 - bank / LAKE_GAP).max(0.0) * 0.25;
+                // The valley's range and the sea come before anything else.
+                if let Some(v) = &valley {
+                    let ridge = v.ridge(fx, fy) + j * 2.0;
+                    let sea = v.sea_depth(fx, fy) + j * 200.0;
+                    if ridge > 0.0 {
+                        *g = G_MOUNTAIN;
+                        continue;
+                    } else if sea > 0.0 {
+                        *g = if sea > 40.0 { G_SEA } else { G_WATER };
+                        continue;
+                    } else if sea > -25.0 {
+                        *g = G_SAND;
+                        continue;
+                    } else if ridge > -0.25 && hash01(x as u32, y as u32, s ^ 0xA6) < 0.35 {
+                        // Scree at the foot of the range.
+                        *g = G_GRAVEL;
+                        continue;
+                    }
+                }
+                // The river rises in the range at the back of the valley.
+                let behind = valley.as_ref().is_some_and(|v| v.local(fx, fy).0 < -VALLEY_SPINE);
+                let bank = if behind { f32::MAX } else { river.bank(x, y) };
+                let (depth, _) = if behind { (0.0, 0.0) } else { river.depth(x, y) };
+                let sand_bar = depth > 0.0 && river.bar(x, y, s);
+                let river = depth;
+                // No lake near a river: its own pools are its lakes; none in
+                // the ways into the valley.
+                let way = ways.iter().map(|w| (w.0.0 - fx).hypot(w.0.1 - fy)).fold(f32::MAX, f32::min);
+                let wild = valley.as_ref().map_or(0.0, |v| {
+                    let (a, b) = v.local(fx, fy);
+                    smoothstep(0.0, LAKE_BLEND, (-VALLEY_SPINE - a).max(b.abs() - VALLEY_SPINE))
+                });
+                let mut lake = fbm(fx / LAKE_SCALE, fy / LAKE_SCALE, 4, s ^ 0x11);
+                if wild > 0.0 {
+                    lake += (fbm(fx / LAKE_SCALE_WILD, fy / LAKE_SCALE_WILD, 4, s ^ 0x13) - lake) * wild;
+                }
+                let lake = lake + home * 0.2 + (1.0 - bank / LAKE_GAP).max(0.0) * 0.25 + (1.0 - way / 300.0).max(0.0) * 0.3;
                 *g = if lake < 0.275 {
                     G_DEEP
                 } else if lake < 0.305 {
@@ -557,9 +781,14 @@ impl World {
                 let (fx, fy) = (((cx as f32) + 0.5) * RELIEF_CELL as f32, ((cy as f32) + 0.5) * RELIEF_CELL as f32);
                 let home = (1.0 - ((fx - half).powi(2) + (fy - half).powi(2)).sqrt() / 700.0).max(0.0);
                 let hill = fbm(fx / 560.0, fy / 560.0, 4, s ^ 0x22) - home * 0.2;
-                *h = (((hill - 0.3) / 0.45).clamp(0.0, 1.0) * 255.0) as u8;
+                // The range stands high over the land, its foothills rising to it.
+                let ridge = valley.as_ref().map_or(-1.0, |v| v.ridge(fx, fy));
+                let peak = if ridge > 0.0 { 0.6 + 0.4 * ridge.powf(0.7) } else { (ridge + 0.6).max(0.0) };
+                *h = (((hill - 0.3) / 0.45).max(peak).clamp(0.0, 1.0) * 255.0) as u8;
             }
         });
+        w.ways_in = ways.iter().map(|&(mid, out, _)| (mid, out)).collect();
+        w.gates = ways.iter().map(|&(_, _, gate)| gate).collect();
         w.lay_old_roads();
 
         // Trees on a jittered grid; later trees overlap earlier ones.
@@ -633,7 +862,16 @@ impl World {
 
     /// Where an old road reaches the edge of the map. The roads run in from
     /// all four sides; where along each side depends on the map.
+    /// How many old roads there are: one through each way into the valley,
+    /// or one from each side of a map without one.
+    pub fn roads(&self) -> u32 {
+        if self.gates.is_empty() { OLD_ROADS } else { self.gates.len() as u32 }
+    }
+
     pub fn gate(&self, road: u32) -> (f32, f32) {
+        if !self.gates.is_empty() {
+            return self.gates[road as usize % self.gates.len()];
+        }
         let size = self.size as f32;
         let along = size * (0.15 + 0.7 * hash01(self.seed, road, 0x31));
         match road % 4 {
@@ -645,34 +883,43 @@ impl World {
     }
 
     /// Lays the old roads: from each gate, winding gently, in to the edge of
-    /// the starting glade. Where a road meets water an old wooden bridge
+    /// the starting glade - through its way into the valley, if there is one,
+    /// straight through a pass. Where a road meets water an old wooden bridge
     /// carries it across; everywhere else the water is for the villagers to bridge.
     fn lay_old_roads(&mut self) {
         let half = self.size as f32 / 2.0;
-        for road in 0..OLD_ROADS {
-            let from = self.gate(road);
-            let (dx, dy) = (half - from.0, half - from.1);
-            let len = (dx * dx + dy * dy).sqrt();
-            let (ux, uy) = (dx / len, dy / len);
-            // It ends a little way out from the start, where the town will reach it.
-            let length = len - 110.0;
-            let steps = (length / 1.5) as usize;
-            // The road's course, point by point, for one way of winding.
+        let routes: Vec<Vec<(f32, f32)>> = if self.ways_in.is_empty() {
+            (0..OLD_ROADS).map(|road| vec![self.gate(road), (half, half)]).collect()
+        } else {
+            self.ways_in.iter().zip(&self.gates).map(|(&(mid, out), &gate)| vec![gate, (mid.0 + out.0 * 90.0, mid.1 + out.1 * 90.0), (mid.0 - out.0 * 90.0, mid.1 - out.1 * 90.0), (half, half)]).collect()
+        };
+        for (road, legs) in routes.iter().enumerate() {
+            // The road's course, point by point, for one way of winding: leg
+            // by leg, the last ending a little way out from the start, where
+            // the town will reach it.
             let course = |way: u32| -> Vec<(f32, f32)> {
-                (0..=steps)
-                    .map(|k| {
-                        let along = k as f32 / steps as f32 * length;
+                let mut out = Vec::new();
+                for (k, pair) in legs.windows(2).enumerate() {
+                    let (from, to) = (pair[0], pair[1]);
+                    let len = (to.0 - from.0).hypot(to.1 - from.1);
+                    let (ux, uy) = ((to.0 - from.0) / len, (to.1 - from.1) / len);
+                    let length = if k == legs.len() - 2 { len - 110.0 } else { len };
+                    let winds = legs.len() == 2 || k != 1;
+                    let steps = (length / 1.5) as usize;
+                    out.extend((0..=steps).map(|s| {
+                        let along = s as f32 / steps as f32 * length;
                         // Wide sweeps, with tighter bends on top. The sweeps settle
-                        // over the first and last stretch so the road meets its gate
-                        // and the glade; the bends go on winding almost to the end.
-                        let lane = road as f32 + way as f32 * 11.0;
+                        // over the first and last stretch so the road meets its gate,
+                        // its pass and the glade; the bends go on winding almost to the end.
+                        let lane = road as f32 + way as f32 * 11.0 + k as f32 * 37.0;
                         let sweep = (fbm(along / 520.0, lane * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 400.0;
                         let bend = (fbm(along / 110.0, lane * 5.3, 2, self.seed ^ 0x33) - 0.5) * 2.0 * 70.0;
                         let fade = |span: f32| (along / span).min(1.0) * ((length - along) / span).clamp(0.0, 1.0);
-                        let swing = sweep * fade(600.0) + bend * fade(40.0);
+                        let swing = if winds { sweep * fade(600.0) + bend * fade(40.0) } else { 0.0 };
                         (from.0 + ux * along - uy * swing, from.1 + uy * along + ux * swing)
-                    })
-                    .collect()
+                    }));
+                }
+                out
             };
             let wet = |w: &World, (x, y): (f32, f32)| is_water(w.ground[w.idx((x as usize).min(w.size - 1), (y as usize).min(w.size - 1))]);
             // Of the ways of winding, the one with least to cross: every bridge
@@ -747,7 +994,7 @@ impl World {
         let (x1, y1) = ((from.0.max(to.0) + OLD_DETOUR_MARGIN).min(self.size as f32 - 1.0), (from.1.max(to.1) + OLD_DETOUR_MARGIN).min(self.size as f32 - 1.0));
         let (w, h) = (((x1 - x0) / CELL) as usize + 1, ((y1 - y0) / CELL) as usize + 1);
         let centre = |c: usize| (x0 + (c % w) as f32 * CELL, y0 + (c / w) as f32 * CELL);
-        let wet_at = |x: f32, y: f32| is_water(self.ground[self.idx((x as usize).min(self.size - 1), (y as usize).min(self.size - 1))]);
+        let wet_at = |x: f32, y: f32| !passable(self.ground[self.idx((x as usize).min(self.size - 1), (y as usize).min(self.size - 1))]);
         // Dry, and dry for a few pixels round: the road is six wide.
         let dry = |c: usize| {
             let (x, y) = centre(c);
@@ -815,7 +1062,7 @@ impl World {
             let (x, y) = (cx as i32 + ox, cy as i32 + oy);
             if self.inside(x, y) {
                 let i = self.idx(x as usize, y as usize);
-                if !is_water(self.ground[i]) {
+                if passable(self.ground[i]) {
                     self.ground[i] = G_ROAD;
                 }
             }

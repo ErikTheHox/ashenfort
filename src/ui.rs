@@ -1574,6 +1574,9 @@ impl Session {
                 &mut *frame
             };
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
+            if matches!(self.tool, Tool::Build(Kind::Wall | Kind::Gate | Kind::Tower)) {
+                self.draw_dead_route(target);
+            }
             for (pose, problem) in ghost.iter().skip(1) {
                 self.draw_ghost(pose, problem.is_none(), target);
             }
@@ -2015,6 +2018,27 @@ impl Session {
     }
 
     /// Tints the footprint green (fits) or red (does not), and marks the door side.
+    /// The way the dead will walk to the town hall, from where they come,
+    /// by the way-field they follow: a dotted red line, so the gaps a wall
+    /// must close show. It moves when walls change their way.
+    fn draw_dead_route(&self, frame: &mut Frame) {
+        use crate::sim::nav::{DIRS, DIR_GOAL, DIR_NONE};
+        let (Some(far), Some((sx, sy))) = (self.game.far.as_ref(), self.game.raid_start()) else { return };
+        let c = CELL as i32;
+        let (mut cx, mut cy) = (sx as i32 / c, sy as i32 / c);
+        for k in 0..20_000 {
+            let d = far.dir_at(cx, cy);
+            if d == DIR_GOAL || d == DIR_NONE {
+                break;
+            }
+            (cx, cy) = (cx + DIRS[d as usize].0, cy + DIRS[d as usize].1);
+            if k % 3 == 0 {
+                let (fx, fy) = self.cam.to_frame(frame.w, frame.h, (cx * c + c / 2) as f32, (cy * c + c / 2) as f32);
+                frame.blend(fx, fy, [230, 60, 50], 220);
+            }
+        }
+    }
+
     fn draw_ghost(&self, pose: &Pose, ok: bool, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;

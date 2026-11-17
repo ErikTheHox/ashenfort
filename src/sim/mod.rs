@@ -2226,7 +2226,7 @@ impl Game {
             let along = self.rng.range(8.0, edge - 8.0);
             let side = self.rng.below(4);
             let (x, y) = match side {
-                _ if attempt < 6 => self.world.gate(self.rng.below(OLD_ROADS)),
+                _ if attempt < 6 => self.world.gate(self.rng.below(self.world.roads())),
                 0 => (along, 6.0),
                 1 => (along, edge - 6.0),
                 2 => (6.0, along),
@@ -2249,8 +2249,9 @@ impl Game {
         }
         // They keep to the old roads: in by one gate and out by another, so
         // that the same ways are walked again and again and wear into roads.
-        let road = self.rng.below(OLD_ROADS);
-        let other = (road + 1 + self.rng.below(OLD_ROADS - 1)) % OLD_ROADS;
+        let roads = self.world.roads();
+        let road = self.rng.below(roads);
+        let other = (road + 1 + self.rng.below(roads - 1)) % roads;
         let (from, to) = (self.world.gate(road), self.world.gate(other));
         if self.far.as_ref().is_some_and(|f| f.reaches(to.0, to.1)) {
             let size = 2 + self.rng.below(2);
