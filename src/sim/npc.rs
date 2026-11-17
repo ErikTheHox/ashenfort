@@ -893,7 +893,7 @@ impl Game {
 
     /// What the workplace makes of what right now, if it is a workshop: the
     /// mill, the bakery, the smithy - and a farm in winter, spinning.
-    pub(super) fn recipe_of(&self, job: u16) -> Option<Recipe> {
+    pub fn recipe_of(&self, job: u16) -> Option<Recipe> {
         match self.kind_of(job)? {
             Kind::Farm if self.clock.season() == WINTER => Some((Cargo::Hemp, Cargo::Yarn, 1, 1, SPIN_TICKS)),
             // A brewery brews from barley if there is any, else from honey or
@@ -955,7 +955,7 @@ impl Game {
         self.buildings.get(job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref()).is_some_and(|s| s.task == Task::Clear)
     }
 
-    pub(super) fn has_work(&self, job: u16) -> bool {
+    pub fn has_work(&self, job: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(job as usize) else { return false };
         if !b.built {
             return false;

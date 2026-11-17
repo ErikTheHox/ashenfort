@@ -453,8 +453,10 @@ line with room for descenders. The UI's strings are written in capitals and show
 case (`font::shown`, the same length, so positions counted in letters hold): a capital to begin
 and after `. ! ? :`; words with a digit and single letters (keys) as written, "a" excepted.
 `text_as_is` draws part of a line already shown. The UI lays out by `CHAR_W` and `LINE`.
-Building cards (`ui/card.rs`): `Session::card(i, pinned)` builds a `Card` for a store or a house
-(title, coloured tags, lines, `Cell`s of good, amount, room and flow, a closing line);
+Building cards (`ui/card.rs`): `Session::card(i, pinned)` builds a `Card` for any building but the
+laid ones and bridges - a store, a house, a site (`site_card`) or any other (`work_card`, from
+`Game::recipe_of`, `Game::held`, `haul::supplies`, `Game::has_work`, `describe` and `details`)
+- each with a title, coloured tags, lines, `Cell`s of good, amount, room and flow, a closing line;
 `Card::size` and `Card::cell_at` lay it out, `draw_card` draws it in the thin frame (hover) or
 the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's cells send
 `Command::Flow` with the next setting. They replaced the store panel.

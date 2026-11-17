@@ -1133,11 +1133,39 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pinned_house");
         session.pinned = None;
     }
-    for (kind, name) in [(Kind::Farm, "hover_farm"), (Kind::TownHall, "hover_hall")] {
+    for (kind, name) in [(Kind::Farm, "hover_farm"), (Kind::TownHall, "hover_hall"), (Kind::Woodcutter, "hover_woodcutter"), (Kind::FirePit, "hover_firepit"), (Kind::Well, "hover_well"), (Kind::Mine, "hover_mine")] {
         if let Some(b) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == kind) {
             let (fx, fy) = session.cam.to_frame(480, 270, b.pose.x, b.pose.y);
             snap(&mut session, Input { mx: fx.clamp(0, 479), my: fy.clamp(0, 269), ..Default::default() }, name);
         }
+    }
+    // Working buildings, built in view by the hall: hovered after a few hours.
+    let hall = session.game.hall.and_then(|h| session.game.buildings[h as usize].as_ref()).map(|b| b.pose);
+    let mut made = Vec::new();
+    if let Some(h) = hall {
+        session.game.set_stock(Cargo::Grain, 200);
+        for (kind, dx, dy, name) in [(Kind::FirePit, 45.0, 50.0, "card_firepit"), (Kind::Mill, -75.0, 55.0, "card_mill"), (Kind::Woodcutter, 85.0, -40.0, "card_woodcutter")] {
+            for k in 0..6 {
+                let (x, y) = ((h.x + dx + k as f32 * 9.0).floor() + 0.5, (h.y + dy).floor() + 0.5);
+                if let Ok(i) = session.game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 }) {
+                    made.push((i, name));
+                    break;
+                }
+            }
+        }
+        for _ in 0..DAY_TICKS / 6 {
+            session.game.tick();
+        }
+    }
+    for (i, name) in made {
+        let Some(pose) = session.game.buildings[i as usize].as_ref().map(|b| b.pose) else { continue };
+        let (fx, fy) = session.cam.to_frame(480, 270, pose.x, pose.y);
+        snap(&mut session, Input { mx: fx.clamp(0, 479), my: fy.clamp(0, 269), ..Default::default() }, name);
+    }
+    // A building site, if one is going up.
+    if let Some(b) = session.game.buildings.iter().flatten().find(|b| !b.built && !b.kind().laid()) {
+        let (fx, fy) = session.cam.to_frame(480, 270, b.pose.x, b.pose.y);
+        snap(&mut session, Input { mx: fx.clamp(0, 479), my: fy.clamp(0, 269), ..Default::default() }, "hover_site");
     }
     for (tool, mx, my, name) in [
         (Kind::Farm, 250, 70, "farm_aura"),

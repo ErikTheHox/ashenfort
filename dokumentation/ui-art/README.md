@@ -34,6 +34,8 @@ Pictures (480x270 UI, the default on a 1080p screen):
 - `ui_hover_hall.png`, `ui_store_hall.png` - a store's card under the cursor,
   and pinned (every good, the mouse on wood: "Wood 220/300 - gathers (auto)").
 - `ui_hover_house.png`, `ui_pinned_house.png` - a house's card.
+- `ui_hover_site.png` - a site waiting for wood; `ui_card_mill.png`,
+  `ui_card_firepit.png`, `ui_card_woodcutter.png` - working buildings.
 - `ui_start.png` - the first screen.
 
 How the pieces are made and drawn: `dokumentation/architecture.md`, "UI art".
