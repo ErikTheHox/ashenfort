@@ -1017,7 +1017,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             // A gravedigger walks the way planned while at work, and digs at the plot.
             // A farmer out in the fields, and what the farm is doing there.
             let field = (trade == Some(Kind::Farm) && n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref())).flatten();
-            let digging = trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0;
+            let digging = (trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0)
+                // A drain mill's crew with spades at the dike and the ditches.
+                || (trade == Some(Kind::DrainMill) && n.state == State::Work && (n.tx - n.x).abs() < 0.7 && (n.ty - n.y).abs() < 0.7);
             let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
                 (Act::Walk, Some(p))
             } else if digging {

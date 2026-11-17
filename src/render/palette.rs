@@ -137,7 +137,11 @@ impl Pal {
             ground[G_ROAD as usize][lvl] = ramp(bare);
             ground[G_MOUNTAIN as usize][lvl] = mountain;
             ground[G_SEA as usize][lvl] = sea;
-            for g in 0..G_WATER as usize {
+            // Drained marsh: dark, rich soil under short green, in rows; a
+            // dike: a bank of raw earth, grassing over.
+            ground[G_POLDER as usize][lvl] = ramp(mix(grass, [62, 52, 36], 0.45));
+            ground[G_DIKE as usize][lvl] = ramp(mix(dirt, grass, 0.3));
+            for g in (0..G_WATER as usize).chain([G_POLDER as usize, G_DIKE as usize]) {
                 ground[g][lvl] = scale(ground[g][lvl], soak);
             }
             ground[G_ROAD as usize][lvl] = scale(ground[G_ROAD as usize][lvl], soak);

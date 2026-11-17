@@ -92,7 +92,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
-| `drain` | A river with marsh on one bank and a drain mill: its ditches dug, the marsh half dry, and drained |
+| `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
 | `walls` | A straight wall and a slanting one, each with a gate, villagers passing through, a moat along the straight one; a curved wall; a length going up; the walls at night; close up |
 | `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
@@ -173,7 +173,7 @@ screen and quits. It proves the window path works on a given machine.
 62. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.
 63. A moat dug along a bent wall with a gate lies outside it, closed along its length and round the bend, with the way out of the gate open.
 64. The next raid is foretold: its day, and the east for the first ones, then the south or the north.
-65. A drain mill is refused away from the river; by it, it digs ditches out through the marsh, dries the far edge first and its own ground last, drains it all for good and becomes a windmill.
+65. A drain mill is refused away from the river; by it, its crew throws up a dike and digs the ditches (none across a road) before anything dries; then the far edge dries first and its own ground last, all of it to polder for good, on which only a farm may stand; the mill stays a drain mill.
 66. Goods are carried to where they are used: with nobody to carry, a fire pit stays dark and a site bare though the hall is full of wood; with people, the logs are carried out and the site goes up.
 67. A path round a farm does not stop its field: it is sown on past the path, the path left bare, by one sower.
 

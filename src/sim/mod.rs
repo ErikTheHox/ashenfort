@@ -91,7 +91,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 21] = [
+pub const TRADES: [Kind; 22] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
@@ -99,6 +99,8 @@ pub const TRADES: [Kind; 21] = [
     Kind::Hunter,
     Kind::Dock,
     Kind::Woodcutter,
+    // The crew of a drain mill, while it has earthworks to do.
+    Kind::DrainMill,
     Kind::CoalMine,
     Kind::Mill,
     Kind::Bakery,
@@ -2381,7 +2383,7 @@ impl Game {
         // A farm done sowing or reaping lets its extra hands go: free to
         // fetch and carry, or to take other work.
         // (And a charcoal kiln that is burning lets its burner go.)
-        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner)).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
+        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner | Kind::DrainMill)).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
         if over.iter().any(|&o| o > 0) {
             for n in self.npcs.iter_mut() {
                 if let Some(o) = over.get_mut(n.job as usize).filter(|o| **o > 0) {
@@ -2739,6 +2741,10 @@ impl Game {
 fn places(b: &Building) -> u8 {
     // A kiln burning, or full of coal, wants nobody: its burner is let go.
     if b.kind() == Kind::CharcoalBurner && (b.kiln > 0 || b.stored > 0 || b.input as u32 >= KILN_WOOD) {
+        return 0;
+    }
+    // A drain mill wants its crew only while there are earthworks or trees.
+    if b.kind() == Kind::DrainMill && b.drain.as_ref().is_none_or(|d| !d.work_left()) {
         return 0;
     }
     let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest));

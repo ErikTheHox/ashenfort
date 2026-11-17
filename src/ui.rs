@@ -2121,11 +2121,13 @@ impl Session {
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::DrainMill => match b.drain.as_deref() {
                 None => "DRAIN MILL - ABOUT TO START".to_string(),
-                Some(d) if d.dug < d.ditch.len() => format!("DRAIN MILL - DIGGING ITS DITCHES: {} OF {} PX", d.dug, d.ditch.len()),
+                Some(d) if d.diked < d.dike.len() => format!("{workers} - THROWING UP THE DIKE: {} OF {} PX", d.diked, d.dike.len()),
+                Some(d) if d.dug < d.ditch.len() => format!("{workers} - DIGGING THE DITCHES: {} OF {} PX", d.dug, d.ditch.len()),
+                Some(d) if d.left.is_empty() => format!("DRAIN MILL - THE MARSH IS POLDER NOW, {} PX FOR FARMS", d.total),
                 Some(d) => {
-                    let gone = g.clock.tick.saturating_sub(d.from + DITCH_TICKS);
+                    let gone = d.from.map_or(0, |f| g.clock.tick.saturating_sub(f));
                     let days = d.takes().saturating_sub(gone).div_ceil(DAY_TICKS as u64);
-                    format!("DRAIN MILL - {:.0}% OF THE MARSH DRY, ABOUT {days} DAYS TO GO", d.done() * 100.0)
+                    format!("{workers} - {:.0}% OF THE MARSH DRY, ABOUT {days} DAYS TO GO", d.done() * 100.0)
                 }
             },
             Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
