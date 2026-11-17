@@ -150,3 +150,90 @@ pub fn beam(frame: &mut Frame, x: i32, y: i32, w: i32) {
 pub fn slot_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
     nine(frame, slot(), x, y, w, h, (6, 6), tone);
 }
+
+/// Each good's icon as generated (32x32), in the order of `Cargo::ALL`.
+const GOODS: [&[u8]; 33] = [
+    include_bytes!("../../assets/ui/goods/food.png"),
+    include_bytes!("../../assets/ui/goods/wood.png"),
+    include_bytes!("../../assets/ui/goods/stone.png"),
+    include_bytes!("../../assets/ui/goods/coal.png"),
+    include_bytes!("../../assets/ui/goods/iron.png"),
+    include_bytes!("../../assets/ui/goods/hemp.png"),
+    include_bytes!("../../assets/ui/goods/hops.png"),
+    include_bytes!("../../assets/ui/goods/honey.png"),
+    include_bytes!("../../assets/ui/goods/meat.png"),
+    include_bytes!("../../assets/ui/goods/milk.png"),
+    include_bytes!("../../assets/ui/goods/hides.png"),
+    include_bytes!("../../assets/ui/goods/grain.png"),
+    include_bytes!("../../assets/ui/goods/flour.png"),
+    include_bytes!("../../assets/ui/goods/bread.png"),
+    include_bytes!("../../assets/ui/goods/tools.png"),
+    include_bytes!("../../assets/ui/goods/yarn.png"),
+    include_bytes!("../../assets/ui/goods/water.png"),
+    include_bytes!("../../assets/ui/goods/fish.png"),
+    include_bytes!("../../assets/ui/goods/potatoes.png"),
+    include_bytes!("../../assets/ui/goods/barley.png"),
+    include_bytes!("../../assets/ui/goods/ale.png"),
+    include_bytes!("../../assets/ui/goods/hay.png"),
+    include_bytes!("../../assets/ui/goods/barrels.png"),
+    include_bytes!("../../assets/ui/goods/carts.png"),
+    include_bytes!("../../assets/ui/goods/horse_carts.png"),
+    include_bytes!("../../assets/ui/goods/bows.png"),
+    include_bytes!("../../assets/ui/goods/arrows.png"),
+    include_bytes!("../../assets/ui/goods/spears.png"),
+    include_bytes!("../../assets/ui/goods/shields.png"),
+    include_bytes!("../../assets/ui/goods/leather.png"),
+    include_bytes!("../../assets/ui/goods/mail.png"),
+    include_bytes!("../../assets/ui/goods/swords.png"),
+    include_bytes!("../../assets/ui/goods/wood_arrows.png"),
+];
+
+/// The size goods icons are shown at.
+pub const ICON: i32 = 16;
+
+impl Sprite {
+    /// The piece fitted into a `size` square, keeping its shape, centred:
+    /// each pixel the most common solid colour of the patch it covers (clear
+    /// if most of it is clear; the darkest on a tie, so outlines hold).
+    fn fit(&self, size: i32) -> Sprite {
+        let side = self.w.max(self.h);
+        let (ox, oy) = ((side - self.w) / 2, (side - self.h) / 2);
+        let mut px = Vec::with_capacity((size * size) as usize);
+        for y in 0..size {
+            for x in 0..size {
+                let (x0, x1, y0, y1) = (x * side / size, ((x + 1) * side / size).max(x * side / size + 1), y * side / size, ((y + 1) * side / size).max(y * side / size + 1));
+                let mut counts: Vec<([u8; 4], u32)> = Vec::new();
+                let (mut solid, mut all) = (0, 0);
+                for sy in y0..y1 {
+                    for sx in x0..x1 {
+                        all += 1;
+                        let (u, v) = (sx - ox, sy - oy);
+                        if u < 0 || v < 0 || u >= self.w || v >= self.h {
+                            continue;
+                        }
+                        let c = self.at(u, v);
+                        if c[3] < 128 {
+                            continue;
+                        }
+                        solid += 1;
+                        let c = [c[0], c[1], c[2], 255];
+                        match counts.iter_mut().find(|e| e.0 == c) {
+                            Some(e) => e.1 += 1,
+                            None => counts.push((c, 1)),
+                        }
+                    }
+                }
+                let lum = |c: [u8; 4]| c[0] as u32 + c[1] as u32 + c[2] as u32;
+                let best = counts.iter().max_by(|a, b| a.1.cmp(&b.1).then(lum(b.0).cmp(&lum(a.0)))).map(|e| e.0);
+                px.push(if solid * 2 >= all { best.unwrap_or([0; 4]) } else { [0; 4] });
+            }
+        }
+        Sprite { w: size, h: size, px }
+    }
+}
+
+/// A good's icon (by its place in `Cargo::ALL`), `ICON` pixels square.
+pub fn goods_icon(cargo: usize) -> &'static Sprite {
+    static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
+    &ICONS.get_or_init(|| GOODS.iter().map(|b| Sprite::load(b).fit(ICON)).collect())[cargo]
+}

@@ -1198,8 +1198,9 @@ fn wrap(line: &str, width: i32) -> Vec<String> {
 }
 
 /// Draws one of the goods' icons with its top-left corner at (x, y).
+/// A good's painted icon (`art::ICON` square), its top left at (x, y).
 fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
-    draw_picture(frame, &ICONS[cargo], x, y, 1);
+    art::blit(frame, art::goods_icon(cargo), x, y);
 }
 
 /// The picture for a building on the build menu (`None`: clearing away):
@@ -2485,12 +2486,15 @@ impl Session {
                 continue;
             }
             let label = have.to_string();
-            let w = 14 + text_width(&label);
+            let w = art::ICON + 4 + text_width(&label);
             if x + w > right {
                 break;
             }
-            draw_icon(frame, i, x, 15);
-            text(frame, x + 14, 18, &label, if have * 10 >= room * 9 { WARN } else { INK });
+            // On a small parchment chip, so the icon stands out from the board.
+            frame.rect(x - 2, 12, w + 4, TOP_BAR - 13, [214, 188, 142]);
+            frame.outline(x - 2, 12, w + 4, TOP_BAR - 13, [58, 40, 28]);
+            draw_icon(frame, i, x, 13);
+            text(frame, x + art::ICON + 2, 18, &label, ink(if have * 10 >= room * 9 { WARN } else { INK }));
             if (x - 2..x + w + 3).contains(&self.mouse.0) && (12..TOP_BAR).contains(&self.mouse.1) {
                 let flow = g.flow_yesterday[i];
                 larder = food;
@@ -2545,14 +2549,14 @@ impl Session {
                     (c as usize, format!("{} {} OF {}{markets} - YESTERDAY +{} -{}", c.name(), g.stock(c), g.capacity(c), flow[0], flow[1]))
                 })
                 .collect();
-            let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + 18 + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * 14 + 2 * NOTE_PAD - 3;
+            let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + art::ICON + 4 + 2 * NOTE_PAD;
+            let h = lines.len() as i32 * (art::ICON + 1) + 2 * NOTE_PAD - 3;
             let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
             art::note_box(frame, tx, TOP_BAR + 3, w, h);
             for (k, (cargo, line)) in lines.iter().enumerate() {
-                let y = TOP_BAR + 3 + NOTE_PAD - 1 + k as i32 * 14;
+                let y = TOP_BAR + 3 + NOTE_PAD - 1 + k as i32 * (art::ICON + 1);
                 draw_icon(frame, *cargo, tx + NOTE_PAD, y);
-                text(frame, tx + NOTE_PAD + 16, y + 3, line, ink(if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK }));
+                text(frame, tx + NOTE_PAD + art::ICON + 4, y + (art::ICON - CHAR_H) / 2, line, ink(if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK }));
             }
         } else if let Some(line) = pointed {
             let w = text_width(&line) + 2 * NOTE_PAD;

@@ -441,6 +441,12 @@ are built into the binary (`include_bytes!`) and decoded once (`render::art`), c
 painted part. A piece is drawn by 9-slicing (`art::nine`): its corners (`PANEL_EDGE` etc. in
 from each side) as painted, its edges and middle tiled to any size; `Tone` lightens it when
 pointed at or darkens it when pressed or chosen, so buttons need no extra pictures.
+Goods icons (`assets/ui/goods/`, one per `Cargo`, in `Cargo::ALL` order in `art::GOODS`) are
+32x32 as generated and fitted to `art::ICON` (16) on first use (`Sprite::fit`: crop, keep the
+shape, the most common solid colour per patch). To remake one: edit its line in
+`tools/goods_icons.txt` and run `python3 tools/pixellab.py pixflux assets/ui/goods/NAME.png 32 32
+"pixel art inventory icon of DESCRIPTION, single item, large, filling the frame, centered, dark
+outline, no background, no text" SEED`.
 Text is a 5x7 pixel font (`render::font`, glyphs in `font_glyphs.rs`, generated from the
 drawings in `tools/font5x7.py`): `CHAR_W` 6 per letter, `CHAR_H` 7 for capitals, `LINE` 10 per
 line with room for descenders. The UI's strings are written in capitals and shown in sentence

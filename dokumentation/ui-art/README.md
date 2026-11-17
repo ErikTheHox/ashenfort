@@ -14,6 +14,13 @@ rest generated in its colours (`pieces.png`).
   of the build menu.
 - `assets/ui/slot.png` - an iron-rimmed recess: each building in the menu.
 
+Every good has an icon (`assets/ui/goods/*.png`, 32x32, `goods_icons.png`),
+generated from the descriptions in `tools/goods_icons.txt` (in the order of
+the game's goods). The game shows them 16x16: cropped to what is painted and
+fitted down, each pixel the most common colour of the patch it covers
+(`art::goods_icon`). In the top bar each good sits on a small parchment chip,
+its number in dark ink; in notes, on the parchment.
+
 The text is a 5x7 pixel font with lowercase and descenders, drawn by hand in
 `tools/font5x7.py` (which writes `src/render/font_glyphs.rs`), shown in
 sentence case: "People 41", "War - click for the war panel"; keys and figures
