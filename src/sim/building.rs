@@ -1438,8 +1438,17 @@ impl Pose {
         }
         // A wall has no front: its builders may come from either side.
         let flipped = Pose { dx: -self.dx, dy: -self.dy, ..*self };
-        // A yard is open all round: its people go to the middle of it.
-        let door = if self.kind.is_yard() { Some((self.x as u16, self.y as u16)) } else { None };
+        // A yard is open all round: its people go to the middle of it. A
+        // logistics center's door is in its cart yard, where the horse carts
+        // stand: its haulers take one up and set it down there.
+        let door = if self.kind.is_yard() {
+            Some((self.x as u16, self.y as u16))
+        } else if self.kind == Kind::Logistics {
+            let (x, y) = self.world(CART_YARD_U, 0.0);
+            Some((x as u16, y as u16))
+        } else {
+            None
+        };
         let door = door
             .or_else(|| self.find_door(world))
             .or_else(|| if self.kind.laid() { flipped.find_door(world) } else { None })
