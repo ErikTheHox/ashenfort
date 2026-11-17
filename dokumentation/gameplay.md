@@ -844,7 +844,7 @@ in store; pointing at a good shows a table: the good, how much is in store, and 
 changed yesterday - green up, red down; the food lists the whole larder. The third, at the
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). Placing a building shows
-no note: the ghost is green or red, and a refused site says why when clicked. The build menu is a row of
+no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
 its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
 employs and what it makes, beside the list.

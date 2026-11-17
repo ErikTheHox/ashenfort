@@ -2521,6 +2521,29 @@ impl Session {
                 }
             }
         }
+        // A tavern's drinking yard before it, where the benches go: a green
+        // dotted area (red where the tavern cannot go).
+        if pose.kind == Kind::Tavern {
+            let (u0, u1, v0, v1) = (-27.5, 27.5, front + 0.5, front + 13.5);
+            let r = ((pose.radius() + 20.0) / z).ceil() as i32 + 1;
+            let dot = if ok { [110, 230, 110] } else { color };
+            for fy in cy - r..=cy + r {
+                for fx in cx - r..=cx + r {
+                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                    let (u, v) = pose.local(wx, wy);
+                    if u < u0 || u > u1 || v < v0 || v > v1 {
+                        continue;
+                    }
+                    let edge = z.max(1.0);
+                    let rim = u - u0 < edge || u1 - u < edge || v - v0 < edge || v1 - v < edge;
+                    if rim && (fx + fy).rem_euclid(3) == 0 {
+                        frame.blend(fx, fy, dot, 220);
+                    } else if !rim {
+                        frame.blend(fx, fy, dot, 35);
+                    }
+                }
+            }
+        }
         // A horse farm's pen and a graveyard's fenced ground come with them:
         // their fence is shown too, a graveyard's open at the gate.
         let pen = match pose.kind {

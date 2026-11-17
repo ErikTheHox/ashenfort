@@ -1188,6 +1188,7 @@ fn ui_shots(game: Game, args: &Args) {
         (Kind::Mine, 200, 50, "mine"),
         (Kind::CoalMine, 230, 120, "coal_mine"),
         (Kind::Warehouse, 100, 60, "warehouse"),
+        (Kind::Tavern, 260, 60, "tavern_yard"),
     ] {
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
