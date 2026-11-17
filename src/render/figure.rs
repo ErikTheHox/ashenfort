@@ -21,6 +21,10 @@ pub enum Act {
     Thrust,
     /// A bow drawn, an arrow on the string, and loosed.
     Shoot,
+    /// Seed cast from the right hand: forward, out to the side and back.
+    Sow,
+    /// A scythe swept low from right to left: mowing or reaping.
+    Mow,
 }
 
 /// What a soldier carries: nothing, a spear with a shield on the left arm,
@@ -44,6 +48,8 @@ impl Act {
             Act::Slash => (SLASH.len() as u32, 10.0),
             Act::Thrust => (2, 4.0),
             Act::Shoot => (2, 2.0),
+            Act::Sow => (SOW.len() as u32, 4.0),
+            Act::Mow => (MOW.len() as u32, 3.0),
         }
     }
 }
@@ -78,6 +84,8 @@ const FORWARD: [(i32, i32); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
 const CHOP: [(i32, i32, i32); 4] = [(0, -1, 3), (0, -1, 1), (0, 1, 3), (0, 1, 3)];
 const HAMMER: [(i32, i32, i32); 2] = [(0, -1, 1), (0, 1, 2)];
 const SLASH: [(i32, i32, i32); 5] = [(1, 0, 4), (1, 1, 3), (0, 1, 4), (-1, 1, 3), (-1, 0, 4)];
+const SOW: [(i32, i32, i32); 3] = [(0, 1, 1), (1, 1, 2), (1, 0, 2)];
+const MOW: [(i32, i32, i32); 3] = [(1, 1, 3), (0, 1, 4), (-1, 1, 3)];
 
 const SKIN: Rgb = [204, 164, 124];
 const SHIELD: Rgb = [150, 44, 40];
@@ -87,6 +95,7 @@ const STRING: Rgb = [220, 214, 196];
 const SHAFT: Rgb = [112, 82, 52];
 const STEEL: Rgb = [184, 186, 192];
 const IRON: Rgb = [72, 72, 78];
+const SEED: Rgb = [214, 196, 120];
 
 /// One step forward from where the villager stands, in the direction it faces.
 pub fn forward(face: u8) -> (i32, i32) {
@@ -111,6 +120,8 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
         Act::Chop => Some(CHOP[f.step as usize % CHOP.len()]),
         Act::Hammer => Some(HAMMER[f.step as usize % HAMMER.len()]),
         Act::Slash => Some(SLASH[f.step as usize % SLASH.len()]),
+        Act::Sow => Some(SOW[f.step as usize % SOW.len()]),
+        Act::Mow => Some(MOW[f.step as usize % MOW.len()]),
         _ => None,
     };
     // Walking empty-handed, the arms swing in turn: one hand forward and the
@@ -148,6 +159,9 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
             let c = match f.act {
                 Act::Slash => STEEL,
                 Act::Hammer if tip => IRON,
+                // The hand, and the seed flying from it.
+                Act::Sow if tip => SEED,
+                Act::Sow => SKIN,
                 _ if tip => STEEL,
                 _ => SHAFT,
             };

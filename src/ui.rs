@@ -2017,7 +2017,11 @@ impl Session {
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
-            Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
+            // What it makes is whatever the garrisons are furthest short of now.
+            Kind::Weaponsmith | Kind::Arrowsmith => match g.armament(kind) {
+                Some(arms) => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", arms.name(), b.input),
+                None => format!("{workers} - NOTHING WANTED - {} WOOD TO WORK ON{held}", b.input),
+            },
             Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),

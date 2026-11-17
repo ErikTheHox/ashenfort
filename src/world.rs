@@ -503,6 +503,15 @@ pub fn is_arable(g: u8) -> bool {
     fertility(g) > 0
 }
 
+/// Grass a horse can graze: unworn ground that grows something, with
+/// nothing on it but stubble grown over.
+pub fn is_grass(w: &World, x: i32, y: i32) -> bool {
+    w.inside(x, y) && {
+        let i = w.idx(x as usize, y as usize);
+        is_arable(w.ground[i]) && matches!(w.cover[i], C_NONE | C_STUBBLE) && w.canopy[i] == 0 && w.wear[i] < WEAR_DIRT
+    }
+}
+
 impl World {
     /// A flat grass world, for tests.
     pub fn blank(size: usize) -> World {

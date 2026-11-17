@@ -35,6 +35,9 @@ pub enum State {
     /// On the way to loose stones lying on the ground, and picking them up.
     ToStones,
     Stones,
+    /// On the way to grass near the town to mow for hay, and mowing it.
+    ToMow,
+    Mow,
     /// On the way to the town hall or a warehouse.
     ToStore,
     /// On the way to pick up goods waiting at a mine or an apiary.
@@ -753,6 +756,7 @@ impl Game {
             }
             State::Forage => self.forage(n, phase, now.day),
             State::Stones => self.pick_stones(n, phase, now.day),
+            State::Mow => self.mow(n, phase, now.day),
             State::Build => self.build(n, phase, now.day, my_turn),
             State::Loiter => {
                 // A pause before setting off for a new spot.
@@ -1130,7 +1134,7 @@ impl Game {
             }
             return;
         }
-        let working = (adult || keeper) && !guard && self.has_work(n.job);
+        let working = (adult || keeper) && !guard && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
         // (A well needs nothing brought: its keeper only carries water away.)
@@ -1179,6 +1183,9 @@ impl Game {
             }
             if pick.is_none() && self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
                 pick = self.find_forage(from, n.at).map(|spot| (spot, State::ToForage));
+            }
+            if pick.is_none() && self.hay_short() {
+                pick = self.find_grass(from).map(|spot| (spot, State::ToMow));
             }
             if pick.is_none() && self.stock(Cargo::Stone) < self.capacity(Cargo::Stone) {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
@@ -1341,6 +1348,14 @@ impl Game {
             &self.haunts
         };
         list.get((roll >> 8) as usize % list.len().max(1)).copied().unwrap_or(hall)
+    }
+
+    /// At sowing time a farm wants only its sower - and the other hands
+    /// while there are trees in the way to fell.
+    fn farm_hand(&self, n: &Npc) -> bool {
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return true };
+        let Some(s) = b.sweep.as_ref().filter(|s| s.task == Task::Sow) else { return true };
+        s.sower == n.id || self.clock.tick > s.sower_seen + SOWER_STALE || s.forest_ahead
     }
 
     /// Is there room for wood in the stores? Then anyone with nothing else to
@@ -1806,7 +1821,7 @@ impl Game {
                     b.input = b.input.saturating_add(n.carry);
                     n.carry = 0;
                 }
-                if n.dest == n.job && self.has_work(n.job) {
+                if n.dest == n.job && self.has_work(n.job) && self.farm_hand(n) {
                     self.start_work(n);
                 } else {
                     n.state = State::Wait;
@@ -1828,6 +1843,10 @@ impl Game {
             State::ToStones => {
                 n.state = State::Stones;
                 n.timer = STONE_TICKS;
+            }
+            State::ToMow => {
+                n.state = State::Mow;
+                n.timer = SOW_TICKS;
             }
             State::Leave => n.state = State::Gone,
             // In, and the door barred.
@@ -2336,10 +2355,27 @@ impl Game {
             Some(Kind::Market) if phase == Phase::Day => return,
             _ => {}
         }
-        if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
+        if phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) || !self.farm_hand(n) {
             return self.rethink(n, phase, day);
         }
-        if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
+        let sowing = self.buildings[n.job as usize].as_ref().and_then(|b| b.sweep.as_ref()).is_some_and(|s| s.task == Task::Sow);
+        // The first farmer out at sowing time is the sower; while they keep
+        // at it, nobody else.
+        let tick = self.clock.tick;
+        let sower = sowing
+            && self.buildings[n.job as usize].as_mut().and_then(|b| b.sweep.as_mut()).is_some_and(|s| {
+                let mine = s.sower == n.id || tick > s.sower_seen + SOWER_STALE;
+                if mine {
+                    (s.sower, s.sower_seen) = (n.id, tick);
+                }
+                mine
+            });
+        if sowing {
+            // Sowing: first walk to where the seed goes, or the tree to fell.
+            if !self.drift(n, 0.8) {
+                return;
+            }
+        } else if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);
         }
         n.work += 1;
@@ -2364,7 +2400,12 @@ impl Game {
         let (main, bonus, second) = (sweep.crop, sweep.bonus, sweep.second.map(|(crop, ..)| crop));
         // Wood the work gives or uses: felled, it lies at the barn.
         let (mut wood_in, mut wood_out) = (0, 0);
-        match sweep.work(cx, cy, &mut self.world) {
+        let step = sweep.work(cx, cy, &mut self.world, sower);
+        // The sower steps on along the row; the others go to the next tree.
+        if sowing && matches!(step, Step::Sown | Step::Cleared) {
+            (n.tx, n.ty) = sweep.at;
+        }
+        match step {
             Step::Cleared => {
                 // The felled trees are wood for the village.
                 n.timer = SOW_TICKS * CLEARING_WORK;
@@ -2501,6 +2542,39 @@ impl Game {
             Some(spot) => {
                 (n.tx, n.ty) = spot;
                 n.timer = STONE_TICKS;
+            }
+            None => self.rethink(n, phase, day),
+        }
+    }
+
+    /// While there is no farm to mow and the horses are short of hay: one
+    /// tick of mowing the grass near the town, a pixel every SOW_TICKS and on
+    /// to the next close by, MOW_PX_PER_HAY of them making a unit, until the
+    /// load is full - then it goes to a store.
+    fn mow(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if phase != Phase::Day || n.carry >= HAY_CARRY || (n.carry > 0 && n.cargo != Cargo::Hay) || !self.hay_short() {
+            return self.rethink(n, phase, day);
+        }
+        if !self.drift(n, 0.8) {
+            return;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            return;
+        }
+        let (x, y) = (n.tx as i32, n.ty as i32);
+        if self.grass_at(x, y) {
+            self.world.set_field(x as usize, y as usize, C_STUBBLE);
+            n.reaped += 1;
+            if n.reaped >= MOW_PX_PER_HAY {
+                n.reaped = 0;
+                (n.cargo, n.carry) = (Cargo::Hay, n.carry + 1);
+            }
+        }
+        match self.grass_near(n.x, n.y) {
+            Some(spot) => {
+                (n.tx, n.ty) = spot;
+                n.timer = SOW_TICKS;
             }
             None => self.rethink(n, phase, day),
         }

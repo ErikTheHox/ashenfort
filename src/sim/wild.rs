@@ -325,6 +325,51 @@ impl Game {
     }
 
     /// The nearest pixel of loose stones within a few steps of a point.
+    /// Are the horses short of hay, with no farm yet to mow it? Then idle
+    /// hands mow the grass near the town (not under snow).
+    pub(super) fn hay_short(&self) -> bool {
+        self.horses > 0
+            && self.clock.season() != WINTER
+            && self.stock(super::npc::Cargo::Hay) < (self.horses * HAY_DAYS).min(self.capacity(super::npc::Cargo::Hay))
+            && !self.buildings.iter().flatten().any(|b| b.built && b.kind() == super::building::Kind::Farm)
+    }
+
+    /// A pixel of grass that can be mown: open, unworn ground that grows
+    /// something, with nothing on it.
+    pub(super) fn grass_at(&self, x: i32, y: i32) -> bool {
+        self.world.inside(x, y) && {
+            let i = self.world.idx(x as usize, y as usize);
+            is_arable(self.world.ground[i]) && self.world.cover[i] == C_NONE && self.world.canopy[i] == 0 && self.world.wear[i] < WEAR_DIRT
+        }
+    }
+
+    /// Somewhere to mow, 25 to 140 px from `from`, or None.
+    pub(super) fn find_grass(&mut self, from: (f32, f32)) -> Option<(f32, f32)> {
+        for _ in 0..60 {
+            let a = self.rng.range(0.0, std::f32::consts::TAU);
+            let r = self.rng.range(25.0, 140.0);
+            let (x, y) = (from.0 + a.cos() * r, from.1 + a.sin() * r);
+            if self.grass_at(x as i32, y as i32) {
+                return Some((x.floor() + 0.5, y.floor() + 0.5));
+            }
+        }
+        None
+    }
+
+    /// The nearest grass within a few steps, to mow next.
+    pub(super) fn grass_near(&self, x: f32, y: f32) -> Option<(f32, f32)> {
+        let (cx, cy) = (x as i32, y as i32);
+        let mut best: Option<(i32, (f32, f32))> = None;
+        for dy in -3..=3 {
+            for dx in -3..=3 {
+                if self.grass_at(cx + dx, cy + dy) && best.is_none_or(|(d, _)| dx * dx + dy * dy < d) {
+                    best = Some((dx * dx + dy * dy, ((cx + dx) as f32 + 0.5, (cy + dy) as f32 + 0.5)));
+                }
+            }
+        }
+        best.map(|(_, spot)| spot)
+    }
+
     pub(super) fn stones_near(&self, x: f32, y: f32) -> Option<(f32, f32)> {
         let (cx, cy) = (x as i32, y as i32);
         let mut best: Option<(i32, (f32, f32))> = None;

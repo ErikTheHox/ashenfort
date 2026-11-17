@@ -148,6 +148,12 @@ pub const START_FOOD: u32 = 800;
 pub const START_WATER: u32 = 120;
 /// Wood for ten houses.
 pub const START_WOOD: u32 = 200;
+/// Hay for the first horses, until there is a farm to mow.
+pub const START_HAY: u32 = 40;
+/// A villager mowing for hay carries this many units back.
+pub const HAY_CARRY: u8 = 5;
+/// A pen feeds its horses in spring and summer while at least this share of it is grass.
+pub const PEN_GRASS: f32 = 0.3;
 /// A house is one household: two adults and their children.
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
@@ -812,6 +818,11 @@ pub const MOW_DAY_PX: u32 = 300;
 pub const MOW_PX_PER_HAY: u32 = 20;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 6;
+/// A sower not seen sowing for this many ticks gives the place up to another farmer.
+pub const SOWER_STALE: u64 = 300;
+/// The sower casts seed over a swath this many pixels wide: a pixel of each
+/// furrow at every step.
+pub const SWATH: i32 = 4;
 pub const HARVEST_TICKS: u32 = 4;
 pub const HARVEST_PX_PER_FOOD: u32 = 4;
 /// Food a farmer carries before walking it to the town hall.

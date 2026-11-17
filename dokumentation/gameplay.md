@@ -478,8 +478,11 @@ keeps up to two spare horses, grazing in its pen), else a logistics center, else
 hall. Each morning a
 mine short of its pair is sent a horse, from the nearest horse farm with more than its breeding
 pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
-where they are: a unit of hay each, or grain when there is no hay, of what is kept where they
-stand (a store's own, or the hay and grain haulers bring to a mine, a horse farm or a farm). A
+where they are. In spring and summer the horses at a horse farm, a mine or a farm's pasture
+graze their pen and need nothing else, while at least 30% of it is grass (unworn ground that
+grows, with nothing on it but stubble). Otherwise a unit of hay each, or grain when there is no
+hay, of what is kept where they stand (a store's own, or the hay and grain haulers bring to a
+mine, a horse farm or a farm). A
 mine's pair walks the horse gin while its miners are at work, round and round the pole, and the
 mine digs half again as fast - but only on a day both were fed; otherwise they rest in the
 mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the
@@ -488,7 +491,11 @@ farms' breeding pairs, and wagon horses, are the spare ones that draw horse cart
 than eight days of it per horse, a farm mows the grass on its land in summer once the day's
 reaping is done (up to 300 pixels a day, 20 to a unit of hay; the mown grass grows back as
 stubble that can be mown again), and every second unit of wheat reaped leaves one of straw. The
-hay waits at the farm for someone to carry it in; storage yards hold it too.
+hay waits at the farm for someone to carry it in; storage yards hold it too. The first settlers
+bring 40 hay to the town hall, and until a farm stands, whenever the stores hold less than eight
+days of hay per horse (and the grass is not under snow), villagers with nothing else to do mow
+the grass 25 to 140 px from the hall with a scythe, 20 pixels to a unit, five units to a load
+carried back to a store.
 
 Loose stones lie about on the ground - most on rock and gravel, a few on poor ground. Anyone with
 nothing better to do picks them up (four pixels make a unit of stone) while the stores have room
@@ -595,8 +602,9 @@ limit; once it is full, an animal is slaughtered every four days. Milk, meat and
 the farm for someone to carry them to a store. A farm that
 goes back to crops takes its fence down.
 
-Where a field meets a road, the farmers fence its edge instead of sowing it, so the road and
-the crop keep apart. Such a fence can be climbed, but slowly.
+Roads and paths do not stop a field: it goes on past them on the far side, the road or path
+itself left unsown. Where a field meets a road, the farmers fence its edge instead of sowing it,
+so the road and the crop keep apart. Such a fence can be climbed, but slowly.
 
 Farms can stand side by side. Each works only its own land - the ground nearer its barn than
 any other farm's - so neighbours split the ground between them, and a farm with neighbours close
@@ -611,6 +619,15 @@ posts the fence waits, half built if need be, while the fields are sown and reap
 A crop farm that could not sow a full field - hemmed in by forest, or finished after the sowing
 - clears the forest on its land in autumn, once the day's reaping is done, and through the
 winter, until there is room for a full field next year. The trees are wood for the village.
+
+At sowing time the farm picks the year's field at once - the nearest free ground on its land,
+a full field and a tenth more for what gets trodden into paths before it is sown - and one
+farmer, the sower, walks it in furrows: swaths four pixels wide, back and forth along the way
+the barn faces, casting seed from the right hand, the crop coming up where they have passed.
+A full field takes about two days. The other farmers fell the trees in the sower's way and,
+once there are none, go about other work until the reaping. If the sower stops (night, a meal)
+another farmer takes over the next morning. A field that runs short (built on or trodden into
+paths before the sower got there) is picked again and the sowing goes on.
 
 A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.

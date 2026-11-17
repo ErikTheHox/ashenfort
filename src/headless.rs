@@ -244,7 +244,7 @@ pub fn run(args: &Args) {
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 100_000);
             game.set_stock(Cargo::Wood, 1_000);
-            for (frac, name) in [(0.40, "farms_sown"), (0.55, "farms_summer")] {
+            for (frac, name) in [(0.02, "farms_sowing"), (0.40, "farms_sown"), (0.55, "farms_summer")] {
                 while game.clock.tick < (YEAR_TICKS as f32 * frac) as u64 {
                     game.tick();
                 }

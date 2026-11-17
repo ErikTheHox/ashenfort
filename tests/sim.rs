@@ -770,7 +770,8 @@ fn a_store_by_a_mill_pulls_grain() {
 
 /// A mine's pair of horses eats a unit of hay each a day, or grain when
 /// there is no hay; with neither, the pair does not walk the capstan and the
-/// mine digs no faster for it.
+/// mine digs no faster for it. In spring and summer they graze their pen
+/// instead, while it is grass.
 #[test]
 fn horses_eat_hay_then_grain() {
     let mut world = World::blank(512);
@@ -785,10 +786,14 @@ fn horses_eat_hay_then_grain() {
     game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
     let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
     game.set_stock(Cargo::Food, 100_000);
+    // (Not the hay the settlers brought.)
+    game.set_stock(Cargo::Hay, 0);
     if let Some(b) = game.buildings[mine as usize].as_mut() {
         (b.horses, b.yard_clear) = (HORSES_PER_MINE as u8, true);
     }
     let horsed = |game: &Game| game.horsed(game.buildings[mine as usize].as_ref().unwrap());
+    // Winter: nothing to graze, nor any grass to mow.
+    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
     // On to the next morning's feeding, which runs on the first tick of the day.
     let next_day = |game: &mut Game| {
         let day = game.clock.day();
@@ -817,6 +822,12 @@ fn horses_eat_hay_then_grain() {
     game.set_stock(Cargo::Hay, 20);
     run(&mut game, DAY_TICKS);
     assert!(kept(&game, Cargo::Hay) > 0 && game.hay < 20, "hay carried to the mine: {} there, {} in store", kept(&game, Cargo::Hay), game.hay);
+    // The next spring they graze the pen, and need neither.
+    keep(&mut game, Cargo::Hay, 0);
+    game.set_stock(Cargo::Hay, 0);
+    game.clock.tick = 4 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+    next_day(&mut game);
+    assert!(horsed(&game), "in spring the pair grazes its pen");
 }
 
 /// While the village has horses to feed, farms make hay: they mow the grass
@@ -1778,6 +1789,8 @@ fn travellers_tie_horses_at_the_tavern_with_hay() {
             game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
         }
         let tavern = game.place_built(pose(Kind::Tavern, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        // (With a farm standing, nobody mows for hay in spring.)
+        game.place_built(pose(Kind::Farm, 120.0, 400.0, 1.0, 0.0)).unwrap();
         game.set_stock(Cargo::Food, 3000);
         game.set_stock(Cargo::Hay, hay);
         let mut tied = 0;
@@ -2474,4 +2487,41 @@ fn the_town_hall_comes_with_a_well() {
 fn a_graveyard_holds_about_twenty_graves() {
     let plots = pose(Kind::Graveyard, 256.0, 256.0, 0.0, 1.0).plots().len();
     assert!((18..=26).contains(&plots), "{plots} plots");
+}
+
+/// A path across a farm's land does not stop its field: the field goes on
+/// beyond it, the path left unsown. One farmer sows, walking the rows.
+#[test]
+fn fields_go_on_past_a_path() {
+    let mut game = bare_game(41);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    // A worn path round the barn, 20 px out: the old sweep stopped at it.
+    let (fx, fy) = (330.0f32, 256.0f32);
+    for y in 0..512 {
+        for x in 0..512 {
+            let d = (x as f32 + 0.5 - fx).hypot(y as f32 + 0.5 - fy);
+            if (20.0..22.0).contains(&d) {
+                game.world.wear[y * 512 + x] = 200;
+            }
+        }
+    }
+    let farm = game.place_built(pose(Kind::Farm, fx, fy, -1.0, 0.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 3000);
+    let mut sowers = 0;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
+        if s.task == final_defense::sim::sweep::Task::Sow {
+            sowers = sowers.max(game.npcs.iter().filter(|n| n.job == farm && n.state == State::Work).count());
+        }
+    }
+    let beyond = (0..512 * 512).filter(|&i| is_crop(game.world.cover[i]) && ((i % 512) as f32 + 0.5 - fx).hypot((i / 512) as f32 + 0.5 - fy) > 23.0).count();
+    let on_path = (0..512 * 512).filter(|&i| is_crop(game.world.cover[i]) && (20.0..22.0).contains(&((i % 512) as f32 + 0.5 - fx).hypot((i / 512) as f32 + 0.5 - fy))).count();
+    assert!(beyond > 500, "the field goes on past the path ({beyond} px beyond it)");
+    assert_eq!(on_path, 0, "the path itself is not sown");
+    assert_eq!(sowers, 1, "one farmer sows");
 }

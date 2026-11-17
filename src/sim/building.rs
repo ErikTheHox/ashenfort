@@ -1856,6 +1856,30 @@ impl Pose {
         });
     }
 
+    /// Is the pen its horses stand in - a horse farm's, or a mine's beside the
+    /// horse gin - at least PEN_GRASS grass, for them to graze in spring and
+    /// summer? None if the building has no pen.
+    pub fn pen_grass(&self, world: &World) -> Option<bool> {
+        let (centre, radius, rect) = match self.kind {
+            Kind::Stable => (STABLE_PEN, STABLE_PEN_RADIUS, None),
+            k if k.quarries().is_some() => ((0.0, 0.0), 0.0, Some(((GIN.0 - 5.0, GIN.0 + 5.0), (GIN.1 + 13.0, GIN.1 + 19.0)))),
+            _ => return None,
+        };
+        let ((u0, u1), (v0, v1)) = rect.unwrap_or(((centre.0 - radius, centre.0 + radius), (centre.1 - radius, centre.1 + radius)));
+        let (mut grass, mut all) = (0, 0);
+        for v in (v0 as i32..=v1 as i32).step_by(2) {
+            for u in (u0 as i32..=u1 as i32).step_by(2) {
+                if rect.is_none() && (u as f32 - centre.0).hypot(v as f32 - centre.1) > radius {
+                    continue;
+                }
+                let (x, y) = self.world(u as f32, v as f32);
+                all += 1;
+                grass += is_grass(world, x as i32, y as i32) as u32;
+            }
+        }
+        Some(grass as f32 >= all as f32 * PEN_GRASS)
+    }
+
     /// A tree standing where a mine's horse gin and pen, or a horse farm's
     /// pen, are to be: the ground its people clear before anything else.
     pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {

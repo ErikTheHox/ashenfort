@@ -21,7 +21,7 @@ mod wild;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
-use crate::time::{Clock, AUTUMN, SUMMER, WINTER};
+use crate::time::{Clock, AUTUMN, SPRING, SUMMER, WINTER};
 use crate::world::*;
 use building::*;
 use nav::{build_field, Field, Nav};
@@ -786,12 +786,19 @@ impl Game {
         let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1] + riders, 0);
         for i in 0..self.buildings.len() {
             let Some((kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| (b.kind(), b.horses as u32)) else { continue };
-            // Hay - or grain - kept where they stand, carried there.
-            let hay = self.take_here(i as u16, Cargo::Hay, horses);
-            let grain = self.take_here(i as u16, Cargo::Grain, horses - hay);
+            // In spring and summer they graze their pen while it is grass
+            // (a horse farm's or a mine's, or a farm's pasture); else hay - or
+            // grain - kept where they stand, carried there.
+            let grazing = matches!(self.clock.season(), SPRING | SUMMER) && self.buildings[i].as_ref().is_some_and(|b| self.grazes(b));
+            let (hay, grain) = if grazing {
+                (0, 0)
+            } else {
+                let hay = self.take_here(i as u16, Cargo::Hay, horses);
+                (hay, self.take_here(i as u16, Cargo::Grain, horses - hay))
+            };
             self.tally(Cargo::Hay, 0, hay);
             self.tally(Cargo::Grain, 0, grain);
-            let fed = hay + grain == horses;
+            let fed = grazing || hay + grain == horses;
             total += horses;
             if fed && kind.quarries().is_none() && kind != Kind::WarStable {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
@@ -807,6 +814,26 @@ impl Game {
         (self.horses, self.spare_horses) = (total, spare);
     }
 
+
+    /// Does this building's pen have grass for its horses: a horse farm's or
+    /// a mine's, or a farm's fenced pasture?
+    fn grazes(&self, b: &building::Building) -> bool {
+        if let Some(grass) = b.pose.pen_grass(&self.world) {
+            return grass;
+        }
+        let Some(s) = b.sweep.as_ref().filter(|s| s.fenced) else { return false };
+        let (cx, cy, r) = s.ring_at;
+        let (mut grass, mut all) = (0, 0);
+        for dy in (-r as i32..=r as i32).step_by(2) {
+            for dx in (-r as i32..=r as i32).step_by(2) {
+                if dx * dx + dy * dy <= (r * r) as i32 {
+                    all += 1;
+                    grass += is_grass(&self.world, cx as i32 + dx, cy as i32 + dy) as u32;
+                }
+            }
+        }
+        grass as f32 >= all as f32 * PEN_GRASS
+    }
 
     /// Up to eight places for a market's other stalls: on open ground (no
     /// building, water, road or tree, clear of the other stalls) within 60 px,
@@ -1433,6 +1460,7 @@ impl Game {
             self.put(idx as u16, Cargo::Food, START_FOOD);
             self.put(idx as u16, Cargo::Water, START_WATER);
             self.put(idx as u16, Cargo::Wood, START_WOOD);
+            self.put(idx as u16, Cargo::Hay, START_HAY);
             self.put(idx as u16, Cargo::Barrels, START_BARRELS);
             self.next_far = self.clock.tick;
             self.add_settlers(START_SETTLERS);

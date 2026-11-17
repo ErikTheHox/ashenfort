@@ -15,6 +15,7 @@ use crate::rng::{hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, NONE};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
+use crate::sim::sweep::Task;
 use crate::world::*;
 use figure::{Act, Figure, Kit};
 use palette::{Pal, Rgb};
@@ -933,6 +934,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let size = (if n.adult(day) { 4 } else { 2 }) / z;
         if size >= 4 {
             // A gravedigger walks the way planned while at work, and digs at the plot.
+            // A farmer out in the fields, and what the farm is doing there.
+            let field = (trade == Some(Kind::Farm) && n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref())).flatten();
             let digging = trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0;
             let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
                 (Act::Walk, Some(p))
@@ -940,6 +943,11 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (Act::Chop, Some(n.look))
             } else if chopping {
                 (Act::Chop, None)
+            } else if let Some(h) = field.filter(|s| s.task == Task::Sow && s.sower == n.id).map(|s| s.heading) {
+                // The sower, casting seed along the row.
+                (Act::Sow, Some((n.x + h.0, n.y + h.1)))
+            } else if n.state == State::Mow || field.is_some_and(|s| matches!(s.task, Task::Mow | Task::Harvest)) {
+                (Act::Mow, Some((n.tx, n.ty)))
             } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
                 (Act::Hammer, game.buildings.get(n.site as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)))
             } else if matches!(n.state, State::Chat | State::Cheer) || (matches!(n.state, State::Loiter | State::Rest) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6) {
@@ -1157,7 +1165,7 @@ fn face_toward(dx: f32, dy: f32) -> Option<u8> {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToMow | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
     )
 }
 
