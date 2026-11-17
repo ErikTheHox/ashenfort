@@ -1287,3 +1287,4 @@ commit and push update all logs and then merge
 2026-11-17 14:16 UTC  PR #15: Building cards, second round: sites, workshops, farms, mines, supplies
 2026-11-17 15:11 UTC  PR #16: Chat history: the first session on this machine; token usage
 2026-11-17 16:35 UTC  PR #17: UI: a finer layer for the menus, 32x32 icons, list build menu, tables, draggable panels, gold
+2026-11-17 19:50 UTC  PR #19: World generation: a height map first, real-looking mountains and rivers, a smaller sea
