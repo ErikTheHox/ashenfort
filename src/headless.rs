@@ -1096,7 +1096,7 @@ fn ui_shots(game: Game, args: &Args) {
         session.game.tick();
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
-    snap(&mut session, Input { mx: 55, my: 20, ..Default::default() }, "larder");
+    snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
     session.people = false;

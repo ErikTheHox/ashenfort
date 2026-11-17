@@ -31,4 +31,3 @@ leather|a brown leather armour vest
 mail|an iron chainmail shirt
 swords|an iron sword, diagonal
 wood_arrows|a bundle of plain wooden arrows with sharpened wooden tips and no metal
-gold|a small pile of shiny gold coins

@@ -800,11 +800,15 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 
 ## Knowing how things stand
 
-The top bar shows the people (how many, children, free beds, without work, homeless, on their
-way; pointing at the number lists grown-ups and children, who works and who does not, and the
-travellers), then the village's gold and every good in store as a small picture with a number,
-each on a chip rimmed with iron. Pointing at the gold gives the taxes a day. Pointing at one shows a table: the good, how much is in store, and how that changed
-yesterday - green up, red down; the food chip lists the whole larder. Placing a building shows
+The top bar is three plaques with the world between them, each figure a picture and a number.
+The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
+work, the travellers and who is on the way), those without work (and what they do instead),
+free beds, and - only when there are any - the homeless, houses with no water, soldiers and the
+dead on the map. The second holds the gold (pointing at it gives the taxes a day) and every good
+in store; pointing at a good shows a table: the good, how much is in store, and how that
+changed yesterday - green up, red down; the food lists the whole larder. The third, at the
+right, holds the date, a pause button and four arrows for the speeds, as many filled as the
+speed (three filled is x4). Placing a building shows
 no note: the ghost is green or red, and a refused site says why when clicked. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
 its picture, its name and its key. Pointing at a building shows what it costs, who it houses or

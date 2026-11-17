@@ -451,8 +451,9 @@ pointed at or darkens it when pressed or chosen, so buttons need no extra pictur
 Goods icons (`assets/ui/goods/`, one per `Cargo`, in `Cargo::ALL` order in `art::GOODS`) are
 64x64 as generated, take `art::ICON` (16) UI pixels in the layout, and are drawn in the UI
 layer's finer pixels at their full 64x64 (`art::goods_icon`; `Sprite::fit` crops each to what is
-painted and centres it, never enlarged). Gold (`art::gold_icon`) is not a `Cargo` but has a line
-too. To remake one: edit its line in
+painted and centres it, never enlarged). The top bar draws them, and its own pictures
+(`art::Pic`, `assets/ui/top/`), at `art::TOP_ICON` (8): fitted once to 32x32, half size. Its
+plaques are `button_box`es sized to their figures; the speeds are drawn by `art::play`. To remake one: edit its line in
 `tools/goods_icons.txt` and run `python3 tools/pixellab.py pixflux assets/ui/goods/NAME.png 64 64
 "pixel art inventory icon of DESCRIPTION, single item, large, filling the frame, centered, dark
 outline, no background, no text" SEED`.

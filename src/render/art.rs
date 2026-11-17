@@ -220,26 +220,89 @@ impl Sprite {
     }
 }
 
+/// The size the top bar's icons take: half the goods icons', so 32x32 finer
+/// pixels, each the most common colour of a 2x2 patch as painted.
+pub const TOP_ICON: i32 = 8;
+const TOP_FINE: i32 = TOP_ICON * crate::config::UI_DETAIL as i32;
+
+/// The top bar's own pictures (`assets/ui/top/`, from `tools/top_icons.txt`).
+#[derive(Clone, Copy)]
+pub enum Pic {
+    Gold,
+    People,
+    NoWork,
+    Bed,
+    Homeless,
+    Skull,
+}
+
+const PICS: [&[u8]; 6] = [
+    include_bytes!("../../assets/ui/top/gold.png"),
+    include_bytes!("../../assets/ui/top/people.png"),
+    include_bytes!("../../assets/ui/top/no_work.png"),
+    include_bytes!("../../assets/ui/top/bed.png"),
+    include_bytes!("../../assets/ui/top/homeless.png"),
+    include_bytes!("../../assets/ui/top/skull.png"),
+];
+
+/// The pieces in `list`, each fitted to `fine` finer pixels square, made once.
+fn fitted(cache: &'static OnceLock<Vec<Sprite>>, list: &[&[u8]], fine: i32) -> &'static [Sprite] {
+    cache.get_or_init(|| list.iter().map(|b| Sprite::load(b).fit(fine)).collect())
+}
+
 /// A good's icon (by its place in `Cargo::ALL`), `ICON` pixels square, its
 /// top left at (x, y): in as much detail as the frame's finer pixels hold.
 pub fn goods_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
-    icon(frame, &ICONS.get_or_init(|| GOODS.iter().map(|b| Sprite::load(b).fit(ICON_FINE)).collect())[cargo], x, y);
+    icon(frame, &fitted(&ICONS, &GOODS, ICON_FINE)[cargo], x, y, ICON);
 }
 
-/// The gold coins' icon, as `goods_icon` (gold is not carried, so it is not a
-/// `Cargo`).
-pub fn gold_icon(frame: &mut Frame, x: i32, y: i32) {
-    static GOLD: OnceLock<Sprite> = OnceLock::new();
-    icon(frame, GOLD.get_or_init(|| Sprite::load(include_bytes!("../../assets/ui/goods/gold.png")).fit(ICON_FINE)), x, y);
+/// A good's icon at the top bar's size, `TOP_ICON` square.
+pub fn goods_icon_small(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
+    static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&ICONS, &GOODS, TOP_FINE)[cargo], x, y, TOP_ICON);
 }
 
-fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32) {
-    let side = ICON * frame.detail as i32;
+/// One of the top bar's pictures, `TOP_ICON` square.
+pub fn pic(frame: &mut Frame, which: Pic, x: i32, y: i32) {
+    static PIECES: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&PIECES, &PICS, TOP_FINE)[which as usize], x, y, TOP_ICON);
+}
+
+/// `s` drawn `size` pixels square, its top left at (x, y), into the finer pixels.
+fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32, size: i32) {
+    let side = size * frame.detail as i32;
     let (fx, fy) = (x * frame.detail as i32, y * frame.detail as i32);
     for v in 0..side {
         for u in 0..side {
-            frame.paint_fine(fx + u, fy + v, s.at(u * ICON_FINE / side, v * ICON_FINE / side));
+            frame.paint_fine(fx + u, fy + v, s.at(u * s.w / side, v * s.h / side));
+        }
+    }
+}
+
+/// A play arrow (pointing right) or a pause sign, in the finer pixels of
+/// the box `w` x `h` at (x, y): solid or, `filled` false, an outline.
+pub fn play(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, pause: bool, filled: bool, c: [u8; 3]) {
+    let d = frame.detail as i32;
+    let (fx, fy, fw, fh) = (x * d, y * d, w * d, h * d);
+    let ink = [c[0], c[1], c[2], 255];
+    let (top, tall) = (fy + fh / 6, fh * 2 / 3);
+    if pause {
+        let bar = fw / 4;
+        for v in top..top + tall {
+            for u in (fx + fw / 6..fx + fw / 6 + bar).chain(fx + fw * 5 / 6 - bar..fx + fw * 5 / 6) {
+                frame.paint_fine(u, v, ink);
+            }
+        }
+        return;
+    }
+    let long = fw * 2 / 3;
+    for v in 0..tall {
+        let reach = long * (tall / 2 - (v - tall / 2).abs()) / (tall / 2).max(1);
+        for u in 0..=reach {
+            if filled || u == 0 || u == reach || v == 0 || v == tall - 1 {
+                frame.paint_fine(fx + fw / 6 + u, top + v, ink);
+            }
         }
     }
 }
