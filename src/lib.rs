@@ -6,6 +6,7 @@ pub mod headless;
 pub mod render;
 pub mod rng;
 pub mod sim;
+pub mod terrain;
 pub mod time;
 pub mod ui;
 pub mod world;
