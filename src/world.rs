@@ -2,6 +2,7 @@
 
 use crate::config::*;
 use crate::rng::{fbm, hash01, hash2, smoothstep};
+use crate::terrain::Grid;
 use crate::time::WINTER;
 use rayon::prelude::*;
 
@@ -466,6 +467,18 @@ const COAST_GAP: f32 = 260.0;
 const HEADLAND: f32 = 250.0;
 const VALLEY_RIVER_SWING: f32 = 450.0;
 const VALLEY_MIN: f32 = 2600.0;
+/// The range's massif: its half width (least, most) out from the crest
+/// line, how high it lifts the land at most, and how far either side of a
+/// pass it is cut down to a saddle. Land above MOUNT_T is mountain.
+const MASSIF_HALF: (f32, f32) = (280.0, 560.0);
+const MASSIF_LIFT: f32 = 0.7;
+const MASSIF_SADDLE: f32 = 600.0;
+const MOUNT_T: f32 = 0.62;
+/// The bay: the coast runs straight across the valley's mouth out to
+/// BAY_HEAD either side, then turns away, BAY_TURN px further out for every
+/// px further across.
+const BAY_HEAD: f32 = 2000.0;
+const BAY_TURN: f32 = 3.0;
 
 /// The valley the game starts in, on a map large enough for it: a mountain
 /// range round three sides, the sea along the fourth, and three ways in - a
@@ -531,10 +544,16 @@ impl Valley {
         self.coast[((b + half).max(0.0) as usize).min(self.coast.len() - 1)]
     }
 
-    /// How far out into the sea a point lies (below 0 on land).
+    /// How far out into the sea a point lies (below 0 on land). The sea is
+    /// a bay with the valley at its head: beyond the range's ends the coast
+    /// turns away, the bay widening toward the open sea, its coast swinging
+    /// in long points and bays with smaller ones on them.
     fn sea_depth(&self, x: f32, y: f32) -> f32 {
         let (a, b) = self.local(x, y);
-        a - self.shore(b)
+        let out = (b.abs() - BAY_HEAD).max(0.0);
+        let wild = smoothstep(BAY_HEAD - 200.0, BAY_HEAD + 600.0, b.abs());
+        let ragged = ((fbm(x / 2200.0, y / 2200.0, 3, self.seed ^ 0xA9) - 0.5) * 4500.0 + (fbm(x / 400.0, y / 400.0, 3, self.seed ^ 0xAA) - 0.5) * 700.0) * wild;
+        a - self.shore(b) - out * BAY_TURN - ragged
     }
 
     /// The nearest point of the range's spine to (a, b): how far off it,
@@ -558,18 +577,42 @@ impl Valley {
     /// How far into the range a point lies: 1 on its crest, 0 at its foot,
     /// below 0 off it (-1 far off). The spine wanders, the range is wider
     /// in some places than others, and at a pass it narrows to nothing.
-    fn ridge(&self, x: f32, y: f32) -> f32 {
+    /// How far a point lies from the range's crest line, and how far along
+    /// it; None if it is more than `reach` beyond the furthest the line wanders.
+    fn crest_at(&self, x: f32, y: f32, reach: f32) -> Option<(f32, f32)> {
         let (a, b) = self.local(x, y);
         let (off, along) = self.spine_at(a, b);
-        if off > RIDGE_WANDER + 2.0 * RIDGE_HALF.1 {
-            return -1.0;
+        if off > RIDGE_WANDER + reach {
+            return None;
         }
         // It wanders in long sweeps and short kinks - but holds still at its
         // ends and its passes, so the ways in are where they are said to be.
         let still = [along, self.length - along].into_iter().chain(self.passes.iter().map(|&p| (along - p).abs())).map(|d| smoothstep(150.0, 700.0, d)).fold(1.0f32, f32::min);
         let wander = |seed: u32, off: f32| ((fbm(x / 1600.0 + off, y / 1600.0, 2, self.seed ^ seed) - 0.5) * 2.0 * RIDGE_WANDER + (fbm(x / 300.0 + off, y / 300.0, 2, self.seed ^ seed ^ 0x55) - 0.5) * 120.0) * still;
-        let (d, s) = self.spine_at(a + wander(0xA3, 0.0), b + wander(0xA4, 9.1));
-        let open = self.passes.iter().map(|&p| smoothstep(PASS_HALF, PASS_HALF + PASS_TAPER, (s - p).abs())).fold(1.0f32, f32::min);
+        Some(self.spine_at(a + wander(0xA3, 0.0), b + wander(0xA4, 9.1)))
+    }
+
+    /// 0 in a pass, rising to 1 at `taper` beyond its edge.
+    fn open(&self, s: f32, taper: f32) -> f32 {
+        self.passes.iter().map(|&p| smoothstep(PASS_HALF, PASS_HALF + taper, (s - p).abs())).fold(1.0f32, f32::min)
+    }
+
+    /// How far the range's massif lifts the land, 0..1: broad and sloping
+    /// to its crest, with peaks and spurs of sharp crests on it; cut down to
+    /// a saddle at each pass, and sinking away toward the gap by the shore.
+    fn massif(&self, x: f32, y: f32) -> f32 {
+        let Some((d, s)) = self.crest_at(x, y, MASSIF_HALF.1 + 60.0) else { return 0.0 };
+        let wide = MASSIF_HALF.0 + (MASSIF_HALF.1 - MASSIF_HALF.0) * smoothstep(0.3, 0.7, fbm(s / 900.0, 3.1, 2, self.seed ^ 0xA7));
+        let slope = smoothstep(wide, 0.0, d).powf(1.3);
+        let crests = 1.0 - (fbm(x / 300.0, y / 300.0, 4, self.seed ^ 0xA8) * 2.0 - 1.0).abs();
+        let saddle = 0.15 + 0.85 * self.open(s, MASSIF_SADDLE);
+        let end = smoothstep(0.0, 600.0, self.length - s);
+        slope * (0.55 + 0.45 * crests) * saddle * end
+    }
+
+    fn ridge(&self, x: f32, y: f32) -> f32 {
+        let Some((d, s)) = self.crest_at(x, y, 2.0 * RIDGE_HALF.1) else { return -1.0 };
+        let open = self.open(s, PASS_TAPER);
         let half = (RIDGE_HALF.0 + (RIDGE_HALF.1 - RIDGE_HALF.0) * smoothstep(0.3, 0.7, fbm(s / 450.0, 7.3, 2, self.seed ^ 0xA5))) * open;
         // A ragged foot.
         let ragged = (fbm(x / 40.0, y / 40.0, 2, self.seed ^ 0xA6) - 0.5) * 0.6;
@@ -675,6 +718,10 @@ impl World {
             Some(v) => River::new(size, s, Some(v.sea.0 != 0.0), VALLEY_RIVER_SWING),
             None => River::new(size, s, None, RIVER_SWING),
         };
+        // The lie of the land, first, on a coarse grid: how hilly, and how high.
+        let cells = size / RELIEF_CELL;
+        let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
+        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), valley.as_ref()));
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
@@ -683,6 +730,9 @@ impl World {
                 let home = (1.0 - from_start / 700.0).max(0.0);
                 // Per-pixel jitter turns hard borders into dithered ones.
                 let j = (hash01(x as u32, y as u32, s ^ 0xCC) - 0.5) * 0.045;
+                let h = height.at(fx, fy);
+                // How far up a mountainside: 0 below it, 1 where mountain begins.
+                let high = smoothstep(MOUNT_T - 0.25, MOUNT_T, h);
                 // The valley's range and the sea come before anything else.
                 if let Some(v) = &valley {
                     let ridge = v.ridge(fx, fy) + j * 2.0;
@@ -695,6 +745,10 @@ impl World {
                         continue;
                     } else if sea > -25.0 {
                         *g = G_SAND;
+                        continue;
+                    } else if h > MOUNT_T - 0.04 && h + (fbm(fx / 40.0, fy / 40.0, 2, s ^ 0xA6) - 0.5) * 0.12 > MOUNT_T {
+                        // The massif's peaks and spurs, ragged at the foot.
+                        *g = G_MOUNTAIN;
                         continue;
                     } else if ridge > -0.25 && hash01(x as u32, y as u32, s ^ 0xA6) < 0.35 {
                         // Scree at the foot of the range.
@@ -719,7 +773,7 @@ impl World {
                 if wild > 0.0 {
                     lake += (fbm(fx / LAKE_SCALE_WILD, fy / LAKE_SCALE_WILD, 4, s ^ 0x13) - lake) * wild;
                 }
-                let lake = lake + home * 0.2 + (1.0 - bank / LAKE_GAP).max(0.0) * 0.25 + (1.0 - way / 300.0).max(0.0) * 0.3;
+                let lake = lake + home * 0.2 + (1.0 - bank / LAKE_GAP).max(0.0) * 0.25 + (1.0 - way / 300.0).max(0.0) * 0.3 + high * 0.6;
                 *g = if lake < 0.275 {
                     G_DEEP
                 } else if lake < 0.305 {
@@ -738,7 +792,7 @@ impl World {
                     G_SAND
                 } else {
                     let wet = fbm(fx / 110.0, fy / 110.0, 2, s ^ 0x12) + j;
-                    let hill = fbm(fx / 560.0, fy / 560.0, 4, s ^ 0x22) + j * 0.6 - home * 0.2;
+                    let hill = hills.at(fx, fy) + j * 0.6 - home * 0.2;
                     let stone = fbm(fx / 150.0, fy / 150.0, 4, s ^ 0x23) + j;
                     // Wetter near water; large dry regions elsewhere.
                     let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (0.40 - lake).max(0.0) * 1.5 + home * 0.15;
@@ -746,7 +800,7 @@ impl World {
                     // Marsh along the rivers, thickest by the banks.
                     if bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.55 {
                         G_MARSH
-                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 {
+                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) + j > 0.75 {
                         // Rock stands in solid masses with clean edges. Here
                         // and there a seam of coal or a vein of iron runs through it.
                         if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j * 0.3 > 0.69 {
@@ -756,9 +810,12 @@ impl World {
                         } else {
                             G_ROCK
                         }
+                    } else if high + j > 0.5 && hash01(x as u32, y as u32, s ^ 0xA7) < 0.3 {
+                        // Scree down the mountainsides.
+                        G_GRAVEL
                     } else if patch > 0.71 {
                         G_DIRT
-                    } else if moist < 0.47 || hill > 0.62 {
+                    } else if moist < 0.47 || hill > 0.62 || high > 0.3 {
                         G_GRASS_DRY
                     } else {
                         G_GRASS
@@ -776,20 +833,8 @@ impl World {
             w.outcrop(half + angle.cos() * reach, half + angle.sin() * reach, vein, s);
         }
 
-        // The lie of the land, from the same noise that raises the rock and
-        // dries the grass on the heights.
-        let cells = size / RELIEF_CELL;
-        w.relief.par_chunks_mut(cells).enumerate().for_each(|(cy, row)| {
-            for (cx, h) in row.iter_mut().enumerate() {
-                let (fx, fy) = (((cx as f32) + 0.5) * RELIEF_CELL as f32, ((cy as f32) + 0.5) * RELIEF_CELL as f32);
-                let home = (1.0 - ((fx - half).powi(2) + (fy - half).powi(2)).sqrt() / 700.0).max(0.0);
-                let hill = fbm(fx / 560.0, fy / 560.0, 4, s ^ 0x22) - home * 0.2;
-                // The range stands high over the land, its foothills rising to it.
-                let ridge = valley.as_ref().map_or(-1.0, |v| v.ridge(fx, fy));
-                let peak = if ridge > 0.0 { 0.6 + 0.4 * ridge.powf(0.7) } else { (ridge + 0.6).max(0.0) };
-                *h = (((hill - 0.3) / 0.45).max(peak).clamp(0.0, 1.0) * 255.0) as u8;
-            }
-        });
+        // The renderer shades the slopes and lays the snow by the same height.
+        w.relief = height.v.iter().map(|&h| (h.clamp(0.0, 1.0) * 255.0) as u8).collect();
         w.ways_in = ways.iter().map(|&(mid, out, _)| (mid, out)).collect();
         w.gates = ways.iter().map(|&(_, _, gate)| gate).collect();
         w.lay_old_roads();
@@ -1203,10 +1248,12 @@ impl World {
     }
 
     /// Chance of a tree at a point: the forest's natural density there, less on
-    /// rock, in marsh and on dry ground, none on sand or water.
+    /// rock, in marsh and on dry ground, none on sand or water or above the treeline.
     pub fn forest_chance(&self, x: f32, y: f32) -> f32 {
         let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
-        forest_density(x, y, self.size as f32 / 2.0, self.seed) * TREE_FACTOR[g as usize]
+        // Above the treeline, high on the mountainsides, nothing grows.
+        let treeline = 1.0 - smoothstep(MOUNT_T - 0.2, MOUNT_T - 0.05, self.height(x, y));
+        forest_density(x, y, self.size as f32 / 2.0, self.seed) * TREE_FACTOR[g as usize] * treeline
     }
 
     /// Grows a tree of the given crown radius; its species follows the region.
@@ -1425,6 +1472,37 @@ impl World {
         };
         fold(&self.ground) ^ fold(&self.cover).rotate_left(13) ^ fold(&self.wear).rotate_left(29) ^ fold(&self.canopy).rotate_left(43)
     }
+}
+
+/// How hilly the land is at a point, 0..1: smooth noise, its pattern bent
+/// so the hills lie in winding bands rather than round blobs.
+fn hilliness(x: f32, y: f32, s: u32) -> f32 {
+    let wx = x + (fbm(x / 1300.0, y / 1300.0, 2, s ^ 0xB1) - 0.5) * 700.0;
+    let wy = y + (fbm(x / 1300.0, y / 1300.0, 2, s ^ 0xB2) - 0.5) * 700.0;
+    fbm(wx / 700.0, wy / 700.0, 4, s ^ 0x22)
+}
+
+/// The height of the land at a point, about 0..1 (below 0 in the sea): low
+/// rolling hills on broad swells, a little higher at the start; in a valley
+/// rising gently away from the sea and up the range's massif to its crest,
+/// which stands above MOUNT_T all along.
+fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, valley: Option<&Valley>) -> f32 {
+    let home = smoothstep(700.0, 150.0, (x - half).hypot(y - half));
+    let broad = fbm(x / 2600.0, y / 2600.0, 3, s ^ 0xB3);
+    let mut h = 0.03 + 0.16 * smoothstep(0.3, 0.75, hill) + 0.08 * smoothstep(0.3, 0.7, broad) + 0.04 * home;
+    if let Some(v) = valley {
+        let sea = v.sea_depth(x, y);
+        if sea > 0.0 {
+            return -0.02 - 0.00003 * sea.min(3000.0);
+        }
+        h = h * (0.2 + 0.8 * smoothstep(0.0, 400.0, -sea)) + 0.06 * smoothstep(0.0, 2500.0, -sea);
+        h += MASSIF_LIFT * v.massif(x, y);
+        let ridge = v.ridge(x, y);
+        if ridge > 0.0 {
+            h = h.max(MOUNT_T + 0.08 + 0.3 * ridge.min(1.0));
+        }
+    }
+    h
 }
 
 /// Chance of a tree at a point. Forest is the rule: where the noise is above
