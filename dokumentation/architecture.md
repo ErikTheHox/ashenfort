@@ -453,6 +453,11 @@ line with room for descenders. The UI's strings are written in capitals and show
 case (`font::shown`, the same length, so positions counted in letters hold): a capital to begin
 and after `. ! ? :`; words with a digit and single letters (keys) as written, "a" excepted.
 `text_as_is` draws part of a line already shown. The UI lays out by `CHAR_W` and `LINE`.
+Building cards (`ui/card.rs`): `Session::card(i, pinned)` builds a `Card` for a store or a house
+(title, coloured tags, lines, `Cell`s of good, amount, room and flow, a closing line);
+`Card::size` and `Card::cell_at` lay it out, `draw_card` draws it in the thin frame (hover) or
+the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's cells send
+`Command::Flow` with the next setting. They replaced the store panel.
 Text on parchment is drawn in dark ink: `ui::ink` maps the board's light colours (`INK`, `DIM`,
 `WARN`, `GOOD`) to inks. To make more pieces in the same colours, pass the chosen panel as the
 palette: `python3 tools/pixellab.py pixflux OUT.png W H "description" SEED --palette

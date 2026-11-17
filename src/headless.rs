@@ -1091,11 +1091,11 @@ fn ui_shots(game: Game, args: &Args) {
     // a warehouse's or a storage yard's if the village has one.
     for (kind, name) in [(Kind::TownHall, "store_hall"), (Kind::Warehouse, "store_warehouse"), (Kind::StorageYard, "store_yard")] {
         if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind() == kind)) {
-            session.store = Some(i as u16);
+            session.pinned = Some(i as u16);
             snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, name);
         }
     }
-    session.store = None;
+    session.pinned = None;
     // The war panel, with a spearmen's garrison levied and its rally flag out.
     if let Some(g) = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x, y, dx: 0.0, dy: 1.0 }).ok()) {
         let _ = session.game.apply(crate::sim::Command::Levy(g, 20, true));
@@ -1106,14 +1106,37 @@ fn ui_shots(game: Game, args: &Args) {
     snap(&mut session, Input { mx: 250, my: 52, ..Default::default() }, "war_panel");
     session.war = false;
     // Hovering a house, wherever one ended up.
-    if let Some(house) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == Kind::House) {
-        let (fx, fy) = session.cam.to_frame(320, 180, house.pose.x, house.pose.y);
+    // (A young village may have no house yet: one is built by the hall, and
+    // the clock run on till people have moved in.)
+    if !session.game.buildings.iter().flatten().any(|b| b.built && b.kind() == Kind::House && b.residents > 0) {
+        let hall = session.game.hall.and_then(|h| session.game.buildings[h as usize].as_ref()).map(|b| b.pose);
+        if let Some(h) = hall {
+            for (dx, dy) in [(-50.0, 0.0), (50.0, 0.0), (0.0, -50.0), (0.0, 50.0), (-50.0, 40.0)] {
+                if session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: (h.x + dx).floor() + 0.5, y: (h.y + dy).floor() + 0.5, dx: 0.0, dy: 1.0 }).is_ok() {
+                    break;
+                }
+            }
+        }
+        for _ in 0..DAY_TICKS {
+            session.game.tick();
+            if session.game.buildings.iter().flatten().any(|b| b.built && b.kind() == Kind::House && b.residents > 0) {
+                break;
+            }
+        }
+    }
+    if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind() == Kind::House && b.residents > 0)) {
+        let pose = session.game.buildings[i].as_ref().map(|b| b.pose).unwrap();
+        let (fx, fy) = session.cam.to_frame(480, 270, pose.x, pose.y);
         snap(&mut session, Input { mx: fx, my: fy, ..Default::default() }, "hover_house");
+        // And pinned.
+        session.pinned = Some(i as u16);
+        snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pinned_house");
+        session.pinned = None;
     }
     for (kind, name) in [(Kind::Farm, "hover_farm"), (Kind::TownHall, "hover_hall")] {
         if let Some(b) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == kind) {
-            let (fx, fy) = session.cam.to_frame(320, 180, b.pose.x, b.pose.y);
-            snap(&mut session, Input { mx: fx.clamp(0, 319), my: fy.clamp(0, 179), ..Default::default() }, name);
+            let (fx, fy) = session.cam.to_frame(480, 270, b.pose.x, b.pose.y);
+            snap(&mut session, Input { mx: fx.clamp(0, 479), my: fy.clamp(0, 269), ..Default::default() }, name);
         }
     }
     for (tool, mx, my, name) in [
