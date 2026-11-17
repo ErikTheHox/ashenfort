@@ -1402,6 +1402,35 @@ fn the_gravedigger_buries_the_dead() {
         let (x, y) = b.pose.world(u + 1.5, v + 5.0);
         assert_eq!(game.world.cover[game.world.idx(x as usize, y as usize)], M_GRAVE, "a grave is a mound of fresh earth");
     }
+    // In their last season the crosses fall and the mounds sink; two years
+    // after they were dug they are gone, and their plots free again.
+    let (pose, free, graves) = (b.pose, game.free_plots(b), game.graves.clone());
+    // How many of a grave's own pixels are of a material.
+    let count = |game: &Game, (u, v): (f32, f32), m: u8| {
+        let (cx, cy) = pose.world(u + 1.5, v + 3.5);
+        (-8..=8)
+            .flat_map(|dy| (-8..=8).map(move |dx| (cx as i32 + dx, cy as i32 + dy)))
+            .filter(|&(x, y)| {
+                let (lu, lv) = pose.local(x as f32 + 0.5, y as f32 + 0.5);
+                (u..u + 3.0).contains(&lu) && (v..v + 7.0).contains(&lv) && game.world.cover[game.world.idx(x as usize, y as usize)] == m
+            })
+            .count()
+    };
+    let dug = graves.iter().map(|g| g.2).max().unwrap();
+    for (age, gone) in [(GRAVE_DAYS - SEASON_DAYS, false), (GRAVE_DAYS, true)] {
+        game.clock.tick = (dug + age) as u64 * DAY_TICKS as u64 - 10;
+        run(&mut game, 20);
+        for &(_, plot, _) in &graves {
+            let (cross, mound) = (count(&game, plot, M_FRAME), count(&game, plot, M_GRAVE_OLD));
+            if gone {
+                assert_eq!((cross, mound), (0, 0), "the grave should be gone");
+            } else {
+                assert_eq!((cross, mound), (0, 4), "the cross fallen, the mound sunk to a strip");
+            }
+        }
+    }
+    assert!(game.graves.is_empty(), "no graves left on the roll");
+    assert_eq!(game.free_plots(game.buildings[yard as usize].as_ref().unwrap()), free + 2, "both plots free again");
 }
 
 /// Haulers with a cart and nothing to haul cart the dead to the graveyard's

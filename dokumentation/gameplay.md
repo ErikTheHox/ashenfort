@@ -576,8 +576,9 @@ else in the village minds the weather: it is for the eye.
   others lying within 60 px while the cart has room (three on a hand cart, six on a horse cart),
   and lays them down outside the gate of the nearest graveyard with room, for its gravedigger.
 - **Graves** are mounds of earth with a wooden cross at the head, in rows across the fenced
-  ground, all lying head to the back. A grave grows over in a season. Graves are walked round,
-  and nothing is built over them.
+  ground, all lying head to the back. A grave grows over in a season. In its last season, two
+  years after it was dug, its cross is gone and the mound sinks to a strip; then the grave is
+  gone and its plot free for another. Graves are walked round, and nothing is built over them.
 - **Bones and blood.** Where one of the dead is cut down its bones lie; where a villager or a
   soldier falls, blood, red on the snow. Both are gone after four days. Crows wheel over them.
 - **Burned buildings** leave their shell for two seasons: the ground charred black, a broken

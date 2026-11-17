@@ -17,6 +17,16 @@ pub struct Body {
     pub day: u32,
 }
 
+/// How far gone a grave is: fresh earth and its cross; grown over; in its
+/// last season its cross fallen and the mound sunk to a strip; gone.
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    Fresh,
+    Grown,
+    Sunken,
+    Gone,
+}
+
 /// Left on the ground where someone fell: the bones of one of the dead, or
 /// a villager's or a soldier's blood. Gone after REMAINS_DAYS.
 #[derive(Clone, Copy, Debug)]
@@ -38,18 +48,24 @@ impl Game {
         self.remains.push(Remains { x, y, day: self.clock.day(), bones });
     }
 
-    /// Daily: fresh graves grow over after a season; old remains and ruins
-    /// are gone.
+    /// Daily: fresh graves grow over after a season, sink in their last
+    /// season and are gone after GRAVE_DAYS, their plots free again; old
+    /// remains and ruins are gone.
     pub(super) fn remember(&mut self) {
         let day = self.clock.day();
         self.remains.retain(|r| day - r.day < REMAINS_DAYS);
         self.ruins.retain(|r| day - r.1 < RUIN_DAYS);
         for k in 0..self.graves.len() {
             let (pose, plot, dug) = self.graves[k];
-            if day - dug == GRAVE_GREEN_DAYS {
-                self.stamp_grave(&pose, plot, M_GRAVE_OLD);
-            }
+            let stage = match day - dug {
+                age if age >= GRAVE_DAYS => Stage::Gone,
+                age if age == GRAVE_DAYS - SEASON_DAYS => Stage::Sunken,
+                GRAVE_GREEN_DAYS => Stage::Grown,
+                _ => continue,
+            };
+            self.stamp_grave(&pose, plot, stage);
         }
+        self.graves.retain(|g| day - g.2 < GRAVE_DAYS);
     }
 
     /// The next plot of a graveyard still free, in its own terms: the far
@@ -97,12 +113,13 @@ impl Game {
     /// Buries someone in the graveyard's next free plot.
     pub(super) fn dig_grave(&mut self, pose: &Pose, plot: (f32, f32)) {
         self.graves.push((*pose, plot, self.clock.day()));
-        self.stamp_grave(pose, plot, M_GRAVE);
+        self.stamp_grave(pose, plot, Stage::Fresh);
     }
 
-    /// A mound of earth, fresh or grown over, and a wooden cross at its head.
-    /// Graves are walked round, like anything else that stands up.
-    fn stamp_grave(&mut self, pose: &Pose, plot: (f32, f32), mound: u8) {
+    /// A grave at its stage: a mound of earth and a wooden cross at its head,
+    /// the mound grown over, then sunk, then gone. Graves are walked round,
+    /// like anything else that stands up.
+    fn stamp_grave(&mut self, pose: &Pose, plot: (f32, f32), stage: Stage) {
         let world = &mut self.world;
         let (mut lo, mut hi) = ((i32::MAX, i32::MAX), (i32::MIN, i32::MIN));
         Game::grave_pixels(pose, plot, 0.0, |x, y, col, row| {
@@ -110,17 +127,24 @@ impl Game {
                 return;
             }
             let i = world.idx(x as usize, y as usize);
-            if mound == M_GRAVE_OLD && world.cover[i] != M_GRAVE {
+            let was = world.cover[i];
+            // Once dug, only the grave's own pixels change.
+            if stage != Stage::Fresh && !matches!(was, M_FRAME | M_GRAVE | M_GRAVE_OLD) {
                 return;
             }
-            world.cover[i] = match row {
-                0..=2 if col == 1 || row == 1 => M_FRAME,
-                0..=2 => C_NONE,
-                _ => mound,
+            world.cover[i] = match (stage, row) {
+                (Stage::Fresh, 0..=2) if col == 1 || row == 1 => M_FRAME,
+                (Stage::Fresh, 0..=2) => C_NONE,
+                (Stage::Fresh, _) => M_GRAVE,
+                (Stage::Grown, _) if was == M_GRAVE => M_GRAVE_OLD,
+                (Stage::Grown, _) => was,
+                (Stage::Sunken, 3..) if col == 1 => M_GRAVE_OLD,
+                (Stage::Sunken | Stage::Gone, _) => C_NONE,
             };
             (lo, hi) = ((lo.0.min(x), lo.1.min(y)), (hi.0.max(x), hi.1.max(y)));
         });
-        if lo.0 <= hi.0 {
+        // Growing over changes nothing for walkers; the rest does.
+        if lo.0 <= hi.0 && stage != Stage::Grown {
             self.nav.rebuild_rect(&self.world, lo.0 - 4, lo.1 - 4, hi.0 + 4, hi.1 + 4);
             self.nav_dirty = true;
         }

@@ -324,9 +324,11 @@ next one is always reachable over open ground; `Game::free_plot` is the first on
 The gravedigger (`Game::bury`, in `State::Work`) plans each walk through the graveyard's own
 field (`plan_via_door`: out to its gate, then on to the spot, so a body anywhere within
 `LODGE_RADIUS` cells can be reached): to the nearest body, back to the foot of the next plot
-with it (`Npc::corpses`), `DIG_TICKS` there, and `Game::dig_grave` stamps the mound (`M_GRAVE`,
-re-stamped as `M_GRAVE_OLD` after `GRAVE_GREEN_DAYS` by `Game::remember` at midnight) and a cross
-of `M_FRAME`, rebuilding the cost grid round it. Haulers with a cart and no haul
+with it (`Npc::corpses`), `DIG_TICKS` there, and `Game::dig_grave` stamps the mound (`M_GRAVE`)
+and a cross of `M_FRAME`, rebuilding the cost grid round it. `Game::remember` moves each grave on
+a stage at midnight (`stamp_grave`, which then touches only the grave's own pixels): grown over
+(`M_GRAVE_OLD`) after `GRAVE_GREEN_DAYS`, sunk to a strip with its cross gone a season before
+`GRAVE_DAYS`, and cleared at `GRAVE_DAYS`, when it leaves `Game::graves` and its plot is free. Haulers with a cart and no haul
 (`Game::cart_the_dead`) go into `State::Cart` (`Game::cart_dead`): to the nearest body not yet
 at a gate (`brought`), on to others within `CART_GATHER` in a straight line while the cart has
 room, then by the graveyard's field to its gate, where they lay the bodies down. Whoever is

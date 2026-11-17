@@ -144,7 +144,7 @@ screen and quits. It proves the window path works on a given machine.
 42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
 43. A cart's wheels wear ruts; feet alone wear none.
 44. Children take up several games, and do chores that bring something in.
-45. The dead lie where they died; the gravedigger fetches them and buries each in the graveyard under a mound with a cross.
+45. The dead lie where they died; the gravedigger fetches them and buries each in the graveyard under a mound with a cross; two years on the graves sink and are gone, their plots free again.
 46. Haulers with carts cart several of the dead at once to the graveyard's gate; the villagers found a graveyard well out of the town.
 47. Lightning strikes the ground about once a year.
 48. A bucket line puts out a house struck by lightning when there is a well near; with no water in reach it burns down.
