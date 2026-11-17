@@ -2637,7 +2637,7 @@ impl Session {
     /// must close show. It moves when walls change their way.
     fn draw_dead_route(&self, frame: &mut Frame) {
         use crate::sim::nav::{DIRS, DIR_GOAL, DIR_NONE};
-        let (Some(far), Some((sx, sy))) = (self.game.far.as_ref(), self.game.raid_start()) else { return };
+        let (Some(far), Some((sx, sy))) = (self.game.dead_far.as_ref(), self.game.raid_start()) else { return };
         let c = CELL as i32;
         let (mut cx, mut cy) = (sx as i32 / c, sy as i32 / c);
         for k in 0..20_000 {

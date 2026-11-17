@@ -109,6 +109,12 @@ pub const COST_ROAD: u32 = 6;
 pub const COST_BRIDGE: u32 = 200;
 /// Across a storage yard: only to fetch or stack there, never on the way through.
 pub const COST_YARD: u32 = 160;
+/// The dead climb a wall at WALL_CLIMB_PACE of their walking pace and wade a
+/// moat at MOAT_WADE_PACE; on their way a cell of wall or moat costs them
+/// COST_CLIMB, so they rather go by a gatehouse near by.
+pub const COST_CLIMB: u32 = 240;
+pub const WALL_CLIMB_PACE: f32 = 0.06;
+pub const MOAT_WADE_PACE: f32 = 0.3;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_MARSH: u32 = 56;

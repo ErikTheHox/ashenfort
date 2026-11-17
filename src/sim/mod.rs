@@ -129,6 +129,8 @@ pub const TRADES: [Kind; 22] = [
 
 /// Marks the town hall's map-wide field among the results of a refresh.
 const FAR: usize = usize::MAX;
+/// And the dead's way to it.
+const DEAD_FAR: usize = usize::MAX - 1;
 
 /// A round of flow fields being rebuilt on other threads.
 struct Refresh {
@@ -149,6 +151,8 @@ pub struct Game {
     /// The town hall's second field, covering the whole map: for newcomers
     /// walking in and for anyone beyond the reach of its everyday one.
     pub far: Option<Field>,
+    /// The way the dead go to the hall: over walls and through moats, slowly (`Nav::dead_costs`).
+    pub dead_far: Option<Field>,
     pub npcs: Vec<Npc>,
     /// Soldiers: villagers no longer, kept by their garrisons.
     pub soldiers: Vec<war::Soldier>,
@@ -358,6 +362,7 @@ impl Game {
             buildings: Vec::new(),
             fields: Vec::new(),
             far: None,
+            dead_far: None,
             npcs: Vec::new(),
             soldiers: Vec::new(),
             enlisted: 0,
@@ -1825,11 +1830,16 @@ impl Game {
         let Some(hall) = self.hall else { return };
         let (goal, _, serial) = self.hub_goal(hall as usize);
         let (snapshot, n) = (self.nav.cost.clone(), self.nav.n);
+        let dead = self.nav.dead_costs();
         let (tx, rx) = channel();
+        let tx2 = tx.clone();
         rayon::spawn(move || {
             let _ = tx.send((FAR, serial, build_field(&snapshot, n, goal, None)));
         });
-        self.far_refresh = Some(Refresh { install_at: self.clock.tick + FAR_INSTALL_DELAY, rx, jobs: 1 });
+        rayon::spawn(move || {
+            let _ = tx2.send((DEAD_FAR, serial, build_field(&dead, n, goal, None)));
+        });
+        self.far_refresh = Some(Refresh { install_at: self.clock.tick + FAR_INSTALL_DELAY, rx, jobs: 2 });
     }
 
     /// Installs finished fields. Always at the same tick, in the same order,
@@ -1841,6 +1851,8 @@ impl Game {
         for (i, serial, field) in done {
             if i == FAR {
                 self.far = Some(field);
+            } else if i == DEAD_FAR {
+                self.dead_far = Some(field);
             } else if self.buildings[i].as_ref().is_some_and(|b| b.serial == serial) {
                 self.fields[i] = Some(field);
             }

@@ -2785,3 +2785,47 @@ fn a_wall_is_drawn_out_and_bent_by_its_marker() {
     let start = l.samples.iter().find(|p| p.s == 0.0).unwrap();
     assert!((start.x - a.0).abs() < 1.5 && (start.y - a.1).abs() < 1.5, "from where it was started");
 }
+
+/// The dead climb walls - a crawl - rather than being stopped by them: a
+/// wall sealed into the rock at both ends with no gatehouse shuts the way
+/// for the living, but not for the dead, who come over it, slowly.
+#[test]
+fn the_dead_climb_a_wall_slowly() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut world = World::blank(512);
+    // Rock along both sides of the map, for the wall's ends to seal into.
+    for y in 0..512 {
+        for x in (0..60).chain(452..512) {
+            world.ground[y * 512 + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 64);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 360.0, 0.0, -1.0)).unwrap();
+    let line = lay(&mut game, Kind::Wall, (70.0, 160.0), None, (442.0, 160.0));
+    let ends = game.lines[line as usize].as_ref().unwrap().ends;
+    assert_eq!(ends, [final_defense::sim::wall::End::Ground; 2], "sealed at both ends");
+    // On until the ways to the hall have been worked out anew.
+    run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
+    let (far, dead) = (game.far.as_ref().unwrap(), game.dead_far.as_ref().unwrap());
+    assert!(!far.reaches(256.0, 80.0), "the living cannot get past the wall");
+    assert!(dead.reaches(256.0, 80.0), "the dead can");
+    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 100.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 100.0), striking: false });
+    // Up to the wall's face at a walk; over it at a crawl.
+    let (mut reach_face, mut over) = (None, None);
+    for t in 0..6000u32 {
+        game.tick();
+        let Some(s) = game.skeletons.first() else { break };
+        if reach_face.is_none() && s.y >= 150.0 {
+            reach_face = Some(t);
+        }
+        if over.is_none() && s.y >= 170.0 {
+            over = Some(t);
+            break;
+        }
+    }
+    let (face, over) = (reach_face.expect("up to the wall"), over.expect("over the wall"));
+    let climb = over - face;
+    let walk = (WALL_WIDTH / SKELETON_SPEED) as u32;
+    assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
+}

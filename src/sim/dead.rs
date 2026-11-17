@@ -40,7 +40,7 @@ impl Game {
     /// the place they always come from - with a second group, now and then,
     /// as the years go by.
     pub(super) fn raise_dead(&mut self) {
-        if !self.raids || self.hall.is_none() || self.far.is_none() {
+        if !self.raids || self.hall.is_none() || self.dead_far.is_none() {
             return;
         }
         let day = self.clock.day();
@@ -114,7 +114,8 @@ impl Game {
     fn find_raid_from(&self) -> Option<(f32, f32)> {
         use std::f32::consts::{PI, TAU};
         let (cx, cy) = self.centre();
-        let far = self.far.as_ref()?;
+        // (Their own way: walls and moats are climbed, not gone round.)
+        let far = self.dead_far.as_ref()?;
         let (toward, spread) = self.raid_bearing(self.raids_sent);
         let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && far.reaches(x, y) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
         let ways = &self.world.ways_in;
@@ -239,7 +240,7 @@ impl Game {
         // Else on along the way to the town hall, setting fire to what it passes.
         let c = CELL as f32;
         let (cx, cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
-        let dir = self.far.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
+        let dir = self.dead_far.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
         if s.wait == 0
             && let Some(b) = self.building_beside(s.x, s.y)
         {
@@ -261,11 +262,25 @@ impl Game {
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
         // The way leads through gates; the dead stop at them, and strike.
         let d = (tx - s.x).hypot(ty - s.y).max(0.01);
-        let (nx, ny) = (s.x + (tx - s.x) / d * SKELETON_SPEED, s.y + (ty - s.y) / d * SKELETON_SPEED);
+        let pace = SKELETON_SPEED * self.climb_pace(s.x, s.y);
+        let (nx, ny) = (s.x + (tx - s.x) / d * pace, s.y + (ty - s.y) / d * pace);
         if !self.walled(nx, ny) {
             (s.x, s.y) = (nx, ny);
         }
         s.look = (tx, ty);
+    }
+
+    /// How fast the dead get on here: a crawl climbing a wall, slow wading a
+    /// moat, else at their walking pace (1).
+    fn climb_pace(&self, x: f32, y: f32) -> f32 {
+        if !self.world.inside(x as i32, y as i32) {
+            return 1.0;
+        }
+        match self.world.cover[self.world.idx(x as usize, y as usize)] {
+            M_MOAT => MOAT_WADE_PACE,
+            c if is_wall(c) && c != M_GATE => WALL_CLIMB_PACE,
+            _ => 1.0,
+        }
     }
 
     /// The nearest building that will burn and is not burning yet.
@@ -284,8 +299,9 @@ impl Game {
     fn shamble(&self, s: &mut Skeleton, to: (f32, f32)) -> bool {
         let (dx, dy) = (to.0 - s.x, to.1 - s.y);
         let d = dx.hypot(dy).max(0.01);
-        let (sx, sy) = (dx / d * SKELETON_SPEED, dy / d * SKELETON_SPEED);
-        let along = (SKELETON_SPEED * dx.signum(), SKELETON_SPEED * dy.signum());
+        let pace = SKELETON_SPEED * self.climb_pace(s.x, s.y);
+        let (sx, sy) = (dx / d * pace, dy / d * pace);
+        let along = (pace * dx.signum(), pace * dy.signum());
         s.look = to;
         for (mx, my) in [(sx, sy), (along.0, 0.0), (0.0, along.1)] {
             if (mx != 0.0 || my != 0.0) && !self.barred(s.x + mx, s.y + my) {
@@ -296,9 +312,13 @@ impl Game {
         false
     }
 
-    /// Is this pixel inside a building?
+    /// Is this pixel inside a building? (A wall the dead climb, and a moat
+    /// they wade; a gatehouse stops them, and they strike it.)
     fn walled(&self, x: f32, y: f32) -> bool {
-        !self.world.inside(x as i32, y as i32) || stands_up(self.world.cover[self.world.idx(x as usize, y as usize)])
+        !self.world.inside(x as i32, y as i32) || {
+            let c = self.world.cover[self.world.idx(x as usize, y as usize)];
+            stands_up(c) && !(is_wall(c) && c != M_GATE) && c != M_MOAT
+        }
     }
 
     /// Off the way, going straight: a building, or water (but for a bridge)
