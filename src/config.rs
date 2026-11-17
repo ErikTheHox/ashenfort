@@ -608,16 +608,8 @@ pub const ARMORY_PEOPLE: usize = 100;
 pub const SWORDSMEN_PEOPLE: usize = 100;
 
 // --- Fortifications ---------------------------------------------------------
-/// A wall is laid from one point to another as a row of pieces WALL_PIECE
-/// long (overlapping a little, so there is no gap), WALL_DEPTH deep - as
-/// deep as a market stall is wide, for a walkway along the top. A gate is
-/// a piece the living pass through; the dead have to burn it.
-pub const WALL_PIECE: f32 = 24.0;
-pub const WALL_DEPTH: f32 = 12.0;
-/// A moat is dug in pieces MOAT_PIECE long and MOAT_DEPTH across (longer
-/// than a wall's, so they overlap round the outside of a bend), MOAT_GAP
-/// out from the face of the wall it follows.
-pub const MOAT_PIECE: f32 = 28.0;
+/// A moat is MOAT_DEPTH across, dug MOAT_GAP out from the face of the wall
+/// it follows (or drawn freely, as a wall is: `sim::wall`).
 pub const MOAT_DEPTH: f32 = 10.0;
 pub const MOAT_GAP: f32 = 2.0;
 /// Walls as lines (`sim::wall`): a palisade WALL_WIDTH across - stakes

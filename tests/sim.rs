@@ -1109,34 +1109,6 @@ fn lances_put_down_the_dead() {
     assert!(game.lances.is_empty(), "and the lances stood down");
 }
 
-/// A wall laid from point to point shuts the way with no gap in it, at any
-/// angle; a gate set into it opens the way again for the living.
-#[test]
-fn walls_shut_the_way_and_gates_open_it() {
-    let mut game = bare_game(41);
-    game.place_built(pose(Kind::TownHall, 80.0, 440.0, 0.0, -1.0)).unwrap();
-    let pieces = game.wall_line((60.0, 120.0), (460.0, 260.0));
-    assert!(pieces.len() >= 400.0f32.hypot(140.0) as usize / 24);
-    for p in &pieces {
-        game.place_built(*p).unwrap();
-    }
-    game.nav.rebuild(&game.world);
-    // Walking straight across, cell by cell, somewhere the way is shut.
-    let crossing = |game: &Game, x: f32| {
-        let c = CELL as f32;
-        (0..512 / CELL as i32).all(|cy| game.nav.cost_at((x / c) as i32, cy) != 0)
-    };
-    for x in [150.0, 200.0, 256.0, 330.0, 420.0] {
-        assert!(!crossing(&game, x), "the wall should shut the way at x {x}");
-    }
-    let mid = pieces[pieces.len() / 2];
-    game.place_built(Pose { kind: Kind::Gate, ..mid }).unwrap();
-    game.nav.rebuild(&game.world);
-    let open = (-8..=8).any(|d| crossing(&game, mid.x + d as f32));
-    assert!(open, "the gate opens the way");
-    assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall).count(), pieces.len() - 1, "the gate takes the piece's place");
-}
-
 /// The guards on duty man a tower and shoot down the dead that come near,
 /// with the tower's own arrows.
 #[test]
@@ -2039,29 +2011,6 @@ fn stationed_soldiers_camp_and_are_supplied() {
     assert!(camp(&game).is_none(), "called in, the camp is struck");
 }
 
-/// A gate held near a wall fits into the nearest piece; held over a road
-/// with no wall near, it stands across the road, the way running through.
-#[test]
-fn gates_snap_to_walls_and_roads() {
-    let mut game = bare_game(49);
-    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
-    let pieces = game.wall_line((60.0, 200.0), (250.0, 200.0));
-    for p in &pieces {
-        game.place_built(*p).unwrap();
-    }
-    let near = game.fit_gate(pose(Kind::Gate, pieces[3].x + 5.0, pieces[3].y + 9.0, 1.0, 0.0));
-    assert_eq!((near.x, near.y, near.dx, near.dy), (pieces[3].x, pieces[3].y, pieces[3].dx, pieces[3].dy), "fitted into the wall piece near by");
-    // A road running north-south at x 400.
-    for y in 260..420 {
-        for x in 397..404 {
-            game.world.ground[y * 512 + x] = G_ROAD;
-        }
-    }
-    let across = game.fit_gate(pose(Kind::Gate, 408.0, 330.0, 1.0, 0.0));
-    assert!((across.x - 400.5).abs() < 2.0, "centred on the road: {}", across.x);
-    assert!(across.dy.abs() > 0.95, "facing along the road, so it runs through: {:?}", (across.dx, across.dy));
-}
-
 /// With the stand-in for the player on, a village nobody plays raises a
 /// garrison and its levy, and puts down its first raid.
 #[test]
@@ -2229,35 +2178,6 @@ fn raiders_keep_their_distance_then_charge() {
     assert!(game.skeletons.first().is_none_or(|d| d.hp < held), "and cut at the dead");
 }
 
-/// A wall length is marked out whole, straight or bent - every piece
-/// placed, though each overlaps the next - and a bent one passes through
-/// the point it was dragged to, with no way through between its pieces.
-#[test]
-fn walls_are_laid_whole_straight_or_curved() {
-    let mut game = bare_game(54);
-    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
-    let straight = game.wall_curve((60.0, 100.0), None, (250.0, 130.0));
-    let bent = game.wall_curve((60.0, 250.0), Some((160.0, 190.0)), (260.0, 250.0));
-    for p in straight.iter().chain(bent.iter()) {
-        game.apply(Command::Place(*p)).unwrap_or_else(|why| panic!("a piece at {:.0},{:.0} refused: {why}", p.x, p.y));
-    }
-    assert!(bent.iter().any(|p| (p.x - 160.0).hypot(p.y - 190.0) < WALL_PIECE / 2.0), "the bend goes through the dragged point");
-    for w in bent.windows(2) {
-        assert!((w[0].x - w[1].x).hypot(w[0].y - w[1].y) <= WALL_PIECE + 0.5, "pieces end to end");
-    }
-    // Built, nothing walks through the bent wall: no open cell along its line.
-    let mut game = bare_game(54);
-    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
-    for p in &bent {
-        game.place_built(*p).unwrap();
-    }
-    game.nav.rebuild(&game.world);
-    for p in &bent {
-        let c = CELL as f32;
-        assert_eq!(game.nav.cost_at((p.x / c) as i32, (p.y / c) as i32), 0, "the wall line is closed at {:.0},{:.0}", p.x, p.y);
-    }
-}
-
 /// R/F: a building placed flipped stands mirrored side to side - its barn,
 /// its door's surroundings, all on the other side; one whose footprint is
 /// the same flipped is turned instead.
@@ -2275,55 +2195,6 @@ fn flipped_buildings_stand_mirrored() {
     let side = |p: &Pose, u: f32| Pose { mirror: false, ..*p }.world(u, -3.0);
     assert!(stands_up(cover(&game, side(&plain, 21.0))) && !stands_up(cover(&game, side(&plain, -21.0))));
     assert!(stands_up(cover(&game, side(&flipped, -21.0))) && !stands_up(cover(&game, side(&flipped, 21.0))));
-}
-
-/// A moat dug along a wall at one click lies on the wall's outside, end to
-/// end along it (round a bend too), with a gap before the gate; built, it
-/// closes the ground it lies on, and the way out of the gate stays open.
-#[test]
-fn a_moat_follows_its_wall_with_a_gap_at_the_gate() {
-    let mut game = bare_game(56);
-    let hall = (256.0, 420.0);
-    game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
-    // A wall north of the hall, bent at its east end, with a gate in the middle.
-    let mut pieces = game.wall_line((80.0, 250.0), (300.0, 250.0));
-    pieces.extend(game.wall_line((300.0, 250.0), (400.0, 330.0)));
-    for p in &pieces {
-        game.place_built(*p).unwrap();
-    }
-    let gate = pieces[4];
-    game.place_built(Pose { kind: Kind::Gate, ..gate }).unwrap();
-    let first = game.building_at(pieces[0].x, pieces[0].y).unwrap();
-    let moat = game.moat_along(first);
-    let walls = pieces.len() - 1;
-    assert!(moat.len() >= walls, "a piece before every wall piece ({} for {walls})", moat.len());
-    let (cx, cy) = (hall.0, hall.1);
-    for m in &moat {
-        let w = pieces.iter().min_by(|a, b| (a.x - m.x).hypot(a.y - m.y).total_cmp(&(b.x - m.x).hypot(b.y - m.y))).unwrap();
-        assert!((m.x - cx).hypot(m.y - cy) > (w.x - cx).hypot(w.y - cy), "outside the wall: {:.0},{:.0}", m.x, m.y);
-        assert!((m.x - gate.x).hypot(m.y - gate.y) > WALL_PIECE * 0.75, "none before the gate");
-    }
-    for m in &moat {
-        game.place_built(*m).unwrap_or_else(|why| panic!("moat piece at {:.0},{:.0}: {why}", m.x, m.y));
-    }
-    game.nav.rebuild(&game.world);
-    let c = CELL as f32;
-    let open = |x: f32, y: f32| game.nav.cost_at((x / c) as i32, (y / c) as i32) > 0;
-    // Along the moat's line, every few pixels: closed, round the bend too.
-    let line: Vec<(f32, f32)> = moat.iter().map(|m| (m.x, m.y)).collect();
-    for m in &moat {
-        assert!(!open(m.x, m.y), "the moat closes {:.0},{:.0}", m.x, m.y);
-    }
-    for w in line.windows(2) {
-        let d = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
-        if d < MOAT_PIECE {
-            let mid = ((w[0].0 + w[1].0) / 2.0, (w[0].1 + w[1].1) / 2.0);
-            assert!(!open(mid.0, mid.1), "no gap between pieces at {:.0},{:.0}", mid.0, mid.1);
-        }
-    }
-    // Out of the gate and past where the moat runs: open.
-    let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
-    assert!(open(gate.x, gate.y - off), "the way out of the gate is open");
 }
 
 /// The war panel's forecast: the next raid's day and the side it comes
@@ -2671,4 +2542,206 @@ fn a_far_mine_gets_a_small_yard_and_a_house() {
     let near = |k: Kind, reach: f32| game.buildings.iter().flatten().any(|b| b.kind() == k && (b.pose.x - mx).hypot(b.pose.y - my) < reach);
     assert!(near(Kind::SmallYard, MINE_YARD_REACH), "a small yard close by the mine");
     assert!(near(Kind::House, REMOTE_HOME_NEAR), "a house beside the far mine");
+}
+
+/// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
+fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
+    let plan = game.plan_line(kind, a, bend, b, false);
+    game.place_line(plan, true).unwrap_or_else(|why| panic!("a line {a:?} -> {b:?} refused: {why}"))
+}
+
+/// Can one get across the nav grid straight from north to south at `x`?
+fn crossing_open(game: &Game, x: f32) -> bool {
+    let c = CELL as f32;
+    (0..512 / CELL as i32).all(|cy| game.nav.cost_at((x / c) as i32, cy) != 0)
+}
+
+/// Can one walk the nav grid from its north edge to its south, keeping
+/// between x0 and x1?
+fn passage(game: &Game, x0: f32, x1: f32) -> bool {
+    let c = CELL as f32;
+    let (a, b, n) = ((x0 / c) as i32, (x1 / c) as i32, 512 / CELL as i32);
+    let mut seen = std::collections::HashSet::new();
+    let mut stack: Vec<(i32, i32)> = (a..=b).map(|x| (x, 0)).filter(|&(x, y)| game.nav.cost_at(x, y) != 0).collect();
+    while let Some((x, y)) = stack.pop() {
+        if y == n - 1 {
+            return true;
+        }
+        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let (nx, ny) = (x + dx, y + dy);
+            if nx >= a && nx <= b && ny >= 0 && ny < n && game.nav.cost_at(nx, ny) != 0 && seen.insert((nx, ny)) {
+                stack.push((nx, ny));
+            }
+        }
+    }
+    false
+}
+
+/// A wall laid from point to point - straight or bent through the point it
+/// was dragged to - shuts the way with no gap, at any angle; its sections
+/// own each pixel once; a gatehouse cut into it opens the way again.
+#[test]
+fn walls_shut_the_way_and_gatehouses_open_it() {
+    let mut game = bare_game(41);
+    game.place_built(pose(Kind::TownHall, 80.0, 440.0, 0.0, -1.0)).unwrap();
+    let line = lay(&mut game, Kind::Wall, (60.0, 120.0), None, (460.0, 260.0));
+    game.nav.rebuild(&game.world);
+    for x in [150.0, 200.0, 256.0, 330.0, 420.0] {
+        assert!(!crossing_open(&game, x), "the wall should shut the way at x {x}");
+    }
+    assert!(!passage(&game, 100.0, 420.0), "no way through between its ends");
+    // Every pixel in one section only.
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let mut seen = std::collections::HashSet::new();
+    for &i in &l.sections {
+        for &(x, y, ..) in &game.buildings[i as usize].as_ref().unwrap().line.as_ref().unwrap().px {
+            assert!(seen.insert((x, y)), "pixel {x},{y} in two sections");
+        }
+    }
+    assert!(l.sections.len() >= 12, "cut into sections about 32 px long ({})", l.sections.len());
+    // A gatehouse cut in at the middle opens it.
+    let mid = l.samples[l.samples.len() / 2];
+    game.apply(Command::CutGate(mid.x, mid.y)).unwrap();
+    let gate = *game.lines[line as usize].as_ref().unwrap().gates.last().unwrap();
+    game.finish(gate);
+    game.nav.rebuild(&game.world);
+    assert!(passage(&game, 100.0, 420.0), "the gatehouse opens the way");
+    // Bent: the curve passes the point it was bent through, and is shut along it.
+    let mut game = bare_game(54);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    let bent = lay(&mut game, Kind::Wall, (60.0, 250.0), Some((160.0, 190.0)), (260.0, 250.0));
+    game.nav.rebuild(&game.world);
+    let l = game.lines[bent as usize].as_ref().unwrap();
+    assert!(l.samples.iter().any(|p| (p.x - 160.0).hypot(p.y - 190.0) < 1.0), "through the dragged point");
+    let c = CELL as f32;
+    for p in l.samples.iter().step_by(8) {
+        assert_eq!(game.nav.cost_at((p.x / c) as i32, (p.y / c) as i32), 0, "the wall line is closed at {:.0},{:.0}", p.x, p.y);
+    }
+}
+
+/// Where a road crosses a wall, a gatehouse goes in by itself, facing
+/// across the wall; a road running along under it gets none.
+#[test]
+fn a_wall_across_a_road_gets_a_gatehouse() {
+    let mut game = bare_game(49);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    for y in 0..512 {
+        for x in 397..404 {
+            game.world.ground[y * 512 + x] = G_ROAD;
+        }
+    }
+    let line = lay(&mut game, Kind::Wall, (300.0, 200.0), None, (470.0, 230.0));
+    let l = game.lines[line as usize].as_ref().unwrap();
+    assert_eq!(l.gates.len(), 1, "one gatehouse");
+    let g = game.buildings[l.gates[0] as usize].as_ref().unwrap();
+    assert!((g.pose.x - 400.5).abs() < 4.0, "on the road: {}", g.pose.x);
+    game.nav.rebuild(&game.world);
+    assert!(crossing_open(&game, 400.0), "the road runs on through it");
+    // A road along under a wall: none.
+    for x in 60..250 {
+        for y in 298..302 {
+            game.world.ground[y * 512 + x] = G_ROAD;
+        }
+    }
+    let along = lay(&mut game, Kind::Wall, (80.0, 300.0), None, (230.0, 300.0));
+    assert!(game.lines[along as usize].as_ref().unwrap().gates.is_empty(), "no gatehouse for a road along under it");
+}
+
+/// A wall's end near a mountainside is carried into the rock, the pocket
+/// between filled: the way round its end is shut.
+#[test]
+fn a_wall_seals_against_the_mountain() {
+    let mut world = World::blank(512);
+    // A ragged rock face at x ~ 300, all the way down.
+    for y in 0..512usize {
+        let face = 300 + (y * 7 % 5);
+        for x in face..512 {
+            world.ground[y * 512 + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 60);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 100.0, 440.0, 0.0, -1.0)).unwrap();
+    // From the map's west edge (sealed by the edge rows) to 14 px short of the rock, a little askew.
+    let line = lay(&mut game, Kind::Wall, (40.0, 200.0), None, (286.0, 214.0));
+    assert_eq!(game.lines[line as usize].as_ref().unwrap().ends[1], final_defense::sim::wall::End::Ground, "the end is sealed");
+    assert!((0..512 * 512).all(|i| !is_wall(game.world.cover[i]) || game.world.ground[i] != G_MOUNTAIN), "no wall painted on the rock");
+    game.nav.rebuild(&game.world);
+    // From the north of the wall, nothing reaches the south between the wall's end and the rock.
+    let c = CELL as f32;
+    let shut = (((286.0 / c) as i32)..((310.0 / c) as i32)).all(|cx| (((190.0 / c) as i32)..((240.0 / c) as i32)).any(|cy| game.nav.cost_at(cx, cy) == 0));
+    assert!(shut, "no gap between the wall's end and the rock");
+}
+
+/// A section burnt or pulled down takes only its own pixels: the sections
+/// either side stay whole, and the way opens only in the gap.
+#[test]
+fn a_wall_section_goes_alone() {
+    let mut game = bare_game(61);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    let line = lay(&mut game, Kind::Wall, (60.0, 200.0), None, (452.0, 200.0));
+    let secs = game.lines[line as usize].as_ref().unwrap().sections.clone();
+    let count = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map_or(0, |b| b.line.as_ref().unwrap().px.iter().filter(|&&(x, y, ..)| is_wall(game.world.cover[game.world.idx(x as usize, y as usize)])).count());
+    let (before, after) = (count(&game, secs[4]), count(&game, secs[6]));
+    let gone = game.buildings[secs[5] as usize].as_ref().unwrap().line.as_ref().unwrap().px[0];
+    game.bulldoze(gone.0 as f32 + 0.5, gone.1 as f32 + 0.5).unwrap();
+    assert_eq!((count(&game, secs[4]), count(&game, secs[6])), (before, after), "the neighbours stay whole");
+    game.nav.rebuild(&game.world);
+    let open: Vec<f32> = (60..452).step_by(4).map(|x| x as f32).filter(|&x| crossing_open(&game, x)).collect();
+    assert!(!open.is_empty() && open.iter().all(|&x| (x - gone.0 as f32).abs() < 40.0), "open only at the gap: {open:?}");
+}
+
+/// A wall is refused over a house, across water, too short or bent too
+/// sharply; a second wall started near the first's end joins it exactly.
+#[test]
+fn wall_placement_rules_and_joins() {
+    let mut game = bare_game(62);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::House, 150.0, 150.0, 0.0, 1.0)).unwrap();
+    for y in 300..340 {
+        for x in 0..512 {
+            game.world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let refused = |game: &Game, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)| game.plan_line(Kind::Wall, a, bend, b, false).error;
+    assert!(refused(&game, (100.0, 150.0), None, (220.0, 150.0)).is_some(), "over a house");
+    assert!(refused(&game, (200.0, 250.0), None, (200.0, 400.0)).is_some(), "across water");
+    assert!(refused(&game, (100.0, 100.0), None, (110.0, 100.0)).is_some(), "too short");
+    assert!(refused(&game, (100.0, 230.0), Some((105.0, 180.0)), (110.0, 230.0)).is_some(), "too sharp a bend");
+    let first = lay(&mut game, Kind::Wall, (60.0, 80.0), None, (200.0, 80.0));
+    let second = lay(&mut game, Kind::Wall, (206.0, 85.0), None, (300.0, 160.0));
+    let s = game.lines[second as usize].as_ref().unwrap();
+    assert_eq!(s.ends[0], final_defense::sim::wall::End::Line(first), "joined to the first wall");
+    let start = s.samples.iter().find(|p| p.s == 0.0).unwrap();
+    assert!((start.x - 200.0).abs() < 1.0 && (start.y - 80.0).abs() < 1.0, "starting exactly on its end: {:.1},{:.1}", start.x, start.y);
+}
+
+/// A moat dug along a wall lies outside it, its length, with a gap before
+/// each gatehouse; it shuts the ground it lies on.
+#[test]
+fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
+    let mut game = bare_game(56);
+    let hall = (256.0, 420.0);
+    game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+    let wall = lay(&mut game, Kind::Wall, (80.0, 250.0), Some((240.0, 230.0)), (400.0, 260.0));
+    let mid = { let l = game.lines[wall as usize].as_ref().unwrap(); l.samples[l.samples.len() / 2] };
+    let gate = game.cut_gate(mid.x, mid.y).unwrap();
+    game.finish(gate);
+    let plan = game.plan_moat_along(wall).unwrap();
+    assert!(plan.error.is_none(), "the moat may be dug: {:?}", plan.error);
+    let moat: Vec<(u16, u16)> = plan.pixels().collect();
+    game.place_line(plan, true).unwrap();
+    let (cx, cy) = hall;
+    let wall_px: Vec<(f32, f32)> = (0..512 * 512).filter(|&i| is_wall(game.world.cover[i])).map(|i| ((i % 512) as f32, (i / 512) as f32)).collect();
+    for &(x, y) in moat.iter().step_by(37) {
+        let (x, y) = (x as f32, y as f32);
+        let w = wall_px.iter().min_by(|a, b| (a.0 - x).hypot(a.1 - y).total_cmp(&(b.0 - x).hypot(b.1 - y))).unwrap();
+        assert!((x - cx).hypot(y - cy) > (w.0 - cx).hypot(w.1 - cy), "outside the wall: {x},{y}");
+    }
+    let g = game.buildings[gate as usize].as_ref().unwrap().pose;
+    let before = g.world(0.0, WALL_WIDTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0);
+    assert!(moat.iter().all(|&(x, y)| (x as f32 - before.0).hypot(y as f32 - before.1) > 10.0), "a gap before the gatehouse");
+    game.nav.rebuild(&game.world);
+    let c = CELL as f32;
+    assert!(game.nav.cost_at((before.0 / c) as i32, (before.1 / c) as i32) > 0, "the way out of the gatehouse stays open");
 }

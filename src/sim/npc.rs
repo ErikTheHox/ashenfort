@@ -2785,7 +2785,11 @@ impl Game {
             n.timer = 0;
         } else if b.progress.is_multiple_of(stage) {
             let (pose, style, progress) = (b.pose, b.style, b.progress as f32 / work as f32);
-            pose.stamp(&mut self.world, style, progress, 0);
+            match b.line.as_deref() {
+                // (A wall goes up along its line, from one end of the section to the other.)
+                Some(p) => p.stamp(&mut self.world, progress),
+                None => pose.stamp(&mut self.world, style, progress, 0),
+            }
         }
     }
 

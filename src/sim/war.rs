@@ -1163,9 +1163,10 @@ impl Game {
         let step = s.speed().min(d);
         let (mx, my) = (dx / d * step, dy / d * step);
         let free = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && {
-            // Soldiers climb onto the walls and walk along the top.
+            // A wall is shut to soldiers on foot too: they go out and in by
+            // the gatehouses (and up only by the stairs to its walkway).
             let c = self.world.cover[self.world.idx(x as usize, y as usize)];
-            !stands_up(c) || is_wall(c)
+            !stands_up(c) || c == M_GATE
         };
         for (ox, oy) in [(mx, my), (step * dx.signum(), 0.0), (0.0, step * dy.signum())] {
             if (ox != 0.0 || oy != 0.0) && free(s.x + ox, s.y + oy) {
