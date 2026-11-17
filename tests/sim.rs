@@ -2745,3 +2745,43 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
     let c = CELL as f32;
     assert!(game.nav.cost_at((before.0 / c) as i32, (before.1 / c) as i32) > 0, "the way out of the gatehouse stays open");
 }
+
+/// The wall tool, driven as a player would: press where it starts, drag to
+/// where it ends and let go; drag the marker halfway along to bend it; press
+/// Enter. The wall laid is the one drawn, bent through where the marker was
+/// left.
+#[test]
+fn a_wall_is_drawn_out_and_bent_by_its_marker() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{Input, Key, Session, Tool};
+    let mut session = Session::new(64, 63);
+    session.game = bare_game(63);
+    session.game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    (session.cam.x, session.cam.y, session.cam.zoom) = (220.0, 200.0, 1);
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    session.pick(Tool::Build(Kind::Wall));
+    let mut step = |s: &mut Session, (x, y): (f32, f32), pressed: bool, down: bool, keys: Vec<Key>| {
+        let (fx, fy) = s.cam.to_frame(w, h, x, y);
+        let input = Input { mx: fx * UI_DETAIL as i32, my: fy * UI_DETAIL as i32, world_mouse: Some((fx, fy)), left_pressed: pressed, left_down: down, keys, ..Default::default() };
+        s.frame(&input, 0.016, &mut world, &mut ui);
+    };
+    let (a, b, bend) = ((140.0, 200.0), (300.0, 210.0), (220.0, 160.0));
+    step(&mut session, a, true, true, vec![]);
+    step(&mut session, (220.0, 205.0), false, true, vec![]);
+    step(&mut session, b, false, true, vec![]);
+    step(&mut session, b, false, false, vec![]);
+    assert!(session.game.lines.is_empty(), "nothing built yet");
+    // The marker starts halfway: drag it up to bend the wall.
+    step(&mut session, (220.0, 205.0), true, true, vec![]);
+    step(&mut session, (220.0, 180.0), false, true, vec![]);
+    step(&mut session, bend, false, true, vec![]);
+    step(&mut session, bend, false, false, vec![]);
+    step(&mut session, bend, false, false, vec![Key::Confirm]);
+    let lines: Vec<_> = session.game.lines.iter().flatten().collect();
+    assert_eq!(lines.len(), 1, "one wall laid");
+    let l = lines[0];
+    assert!(l.samples.iter().any(|p| (p.x - bend.0).hypot(p.y - bend.1) < 1.5), "bent through the marker");
+    let start = l.samples.iter().find(|p| p.s == 0.0).unwrap();
+    assert!((start.x - a.0).abs() < 1.5 && (start.y - a.1).abs() < 1.5, "from where it was started");
+}

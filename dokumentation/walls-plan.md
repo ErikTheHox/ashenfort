@@ -1,6 +1,6 @@
 # Walls as lines (research and plan)
 
-Status: plan, 2026-11-17; the owner's answers are in section 8. Nothing built yet. Research of the code as it stands on branch
+Status: phases 1-3 built 2026-11-17 (the geometry; walls, gatehouses and moats in the sim; the placement tool with its markers); the walkway (phase 4) and the dead climbing (section 8) to come. The owner's answers are in section 8. Research of the code as it stands on branch
 `fields-hay-guardposts`, then a plan in shippable phases, then the open questions.
 
 The owner's ask: walls are no longer square pieces but generated along a curve. Press at one

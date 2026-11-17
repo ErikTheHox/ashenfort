@@ -85,6 +85,7 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::Key8, Key::Tool(Tool::Build(Kind::Stable))),
         (KeyCode::X, Key::Tool(Tool::Bulldoze)),
         (KeyCode::Escape, Key::Cancel),
+        (KeyCode::Enter, Key::Confirm),
         (KeyCode::F1, Key::Help),
         (KeyCode::Tab, Key::People),
         (KeyCode::J, Key::Snap),

@@ -1282,8 +1282,28 @@ fn ui_shots(game: Game, args: &Args) {
     session.tool = Tool::None;
     session.cam.zoom = 4;
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "zoomed_out");
-    // With a wall in hand, the way the dead will come is shown.
+    // A wall being drawn out: pressed, dragged to its end, its middle marker
+    // dragged out to bend it - not yet built.
     session.pick(Tool::Build(Kind::Wall));
+    session.cam.zoom = 1;
+    let (cx, cy) = (session.game.world.size as f32 / 2.0 + 140.0, session.game.world.size as f32 / 2.0 - 60.0);
+    (session.cam.x, session.cam.y) = (cx, cy);
+    let drive = |session: &mut Session, (x, y): (f32, f32), pressed: bool, down: bool| {
+        let (fx, fy) = session.cam.to_frame(480, 270, x, y);
+        let input = Input { mx: fx * UI_DETAIL as i32, my: fy * UI_DETAIL as i32, world_mouse: Some((fx, fy)), left_pressed: pressed, left_down: down, ..Default::default() };
+        let (mut f, mut u) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+        session.frame(&input, 0.0, &mut f, &mut u);
+    };
+    let (a, b, bend) = ((cx - 90.0, cy + 10.0), (cx + 90.0, cy + 30.0), (cx, cy - 35.0));
+    drive(&mut session, a, true, true);
+    drive(&mut session, b, false, true);
+    drive(&mut session, b, false, false);
+    drive(&mut session, (cx, cy + 20.0), true, true);
+    drive(&mut session, bend, false, true);
+    drive(&mut session, bend, false, false);
+    let at = session.cam.to_frame(480, 270, bend.0, bend.1);
+    snap(&mut session, Input { mx: at.0 * UI_DETAIL as i32, my: at.1 * UI_DETAIL as i32, world_mouse: Some(at), ..Default::default() }, "wall_draft");
+    // With a wall in hand, the way the dead will come is shown.
     session.cam.zoom = 16;
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "dead_route");
 }
