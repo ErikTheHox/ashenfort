@@ -1,6 +1,8 @@
 //! The window: the only code that touches macroquad. It turns keyboard and
-//! mouse into an `Input`, lets the `Session` draw a small framebuffer, and
-//! shows that framebuffer enlarged with hard pixel edges.
+//! mouse into an `Input`, lets the `Session` draw the world into a small
+//! framebuffer and the UI into a layer over it, and shows both enlarged with
+//! hard pixel edges: the world by the pixel size F2 picks, the UI always by
+//! UI_SCALE, with twice the detail.
 
 use final_defense::config::*;
 use final_defense::headless::build_village;
@@ -34,6 +36,7 @@ fn held(a: KeyCode, b: KeyCode) -> bool {
     is_key_down(a) || is_key_down(b)
 }
 
+/// `scale`: screen pixels per world frame pixel.
 fn read_input(scale: f32) -> Input {
     let dpi = screen_dpi_scale();
     let (mx, my) = mouse_position();
@@ -94,8 +97,9 @@ fn read_input(scale: f32) -> Input {
         }
     }
     Input {
-        mx: (mx * dpi / scale) as i32,
-        my: (my * dpi / scale) as i32,
+        mx: (mx * dpi / UI_SCALE as f32) as i32,
+        my: (my * dpi / UI_SCALE as f32) as i32,
+        world_mouse: Some(((mx * dpi / scale) as i32, (my * dpi / scale) as i32)),
         left_pressed: is_mouse_button_pressed(MouseButton::Left),
         left_down: is_mouse_button_down(MouseButton::Left),
         right_down: is_mouse_button_down(MouseButton::Right),
@@ -113,7 +117,9 @@ fn read_input(scale: f32) -> Input {
 async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
     let mut session = Session::new(size, seed);
     let mut frame = Frame::new(1, 1);
+    let mut ui = Frame::layer(1, 1, UI_DETAIL);
     let mut texture: Option<Texture2D> = None;
+    let mut ui_texture: Option<Texture2D> = None;
     let mut scale_ix = 0;
     let mut fullscreen = false;
     let mut frames = 0u32;
@@ -141,8 +147,15 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
             frame.resize(fw, fh);
             texture = None;
         }
+        // The UI's layer: always UI_SCALE screen pixels to a pixel.
+        let uw = ((screen_width() * dpi / UI_SCALE as f32).ceil() as usize).clamp(160, 2048);
+        let uh = ((screen_height() * dpi / UI_SCALE as f32).ceil() as usize).clamp(90, 2048);
+        if ui.w != uw || ui.h != uh {
+            ui.resize(uw, uh);
+            ui_texture = None;
+        }
 
-        session.frame(&read_input(scale), get_frame_time().min(0.1), &mut frame);
+        session.frame(&read_input(scale), get_frame_time().min(0.1), &mut frame, &mut ui);
 
         let tex = texture.get_or_insert_with(|| {
             let t = Texture2D::from_rgba8(fw as u16, fh as u16, frame.bytes());
@@ -152,6 +165,15 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
         tex.update_from_bytes(fw as u32, fh as u32, frame.bytes());
         clear_background(BLACK);
         let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);
+        draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
+        let (pw, ph) = (ui.pw(), ui.ph());
+        let tex = ui_texture.get_or_insert_with(|| {
+            let t = Texture2D::from_rgba8(pw as u16, ph as u16, ui.bytes());
+            t.set_filter(FilterMode::Nearest);
+            t
+        });
+        tex.update_from_bytes(pw as u32, ph as u32, ui.bytes());
+        let dest = vec2(uw as f32 * UI_SCALE as f32 / dpi, uh as f32 * UI_SCALE as f32 / dpi);
         draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
 
         frames += 1;

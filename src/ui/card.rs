@@ -324,7 +324,7 @@ impl Session {
             if over == Some(cell.cargo) {
                 frame.rect_blend(cx - 1, cy - 1, CELL_W - 1, CELL_H - 1, [120, 92, 62], 70);
             }
-            art::blit(frame, art::goods_icon(cell.cargo as usize), cx, cy);
+            art::goods_icon(frame, cell.cargo as usize, cx, cy);
             let near_full = cell.room > 0 && cell.have * 10 >= cell.room * 9;
             let colour = if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
             text(frame, cx + art::ICON + 2, cy + 1, &cell.have.to_string(), ink(colour));

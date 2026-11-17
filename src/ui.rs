@@ -6,7 +6,7 @@ use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
 use crate::render::{art, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
-use crate::sim::land::{owns, water_bonus, Soil};
+use crate::sim::land::{owns, Soil};
 use crate::sim::npc::{recipe, Cargo};
 use crate::sim::{Command, Game};
 
@@ -61,11 +61,15 @@ pub enum Key {
     WarMap,
 }
 
-/// What the player did this frame. Mouse position is in framebuffer pixels.
+/// What the player did this frame.
 #[derive(Default)]
 pub struct Input {
+    /// The mouse, in the UI layer's pixels.
     pub mx: i32,
     pub my: i32,
+    /// The mouse in the world frame's pixels; if not given, worked out from
+    /// `mx`, `my` (both frames cover the same screen).
+    pub world_mouse: Option<(i32, i32)>,
     pub left_pressed: bool,
     pub left_down: bool,
     pub right_down: bool,
@@ -172,7 +176,7 @@ const BUTTON_W: i32 = 74;
 const BUTTON_H: i32 = 15;
 /// A building's button in the build menu: a square with its picture.
 const TILE: i32 = 24;
-const TOP_BAR: i32 = 31;
+const TOP_BAR: i32 = 36;
 /// Where the people panel's first line of text is drawn.
 const PEOPLE_TOP: i32 = TOP_BAR + 2 + PANEL_PAD;
 /// A 12 x 12 pixel picture of each kind of goods for the top bar, in `Cargo`
@@ -1195,10 +1199,9 @@ fn wrap(line: &str, width: i32) -> Vec<String> {
     lines
 }
 
-/// Draws one of the goods' icons with its top-left corner at (x, y).
 /// A good's painted icon (`art::ICON` square), its top left at (x, y).
 fn draw_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
-    art::blit(frame, art::goods_icon(cargo), x, y);
+    art::goods_icon(frame, cargo, x, y);
 }
 
 /// The picture for a building on the build menu (`None`: clearing away):
@@ -1296,6 +1299,8 @@ fn ink(c: [u8; 3]) -> [u8; 3] {
 /// How far in a panel's text sits from its frame, and a note's.
 const PANEL_PAD: i32 = 14;
 const NOTE_PAD: i32 = 7;
+/// Room between a top bar chip's iron rim and its icon.
+const CHIP_PAD: i32 = 2;
 
 pub struct Session {
     pub game: Game,
@@ -1434,8 +1439,13 @@ impl Session {
     }
 
     /// One frame: handle input, advance the simulation, draw. `dt` in seconds.
-    pub fn frame(&mut self, input: &Input, dt: f32, frame: &mut Frame) {
-        let (fw, fh) = (frame.w, frame.h);
+    /// The world is drawn into `world`; the menus, cards and notes into `ui`,
+    /// a clear layer laid over it (F2 sizes only the world's pixels).
+    pub fn frame(&mut self, input: &Input, dt: f32, world: &mut Frame, ui: &mut Frame) {
+        ui.clear();
+        let (fw, fh) = (ui.w, ui.h);
+        let (vw, vh) = (world.w, world.h);
+        let (wmx, wmy) = input.world_mouse.unwrap_or((input.mx * vw as i32 / fw.max(1) as i32, input.my * vh as i32 / fh.max(1) as i32));
         self.mouse = (input.mx, input.my);
         for key in &input.keys {
             match *key {
@@ -1539,13 +1549,13 @@ impl Session {
             let base = if input.wheel > 0 { (a + 1e-3).floor() } else { (a - 1e-3).ceil() };
             self.angle = (base + input.wheel as f32) * step;
         }
-        self.move_camera(input, if turning { 0 } else { input.wheel }, dt, fw, fh);
+        self.move_camera(input, (wmx, wmy), if turning { 0 } else { input.wheel }, dt, vw, vh);
 
         // Tool under the cursor. Magnified, the world is drawn into a frame
         // half the size, so its pixels and the cursor's are halved too.
         let m = if self.magnified { 2 } else { 1 };
-        let (wfw, wfh) = (fw / m, fh / m);
-        let (wx, wy) = self.cam.to_world(wfw, wfh, input.mx / m as i32, input.my / m as i32);
+        let (wfw, wfh) = (vw / m, vh / m);
+        let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
         match self.tool {
             // A wall goes from click to click, each click starting the next
@@ -1707,7 +1717,7 @@ impl Session {
                 zoomed.resize(wfw, wfh);
                 &mut zoomed
             } else {
-                &mut *frame
+                &mut *world
             };
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
             if matches!(self.tool, Tool::Build(Kind::Wall | Kind::Gate | Kind::Tower)) {
@@ -1724,10 +1734,6 @@ impl Session {
                     self.draw_nodes(pose.kind, target);
                 }
                 self.draw_ghost(pose, problem.is_none(), target);
-                note = Some(match problem {
-                    Some(why) => (why.to_string(), WARN),
-                    None => (self.promise(pose), INK),
-                });
             } else if let Some(b) = hovered_building {
                 if self.tool == Tool::Bulldoze {
                     self.draw_ghost(&b.pose, false, target);
@@ -1757,10 +1763,10 @@ impl Session {
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
-            for y in 0..fh {
+            for y in 0..vh {
                 let row = (y / 2).min(wfh - 1) * wfw;
-                for x in 0..fw {
-                    frame.px[y * fw + x] = zoomed.px[row + (x / 2).min(wfw - 1)];
+                for x in 0..vw {
+                    world.px[y * vw + x] = zoomed.px[row + (x / 2).min(wfw - 1)];
                 }
             }
         }
@@ -1775,9 +1781,9 @@ impl Session {
             let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
             // (Above the hint line over the menu.)
             let y = (input.my + 12).min(menu_top - 28 - h).max(TOP_BAR + 1);
-            art::note_box(frame, x, y, w, h);
+            art::note_box(ui, x, y, w, h);
             for (k, (part, colour)) in lines.iter().enumerate() {
-                text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, part, ink(*colour));
+                text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, part, ink(*colour));
             }
         }
 
@@ -1785,18 +1791,19 @@ impl Session {
             let (w, h) = card.size();
             let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
             let y = (input.my + 12).min(menu_top - 28 - h).max(TOP_BAR + 1);
-            self.draw_card(frame, &card, x, y, None);
+            self.draw_card(ui, &card, x, y, None);
         }
 
         self.message_time = (self.message_time - dt).max(0.0);
-        self.draw_hud(frame, &rows, layouts, hover, speed_x);
+        self.draw_hud(ui, &rows, layouts, hover, speed_x);
         if let Some((x, y, card)) = &pinned {
-            self.draw_card(frame, card, *x, *y, card_hit);
+            self.draw_card(ui, card, *x, *y, card_hit);
         }
-        self.draw_war(frame, war_hit);
+        self.draw_war(ui, war_hit);
     }
 
-    fn move_camera(&mut self, input: &Input, wheel: i32, dt: f32, fw: usize, fh: usize) {
+    /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
+    fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), wheel: i32, dt: f32, fw: usize, fh: usize) {
         // World pixels per screen pixel: half a pixel each when magnified.
         let z = self.cam.zoom as f32 / if self.magnified { 2.0 } else { 1.0 };
         self.cam.x += input.pan.0 * 260.0 * z * dt;
@@ -1806,14 +1813,14 @@ impl Session {
         // puts the current tool away.
         if input.right_down || input.middle_down {
             if let Some((lx, ly)) = self.drag {
-                let (dx, dy) = (input.mx - lx, input.my - ly);
+                let (dx, dy) = (mx - lx, my - ly);
                 if dx != 0 || dy != 0 {
                     self.cam.x -= dx as f32 * z;
                     self.cam.y -= dy as f32 * z;
                     self.dragged = true;
                 }
             }
-            self.drag = Some((input.mx, input.my));
+            self.drag = Some((mx, my));
         } else {
             // (While laying a wall, it ends the wall.)
             if self.right_was_down && !self.dragged && self.wall_press.take().or(self.wall_from.take()).is_none() {
@@ -1833,9 +1840,9 @@ impl Session {
             let i = ZOOMS.iter().position(|&z| z == self.cam.zoom).unwrap_or(0) as i32;
             let j = (i - wheel).clamp(0, ZOOMS.len() as i32 - 1);
             if j != i {
-                let before = self.cam.to_world(fw, fh, input.mx, input.my);
+                let before = self.cam.to_world(fw, fh, mx, my);
                 self.cam.zoom = ZOOMS[j as usize];
-                let after = self.cam.to_world(fw, fh, input.mx, input.my);
+                let after = self.cam.to_world(fw, fh, mx, my);
                 self.cam.x += before.0 - after.0;
                 self.cam.y += before.1 - after.1;
             }
@@ -1843,30 +1850,6 @@ impl Session {
         let size = self.game.world.size as f32;
         self.cam.x = self.cam.x.clamp(0.0, size);
         self.cam.y = self.cam.y.clamp(0.0, size);
-    }
-
-    /// What the land promises a building placed here.
-    fn promise(&self, pose: &Pose) -> String {
-        let g = &self.game;
-        match pose.kind {
-            Kind::Farm => {
-                let land = g.farm_potential(pose.x, pose.y, None);
-                let clearing = if land.forest > 0.05 { format!(" - {:.0}% FOREST TO CLEAR", land.forest * 100.0) } else { String::new() };
-                let wet = match water_bonus(g.water_distance(pose.x, pose.y, WATER_SEARCH)) {
-                    0 => String::new(),
-                    w => format!(" - WATER {w:+}%"),
-                };
-                format!("SOIL {:.0}% - FEEDS {}{clearing}{wet}", land.share * 100.0, land.feeds)
-            }
-            Kind::Hunter => format!("GAME NEARBY: {:.0}", g.game_around(pose.x, pose.y)),
-            Kind::Woodcutter => format!("FOREST NEARBY: {:.0}%", g.forest_around(pose.x, pose.y, 120) * 100.0),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => "ON A NODE - IT WILL NEVER RUN OUT".to_string(),
-            Kind::Mill if g.water_distance(pose.x, pose.y, MILL_WATER + 1.0) <= MILL_WATER => "WATERMILL - GRINDS TWICE AS FAST".to_string(),
-            Kind::Mill => "MILL - NO WATER HERE, SO WIND ONLY".to_string(),
-            Kind::House if g.water_distance(pose.x, pose.y, WELL_REACH + 1.0) > WELL_REACH => "HOUSE - NO OPEN WATER NEAR: IT WILL DRAW ON THE WELLS".to_string(),
-            Kind::Well if g.water_distance(pose.x, pose.y, WELL_SOURCE + 1.0) <= WELL_SOURCE => "WATER SOURCE - DRAWS THREE TIMES AS MUCH".to_string(),
-            kind => kind.name().to_string(),
-        }
     }
 
     /// A line about a building: who lives or works there, and how it fares.
@@ -2391,6 +2374,51 @@ impl Session {
         }
     }
 
+    /// A note under the top bar, below the mouse: a table of goods, each with
+    /// its icon, how much the village holds, and how that changed yesterday
+    /// (green up, red down).
+    fn draw_goods_table(&self, frame: &mut Frame, goods: &[Cargo]) {
+        let g = &self.game;
+        let rows: Vec<(Cargo, String, i64, u32)> = goods.iter().map(|&c| {
+            let [made, used] = g.flow_yesterday[c as usize];
+            (c, g.stock(c).to_string(), made as i64 - used as i64, g.at_markets(c))
+        }).collect();
+        let heads = ["IN STORE", "YESTERDAY"];
+        let change = |d: i64| if d > 0 { (format!("+{d}"), GOOD) } else if d < 0 { (d.to_string(), WARN) } else { ("0".to_string(), DIM) };
+        let name_w = rows.iter().map(|r| text_width(r.0.name())).max().unwrap_or(0);
+        let have_w = rows.iter().map(|r| text_width(&r.1)).chain([text_width(heads[0])]).max().unwrap_or(0);
+        let change_w = rows.iter().map(|r| text_width(&change(r.2).0)).chain([text_width(heads[1])]).max().unwrap_or(0);
+        let markets = |m: u32| if m > 0 { format!("+{m} AT MARKETS") } else { String::new() };
+        let market_w = rows.iter().map(|r| text_width(&markets(r.3))).max().unwrap_or(0);
+        let gap = 2 * CHAR_W;
+        // Columns: icon, name, held (to the right), change (to the right), markets.
+        let name_x = art::ICON + 4;
+        let have_x = name_x + name_w + gap;
+        let change_x = have_x + have_w + gap;
+        // (Room on the right too for the frame, thicker than the pad.)
+        let w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 } + 2 * NOTE_PAD + 3;
+        let row_h = art::ICON + 2;
+        let h = LINE + rows.len() as i32 * row_h + 2 * NOTE_PAD - 2;
+        let fw = frame.w as i32;
+        let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
+        let ty = TOP_BAR + 3;
+        art::note_box(frame, tx, ty, w, h);
+        let (x0, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
+        text(frame, x0 + have_x + have_w - text_width(heads[0]), y0, heads[0], ink(DIM));
+        text(frame, x0 + change_x + change_w - text_width(heads[1]), y0, heads[1], ink(DIM));
+        for (k, (cargo, have, d, m)) in rows.iter().enumerate() {
+            let y = y0 + LINE + k as i32 * row_h;
+            let ty = y + (art::ICON - CHAR_H) / 2;
+            let held = if have == "0" { DIM } else { INK };
+            draw_icon(frame, *cargo as usize, x0, y);
+            text(frame, x0 + name_x, ty, cargo.name(), ink(held));
+            text(frame, x0 + have_x + have_w - text_width(have), ty, have, ink(held));
+            let (c, colour) = change(*d);
+            text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, ink(colour));
+            text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), ink(DIM));
+        }
+    }
+
     fn draw_hud(&self, frame: &mut Frame, rows: &[Vec<(&str, Button)>; 2], layouts: [&Layout; 2], hover: Option<(usize, usize)>, speed_x: impl Fn(i32) -> i32) {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
@@ -2437,12 +2465,10 @@ impl Session {
 
         // Row 2: the stores, as a row of coloured chips with a number each.
         // Only what the village has (and always food and wood). A number turns
-        // amber when the store for it is nearly full. Pointing at a chip names it.
+        // amber when the store for it is nearly full. Pointing at a chip shows
+        // its good in a table; the food chip, the whole larder.
         let mut x = 3;
-        let mut pointed: Option<String> = None;
-        // All that can be eaten shows as one: the food icon, with the whole
-        // larder listed when pointed at.
-        let mut larder = false;
+        let mut pointed: Option<Vec<Cargo>> = None;
         for (i, cargo) in Cargo::ALL.iter().enumerate() {
             let food = *cargo == Cargo::Food;
             if !food && Cargo::EDIBLE.contains(cargo) {
@@ -2453,21 +2479,21 @@ impl Session {
                 continue;
             }
             let label = have.to_string();
-            let w = art::ICON + 4 + text_width(&label);
+            // On a small parchment chip rimmed with iron, the icon CHIP_PAD in
+            // from the rim, so it stands out from the board.
+            let h = art::ICON + 2 * CHIP_PAD + 2;
+            let w = h + text_width(&label) + CHIP_PAD;
             if x + w > right {
                 break;
             }
-            // On a small parchment chip, so the icon stands out from the board.
-            frame.rect(x - 2, 12, w + 4, TOP_BAR - 13, [214, 188, 142]);
-            frame.outline(x - 2, 12, w + 4, TOP_BAR - 13, [58, 40, 28]);
-            draw_icon(frame, i, x, 13);
-            text(frame, x + art::ICON + 2, 18, &label, ink(if have * 10 >= room * 9 { WARN } else { INK }));
-            if (x - 2..x + w + 3).contains(&self.mouse.0) && (12..TOP_BAR).contains(&self.mouse.1) {
-                let flow = g.flow_yesterday[i];
-                larder = food;
-                pointed = Some(format!("{} {have} OF {room} - YESTERDAY +{} -{}", cargo.name(), flow[0], flow[1]));
+            frame.rect(x, 12, w, h, [214, 188, 142]);
+            frame.outline(x, 12, w, h, [118, 112, 104]);
+            draw_icon(frame, i, x + 1 + CHIP_PAD, 13 + CHIP_PAD);
+            text(frame, x + h, 12 + (h - CHAR_H) / 2, &label, ink(if have * 10 >= room * 9 { WARN } else { INK }));
+            if (x..x + w).contains(&self.mouse.0) && (12..12 + h).contains(&self.mouse.1) {
+                pointed = Some(if food { Cargo::EDIBLE.to_vec() } else { vec![*cargo] });
             }
-            x += w + 6;
+            x += w + 4;
         }
 
         // Right: pause and speed buttons, the date below.
@@ -2487,7 +2513,7 @@ impl Session {
             hours as u32,
             (hours.fract() * 60.0) as u32
         );
-        text(frame, fw - text_width(&date) - 4, 18, &date, DIM);
+        text(frame, fw - text_width(&date) - 4, 19, &date, DIM);
         if people_hover {
             // Who the village is: grown-ups and children, who works and who does not.
             let adults = g.villagers() - census.children;
@@ -2503,33 +2529,8 @@ impl Session {
             for (k, line) in lines.iter().enumerate() {
                 text(frame, 2 + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD + LINE * k as i32, line, ink(INK));
             }
-        } else if larder {
-            // Every kind of food in store, each with its icon.
-            let lines: Vec<(usize, String)> = Cargo::EDIBLE
-                .iter()
-                .map(|&c| {
-                    let flow = g.flow_yesterday[c as usize];
-                    let markets = match g.at_markets(c) {
-                        0 => String::new(),
-                        m => format!(" (+{m} AT MARKETS)"),
-                    };
-                    (c as usize, format!("{} {} OF {}{markets} - YESTERDAY +{} -{}", c.name(), g.stock(c), g.capacity(c), flow[0], flow[1]))
-                })
-                .collect();
-            let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + art::ICON + 4 + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * (art::ICON + 1) + 2 * NOTE_PAD - 3;
-            let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
-            art::note_box(frame, tx, TOP_BAR + 3, w, h);
-            for (k, (cargo, line)) in lines.iter().enumerate() {
-                let y = TOP_BAR + 3 + NOTE_PAD - 1 + k as i32 * (art::ICON + 1);
-                draw_icon(frame, *cargo, tx + NOTE_PAD, y);
-                text(frame, tx + NOTE_PAD + art::ICON + 4, y + (art::ICON - CHAR_H) / 2, line, ink(if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK }));
-            }
-        } else if let Some(line) = pointed {
-            let w = text_width(&line) + 2 * NOTE_PAD;
-            let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
-            art::note_box(frame, tx, TOP_BAR + 3, w, CHAR_H + 2 * NOTE_PAD - 2);
-            text(frame, tx + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD, &line, ink(INK));
+        } else if let Some(goods) = pointed {
+            self.draw_goods_table(frame, &goods);
         }
 
         if self.people && g.hall.is_some() {

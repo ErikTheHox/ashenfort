@@ -22,11 +22,11 @@ pub struct Args {
 
 /// Writes the frame as a PNG, each pixel enlarged `scale` times.
 pub fn save_png(frame: &Frame, path: &Path, scale: usize) {
-    let (w, h) = (frame.w * scale, frame.h * scale);
+    let (w, h) = (frame.pw() * scale, frame.ph() * scale);
     let mut buf = vec![0u8; w * h * 4];
     for y in 0..h {
         for x in 0..w {
-            let p = frame.px[(y / scale) * frame.w + x / scale];
+            let p = frame.px[(y / scale) * frame.pw() + x / scale];
             buf[(y * w + x) * 4..(y * w + x) * 4 + 4].copy_from_slice(&p);
         }
     }
@@ -1062,6 +1062,18 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     }
 }
 
+/// The world with the UI's layer over it, at the layer's finer pixels.
+fn under(world: &Frame, ui: &Frame) -> Frame {
+    let mut out = Frame::new(ui.pw(), ui.ph());
+    for y in 0..out.h {
+        for x in 0..out.w {
+            out.px[y * out.w + x] = world.px[(y * world.h / out.h) * world.w + x * world.w / out.w];
+            out.paint(x as i32, y as i32, ui.px[y * out.w + x]);
+        }
+    }
+    out
+}
+
 /// What the player sees: the HUD, a farm's aura, a note on a house. Drives the
 /// same `Session` the window does, with a made-up mouse.
 fn ui_shots(game: Game, args: &Args) {
@@ -1071,9 +1083,10 @@ fn ui_shots(game: Game, args: &Args) {
     session.cam.x = c;
     session.cam.y = c;
     let mut frame = Frame::new(480, 270);
+    let mut ui = Frame::layer(480, 270, UI_DETAIL);
     let mut snap = |session: &mut Session, input: Input, name: &str| {
-        session.frame(&input, 0.0, &mut frame);
-        save_png(&frame, &Path::new(&args.out).join(format!("ui_{name}.png")), 3);
+        session.frame(&input, 0.0, &mut frame, &mut ui);
+        save_png(&under(&frame, &ui), &Path::new(&args.out).join(format!("ui_{name}.png")), 2);
     };
     snap(&mut session, Input { mx: 160, my: 90, ..Default::default() }, "start");
 
