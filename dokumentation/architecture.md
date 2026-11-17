@@ -132,7 +132,11 @@ samples, ends, gatehouses and sections) for joins, a moat dug along it (`plan_mo
 centre line offset outward, gaps before its gatehouses) and gatehouses cut in by hand
 (`cut_gate`). In the cost grid a cell with any wall pixel is shut once wall and rock or water
 together fill it (`nav::scan_cell`), so an end against a mountain leaves no gap; soldiers no
-longer step over walls (`war.rs` `step_to`). The rest is planned in
+longer step over walls (`war.rs` `step_to`). A cell shut only by wall or moat is marked (its
+wear set to 255, unread otherwise): `Nav::dead_costs` gives such cells `COST_CLIMB`, and the
+dead go by their own map-wide field to the hall built over those costs (`Game::dead_far`,
+refreshed with `far`), climbing a wall at `WALL_CLIMB_PACE` and wading a moat at
+`MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
 
 ## The valley

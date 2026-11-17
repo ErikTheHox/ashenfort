@@ -29,7 +29,7 @@ pub struct Nav {
 
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
-    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road, mut yard, mut wall) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road, mut yard, mut wall, mut climb) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -47,6 +47,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 // Under a building the wear layer holds warmth, not traffic.
                 building += 1;
                 wall += is_wall(c) as u32;
+                climb += ((is_wall(c) && c != M_GATE) || c == M_MOAT) as u32;
                 continue;
             }
             // A fence is a wall: no way, and so no road, goes through it.
@@ -92,8 +93,17 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     } else {
         COST_GRASS
     };
+    // A cell shut by a wall or a moat (and not by rock or water) is marked
+    // by a wear of 255 - a shut cell's wear is never read otherwise: the
+    // dead climb it (`Nav::dead_costs`).
+    if base == 0 && climb > 0 && water < half && building - climb < BLOCK_PIXELS {
+        return (0, CLIMB_MARK);
+    }
     (base as u8, (wear / (CELL * CELL) as u32) as u8)
 }
+
+/// The wear that marks a shut cell the dead may climb (a wall or a moat).
+const CLIMB_MARK: u8 = 255;
 
 fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     let b = base[cy * n + cx] as u32;
@@ -217,6 +227,12 @@ impl Nav {
                 self.cost[(cy * n + cx) as usize] = cell_cost(&self.base, &self.wear, self.n, cx as usize, cy as usize);
             }
         }
+    }
+
+    /// The costs the dead go by: as everyone's, but a cell shut only by a
+    /// wall or a moat costs COST_CLIMB - they climb a wall and wade a moat.
+    pub fn dead_costs(&self) -> Vec<u8> {
+        self.cost.iter().zip(self.base.iter().zip(self.wear.iter())).map(|(&c, (&b, &w))| if b == 0 && w == CLIMB_MARK { COST_CLIMB as u8 } else { c }).collect()
     }
 
     #[inline]
