@@ -273,6 +273,8 @@ const LAKE_DEEP: f32 = 0.02;
 const LAKE_RAGGED: f32 = 0.004;
 const LAKE_SHORE: f32 = 0.0015;
 const MARSH_REACH: f32 = 45.0;
+/// Land this steep (height per pixel) is bare rock.
+const ROCK_STEEP: f32 = 0.0016;
 
 /// The valley the game starts in: the range's spine VALLEY_SPINE out from
 /// the start at the back and the sides, its corners cut VALLEY_CORNER back,
@@ -589,6 +591,11 @@ impl World {
                 }
             }
         }
+        // How steep the land is, in height per pixel.
+        let steep = Grid::build(cells, RELIEF_CELL, |x, y| {
+            let e = RELIEF_CELL as f32;
+            (height.at(x + e, y) - height.at(x - e, y)).hypot(height.at(x, y + e) - height.at(x, y - e)) / (2.0 * e)
+        });
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
@@ -640,13 +647,17 @@ impl World {
                     let wet = fbm(fx / 110.0, fy / 110.0, 2, s ^ 0x12) + j;
                     let hill = hills.at(fx, fy) + j * 0.6 - home * 0.2;
                     let stone = fbm(fx / 150.0, fy / 150.0, 4, s ^ 0x23) + j;
-                    // Wetter near water; large dry regions elsewhere.
-                    let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (1.0 - bank / 400.0).max(0.0) * 0.15 + home * 0.15;
+                    // Wetter near water and in the low ground, drier up on the
+                    // heights; large dry regions elsewhere.
+                    let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (1.0 - bank / 400.0).max(0.0) * 0.15 + home * 0.15 + (0.2 - h) * 0.5;
                     let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x34) + j;
-                    // Marsh along the rivers, thickest by the banks.
-                    if bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.55 {
+                    // Bare rock where the land is steep.
+                    let cliff = steep.at(fx, fy) / ROCK_STEEP;
+                    // Marsh along the rivers, thickest by the banks, and in
+                    // hollows too shallow to hold a lake.
+                    if (bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.55) || (lake > -LAKE_DEPTH * 0.6 && wet > 0.45) {
                         G_MARSH
-                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) * 0.8 + j > 0.5 {
+                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) * 0.8 + j > 0.5 || cliff + (stone - 0.5) + j > 1.0 {
                         // Rock stands in solid masses with clean edges. Here
                         // and there a seam of coal or a vein of iron runs through it.
                         if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j * 0.3 > 0.69 {
