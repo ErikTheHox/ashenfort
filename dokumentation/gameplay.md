@@ -333,8 +333,8 @@ less than ten days of food per head they go foraging, and failing both they pick
 
 A new village does not all crowd round the hall. Once the settlers know the lie of the land
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
-fire pit and a woodcutter's - so while six build the hall, others build those and a few fell
-trees. A hall put up whole, as in the test scenarios, skips this. A farm that is sowing or
+fire pit and a woodcutter's. The hall itself stands the moment it is placed; the settlers build
+those and a few fell trees. A hall put up whole, as in the test scenarios, skips this. A farm that is sowing or
 reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields;
 when the work is done it lets them go again, to fetch and carry or take other work.
 Marking a site fells the trees close around it, which are its first timber. Builders go to a

@@ -1116,6 +1116,8 @@ impl Game {
             Command::Place(pose) => {
                 let idx = self.place(pose)?;
                 if pose.kind == Kind::TownHall {
+                    // The hall stands at once: nobody waits to build it.
+                    self.finish(idx);
                     self.place_hall_well(idx);
                 }
                 Ok(())
