@@ -52,7 +52,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
             field += (is_field(c) || c == C_FIELD_FENCE) as u32;
             if is_bridge(c) {
                 bridge += 1;
-            } else if is_water(g) {
+            } else if !passable(g) {
                 water += 1;
             } else if g == G_MARSH || g == G_DITCH {
                 marsh += 1;
@@ -219,7 +219,7 @@ impl Nav {
     /// smoothed pixel waypoints into `out`. With `reverse` the waypoints run the
     /// other way, from the goal back to `start`. The last waypoint is `end`.
     /// Returns false if there is no way, or the field is out of date.
-    pub fn route(&self, field: &Field, start: (f32, f32), end: (f32, f32), reverse: bool, seed: u32, out: &mut Vec<(f32, f32)>) -> bool {
+    pub fn route(&self, field: &Field, start: (f32, f32), end: (f32, f32), reverse: bool, seed: u32, stray: f32, out: &mut Vec<(f32, f32)>) -> bool {
         out.clear();
         let c = CELL as f32;
         let (mut cx, mut cy) = ((start.0 / c).floor() as i32, (start.1 / c).floor() as i32);
@@ -287,10 +287,10 @@ impl Nav {
             a = best;
             if a < last {
                 // Each walker strays a little, so busy routes widen instead of
-                // becoming a one-pixel line.
+                // becoming a one-pixel line. (Carts keep closer to the line.)
                 let h = hash2(seed, a as u32, 21);
-                let jx = (h & 255) as f32 / 255.0 * 6.0 - 3.0;
-                let jy = ((h >> 8) & 255) as f32 / 255.0 * 6.0 - 3.0;
+                let jx = ((h & 255) as f32 / 255.0 * 2.0 - 1.0) * stray;
+                let jy = (((h >> 8) & 255) as f32 / 255.0 * 2.0 - 1.0) * stray;
                 out.push((cells[a].0 as f32 * c + c / 2.0 + jx, cells[a].1 as f32 * c + c / 2.0 + jy));
             }
         }

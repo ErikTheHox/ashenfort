@@ -112,7 +112,8 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 
 - **Skeletons** come in groups of 4, far out in the forest - from the east the first two raids,
   then from the south or the north for two more, and only then from any side. So the first
-  defences can be planned toward the east.
+  defences can be planned toward the east. In the valley they come in by its ways through the
+  mountains: each raid by the way in that lies nearest its side, out in the forest beyond it.
 - The first group comes in mid-autumn of the first year, then one every 3 days; as the years pass, sometimes two
   groups at once.
 - They walk slowly toward the town hall and turn on whatever they meet on the way:

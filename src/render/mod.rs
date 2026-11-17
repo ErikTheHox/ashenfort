@@ -3,13 +3,14 @@
 pub mod figure;
 pub mod font;
 mod bubbles;
+mod life;
 mod light;
 pub mod palette;
 mod particles;
 
-use crate::config::{HORSES_PER_MINE, WEAR_DIRT, WEAR_TRAMPLED};
+use crate::config::{HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash2, tile_noise};
-use crate::sim::building::Kind;
+use crate::sim::building::{Kind, NONE};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
@@ -149,6 +150,7 @@ impl Renderer {
         let flicker = (self.time * 9.0) as u32;
         let pal = Pal::new(&game.clock);
         world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
+        life::clutter_pass(game, cam, &pal, frame);
         animals_pass(game, cam, self.time, frame);
         horses_pass(game, cam, self.time, dt, &mut self.gin, frame);
         camps_pass(game, cam, flicker, frame);
@@ -158,11 +160,15 @@ impl Renderer {
         yards_pass(game, cam, frame);
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
+        snowmen_pass(game, cam, frame);
         people_pass(game, cam, self.time, frame);
+        life::critters_pass(game, cam, &pal, self.time, frame);
+        play_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, frame);
         dead_pass(game, cam, self.time, frame);
         arrows_pass(game, cam, frame);
         flames_pass(game, cam, self.time, frame);
+        clouds_pass(game, cam, &pal, &self.noise, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
@@ -191,7 +197,7 @@ impl Default for Renderer {
 /// the maximum over the block they cover.
 #[inline]
 fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
-    let Scene { w, pal, noise, flicker, shadow } = *scene;
+    let Scene { w, pal, noise, flicker, shadow, .. } = *scene;
     let i = y * w.size + x;
     let h = hash2(x as u32, y as u32, 7);
     let roll = (h >> 8) & 255;
@@ -222,6 +228,9 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             } else if (cov == M_DOOR || cov == M_WINDOW) && pal.daylight < 0.5 {
                 alpha = EMISSIVE;
                 pal.mat[cov as usize]
+            } else if (M_CLOTH..M_CLOTH + 3).contains(&cov) && !pal.laundry {
+                // The washing is taken in at night, in the rain and while snow lies.
+                pal.mat[M_LINE as usize]
             } else if takes_snow(cov) && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255 {
                 // Under a building the wear layer holds its warmth: a heated
                 // roof stays clear while a cold one is dusted white. The roof
@@ -296,13 +305,37 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             } else {
                 pal.mat[M_SPOIL as usize + 1]
             }
+        } else if w.ground[i] == G_MOUNTAIN {
+            mountain_pixel(scene, x, y, &mut f, snow, snow_roll)
         } else {
             let g = w.ground[i];
             // An old road looks as worn as roads get, whatever the traffic.
-            let wear = if g == G_ROAD { wear.max(crate::config::WEAR_PACKED) } else { wear };
+            let wear = if g == G_ROAD { wear.max(WEAR_PACKED) } else { wear };
+            // Wheel ruts, in broken lines, deeper in some places than others:
+            // the deeper, the more of a line.
+            let rut = if scene.ruts && !is_water(g) { (rut_depth(w, x, y, g) as u32 * (128 + patch) >> 8) as u8 } else { 0 };
+            let rutted = rut > RUT_SHOW && ((h >> 20) & 255) < ((rut - RUT_SHOW) as u32 * 3 + 30).min(200);
             if wear < WEAR_DIRT && !is_water(g) && snow_lies(w, pal, x, y, snow_roll) {
-                // Paths stay dark through the snow; light traffic only packs it down.
-                if wear >= WEAR_TRAMPLED { pal.snow_trodden } else { snow }
+                // Paths stay dark through the snow; light traffic only packs it
+                // down; wheels cut it to slush.
+                if rutted {
+                    palette::mix(pal.snow_trodden, RUT_MUD, 0.45)
+                } else if wear >= WEAR_TRAMPLED {
+                    pal.snow_trodden
+                } else {
+                    snow
+                }
+            } else if pal.wet > 0.05 && (rutted || wear >= WEAR_PACKED) && {
+                // Small puddles, most of all in the ruts.
+                let fine = noise[((y * 3) & (NOISE - 1)) * NOISE + ((x * 3) & (NOISE - 1))] as f32;
+                fine < pal.wet * if rutted { 50.0 } else { 14.0 }
+            } {
+                // Puddles stand in the ruts and the low spots of the roads
+                // while the ground is wet, rippling while it rains.
+                if pal.rain > 0.0 && hash2(x as u32, y as u32, flicker) & 15 == 0 { palette::mix(pal.puddle, [220, 228, 234], 0.5) } else { pal.puddle }
+            } else if rutted {
+                f = (f * 230) >> 8;
+                palette::mix(pal.ground[g as usize][((wear as u32 + (h & 15)) >> 4).min(15) as usize], RUT_MUD, 0.38)
             } else {
                 if wear < 24 && !is_water(g) {
                     // Tufts and pebbles.
@@ -320,6 +353,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 } else if g == G_MARSH && (h >> 16) & 31 < 3 {
                     // Standing water.
                     pal.ground[G_WATER as usize][0]
+                } else if g == G_WATER && scene.ruts && hash2(x as u32, y as u32, flicker / 4) & 3 == 0 && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                    let (px, py) = (x as i32 + dx, y as i32 + dy);
+                    w.inside(px, py) && !is_water(w.ground[py as usize * w.size + px as usize])
+                }) {
+                    // Surf breaking on the shore.
+                    palette::mix(pal.ground[g as usize][0], [214, 224, 230], 0.6)
                 } else {
                     pal.ground[g as usize][lvl as usize]
                 }
@@ -332,13 +371,13 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.
-    if can == 0 && !stands_up(w.cover[i]) {
+    if can == 0 && !stands_up(w.cover[i]) && w.ground[i] != G_MOUNTAIN {
         let shaded = shadow.iter().take_while(|s| s.0 != 0 || s.1 != 0).enumerate().any(|(k, &(dx, dy))| {
             let (sx, sy) = (x as i32 + dx, y as i32 + dy);
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
                 // (A site's bare earth lies flat.)
-                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_MOAT)) || (k == 0 && w.canopy[j] != 0)
+                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_MOAT)) || w.ground[j] == G_MOUNTAIN || (k == 0 && w.canopy[j] != 0)
             }
         });
         if shaded {
@@ -351,6 +390,62 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
         ((c[2] as u32 * f) >> 8).min(255) as u8,
         alpha,
     ]
+}
+
+/// A pixel of a mountain range: bare rock, lit strongly on the faces turned
+/// toward the light and dark on the others, a dark line of cliff where it
+/// meets the land, snow on the crests all year and lower down in winter.
+#[inline]
+fn mountain_pixel(scene: &Scene, x: usize, y: usize, f: &mut u32, snow: Rgb, roll: u32) -> Rgb {
+    const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
+    let (w, pal) = (scene.w, scene.pal);
+    let (fx, fy) = (x as f32, y as f32);
+    let height = w.height(fx, fy);
+    let slope = w.height(fx - 6.0, fy - 6.0) - w.height(fx + 6.0, fy + 6.0);
+    // The light on the faces in a few steps, dithered between them.
+    let light = ((slope * 7.0).clamp(-0.45, 0.45) * 5.0 + BAYER[(y & 3) * 4 + (x & 3)] / 16.0).floor() / 5.0;
+    *f = (*f as f32 * (1.0 + light)) as u32;
+    let cliff = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+        let (px, py) = (x as i32 + dx, y as i32 + dy);
+        w.inside(px, py) && w.ground[py as usize * w.size + px as usize] != G_MOUNTAIN
+    });
+    // Crevices and the lines of the strata in the rock.
+    let h = hash2(x as u32, y as u32, 0x6B);
+    if cliff {
+        *f = (*f * 140) >> 8;
+    } else if h & 15 == 0 || (scene.noise[((y * 5) & (NOISE - 1)) * NOISE + ((x * 2) & (NOISE - 1))] as u32 * 4) % 256 < 30 {
+        *f = (*f * 200) >> 8;
+    }
+    // Snow on the crests, on the faces the sun reaches - lower down in winter.
+    let line = if pal.snow_ground > 0 { 0.8 } else { 0.95 };
+    if !cliff && slope > -0.02 && height + (roll as f32 / 256.0 - 0.5) * 0.08 > line {
+        snow
+    } else {
+        pal.ground[G_MOUNTAIN as usize][0]
+    }
+}
+
+/// The colour a deep wheel rut darkens the ground toward: wet mud.
+const RUT_MUD: Rgb = [70, 56, 44];
+
+/// How deep the wheel ruts are at a pixel: worn by the carts, or the two
+/// ruts every old road has - the second pixel in from either edge.
+#[inline]
+fn rut_depth(w: &World, x: usize, y: usize, g: u8) -> u8 {
+    let worn = w.rut_at(x, y);
+    if g != G_ROAD {
+        return worn;
+    }
+    let road = |dx: i32, dy: i32| {
+        let (px, py) = (x as i32 + dx, y as i32 + dy);
+        !w.inside(px, py) || {
+            let j = py as usize * w.size + px as usize;
+            w.ground[j] == G_ROAD || is_bridge(w.cover[j])
+        }
+    };
+    let inner = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().all(|&(dx, dy)| road(dx, dy));
+    let second = [(2, 0), (-2, 0), (0, 2), (0, -2)].iter().any(|&(dx, dy)| !road(dx, dy));
+    if inner && second { worn.max(OLD_RUT) } else { worn }
 }
 
 /// Does snow lie on this pixel of open ground? Out in the open it comes
@@ -396,6 +491,8 @@ struct Scene<'a> {
     /// the light, nearest first, ending at the first (0, 0). All (0, 0) at
     /// night and from far out, where a shadow a few pixels long is only noise.
     shadow: [(i32, i32); 8],
+    /// Close enough to see wheel ruts.
+    ruts: bool,
 }
 
 /// The shadow offsets for this moment. Shadows fall the way the hour hand
@@ -421,7 +518,7 @@ fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
 }
 
 fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, shadow: [(i32, i32); 8], frame: &mut Frame) {
-    let scene = Scene { w, pal, noise, flicker, shadow };
+    let scene = Scene { w, pal, noise, flicker, shadow, ruts: cam.zoom <= 2 };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
     let size = w.size as i32;
@@ -455,6 +552,37 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, sh
                 m
             };
             *px = world_pixel(&scene, sx as usize, sy as usize, wear);
+        }
+    });
+}
+
+/// The shadows of clouds drifting over the land: soft-edged patches of shade
+/// on everything, in a pattern laid over the whole world that moves on with
+/// the clock. The more cloud, the more shade; none at night or in the rain.
+fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut Frame) {
+    if cam.zoom > 4 || pal.cloud < 0.02 || pal.daylight < 0.05 {
+        return;
+    }
+    let t = game.clock.tick as f32;
+    let (ox, oy) = cam.origin(frame.w, frame.h);
+    let z = cam.zoom as f32;
+    let edge = 250.0 - pal.cloud * 130.0;
+    let depth = 0.2 * pal.daylight;
+    let fw = frame.w;
+    let at = |x: f32, y: f32| noise[((y as i64 & (NOISE as i64 - 1)) as usize) * NOISE + (x as i64 & (NOISE as i64 - 1)) as usize] as f32;
+    frame.px.par_chunks_mut(fw).enumerate().for_each(|(fy, row)| {
+        let wy = oy as f32 + (fy as f32 + 0.5) * z;
+        for (fx, p) in row.iter_mut().enumerate() {
+            let wx = ox as f32 + (fx as f32 + 0.5) * z;
+            let v = at(wx * 0.25 + t * 0.010, wy * 0.25 + t * 0.004) * 0.6 + at(wx * 0.1 - t * 0.002, wy * 0.1 + t * 0.003) * 0.4;
+            let dither = (hash2(fx as u32, fy as u32, 11) & 15) as f32 - 7.5;
+            let shade = crate::rng::smoothstep(edge - 14.0, edge + 14.0, v + dither);
+            if shade > 0.0 {
+                let m = 1.0 - depth * shade;
+                for k in 0..3 {
+                    p[k] = (p[k] as f32 * m) as u8;
+                }
+            }
         }
     });
 }
@@ -688,7 +816,10 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         if fishing || (!chopping && w.canopy[w.idx(n.x as usize, n.y as usize)] != 0) {
             continue;
         }
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x, n.y);
+        // Home from the tavern after a mug too many, weaving.
+        let drunk = n.state == State::ToHome && n.ale_day == day && game.clock.day_frac() > 0.7 && n.adult(day);
+        let sway = if drunk { (time * 2.3 + n.id as f32).sin() * 1.6 } else { 0.0 };
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x + sway, n.y - sway * 0.5);
         if fx < -6 || fy < -6 || fx > frame.w as i32 + 5 || fy > frame.h as i32 + 5 {
             continue;
         }
@@ -713,16 +844,26 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 Some(Kind::Dock) => (hair, [62 + tint, 96 + tint, 124]),
                 Some(Kind::Smithy) => (hair, [70 + tint, 54 + tint, 44]),
                 Some(Kind::Market) => (hair, [150 + tint, 70 + tint, 60]),
+                // The gravedigger in black.
+                Some(Kind::Graveyard) => (hair, [48 + tint / 2, 46 + tint / 2, 50]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
+            // The homeless in rags.
+            _ if n.home == NONE && n.adult(day) && !n.on_the_way() => (hair, [92 + tint / 2, 84 + tint / 2, 72]),
+            // Children in whatever their mothers dyed: red, ochre, green, blue.
+            _ if !n.adult(day) => (hair, [[168, 64, 52], [196, 150, 64], [92, 132, 70], [70, 104, 160]][(hash2(n.id, 0, 37) % 4) as usize]),
             _ => (hair, [86 + tint, 92 + tint, 112 + tint]),
         };
         // Pixels across: a grown villager is 4 at full zoom, a child 2, and
         // both shrink with the world as the view zooms out.
         let size = (if n.adult(day) { 4 } else { 2 }) / z;
         if size >= 4 {
-            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state)) {
+            // A gravedigger walks the way planned while at work, and digs at the plot.
+            let digging = trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0;
+            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
                 (Act::Walk, Some(p))
+            } else if digging {
+                (Act::Chop, Some(n.look))
             } else if chopping {
                 (Act::Chop, None)
             } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
@@ -751,7 +892,18 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let step = ((time + (hash2(n.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames;
             // Logs, a basket of mushrooms and berries, meat, fish, stone; else a
             // sack. Or all they own in a bundle, on the way to a new house.
-            let load = if n.bundle && n.carry == 0 { Some([198, 170, 120]) } else { None };
+            // In a bucket line every other one holds a bucket, by turns.
+            let bucket = n.state == State::Fire && n.next >= n.path.len() && (n.tx - n.x).hypot(n.ty - n.y) <= 1.0 && ((time * 2.0) as u32 + n.work) % 2 == 0;
+            let load = if bucket {
+                Some([96, 140, 180])
+            } else if n.corpses > 0 && n.cart == 0 && !digging {
+                // One of the dead, wrapped in a shroud.
+                Some([206, 200, 184])
+            } else if n.bundle && n.carry == 0 {
+                Some([198, 170, 120])
+            } else {
+                None
+            };
             let load = load.or((n.carry > 0).then_some(match n.cargo {
                 Cargo::Wood => [126, 92, 58],
                 Cargo::Food => [176, 128, 74],
@@ -790,6 +942,132 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
+/// What the children at play have with them: a ball thrown between two
+/// lines, snowballs, kites on the wind, splashes in the puddles, and what
+/// a chore brings home - sticks, a bucket, a handful of grain.
+fn play_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    use crate::sim::npc::Play;
+    if cam.zoom > 1 {
+        return;
+    }
+    let w = &game.world;
+    let day = game.clock.day();
+    let wet = game.clock.weather().wet;
+    let (strength, toward) = game.clock.wind();
+    let (wx, wy) = ((toward * std::f32::consts::TAU).cos(), (toward * std::f32::consts::TAU).sin());
+    let mut sides: std::collections::BTreeMap<u32, (Play, Vec<(f32, f32)>, Vec<(f32, f32)>)> = std::collections::BTreeMap::new();
+    for n in game.npcs.iter().filter(|n| n.state == State::Play && w.inside(n.x as i32, n.y as i32)) {
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x, n.y);
+        if fx < -40 || fy < -40 || fx > frame.w as i32 + 40 || fy > frame.h as i32 + 40 {
+            continue;
+        }
+        let Some((play, gang, slot)) = game.playing(n) else { continue };
+        match play {
+            Play::Ball | Play::Snowballs => {
+                let e = sides.entry(gang).or_insert((play, Vec::new(), Vec::new()));
+                if slot % 2 == 0 { e.1.push((n.x, n.y)) } else { e.2.push((n.x, n.y)) }
+            }
+            Play::Kites if slot % 3 != 2 => {
+                // Up on the wind, bobbing, its string slack from the hand.
+                let bob = (time * 2.0 + slot as f32).sin() * 1.5;
+                let reach = 12.0 + strength * 8.0;
+                let (kx, ky) = (n.x + wx * reach - wy * bob, n.y + wy * reach + wx * bob);
+                let (kfx, kfy) = cam.to_frame(frame.w, frame.h, kx, ky);
+                let steps = (kfx - fx).abs().max((kfy - fy).abs()).max(1);
+                for k in (1..steps).step_by(2) {
+                    frame.blend(fx + (kfx - fx) * k / steps, fy + (kfy - fy) * k / steps, [230, 226, 214], 120);
+                }
+                for k in 1..4 {
+                    let sway = ((time * 4.0 + k as f32).sin() * 0.8) as i32;
+                    frame.put(kfx + (wx * (k + 1) as f32) as i32 - (wy as i32) * sway, kfy + (wy * (k + 1) as f32) as i32 + (wx as i32) * sway, [226, 220, 200]);
+                }
+                let colour = [[196, 58, 48], [214, 178, 84], [70, 110, 170]][(n.id % 3) as usize];
+                for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    frame.put(kfx + dx, kfy + dy, colour);
+                }
+            }
+            Play::Puddles if wet > 0.2 && is_road(w.ground[w.idx(n.x as usize, n.y as usize)], w.wear[w.idx(n.x as usize, n.y as usize)]) => {
+                for k in 0..2u32 {
+                    let h = hash2(n.id, (time * 8.0) as u32, k);
+                    frame.blend(fx + (h & 3) as i32 - 2, fy + ((h >> 2) & 3) as i32 - 1, [214, 226, 236], 170);
+                }
+            }
+            Play::Kindling | Play::Water | Play::Gleaning if n.chore_day == day => {
+                let colour = match play {
+                    Play::Kindling => [120, 86, 52],
+                    Play::Water => [96, 140, 180],
+                    _ => [214, 178, 84],
+                };
+                frame.put(fx + 1, fy, colour);
+                frame.put(fx + 1, fy - 1, if play == Play::Kindling { colour } else { [70, 60, 50] });
+            }
+            _ => {}
+        }
+    }
+    // A ball, or snowballs, flying from one side to the other, high in the
+    // middle of the throw, its shadow on the ground beneath.
+    for (gang, (play, a, b)) in sides {
+        if a.is_empty() || b.is_empty() {
+            continue;
+        }
+        let throws = if play == Play::Snowballs { 2 } else { 1 };
+        for k in 0..throws {
+            let phase = time * 0.8 + (gang % 97) as f32 * 0.31 + k as f32 * 0.5;
+            let i = phase.floor() as usize;
+            let (mut from, mut to) = (a[(i / 2 + k) % a.len()], b[(i / 2 + k * 3) % b.len()]);
+            if i % 2 == 1 {
+                std::mem::swap(&mut from, &mut to);
+            }
+            let t = phase.fract();
+            let (x, y) = (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            frame.blend(fx, fy, [0, 0, 0], 70);
+            let lift = ((t * std::f32::consts::PI).sin() * 4.0) as i32;
+            frame.put(fx, fy - lift, if play == Play::Snowballs { [242, 246, 250] } else { [232, 214, 168] });
+        }
+    }
+}
+
+/// Snowmen the children have built: a round body, a head with coal eyes
+/// and a carrot, stick arms. They stand till the thaw.
+fn snowmen_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let w = &game.world;
+    for &(x, y) in &game.snowmen {
+        if !w.inside(x as i32, y as i32) || stands_up(w.cover[w.idx(x as usize, y as usize)]) {
+            continue;
+        }
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+        if fx < -6 || fy < -6 || fx > frame.w as i32 + 6 || fy > frame.h as i32 + 6 {
+            continue;
+        }
+        if cam.zoom == 2 {
+            frame.put(fx, fy, [236, 240, 244]);
+            continue;
+        }
+        let mut marks: Vec<(i32, i32, Rgb)> = Vec::new();
+        for dy in -2i32..=2 {
+            for dx in -2i32..=2 {
+                if dx * dx + dy * dy <= 5 {
+                    marks.push((dx, dy + 1, if dx + dy > 1 { [196, 204, 214] } else { [236, 240, 244] }));
+                }
+            }
+        }
+        for (dx, dy) in [(-1, -3), (0, -3), (1, -3), (-1, -2), (0, -2), (1, -2)] {
+            marks.push((dx, dy, [246, 248, 250]));
+        }
+        marks.extend([(-1, -3, [30, 28, 30]), (1, -3, [30, 28, 30]), (0, -2, [226, 120, 40]), (-3, 0, [96, 70, 44]), (-4, -1, [96, 70, 44]), (3, 0, [96, 70, 44]), (4, -1, [96, 70, 44])]);
+        for &(dx, dy, _) in &marks {
+            frame.blend(fx + dx + 1, fy + dy + 1, [0, 0, 0], 60);
+        }
+        for (dx, dy, c) in marks {
+            frame.put(fx + dx, fy + dy, c);
+        }
+    }
+}
+
 /// States in which a villager is walking a path.
 /// The way a figure faces to look along (dx, dy), if that is any way at all.
 fn face_toward(dx: f32, dy: f32) -> Option<u8> {
@@ -805,7 +1083,7 @@ fn face_toward(dx: f32, dy: f32) -> Option<u8> {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
     )
 }
 
@@ -1020,24 +1298,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     if cam.zoom > 2 {
         return;
     }
-    let z = cam.zoom;
-    // A horse seven pixels long from above, head and tail, the body three
-    // wide; heading `a` (radians, in the world); half that size zoomed out.
-    let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| {
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-        let (hx, hy) = (a.cos().round() as i32, a.sin().round() as i32);
-        let (sx, sy) = (-hy, hx);
-        let reach = if z == 1 { 3 } else { 1 };
-        for k in -reach..=reach {
-            let (bx, by) = (fx + k * hx, fy + k * hy);
-            let colour = if k == reach { [70, 48, 34] } else if k == -reach { [52, 36, 28] } else { [128, 84, 52] };
-            frame.put(bx, by, colour);
-            if z == 1 && k.abs() < reach - 1 {
-                frame.put(bx + sx, by + sy, [118, 76, 46]);
-                frame.put(bx - sx, by - sy, [104, 68, 42]);
-            }
-        }
-    };
+    let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| horse(frame, cam, x, y, a, 7.0);
     // Directions in a building's own frame, turned into the world's.
     let heading = |b: &crate::sim::building::Building, du: f32, dv: f32| (du * b.pose.dx + dv * b.pose.dy).atan2(-du * b.pose.dy + dv * b.pose.dx);
     // Riders' horses, under them, heading the way they go or face.
@@ -1166,31 +1427,6 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             }
         }
     }
-    // A group of settlers' wagon, or a hauler's horse cart: the horse beside
-    // its driver, drawing a wagon - under canvas, or with its load showing.
-    for n in game.npcs.iter().filter(|n| (n.wagon || n.cart == 2) && n.visible()) {
-        // Which way they are going: toward the next point on their way.
-        let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
-        let d = (tx - n.x).hypot(ty - n.y).max(0.001);
-        let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
-        let a = uy.atan2(ux);
-        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, a);
-        let (hx, hy) = (a.cos().round() as i32, a.sin().round() as i32);
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x - ux * 14.0, n.y - uy * 14.0);
-        let (long, wide): (i32, i32) = if z == 1 { (3, 1) } else { (1, 0) };
-        for k in -long..=long {
-            for s in -wide..=wide {
-                let bed = if n.wagon { [214, 204, 176] } else if n.carry > 0 { [150, 120, 80] } else { [126, 92, 58] };
-                let colour = if k.abs() == long { [112, 78, 46] } else if s == 0 { bed } else { [bed[0] - 28, bed[1] - 28, bed[2] - 26] };
-                frame.put(fx + k * hx - s * hy, fy + k * hy + s * hx, colour);
-            }
-            // The wheels, fore and aft.
-            if z == 1 && k.abs() == 2 {
-                frame.put(fx + k * hx - 2 * hy, fy + k * hy + 2 * hx, [50, 38, 30]);
-                frame.put(fx + k * hx + 2 * hy, fy + k * hy - 2 * hx, [50, 38, 30]);
-            }
-        }
-    }
 }
 
 /// A flag flies for a while from a building the villagers have just
@@ -1218,26 +1454,170 @@ fn flags_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-/// Hand carts behind their haulers: a box on two wheels, the load in it.
-fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
-    if cam.zoom > 1 {
+/// Draws something lying along `heading` (radians) at world point (x, y),
+/// pixel by pixel in its own terms: `paint(u, v)` is the colour `u` pixels
+/// ahead of its middle and `v` to its right, if any. Every pixel on screen is
+/// turned back into those terms, so the shape is solid at any angle, and it
+/// shrinks with the view. A shadow falls a pixel to the south-east.
+fn sprite(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, reach: f32, paint: impl Fn(f32, f32) -> Option<Rgb>) {
+    let (fw, fh) = (frame.w, frame.h);
+    let (cx, cy) = cam.to_frame(fw, fh, x, y);
+    let r = (reach / cam.zoom as f32).ceil() as i32 + 1;
+    if cx < -r || cy < -r || cx > fw as i32 + r || cy > fh as i32 + r {
         return;
     }
-    for n in game.npcs.iter().filter(|n| n.cart == 1 && n.visible()) {
-        let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
-        let d = (tx - n.x).hypot(ty - n.y).max(0.001);
-        let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, n.x - ux * 5.0, n.y - uy * 5.0);
-        let (hx, hy) = (ux.round() as i32, uy.round() as i32);
-        let (sx, sy) = (-hy, hx);
-        let load = if n.carry > 0 { [168, 136, 92] } else { [96, 70, 46] };
-        for k in -1..=1 {
-            frame.put(fx + k * hx, fy + k * hy, load);
-            frame.put(fx + k * hx + sx, fy + k * hy + sy, [120, 86, 52]);
-            frame.put(fx + k * hx - sx, fy + k * hy - sy, [120, 86, 52]);
+    let (s, c) = heading.sin_cos();
+    let mut marks: Vec<(i32, i32, Rgb)> = Vec::new();
+    for py in cy - r..=cy + r {
+        for px in cx - r..=cx + r {
+            let (wx, wy) = cam.to_world(fw, fh, px, py);
+            let (dx, dy) = (wx - x, wy - y);
+            if let Some(colour) = paint(dx * c + dy * s, dy * c - dx * s) {
+                marks.push((px, py, colour));
+            }
         }
-        frame.put(fx + 2 * sx, fy + 2 * sy, [50, 38, 30]);
-        frame.put(fx - 2 * sx, fy - 2 * sy, [50, 38, 30]);
+    }
+    for &(px, py, _) in &marks {
+        frame.blend(px + 1, py + 1, [0, 0, 0], 70);
+    }
+    for (px, py, colour) in marks {
+        frame.put(px, py, colour);
+    }
+}
+
+/// A horse from above, `len` pixels from nose to tail: the head and the dark
+/// mane down the neck, the body three wide, the tail.
+fn horse(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, len: f32) {
+    let half = len / 2.0;
+    sprite(frame, cam, x, y, heading, half + 1.0, |u, v| {
+        let v = v.abs();
+        if u > half || u < -half {
+            None
+        } else if u > half - 2.0 {
+            (v < 0.6).then_some([70, 48, 34])
+        } else if u < 1.0 - half {
+            (v < 0.6).then_some([52, 36, 28])
+        } else if v < 0.6 {
+            Some(if u > half - 4.0 { [52, 36, 28] } else { [128, 84, 52] })
+        } else if v < 1.6 {
+            Some([110, 72, 44])
+        } else {
+            None
+        }
+    });
+}
+
+/// Where a walker was `back` pixels ago, along the way they have come, and
+/// which way they were going there: so what they pull follows the road round
+/// its bends. Before the first turn it lies straight back.
+pub(crate) fn trail(n: &crate::sim::npc::Npc, back: f32) -> (f32, f32, f32) {
+    let (mut x, mut y) = (n.x, n.y);
+    let ahead = n.path.get(n.next).copied().filter(|&(tx, ty)| (tx - x).hypot(ty - y) > 0.3);
+    let mut heading = ahead.map(|(tx, ty)| (ty - y).atan2(tx - x));
+    let mut left = back;
+    for k in (0..n.next.min(n.path.len())).rev() {
+        let (px, py) = n.path[k];
+        let d = (px - x).hypot(py - y);
+        if d < 0.01 {
+            continue;
+        }
+        let along = (y - py).atan2(x - px);
+        if d >= left {
+            return (x + (px - x) * left / d, y + (py - y) * left / d, along);
+        }
+        (x, y, left) = (px, py, left - d);
+        heading = Some(along);
+    }
+    let a = heading.unwrap_or(0.0);
+    (x - a.cos() * left, y - a.sin() * left, a)
+}
+
+/// The colour of a load lying in a cart, at (u, v) in the cart's terms:
+/// logs along it, stone and ore in lumps, everything else in sacks.
+fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
+    let h = hash2((u * 2.0 + 64.0) as u32, (v * 2.0 + 64.0) as u32, cargo as u32);
+    let lump = |a: Rgb, b: Rgb| if h & 3 == 0 { b } else { a };
+    match cargo {
+        Cargo::Wood => {
+            if (v + 8.0).floor() as i32 % 2 == 0 { [136, 100, 62] } else { [104, 76, 48] }
+        }
+        Cargo::Stone => lump([150, 146, 138], [112, 108, 102]),
+        Cargo::Coal => lump([46, 44, 48], [72, 70, 74]),
+        Cargo::Iron => lump([150, 92, 64], [110, 66, 48]),
+        Cargo::Hay => lump([214, 178, 84], [176, 144, 66]),
+        Cargo::Water | Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
+        Cargo::Meat | Cargo::Fish => lump([150, 62, 52], [170, 184, 192]),
+        _ => lump([206, 186, 140], [170, 150, 108]),
+    }
+}
+
+const RIM: Rgb = [104, 74, 46];
+const WHEEL: Rgb = [40, 30, 24];
+
+/// A cart's bed at (u, v), `long` and `wide` either way of its middle: the
+/// rim, and within it canvas over hoops, the load, or bare planks.
+fn bed(u: f32, v: f32, long: f32, wide: f32, canvas: bool, load: Option<Cargo>) -> Option<Rgb> {
+    if u.abs() > long || v.abs() > wide {
+        None
+    } else if u.abs() > long - 0.6 || v.abs() > wide - 0.6 {
+        Some(RIM)
+    } else if canvas {
+        Some(if (u + 16.0).floor() as i32 % 3 == 0 { [180, 170, 146] } else { [214, 204, 176] })
+    } else if let Some(cargo) = load {
+        Some(load_colour(cargo, u, v))
+    } else {
+        Some(if (u + 16.0).floor() as i32 % 2 == 0 { [138, 104, 66] } else { [160, 124, 82] })
+    }
+}
+
+/// A hand cart, its bed four long and four wide with the wheels outside it,
+/// and its shafts ahead (`u` forward, `v` across); what it carries under
+/// cloth - the dead in their shrouds - or showing.
+pub(crate) fn hand_cart(u: f32, v: f32, cloth: bool, load: Option<Cargo>) -> Option<Rgb> {
+    let side = v.abs();
+    if u > 2.0 {
+        (u <= 3.5 && (1.0..2.0).contains(&side)).then_some(RIM)
+    } else if side > 2.0 {
+        (side <= 3.0 && (-1.0..=1.0).contains(&u)).then_some(WHEEL)
+    } else {
+        bed(u, v, 2.0, 2.0, cloth, load)
+    }
+}
+
+/// A horse cart or a settlers' wagon without its horse: a bed nine long and
+/// five wide on four wheels, shafts ahead; a wagon's load under canvas, as
+/// are the dead in their shrouds.
+pub(crate) fn wagon(u: f32, v: f32, cloth: bool, load: Option<Cargo>) -> Option<Rgb> {
+    let side = v.abs();
+    if u > 4.5 {
+        (u <= 6.0 && (1.0..2.0).contains(&side)).then_some(RIM)
+    } else if side > 2.5 {
+        (side <= 3.5 && (2.0..=3.5).contains(&u.abs())).then_some(WHEEL)
+    } else {
+        bed(u, v, 4.5, 2.5, cloth, load)
+    }
+}
+
+/// Carts behind their haulers, solid at any angle and following the road:
+/// a hand cart on two wheels with its shafts in the hauler's hands; a horse
+/// cart or a settlers' wagon on four, its horse before it and the driver
+/// leading. What is carried lies in the cart; a wagon goes under canvas.
+fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    for n in game.npcs.iter().filter(|n| (n.cart > 0 || n.wagon) && n.visible()) {
+        let load = (n.carry > 0).then_some(n.cargo);
+        let cloth = n.wagon || n.corpses > 0;
+        if n.cart == 1 && !n.wagon {
+            let (x, y, a) = trail(n, 5.5);
+            sprite(frame, cam, x, y, a, 4.5, |u, v| hand_cart(u, v, cloth, load));
+            continue;
+        }
+        let (hx, hy, ha) = trail(n, 6.5);
+        let (x, y, a) = trail(n, 17.5);
+        sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
+        horse(frame, cam, hx, hy, ha, 9.0);
     }
 }
 

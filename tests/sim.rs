@@ -52,6 +52,7 @@ fn foot_traffic_wears_a_consolidated_path() {
     assert!(dirt_pixels >= columns.len(), "most of it should have worn down to dirt ({dirt_pixels} dirt pixels)");
     // A road at twice the scale is some ten pixels wide.
     assert!(dirt_pixels <= columns.len() * 16, "traffic should share one path, not smear ({dirt_pixels} dirt pixels)");
+    assert!(game.world.ruts.iter().all(|c| c.is_none()), "feet alone wear no wheel ruts");
 }
 
 /// A farm sows the free ground around it; the crop then grows through its
@@ -390,7 +391,7 @@ fn people_find_their_way() {
     let start = (330.0, 256.0);
     let door = game.buildings[hall as usize].as_ref().unwrap().door_px();
     let mut path = Vec::new();
-    assert!(game.nav.route(field, start, door, false, 1, &mut path), "there is a way to the hall");
+    assert!(game.nav.route(field, start, door, false, 1, final_defense::config::STRAY, &mut path), "there is a way to the hall");
     let mut from = start;
     let mut length = 0.0;
     // (Ways are planned on 4-pixel cells: a corner may be clipped by a pixel
@@ -1391,6 +1392,124 @@ fn a_cart_triples_a_load() {
     let held = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().goods[c as usize];
     assert!(held(hall, Cargo::Wood) >= most, "the wood should have reached the hall");
     assert_eq!(held(hall, Cargo::Carts) + held(yard, Cargo::Carts) + game.carts_out[0], 2, "no cart lost or made");
+    assert!(game.world.ruts.iter().flatten().any(|c| c.iter().any(|&r| r > RUT_SHOW)), "the cart's wheels should wear ruts");
+}
+
+/// Children at play take up games, and now and then a chore that brings
+/// something in: here, in spring, water from the wells.
+#[test]
+fn children_play_games_and_do_chores() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let mut houses = Vec::new();
+    for (x, y) in [(200.0, 320.0), (256.0, 320.0), (312.0, 320.0), (200.0, 190.0), (256.0, 190.0), (312.0, 190.0)] {
+        houses.push(game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap());
+    }
+    game.place_built(pose(Kind::Well, 212.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Well, 300.0, 256.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(12);
+    for &h in &houses {
+        game.add_child(h);
+        game.add_child(h);
+    }
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 100_000);
+    let mut games = std::collections::HashSet::new();
+    for _ in 0..6 * DAY_TICKS / 50 {
+        run(&mut game, 50);
+        games.extend(game.npcs.iter().filter_map(|n| game.playing(n)).map(|p| p.0));
+    }
+    assert!(games.len() >= 4, "the gangs should take up several games, not one ({games:?})");
+    assert!(game.npcs.iter().any(|n| n.chore_day != u32::MAX), "some child should have fetched water in six days");
+}
+
+/// The dead lie where they died till the gravedigger fetches them, one by
+/// one, and buries each in the graveyard's next plot: a mound of fresh
+/// earth with a cross at its head, behind the fence.
+#[test]
+fn the_gravedigger_buries_the_dead() {
+    let mut game = bare_game(32);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [200.0, 312.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    let yard = game.place_built(pose(Kind::Graveyard, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 1_000);
+    let day = game.clock.day() as i32;
+    for n in game.npcs.iter_mut().take(2) {
+        n.dies = day + 1;
+    }
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.deaths(), 2, "two should have died of old age");
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.bodies.is_empty(), "the gravedigger should have fetched both");
+    assert_eq!(game.graves.len(), 2, "and buried both");
+    let b = game.buildings[yard as usize].as_ref().unwrap();
+    for &(_, (u, v), _) in &game.graves {
+        let (x, y) = b.pose.world(u + 1.5, v + 5.0);
+        assert_eq!(game.world.cover[game.world.idx(x as usize, y as usize)], M_GRAVE, "a grave is a mound of fresh earth");
+    }
+    // In their last season the crosses fall and the mounds sink; two years
+    // after they were dug they are gone, and their plots free again.
+    let (pose, free, graves) = (b.pose, game.free_plots(b), game.graves.clone());
+    // How many of a grave's own pixels are of a material.
+    let count = |game: &Game, (u, v): (f32, f32), m: u8| {
+        let (cx, cy) = pose.world(u + 1.5, v + 3.5);
+        (-8..=8)
+            .flat_map(|dy| (-8..=8).map(move |dx| (cx as i32 + dx, cy as i32 + dy)))
+            .filter(|&(x, y)| {
+                let (lu, lv) = pose.local(x as f32 + 0.5, y as f32 + 0.5);
+                (u..u + 3.0).contains(&lu) && (v..v + 7.0).contains(&lv) && game.world.cover[game.world.idx(x as usize, y as usize)] == m
+            })
+            .count()
+    };
+    let dug = graves.iter().map(|g| g.2).max().unwrap();
+    for (age, gone) in [(GRAVE_DAYS - SEASON_DAYS, false), (GRAVE_DAYS, true)] {
+        game.clock.tick = (dug + age) as u64 * DAY_TICKS as u64 - 10;
+        run(&mut game, 20);
+        for &(_, plot, _) in &graves {
+            let (cross, mound) = (count(&game, plot, M_FRAME), count(&game, plot, M_GRAVE_OLD));
+            if gone {
+                assert_eq!((cross, mound), (0, 0), "the grave should be gone");
+            } else {
+                assert_eq!((cross, mound), (0, 4), "the cross fallen, the mound sunk to a strip");
+            }
+        }
+    }
+    assert!(game.graves.is_empty(), "no graves left on the roll");
+    assert_eq!(game.free_plots(game.buildings[yard as usize].as_ref().unwrap()), free + 2, "both plots free again");
+}
+
+/// Haulers with a cart and nothing to haul cart the dead to the graveyard's
+/// gate, and villagers found a graveyard of their own well out of the town.
+#[test]
+fn haulers_cart_the_dead_and_villagers_found_a_graveyard() {
+    let mut game = bare_game(33);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 300.0, 380.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(5);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    game.put(center, Cargo::Carts, 3);
+    game.autonomy = true;
+    // Four of the dead lying close together in the street.
+    for k in 0..4 {
+        game.bodies.push(final_defense::sim::remember::Body { x: 180.0 + k as f32 * 10.0, y: 300.0, day: 0 });
+    }
+    let mut carted = false;
+    for _ in 0..6 * DAY_TICKS / 20 {
+        run(&mut game, 20);
+        carted |= game.npcs.iter().any(|n| n.cart > 0 && n.corpses > 1);
+    }
+    let yard = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Graveyard).expect("the villagers should have founded a graveyard");
+    let out = (yard.pose.x - 200.0).hypot(yard.pose.y - 256.0);
+    assert!(out > 60.0 + GRAVEYARD_OUT, "the graveyard should stand well out of the town ({out:.0} px from the hall)");
+    assert!(carted, "a hauler should have carted more than one of the dead at once");
+    assert_eq!(game.graves.len(), 4, "all four should be buried");
 }
 
 /// Logistics haulers set out with a horse cart from their center while a
@@ -2265,4 +2384,89 @@ fn goods_are_carried_to_where_they_are_used() {
     let (pit, site) = (game.buildings[pit as usize].as_ref().unwrap(), game.buildings[site as usize].as_ref().unwrap());
     assert!(pit.heat > 0 || pit.goods[Cargo::Wood as usize] > 0, "logs carried to the fire");
     assert!(site.built || site.progress > 0, "the site built from wood carried to it");
+}
+
+
+/// Lightning strikes the ground about once a year, no more.
+#[test]
+fn lightning_is_rare() {
+    let strikes = (0..50 * YEAR_DAYS).filter(|&d| final_defense::time::Clock::strike_tick(d).is_some()).count();
+    assert!((20..=90).contains(&strikes), "{strikes} strikes in fifty years");
+}
+
+/// A house struck by lightning catches fire. With a well near by, the
+/// neighbours form a bucket line and put it out, and it stands, charred;
+/// with no water in reach it burns down.
+#[test]
+fn a_bucket_line_puts_out_a_fire_near_water() {
+    let run_with = |well: bool| {
+        let mut game = bare_game(34);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        let mut houses = Vec::new();
+        for x in [200.0, 256.0, 312.0] {
+            houses.push(game.place_built(pose(Kind::House, x, 330.0, 0.0, -1.0)).unwrap());
+        }
+        if well {
+            game.place_built(pose(Kind::Well, 230.0, 380.0, 1.0, 0.0)).unwrap();
+        }
+        game.add_settlers(12);
+        game.set_stock(Cargo::Food, 1_000);
+        game.set_stock(Cargo::Water, 1_000);
+        run(&mut game, DAY_TICKS / 8);
+        let (x, y) = game.buildings[houses[1] as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
+        game.strike_at(x, y);
+        assert!(game.buildings[houses[1] as usize].as_ref().is_some_and(|b| b.burning > 0), "the house should catch fire");
+        let mut crew = 0;
+        for _ in 0..DAY_TICKS / 20 {
+            run(&mut game, 20);
+            crew = crew.max(game.npcs.iter().filter(|n| n.state == State::Fire).count());
+        }
+        (game.buildings[houses[1] as usize].as_ref().map(|b| b.burning), crew)
+    };
+    let (saved, crew) = run_with(true);
+    assert!(crew >= 4, "the neighbours should form a bucket line ({crew})");
+    assert_eq!(saved, Some(0), "the house should stand, its fire put out");
+    let (lost, crew) = run_with(false);
+    assert_eq!(crew, 0, "with no water there is no bucket line");
+    assert!(lost.is_none(), "with no water in reach it burns down");
+}
+
+/// Lightning in a wood starts a forest fire that burns a small patch round
+/// the tree it struck, and dies out.
+#[test]
+fn a_forest_fire_burns_a_small_patch() {
+    let mut world = World::blank(512);
+    for y in (100..400).step_by(4) {
+        for x in (100..400).step_by(4) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 35);
+    game.autonomy = false;
+    let before = game.world.canopy.clone();
+    game.strike_at(250.0, 250.0);
+    run(&mut game, DAY_TICKS);
+    assert!(game.wildfires.iter().all(|f| f.out != 0), "the fire should have burned out");
+    let lost = |near: bool| (0..512 * 512).filter(|&i| before[i] != 0 && game.world.canopy[i] == 0 && (((i % 512) as f32 - 250.0).hypot((i / 512) as f32 - 250.0) <= WILDFIRE_REACH.1 + 2.0) == near).count();
+    let most = (std::f32::consts::PI * WILDFIRE_REACH.1 * WILDFIRE_REACH.1) as usize;
+    assert!(lost(true) > 100 && lost(true) <= most, "a small patch should have burned ({} pixels of tree, at most {most})", lost(true));
+    assert_eq!(lost(false), 0, "the wood beyond the fire's reach should stand");
+}
+
+/// Marking the town hall marks a well with it, tight against the hall's wall.
+#[test]
+fn the_town_hall_comes_with_a_well() {
+    let mut game = bare_game(36);
+    game.apply(Command::Place(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0))).unwrap();
+    let hall = game.buildings.iter().flatten().find(|b| b.kind() == Kind::TownHall).unwrap().pose;
+    let well = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Well).expect("a well should be marked with the hall").pose;
+    let gap = (0..360).map(|k| (k as f32).to_radians()).map(|a| (well.x + a.cos() * (well.radius() + 2.0), well.y + a.sin() * (well.radius() + 2.0))).any(|(x, y)| hall.contains(x, y, 0.0));
+    assert!(gap, "the well should stand within two pixels of the hall's wall");
+}
+
+/// A graveyard's fenced ground holds about twenty graves.
+#[test]
+fn a_graveyard_holds_about_twenty_graves() {
+    let plots = pose(Kind::Graveyard, 256.0, 256.0, 0.0, 1.0).plots().len();
+    assert!((18..=26).contains(&plots), "{plots} plots");
 }

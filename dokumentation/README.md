@@ -18,6 +18,8 @@ them — and build for themselves when they lack a roof, food, fuel or a fire.
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
+| [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
+| [valley/](valley/README.md) | Screenshots of the valley: the range, the sea, the ways in, the dead's route |
 
 ## Source layout
 
@@ -38,7 +40,11 @@ src/sim/wild.rs        forest regrowth, game, finding trees and hunting grounds
 src/sim/land.rs        what a spot promises a farm, a hunter, a mine
 src/sim/settle.rs      what villagers found on their own
 src/sim/war.rs         the military: soldiers, garrisons, the dead, fighting
+src/sim/remember.rs    graves, bones and blood, burned buildings
 src/sim/nav.rs         cost grid, flow fields, path smoothing
-src/render/            compositor, palettes, light, smoke, font
-tests/sim.rs           sixteen integration tests
+src/render/            compositor, palettes, light, smoke, weather, font
+src/render/life.rs     clutter, animals and grit, only to look at
+tests/sim.rs           the integration tests
+tests/old_roads.rs     the old roads on generated maps
+tests/valley.rs        the valley's three ways in
 ```

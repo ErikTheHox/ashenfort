@@ -42,10 +42,41 @@ differently.
 | Marsh | Nothing grows | Very slow | Too wet to build on. Only along the rivers, within 45 px of a bank, in patches; trees grow on it, a quarter as thick as on grass. A drain mill dries it into lush grass for good |
 | Ditch | Nothing grows | Slow, as marsh | A drain mill's ditch: a thin stream two pixels wide, never built on; it stays when the marsh is gone |
 | Water | — | Impassable | Lakes, and the river: crossed only by bridge |
+| Mountain | - | Impassable | The range round the valley: nobody crosses it, nothing is built on it |
+| Sea | - | Impassable | Along one side of the valley; it never freezes |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
-A river runs through the land, in at one edge of the map and out at the opposite one; it never
+### The valley
+
+On a map large enough (16384 and 8192 across; not on the small maps tests use), the start lies
+in a valley. The point is that it can be shut with a few short walls rather than a ring round
+the town:
+
+- **The sea** lies along one side of the map, its shore some 1750 px out from the start,
+  swinging in bays and points, with a beach before it. It never freezes, and docks fish it.
+- **A mountain range** runs round the other three sides some 1650 px out, wandering in long
+  sweeps and kinks, its corners rounded; 70 to 190 px across, so it takes under half a percent
+  of the full map. On one side it runs out into the sea as a headland; on the other it stops
+  some 260 px short of the shore.
+- **Three ways in:** a pass through the range at the back and one through the side that meets
+  the sea, each about 70 px wide, the range narrowing to it; and the gap between the shore and
+  the end of the range on the open side. Wall those three and the valley is shut.
+- **The river** rises in the range at the back and runs down the valley to the sea, never
+  through the start; its arms rise in the range too. Rivers in the valley still hold the dead
+  back until bridges are built over them.
+- **Lakes** lie larger out beyond the range; none forms in a way in.
+- **The mountains look the part:** cold grey rock lit strongly on the faces turned toward the
+  light and dark on the others, in a few dithered steps; crevices and strata; a dark line of
+  cliff where they meet the land and scree below it; snow on the sunlit crests all year and
+  further down in winter; no trees; shadows thrown across the valley floor when the sun is low.
+  Placing a building on them is refused: "CANNOT BUILD ON MOUNTAINS". Surf breaks on the shores.
+
+The dead come from out in the forest beyond one of the ways in (which one is the map's),
+700 px out, and walk in through it. With a wall, gate or tower in hand, their way to the town
+hall shows as a dotted red line; it moves when walls change it.
+
+On a smaller map there is no valley, and a river runs through the land, in at one edge of the map and out at the opposite one; it never
 loops back on itself. It sweeps in long curves with tighter bends on top, runs narrow on its
 straights and up to three times as wide on its bends,
 and here and there opens into a long, smooth-sided pool up to 150 pixels across - a lake of its
@@ -103,8 +134,9 @@ the water it set out for until it is back. A boat with nobody out lies moored by
 fisher out in the boat is not called to other work until back ashore. Pointing at a dock shows the fish
 left in its waters.
 
-Four old roads run from gates at the map's edges - one from each side - winding in wide sweeps
-and tighter bends, in to the edge of the starting glade.
+Old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in to the
+edge of the starting glade: in a valley three, one through each way in, running straight through
+a pass; on a map without one, four, one from each side.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
 them, and nothing is built or sown on them. An old road is six pixels across. Roads never run
 through water, and they bridge it as little as they can:
@@ -116,13 +148,20 @@ through water, and they bridge it as little as they can:
 - Where it must cross, it looks up to 90 px along both banks for the narrowest place, and an
   old wooden bridge, thirteen pixels wide, carries it straight across there.
 
-On the maps of seeds 1 and 2 that is 14 bridges over 732 px of water, where six roads without
-these rules made 63 bridges over 5,177 px. Travellers come in by one road and leave by another,
+On the valley maps of seeds 1 and 2 that is 5 bridges over 106 px of water; before the valley,
+four roads made 14 bridges over 732 px, and before these rules six made 63 over 5,177 px. Travellers come in by one road and leave by another,
 and newcomers arrive by them too, so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been
 walked before is faster, and the more it has been walked the faster: up to 70% on a road worn
 as far as it goes. Routes are drawn to it, so paths that are used get used more.
+
+Cart wheels wear ruts into the ground: two thin lines either side of the way a cart goes, a little
+darker and wetter than the road. One cart leaves nothing to see; ruts show where carts keep
+coming, broken and deeper in some places than others, and fill in again within days once the
+carts stop. Carts keep closer to the line of their way than walkers do, so their wheels run in
+the same ruts. The old roads have two ruts for good. In snow the ruts are slush; after rain
+they hold puddles. Ruts are only to look at: they change nobody's way or pace.
 
 Trees grow back on land that is left alone, and woodcutters plant a sapling wherever they fell a
 tree. A sapling takes two years to become a full-grown tree; young trees are not cut.
@@ -153,7 +192,7 @@ Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
-| Town hall | `T` | Cross of tiled roofs within coursed stone walls, a banner over the crossing, windows lit at night, benches by the door | Guards | 0 | The centre and the first store. Only one. |
+| Town hall | `T` | Cross of tiled roofs within coursed stone walls, a banner over the crossing, windows lit at night, benches by the door | Guards | 0 | The centre and the first store. Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first |
 | House | `H` | 19 px square, under thatch or wood shingles, in one of four shapes: a hipped roof; the same with crates stacked behind; an L - a gabled house across the back and a gabled wing down to the door, a kitchen garden in the corner between; or narrow and gabled, a kitchen garden all down one side (mirrored for some). The footprint is the same square for all. Windows in its walls lit at night; a porch with a bench, a firewood box and a kitchen garden behind; some have a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn; a third more with the L's corner garden, twice as much with the narrow house's side garden |
 | Farm | `.` | Planked barn and round silo, hay bales in front | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
@@ -193,6 +232,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Stone mine | `/` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node |
 | Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs coal at a coal node |
 | Iron mine | `I` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs iron at an iron node |
+| Graveyard | - | A standing stone beside a gate, and behind it a round fenced ground (radius 22 px) where the graves lie in rows | 1 | 8 | Its gravedigger first clears the trees from the fenced ground, then fetches the dead from where they lie and buries them, the far rows first. About twenty graves; then another graveyard is wanted. On the build menu under *Town*, with no key |
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one
@@ -201,8 +241,31 @@ being placed, the nodes in view are ringed - green if free, red if taken. A mine
 and does not wear the land away, but it digs less as it ages: all it can when new, falling
 evenly to half after twenty years, and never less. Pointing at a mine says how much it digs now.
 
-Children play in gangs of up to six, like a flock of birds: the children of the same patch of
-houses run together along the streets and round the houses, each a little apart from the others.
+Children play in gangs of up to six: the children of the same patch of houses run together
+along the streets and round the houses. A gang takes up a game for a while, then another:
+
+| Game | What it looks like | When |
+|---|---|---|
+| Flock | Running about together, each a little apart | Any day |
+| Ring | Hand in hand in a ring, going round | Any day |
+| Tag | One chases, the others keep to the far side from it | Any day |
+| Follow the leader | Single file, winding after the leader | Any day |
+| Ball | Two lines throwing a ball between them | Any day |
+| Kites | Kites up on the wind, on strings | Windy autumn days |
+| Snowballs | Two sides throwing snowballs, a snowman between them, left standing till the thaw | While snow lies |
+| Puddles | Splashing along the wet roads | After rain |
+
+A quarter of the time a gang does a chore for the season instead, which brings in a little:
+
+| Chore | What it brings | When |
+|---|---|---|
+| Kindling | A stick of firewood for the hearth at home | Autumn and winter |
+| Gleaning | A unit of grain picked from the stubble, to the nearest store | Summer and autumn |
+| Water | A bucket from the well, to the nearest store | Any season, most in spring |
+
+A child does a chore at most every third day, within 160 px of the gang's meeting point; with
+nowhere to do it the gang plays instead. On the way home a child carries what it fetched.
+Children keep to their porch in a downpour, as after dark.
 
 Pointing at a building opens a card: who lives or works there and how it fares, and below,
 what it has made this year and last and about how much it would make in a year with a full crew
@@ -240,6 +303,7 @@ still a site (two, for houses). In order of urgency:
 | 120 people, and a cart | A logistics center by the stores |
 | 100 people, and 20 stone | Town houses instead of cottages |
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
+| The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
 
@@ -350,6 +414,12 @@ horse cart while one of the spare horses is free to draw it, else a hand cart. A
 three loads (30), a horse cart six (60) and goes half again as fast - so one hauler takes several
 of the loads waiting. Once the load is delivered the cart goes back into the store it was
 delivered to (any store with room for carts).
+
+A hand cart is a planked bed four pixels square on two wheels, its shafts in the hauler's hands.
+A horse cart's bed is nine long and five wide on four wheels, its horse nine long before it, the
+driver leading. The load shows in the bed: logs, lumps of stone, coal or ore, sacks. Carts are
+drawn at any angle and follow the road round its bends. Carts in a store stand beside it, two
+hand carts on one side and a horse cart on the other, where there is room.
 
 The spare horses are those not working a mine's gin. They are fed each morning at the horse farms
 - or, with none, at the logistics center or the town hall - and only then can they draw a horse
@@ -533,6 +603,87 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 Snow comes to the open land first and creeps in toward roads and buildings, which it reaches
 last. In the thaw the roads clear first, and the drifts against the walls are the last to go.
 
+## Weather
+
+Some days bring a shower: four in ten in spring, three in ten in summer, half the days of autumn,
+none in winter (it snows instead). A shower lasts from an hour and a half to seven hours. Every
+game has the same weather on the same day, as it has the same wind.
+
+- **Rain** falls in streaks slanting with the wind, drops splash, and the day is greyer.
+- **Wet ground** is darker, thatch too, and puddles stand in the ruts and the low spots of the
+  roads, rippling while it rains. The ground dries over a third of a day once the rain stops.
+- **Thunderstorms** come with more than half of the summer showers, one in five in spring and
+  one in ten in autumn:
+  lightning flashes now and then, a jagged bolt and a flash that lights the land, day or night.
+  About once a year it strikes the ground near the village (see *Fire*).
+- **Clouds** drift over on fair days, their shadows moving across the land.
+- **Dust** rises behind the carts on dry roads.
+- **Washing** is taken in at night, in the rain and while snow lies.
+
+Children keep to their porch in a downpour and splash through the puddles after it. Nothing
+else in the village minds the weather: it is for the eye.
+
+## What the village remembers
+
+- **The dead** lie where they died, wrapped in a shroud - at the door, if they died at home -
+  until someone takes them to a graveyard. Crows wheel over them.
+- **The gravedigger** of a graveyard fetches the nearest of them, carries them in through the
+  gate and digs their grave in the next free plot, which takes about three hours.
+  Whoever is carried is buried before the day's work ends. With no graveyard, or none with room,
+  the dead wait.
+- **Haulers cart the dead.** A hauler with a cart and nothing to haul - most often one of the
+  logistics center's - goes out for the nearest of the dead not yet at a graveyard, lifts on any
+  others lying within 60 px while the cart has room (three on a hand cart, six on a horse cart),
+  and lays them down outside the gate of the nearest graveyard with room, for its gravedigger.
+- **Graves** are mounds of earth with a wooden cross at the head, in rows across the fenced
+  ground, all lying head to the back. A grave grows over in a season. In its last season, two
+  years after it was dug, its cross is gone and the mound sinks to a strip; then the grave is
+  gone and its plot free for another. Graves are walked round, and nothing is built over them.
+- **Bones and blood.** Where one of the dead is cut down its bones lie; where a villager or a
+  soldier falls, blood, red on the snow. Both are gone after four days. Crows wheel over them.
+- **Burned buildings** leave their shell for two seasons: the ground charred black, a broken
+  ring of black beams. A new building can go up over it.
+
+## Fire
+
+- **Lightning** strikes the ground in a little under half the thunderstorms, about once a year,
+  somewhere within 800 px of the town hall. It hits the nearest building within 30 px of there,
+  which catches fire if it can burn (the town hall, the armory, wells, fire pits and graveyards
+  cannot); else the nearest tree,
+  which starts a forest fire; else the bare ground, which is only scorched.
+- **A forest fire** burns out from the tree to a radius of 12 to 28 px over one to three hours,
+  the trees in it gone and any building it reaches alight, and then dies. The ground stays
+  charred for two seasons; the forest grows back as anywhere else.
+- **A burning building** burns down in a day unless it is put out. The grown villagers within
+  200 px (out of doors or at home, not running from the dead or carrying them) come and form a
+  bucket line from the nearest water within 250 px - a well, or the edge of a river or lake - to
+  the building: one every 6 px, twelve at most. Every one in place at the line counts; the fire
+  is out once enough water has been thrown on it, more for a bigger building and the further
+  the water. With a full line and a well beside it a house is saved in about two hours; with
+  three hands it takes most of the day. A building with no water in reach burns down. A building saved stays charred
+  where it burned, and works on.
+- **The dead's fires** are put out the same way, but nobody comes while the dead are at the
+  building.
+
+## The look of a lived-in village
+
+None of this changes what anyone does.
+
+- **Marks on the ground** about the buildings: mud round a well, holding water after rain; straw
+  before stables, farms, the logistics center and the tavern; chips and shavings at woodcutters',
+  carpenters' and building sites; ash round the fire pits; soot at the smithy; coal dust at a coal
+  mine, spoil at the others; flour at mills and bakeries; scraps at the market; guts at the docks;
+  blood at the forager's.
+- **Woodpiles:** a house's woodbox is as full as its store of fuel, so it fills in late summer and
+  empties through the winter.
+- **Animals:** hens pecking before a third of the houses by day; a dog at every fifth house, at the
+  heels of its children at play or lying on the porch; a cat's eyes in the dark at every seventh;
+  crows on the stubble in autumn and winter, lifting now and then to settle elsewhere, and wheeling
+  over gibbets, graves and bones.
+- **The stocks** stand before the town hall, someone in them on one day in three.
+- **A gibbet** stands by every other guard post: a post, an arm, and a cage with bones in it.
+- **People:** the homeless go in rags; whoever had ale that evening weaves on the way home.
+
 ## People
 
 The village starts with 32 adults and 6 children, wood for ten houses (200), and water for the first days (120).
@@ -602,8 +753,9 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   food to spare, and walk on. Some stay for good: 3% in a hungry village, 10% in a fed one, 20%
   in a fed one with a tavern.
 - **Children** are born to two adults with a house of their own, a free bed and a fed village.
-  They play around the house from first light until they are called in, do not work, grow up in
-  a year, then leave to make a home of their own.
+  They play around the house from first light until they are called in, at games and now and then
+  a chore (see *Buildings* above), do not work, grow up in a year, then leave to make a home of
+  their own. They go in dyed tunics: red, ochre, green or blue.
 - **Old age** takes villagers after five to seven years.
 - **Hunger:** four days with nothing to eat kills.
 - **Cold:** on winter nights the homeless take shelter in the tavern or the town hall, where it

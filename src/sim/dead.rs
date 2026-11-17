@@ -85,34 +85,56 @@ impl Game {
     }
 
     /// The next raid, while raids are on: the day it comes, and the side it
-    /// comes from (as the war panel tells it).
+    /// comes from (as the war panel tells it) - from where it will start,
+    /// once the way in is known.
     pub fn next_raid(&self) -> Option<(u32, &'static str)> {
         if !self.raids || self.hall.is_none() {
             return None;
         }
-        let (toward, _) = self.raid_bearing(self.raids_sent);
+        let (cx, cy) = self.centre();
+        let toward = self.find_raid_from().map_or(self.raid_bearing(self.raids_sent).0, |(x, y)| (y - cy).atan2(x - cx));
         // Eighths of a turn, clockwise from the east (y grows southward).
         let k = ((toward.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 8.0).round() as usize) % 8;
         let side = ["THE EAST", "THE SOUTH-EAST", "THE SOUTH", "THE SOUTH-WEST", "THE WEST", "THE NORTH-WEST", "THE NORTH", "THE NORTH-EAST"][k];
         Some((self.first_raid() + self.raids_sent * RAID_DAYS, side))
     }
 
-    /// The place the dead come from: deep in the forest, RAID_DISTANCE from
-    /// the town hall, somewhere the town hall can be walked to from.
+    /// Where the dead come from: those about now, while there are any; else
+    /// where the next raid will.
+    pub fn raid_start(&self) -> Option<(f32, f32)> {
+        self.raid_from.filter(|_| !self.skeletons.is_empty()).or_else(|| self.find_raid_from())
+    }
+
     /// Where this raid comes from: the first RAIDS_EAST from the east, then
     /// from the south or the north until RAIDS_SIDES, then from any side -
-    /// so the first defences can be planned. As far out as there is a way in.
+    /// so the first defences can be planned. In the valley, out in the
+    /// forest beyond the way in that lies nearest that side, RAID_OUT from
+    /// it; else as far out as there is a way in, up to RAID_DISTANCE from
+    /// the town hall. Somewhere the town hall can be walked to from.
     fn find_raid_from(&self) -> Option<(f32, f32)> {
+        use std::f32::consts::{PI, TAU};
         let (cx, cy) = self.centre();
         let far = self.far.as_ref()?;
         let (toward, spread) = self.raid_bearing(self.raids_sent);
+        let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && far.reaches(x, y) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
+        let ways = &self.world.ways_in;
+        if !ways.is_empty() {
+            let off = |w: &&((f32, f32), (f32, f32))| (((w.0.1 - cy).atan2(w.0.0 - cx) - toward + PI).rem_euclid(TAU) - PI).abs();
+            let mut order: Vec<&((f32, f32), (f32, f32))> = ways.iter().collect();
+            order.sort_by(|a, b| off(a).total_cmp(&off(b)));
+            for &((mx, my), (ox, oy)) in order {
+                if let Some(r) = [1.0, 0.7, 1.3, 0.4].map(|f| f * RAID_OUT).into_iter().find(|&r| open(mx + ox * r, my + oy * r)) {
+                    return Some((mx + ox * r, my + oy * r));
+                }
+            }
+        }
         for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
             for k in 0..24 {
                 // Out from the middle of that side, then either side of it.
                 let off = ((k + 1) / 2) as f32 * spread / 12.0 * if k % 2 == 0 { 1.0 } else { -1.0 };
                 let a = toward + off;
                 let (x, y) = (cx + a.cos() * r, cy + a.sin() * r);
-                if self.world.inside(x as i32, y as i32) && far.reaches(x, y) && !is_water(self.world.ground[self.world.idx(x as usize, y as usize)]) {
+                if open(x, y) {
                     return Some((x, y));
                 }
             }
@@ -152,7 +174,7 @@ impl Game {
                 let door = self.buildings[hub as usize].as_ref().map(|b| b.door_px()).unwrap_or((n.x, n.y));
                 let Some(field) = self.fields.get(hub as usize).and_then(|f| f.as_ref()) else { continue };
                 let mut path = Vec::new();
-                if self.nav.route(field, (n.x, n.y), door, false, n.id, &mut path) {
+                if self.nav.route(field, (n.x, n.y), door, false, n.id, STRAY, &mut path) {
                     (n.path, n.next, n.state, n.dest, n.at) = (path, 0, State::Flee, hub, NONE);
                     break;
                 }
@@ -177,6 +199,9 @@ impl Game {
             self.step_skeleton(s);
         }
         let before = skeletons.len();
+        for s in skeletons.iter().filter(|s| s.hp == 0) {
+            self.leave_remains(s.x, s.y, true);
+        }
         skeletons.retain(|s| s.hp > 0);
         self.slain += (before - skeletons.len()) as u32;
         self.skeletons = skeletons;
@@ -263,7 +288,7 @@ impl Game {
         let along = (SKELETON_SPEED * dx.signum(), SKELETON_SPEED * dy.signum());
         s.look = to;
         for (mx, my) in [(sx, sy), (along.0, 0.0), (0.0, along.1)] {
-            if (mx != 0.0 || my != 0.0) && !self.walled(s.x + mx, s.y + my) {
+            if (mx != 0.0 || my != 0.0) && !self.barred(s.x + mx, s.y + my) {
                 (s.x, s.y) = (s.x + mx, s.y + my);
                 return true;
             }
@@ -274,6 +299,15 @@ impl Game {
     /// Is this pixel inside a building?
     fn walled(&self, x: f32, y: f32) -> bool {
         !self.world.inside(x as i32, y as i32) || stands_up(self.world.cover[self.world.idx(x as usize, y as usize)])
+    }
+
+    /// Off the way, going straight: a building, or water (but for a bridge)
+    /// or a mountain, none of which the dead wade or climb.
+    fn barred(&self, x: f32, y: f32) -> bool {
+        self.walled(x, y) || {
+            let i = self.world.idx(x as usize, y as usize);
+            !passable(self.world.ground[i]) && !is_bridge(self.world.cover[i])
+        }
     }
 
     /// The building, if any, within reach of a skeleton here.
@@ -311,6 +345,9 @@ impl Game {
                 if let Some(n) = self.npcs.iter_mut().find(|n| n.id == id && n.state != State::Gone) {
                     n.state = State::Gone;
                     self.killed += 1;
+                    let (x, y) = (n.x, n.y);
+                    self.leave_remains(x, y, false);
+                    self.lay_out(x, y);
                 }
             }
             Prey::Soldier(id) => {
@@ -327,7 +364,7 @@ impl Game {
 
     /// Sets a building burning, if it can burn: everything but stone - the
     /// town hall and the armory - and what lies on the ground.
-    fn set_alight(&mut self, b: u16) {
+    pub(super) fn set_alight(&mut self, b: u16) {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
         if bd.burning == 0 && bd.built && burns(bd.kind()) {
             bd.burning = 1;
@@ -354,9 +391,10 @@ impl Game {
             }
         }
         for i in gone {
-            let Some((x, y)) = self.buildings[i].as_ref().map(|b| (b.pose.x, b.pose.y)) else { continue };
-            if self.bulldoze(x, y).is_ok() {
+            let Some(pose) = self.buildings[i].as_ref().map(|b| b.pose) else { continue };
+            if self.bulldoze(pose.x, pose.y).is_ok() {
                 self.burnt += 1;
+                self.leave_ruin(pose);
             }
         }
     }
@@ -370,5 +408,5 @@ impl Game {
 /// Everything burns but stone - the town hall and the armory - and what
 /// lies on the ground.
 fn burns(kind: Kind) -> bool {
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard)
 }
