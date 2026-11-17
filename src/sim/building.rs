@@ -60,7 +60,7 @@ pub enum Kind {
     WarStable,
     // A ditch of water before the walls.
     Moat,
-    // A windmill by the river that drains a marsh, then grinds.
+    // A windmill by the river that drains a marsh, for good.
     DrainMill,
     /// Smelts iron ore with coal into iron ingots.
     Smelter,
@@ -510,6 +510,7 @@ impl Kind {
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
             Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
             Kind::Well | Kind::Graveyard | Kind::CharcoalBurner => 1,
+            Kind::DrainMill => DRAIN_CREW,
             _ => 0,
         }
     }
@@ -1391,6 +1392,11 @@ impl Pose {
                 reason = Some("CANNOT BUILD ON WATER");
             } else if world.ground[i] == G_MOUNTAIN {
                 reason = Some("CANNOT BUILD ON MOUNTAINS");
+            } else if world.ground[i] == G_POLDER {
+                // Drained marsh is for farms alone.
+                if self.kind != Kind::Farm {
+                    reason = Some("DRAINED LAND IS FOR FARMS ONLY");
+                }
             } else if self.kind == Kind::DrainMill && world.ground[i] == G_MARSH {
                 // (A drain mill may stand in the marsh it is to drain.)
             } else if !can_build(world.ground[i]) {
@@ -1543,7 +1549,7 @@ impl Pose {
             // The kitchen garden, fenced where it meets a road or a path.
             self.garden(|x, y| {
                 let i = world.idx(x as usize, y as usize);
-                if world.inside(x, y) && world.cover[i] == C_NONE && fertility(world.ground[i]) > 0 {
+                if world.inside(x, y) && world.cover[i] == C_NONE && fertility(world.ground[i]) > 0 && world.ground[i] != G_POLDER {
                     let by_road = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
                         world.inside(x + dx, y + dy) && {
                             let j = world.idx((x + dx) as usize, (y + dy) as usize);

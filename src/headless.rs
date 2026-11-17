@@ -477,7 +477,8 @@ pub fn run(args: &Args) {
         }
         "drain" => {
             // A river with marsh on its east bank and a drain mill on the
-            // bank: its ditches dug, the marsh half dry, and drained.
+            // bank: its crew at the dike and the ditches, the marsh half
+            // dry, and drained.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 440.5, y: 256.5, dx: -1.0, dy: 0.0 });
@@ -503,10 +504,26 @@ pub fn run(args: &Args) {
                 renderer.render(game, &cam, frame, 0.0);
                 save_png(frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
             };
-            shot(&mut game, &mut renderer, &mut frame, DITCH_TICKS + 40, "drain_ditches");
+            // Homes for its crew (nobody takes work without one).
+            for y in [150.5, 180.5, 330.5, 360.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 470.5, y, dx: -1.0, dy: 0.0 });
+            }
+            game.add_settlers(10);
+            game.set_stock(Cargo::Food, 5_000);
+            shot(&mut game, &mut renderer, &mut frame, DAY_TICKS as u64 + DAY_TICKS as u64 / 2, "drain_dike");
+            // On until the earthworks are done and the drying has begun.
+            for _ in 0..20 * DAY_TICKS {
+                if game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).is_some_and(|d| d.from.is_some()) {
+                    break;
+                }
+                game.tick();
+            }
+            shot(&mut game, &mut renderer, &mut frame, 40, "drain_ditches");
             let takes = game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).map_or(0, |d| d.takes());
             shot(&mut game, &mut renderer, &mut frame, takes / 2, "drain_half");
-            shot(&mut game, &mut renderer, &mut frame, takes / 2 + 200, "drain_done");
+            let noon = |t: u64| t + (DAY_TICKS as u64 * 3 / 2 - t % DAY_TICKS as u64) % DAY_TICKS as u64;
+            let wait = noon(game.clock.tick + takes / 2 + 200) - game.clock.tick;
+            shot(&mut game, &mut renderer, &mut frame, wait, "drain_done");
             println!("drain mill now a {}", game.buildings[m as usize].as_ref().map_or("?", |b| b.kind().name()));
         }
         "carry" => {

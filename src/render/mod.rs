@@ -632,6 +632,9 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, sh
     });
 }
 
+/// How far the clouds glide each tick, in world pixels (x, y).
+const CLOUD_DRIFT: (f32, f32) = (0.06, 0.024);
+
 /// The shadows of clouds drifting over the land: soft-edged patches of shade
 /// on everything, in a pattern laid over the whole world that moves on with
 /// the clock. The more cloud, the more shade; none at night or in the rain.
@@ -639,8 +642,9 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     if cam.zoom > 4 || pal.cloud < 0.02 || pal.daylight < 0.05 {
         return;
     }
-    // (Half again as fast as they first drifted.)
-    let t = game.clock.tick as f32 * 1.5;
+    // The whole pattern glides one way, as a piece: a cloud keeps its shape
+    // and moves on across the land, out of sight and off the map.
+    let (drift_x, drift_y) = (game.clock.tick as f32 * CLOUD_DRIFT.0, game.clock.tick as f32 * CLOUD_DRIFT.1);
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom as f32;
     let edge = 250.0 - pal.cloud * 130.0;
@@ -651,7 +655,8 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
         let wy = oy as f32 + (fy as f32 + 0.5) * z;
         for (fx, p) in row.iter_mut().enumerate() {
             let wx = ox as f32 + (fx as f32 + 0.5) * z;
-            let v = at(wx * 0.25 + t * 0.010, wy * 0.25 + t * 0.004) * 0.6 + at(wx * 0.1 - t * 0.002, wy * 0.1 + t * 0.003) * 0.4;
+            let (cx, cy) = (wx - drift_x, wy - drift_y);
+            let v = at(cx * 0.25, cy * 0.25) * 0.6 + at(cx * 0.1, cy * 0.1) * 0.4;
             let dither = (hash2(fx as u32, fy as u32, 11) & 15) as f32 - 7.5;
             let shade = crate::rng::smoothstep(edge - 14.0, edge + 14.0, v + dither);
             if shade > 0.0 {
@@ -1017,7 +1022,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             // A gravedigger walks the way planned while at work, and digs at the plot.
             // A farmer out in the fields, and what the farm is doing there.
             let field = (trade == Some(Kind::Farm) && n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref())).flatten();
-            let digging = trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0;
+            let digging = (trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0)
+                // A drain mill's crew with spades at the dike and the ditches.
+                || (trade == Some(Kind::DrainMill) && n.state == State::Work && (n.tx - n.x).abs() < 0.7 && (n.ty - n.y).abs() < 0.7);
             let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
                 (Act::Walk, Some(p))
             } else if digging {

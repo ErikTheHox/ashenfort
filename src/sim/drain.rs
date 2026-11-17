@@ -1,7 +1,9 @@
-//! Drain mills: a windmill by the river pumps a marsh dry. Its ditches are
-//! dug out through the marsh first; then the marsh dries, the far edge
-//! first and the mill's own ground last, and stays dry for good. Done, the
-//! mill grinds like any windmill.
+//! Drain mills: a windmill by the river pumps a marsh dry. Its crew first
+//! throws up a dike all round the marsh and digs the ditches out through it
+//! (never across a road); then the marsh dries, the far edge first and the
+//! mill's own ground last, into polder - the richest farmland, for farms
+//! alone - while the crew fells the trees standing on it. The mill stays a
+//! drain mill for good.
 
 use super::building::Kind;
 use super::*;
@@ -12,11 +14,29 @@ pub struct Drain {
     pub left: Vec<u32>,
     /// How much marsh there was.
     pub total: u32,
-    /// The ditches' pixels, nearest the mill first, and how many are dug.
+    /// The dike round the marsh, in order round it; the ditches, nearest the
+    /// mill first; the trees standing on the marsh, once it is drying. Each
+    /// with how far the crew has got through it (everything before is done).
+    pub dike: Vec<u32>,
+    pub diked: usize,
     pub ditch: Vec<u32>,
     pub dug: usize,
-    /// The tick the work began.
-    pub from: u64,
+    pub trees: Vec<u32>,
+    pub felled: usize,
+    /// Pixels a crew member is on the way to or working, and since when;
+    /// and pixels no one could get to, given up.
+    pub claimed: Vec<(u32, u64)>,
+    pub given_up: Vec<u32>,
+    /// The tick the drying began: once the dike and the ditches are done.
+    pub from: Option<u64>,
+}
+
+/// What a crew member does at a pixel.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Dig {
+    Dike,
+    Ditch,
+    Fell,
 }
 
 impl Drain {
@@ -30,53 +50,93 @@ impl Drain {
     pub fn takes(&self) -> u64 {
         (YEAR_TICKS as u64 * self.total as u64 / DRAIN_NORMAL).max(YEAR_TICKS as u64 / 4)
     }
+
+    /// Are the dike and the ditches done, so the drying can begin?
+    pub fn earthworks_done(&self) -> bool {
+        self.diked >= self.dike.len() && self.dug >= self.ditch.len()
+    }
+
+    /// Is there work left for the crew?
+    pub fn work_left(&self) -> bool {
+        !self.earthworks_done() || (self.from.is_some() && self.felled < self.trees.len())
+    }
+
+    /// The next pixel for a crew member: the dike first, then the ditches,
+    /// then (while the marsh dries) the trees on it - the first not done and
+    /// not taken by another, a claim lapsing after DIG_CLAIM ticks.
+    pub fn claim(&mut self, world: &World, tick: u64) -> Option<(u32, Dig)> {
+        self.claimed.retain(|&(_, t)| tick < t + DIG_CLAIM);
+        let given_up = &self.given_up;
+        let skip = |p: u32| world.cover[p as usize] >= C_BUILDING || is_road(world.ground[p as usize], world.wear[p as usize]) || given_up.contains(&p);
+        // (Done, or no longer to be done: built on, or a road now.)
+        let dike_done = |p: u32| world.ground[p as usize] == G_DIKE || is_water(world.ground[p as usize]) || skip(p);
+        let ditch_done = |p: u32| world.ground[p as usize] == G_DITCH || is_water(world.ground[p as usize]) || skip(p);
+        let tree_done = |p: u32| world.canopy[p as usize] == 0;
+        while self.diked < self.dike.len() && dike_done(self.dike[self.diked]) {
+            self.diked += 1;
+        }
+        while self.dug < self.ditch.len() && ditch_done(self.ditch[self.dug]) {
+            self.dug += 1;
+        }
+        while self.felled < self.trees.len() && tree_done(self.trees[self.felled]) {
+            self.felled += 1;
+        }
+        let taken = |p: u32, claimed: &[(u32, u64)]| claimed.iter().any(|&(c, _)| c == p);
+        let pick = if self.diked < self.dike.len() {
+            self.dike[self.diked..].iter().copied().find(|&p| !dike_done(p) && !taken(p, &self.claimed)).map(|p| (p, Dig::Dike))
+        } else if self.dug < self.ditch.len() {
+            self.ditch[self.dug..].iter().copied().find(|&p| !ditch_done(p) && !taken(p, &self.claimed)).map(|p| (p, Dig::Ditch))
+        } else if self.from.is_some() {
+            self.trees[self.felled..].iter().copied().find(|&p| !tree_done(p) && !taken(p, &self.claimed)).map(|p| (p, Dig::Fell))
+        } else {
+            None
+        };
+        if let Some((p, _)) = pick {
+            self.claimed.push((p, tick));
+        }
+        pick
+    }
 }
 
 impl Game {
-    /// Every built drain mill: its work planned the first time, then its
-    /// ditches dug out from the mill, then the marsh dried as time goes.
+    /// Every built drain mill: its work planned the first time; once its
+    /// crew has thrown up the dike and dug the ditches, the marsh dries as
+    /// time goes, the farthest first, into polder. The mill stays a drain
+    /// mill for good, keeping it dry.
     pub(super) fn drain_marshes(&mut self) {
         let tick = self.clock.tick;
         for i in 0..self.buildings.len() {
             let Some(pose) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::DrainMill).map(|b| b.pose) else { continue };
             if self.buildings[i].as_ref().is_some_and(|b| b.drain.is_none()) {
-                let plan = self.plan_drain(&pose, tick);
+                let plan = self.plan_drain(&pose);
                 if let Some(b) = self.buildings[i].as_mut() {
                     b.drain = Some(Box::new(plan));
                 }
             }
             let Some(mut d) = self.buildings[i].as_mut().and_then(|b| b.drain.take()) else { continue };
-            let gone = tick.saturating_sub(d.from);
-            // The ditches, out from the mill.
-            let to = (d.ditch.len() as u64 * gone.min(DITCH_TICKS) / DITCH_TICKS) as usize;
-            for &p in &d.ditch[d.dug..to] {
-                let g = &mut self.world.ground[p as usize];
-                if !is_water(*g) {
-                    *g = G_DITCH;
-                }
+            if d.from.is_none() && d.earthworks_done() {
+                // The drying begins, and the trees on the marsh are to come down.
+                d.from = Some(tick);
+                d.trees = d.left.iter().copied().filter(|&p| p % 3 == 0 && self.world.canopy[p as usize] != 0).collect();
             }
-            d.dug = to;
-            // Then the marsh, the farthest first.
-            if gone > DITCH_TICKS {
-                let f = ((gone - DITCH_TICKS) as f32 / d.takes() as f32).min(1.0);
+            if let Some(from) = d.from
+                && !d.left.is_empty()
+            {
+                let f = (tick.saturating_sub(from) as f32 / d.takes() as f32).min(1.0);
                 let keep = (d.total as f32 * (1.0 - f)).ceil() as usize;
                 while d.left.len() > keep {
                     let p = d.left.pop().unwrap() as usize;
                     if self.world.ground[p] == G_MARSH {
-                        self.world.ground[p] = G_GRASS;
+                        self.world.ground[p] = G_POLDER;
+                        self.world.touch(p % self.world.size, p / self.world.size);
                     }
                 }
-            }
-            let finished = gone > DITCH_TICKS && d.left.is_empty();
-            if let Some(b) = self.buildings[i].as_mut() {
-                if finished {
-                    // A windmill now - its sails, not a wheel, though it stands by the water.
-                    b.pose.kind = Kind::Mill;
-                    b.water = WATER_SEARCH;
+                if d.left.is_empty() {
                     self.drained += 1;
-                } else {
-                    b.drain = Some(d);
                 }
+            }
+            if let Some(b) = self.buildings[i].as_mut() {
+                b.drain = Some(d);
             }
         }
     }
@@ -84,7 +144,7 @@ impl Game {
     /// What a drain mill at `pose` has to do: the marsh joined to it within
     /// DRAIN_REACH, and DRAIN_DITCHES ditches out to the far edges of it,
     /// each winding a little, with one more down to the river.
-    fn plan_drain(&self, pose: &super::building::Pose, from: u64) -> Drain {
+    fn plan_drain(&self, pose: &super::building::Pose) -> Drain {
         let w = &self.world;
         let (mx, my) = (pose.x, pose.y);
         let dist = |p: usize| ((p % w.size) as f32 + 0.5 - mx).hypot((p / w.size) as f32 + 0.5 - my);
@@ -102,15 +162,19 @@ impl Game {
                 }
             }
         }
+        // (Across a road over the marsh too: it is a causeway, and the marsh
+        // either side drains alike.)
         let mut marsh = Vec::new();
         while let Some(p) = stack.pop() {
-            marsh.push(p);
+            if w.ground[p] == G_MARSH {
+                marsh.push(p);
+            }
             let (x, y) = ((p % w.size) as i32, (p / w.size) as i32);
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let (nx, ny) = (x + dx, y + dy);
                 if w.inside(nx, ny) {
                     let q = w.idx(nx as usize, ny as usize);
-                    if w.ground[q] == G_MARSH && !seen.contains(&q) && dist(q) <= DRAIN_REACH {
+                    if (w.ground[q] == G_MARSH || w.ground[q] == G_ROAD) && !seen.contains(&q) && dist(q) <= DRAIN_REACH {
                         seen.insert(q);
                         stack.push(q);
                     }
@@ -144,7 +208,8 @@ impl Game {
                     let (x, y) = (x + ox, y + oy);
                     if w.inside(x as i32, y as i32) {
                         let p = w.idx(x as usize, y as usize);
-                        if w.cover[p] < C_BUILDING && !is_water(w.ground[p]) {
+                        // (Never across a road.)
+                        if w.cover[p] < C_BUILDING && !is_water(w.ground[p]) && !is_road(w.ground[p], w.wear[p]) {
                             ditch.insert(p);
                         }
                     }
@@ -168,7 +233,33 @@ impl Game {
         }
         let mut ditch: Vec<u32> = ditch.into_iter().map(|p| p as u32).collect();
         ditch.sort_by(|&a, &b| dist(a as usize).total_cmp(&dist(b as usize)));
+        // The dike: every pixel just outside the marsh to be dried (marsh
+        // beyond the mill's reach included), not water, a road, a building
+        // or a ditch - in order round the marsh's middle, so the crew works
+        // its way along it.
+        let inside: std::collections::HashSet<usize> = marsh.iter().copied().collect();
+        let ditched: std::collections::HashSet<u32> = ditch.iter().copied().collect();
+        let mut dike = std::collections::BTreeSet::new();
+        for &p in &marsh {
+            let (x, y) = ((p % w.size) as i32, (p / w.size) as i32);
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let (nx, ny) = (x + dx, y + dy);
+                if w.inside(nx, ny) {
+                    let q = w.idx(nx as usize, ny as usize);
+                    if !inside.contains(&q) && !is_water(w.ground[q]) && passable(w.ground[q]) && w.cover[q] < C_BUILDING && !is_road(w.ground[q], w.wear[q]) && !ditched.contains(&(q as u32)) {
+                        dike.insert(q);
+                    }
+                }
+            }
+        }
+        let n = marsh.len().max(1) as f32;
+        let (cx, cy) = marsh.iter().fold((0.0f32, 0.0f32), |(sx, sy), &p| (sx + (p % w.size) as f32 / n, sy + (p / w.size) as f32 / n));
+        let mut dike: Vec<u32> = dike.into_iter().map(|p| p as u32).collect();
+        dike.sort_by(|&a, &b| {
+            let ang = |p: u32| ((p as usize / w.size) as f32 - cy).atan2((p as usize % w.size) as f32 - cx);
+            ang(a).total_cmp(&ang(b))
+        });
         let total = marsh.len() as u32;
-        Drain { left: marsh.into_iter().map(|p| p as u32).collect(), total, ditch, dug: 0, from }
+        Drain { left: marsh.into_iter().map(|p| p as u32).collect(), total, dike, diked: 0, ditch, dug: 0, trees: Vec::new(), felled: 0, claimed: Vec::new(), given_up: Vec::new(), from: None }
     }
 }
