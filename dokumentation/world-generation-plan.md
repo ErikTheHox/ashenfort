@@ -1,6 +1,10 @@
 # World generation: research and plan (2026-11-17)
 
-Status: **proposal, not approved**. Nothing here is built yet.
+Status: **built 2026-11-17** on branch `world-gen-plan`, phases 0-4, with the four decisions
+below taken as recommended. The owner also said the old world-generation rules could be dropped,
+so the old river rules (edge to edge, pools, sand bars, no lake near a river) are gone. What came
+of each phase is under *Outcome* at the end. How it works now: [architecture.md](architecture.md)
+(*The land's height*); the rules: [gameplay.md](gameplay.md) (*The valley*, *The land*).
 
 Goal (owner, 2026-11-17): a better looking world. Mountains and rivers that look real, built from a
 height map during creation. A smaller ocean: it is not really part of the game, only an obstacle.
@@ -171,3 +175,30 @@ gives them the same drainage on a plain tilted height map, so the old `River` co
 - Rune Skovbo Johansen, [Fast and Gorgeous Erosion Filter](https://blog.runevision.com/2026/03/)
   ([summary on 80.lv](https://80.lv/articles/fast-terrain-erosion-filter-that-emulates-erosion-without-simulation))
 - Cordonnier et al. 2016, [Large Scale Terrain Generation from Tectonic Uplift and Fluvial Erosion](https://hal.archives-ouvertes.fr/hal-01262376)
+
+## Outcome
+
+Measured on this VM (4 threads), `--scenario map`, 16384 map; "generated in" covers making the
+map and setting up the game:
+
+| | Before | After |
+|---|---|---|
+| Sea | 38.9 % (seed 1), 39.2 % (seed 2) | 15.0 %, 14.5 % |
+| Mountain (impassable) | 0.5 %, 0.4 % | 1.2 %, 1.2 % |
+| Lakes and rivers | 4.5 %, 4.3 % | 5.0 %, 5.8 % |
+| Old roads' bridges (both seeds) | 5, 106 px of water | 14, 265 px, longest 27 px |
+| Generated in | 13.6 s, 13.1 s | 17.2 s, 17.3 s |
+
+- Phase 0: the baseline above.
+- Phase 1 (ddc61bc): height grid; massif and crest band; the bay. More land costs more per pixel
+  than sea, which is most of the extra time.
+- Phase 2 (d1cd65e): erosion filter; the massif made a broad shoulder so it shows; bare slopes
+  above a treeline; stronger slope shading high up. The valley test's mountain limit went from 5 %
+  to 8 % of its 8192 map, because the same range takes four times the share of a quarter-size map.
+- Phase 3 (a51dfb5): drainage rivers and lakes; the land tilts toward the sea and the map's edges
+  (without it, hollows filled into lakes over a fifth of the map); lakes kept off old roads' lines
+  (one road bridged 276 px of lake).
+- Phase 4 (a5b2946): ground from height, steepness and water.
+
+Not done: rivers still show a short straight run here and there where the 16-px grid shows
+through; a finer relief grid (8 px) would help both that and the erosion detail.
