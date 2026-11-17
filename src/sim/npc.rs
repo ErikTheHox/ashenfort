@@ -1357,7 +1357,7 @@ impl Game {
     /// load waiting that a store has room for. NONE if there is nothing to do.
     fn claim_errand(&mut self, n: &mut Npc) -> u16 {
         if let Some(Some(b)) = self.buildings.get(n.site as usize)
-            && (!b.built || self.waiting(b).is_some() || (n.drop != NONE && b.kind().is_store()))
+            && ((!b.built && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
         {
             return n.site;
         }
@@ -1379,7 +1379,7 @@ impl Game {
             // A well, and a woodcutter's hut, are wanted before anything: they
             // count as four times as near.
             let d = if matches!(b.kind(), Kind::Well | Kind::Woodcutter) { dist2(b) / 16.0 } else { dist2(b) };
-            if b.builders < b.kind().max_builders() && d < best_d {
+            if b.builders < b.kind().max_builders() && d < best_d && self.can_build(s) {
                 (best, best_d) = (s, d);
             }
         }
@@ -2547,8 +2547,9 @@ impl Game {
             if self.rng.below(6) == 0 {
                 self.pick_site_spot(n);
             }
-            // Evening, or the job calls: `decide` gives up the site.
-            if phase != Phase::Day || self.has_work(n.job) {
+            // Evening, the job calls, or the site is out of wood or stone:
+            // `decide` gives up the site.
+            if phase != Phase::Day || self.has_work(n.job) || !self.can_build(n.site) {
                 self.decide(n, phase, day);
                 return;
             }
@@ -2558,11 +2559,10 @@ impl Game {
         // Building uses up wood and stone as it goes: the trees felled on the
         // site first, then what has been carried to it (`haul::supplies`) -
         // or, for the town hall, what it holds. With none there the work waits.
-        let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
-        let (wood_due, stone_due) = ((b.progress + 1) * cost / work > b.progress * cost / work, (b.progress + 1) * stone / work > b.progress * stone / work);
+        let work = b.kind().build_work();
+        let (wood_due, stone_due) = due_next(b);
         let site = n.site;
-        let here = |game: &Game, c: Cargo| if game.keeps_stock(site) { game.held_at(site, c) } else { b.goods[c as usize] };
-        if (wood_due && b.felled == 0 && here(self, Cargo::Wood) == 0) || (stone_due && here(self, Cargo::Stone) == 0) {
+        if !self.can_build(site) {
             return;
         }
         if wood_due {
@@ -2588,6 +2588,16 @@ impl Game {
             let (pose, style, progress) = (b.pose, b.style, b.progress as f32 / work as f32);
             pose.stamp(&mut self.world, style, progress, 0);
         }
+    }
+
+    /// Can the next step of work on this site go ahead: is the wood or stone
+    /// it uses there - felled on the site, carried to it, or, for the town
+    /// hall, held in store?
+    pub(super) fn can_build(&self, site: u16) -> bool {
+        let Some(Some(b)) = self.buildings.get(site as usize) else { return false };
+        let (wood_due, stone_due) = due_next(b);
+        let here = |c: Cargo| if self.keeps_stock(site) { self.held_at(site, c) } else { b.goods[c as usize] };
+        !(wood_due && b.felled == 0 && here(Cargo::Wood) == 0) && !(stone_due && here(Cargo::Stone) == 0)
     }
 
     /// Moves straight toward the target without wearing the ground. Returns
@@ -2917,4 +2927,10 @@ impl Game {
             (n.tx, n.ty, n.look) = (tx, ty, if is_pit { centre } else { door });
         }
     }
+}
+
+/// Whether the next step of work on a site uses up a unit of wood, and of stone.
+fn due_next(b: &Building) -> (bool, bool) {
+    let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
+    ((b.progress + 1) * cost / work > b.progress * cost / work, (b.progress + 1) * stone / work > b.progress * stone / work)
 }
