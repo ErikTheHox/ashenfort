@@ -64,7 +64,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
 | `F1` | Help |
-| `F2` | Pixel size |
+| `F2` | Pixel size of the world (the menus keep theirs) |
 | `F11` | Fullscreen |
 
 Start by marking the town hall; a well is marked with it, against its wall. Thirty-two settlers and six children arrive, and build them. From then on they found

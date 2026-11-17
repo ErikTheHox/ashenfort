@@ -76,29 +76,12 @@ pub enum Tone {
 /// One painted pixel over the frame, by its alpha.
 #[inline]
 fn paint(frame: &mut Frame, x: i32, y: i32, c: [u8; 4], tone: Tone) {
-    if c[3] == 0 || x < 0 || y < 0 || x as usize >= frame.w || y as usize >= frame.h {
-        return;
-    }
     let shade = |v: u8| match tone {
-        Tone::Plain => v as u32,
-        Tone::Lit => (v as u32 * 5 / 4 + 10).min(255),
-        Tone::Pressed => v as u32 * 3 / 4,
+        Tone::Plain => v,
+        Tone::Lit => (v as u32 * 5 / 4 + 10).min(255) as u8,
+        Tone::Pressed => (v as u32 * 3 / 4) as u8,
     };
-    let a = c[3] as u32;
-    let p = &mut frame.px[y as usize * frame.w + x as usize];
-    for k in 0..3 {
-        p[k] = ((p[k] as u32 * (255 - a) + shade(c[k]) * a) / 255) as u8;
-    }
-    p[3] = 255;
-}
-
-/// The piece as it is, its top left at (x, y).
-pub fn blit(frame: &mut Frame, s: &Sprite, x: i32, y: i32) {
-    for v in 0..s.h {
-        for u in 0..s.w {
-            paint(frame, x + u, y + v, s.at(u, v), Tone::Plain);
-        }
-    }
+    frame.paint(x, y, [shade(c[0]), shade(c[1]), shade(c[2]), c[3]]);
 }
 
 /// The piece fitted to `w` x `h`: its corners (`edge` in from each side) as
@@ -188,8 +171,11 @@ const GOODS: [&[u8]; 33] = [
     include_bytes!("../../assets/ui/goods/wood_arrows.png"),
 ];
 
-/// The size goods icons are shown at.
+/// The size goods icons take in the layout. On the UI's layer, with its
+/// finer pixels, they are shown at the 32x32 they were painted at.
 pub const ICON: i32 = 16;
+/// The finer pixels the icons are kept at.
+const ICON_FINE: i32 = 32;
 
 impl Sprite {
     /// The piece fitted into a `size` square, keeping its shape, centred:
@@ -232,8 +218,26 @@ impl Sprite {
     }
 }
 
-/// A good's icon (by its place in `Cargo::ALL`), `ICON` pixels square.
-pub fn goods_icon(cargo: usize) -> &'static Sprite {
+/// A good's icon (by its place in `Cargo::ALL`), `ICON` pixels square, its
+/// top left at (x, y): in as much detail as the frame's finer pixels hold.
+pub fn goods_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
-    &ICONS.get_or_init(|| GOODS.iter().map(|b| Sprite::load(b).fit(ICON)).collect())[cargo]
+    icon(frame, &ICONS.get_or_init(|| GOODS.iter().map(|b| Sprite::load(b).fit(ICON_FINE)).collect())[cargo], x, y);
+}
+
+/// The gold coins' icon, as `goods_icon` (gold is not carried, so it is not a
+/// `Cargo`; painted by hand, not PixelLab).
+pub fn gold_icon(frame: &mut Frame, x: i32, y: i32) {
+    static GOLD: OnceLock<Sprite> = OnceLock::new();
+    icon(frame, GOLD.get_or_init(|| Sprite::load(include_bytes!("../../assets/ui/goods/gold.png")).fit(ICON_FINE)), x, y);
+}
+
+fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32) {
+    let side = ICON * frame.detail as i32;
+    let (fx, fy) = (x * frame.detail as i32, y * frame.detail as i32);
+    for v in 0..side {
+        for u in 0..side {
+            frame.paint_fine(fx + u, fy + v, s.at(u * ICON_FINE / side, v * ICON_FINE / side));
+        }
+    }
 }

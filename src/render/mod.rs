@@ -24,20 +24,45 @@ use rayon::prelude::*;
 pub(crate) const EMISSIVE: u8 = 254;
 
 pub struct Frame {
+    /// Size in the pixels drawing counts in.
     pub w: usize,
     pub h: usize,
+    /// Each of those pixels is a `detail` x `detail` block of finer ones, so
+    /// pieces with more to show (the goods icons) can be drawn finer than the
+    /// rest. 1 for the world; the UI's layer has 2.
+    pub detail: usize,
+    /// The finer pixels, `w * detail` by `h * detail`, row-major.
     pub px: Vec<[u8; 4]>,
 }
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, px: vec![[0, 0, 0, 255]; w * h] }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h] }
+    }
+
+    /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
+    pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail] }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
         if w != self.w || h != self.h {
-            *self = Frame::new(w, h);
+            *self = if self.detail == 1 { Frame::new(w, h) } else { Frame::layer(w, h, self.detail) };
         }
+    }
+
+    /// Clears a layer.
+    pub fn clear(&mut self) {
+        self.px.fill([0; 4]);
+    }
+
+    /// Size in finer pixels.
+    pub fn pw(&self) -> usize {
+        self.w * self.detail
+    }
+
+    pub fn ph(&self) -> usize {
+        self.h * self.detail
     }
 
     /// RGBA8 bytes, row-major, ready for a texture upload or a PNG.
@@ -45,36 +70,64 @@ impl Frame {
         self.px.as_flattened()
     }
 
+    /// Each finer pixel of the pixel at (x, y), if it is on the frame.
     #[inline]
-    pub fn put(&mut self, x: i32, y: i32, c: Rgb) {
+    fn each(&mut self, x: i32, y: i32, f: impl Fn(&mut [u8; 4])) {
         if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
-            self.px[y as usize * self.w + x as usize] = [c[0], c[1], c[2], 255];
+            let d = self.detail;
+            if d == 1 {
+                f(&mut self.px[y as usize * self.w + x as usize]);
+                return;
+            }
+            let pw = self.w * d;
+            for v in 0..d {
+                let at = (y as usize * d + v) * pw + x as usize * d;
+                self.px[at..at + d].iter_mut().for_each(&f);
+            }
         }
     }
 
-    /// Alpha blend, `a` in 0..=256.
+    #[inline]
+    pub fn put(&mut self, x: i32, y: i32, c: Rgb) {
+        self.each(x, y, |p| *p = [c[0], c[1], c[2], 255]);
+    }
+
     /// A pixel that shines by its own light: night does not darken it.
     #[inline]
     pub fn glow(&mut self, x: i32, y: i32, c: Rgb) {
-        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
-            self.px[y as usize * self.w + x as usize] = [c[0], c[1], c[2], EMISSIVE];
-        }
+        self.each(x, y, |p| *p = [c[0], c[1], c[2], EMISSIVE]);
     }
 
+    /// Alpha blend, `a` in 0..=256.
     #[inline]
     pub fn blend(&mut self, x: i32, y: i32, c: Rgb, a: u32) {
-        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
-            let p = &mut self.px[y as usize * self.w + x as usize];
+        self.each(x, y, |p| {
             for k in 0..3 {
                 p[k] = ((p[k] as u32 * (256 - a) + c[k] as u32 * a) >> 8) as u8;
             }
+        });
+    }
+
+    /// Paints `c` over the pixel at (x, y) by its alpha (0..=255). On a clear
+    /// pixel of a layer it is laid as it is, see-through where it is.
+    #[inline]
+    pub fn paint(&mut self, x: i32, y: i32, c: [u8; 4]) {
+        self.each(x, y, |p| over(p, c));
+    }
+
+    /// `paint` on one finer pixel, at (fx, fy) in finer pixels.
+    #[inline]
+    pub fn paint_fine(&mut self, fx: i32, fy: i32, c: [u8; 4]) {
+        if fx >= 0 && fy >= 0 && (fx as usize) < self.pw() && (fy as usize) < self.ph() {
+            let at = fy as usize * self.pw() + fx as usize;
+            over(&mut self.px[at], c);
         }
     }
 
     pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
         for yy in y.max(0)..(y + h).min(self.h as i32) {
             for xx in x.max(0)..(x + w).min(self.w as i32) {
-                self.px[yy as usize * self.w + xx as usize] = [c[0], c[1], c[2], 255];
+                self.put(xx, yy, c);
             }
         }
     }
@@ -93,6 +146,22 @@ impl Frame {
         self.rect(x, y, 1, h, c);
         self.rect(x + w - 1, y, 1, h, c);
     }
+}
+
+#[inline]
+fn over(p: &mut [u8; 4], c: [u8; 4]) {
+    if c[3] == 0 {
+        return;
+    }
+    if p[3] == 0 {
+        *p = c;
+        return;
+    }
+    let a = c[3] as u32;
+    for k in 0..3 {
+        p[k] = ((p[k] as u32 * (255 - a) + c[k] as u32 * a) / 255) as u8;
+    }
+    p[3] = 255;
 }
 
 /// Where the view is centred, and how many world pixels one framebuffer pixel covers.

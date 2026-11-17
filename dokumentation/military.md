@@ -79,7 +79,8 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 - **War panel:** opened by clicking a chamber of war, or the "WAR" line on the town screen. It
   shows the soldiers and those who can be spared, the spawn point, and each garrison: soldiers
   raised of the levy, `-5` `+5`, whether the levy takes working folk, the mode, and the rally
-  point (set, move, call in). Setting a flag, the next click on the map places it.
+  point (set, move, call in). Setting a flag, the next click on the map places it. A table,
+  figures at the right; drag it by any part that is not a button.
 - **War stats** at the top of the war panel: the next raid - its day, how many days off, and
   the side it comes from (the east, then the south or north, then any side) - or that one is
   due today; what is on the map (the dead, our soldiers out, lances); the soldiers under arms by

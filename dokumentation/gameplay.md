@@ -101,8 +101,7 @@ six). The top bar shows how many lived-in houses had no water this morning, and 
 house says so.
 
 Water helps the fields: a farm near water gives up to 25% more, falling to nothing 200 pixels
-out, and one with no water within 400 pixels gives 10% less. The line under the cursor while
-placing a farm shows it.
+out, and one with no water within 400 pixels gives 10% less.
 
 A mill within 30 pixels of water is a watermill and grinds twice as fast, steadily. Any other
 mill is a windmill: its sails turn with the wind, facing into it, and it grinds from less than
@@ -530,9 +529,6 @@ While you place a farm, the ground it could reach is tinted:
 | Faint orange | Another farm already reaches this ground (neighbours can work it together) |
 | Thin tint | Forest: good land once cleared, which is slow |
 
-A line under the cursor gives the sum: how good the field would be, how many people it would
-feed, and how much forest stands in the way.
-
 Villagers found buildings only where they can walk to.
 
 Each farm chooses for itself what to grow or keep, and chooses again every spring, so farms
@@ -806,17 +802,23 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 
 The top bar shows the people (how many, children, free beds, without work, homeless, on their
 way; pointing at the number lists grown-ups and children, who works and who does not, and the
-travellers) and every good in store as a small picture with a number; pointing at one names it and
-gives its limit and yesterday's coming and going. The build menu shows each building as a picture of
-what it is for, with its key in the corner; pointing at one names it.
+travellers), then the village's gold and every good in store as a small picture with a number,
+each on a chip rimmed with iron. Pointing at the gold gives the taxes a day. Pointing at one shows a table: the good, how much is in store, and how that changed
+yesterday - green up, red down; the food chip lists the whole larder. Placing a building shows
+no note: the ghost is green or red, and a refused site says why when clicked. The build menu is a row of
+categories along the bottom; clicking one opens a list rising from it, a row to each building:
+its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
+employs and what it makes, beside the list.
 
 `Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
 trades from the one filled first to the one filled last, each with its hands at work out of the
 places there are. Food comes first to begin with, then warmth, then the rest. A click on a trade
 moves it up one place; people then move to it from the trades below. The screen also shows who
-has no work and whether they are building, carrying or idle; yesterday's food and wood, in and out; and the
-outlook for the year - people gained and lost, how many days the food will last against the days
-to harvest, and whether the wood will cover winter.
+has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
+and the outlook for the year - people gained less lost, how many days the food will last against
+the days to harvest, and the fuel against what winter needs. It is a table: names at the left,
+figures at the right, changes as one figure in green or red. It and the war panel can be dragged
+anywhere by any part that is not clicked.
 
 While a mine is being placed, the view is tinted green where a mine would have enough to dig and
 red where it would not.
