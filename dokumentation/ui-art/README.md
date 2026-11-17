@@ -1,0 +1,23 @@
+# UI art: oak, iron and parchment
+
+The UI's boxes are painted pieces made with PixelLab (2026-11-17), not flat
+dark rectangles: style sample 2 of `styles.png` chosen by the owner, the
+rest generated in its colours (`pieces.png`).
+
+- `assets/ui/panel.png` - a window: oak frame, round iron bolts at the
+  corners, parchment. The war panel, store panel, people panel and help.
+- `assets/ui/frame.png` - a thin oak frame round parchment: cards under the
+  cursor, the menu card, the top bar's notes.
+- `assets/ui/button.png` - an oak plank with iron bands: the top bar and
+  the build menu's board (darker), category tabs and speed buttons.
+- `assets/ui/bar.png` - a long beam with bolted iron bands: along the top
+  of the build menu.
+- `assets/ui/slot.png` - an iron-rimmed recess: each building in the menu.
+
+Pictures (320x180 UI, the smallest screen):
+- `before_war_panel.png` - the war panel as it was.
+- `ui_war_panel.png`, `ui_store_hall.png`, `ui_people.png` - panels.
+- `ui_larder.png`, `ui_hover_hall.png`, `ui_card.png` - notes and cards.
+- `ui_village.png` - the top bar and the build menu.
+
+How the pieces are made and drawn: `dokumentation/architecture.md`, "UI art".

@@ -3,7 +3,7 @@
 
 use crate::config::*;
 use crate::render::font::{text, text_shadow, text_width};
-use crate::render::{Camera, Frame, Renderer};
+use crate::render::{art, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, water_bonus, Soil};
 use crate::sim::npc::{recipe, Cargo};
@@ -1278,7 +1278,23 @@ const INK: [u8; 3] = [222, 214, 196];
 const DIM: [u8; 3] = [150, 142, 128];
 const WARN: [u8; 3] = [255, 190, 120];
 const GOOD: [u8; 3] = [170, 220, 150];
-const PANEL: [u8; 3] = [18, 16, 16];
+
+/// Ink on parchment: the light colours of text on the dark board, written
+/// dark for the parchment panels and notes.
+fn ink(c: [u8; 3]) -> [u8; 3] {
+    match c {
+        INK => [46, 32, 22],
+        DIM => [104, 80, 56],
+        WARN => [150, 46, 26],
+        GOOD => [40, 92, 34],
+        // Anything else: as dark as it needs to be to read on the paper.
+        [r, g, b] => [r / 3, g / 3, b / 3],
+    }
+}
+
+/// How far in a panel's text sits from its frame, and a note's.
+const PANEL_PAD: i32 = 14;
+const NOTE_PAD: i32 = 7;
 
 pub struct Session {
     pub game: Game,
@@ -1739,13 +1755,14 @@ impl Session {
             // the figures. Too long for the screen, lines are broken at their dashes.
             let mut lines: Vec<(String, [u8; 3])> = wrap(&line, fw as i32 - 16).into_iter().map(|l| (l, color)).collect();
             lines.extend(details.iter().flat_map(|d| wrap(d, fw as i32 - 16)).map(|l| (l, DIM)));
-            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 8;
-            let h = lines.len() as i32 * 8 + 4;
+            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let h = lines.len() as i32 * 8 + 2 * NOTE_PAD - 2;
             let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
-            let y = (input.my + 12).min(menu_top - 6 - h).max(TOP_BAR + 1);
-            frame.rect_blend(x, y, w, h, PANEL, 200);
+            // (Above the hint line over the menu.)
+            let y = (input.my + 12).min(menu_top - 24 - h).max(TOP_BAR + 1);
+            art::note_box(frame, x, y, w, h);
             for (k, (part, colour)) in lines.iter().enumerate() {
-                text(frame, x + 4, y + 3 + 8 * k as i32, part, *colour);
+                text(frame, x + NOTE_PAD, y + NOTE_PAD + 8 * k as i32, part, ink(*colour));
             }
         }
 
@@ -2083,10 +2100,10 @@ impl Session {
             ("TAB OR TOWN HALL: HIDE".to_string(), DIM),
         ];
         let lines: Vec<(String, [u8; 3])> = lines.into_iter().chain(trades).chain(rest).collect();
-        let w = (lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8).max(PEOPLE_W);
-        frame.rect_blend(0, TOP_BAR, w, lines.len() as i32 * 7 + 5, PANEL, 170);
+        let w = (lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 2 * PANEL_PAD).max(PEOPLE_W);
+        art::panel_box(frame, 0, TOP_BAR + 2, w, lines.len() as i32 * 7 + 2 * PANEL_PAD - 2);
         for (i, (line, color)) in lines.iter().enumerate() {
-            text(frame, 4, TOP_BAR + 3 + i as i32 * 7, line, *color);
+            text(frame, PANEL_PAD, TOP_BAR + 2 + PANEL_PAD + i as i32 * 7, line, ink(*color));
         }
     }
 
@@ -2171,7 +2188,8 @@ impl Session {
         }
         let lines = self.war_lines();
         let w = lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8;
-        Some((fw - w, TOP_BAR + 1, w, lines.len() as i32 * 7 + 5))
+        // (Inside its frame, which stays on the screen.)
+        Some((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD, w, lines.len() as i32 * 7 + 5))
     }
 
     /// The clickable part of the war panel under the mouse, if any.
@@ -2235,15 +2253,17 @@ impl Session {
     /// that can be clicked lit up under the mouse.
     fn draw_war(&self, frame: &mut Frame, over: Option<WarAct>) {
         let Some((x, y, w, h)) = self.war_panel(frame.w as i32) else { return };
-        frame.rect_blend(x, y, w, h, PANEL, 214);
+        let pad = PANEL_PAD - 3;
+        art::panel_box(frame, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
         for (row, (line, colour, acts)) in self.war_lines().iter().enumerate() {
             let ly = y + 3 + row as i32 * 7;
-            text(frame, x + 3, ly, line, *colour);
+            text(frame, x + 3, ly, line, ink(*colour));
+            // What can be clicked: inked in a darker box, lit under the mouse.
             for &(at, len, act) in acts {
                 let lit = over == Some(act);
                 let (bx, bw) = (x + 3 + at as i32 * 4 - 1, len as i32 * 4 + 1);
-                frame.rect_blend(bx, ly - 1, bw, 7, if lit { [200, 170, 110] } else { [110, 100, 86] }, if lit { 120 } else { 60 });
-                text(frame, x + 3 + at as i32 * 4, ly, &line[at..at + len], if lit { [255, 236, 190] } else { INK });
+                frame.rect_blend(bx, ly - 1, bw, 7, if lit { [120, 70, 30] } else { [120, 92, 62] }, if lit { 150 } else { 70 });
+                text(frame, x + 3 + at as i32 * 4, ly, &line[at..at + len], if lit { [255, 236, 190] } else { ink(INK) });
             }
         }
     }
@@ -2289,7 +2309,7 @@ impl Session {
     fn store_panel(&self, fw: i32) -> Option<(i32, i32, i32, i32)> {
         let goods = self.store_goods()?.len();
         let w = goods.div_ceil(STORE_ROWS) as i32 * STORE_COL + 6;
-        Some((fw - w, TOP_BAR + 1, w, (STORE_HEAD + goods.min(STORE_ROWS) as i32) * 7 + 5))
+        Some((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD, w, (STORE_HEAD + goods.min(STORE_ROWS) as i32) * 7 + 5))
     }
 
     /// The good whose line of the store's panel the mouse is on, and how the
@@ -2311,24 +2331,25 @@ impl Session {
     fn draw_store(&self, frame: &mut Frame, over: Option<Cargo>) {
         let (Some(goods), Some((x, y, w, h))) = (self.store_goods(), self.store_panel(frame.w as i32)) else { return };
         let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) else { return };
-        frame.rect_blend(x, y, w, h, PANEL, 214);
-        text(frame, x + 3, y + 3, &format!("{} GOODS", b.kind().name()), INK);
-        text(frame, x + 3, y + 10, "CLICK A LINE TO CHANGE IT", DIM);
+        let pad = PANEL_PAD - 3;
+        art::panel_box(frame, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
+        text(frame, x + 3, y + 3, &format!("{} GOODS", b.kind().name()), ink(INK));
+        text(frame, x + 3, y + 10, "CLICK A LINE TO CHANGE IT", ink(DIM));
         for (i, &c) in goods.iter().enumerate() {
             let (cx, cy) = (x + 3 + (i / STORE_ROWS) as i32 * STORE_COL, y + 3 + (STORE_HEAD + (i % STORE_ROWS) as i32) * 7);
             if over == Some(c) {
-                frame.rect_blend(cx - 1, cy - 1, STORE_COL - 2, 7, [120, 110, 96], 90);
+                frame.rect_blend(cx - 1, cy - 1, STORE_COL - 2, 7, [120, 92, 62], 70);
             }
             let (policy, flow) = (b.policy[c as usize], b.flow[c as usize]);
             let held = b.goods[c as usize];
-            text(frame, cx, cy, &format!("{:<11}{:>4}/{:<4}", c.name(), held, b.room(c as usize)), if held > 0 { INK } else { DIM });
+            text(frame, cx, cy, &format!("{:<11}{:>4}/{:<4}", c.name(), held, b.room(c as usize)), ink(if held > 0 { INK } else { DIM }));
             let mode = if policy == Flow::Auto { format!("A-{}", flow.name()) } else { policy.name().to_string() };
             let colour = match flow {
                 Flow::Pull => GOOD,
                 Flow::Empty => WARN,
                 _ => DIM,
             };
-            text(frame, cx + 21 * 4, cy, &mode, colour);
+            text(frame, cx + 21 * 4, cy, &mode, ink(colour));
         }
     }
 
@@ -2402,7 +2423,7 @@ impl Session {
     fn draw_hud(&self, frame: &mut Frame, rows: &[Vec<(&str, Button)>; 2], layouts: [&Layout; 2], hover: Option<(usize, usize)>, speed_x: impl Fn(i32) -> i32) {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
-        frame.rect_blend(0, 0, fw, TOP_BAR, PANEL, 196);
+        art::button_box(frame, 0, 0, fw, TOP_BAR, art::Tone::Pressed);
         // Both rows stop short of the speed buttons and the date at the right.
         let right = speed_x(0) - 6;
         let put = |frame: &mut Frame, x: &mut i32, y: i32, s: String, c: [u8; 3]| {
@@ -2480,7 +2501,7 @@ impl Session {
             let label = if k == 0 { "II".to_string() } else { format!("X{}", SPEEDS[k as usize - 1]) };
             let on = if k == 0 { self.paused } else { !self.paused && self.speed == k as usize - 1 };
             let bx = speed_x(k);
-            frame.outline(bx, 1, SPEED_W, 8, if on { [226, 172, 88] } else { [70, 64, 58] });
+            art::button_box(frame, bx, 1, SPEED_W, 9, if on { art::Tone::Lit } else { art::Tone::Plain });
             text(frame, bx + (SPEED_W - text_width(&label)) / 2, 3, &label, if on { [250, 226, 170] } else { DIM });
         }
         let hours = g.clock.day_frac() * 24.0;
@@ -2502,12 +2523,11 @@ impl Session {
                 format!("WITHOUT WORK {}: BUILDING {}, CARRYING {}, IDLE {}", census.no_job, census.building, census.carrying, census.no_job - census.building - census.carrying),
                 format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
             ];
-            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 8;
-            let h = lines.len() as i32 * 8 + 4;
-            frame.rect_blend(2, TOP_BAR + 1, w, h, PANEL, 236);
-            frame.outline(2, TOP_BAR + 1, w, h, [110, 100, 86]);
+            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let h = lines.len() as i32 * 8 + 2 * NOTE_PAD - 2;
+            art::note_box(frame, 2, TOP_BAR + 3, w, h);
             for (k, line) in lines.iter().enumerate() {
-                text(frame, 6, TOP_BAR + 4 + 8 * k as i32, line, INK);
+                text(frame, 2 + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD + 8 * k as i32, line, ink(INK));
             }
         } else if larder {
             // Every kind of food in store, each with its icon.
@@ -2522,21 +2542,20 @@ impl Session {
                     (c as usize, format!("{} {} OF {}{markets} - YESTERDAY +{} -{}", c.name(), g.stock(c), g.capacity(c), flow[0], flow[1]))
                 })
                 .collect();
-            let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + 22;
-            let h = lines.len() as i32 * 14 + 4;
+            let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + 18 + 2 * NOTE_PAD;
+            let h = lines.len() as i32 * 14 + 2 * NOTE_PAD - 2;
             let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
-            frame.rect_blend(tx, TOP_BAR + 1, w, h, PANEL, 236);
-            frame.outline(tx, TOP_BAR + 1, w, h, [110, 100, 86]);
+            art::note_box(frame, tx, TOP_BAR + 3, w, h);
             for (k, (cargo, line)) in lines.iter().enumerate() {
-                let y = TOP_BAR + 3 + k as i32 * 14;
-                draw_icon(frame, *cargo, tx + 3, y);
-                text(frame, tx + 18, y + 4, line, if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK });
+                let y = TOP_BAR + 3 + NOTE_PAD - 1 + k as i32 * 14;
+                draw_icon(frame, *cargo, tx + NOTE_PAD, y);
+                text(frame, tx + NOTE_PAD + 16, y + 4, line, ink(if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK }));
             }
         } else if let Some(line) = pointed {
-            let w = text_width(&line) + 6;
+            let w = text_width(&line) + 2 * NOTE_PAD;
             let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
-            frame.rect_blend(tx, TOP_BAR + 1, w, 9, PANEL, 230);
-            text(frame, tx + 3, TOP_BAR + 3, &line, INK);
+            art::note_box(frame, tx, TOP_BAR + 3, w, 6 + 2 * NOTE_PAD - 2);
+            text(frame, tx + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD, &line, ink(INK));
         }
 
         if self.people && g.hall.is_some() {
@@ -2546,8 +2565,8 @@ impl Session {
         // Build menu: on a panel across the bottom, the open category's
         // buildings above the row of categories.
         let top = if rows[0].is_empty() { layouts[1].y } else { layouts[0].y } - 3;
-        frame.rect_blend(0, top, fw, fh - top, PANEL, 214);
-        frame.rect(0, top, fw, 1, [86, 76, 64]);
+        art::button_box(frame, 0, top, fw, fh - top, art::Tone::Pressed);
+        art::beam(frame, 0, top, fw);
         for (r, row) in rows.iter().enumerate() {
             for (i, (label, button)) in row.iter().enumerate() {
                 let (bx, by) = layouts[r].button(i);
@@ -2556,15 +2575,14 @@ impl Session {
                     Button::Tab(c) => self.menu == Some(c),
                 };
                 let (w, h) = (layouts[r].w, layouts[r].h);
-                frame.rect(bx, by, w, h, if active { [52, 42, 32] } else if r == 1 { [30, 26, 24] } else { [24, 21, 19] });
-                let edge = if active {
-                    [226, 172, 88]
-                } else if hover == Some((r, i)) {
-                    [150, 140, 120]
+                let tone = if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
+                // Buildings in iron-rimmed slots, categories on planks.
+                if r == 0 {
+                    art::slot_box(frame, bx, by, w, h, tone);
                 } else {
-                    [70, 64, 58]
-                };
-                frame.outline(bx, by, w, h, edge);
+                    art::button_box(frame, bx, by, w, h, tone);
+                }
+                let edge = [226, 172, 88];
                 match *button {
                     // A building: its picture, its key in the corner.
                     // Dimmed while the woodpile cannot pay for it.
@@ -2574,7 +2592,9 @@ impl Session {
                             _ => None,
                         };
                         draw_picture(frame, building_icon(kind), bx, by, 2);
-                        frame.outline(bx, by, w, h, edge);
+                        if active {
+                            frame.outline(bx, by, w, h, edge);
+                        }
                         if kind.is_some_and(|k| k.wood_cost() > g.wood || k.stone_cost() > g.stone) {
                             frame.rect_blend(bx + 1, by + 1, w - 2, h - 2, [0, 0, 0], 130);
                         }
@@ -2600,7 +2620,7 @@ impl Session {
         };
         let pointed_tool = hover.filter(|&(r, _)| r == 0).map(|(_, i)| rows[0][i].0);
         if self.message_time > 0.0 {
-            centred(frame, layout.y - 9, &self.message, WARN);
+            centred(frame, layout.y - 16, &self.message, WARN);
         } else if let Some(label) = pointed_tool {
             // A card for the building under the cursor: what it costs, who
             // lives or works there, and what it makes.
@@ -2638,13 +2658,12 @@ impl Session {
                 lines.push(("REMOVES A BUILDING OR SITE".to_string(), DIM));
             }
             let lines: Vec<(String, [u8; 3])> = lines.into_iter().flat_map(|(l, c)| wrap(&l, fw - 16).into_iter().map(move |part| (part, c))).collect();
-            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 10;
-            let h = lines.len() as i32 * 8 + 6;
-            let (x, y) = ((fw - w) / 2, layout.y - 6 - h);
-            frame.rect_blend(x, y, w, h, PANEL, 236);
-            frame.outline(x, y, w, h, [110, 100, 86]);
+            let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let h = lines.len() as i32 * 8 + 2 * NOTE_PAD - 2;
+            let (x, y) = ((fw - w) / 2, layout.y - 10 - h);
+            art::note_box(frame, x, y, w, h);
             for (k, (line, colour)) in lines.iter().enumerate() {
-                text(frame, x + 5, y + 4 + 8 * k as i32, line, *colour);
+                text(frame, x + NOTE_PAD, y + NOTE_PAD + 8 * k as i32, line, ink(*colour));
             }
         } else if matches!(self.tool, Tool::Build(_)) {
             let hint = if matches!(self.tool, Tool::Build(k) if k.is_home()) {
@@ -2652,11 +2671,11 @@ impl Session {
             } else {
                 "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"
             };
-            centred(frame, layout.y - 9, hint, DIM);
+            centred(frame, layout.y - 16, hint, DIM);
         } else if g.grace_left() > 0 {
             // One line at a time above the menu: this one only when nothing else has it.
             let hours = g.grace_left() * 24 / DAY_TICKS as u64 + 1;
-            centred(frame, layout.y - 9, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
+            centred(frame, layout.y - 16, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
         }
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
             centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);
@@ -2666,13 +2685,12 @@ impl Session {
         }
 
         if self.help {
-            let w = HELP.iter().map(|l| text_width(l)).max().unwrap_or(0) + 12;
-            let h = HELP.len() as i32 * 8 + 10;
+            let w = HELP.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * PANEL_PAD + 4;
+            let h = HELP.len() as i32 * 8 + 2 * PANEL_PAD + 2;
             let (hx, hy) = ((fw - w) / 2, (fh - h) / 2);
-            frame.rect_blend(hx, hy, w, h, PANEL, 226);
-            frame.outline(hx, hy, w, h, [110, 100, 86]);
+            art::panel_box(frame, hx, hy, w, h);
             for (i, line) in HELP.iter().enumerate() {
-                text(frame, hx + 6, hy + 6 + i as i32 * 8, line, INK);
+                text(frame, hx + PANEL_PAD + 2, hy + PANEL_PAD + 2 + i as i32 * 8, line, ink(INK));
             }
         }
     }

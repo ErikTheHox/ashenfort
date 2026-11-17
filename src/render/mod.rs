@@ -1,5 +1,6 @@
 //! CPU renderer: composes the visible part of the world into a small framebuffer.
 
+pub mod art;
 pub mod figure;
 pub mod font;
 mod bubbles;
