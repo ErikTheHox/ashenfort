@@ -1357,6 +1357,9 @@ impl Game {
             }
         }
         let door = self.check_place(&pose)?;
+        // A cottage's kitchen garden goes on the side with the most free
+        // ground that grows: behind it, or beside it.
+        let pose = if pose.kind == Kind::House { self.garden_side(pose) } else { pose };
         let style = (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8;
         // The trees that stood on the site are the first of its timber.
         let timber = pose.clear_ground(&mut self.world, door) / CANOPY_PER_WOOD;
@@ -1512,6 +1515,25 @@ impl Game {
         };
         self.tally(Cargo::Wood, timber, 0);
         Ok(idx as u16)
+    }
+
+    /// A cottage with its garden on whichever side - behind it, or to its
+    /// left or right - has most free ground that grows (a little chance
+    /// mixed in, so a row does not all match; behind, on a tie).
+    fn garden_side(&self, pose: Pose) -> Pose {
+        let w = &self.world;
+        let free = |side: u8| {
+            let mut n = 0u32;
+            Pose { span: side, ..pose }.garden(|x, y| {
+                if w.inside(x, y) {
+                    let i = w.idx(x as usize, y as usize);
+                    n += (w.cover[i] == C_NONE && fertility(w.ground[i]) > 0 && !is_road(w.ground[i], w.wear[i])) as u32;
+                }
+            });
+            n + hash2(pose.x as u32, pose.y as u32, 67 + side as u32) % 20
+        };
+        let side = [0u8, 1, 2].into_iter().max_by_key(|&s| (free(s), s == 0)).unwrap_or(0);
+        Pose { span: side, ..pose }
     }
 
     /// Two storage yards, standing at once, in the back corners of the town
@@ -2197,6 +2219,7 @@ impl Game {
             for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0) {
                 let food = b.pose.garden_food(harvest);
                 b.goods[Cargo::Food as usize] += food;
+                b.made[0] += food;
                 grown += food;
             }
             self.tally(Cargo::Food, grown, 0);

@@ -623,7 +623,9 @@ impl Kind {
 pub struct Pose {
     pub kind: Kind,
     /// A bridge's half-length, fitted to the water it crosses (0: the
-    /// longest, BRIDGE_LONGEST). Nothing else uses it.
+    /// longest, BRIDGE_LONGEST); a market set up by the villagers (1); and
+    /// for a cottage, the side its kitchen garden is on (0 behind, 1 to its
+    /// left, 2 to its right).
     pub span: u8,
     pub x: f32,
     pub y: f32,
@@ -931,6 +933,8 @@ impl Pose {
                         1 if pv > 0.5 => along(-3.5),
                         1 => across(-4.5),
                         2 => along(-3.5),
+                        4 if pv > 0.5 => along(0.0),
+                        4 => across(-4.5),
                         _ => pyramid(style, soot as i32),
                     }
                 }
@@ -1509,10 +1513,17 @@ impl Pose {
                     world.canopy[i] = 0;
                 }
             });
+            // The kitchen garden, fenced where it meets a road or a path.
             self.garden(|x, y| {
                 let i = world.idx(x as usize, y as usize);
                 if world.inside(x, y) && world.cover[i] == C_NONE && fertility(world.ground[i]) > 0 {
-                    world.cover[i] = C_GARDEN;
+                    let by_road = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                        world.inside(x + dx, y + dy) && {
+                            let j = world.idx((x + dx) as usize, (y + dy) as usize);
+                            is_road(world.ground[j], world.wear[j])
+                        }
+                    });
+                    world.cover[i] = if by_road { C_FIELD_FENCE } else { C_GARDEN };
                     world.canopy[i] = 0;
                 }
             });
@@ -1525,8 +1536,15 @@ impl Pose {
             return;
         }
         let back = -self.front();
+        // Behind the house, or beside it on the side it was given.
+        let side = self.span;
         self.pixels(14.0, |x, y, u, v| {
-            if u.abs() < 9.0 && v < back - 2.0 && v > back - 12.0 {
+            let here = match side {
+                1 => u < -11.5 && u > -21.5 && v.abs() < 9.0,
+                2 => u > 11.5 && u < 21.5 && v.abs() < 9.0,
+                _ => u.abs() < 9.0 && v < back - 2.0 && v > back - 12.0,
+            };
+            if here {
                 f(x, y);
             }
         });
@@ -1590,7 +1608,7 @@ impl Pose {
                     }
                 }
                 // Crates stacked behind some cottages, by the woodbox.
-                if self.kind == Kind::House && self.house_shape().0 == 3 {
+                if self.kind == Kind::House && h % 4 == 3 {
                     for (u, v) in [(-9.0, -12.0), (-5.0, -12.0), (-9.0, -16.0)] {
                         for (du, dv, m) in CRATE {
                             put(u + du, v + dv, m);
@@ -2008,13 +2026,14 @@ impl Pose {
         self.world(PIER_TIP.0, PIER_TIP.1)
     }
 
-    /// A cottage's shape, from where it stands: 0 or 3 under a hipped roof
-    /// (3 with crates stacked behind), 1 an L with a garden in its front
-    /// corner, 2 a narrow gabled house with a garden all down one side; and
-    /// whether it is mirrored. The footprint is the same square for all.
+    /// A cottage's shape, from where it stands: 1 an L with a garden bed in
+    /// its front corner, 2 a narrow gabled house with a bed all down one side,
+    /// 4 a T - a gabled house across the back and a wing down to the door -
+    /// with beds in both front corners; and whether it is mirrored. The plot
+    /// is the same square for all.
     pub fn house_shape(&self) -> (u8, bool) {
         let h = hash2(self.x as u32, self.y as u32, 66);
-        ((h % 4) as u8, (h >> 8) & 1 == 1)
+        ([1, 2, 4][(h % 3) as usize], (h >> 8) & 1 == 1)
     }
 
     /// Is this pixel of a cottage's square (walls included) its garden?
@@ -2024,22 +2043,29 @@ impl Pose {
         }
         let (shape, flip) = self.house_shape();
         let qu = if flip { -u } else { u };
-        qu > 2.5 && (shape == 2 || (shape == 1 && v > 0.5))
+        (qu > 2.5 && (shape == 2 || (shape == 1 && v > 0.5))) || (shape == 4 && v > 0.5 && qu.abs() > 3.5)
     }
 
     /// The front of a home that is house, not garden: its middle across, and half its width.
     fn frontage(&self) -> (f32, f32) {
         let (shape, flip) = self.house_shape();
-        if self.kind == Kind::House && (shape == 1 || shape == 2) { (if flip { 3.5 } else { -3.5 }, 6.0) } else { (0.0, 9.0) }
+        if self.kind == Kind::House && (shape == 1 || shape == 2) {
+            (if flip { 3.5 } else { -3.5 }, 6.0)
+        } else if self.kind == Kind::House && shape == 4 {
+            (0.0, 3.5)
+        } else {
+            (0.0, 9.0)
+        }
     }
 
     /// A unit of food from the kitchen gardens, in the `harvest`th harvest:
-    /// a narrow cottage's garden down its side gives twice as much, an L's
-    /// corner a third more.
+    /// a narrow cottage's bed down its side gives twice as much, an L's
+    /// corner a third more, a T's two corners half again.
     pub fn garden_food(&self, harvest: u32) -> u32 {
         match self.house_shape().0 {
             2 => 2,
             1 => 1 + harvest.is_multiple_of(3) as u32,
+            4 => 1 + harvest.is_multiple_of(2) as u32,
             _ => 1,
         }
     }

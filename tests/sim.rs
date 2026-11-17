@@ -1521,7 +1521,8 @@ fn haulers_cart_the_dead_and_villagers_found_a_graveyard() {
     let center = game.place_built(pose(Kind::Logistics, 300.0, 380.0, 0.0, -1.0)).unwrap();
     game.add_settlers(5);
     game.set_stock(Cargo::Food, 1_000);
-    game.set_stock(Cargo::Wood, 200);
+    // (Wood enough that what else they build first does not leave none for the graveyard.)
+    game.set_stock(Cargo::Wood, 1_000);
     game.put(center, Cargo::Carts, 3);
     game.autonomy = true;
     // Four of the dead lying close together in the street.

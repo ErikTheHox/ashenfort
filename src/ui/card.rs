@@ -173,10 +173,17 @@ impl Session {
             if b.residents > 0 && pantry == 0 {
                 tags.push(("PANTRY EMPTY".to_string(), WARN));
             }
-            let lines = vec![
+            let mut lines = vec![
                 (format!("{adults}/{grown} GROWN-UPS, {children}/{} CHILDREN", beds - grown), INK),
                 (format!("PANTRY {pantry}/{fill}"), DIM),
             ];
+            // Everything in the house, by name: each kind of food, water, fuel.
+            let held: Vec<String> = Cargo::EDIBLE.iter().chain([Cargo::Water].iter()).filter(|&&c| b.goods[c as usize] > 0).map(|&c| format!("{} {}", b.goods[c as usize], c.name())).collect();
+            lines.push((if held.is_empty() { "HOLDS NO FOOD OR WATER".to_string() } else { format!("HOLDS {}", held.join(", ")) }, DIM));
+            lines.push((format!("FUEL FOR {} DAYS OF WINTER", b.input as u32 / HEAT_BY_SEASON[3].max(1)), DIM));
+            if kind == Kind::House {
+                lines.push((format!("KITCHEN GARDEN: {} FOOD THIS YEAR, {} LAST YEAR", b.made[0], b.made[1]), DIM));
+            }
             // Fuel (as wood), water carried home if it is far, and the pantry's food.
             let mut cells = vec![Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None }];
             if b.water > WELL_REACH {
