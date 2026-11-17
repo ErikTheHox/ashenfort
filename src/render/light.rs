@@ -102,6 +102,15 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 stamp(buf, fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7);
             }
         }
+        // A forest fire's burning edge.
+        for f in game.wildfires.iter().filter(|f| f.out == 0) {
+            let (fx, fy) = cam.to_frame(fw, fh, f.x, f.y);
+            let r = ((f.radius + 40.0) / z).max(1.5);
+            if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
+                continue;
+            }
+            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 1.2 * dark.powf(0.7));
+        }
         // A camp's fire on the road.
         for (i, c) in game.camps.iter().enumerate() {
             let (fx, fy) = cam.to_frame(fw, fh, c.x, c.y);

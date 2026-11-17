@@ -64,8 +64,16 @@ measures keep it from degenerating into grid staircases or a star of separate li
 - Worn ground is at most about three times as cheap as grass. More gives absurd detours.
 - A bridge costs ten times ordinary ground, so people cross one only when they must.
 - Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
-  and each walker strays up to three pixels, so busy roads widen to some ten pixels instead of
-  becoming a thin line.
+  and each walker strays up to three pixels (`STRAY`, passed to `Nav::route`), so busy roads
+  widen to some ten pixels instead of becoming a thin line. A hauler with a cart strays one
+  (`CART_STRAY`, in `Game::route_hub`), so carts keep to the same ruts.
+
+**Wheel ruts** are a separate, sparse layer (`World::ruts`): one 64×64 byte chunk, allocated the
+first time a cart crosses it, so a town's roads cost a megabyte or two where a full layer would
+cost 268 MB. `Game::walk` stamps both wheel tracks (`HAND_CART_GAUGE`, `WAGON_GAUGE` either side of
+the way) with `World::rut`; `World::fill_ruts` fills them in each day and lets empty chunks go. The
+old roads' two ruts are not stored: `render::rut_depth` finds the second pixel in from either
+edge of the road. Ruts feed nothing back: walking and sowing go by `wear`.
 
 Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
 around the town hall is where people walk *between*: they eat at the nearest store, each
@@ -272,6 +280,76 @@ Snow on open ground is decided per pixel in the renderer (`snow_lies`): three th
 the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and
 any building found on two small rings of samples around the pixel.
 
+## Weather
+
+`Clock::weather` is a pure function of the tick, like the wind: each day may have one shower
+(`Clock::shower`, hashed from the day: start, end, thunder), and from it come how hard it rains,
+how wet the ground is (drying over `DRY_DAYS`), how much cloud there is and whether a storm is
+overhead. `Clock::flash` gives lightning: a strike in some of the `LIGHTNING_TICKS` buckets of a
+storm, flickering for a dozen ticks. The simulation reads the weather only for the children (a
+downpour sends them to their porch, wet ground to the puddles); the palette reads it for wet
+ground and thatch, puddles, grey light, the flash and whether the washing is out.
+
+## Fire (`sim/fire.rs`)
+
+`Clock::strike_tick` is the moment of the day's ground strike, if any: a pure function of the
+day, like the weather (a storm, `LIGHTNING_ODDS`). `Game::lightning` checks it each tick and
+calls `Game::strike_at`, which a scenario or test may also call: it sets the nearest building
+alight (`set_alight`), or starts a `Wildfire` at the nearest tree, and remembers the strike in
+`Game::strikes` for the bolt. `Clock::flash` flashes at the strike, and the renderer brings the
+bolt down on it. `spread_wildfires` (every `WILDFIRE_STEP` ticks) grows each fire's radius by
+`WILDFIRE_PACE` till its `reach`, clearing the canopy in the ring it burned over
+(`World::touch`, so the cost grid follows) and setting alight any building it reaches; burned
+out fires stay in the list for their scorch, `SCORCH_DAYS`.
+
+`call_fire_crews` (every 20 ticks) finds each burning building's line (`Game::fire_line`: the
+nearest well door or water's edge within `FIRE_WATER_REACH`, to the building's near side),
+and calls the nearest grown villagers within `FIRE_CALL` till the line has its places
+(`BUCKET_SPACING`, `FIRE_CREW` at most). Each goes into `State::Fire` with the building in
+`Npc::dest`, their place along the line in `Npc::work` and its point in `Npc::tx`, `Npc::ty`;
+the walk there is a straight line if nothing is in the way, else by the way-field of a hub
+near the fire (`route_to_line`). In place, each tick adds to the building's `quench`; at
+`QUENCH_WORK` per pixel of its radius (more for water further off) `burning` is reset, and the
+line breaks up. The charred roof pixels (`M_ASH`) stay.
+
+## What the village remembers (`sim/remember.rs`)
+
+Every death pushes a `Body` where it happened (`Game::lay_out`: old age, cold and thirst at
+midnight, hunger, the dead's blows, soldiers fallen or starved). A graveyard (`Kind::Graveyard`)
+is a standing stone (its footprint) beside a gate; its fence is a yard thing, a ring round
+`GRAVE_PEN` open at the gate, like the horse farm's pen, and its trees are cleared first by the
+same `clearing_yard`. `Pose::plots` lists its plots in its own terms, far rows first, so the
+next one is always reachable over open ground; `Game::free_plot` is the first one still free.
+
+The gravedigger (`Game::bury`, in `State::Work`) plans each walk through the graveyard's own
+field (`plan_via_door`: out to its gate, then on to the spot, so a body anywhere within
+`LODGE_RADIUS` cells can be reached): to the nearest body, back to the foot of the next plot
+with it (`Npc::corpses`), `DIG_TICKS` there, and `Game::dig_grave` stamps the mound (`M_GRAVE`,
+re-stamped as `M_GRAVE_OLD` after `GRAVE_GREEN_DAYS` by `Game::remember` at midnight) and a cross
+of `M_FRAME`, rebuilding the cost grid round it. Haulers with a cart and no haul
+(`Game::cart_the_dead`) go into `State::Cart` (`Game::cart_dead`): to the nearest body not yet
+at a gate (`brought`), on to others within `CART_GATHER` in a straight line while the cart has
+room, then by the graveyard's field to its gate, where they lay the bodies down. Whoever is
+called away while carrying the dead lays them down where they are (`decide`).
+`Game::graveyards` lists the graveyards and their gates each tick. Villagers found one
+(`found_graveyard`) when the dead wait and no graveyard has room.
+
+Bones and blood (`Game::remains`) are pushed where a skeleton is destroyed, a villager is struck
+down or a soldier falls; burned buildings' poses go into `Game::ruins` before they are
+bulldozed. Both are only drawn, and dropped after `REMAINS_DAYS` and `RUIN_DAYS`.
+
+## Children at play
+
+`Game::playing` tells what a child in `State::Play` is up to: its gang (`Game::gang`, hashed from
+the patch its home is in), the gang's game for the spell (`Game::play_of`, by season, snow,
+wet and wind; a spell is `PLAY_SPELL` of the gang's moves), and its place in the gang (0 to 5).
+`pick_play_spot` turns the game into a target about the gang's meeting point: a place on a
+turning ring, the far side from whoever is it, a point on the leader's winding way some steps
+behind, a place in one of two lines. A chore (`Play::chore`) sends the child to `chore_spot` (a
+forest edge, stubble, a well) and, on arrival, `do_chore` brings in its bit and marks
+`Npc::chore_day`; the child then heads home. Snowballs leave a snowman (`Game::snowmen`, cleared
+at the thaw). The renderer asks `playing` too, for the balls, kites and splashes.
+
 ## Renderer
 
 The framebuffer is the window divided by the pixel size (default 4: 480×270 at 1080p).
@@ -280,7 +358,14 @@ Per frame:
 1. **World** — for each framebuffer pixel: canopy, else cover, else ground by wear level, with
    per-pixel grain and a tiling noise that makes snow, ripening and tone come in patches.
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
-2. **People** — at full zoom a grown villager is a figure 4 pixels across the shoulders and 3
+2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
+   (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
+   full as the house's fuel, carts standing beside the stores that hold them, the stocks and the
+   gibbets, burned shells, bones and blood. Then horses, carts, sails, stalls, boats and flags.
+   Carts and horses are drawn with `sprite`, which turns every screen pixel back into the
+   thing's own terms, so they are solid at any angle; `trail` places a cart along the way its
+   hauler has walked, so it follows the road round a bend. Snowmen before the people.
+3. **People** — at full zoom a grown villager is a figure 4 pixels across the shoulders and 3
    deep (`render/figure.rs`): head, shoulders and hands from straight above, facing the way it
    walks or works (south, east, north or west), the arms swinging in turn as it walks (one hand forward
    and the other back, then the other way round), a load held in
@@ -288,10 +373,16 @@ Per frame:
    only, as nobody fights yet). Children, and everyone once zoomed out, are a head and a body.
    Hidden under tree canopy, except a woodcutter at a tree, who is drawn standing back from the
    trunk, facing it.
-3. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind; ash; snowfall.
-4. **Light** — ambient day/night colour, plus warm glow from fires, doors (with a spill down
+   Then hens, dogs, cats' eyes and crows (`critters_pass`) and what the children play with
+   (`play_pass`).
+4. **Cloud shadows** (`clouds_pass`): two octaves of the tiling noise, drifting with the clock,
+   darken the picture where they pass, more the more cloud there is; none at night or in rain.
+5. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind, and dust behind carts
+   on dry roads; ash; snowfall; rain streaks and splashes; a lightning bolt in the first bright
+   ticks of a strike.
+6. **Light** — ambient day/night colour (greyer in rain, bright in a lightning flash), plus warm glow from fires, doors (with a spill down
    the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.
-5. **HUD** — drawn last, in a 3×5 pixel font.
+7. **HUD** — drawn last, in a 3×5 pixel font.
 
 ## Tunables
 

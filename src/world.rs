@@ -144,7 +144,10 @@ pub const M_WALK: u8 = 104;
 pub const M_GATE: u8 = 105;
 /// Every other stake catches the light.
 pub const M_STAKE_LIT: u8 = 106;
-pub const MATERIALS: usize = 107;
+/// A grave's mound: fresh earth, and grown over.
+pub const M_GRAVE: u8 = 107;
+pub const M_GRAVE_OLD: u8 = 108;
+pub const MATERIALS: usize = 109;
 
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]
@@ -161,7 +164,7 @@ pub fn stands_up(c: u8) -> bool {
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]
 pub fn takes_snow(m: u8) -> bool {
-    (M_ROOF..M_ROOF_END).contains(&m) || (M_LOGS..=M_HIVE + 1).contains(&m)
+    (M_ROOF..M_ROOF_END).contains(&m) || (M_LOGS..=M_HIVE + 1).contains(&m) || m == M_GRAVE || m == M_GRAVE_OLD
 }
 
 /// A growing (or ripe) crop of any kind.
@@ -205,6 +208,10 @@ pub struct World {
     pub canopy: Vec<u8>,
     /// One flag per CHUNK x CHUNK block: true if any pixel in it may have wear.
     pub chunk_worn: Vec<bool>,
+    /// Wheel ruts, how deep each pixel is worn by cart wheels (0..=255), kept
+    /// only for the chunks a cart has crossed. Only to look at: walking and
+    /// sowing go by `wear`.
+    pub ruts: Vec<Option<Box<[u8]>>>,
     /// True if something that affects walking cost changed in the chunk since
     /// navigation last looked at it.
     pub chunk_dirty: Vec<bool>,
@@ -447,6 +454,7 @@ impl World {
             wear: vec![0; n],
             canopy: vec![0; n],
             chunk_worn: vec![false; chunks],
+            ruts: vec![None; chunks],
             chunk_dirty: vec![false; chunks],
             chunk_crop: vec![false; chunks],
             chunk_stones: vec![0; chunks],
@@ -1081,6 +1089,44 @@ impl World {
             self.add_wear(x + 2, y + k, WEAR_SPILL);
             self.add_wear(x + k, y - 1, WEAR_SPILL);
             self.add_wear(x + k, y + 2, WEAR_SPILL);
+        }
+    }
+
+    /// A cart wheel rolls over a pixel and wears its rut a little deeper.
+    pub fn rut(&mut self, x: i32, y: i32) {
+        if !self.inside(x, y) {
+            return;
+        }
+        let (x, y) = (x as usize, y as usize);
+        let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+        let chunk = self.ruts[c].get_or_insert_with(|| vec![0; CHUNK * CHUNK].into_boxed_slice());
+        let p = &mut chunk[(y % CHUNK) * CHUNK + x % CHUNK];
+        *p = p.saturating_add(RUT_STEP);
+    }
+
+    /// How deep the rut is at a pixel.
+    #[inline]
+    pub fn rut_at(&self, x: usize, y: usize) -> u8 {
+        match &self.ruts[(y / CHUNK) * (self.size / CHUNK) + x / CHUNK] {
+            Some(chunk) => chunk[(y % CHUNK) * CHUNK + x % CHUNK],
+            None => 0,
+        }
+    }
+
+    /// Daily: ruts fill in a little, in proportion, so they last as long as
+    /// carts keep to them; a chunk with none left is let go.
+    pub fn fill_ruts(&mut self) {
+        for slot in self.ruts.iter_mut() {
+            if let Some(chunk) = slot {
+                let mut any = false;
+                for p in chunk.iter_mut().filter(|p| **p > 0) {
+                    *p -= (*p / RUT_FILL).max(1);
+                    any |= *p > 0;
+                }
+                if !any {
+                    *slot = None;
+                }
+            }
         }
     }
 
