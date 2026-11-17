@@ -96,8 +96,8 @@ impl Game {
                 Kind::Farm => farms += 1,
                 Kind::Hunter => hunters += 1,
                 Kind::Woodcutter => cutters += 1,
-                Kind::Warehouse => stores_coming += !b.built as u32,
-                Kind::StorageYard => yards_coming += !b.built as u32,
+                Kind::Warehouse | Kind::Storehouse => stores_coming += !b.built as u32,
+                Kind::StorageYard | Kind::SmallYard => yards_coming += !b.built as u32,
                 _ => {}
             }
         }
@@ -172,19 +172,47 @@ impl Game {
         let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
         let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
         let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market).map(at).collect();
-        // Woodcutters, mines and charcoal kilns far off get a storage yard
-        // beside them - one does for all that it brings within reach;
-        // anything else far off, a warehouse.
+        // Every mine gets a small yard close by, if no store is near it: its
+        // ore has a place to go at once.
+        let lonely_mines: Vec<(f32, f32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.kind().quarries().is_some())
+            .map(at)
+            .filter(|p| stores.iter().all(|s| (s.0 - p.0).hypot(s.1 - p.1) > MINE_YARD_REACH))
+            .collect();
+        if afford(Kind::SmallYard) && !waiting(Kind::SmallYard) && !lonely_mines.is_empty() && self.found_at(Kind::SmallYard, &lonely_mines, (24.0, 50.0)) {
+            return;
+        }
+        // Woodcutters and charcoal kilns far off get a small yard beside
+        // them - one does for all that it brings within reach; anything else
+        // far off, a storehouse.
         let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
-        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (44.0, 90.0)) {
+        if afford(Kind::SmallYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::SmallYard, &remote_bulk, (30.0, 70.0)) {
             return;
         }
         let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market && !bulk(b)).map(at).filter(far_off).collect();
-        if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(&remote, &stores) {
+        if afford(Kind::Storehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(Kind::Storehouse, &remote, &stores) {
             return;
         }
-        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse(&producers, &stores) {
+        // A workplace out beyond the town gets a house beside it for its
+        // people, if there is none near.
+        let homes_at: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(at).collect();
+        let far_out: Vec<(f32, f32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.kind().jobs() > 0 && !matches!(b.kind(), Kind::Farm | Kind::Market | Kind::Well | Kind::Graveyard | Kind::Logistics))
+            .map(at)
+            .filter(|p| (p.0 - centre.0).hypot(p.1 - centre.1) > town + REMOTE_HOME && homes_at.iter().all(|h| (h.0 - p.0).hypot(h.1 - p.1) > REMOTE_HOME_NEAR))
+            .collect();
+        // (Not held back by the town's own houses waiting to be built.)
+        if spare >= Kind::House.wood_cost() && !far_out.is_empty() && self.found_at(Kind::House, &far_out, (26.0, 110.0)) {
+            return;
+        }
+        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse(Kind::Warehouse, &producers, &stores) {
             return;
         }
         // A tavern for every two hundred people and a market for a village
@@ -232,7 +260,7 @@ impl Game {
         let iron_mines: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::IronMine).map(at).collect();
         if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && !iron_mines.is_empty() && self.found_at(Kind::Smelter, &iron_mines, (40.0, 100.0)) {
             if let Some(s) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Smelter).map(at) {
-                self.found_at(Kind::StorageYard, &[s], (28.0, 50.0));
+                self.found_at(Kind::SmallYard, &[s], (24.0, 46.0));
             }
             return;
         }
@@ -390,7 +418,7 @@ impl Game {
     /// A warehouse where it saves the most walking: by one of the given
     /// places goods come from (farms, lodges, mines, workshops), beside a
     /// well-used path, and well away from the stores there already are.
-    fn found_warehouse(&mut self, producers: &[(f32, f32)], stores: &[(f32, f32)]) -> bool {
+    fn found_warehouse(&mut self, kind: Kind, producers: &[(f32, f32)], stores: &[(f32, f32)]) -> bool {
         if producers.is_empty() {
             return false;
         }
@@ -401,7 +429,7 @@ impl Game {
             let r = self.rng.range(48.0, 110.0);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { mirror: false, span: 0, kind: Kind::Warehouse, x, y, dx, dy };
+            let pose = Pose { mirror: false, span: 0, kind, x, y, dx, dy };
             // On the same bank as what it serves.
             if self.over_water((ax, ay), (x, y)) {
                 continue;

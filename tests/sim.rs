@@ -669,7 +669,7 @@ fn loose_stones_are_gathered_once() {
     assert!(!game.world.cover.contains(&C_STONES), "loose stones do not come back");
 }
 
-/// A woodcutter far from any store gets a storage yard beside it, not a warehouse.
+/// A woodcutter far from any store gets a (small) storage yard beside it, not a warehouse.
 #[test]
 fn remote_woodcutter_gets_a_storage_yard() {
     let mut world = World::blank(512);
@@ -689,7 +689,7 @@ fn remote_woodcutter_gets_a_storage_yard() {
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 300);
     run(&mut game, 4 * DAY_TICKS);
-    let yards: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::StorageYard).map(|b| (b.pose.x, b.pose.y)).collect();
+    let yards: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_yard()).map(|b| (b.pose.x, b.pose.y)).collect();
     assert!(yards.iter().any(|&(x, y)| (x - 400.0).hypot(y - 256.0) < 100.0), "a storage yard should stand by the woodcutter: {yards:?}");
     // Farms founded out there may get a warehouse of their own, but not beside the woodcutter.
     let beside = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Warehouse).any(|b| (b.pose.x - 400.0).hypot(b.pose.y - 256.0) < 100.0);
@@ -1513,7 +1513,9 @@ fn the_gravedigger_buries_the_dead() {
 /// gate, and villagers found a graveyard of their own well out of the town.
 #[test]
 fn haulers_cart_the_dead_and_villagers_found_a_graveyard() {
-    let mut game = bare_game(33);
+    // (A map big enough that a growing village still has room well out of it.)
+    let mut game = Game::with_world(World::blank(1024), 33);
+    game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
     for y in [150.0, 180.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
@@ -2609,4 +2611,34 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
     let lit = lit.expect("the kiln should have been filled and lit");
     assert_eq!(b(&game).2, KILN_COAL, "it leaves its coal");
     assert!(game.clock.tick >= lit as u64 + (KILN_DAYS * DAY_TICKS) as u64 - 40, "after burning its days");
+}
+
+/// A mine with no store near gets a small yard close by; and a workplace far
+/// out beyond the town gets a house beside it for its people.
+#[test]
+fn a_far_mine_gets_a_small_yard_and_a_house() {
+    let mut world = World::blank(1024);
+    for y in 450..580 {
+        for x in 700..830 {
+            world.ground[y * 1024 + x] = G_COAL;
+        }
+    }
+    let mut game = Game::with_world(world, 45);
+    game.autonomy = false;
+    game.world.nodes = vec![(765.5, 515.5, G_COAL)];
+    game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
+    for y in [420.0, 450.0, 580.0, 610.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::CoalMine, 765.5, 515.5, -1.0, 0.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 600);
+    game.autonomy = true;
+    // (Past the first two days, when they build only what is marked.)
+    run(&mut game, 4 * DAY_TICKS);
+    let (mx, my) = { let m = game.buildings[mine as usize].as_ref().unwrap(); (m.pose.x, m.pose.y) };
+    let near = |k: Kind, reach: f32| game.buildings.iter().flatten().any(|b| b.kind() == k && (b.pose.x - mx).hypot(b.pose.y - my) < reach);
+    assert!(near(Kind::SmallYard, MINE_YARD_REACH), "a small yard close by the mine");
+    assert!(near(Kind::House, REMOTE_HOME_NEAR), "a house beside the far mine");
 }

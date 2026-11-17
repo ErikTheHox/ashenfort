@@ -654,6 +654,16 @@ pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 
 /// tools, yarn, arrows) 1, a cart 20, a horse cart 34, the rest 2 - so a
 /// square holds 25 wood or 50 coal, a yard 150 wood.
 pub const YARD_SQUARES: usize = 6;
+/// A small yard, for a mine or a workplace far out: two squares.
+pub const SMALL_YARD_SQUARES: usize = 2;
+/// A mine with no store within MINE_YARD_REACH gets a small yard beside it.
+pub const MINE_YARD_REACH: f32 = 90.0;
+/// A workplace this far beyond the town, with no home within REMOTE_HOME_NEAR,
+/// gets a house built beside it for its people.
+pub const REMOTE_HOME: f32 = 200.0;
+pub const REMOTE_HOME_NEAR: f32 = 120.0;
+/// A storehouse holds a third of what a warehouse does (rounded up).
+pub const STOREHOUSE_SHARE: u32 = 3;
 pub const YARD_SQUARE: u32 = 100;
 pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4];
 /// What one square of a yard holds of each good (0: not kept in a yard).

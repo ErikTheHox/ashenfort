@@ -67,6 +67,10 @@ pub enum Kind {
     /// A hut by a charcoal kiln: a stack of wood, covered over and burned
     /// slowly into coal.
     CharcoalBurner,
+    /// A storage yard of two squares, for a mine or a workplace far out.
+    SmallYard,
+    /// A warehouse a third the size, for a workplace far out.
+    Storehouse,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -90,7 +94,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 43;
+pub const KINDS: usize = 45;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -221,6 +225,10 @@ const SMELTER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.5), disc(15.5, 0.0, 6.0)];
 const CHARCOAL_BURNER: [Part; 2] = [rect(0.0, 0.0, 5.5, 5.5), disc(0.0, -17.0, 10.0)];
 // An open yard of trodden earth behind a rail fence, its gate in front.
 const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
+// Two squares of crates side by side.
+const SMALL_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
+// A short shed: a third of a warehouse.
+const STOREHOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 6.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
 // stable behind, and at its side the cart yard - open ground where the horse
 // carts stand with their horses; the hitching rail before it is one of its
@@ -291,6 +299,8 @@ impl Kind {
             Kind::Brewery => "BREWERY",
             Kind::Stable => "HORSE FARM",
             Kind::StorageYard => "STORAGE YARD",
+            Kind::SmallYard => "SMALL YARD",
+            Kind::Storehouse => "STOREHOUSE",
             Kind::Smelter => "SMELTER",
             Kind::CharcoalBurner => "CHARCOAL BURNER",
             Kind::Carpenter => "CARPENTER",
@@ -342,6 +352,8 @@ impl Kind {
             Kind::Brewery => &BREWERY,
             Kind::Stable => &STABLE,
             Kind::StorageYard => &STORAGE_YARD,
+            Kind::SmallYard => &SMALL_YARD,
+            Kind::Storehouse => &STOREHOUSE,
             Kind::Smelter => &SMELTER,
             Kind::CharcoalBurner => &CHARCOAL_BURNER,
             Kind::Carpenter => &CARPENTER,
@@ -405,7 +417,8 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard => 1280,
+            Kind::Storehouse => 4800,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -431,6 +444,8 @@ impl Kind {
             Kind::FirePit => 5,
             Kind::Wall => 6,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
+            Kind::SmallYard => 4,
+            Kind::Storehouse => 12,
             Kind::Gate => 15,
             Kind::Hunter | Kind::CharcoalBurner => 10,
             Kind::Smelter => 25,
@@ -451,6 +466,16 @@ impl Kind {
             Kind::Smelter => 15,
             _ => 0,
         }
+    }
+
+    /// A storage yard, of either size: open all round, crates in squares.
+    pub fn is_yard(self) -> bool {
+        matches!(self, Kind::StorageYard | Kind::SmallYard)
+    }
+
+    /// How many squares of crates a yard has.
+    pub fn squares(self) -> usize {
+        if self == Kind::SmallYard { SMALL_YARD_SQUARES } else { YARD_SQUARES }
     }
 
     /// A home: a house, or a town house.
@@ -547,7 +572,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable)
     }
 
 
@@ -557,7 +582,8 @@ impl Kind {
         match self {
             Kind::TownHall => HALL_STORE[cargo],
             Kind::Warehouse => WAREHOUSE_STORE[cargo],
-            Kind::StorageYard => yard_room(cargo) * YARD_SQUARES as u32,
+            Kind::StorageYard | Kind::SmallYard => yard_room(cargo) * self.squares() as u32,
+            Kind::Storehouse => WAREHOUSE_STORE[cargo].div_ceil(STOREHOUSE_SHARE),
             Kind::Logistics => match cargo {
                 c if c == super::npc::Cargo::Carts as usize => LOGISTICS_STORE.0,
                 c if c == super::npc::Cargo::HorseCarts as usize => LOGISTICS_STORE.1,
@@ -799,9 +825,10 @@ impl Pose {
             let at_door = in_body && v > self.front() - 1.0 && u.abs() < 2.0;
             return if matches!(self.kind, Kind::FirePit | Kind::Well) {
                 M_STONE
-            } else if self.kind == Kind::StorageYard {
+            } else if self.kind.is_yard() {
                 // No fence: a post at each corner, open all round.
-                if u.abs() > 11.0 && v.abs() > 7.0 { M_FRAME } else { M_YARD }
+                let (hu, hv) = if self.kind == Kind::SmallYard { (7.0, 3.0) } else { (11.0, 7.0) };
+                if u.abs() > hu && v.abs() > hv { M_FRAME } else { M_YARD }
             } else if self.kind == Kind::Logistics && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) {
                 // The cart yard: open, a post at its far corners.
                 if u > 43.0 && v.abs() > 11.0 { M_FRAME } else { M_YARD }
@@ -1145,7 +1172,7 @@ impl Pose {
                 }
             }
             // Trodden earth; what is stored there is drawn over it.
-            (Kind::StorageYard, _) => M_YARD,
+            (Kind::StorageYard | Kind::SmallYard, _) => M_YARD,
             // (Drawn above, before the outline.)
             (Kind::Wall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
@@ -1273,7 +1300,7 @@ impl Pose {
             // fishers go out along them to their boats.
             (Kind::Dock, _) => C_BRIDGE,
             // A long shed: a plank roof crossed by beams.
-            (Kind::Warehouse, _) => {
+            (Kind::Warehouse | Kind::Storehouse, _) => {
                 if (pu.round() as i32).rem_euclid(8) < 2 {
                     M_RIDGE
                 } else {
@@ -1406,7 +1433,7 @@ impl Pose {
         // A wall has no front: its builders may come from either side.
         let flipped = Pose { dx: -self.dx, dy: -self.dy, ..*self };
         // A yard is open all round: its people go to the middle of it.
-        let door = if self.kind == Kind::StorageYard { Some((self.x as u16, self.y as u16)) } else { None };
+        let door = if self.kind.is_yard() { Some((self.x as u16, self.y as u16)) } else { None };
         let door = door
             .or_else(|| self.find_door(world))
             .or_else(|| if self.kind.laid() { flipped.find_door(world) } else { None })
@@ -1640,6 +1667,14 @@ impl Pose {
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.0, 2.0), (1.0, 2.0)] {
                         put(u + du, front + dv, if dv == 2.0 { M_SILO + 1 } else { M_HAY });
                     }
+                }
+            }
+            Kind::Storehouse => {
+                for (du, dv, m) in CRATE {
+                    put(4.0 + du, front + dv, m);
+                }
+                for (du, dv, m) in BARREL {
+                    put(-6.0 + du, front + dv, m);
                 }
             }
             Kind::Warehouse => {
@@ -2238,11 +2273,11 @@ impl Building {
         let base = self.kind().store_room(cargo);
         // A yard: wood, stone, coal and ore in whole squares of their own,
         // the rest sharing the squares left over.
-        if self.kind() == Kind::StorageYard && base > 0 {
+        if self.kind().is_yard() && base > 0 {
             let bulky = |g: usize| YARD_BULKY.contains(&g);
             let shared: u32 = (0..self.goods.len()).filter(|&g| g != cargo && !bulky(g)).map(|g| self.goods[g] * YARD_SIZE[g]).sum();
             let whole: usize = (0..self.goods.len()).filter(|&g| g != cargo && bulky(g)).map(|g| yard_squares(g, self.goods[g])).sum();
-            let free = YARD_SQUARES.saturating_sub(whole) as u32 * YARD_SQUARE;
+            let free = self.kind().squares().saturating_sub(whole) as u32 * YARD_SQUARE;
             return if bulky(cargo) {
                 free.saturating_sub(shared.div_ceil(YARD_SQUARE) * YARD_SQUARE) / YARD_SIZE[cargo]
             } else {

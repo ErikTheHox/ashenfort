@@ -685,16 +685,19 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     // A storage yard's squares: one good to each, in crates - up to four to
     // a square, as many as it is full of that good - each crate's lid open
     // on what is in it.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::StorageYard) {
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_yard()) {
         // Wood, stone, coal and ore in whole squares of their own, as many as
         // they fill; then everything else in crates of a quarter square each,
         // side by side in the squares left.
-        use crate::config::{YARD_BULKY, YARD_SIZE, YARD_SQUARE, YARD_SQUARES};
+        use crate::config::{YARD_BULKY, YARD_SIZE, YARD_SQUARE};
+        let squares = b.kind().squares();
+        // (A small yard's two squares side by side, a big one's in two rows of three.)
+        let at = |square: usize| if squares == 2 { (-7.0 + square as f32 * 8.0, -3.0) } else { (-11.0 + (square % 3) as f32 * 8.0, -7.0 + (square / 3) as f32 * 8.0) };
         let mut crates: Vec<(usize, i32, Cargo)> = Vec::new();
         let mut square = 0;
         for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && YARD_BULKY.contains(&(c as usize))) {
             let mut left = b.goods[cargo as usize] * YARD_SIZE[cargo as usize];
-            while left > 0 && square < YARD_SQUARES {
+            while left > 0 && square < squares {
                 let here = left.min(YARD_SQUARE);
                 left -= here;
                 for k in 0..(here * 4).div_ceil(YARD_SQUARE) as i32 {
@@ -706,14 +709,14 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let mut k = 0;
         for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && !YARD_BULKY.contains(&(c as usize))) {
             for _ in 0..(b.goods[cargo as usize] * YARD_SIZE[cargo as usize] * 4).div_ceil(YARD_SQUARE) {
-                if square + k / 4 < YARD_SQUARES {
+                if square + k / 4 < squares {
                     crates.push((square + k / 4, (k % 4) as i32, cargo));
                 }
                 k += 1;
             }
         }
         for (square, c, cargo) in crates {
-            let (u0, v0) = (-11.0 + (square % 3) as f32 * 8.0, -7.0 + (square / 3) as f32 * 8.0);
+            let (u0, v0) = at(square);
             let (cu, cv) = (u0 + (c % 2) as f32 * 4.0, v0 + (c / 2) as f32 * 4.0);
             for dv in 0..3 {
                 for du in 0..3 {
