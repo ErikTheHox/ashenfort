@@ -94,7 +94,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
-| `walls` | A straight wall and a slanting one, each with a gate, villagers passing through, a moat along the straight one; a curved wall; a length going up; the walls at night; close up |
+| `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; the straight one by night |
 | `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A market the villagers set up between two rows of houses, full: its stalls set out where there was room |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
@@ -107,7 +107,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 76 integration tests (`tests/sim.rs`) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
+`cargo test` runs 81 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -164,18 +164,22 @@ screen and quits. It proves the window path works on a given machine.
 53. Raids come from the east first, then the south or north, then any side.
 54. Soldiers stand at their rally point; holding they stay, close they go out within 500 px, world anywhere.
 55. Soldiers at a rally point pitch a field camp at nightfall, are fed from it by the haulers, and it is struck when they are called in.
-56. A gate fits into the nearest wall piece, or across a road with the way running through.
+56. A wall across a road gets a gatehouse by itself, on the road, the way running on through it; a road along under a wall gets none.
 57. With the stand-in for the player on, a village nobody plays raises a garrison and its levy and puts down its first raid.
 58. With no horse farm, horses brought in go to a farm until it keeps two, the rest to the hall, walking there.
 59. A war stable raises raiders on horses walked over from the hall; they ride out against the dead anywhere at a rider's pace; the troop cannot change while it holds riders; dismissed, their horses go back into the stable.
 60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and charge with the sword when their arrows are gone.
-61. A wall length, straight or bent, is marked out whole; a bent one passes through the dragged point and leaves no way through.
+61. A wall sealed against a ragged rock face: its end carried into the rock, none of it painted on rock, no gap between end and rock. A section pulled down takes only its own pixels and opens the way only there. Walls are refused over a house, across water, too short, too sharp; a second wall started near the first's end joins it exactly.
 62. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.
-63. A moat dug along a bent wall with a gate lies outside it, closed along its length and round the bend, with the way out of the gate open.
+63. A moat dug along a bent wall with a gatehouse lies outside it, with a gap before the gatehouse and the way out open.
 64. The next raid is foretold: its day, and the east for the first ones, then the south or the north.
 65. A drain mill is refused away from the river; by it, its crew throws up a dike and digs the ditches (none across a road) before anything dries; then the far edge dries first and its own ground last, all of it to polder for good, on which only a farm may stand; the mill stays a drain mill.
 66. Goods are carried to where they are used: with nobody to carry, a fire pit stays dark and a site bare though the hall is full of wood; with people, the logs are carried out and the site goes up.
-67. A path round a farm does not stop its field: it is sown on past the path, the path left bare, by one sower.
+67. A path round a farm does not stop its field: it is sown on past the path, the path left bare, by two sowers at most.
+68. A smelter makes iron ingots from ore with coal carried to it, none without coal.
+69. A charcoal kiln is filled with wood by its burner, lit once full, burns four days (its burner let go meanwhile) and leaves its coal.
+70. A far mine gets a small yard close by and a house beside it.
+71. A wall laid straight or bent shuts the way with no gap, each pixel in one section; a bent one passes its bend point; a gatehouse cut in by hand opens the way.
 
 ## Measured performance
 

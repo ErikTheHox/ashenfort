@@ -380,21 +380,32 @@ impl Game {
             b.burning += BURN_STEP as u32;
             let charred = b.burning as f32 / BURN_TICKS as f32;
             let world = &mut self.world;
-            b.pose.pixels(0.0, |x, y, _, _| {
+            let mut char = |x: i32, y: i32| {
                 let k = world.idx(x as usize, y as usize);
                 if stands_up(world.cover[k]) && hash01(x as u32, y as u32, 0xF1) < charred {
                     world.cover[k] = M_ASH;
                 }
-            });
+            };
+            match b.line.as_deref() {
+                Some(p) => p.px.iter().for_each(|&(x, y, ..)| char(x as i32, y as i32)),
+                None => b.pose.pixels(0.0, |x, y, _, _| char(x, y)),
+            }
             if b.burning >= BURN_TICKS {
                 gone.push(i);
             }
         }
         for i in gone {
-            let Some(pose) = self.buildings[i].as_ref().map(|b| b.pose) else { continue };
-            if self.bulldoze(pose.x, pose.y).is_ok() {
+            let Some(b) = self.buildings[i].as_ref() else { continue };
+            // (A wall's section by one of its own pixels; it leaves no shell.)
+            let (pose, at, laid) = match b.line.as_deref() {
+                Some(p) => (b.pose, p.px.first().map_or((b.pose.x, b.pose.y), |&(x, y, ..)| (x as f32 + 0.5, y as f32 + 0.5)), true),
+                None => (b.pose, (b.pose.x, b.pose.y), false),
+            };
+            if self.bulldoze(at.0, at.1).is_ok() {
                 self.burnt += 1;
-                self.leave_ruin(pose);
+                if !laid {
+                    self.leave_ruin(pose);
+                }
             }
         }
     }

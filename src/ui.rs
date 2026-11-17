@@ -1694,6 +1694,8 @@ impl Session {
         let (wfw, wfh) = (vw / m, vh / m);
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
+        // A wall or a moat in hand: the very pixels it would lay.
+        let mut line_plan: Option<crate::sim::wall::Plan> = None;
         match self.tool {
             // A wall goes from click to click, each click starting the next
             // length from the last; dragging on the click that ends a length
@@ -1704,13 +1706,13 @@ impl Session {
                 let on_wall = (kind == Kind::Moat && self.wall_from.is_none())
                     .then(|| self.game.building_at(wx, wy))
                     .flatten()
-                    .filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| matches!(b.kind(), Kind::Wall | Kind::Gate)));
-                if let Some(w) = on_wall {
-                    ghost = self.game.moat_along(w).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                    .and_then(|i| self.game.line_of(i))
+                    .filter(|&l| self.game.lines[l as usize].as_ref().is_some_and(|l| l.kind == Kind::Wall));
+                if let Some(l) = on_wall {
+                    line_plan = self.game.plan_moat_along(l);
                     if input.left_pressed && !over_ui {
-                        for (pose, _) in &ghost {
-                            // (Where there is a moat already, it is left be.)
-                            let _ = self.game.apply(Command::Place(*pose));
+                        if let Err(why) = self.game.apply(Command::MoatAlong(l)) {
+                            self.say(why);
                         }
                     }
                 } else if input.left_pressed && !over_ui {
@@ -1725,19 +1727,25 @@ impl Session {
                         Some(p) => (p, ((wx - p.0).hypot(wy - p.1) > 6.0).then_some((wx, wy))),
                         None => ((wx, wy), None),
                     };
-                    let line = if kind == Kind::Moat { self.game.moat_curve(from, bend, to) } else { self.game.wall_curve(from, bend, to) };
-                    ghost = line.into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                    // (R/F turns which side faces the dead.)
+                    let plan = self.game.plan_line(kind, from, bend, to, self.mirror);
                     if self.wall_press.is_some() && !input.left_down {
-                        let mut refused = None;
-                        for (pose, _) in &ghost {
-                            if let Err(why) = self.game.apply(Command::Place(*pose)) {
-                                refused = Some(why);
-                            }
-                        }
-                        if let Some(why) = refused {
+                        if let Err(why) = self.game.apply(Command::PlaceLine(kind, from, bend, to, self.mirror)) {
                             self.say(why);
                         }
                         (self.wall_from, self.wall_press) = (Some(to), None);
+                    }
+                    line_plan = Some(plan);
+                }
+            }
+            // A gatehouse is cut into a wall where it is clicked.
+            Tool::Build(Kind::Gate) => {
+                if let Ok((_, _, pose)) = self.game.gate_at(wx, wy) {
+                    ghost = vec![(pose, None)];
+                }
+                if input.left_pressed && !over_ui {
+                    if let Err(why) = self.game.apply(Command::CutGate(wx, wy)) {
+                        self.say(why);
                     }
                 }
             }
@@ -1760,8 +1768,6 @@ impl Session {
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
                 let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { free };
-                // A gate in hand fits itself into the nearest wall, or across a road.
-                let free = if kind == Kind::Gate { self.game.fit_gate(free) } else { free };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
@@ -1869,6 +1875,24 @@ impl Session {
             }
             for (pose, problem) in ghost.iter().skip(1) {
                 self.draw_ghost(pose, problem.is_none(), target);
+            }
+            if let Some(plan) = &line_plan {
+                let ok = plan.error.is_none();
+                let colour = if ok { [120, 220, 120] } else { [230, 80, 70] };
+                for (x, y) in plan.pixels() {
+                    let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32 + 0.5, y as f32 + 0.5);
+                    target.blend(fx, fy, colour, 120);
+                }
+                for &(x, y) in &plan.bad {
+                    let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32 + 0.5, y as f32 + 0.5);
+                    target.blend(fx, fy, [230, 60, 50], 220);
+                }
+                for (pose, _) in &plan.gates {
+                    self.draw_ghost(pose, ok, target);
+                }
+                if let Some(why) = plan.error {
+                    note = Some((why.to_string(), WARN));
+                }
             }
             if let Some((pose, problem)) = ghost.first() {
                 if pose.kind == Kind::Farm {

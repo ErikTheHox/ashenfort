@@ -783,48 +783,6 @@ impl Game {
         })
     }
 
-    /// A gate in hand: fitted into the nearest wall piece within reach, in its
-    /// place; else, on a road or a well-trodden path, across it, the way
-    /// running straight through the gate; else as it was.
-    pub fn fit_gate(&self, pose: Pose) -> Pose {
-        let (x, y) = (pose.x, pose.y);
-        let wall = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall).map(|b| (b, (b.pose.x - x).hypot(b.pose.y - y))).filter(|&(_, d)| d < WALL_PIECE * 0.75).min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((b, _)) = wall {
-            return Pose { kind: Kind::Gate, ..b.pose };
-        }
-        // The way under it: the middle of the road's pixels near by, and the
-        // way they run (the long axis of their spread).
-        let w = &self.world;
-        let mut pts = Vec::new();
-        for dy in -16..=16 {
-            for dx in -16..=16 {
-                let (px, py) = (x as i32 + dx, y as i32 + dy);
-                if dx * dx + dy * dy <= 256 && w.inside(px, py) {
-                    let i = w.idx(px as usize, py as usize);
-                    if is_road(w.ground[i], w.wear[i]) && w.cover[i] < C_BUILDING {
-                        pts.push((px as f32 + 0.5, py as f32 + 0.5));
-                    }
-                }
-            }
-        }
-        if pts.len() < 20 {
-            return pose;
-        }
-        let k = pts.len() as f32;
-        let (mx, my) = (pts.iter().map(|p| p.0).sum::<f32>() / k, pts.iter().map(|p| p.1).sum::<f32>() / k);
-        let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
-        for &(px, py) in &pts {
-            sxx += (px - mx) * (px - mx);
-            syy += (py - my) * (py - my);
-            sxy += (px - mx) * (py - my);
-        }
-        // The long axis: the way the road runs, which the gate faces along.
-        let a = 0.5 * (2.0 * sxy).atan2(sxx - syy);
-        // Of the two ways along it, the one nearer how the gate was held.
-        let (dx, dy) = if a.cos() * pose.dx + a.sin() * pose.dy >= 0.0 { (a.cos(), a.sin()) } else { (-a.cos(), -a.sin()) };
-        Pose { x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy, ..pose }
-    }
-
     /// A bridge fitted to the water under it: just long enough to reach a
     /// few pixels onto each bank along its axis.
     pub fn fit_bridge(&self, mut pose: Pose) -> Pose {

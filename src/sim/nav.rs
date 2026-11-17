@@ -29,7 +29,7 @@ pub struct Nav {
 
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
-    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road, mut yard) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road, mut yard, mut wall) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -46,6 +46,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
             if c >= C_BUILDING {
                 // Under a building the wear layer holds warmth, not traffic.
                 building += 1;
+                wall += is_wall(c) as u32;
                 continue;
             }
             // A fence is a wall: no way, and so no road, goes through it.
@@ -70,7 +71,9 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
         }
     }
     let half = (CELL * CELL / 2) as u32;
-    let base = if building >= BLOCK_PIXELS || water >= half {
+    // (Where a wall meets rock or water, the two together shut the cell: a
+    // wall's end leaves no gap against a mountain.)
+    let base = if building >= BLOCK_PIXELS || water >= half || (wall > 0 && building + water >= BLOCK_PIXELS) {
         0
     } else if bridge > 0 {
         COST_BRIDGE

@@ -24,9 +24,9 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
 | Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield) |
 | War stable | Trains one troop of riders at a time: up to 10 raiders (a bow and a sword), or up to 60 cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders, who ride out against the dead anywhere (`WORLD`); the troop can be changed on the war panel (`TROOP`) only while it holds no riders, and cavalry and horse archers start on `CLOSE`. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
-| Wooden wall | A palisade laid click to click at any angle, in pieces 24 px long and 12 px deep (a walkway as wide as a market stall), 6 wood a piece. Click where it starts, then where each length ends: released where it was pressed, the length is straight; dragged on that click, it bends into a curve through the mouse. A length is marked out whole (its pieces overlap a little). While it goes up it shows as a trench dug along its line, the stakes set in it one by one. The dead must go round it or burn through |
-| Moat | A ditch of water between muddy banks, dug in pieces 28 px long and 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside (away from the middle of the village), 2 px out from the wall's face, with a piece more at each bend so it stays closed and a gap before each gate so the way out stays open. Drawn like a wall (click, click or drag to bend), pieces that come near a wall follow it the same way. Nobody crosses it - the dead must go round, through a gate's gap - and nothing burns it |
-| Gate | Set into a wall, in place of a piece: the living pass, the dead stop at it and strike it till it burns |
+| Wooden wall | A palisade 16 px across (stakes on both faces, a walkway between) laid along a smooth curve: click where it starts, then where each length ends - released where it was pressed, the length is straight; dragged, it bends through the mouse. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the palisade rising along it. The dead must go round it or burn through. See [walls-plan.md](walls-plan.md) |
+| Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. Nobody crosses it - the dead must go round, through a gatehouse's gap - and nothing burns it |
+| Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, the dead stop at it and strike it till it burns |
 | Wooden tower | A platform as big as a house, 60 wood. The guards on duty man it - 4 bows on top, shooting half as far again as from the ground. Holds 5 times the arrows its archers carry (1200) and pulls arrows by default |
 
 The smiths make whatever the garrisons are furthest short of, the way the carpenter does, and
@@ -173,8 +173,8 @@ keep a stock in hand so a garrison can be refilled when it is needed.
    - **Cost:** 3 coin a day, and they are only hired while the coin covers 4 days of all the pay.
    - **Afterwards:** once the dead are gone and they are back at the garrison, they walk on.
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.
-   - *Walls and gates done.* Soldiers climb onto the walls and walk along the top; a bowman up on
-     a wall shoots a quarter further.
+   - *Walls and gates done;* reworked 2026-11-17 as lines with gatehouses ([walls-plan.md](walls-plan.md)). Soldiers no
+     longer step over walls: they go by the gatehouses (the walkway up top comes in phase 4).
    - *Towers done:* the town guards on duty, by day and by night, man the towers rather than walk
      their rounds. The first 4 at a tower go up and shoot the dead with the tower's own bows and
      arrows. Elsewhere the guards carry spears. They do not join the lances, and do not run from the

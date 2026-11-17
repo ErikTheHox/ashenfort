@@ -570,42 +570,61 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("flip.png"), 6);
         }
         "walls" => {
-            // A wall laid straight and one laid at a slant, each with a gate,
-            // villagers walking through; close up.
-            let mut game = Game::with_world(World::blank(512), args.seed);
+            // Walls as lines: one straight with a gatehouse cut in, villagers
+            // walking through, and a moat dug along it; one at a slant across
+            // an old road, its gatehouse put in by itself; a bent one sealed
+            // against a rock face; and one only marked out, going up.
+            let mut world = World::blank(512);
+            for y in 330..470usize {
+                for x in 470..512usize {
+                    let face = 470 + (crate::rng::hash2(y as u32, 0, 3) % 5) as usize;
+                    if x >= face {
+                        world.ground[y * 512 + x] = crate::world::G_MOUNTAIN;
+                    }
+                }
+            }
+            for y in 0..512usize {
+                for x in 360..366usize {
+                    world.ground[y * 512 + x] = crate::world::G_ROAD;
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: -1.0 });
-            for (a, b) in [((60.0, 200.0), (250.0, 200.0)), ((280.0, 120.0), (460.0, 300.0))] {
-                let pieces = game.wall_line(a, b);
-                for p in &pieces {
-                    let _ = game.place_built(*p);
+            let lay = |game: &mut Game, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32), built: bool| {
+                let plan = game.plan_line(Kind::Wall, a, bend, b, false);
+                if let Err(e) = game.place_line(plan, built) {
+                    println!("  could not lay a wall {a:?} -> {b:?}: {e}");
                 }
-                let mid = pieces[pieces.len() / 2];
-                let _ = game.place_built(Pose { kind: Kind::Gate, ..mid });
+            };
+            lay(&mut game, (60.0, 200.0), None, (250.0, 200.0), true);
+            let _ = game.cut_gate(155.0, 200.0);
+            let gate = game.lines.iter().flatten().flat_map(|l| l.gates.clone()).collect::<Vec<_>>();
+            for g in gate {
+                game.finish(g);
             }
+            lay(&mut game, (280.0, 120.0), None, (450.0, 260.0), true);
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 1000);
             for _ in 0..DAY_TICKS / 2 {
                 game.tick();
             }
-            // A moat dug along the first wall, a gap left at its gate.
-            if let Some(w) = game.building_at(70.0, 200.0) {
-                for p in game.moat_along(w) {
-                    let _ = game.place_built(p);
+            // A moat dug along the first wall, a gap left at its gatehouse.
+            if let Some(l) = game.building_at(70.0, 200.0).and_then(|i| game.line_of(i)) {
+                if let Some(plan) = game.plan_moat_along(l) {
+                    let _ = game.place_line(plan, true);
                 }
             }
-            // A bent length, built; and one only marked out, going up.
-            for p in game.wall_curve((300.0, 420.0), Some((380.0, 360.0)), (470.0, 420.0)) {
-                let _ = game.place_built(p);
-            }
-            for p in game.wall_line((60.0, 300.0), (250.0, 330.0)) {
-                let _ = game.apply(crate::sim::Command::Place(p));
-            }
+            // A bent length, built, its end carried into the rock; and one
+            // only marked out, going up.
+            lay(&mut game, (300.0, 420.0), Some((380.0, 360.0)), (462.0, 400.0), true);
+            let plan = game.plan_line(Kind::Wall, (60.0, 300.0), None, (250.0, 330.0), false);
+            let _ = game.place_line(plan, false);
             for _ in 0..200 {
                 game.tick();
             }
             let mut frame = Frame::new(240, 135);
-            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0), ("walls_site", 155.0, 310.0), ("walls_curve", 385.0, 400.0)] {
+            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0), ("walls_site", 155.0, 310.0), ("walls_curve", 400.0, 390.0)] {
                 renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
             }
@@ -616,6 +635,7 @@ pub fn run(args: &Args) {
                 renderer.render(&game, &Camera { x: 155.0, y: 250.0, zoom: 1 }, &mut frame, 0.1);
             }
             save_png(&frame, &Path::new(&args.out).join("walls_night.png"), 6);
+            println!("{} lines, {} gatehouses", game.lines.iter().flatten().count(), game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Gate).count());
         }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group

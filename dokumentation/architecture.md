@@ -113,6 +113,28 @@ grid plus ragged noise), then ground from height, steepness (`ROCK_STEEP`), dist
 bank (a grid stamped from the courses) and moisture. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
+## Walls as lines
+
+`src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
+point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
+it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (10) across is laid pixel by pixel (`raster`), each
+pixel keeping how far along (s) and across (d) it lies; `material(s, d)` gives stakes on the
+faces and the walkway's planks. `Game::plan_line` does all the work once - snaps an end onto a
+line of its kind within `WALL_SNAP`, else carries it into rock or water (`seal`, and a spur
+toward the nearest within reach when it meets the face at a slant), finds road crossings
+(`crossings`) and stands a gatehouse (`Kind::Gate`) on each, cuts the band into sections of
+about `WALL_SECTION` and checks every rule - and returns a `Plan`; the ghost draws the plan's
+pixels and `place_line` builds exactly them, all or nothing. Each section is a building of its
+own (`Kind::Wall` or `Kind::Moat`) whose `Building::line` (`Piece`) holds its own pixels, sorted:
+stamping, building up along s, unstamping, burning and `building_at` go by that list instead of
+the pose's rectangle, which stays only for coarse things. `Game::lines` keeps each line (its
+samples, ends, gatehouses and sections) for joins, a moat dug along it (`plan_moat_along`, the
+centre line offset outward, gaps before its gatehouses) and gatehouses cut in by hand
+(`cut_gate`). In the cost grid a cell with any wall pixel is shut once wall and rock or water
+together fill it (`nav::scan_cell`), so an end against a mountain leaves no gap; soldiers no
+longer step over walls (`war.rs` `step_to`). The rest is planned in
+[walls-plan.md](walls-plan.md).
+
 ## The valley
 
 `world::Valley` (only on maps whose half is at least `VALLEY_MIN`) works in its own terms: how far

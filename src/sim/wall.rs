@@ -1,0 +1,889 @@
+//! Walls as lines: the geometry, all pure functions.
+//!
+//! A wall runs along a curve through three points - its two ends and the
+//! point it is bent by (a quadratic Bezier through that point halfway). The
+//! curve is sampled by length; along it a band WALL_WIDTH across is laid
+//! pixel by pixel, each pixel knowing how far along the wall it lies (s) and
+//! how far across from the middle (d). From (s, d) comes its material:
+//! stakes on the two faces, a plank walkway between. An end that meets rock
+//! or water is carried on into it, so no gap is left; where a road crosses
+//! the wall a gatehouse goes in. The band is cut into sections, each a
+//! building of its own (`Game::place_wall`). Only `* + / sqrt` here: the
+//! same on every machine.
+
+use super::building::{Kind, Pose};
+use super::Game;
+use crate::config::*;
+use crate::rng::hash2;
+use crate::world::*;
+
+pub type P = (f32, f32);
+
+/// A quadratic Bezier: from `a` to `b`, pulled toward `c`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Curve {
+    pub a: P,
+    pub c: P,
+    pub b: P,
+}
+
+impl Curve {
+    /// The curve from `a` to `b` that passes through `mid` halfway.
+    pub fn through(a: P, mid: P, b: P) -> Curve {
+        Curve { a, c: (2.0 * mid.0 - (a.0 + b.0) / 2.0, 2.0 * mid.1 - (a.1 + b.1) / 2.0), b }
+    }
+
+    pub fn at(&self, t: f32) -> P {
+        let u = 1.0 - t;
+        (u * u * self.a.0 + 2.0 * u * t * self.c.0 + t * t * self.b.0, u * u * self.a.1 + 2.0 * u * t * self.c.1 + t * t * self.b.1)
+    }
+
+    fn deriv(&self, t: f32) -> P {
+        let u = 1.0 - t;
+        (2.0 * u * (self.c.0 - self.a.0) + 2.0 * t * (self.b.0 - self.c.0), 2.0 * u * (self.c.1 - self.a.1) + 2.0 * t * (self.b.1 - self.c.1))
+    }
+
+    /// The tightest bend along it: the smallest radius of curvature.
+    pub fn min_radius(&self) -> f32 {
+        // The second derivative is the same all along.
+        let dd = (2.0 * (self.b.0 - 2.0 * self.c.0 + self.a.0), 2.0 * (self.b.1 - 2.0 * self.c.1 + self.a.1));
+        (0..=64)
+            .map(|k| {
+                let d = self.deriv(k as f32 / 64.0);
+                let speed = (d.0 * d.0 + d.1 * d.1).sqrt();
+                let cross = (d.0 * dd.1 - d.1 * dd.0).abs();
+                if cross < 1e-6 { f32::MAX } else { speed * speed * speed / cross }
+            })
+            .fold(f32::MAX, f32::min)
+    }
+}
+
+/// A point along a wall: where, which way it runs, and how far along it is.
+#[derive(Clone, Copy, Debug)]
+pub struct Sample {
+    pub x: f32,
+    pub y: f32,
+    pub tx: f32,
+    pub ty: f32,
+    pub s: f32,
+}
+
+impl Sample {
+    /// The unit normal: to the left of the way it runs.
+    pub fn normal(&self) -> P {
+        (-self.ty, self.tx)
+    }
+}
+
+/// Samples every `step` px of length along the curve. The last one is the
+/// end itself.
+pub fn samples(curve: &Curve, step: f32) -> Vec<Sample> {
+    // A fine table of length by t, then even steps of length looked up in it.
+    const FINE: usize = 512;
+    let mut table = Vec::with_capacity(FINE + 1);
+    let mut len = 0.0;
+    let mut prev = curve.at(0.0);
+    table.push((0.0f32, 0.0f32));
+    for k in 1..=FINE {
+        let t = k as f32 / FINE as f32;
+        let p = curve.at(t);
+        len += ((p.0 - prev.0).powi(2) + (p.1 - prev.1).powi(2)).sqrt();
+        table.push((t, len));
+        prev = p;
+    }
+    let n = (len / step).floor() as usize;
+    let mut out = Vec::with_capacity(n + 2);
+    let mut j = 0;
+    for k in 0..=n + 1 {
+        let s = (k as f32 * step).min(len);
+        while j + 1 < table.len() && table[j + 1].1 < s {
+            j += 1;
+        }
+        let (t0, s0) = table[j];
+        let (t1, s1) = table[(j + 1).min(FINE)];
+        let t = if s1 > s0 { t0 + (t1 - t0) * (s - s0) / (s1 - s0) } else { t0 };
+        let (x, y) = curve.at(t);
+        let d = curve.deriv(t);
+        let m = (d.0 * d.0 + d.1 * d.1).sqrt().max(1e-6);
+        out.push(Sample { x, y, tx: d.0 / m, ty: d.1 / m, s });
+        if s >= len {
+            break;
+        }
+    }
+    out
+}
+
+/// Carries a run of samples on straight past its first (`front`) or last
+/// end by `extra` px, along the way it runs there: a wall's tail into rock.
+pub fn extend(samples: &mut Vec<Sample>, front: bool, extra: f32, step: f32) {
+    let Some(&end) = (if front { samples.first() } else { samples.last() }) else { return };
+    let sign = if front { -1.0 } else { 1.0 };
+    extend_toward(samples, front, (end.tx * sign, end.ty * sign), extra, step);
+}
+
+/// Carries a run of samples on past an end by `extra` px the way `t` (a unit
+/// vector pointing out of the end): a tail turned toward rock it was not
+/// heading for.
+pub fn extend_toward(samples: &mut Vec<Sample>, front: bool, t: P, extra: f32, step: f32) {
+    let Some(&end) = (if front { samples.first() } else { samples.last() }) else { return };
+    let sign = if front { -1.0 } else { 1.0 };
+    let n = (extra / step).ceil() as usize;
+    // (The samples run the way the line does: out of its front end is backwards.)
+    let (tx, ty) = (t.0 * sign, t.1 * sign);
+    let more: Vec<Sample> = (1..=n)
+        .map(|k| {
+            let d = (k as f32 * step).min(extra);
+            Sample { x: end.x + t.0 * d, y: end.y + t.1 * d, tx, ty, s: end.s + d * sign }
+        })
+        .collect();
+    if front {
+        let mut v: Vec<Sample> = more.into_iter().rev().collect();
+        v.append(samples);
+        *samples = v;
+    } else {
+        samples.extend(more);
+    }
+}
+
+/// A pixel of a wall's band: where, how far along (s) and how far across
+/// from the middle (d, + to the left of the way it runs).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Px {
+    pub x: u16,
+    pub y: u16,
+    pub s: f32,
+    pub d: f32,
+}
+
+/// Every pixel within `width / 2` across of the samples, each once, with
+/// the (s, d) of the nearest sample to it across; in no particular order.
+pub fn raster(samples: &[Sample], width: f32) -> Vec<Px> {
+    if samples.is_empty() {
+        return Vec::new();
+    }
+    let half = width / 2.0;
+    let pad = half + 2.0;
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for p in samples {
+        (x0, y0, x1, y1) = (x0.min(p.x), y0.min(p.y), x1.max(p.x), y1.max(p.y));
+    }
+    let (gx, gy) = ((x0 - pad).floor().max(0.0) as i32, (y0 - pad).floor().max(0.0) as i32);
+    let (w, h) = (((x1 + pad).ceil() as i32 - gx + 1) as usize, ((y1 + pad).ceil() as i32 - gy + 1) as usize);
+    let mut grid: Vec<Option<(f32, f32)>> = vec![None; w * h];
+    let steps = (width * 2.0).round() as i32;
+    for p in samples {
+        let (nx, ny) = p.normal();
+        for k in 0..=steps {
+            let d = -half + k as f32 * 0.5;
+            let (x, y) = ((p.x + nx * d).floor() as i32 - gx, (p.y + ny * d).floor() as i32 - gy);
+            if x < 0 || y < 0 || x as usize >= w || y as usize >= h {
+                continue;
+            }
+            let cell = &mut grid[y as usize * w + x as usize];
+            if cell.is_none_or(|(_, od)| d.abs() < od.abs()) {
+                *cell = Some((p.s, d));
+            }
+        }
+    }
+    grid.iter()
+        .enumerate()
+        .filter_map(|(i, c)| c.map(|(s, d)| Px { x: (i % w) as u16 + gx as u16, y: (i / w) as u16 + gy as u16, s, d }))
+        .collect()
+}
+
+/// What a band pixel is made of: stakes in the outer WALL_FACE of each
+/// side, every other one catching the light; between them the walkway, a
+/// plank across every third pixel along.
+pub fn material(s: f32, d: f32, width: f32) -> u8 {
+    if d.abs() > width / 2.0 - WALL_FACE {
+        if (s.floor() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
+    } else if (s.floor() as i32).rem_euclid(3) == 0 {
+        // The seams between the walkway's planks.
+        M_STAKE
+    } else {
+        M_WALK
+    }
+}
+
+/// The tips of the stakes on the outside face, sticking out a pixel here
+/// and there so the line reads as built by hand: the extra pixels, as
+/// (s, d) with |d| past the band.
+pub fn stake_tips(samples: &[Sample], width: f32, outside: f32, seed: u32) -> Vec<(f32, f32)> {
+    samples
+        .iter()
+        .filter(|p| p.s.fract() < 0.25 && p.s >= 0.0 && hash2(p.s as u32, seed, 0x57) % 3 == 0)
+        .map(|p| (p.s, outside * (width / 2.0 + 0.5)))
+        .collect()
+}
+
+/// How far to carry a wall's end on, from `end` along `t` (its outward way),
+/// so it seals against rock or water: walking out a pixel at a time up to
+/// WALL_GROUND_SNAP, until two rows straight across the band are wholly
+/// impassable (or wall already, by `walled`); then WALL_OVERLAP further.
+/// None if there is nothing to seal against within reach.
+pub fn seal(world: &World, end: P, t: P, width: f32, walled: &dyn Fn(i32, i32) -> bool) -> Option<f32> {
+    let (nx, ny) = (-t.1, t.0);
+    let half = width / 2.0;
+    let mut shut = 0;
+    for k in 0..=WALL_GROUND_SNAP {
+        let (cx, cy) = (end.0 + t.0 * k as f32, end.1 + t.1 * k as f32);
+        let row_shut = (0..=(width as i32)).all(|j| {
+            let d = -half + j as f32;
+            let (x, y) = ((cx + nx * d).floor() as i32, (cy + ny * d).floor() as i32);
+            !world.inside(x, y) || !passable(world.ground[world.idx(x as usize, y as usize)]) || walled(x, y)
+        });
+        shut = if row_shut { shut + 1 } else { 0 };
+        if shut >= 2 {
+            return Some(k as f32 + WALL_OVERLAP);
+        }
+    }
+    None
+}
+
+/// Which way from `end` the nearest impassable pixel (or wall) lies, within
+/// WALL_GROUND_SNAP; None if there is none.
+pub fn nearest_wall_of_rock(world: &World, end: P, walled: &dyn Fn(i32, i32) -> bool) -> Option<P> {
+    let r = WALL_GROUND_SNAP;
+    let (cx, cy) = (end.0.floor() as i32, end.1.floor() as i32);
+    let mut best: Option<(i32, i32, i32)> = None;
+    for dy in -r..=r {
+        for dx in -r..=r {
+            let d2 = dx * dx + dy * dy;
+            if d2 == 0 || d2 > r * r || best.is_some_and(|(b, ..)| d2 >= b) {
+                continue;
+            }
+            let (x, y) = (cx + dx, cy + dy);
+            if world.inside(x, y) && (!passable(world.ground[world.idx(x as usize, y as usize)]) || walled(x, y)) {
+                best = Some((d2, dx, dy));
+            }
+        }
+    }
+    best.map(|(d2, dx, dy)| {
+        let d = (d2 as f32).sqrt();
+        (dx as f32 / d, dy as f32 / d)
+    })
+}
+
+/// Where along a wall a road crosses it: road (`road(x, y)`) lying just off
+/// both faces. Each run of such places is one crossing, at its middle;
+/// crossings closer than GATEHOUSE_MERGE are one; none within half a
+/// gatehouse and 4 px of either end (`len` long).
+pub fn crossings(samples: &[Sample], width: f32, len: f32, road: &dyn Fn(i32, i32) -> bool) -> Vec<f32> {
+    let half = width / 2.0;
+    // (A little way along as well as out, so a narrow road crossing at a
+    // slant is found too.)
+    let side = |p: &Sample, sign: f32| {
+        let (nx, ny) = p.normal();
+        (2..=10).any(|k| {
+            let d = sign * (half + k as f32);
+            (-3..=3).any(|j| {
+                let a = j as f32 * 2.0;
+                road((p.x + nx * d + p.tx * a).floor() as i32, (p.y + ny * d + p.ty * a).floor() as i32)
+            })
+        })
+    };
+    let mut runs: Vec<(f32, f32)> = Vec::new();
+    let mut open: Option<f32> = None;
+    for p in samples.iter().filter(|p| p.s >= 0.0 && p.s <= len) {
+        let crosses = side(p, 1.0) && side(p, -1.0);
+        match (crosses, open) {
+            (true, None) => open = Some(p.s),
+            (false, Some(from)) => {
+                runs.push((from, p.s));
+                open = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(from) = open {
+        runs.push((from, len));
+    }
+    let keep = GATEHOUSE_LEN / 2.0 + 4.0;
+    let mut out: Vec<f32> = Vec::new();
+    for (from, to) in runs {
+        let mid = ((from + to) / 2.0).clamp(keep, (len - keep).max(keep));
+        if len < 2.0 * keep {
+            continue;
+        }
+        match out.last_mut() {
+            Some(last) if mid - *last < GATEHOUSE_MERGE => *last = (*last + mid) / 2.0,
+            _ => out.push(mid),
+        }
+    }
+    out
+}
+
+/// How many sections a wall `len` long is cut into, and which one a pixel
+/// at `s` belongs to (a tail past either end to the end's section).
+pub fn sections(len: f32) -> usize {
+    ((len / WALL_SECTION).round() as usize).max(1)
+}
+
+pub fn section_of(s: f32, len: f32, n: usize) -> usize {
+    ((s / len.max(1.0) * n as f32).floor().max(0.0) as usize).min(n - 1)
+}
+
+/// A wall's or moat's section: its own pixels along the line - (x, y,
+/// material, how far along the section it lies, 0 to 255) - sorted by (y, x).
+/// Every pixel of a line belongs to one section or gatehouse, so a section
+/// burnt or pulled down leaves its neighbours whole.
+pub struct Piece {
+    pub line: u16,
+    pub px: Vec<(u16, u16, u8, u8)>,
+}
+
+impl Piece {
+    /// Writes the section into the world, `progress` (0 to 1) of it standing:
+    /// the rest is a trench along its line. A wall goes up along its line,
+    /// from one end of the section to the other.
+    pub fn stamp(&self, world: &mut World, progress: f32) {
+        let up = (progress * 256.0) as u32;
+        for &(x, y, m, along) in &self.px {
+            let i = world.idx(x as usize, y as usize);
+            world.cover[i] = if (along as u32) < up { m } else { M_SITE };
+            world.wear[i] = 0;
+            world.canopy[i] = 0;
+        }
+        if let Some(&(x, y, ..)) = self.px.first() {
+            world.touch(x as usize, y as usize);
+        }
+        if let Some(&(x, y, ..)) = self.px.last() {
+            world.touch(x as usize, y as usize);
+        }
+    }
+
+    /// Takes the section out of the world: its pixels open ground again.
+    pub fn unstamp(&self, world: &mut World) {
+        for &(x, y, ..) in &self.px {
+            let i = world.idx(x as usize, y as usize);
+            if world.cover[i] >= C_BUILDING || world.cover[i] == M_SITE {
+                world.cover[i] = C_NONE;
+            }
+        }
+        for &(x, y, ..) in self.px.iter().step_by(64) {
+            world.touch(x as usize, y as usize);
+        }
+    }
+
+    /// Fells the trees on its pixels; how many pixels of canopy came down.
+    pub fn clear(&self, world: &mut World) -> u32 {
+        let mut felled = 0;
+        for &(x, y, ..) in &self.px {
+            let i = world.idx(x as usize, y as usize);
+            felled += (world.canopy[i] != 0) as u32;
+            world.canopy[i] = 0;
+        }
+        felled
+    }
+
+    pub fn holds(&self, x: i32, y: i32) -> bool {
+        x >= 0 && y >= 0 && self.px.binary_search_by(|&(px, py, ..)| (py, px).cmp(&(y as u16, x as u16))).is_ok()
+    }
+}
+
+/// How a line's end is held.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum End {
+    /// Open: the dead may walk round it.
+    Free,
+    /// Carried into rock or water, which seals it.
+    Ground,
+    /// Joined to another line of the same kind.
+    Line(u16),
+}
+
+/// A wall or a moat as a whole: its centre line (samples every half pixel,
+/// tails into rock or water included), how long it is between its ends,
+/// which side faces the dead (+1: the samples' left), its ends, where its
+/// gatehouses stand along it, and its sections and gatehouses.
+pub struct Line {
+    pub kind: Kind,
+    pub samples: Vec<Sample>,
+    pub len: f32,
+    pub outside: f32,
+    pub ends: [End; 2],
+    pub gate_s: Vec<f32>,
+    pub sections: Vec<u16>,
+    pub gates: Vec<u16>,
+}
+
+/// A line worked out but not yet placed: what the ghost shows and what is
+/// built, from one function, so the two cannot differ.
+pub struct Plan {
+    pub kind: Kind,
+    pub samples: Vec<Sample>,
+    pub len: f32,
+    pub outside: f32,
+    pub ends: [End; 2],
+    /// Each section's pose, door and pixels.
+    pub sections: Vec<(Pose, (u16, u16), Vec<(u16, u16, u8, u8)>)>,
+    pub gates: Vec<(Pose, f32)>,
+    /// Pixels in the way (a building, a bridge), shown red.
+    pub bad: Vec<(u16, u16)>,
+    pub error: Option<&'static str>,
+}
+
+impl Plan {
+    /// Every pixel it would lay, as (x, y).
+    pub fn pixels(&self) -> impl Iterator<Item = (u16, u16)> + '_ {
+        self.sections.iter().flat_map(|(_, _, px)| px.iter().map(|&(x, y, ..)| (x, y)))
+    }
+}
+
+/// How wide a line of this kind is.
+pub fn width(kind: Kind) -> f32 {
+    if kind == Kind::Moat { MOAT_DEPTH } else { WALL_WIDTH }
+}
+
+/// A wall's or a moat's own pixel (so a new line may run into it at a join).
+fn laid(c: u8) -> bool {
+    is_wall(c) || c == M_MOAT
+}
+
+impl Game {
+    /// Works out a wall or moat from `a` to `b`, bent through `bend` (else
+    /// straight): its ends joined to a line of its kind within WALL_SNAP, or
+    /// carried into rock or water; its band; its gatehouses where roads cross
+    /// (a moat leaves a gap there instead); its sections; and whether it may
+    /// be built, and if not why.
+    pub fn plan_line(&self, kind: Kind, a: P, bend: Option<P>, b: P, flip: bool) -> Plan {
+        let mut ends = [End::Free, End::Free];
+        let (a, b) = (self.snap_end(kind, a, &mut ends[0]), self.snap_end(kind, b, &mut ends[1]));
+        let mid = bend.unwrap_or(((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0));
+        let curve = Curve::through(a, mid, b);
+        let samples = samples(&curve, 0.5);
+        let len = samples.last().map_or(0.0, |p| p.s);
+        // The side away from the middle of the village faces the dead.
+        let m = samples[samples.len() / 2];
+        let (cx, cy) = self.centre();
+        let (nx, ny) = m.normal();
+        let away = if (m.x - cx) * nx + (m.y - cy) * ny >= 0.0 { 1.0 } else { -1.0 };
+        let outside = if flip { -away } else { away };
+        let mut plan = self.plan_samples(kind, samples, len, outside, ends, &[]);
+        if plan.error.is_none() {
+            if len < WALL_MIN_LEN {
+                plan.error = Some("TOO SHORT");
+            } else if len > WALL_MAX_LEN {
+                plan.error = Some("TOO LONG - BUILD IT IN LENGTHS, END TO END");
+            } else if curve.min_radius() < WALL_MIN_RADIUS * width(kind) / WALL_WIDTH {
+                plan.error = Some("TOO SHARP A BEND");
+            }
+        }
+        plan
+    }
+
+    /// A moat dug along the whole of a wall, on its outside, with a gap
+    /// before each of its gatehouses.
+    pub fn plan_moat_along(&self, line: u16) -> Option<Plan> {
+        let l = self.lines.get(line as usize)?.as_ref().filter(|l| l.kind == Kind::Wall)?;
+        let off = WALL_WIDTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
+        let samples: Vec<Sample> = l
+            .samples
+            .iter()
+            .filter(|p| p.s >= 0.0 && p.s <= l.len)
+            .map(|p| {
+                let (nx, ny) = p.normal();
+                Sample { x: p.x + nx * l.outside * off, y: p.y + ny * l.outside * off, ..*p }
+            })
+            .collect();
+        let gaps: Vec<f32> = l.gate_s.clone();
+        Some(self.plan_samples(Kind::Moat, samples, l.len, l.outside, [End::Free, End::Free], &gaps))
+    }
+
+    /// Moves a line's end onto the end - or the middle - of a line of its kind
+    /// within WALL_SNAP, noting the join.
+    fn snap_end(&self, kind: Kind, p: P, end: &mut End) -> P {
+        let mut best: Option<(f32, P, u16)> = None;
+        for (i, l) in self.lines.iter().enumerate() {
+            let Some(l) = l.as_ref().filter(|l| l.kind == kind) else { continue };
+            for q in l.samples.iter().filter(|q| q.s >= 0.0 && q.s <= l.len) {
+                let d = (q.x - p.0).hypot(q.y - p.1);
+                // An end is taken over a point along the way at the same distance.
+                let d = if q.s == 0.0 || q.s >= l.len { d - 2.0 } else { d };
+                if d < WALL_SNAP && best.is_none_or(|(bd, ..)| d < bd) {
+                    best = Some((d, (q.x, q.y), i as u16));
+                }
+            }
+        }
+        match best {
+            Some((_, q, i)) => {
+                *end = End::Line(i);
+                q
+            }
+            None => p,
+        }
+    }
+
+    /// The rest of `plan_line`, from the centre line's samples.
+    fn plan_samples(&self, kind: Kind, mut samples: Vec<Sample>, len: f32, outside: f32, mut ends: [End; 2], gaps: &[f32]) -> Plan {
+        let w = &self.world;
+        let wid = width(kind);
+        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), bad: Vec::new(), error: None };
+        if samples.len() < 2 {
+            plan.error = Some("TOO SHORT");
+            return plan;
+        }
+        let walled = |x: i32, y: i32| w.inside(x, y) && laid(w.cover[w.idx(x as usize, y as usize)]);
+        // The centre line may not cross rock or water between its ends.
+        for p in &samples {
+            let (x, y) = (p.x.floor() as i32, p.y.floor() as i32);
+            let edge = 32;
+            if x < edge || y < edge || x >= w.size as i32 - edge || y >= w.size as i32 - edge {
+                plan.error = Some("TOO CLOSE TO THE EDGE");
+                break;
+            }
+            let g = w.ground[w.idx(x as usize, y as usize)];
+            if !passable(g) && p.s > 2.0 && p.s < len - 2.0 {
+                plan.error = Some(if is_water(g) { "CANNOT CROSS WATER" } else { "CANNOT CROSS THE MOUNTAINS" });
+                break;
+            }
+        }
+        // Each end: joined to a line runs on half a width into it, so the
+        // corner closes; else carried into rock or water if there is any
+        // within reach.
+        for front in [true, false] {
+            let k = if front { 0 } else { 1 };
+            let e = if front { samples[0] } else { *samples.last().unwrap() };
+            let t = if front { (-e.tx, -e.ty) } else { (e.tx, e.ty) };
+            match ends[k] {
+                End::Line(_) => extend(&mut samples, front, wid / 2.0, 0.5),
+                _ => {
+                    if let Some(tail) = seal(w, (e.x, e.y), t, wid, &walled) {
+                        extend(&mut samples, front, tail, 0.5);
+                        ends[k] = End::Ground;
+                    } else if let Some(to) = nearest_wall_of_rock(w, (e.x, e.y), &walled) {
+                        // Heading past it at a slant: a short spur turned
+                        // toward the nearest rock or water within reach.
+                        if let Some(tail) = seal(w, (e.x, e.y), to, wid, &walled) {
+                            extend_toward(&mut samples, front, to, tail, 0.5);
+                            ends[k] = End::Ground;
+                        }
+                    }
+                }
+            }
+        }
+        plan.ends = ends;
+        // Gatehouses where roads cross a wall; a moat leaves a gap there.
+        let road = |x: i32, y: i32| {
+            w.inside(x, y) && {
+                let i = w.idx(x as usize, y as usize);
+                is_road(w.ground[i], w.wear[i]) && passable(w.ground[i]) && w.cover[i] < C_BUILDING
+            }
+        };
+        let crossing = crossings(&samples, wid, len, &road);
+        let mut gaps: Vec<f32> = gaps.to_vec();
+        if kind == Kind::Wall {
+            for &s in &crossing {
+                let Some(p) = samples.iter().find(|p| p.s >= s).copied() else { continue };
+                let (nx, ny) = p.normal();
+                let pose = Pose { mirror: false, span: 0, kind: Kind::Gate, x: p.x, y: p.y, dx: nx * outside, dy: ny * outside };
+                plan.gates.push((pose, s));
+            }
+        } else {
+            gaps.extend(crossing);
+        }
+        // The band, less what is rock, water or wall already.
+        let band = raster(&samples, wid);
+        let mut tips: std::collections::HashSet<(u16, u16)> = Default::default();
+        if kind == Kind::Wall {
+            // The stake tips on the outside face.
+            let seed = hash2(samples[0].x as u32, samples[0].y as u32, 0x58);
+            for (s, d) in stake_tips(&samples, wid, outside, seed) {
+                if let Some(p) = samples.iter().find(|p| p.s >= s) {
+                    let (nx, ny) = p.normal();
+                    tips.insert(((p.x + nx * d).floor() as u16, (p.y + ny * d).floor() as u16));
+                }
+            }
+        }
+        let n = sections(len);
+        let mut parts: Vec<Vec<(u16, u16, u8, u8)>> = vec![Vec::new(); n];
+        let half = wid / 2.0;
+        let mut add = |x: u16, y: u16, s: f32, d: f32, plan: &mut Plan| {
+            let (xi, yi) = (x as i32, y as i32);
+            if !w.inside(xi, yi) {
+                return;
+            }
+            let i = w.idx(x as usize, y as usize);
+            let (g, c) = (w.ground[i], w.cover[i]);
+            if !passable(g) || laid(c) || c == M_GATE {
+                return;
+            }
+            if gaps.iter().any(|&g| (s - g).abs() < GATEHOUSE_LEN / 2.0 + 4.0) && kind == Kind::Moat {
+                return;
+            }
+            if plan.gates.iter().any(|(gp, _)| gp.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)) {
+                return;
+            }
+            if is_bridge(c) {
+                plan.error.get_or_insert("CANNOT CROSS A BRIDGE");
+                plan.bad.push((x, y));
+                return;
+            }
+            if c >= C_BUILDING || c == C_FENCE {
+                plan.error.get_or_insert("SOMETHING IS IN THE WAY");
+                plan.bad.push((x, y));
+                return;
+            }
+            let k = section_of(s, len, n);
+            let (s0, s1) = (len * k as f32 / n as f32, len * (k + 1) as f32 / n as f32);
+            let along = (((s - s0) / (s1 - s0).max(1.0)).clamp(0.0, 1.0) * 255.0) as u8;
+            let m = if kind == Kind::Moat {
+                if d.abs() < half - 1.5 { M_MOAT } else { M_SITE }
+            } else {
+                material(s, d, wid)
+            };
+            parts[k].push((x, y, m, along));
+        };
+        for p in &band {
+            add(p.x, p.y, p.s, p.d, &mut plan);
+        }
+        for (x, y) in tips {
+            if !band.iter().any(|p| p.x == x && p.y == y) {
+                add(x, y, len / 2.0, outside * half, &mut plan);
+            }
+        }
+        // The gatehouses must stand clear too.
+        for (gp, _) in &plan.gates {
+            gp.pixels(0.0, |x, y, _, _| {
+                let c = w.cover[w.idx(x as usize, y as usize)];
+                if c >= C_BUILDING && !laid(c) {
+                    plan.error.get_or_insert("SOMETHING IS IN THE WAY");
+                }
+            });
+        }
+        // Each section: posed at its middle, facing out, its door a step
+        // inside the wall (or outside, if that is where there is ground).
+        for (k, mut px) in parts.into_iter().enumerate() {
+            if px.is_empty() {
+                continue;
+            }
+            px.sort_by_key(|&(x, y, ..)| (y, x));
+            let s_mid = len * (k as f32 + 0.5) / n as f32;
+            let p = *samples.iter().find(|p| p.s >= s_mid).unwrap_or(&samples[samples.len() / 2]);
+            let (nx, ny) = p.normal();
+            let pose = Pose { mirror: false, span: 0, kind, x: p.x, y: p.y, dx: nx * outside, dy: ny * outside };
+            let open = |x: f32, y: f32| w.inside(x as i32, y as i32) && {
+                let i = w.idx(x as usize, y as usize);
+                passable(w.ground[i]) && w.cover[i] < C_BUILDING
+            };
+            let step = half + 3.0;
+            let (ix, iy) = (p.x - nx * outside * step, p.y - ny * outside * step);
+            let (ox, oy) = (p.x + nx * outside * step, p.y + ny * outside * step);
+            let door = if open(ix, iy) { (ix as u16, iy as u16) } else if open(ox, oy) { (ox as u16, oy as u16) } else { (p.x as u16, p.y as u16) };
+            plan.sections.push((pose, door, px));
+        }
+        if plan.sections.is_empty() && plan.error.is_none() {
+            plan.error = Some("NOTHING TO BUILD HERE");
+        }
+        plan.samples = samples;
+        plan
+    }
+
+    /// Lays out a planned line: its sections and gatehouses marked as sites
+    /// (or put up whole, with `built`), all or nothing. The line's index.
+    pub fn place_line(&mut self, plan: Plan, built: bool) -> Result<u16, &'static str> {
+        if let Some(e) = plan.error {
+            return Err(e);
+        }
+        if self.hall.is_none() {
+            return Err("BUILD A TOWN HALL FIRST");
+        }
+        let id = match self.lines.iter().position(|l| l.is_none()) {
+            Some(i) => i,
+            None => {
+                self.lines.push(None);
+                self.lines.len() - 1
+            }
+        } as u16;
+        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new() };
+        for (pose, door, px) in plan.sections {
+            let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
+            line.sections.push(idx);
+        }
+        for (pose, s) in plan.gates {
+            let door = pose.world(0.0, -(WALL_WIDTH / 2.0 + 6.0));
+            let idx = self.place_with(pose, Some((door.0 as u16, door.1 as u16)), None)?;
+            line.gates.push(idx);
+            line.gate_s.push(s);
+        }
+        if built {
+            for &i in line.sections.iter().chain(line.gates.iter()) {
+                self.finish(i);
+            }
+        }
+        self.lines[id as usize] = Some(line);
+        Ok(id)
+    }
+
+    /// The line a wall's (or moat's) section belongs to, if `building` is one.
+    pub fn line_of(&self, building: u16) -> Option<u16> {
+        self.buildings.get(building as usize)?.as_ref()?.line.as_ref().map(|p| p.line)
+    }
+
+    /// Cuts a gatehouse into a wall where `(x, y)` is on it: the wall's
+    /// pixels under it are taken out of their sections (a section left with
+    /// none goes), and the gatehouse is marked there as a site.
+    pub fn cut_gate(&mut self, x: f32, y: f32) -> Result<u16, &'static str> {
+        let (id, s, pose) = self.gate_at(x, y)?;
+        let sections = self.lines[id as usize].as_ref().map_or(Vec::new(), |l| l.sections.clone());
+        for i in sections {
+            let Some(b) = self.buildings[i as usize].as_mut() else { continue };
+            let Some(piece) = b.line.as_mut() else { continue };
+            type Px4 = (u16, u16, u8, u8);
+            let (inside, rest): (Vec<Px4>, Vec<Px4>) = piece.px.iter().copied().partition(|&(x, y, ..)| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+            if inside.is_empty() {
+                continue;
+            }
+            for &(x, y, ..) in &inside {
+                let k = self.world.idx(x as usize, y as usize);
+                self.world.cover[k] = C_NONE;
+            }
+            piece.px = rest;
+            if piece.px.is_empty() {
+                let at = (inside[0].0 as f32 + 0.5, inside[0].1 as f32 + 0.5);
+                // (The section is gone; it has no pixels left to be found by.)
+                b.line = Some(Box::new(Piece { line: id, px: inside.clone() }));
+                let _ = self.bulldoze(at.0, at.1);
+            }
+        }
+        let door = pose.world(0.0, -(WALL_WIDTH / 2.0 + 6.0));
+        let idx = self.place_with(pose, Some((door.0 as u16, door.1 as u16)), None)?;
+        if let Some(l) = self.lines[id as usize].as_mut() {
+            l.gates.push(idx);
+            l.gate_s.push(s);
+        }
+        Ok(idx)
+    }
+
+    /// Where a gatehouse cut in at `(x, y)` would stand: on which wall, how far
+    /// along it, and its pose - or why it cannot.
+    pub fn gate_at(&self, x: f32, y: f32) -> Result<(u16, f32, Pose), &'static str> {
+        let section = (0..self.buildings.len() as u16)
+            .find(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::Wall && b.line.as_ref().is_some_and(|p| (-3..=3).any(|dy| (-3..=3).any(|dx| p.holds(x as i32 + dx, y as i32 + dy))))))
+            .ok_or("PUT A GATEHOUSE ON A WALL")?;
+        let id = self.line_of(section).ok_or("PUT A GATEHOUSE ON A WALL")?;
+        let l = self.lines[id as usize].as_ref().ok_or("PUT A GATEHOUSE ON A WALL")?;
+        let p = *l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|a, b| (a.x - x).hypot(a.y - y).total_cmp(&(b.x - x).hypot(b.y - y))).ok_or("PUT A GATEHOUSE ON A WALL")?;
+        let keep = GATEHOUSE_LEN / 2.0 + 4.0;
+        if p.s < keep || p.s > l.len - keep {
+            return Err("TOO NEAR THE END OF THE WALL");
+        }
+        if l.gate_s.iter().any(|&g| (g - p.s).abs() < GATEHOUSE_LEN + 4.0) {
+            return Err("THERE IS A GATEHOUSE THERE ALREADY");
+        }
+        let (nx, ny) = p.normal();
+        let pose = Pose { mirror: false, span: 0, kind: Kind::Gate, x: p.x, y: p.y, dx: nx * l.outside, dy: ny * l.outside };
+        // Nothing but the wall under it.
+        let mut clear = true;
+        pose.pixels(0.0, |x, y, _, _| {
+            let c = self.world.cover[self.world.idx(x as usize, y as usize)];
+            clear &= c < C_BUILDING || laid(c) || c == M_SITE;
+        });
+        if !clear {
+            return Err("SOMETHING IS IN THE WAY");
+        }
+        Ok((id, p.s, pose))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn straight(len: f32) -> Curve {
+        Curve::through((100.0, 100.0), (100.0 + len / 2.0, 100.0), (100.0 + len, 100.0))
+    }
+
+    #[test]
+    fn the_curve_passes_its_points() {
+        let c = Curve::through((10.0, 10.0), (60.0, 40.0), (110.0, 10.0));
+        let (m, a, b) = (c.at(0.5), c.at(0.0), c.at(1.0));
+        assert!((m.0 - 60.0).abs() < 1e-3 && (m.1 - 40.0).abs() < 1e-3, "through the bend point: {m:?}");
+        assert_eq!((a, b), ((10.0, 10.0), (110.0, 10.0)));
+        assert!(straight(100.0).min_radius() > 1e6, "a straight wall has no bend");
+    }
+
+    #[test]
+    fn samples_run_by_length() {
+        let s = samples(&straight(100.0), 0.5);
+        assert!((s.last().unwrap().s - 100.0).abs() < 0.01);
+        assert!(s.windows(2).all(|w| (w[1].s - w[0].s - 0.5).abs() < 0.01 || w[1].s == 100.0));
+    }
+
+    /// The band is whole: across it at every step along there are at least
+    /// WALL_WIDTH - 1 pixels, at every angle and round a bend.
+    #[test]
+    fn the_band_is_whole() {
+        for k in 0..=26 {
+            let a = k as f32 * 7.0f32.to_radians();
+            let (ux, uy) = (a.cos(), a.sin());
+            for bend in [0.0f32, 30.0, 60.0] {
+                let (a0, b0) = ((300.0, 300.0), (300.0 + ux * 160.0, 300.0 + uy * 160.0));
+                let mid = (300.0 + ux * 80.0 - uy * bend, 300.0 + uy * 80.0 + ux * bend);
+                let c = Curve::through(a0, mid, b0);
+                if c.min_radius() < WALL_MIN_RADIUS {
+                    continue;
+                }
+                let sm = samples(&c, 0.5);
+                let band = raster(&sm, WALL_WIDTH);
+                let set: std::collections::HashSet<(u16, u16)> = band.iter().map(|p| (p.x, p.y)).collect();
+                for p in sm.iter().filter(|p| p.s.fract() == 0.0) {
+                    let (nx, ny) = p.normal();
+                    let across = (0..=32).filter(|&j| {
+                        let d = -WALL_WIDTH / 2.0 + j as f32 * 0.5;
+                        set.contains(&((p.x + nx * d).floor() as u16, (p.y + ny * d).floor() as u16))
+                    });
+                    assert!(across.count() >= 30, "a hole across the band at {a} rad, bend {bend}, s {}", p.s);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sections_partition_the_wall() {
+        for len in [24.0f32, 50.0, 100.0, 333.0, 640.0] {
+            let n = sections(len);
+            let each = len / n as f32;
+            assert!(each >= WALL_SECTION * 0.66 && each <= WALL_SECTION * 1.5 || n == 1, "{len}: {n} sections of {each}");
+            assert_eq!(section_of(-5.0, len, n), 0);
+            assert_eq!(section_of(len + 5.0, len, n), n - 1);
+        }
+    }
+
+    #[test]
+    fn an_end_seals_against_rock_and_water() {
+        for (ground, tilt) in [(G_MOUNTAIN, 0.0f32), (G_MOUNTAIN, 0.4), (G_WATER, 0.0)] {
+            let mut w = World::blank(256);
+            // A ragged face at x ~ 150, leaning by `tilt`.
+            for y in 0..256usize {
+                let face = 150.0 + (y as f32 - 128.0) * tilt + (hash2(y as u32, 0, 9) % 4) as f32;
+                for x in face as usize..256 {
+                    w.ground[y * 256 + x] = ground;
+                }
+            }
+            let tail = seal(&w, (138.0, 128.0), (1.0, 0.0), WALL_WIDTH, &|_, _| false);
+            assert!(tail.is_some(), "sealed against {ground} at tilt {tilt}");
+        }
+        let w = World::blank(256);
+        assert_eq!(seal(&w, (100.0, 128.0), (1.0, 0.0), WALL_WIDTH, &|_, _| false), None, "nothing to seal against");
+    }
+
+    #[test]
+    fn roads_across_get_a_gatehouse() {
+        let c = straight(200.0);
+        let sm = samples(&c, 0.5);
+        // A road across at x 200 (s 100), 6 px wide.
+        let across = |x: i32, _y: i32| (197..203).contains(&x);
+        let g = crossings(&sm, WALL_WIDTH, 200.0, &across);
+        assert_eq!(g.len(), 1);
+        assert!((g[0] - 100.0).abs() < 3.0, "centred on the road: {}", g[0]);
+        // A road along under the wall: none.
+        let along = |_x: i32, y: i32| (98..102).contains(&y);
+        assert!(crossings(&sm, WALL_WIDTH, 200.0, &along).is_empty());
+        // Two roads 100 px apart: two; 20 px apart: one.
+        let two = |x: i32, _y: i32| (147..151).contains(&x) || (247..251).contains(&x);
+        assert_eq!(crossings(&sm, WALL_WIDTH, 200.0, &two).len(), 2);
+        let near = |x: i32, _y: i32| (187..191).contains(&x) || (207..211).contains(&x);
+        assert_eq!(crossings(&sm, WALL_WIDTH, 200.0, &near).len(), 1);
+    }
+}

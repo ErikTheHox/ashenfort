@@ -17,6 +17,7 @@ pub mod fire;
 pub mod remember;
 pub mod war;
 pub mod drain;
+pub mod wall;
 mod wild;
 
 use crate::config::*;
@@ -87,6 +88,14 @@ pub enum Command {
     Troop(u16, war::Arm),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
+    /// A wall or a moat from one point to another, bent through a third
+    /// (else straight), its outside flipped to face the middle of the
+    /// village if asked (`wall.rs`).
+    PlaceLine(Kind, (f32, f32), Option<(f32, f32)>, (f32, f32), bool),
+    /// A moat along the whole of a wall (a line's index), outside it.
+    MoatAlong(u16),
+    /// A gatehouse cut into a wall where the point is on it.
+    CutGate(f32, f32),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -159,6 +168,8 @@ pub struct Game {
     pub raid_from: Option<(f32, f32)>,
     pub raids_sent: u32,
     /// Marshes drained by drain mills, all told.
+    /// Walls and moats as lines (`wall.rs`): each its sections and gatehouses.
+    pub lines: Vec<Option<wall::Line>>,
     pub drained: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
@@ -359,6 +370,7 @@ impl Game {
             raid_from: None,
             raids_sent: 0,
             drained: 0,
+            lines: Vec::new(),
             next_skeleton: 0,
             raids: false,
             killed: 0,
@@ -1155,6 +1167,15 @@ impl Game {
     /// Applies a player action. Works while paused: it happens between ticks.
     pub fn apply(&mut self, cmd: Command) -> Result<(), &'static str> {
         match cmd {
+            Command::PlaceLine(kind, a, bend, b, flip) => {
+                let plan = self.plan_line(kind, a, bend, b, flip);
+                self.place_line(plan, false).map(|_| ())
+            }
+            Command::MoatAlong(line) => {
+                let plan = self.plan_moat_along(line).ok_or("DIG A MOAT ALONG A WALL")?;
+                self.place_line(plan, false).map(|_| ())
+            }
+            Command::CutGate(x, y) => self.cut_gate(x, y).map(|_| ()),
             Command::Place(pose) => {
                 let idx = self.place(pose)?;
                 if pose.kind == Kind::TownHall {
@@ -1209,164 +1230,35 @@ impl Game {
         Ok(door)
     }
 
-    /// The pieces of a wall from `from` to `to`, end to end, each turned
-    /// along it.
-    pub fn wall_line(&self, from: (f32, f32), to: (f32, f32)) -> Vec<Pose> {
-        let (ex, ey) = (to.0 - from.0, to.1 - from.1);
-        let len = ex.hypot(ey);
-        if len < 1.0 {
-            return Vec::new();
-        }
-        let (ux, uy) = (ex / len, ey / len);
-        let n = (len / WALL_PIECE).ceil().max(1.0) as usize;
-        let step = len / n as f32;
-        (0..n)
-            .map(|i| {
-                let t = (i as f32 + 0.5) * step;
-                Pose { mirror: false, span: 0, kind: Kind::Wall, x: from.0 + ux * t, y: from.1 + uy * t, dx: uy, dy: -ux }
-            })
-            .collect()
-    }
-
-    /// A wall from `from` to `to` bent through `bend` (a quadratic curve that
-    /// passes through it halfway): pieces laid end to end along the curve,
-    /// each along its own chord. With no bend, a straight `wall_line`.
-    pub fn wall_curve(&self, from: (f32, f32), bend: Option<(f32, f32)>, to: (f32, f32)) -> Vec<Pose> {
-        let Some(m) = bend else { return self.wall_line(from, to) };
-        let c = (2.0 * m.0 - (from.0 + to.0) / 2.0, 2.0 * m.1 - (from.1 + to.1) / 2.0);
-        let at = |t: f32| {
-            let s = 1.0 - t;
-            (s * s * from.0 + 2.0 * s * t * c.0 + t * t * to.0, s * s * from.1 + 2.0 * s * t * c.1 + t * t * to.1)
-        };
-        // The curve sampled finely, and the length along it to each sample.
-        const SAMPLES: usize = 128;
-        let pts: Vec<(f32, f32)> = (0..=SAMPLES).map(|k| at(k as f32 / SAMPLES as f32)).collect();
-        let mut run = vec![0.0f32];
-        for k in 1..pts.len() {
-            run.push(run[k - 1] + (pts[k].0 - pts[k - 1].0).hypot(pts[k].1 - pts[k - 1].1));
-        }
-        let len = run[SAMPLES];
-        if len < 1.0 {
-            return Vec::new();
-        }
-        let point_at = |s: f32| {
-            let k = run.partition_point(|&r| r < s).clamp(1, SAMPLES);
-            let f = ((s - run[k - 1]) / (run[k] - run[k - 1]).max(1e-6)).clamp(0.0, 1.0);
-            (pts[k - 1].0 + (pts[k].0 - pts[k - 1].0) * f, pts[k - 1].1 + (pts[k].1 - pts[k - 1].1) * f)
-        };
-        let n = (len / WALL_PIECE).ceil().max(1.0) as usize;
-        (0..n)
-            .map(|i| {
-                let (a, b) = (point_at(len * i as f32 / n as f32), point_at(len * (i + 1) as f32 / n as f32));
-                let d = (b.0 - a.0).hypot(b.1 - a.1).max(1e-6);
-                let (ux, uy) = ((b.0 - a.0) / d, (b.1 - a.1) / d);
-                Pose { mirror: false, span: 0, kind: Kind::Wall, x: (a.0 + b.0) / 2.0, y: (a.1 + b.1) / 2.0, dx: uy, dy: -ux }
-            })
-            .collect()
-    }
-
-    /// A moat piece before wall piece `w`: along it, on its outside (away
-    /// from the middle of the village), MOAT_GAP out from its face.
-    fn moat_before(&self, w: &Pose) -> Pose {
-        let (cx, cy) = self.centre();
-        let out = if (w.x - cx) * w.dx + (w.y - cy) * w.dy >= 0.0 { 1.0 } else { -1.0 };
-        let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
-        Pose { mirror: false, span: 0, kind: Kind::Moat, x: w.x + w.dx * out * off, y: w.y + w.dy * out * off, dx: w.dx * out, dy: w.dy * out }
-    }
-
-    /// A moat drawn from `from` to `to` (bent through `bend`, as a wall is).
-    /// A piece near a wall follows that wall on its outside instead - and
-    /// none is dug before a gate, so the way through stays open.
-    pub fn moat_curve(&self, from: (f32, f32), bend: Option<(f32, f32)>, to: (f32, f32)) -> Vec<Pose> {
-        let mut used = Vec::new();
-        let mut out = Vec::new();
-        // (Moat pieces are laid at the moat's length along the line.)
-        for p in self.wall_curve(from, bend, to) {
-            let near = (0..self.buildings.len())
-                .filter_map(|i| self.buildings[i].as_ref().filter(|b| matches!(b.kind(), Kind::Wall | Kind::Gate)).map(|b| (i, b, (b.pose.x - p.x).hypot(b.pose.y - p.y))))
-                .filter(|&(.., d)| d < WALL_PIECE)
-                .min_by(|a, b| a.2.total_cmp(&b.2));
-            match near {
-                Some((_, b, _)) if b.kind() == Kind::Gate => {}
-                Some((i, b, _)) => {
-                    if !used.contains(&i) {
-                        used.push(i);
-                        out.push(self.moat_before(&b.pose));
-                    }
-                }
-                None => out.push(Pose { kind: Kind::Moat, ..p }),
-            }
-        }
-        out
-    }
-
-    /// The moat for the whole wall that piece `start` is part of: a piece
-    /// before every wall piece joined to it, end to end, on the outside; a
-    /// piece more at each bend, so it stays closed; a gap before each gate.
-    pub fn moat_along(&self, start: u16) -> Vec<Pose> {
-        let fort = |i: usize| self.buildings[i].as_ref().filter(|b| matches!(b.kind(), Kind::Wall | Kind::Gate));
-        let mut run = vec![start as usize];
-        let mut k = 0;
-        while k < run.len() {
-            let Some(a) = fort(run[k]).map(|b| b.pose) else { break };
-            for i in 0..self.buildings.len() {
-                if !run.contains(&i) && fort(i).is_some_and(|b| (b.pose.x - a.x).hypot(b.pose.y - a.y) < WALL_PIECE * 1.15) {
-                    run.push(i);
-                }
-            }
-            k += 1;
-        }
-        let mut out = Vec::new();
-        for (k, &i) in run.iter().enumerate() {
-            let Some(b) = fort(i) else { continue };
-            if b.kind() == Kind::Gate {
-                continue;
-            }
-            let here = self.moat_before(&b.pose);
-            out.push(here);
-            // At a bend to a neighbour (not a gate), one more piece across it.
-            for &j in &run[k + 1..] {
-                let Some(n) = fort(j).filter(|n| n.kind() == Kind::Wall && (n.pose.x - b.pose.x).hypot(n.pose.y - b.pose.y) < WALL_PIECE * 1.15) else { continue };
-                let there = self.moat_before(&n.pose);
-                if here.dx * there.dx + here.dy * there.dy < 0.97 {
-                    let (nx, ny) = (here.dx + there.dx, here.dy + there.dy);
-                    let l = nx.hypot(ny).max(1e-6);
-                    // Off the joint where the two wall pieces meet, along
-                    // the bend's middle, as far out as the rest of the moat.
-                    let ends = |p: &Pose| [p.world(WALL_PIECE / 2.0, 0.0), p.world(-WALL_PIECE / 2.0, 0.0)];
-                    let joint = ends(&b.pose)
-                        .into_iter()
-                        .flat_map(|a| ends(&n.pose).map(|c| (a, c)))
-                        .min_by(|p, q| (p.0.0 - p.1.0).hypot(p.0.1 - p.1.1).total_cmp(&(q.0.0 - q.1.0).hypot(q.0.1 - q.1.1)))
-                        .map(|(a, c)| ((a.0 + c.0) / 2.0, (a.1 + c.1) / 2.0))
-                        .unwrap_or((b.pose.x, b.pose.y));
-                    let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
-                    out.push(Pose { x: joint.0 + nx / l * off, y: joint.1 + ny / l * off, dx: nx / l, dy: ny / l, ..here });
-                }
-            }
-        }
-        out
-    }
-
     /// Marks out a building site. It becomes a building once villagers have
-    /// built it; until then it only occupies the ground. A gate set into a
-    /// wall takes the place of the piece it stands on.
+    /// built it; until then it only occupies the ground. (Walls, moats and
+    /// gatehouses are laid along their lines: `wall.rs`.)
     pub fn place(&mut self, pose: Pose) -> Result<u16, &'static str> {
-        if pose.kind == Kind::Gate {
-            let under: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall && (b.pose.x - pose.x).hypot(b.pose.y - pose.y) < WALL_PIECE * 0.6).map(|b| (b.pose.x, b.pose.y)).collect();
-            for (x, y) in under {
-                let _ = self.bulldoze(x, y);
-            }
-        }
-        let door = self.check_place(&pose)?;
+        self.place_with(pose, None, None)
+    }
+
+    /// Places a building as `place` does - or, with `door` given, one already
+    /// checked (a wall's section or gatehouse, `wall.rs`); a wall's or moat's
+    /// section with its own pixels (`piece`).
+    pub(crate) fn place_with(&mut self, pose: Pose, door: Option<(u16, u16)>, piece: Option<Box<wall::Piece>>) -> Result<u16, &'static str> {
+        let door = match door {
+            Some(d) => d,
+            None => self.check_place(&pose)?,
+        };
         // A cottage's kitchen garden goes on the side with the most free
         // ground that grows: behind it, or beside it.
         let pose = if pose.kind == Kind::House { self.garden_side(pose) } else { pose };
         let style = (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8;
         // The trees that stood on the site are the first of its timber.
-        let timber = pose.clear_ground(&mut self.world, door) / CANOPY_PER_WOOD;
+        let timber = match &piece {
+            Some(p) => p.clear(&mut self.world),
+            None => pose.clear_ground(&mut self.world, door),
+        } / CANOPY_PER_WOOD;
         let water = self.water_distance(pose.x, pose.y, WATER_SEARCH);
-        pose.stamp(&mut self.world, style, 0.0, 0);
+        match &piece {
+            Some(p) => p.stamp(&mut self.world, 0.0),
+            None => pose.stamp(&mut self.world, style, 0.0, 0),
+        }
         let building = Building {
             pose,
             door,
@@ -1396,6 +1288,7 @@ impl Game {
             pantry_due: 0,
             kiln: 0,
             drain: None,
+            line: piece,
             seat_next: 0,
             levy: 0,
             levy_workers: false,
@@ -1603,14 +1496,17 @@ impl Game {
     }
 
     /// Turns a site into a working building and sends its builders on their way.
-    pub(crate) fn finish(&mut self, idx: u16) {
+    pub fn finish(&mut self, idx: u16) {
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
         b.built = true;
         b.progress = b.kind().build_work();
         b.builders = 0;
         b.since = self.clock.day();
         let (pose, style, kind) = (b.pose, b.style, b.kind());
-        pose.stamp(&mut self.world, style, 1.0, 0);
+        match b.line.as_deref() {
+            Some(p) => p.stamp(&mut self.world, 1.0),
+            None => pose.stamp(&mut self.world, style, 1.0, 0),
+        }
         // A new fire is lit at once if there is wood for it, and a baker's
         // oven or a smith's forge is never let go cold.
         if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {
@@ -1676,6 +1572,13 @@ impl Game {
             return Err("THE TOWN HALL STAYS");
         }
         let Some(mut b) = self.buildings[idx as usize].take() else { return Ok(()) };
+        for l in self.lines.iter_mut().flatten() {
+            l.sections.retain(|&i| i != idx);
+            if let Some(k) = l.gates.iter().position(|&i| i == idx) {
+                l.gates.remove(k);
+                l.gate_s.remove(k);
+            }
+        }
         // What a store held goes with it.
         if b.kind().is_store() {
             for c in Cargo::ALL {
@@ -1689,7 +1592,10 @@ impl Game {
         self.fields[idx as usize] = None;
         self.sites.retain(|&s| s != idx);
         self.disband(idx);
-        b.pose.unstamp(&mut self.world);
+        match b.line.as_deref() {
+            Some(p) => p.unstamp(&mut self.world),
+            None => b.pose.unstamp(&mut self.world),
+        }
         self.rebuild_nav_around(&b.pose);
         for n in self.npcs.iter_mut() {
             let walking_there = n.dest == idx && !matches!(n.state, State::Home | State::Work | State::Loiter | State::Wait);
@@ -1725,7 +1631,12 @@ impl Game {
     }
 
     pub fn building_at(&self, x: f32, y: f32) -> Option<u16> {
-        self.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.pose.contains(x, y, 1.0))).map(|i| i as u16)
+        // (A wall's or moat's section by its own pixels, near the point.)
+        let hit = |b: &Building| match b.line.as_deref() {
+            Some(p) => (-1..=1).any(|dy| (-1..=1).any(|dx| p.holds(x as i32 + dx, y as i32 + dy))),
+            None => b.pose.contains(x, y, 1.0),
+        };
+        self.buildings.iter().position(|b| b.as_ref().is_some_and(hit)).map(|i| i as u16)
     }
 
     /// Villagers in the village with no home.

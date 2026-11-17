@@ -1474,6 +1474,21 @@ Also plan up what buildings we can do more dynamic, it have trully hellped with 
 2026-11-17 22:26 UTC
 Also aggresively merge branches when done. if they are merged and have nothing of value delete them. ALso create a CLAUDE.md file and skills for the pixellab. write down imprtant things
 
+2026-11-17 22:44 UTC
+Cloads should not grow and shrink, its better the glide accross the sky and disaperss once not in screen or leave the map
+
+2026-11-17 22:58 UTC
+THe army should work like in "Kingdoms and castles" i want to create "garaisons" or join 2 active garisons into one. but the creation of any group is in the war stable, spearman garrinson, Bowmens garriosn and so on, in these building i want hire the group, nice interface is wanted. +- to set the size 5 per button click is fine. once the group is selected to spawn they will meet at the rally point. here the garrison will tick to gether until un rallied. Unrally is done by clicking on the garison, you get a small menu down left with hold, guard, attack. hold(they stay there position no mather what), guard(they protect an area will run to engage the enemy in the range), attack(they will charge across the map hunt down any enemy). The chamber of war, in this building you will have a list of all garisons to easier find them, see how large they are, even rehire to original size or disbandon the garison. chamber of war is not required to hire just for easy managment. Also my garison lost a few npcs due to getting stuck on buildings like houses
+
+2026-11-17 23:01 UTC
+when hovering wood/coal/foad it would nice to have a detail button. this button will open a new window telling you where the resources where produced. in the bottom menu for buildings haveing after like smithy(2) when we have 2 smithy build on the map. for building with multiple production types it would be nide to be able to turn on/off different recipes. to better manage production
+
+2026-11-17 22:52 UTC
+Answered:
+  Work walks: No, only for the eye (Recommended)
+  Footprint: Yes (Recommended)
+  Next: Walls first
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -1498,3 +1513,5 @@ Also aggresively merge branches when done. if they are merged and have nothing o
 2026-11-17 20:38 UTC  PR #20: Builders leave a site that is out of wood or stone, and haul instead
 2026-11-17 22:30 UTC  PR #21: Fields past roads, hay and grazing, smelter and charcoal, storage yards, cottages, carts, bigger farms; plans for walls
 2026-11-17 22:33 UTC  PR #22: CLAUDE.md, a PixelLab skill, the iron ingots icon
+2026-11-17 22:45 UTC  PR #23: Drain mills with a crew and earthworks, polder; fewer larger wetlands; gliding clouds; plan for livelier buildings
+2026-11-17 22:46 UTC  PR #24: Logistics center: door in the cart yard

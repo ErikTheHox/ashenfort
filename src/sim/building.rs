@@ -263,8 +263,14 @@ const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.
 const LEATHERWORKER: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
-const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_PIECE / 2.0 + 0.5, WALL_DEPTH / 2.0)];
-const MOAT: [Part; 1] = [rect(0.0, 0.0, MOAT_PIECE / 2.0, MOAT_DEPTH / 2.0)];
+// A wall's or moat's section has its own pixels along its line (`wall.rs`);
+// this rectangle round it is only for coarse things: its reach, culling,
+// the ground rebuilt round it.
+const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, WALL_WIDTH / 2.0 + 6.0)];
+const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 6.0)];
+// A gatehouse set into a wall: GATEHOUSE_LEN along it, standing proud of
+// both faces.
+const GATEHOUSE: [Part; 1] = [rect(0.0, 0.0, GATEHOUSE_LEN / 2.0, WALL_WIDTH / 2.0 + 4.0)];
 // A wooden tower: a platform on four posts, as big as a house.
 const TOWER: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
@@ -314,7 +320,7 @@ impl Kind {
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Swordsmen => "SWORDSMEN'S GARRISON",
             Kind::Wall => "WALL",
-            Kind::Gate => "GATE",
+            Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
             Kind::ChamberOfWar => "CHAMBER OF WAR",
             Kind::WarStable => "WAR STABLE",
@@ -365,7 +371,8 @@ impl Kind {
             Kind::Archery => &ARCHERY,
             Kind::Barracks | Kind::Swordsmen => &BARRACKS,
             Kind::Leatherworker => &LEATHERWORKER,
-            Kind::Wall | Kind::Gate => &WALL,
+            Kind::Wall => &WALL,
+            Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
             Kind::ChamberOfWar => &CHAMBER_OF_WAR,
             Kind::FieldCamp => &FIELD_CAMP,
@@ -793,29 +800,30 @@ impl Pose {
             return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
         }
 
-        // A moat: water between muddy banks.
+        // (A wall's and a moat's sections draw themselves from their lines.)
         if self.kind == Kind::Moat {
-            return if v.abs() < MOAT_DEPTH / 2.0 - 1.5 { M_MOAT } else { M_SITE };
+            return M_MOAT;
         }
-        // A palisade: stakes along both faces, the walkway between. A gate:
-        // a passage of trodden earth straight through, open on both sides,
-        // between two heavy posts, its leaves swung back against them.
-        if matches!(self.kind, Kind::Wall | Kind::Gate) {
+        if self.kind == Kind::Wall {
+            return M_WALK;
+        }
+        // A gatehouse: a passage of trodden earth straight through, open on
+        // both sides, between two heavy posts, its leaves swung back against
+        // them; either side a timber tower over the wall, its walkway going
+        // over the top.
+        if self.kind == Kind::Gate {
             let (along, across) = (u.round() as i32, v.abs());
-            let opening = WALL_PIECE / 2.0 - 4.0;
-            if self.kind == Kind::Gate && u.abs() < opening {
-                // The leaves lie open along the posts, at both faces.
-                return if u.abs() > opening - 1.5 && across > WALL_DEPTH / 2.0 - 3.0 { M_FRAME } else { M_GATE };
+            let opening = 4.0;
+            if u.abs() < opening {
+                return if u.abs() > opening - 1.5 && across > WALL_WIDTH / 2.0 - 1.0 { M_FRAME } else { M_GATE };
             }
-            if self.kind == Kind::Gate && u.abs() < opening + 2.0 {
+            if u.abs() < opening + 2.0 {
                 return M_RIDGE;
             }
-            return if across > WALL_DEPTH / 2.0 - 2.0 {
-                // Stakes, side by side, every other one catching the light.
+            return if across > WALL_WIDTH / 2.0 + 1.0 || u.abs() > GATEHOUSE_LEN / 2.0 - 1.5 {
                 if along.rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
-            } else if along.rem_euclid(3) == 0 {
-                // The walkway's planks.
-                M_STAKE
+            } else if (across.round() as i32).rem_euclid(3) == 0 {
+                M_FRAME
             } else {
                 M_WALK
             };
@@ -1369,22 +1377,15 @@ impl Pose {
         let dock = self.kind == Kind::Dock;
         let bridge = self.kind == Kind::Bridge;
         let mut wet = false;
-        // A length of wall: its pieces overlap a little, built or not.
-        // (And so do a moat's.)
+        // (Walls, moats and gatehouses are checked along their lines, `wall.rs`.)
         let fort = self.kind.laid();
-        let kin = |k: Kind| if self.kind == Kind::Moat { k == Kind::Moat } else { matches!(k, Kind::Wall | Kind::Gate) };
-        let forts: Vec<&Pose> = if fort {
-            buildings.iter().flatten().filter(|b| kin(b.kind()) && (b.pose.x - self.x).hypot(b.pose.y - self.y) < 2.0 * MOAT_PIECE).map(|b| &b.pose).collect()
-        } else {
-            Vec::new()
-        };
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
             wet |= is_water(world.ground[i]);
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
             let pier = dock && !self.parts()[0].holds(u, v, 0.0);
-            let ours = fort && ((self.kind != Kind::Moat && is_wall(world.cover[i])) || forts.iter().any(|p| p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.5)));
+            let ours = fort && (is_wall(world.cover[i]) || world.cover[i] == M_MOAT);
             if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) {
                 reason = Some("SOMETHING IS IN THE WAY");
             } else if pier || bridge {
@@ -1491,7 +1492,7 @@ impl Pose {
             for side in [-1.0f32, 1.0] {
                 for k in -3..=3 {
                     for d in 0..6 {
-                        let (x, y) = self.world(k as f32, side * (WALL_DEPTH / 2.0 + 1.0 + d as f32));
+                        let (x, y) = self.world(k as f32, side * (WALL_WIDTH / 2.0 + 5.0 + d as f32));
                         if world.inside(x as i32, y as i32) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
                             world.add_wear(x as usize, y as usize, 150);
                         }
@@ -2249,6 +2250,8 @@ pub struct Building {
     pub flow: [Flow; GOODS],
     /// A drain mill's work: the marsh it is drying and its ditches.
     pub drain: Option<Box<super::drain::Drain>>,
+    /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
+    pub line: Option<Box<super::wall::Piece>>,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.
@@ -2332,6 +2335,9 @@ impl Building {
 
     /// Redraws the building as it stands (after its storage slots changed).
     pub fn restamp(&self, world: &mut World) {
-        self.pose.stamp(world, self.style, 1.0, self.slots());
+        match self.line.as_deref() {
+            Some(p) => p.stamp(world, 1.0),
+            None => self.pose.stamp(world, self.style, 1.0, self.slots()),
+        }
     }
 }

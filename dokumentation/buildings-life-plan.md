@@ -1,6 +1,6 @@
 # Buildings with more life (research and plan)
 
-Status: plan, 2026-11-17, waiting for the owner's answers to its open questions. Nothing built. Research of the code on `main` (b1134e4), then
+Status: plan, 2026-11-17; the owner's first answers are at the end. Nothing built. Research of the code on `main` (b1134e4), then
 principles, building by building, the shared machinery, phases and open questions.
 
 The owner's ask: the reworked houses gave the world life; plan which other buildings can be made
@@ -572,3 +572,9 @@ Each one ships on its own, with its tests, its screenshots and its rows in `game
    *Default: phase 1, as the standing rule says teleports are bugs.*
 8. **Snow on piles.** Render-only piles get no snow from the world. *Default: whiten their top
    row while snow lies (cheap).*
+
+## The owner's answers (2026-11-17)
+
+- Walking between work spots is only for the eye: rates stay as they are.
+- Workshops may grow by 8-14 px on one side for a work yard, chosen by free ground when placed.
+- Order: the wall rework first, then the rest.

@@ -608,18 +608,30 @@ pub const ARMORY_PEOPLE: usize = 100;
 pub const SWORDSMEN_PEOPLE: usize = 100;
 
 // --- Fortifications ---------------------------------------------------------
-/// A wall is laid from one point to another as a row of pieces WALL_PIECE
-/// long (overlapping a little, so there is no gap), WALL_DEPTH deep - as
-/// deep as a market stall is wide, for a walkway along the top. A gate is
-/// a piece the living pass through; the dead have to burn it.
-pub const WALL_PIECE: f32 = 24.0;
-pub const WALL_DEPTH: f32 = 12.0;
-/// A moat is dug in pieces MOAT_PIECE long and MOAT_DEPTH across (longer
-/// than a wall's, so they overlap round the outside of a bend), MOAT_GAP
-/// out from the face of the wall it follows.
-pub const MOAT_PIECE: f32 = 28.0;
+/// A moat is MOAT_DEPTH across, dug MOAT_GAP out from the face of the wall
+/// it follows (or drawn freely, as a wall is: `sim::wall`).
 pub const MOAT_DEPTH: f32 = 10.0;
 pub const MOAT_GAP: f32 = 2.0;
+/// Walls as lines (`sim::wall`): a palisade WALL_WIDTH across - stakes
+/// WALL_FACE deep on each face, a walkway between - along a curve through
+/// the point it is bent by, cut into sections about WALL_SECTION long, each
+/// a building of its own. An end meeting rock or water within
+/// WALL_GROUND_SNAP is carried on into it and WALL_OVERLAP further, filling
+/// the pocket between; an end within WALL_SNAP of another wall's joins it. A
+/// wall is WALL_MIN_LEN to WALL_MAX_LEN long, never bent tighter than
+/// WALL_MIN_RADIUS. Where a road crosses it a gatehouse is set in,
+/// GATEHOUSE_LEN along it; crossings within GATEHOUSE_MERGE are one.
+pub const WALL_WIDTH: f32 = 16.0;
+pub const WALL_FACE: f32 = 2.0;
+pub const WALL_SECTION: f32 = 32.0;
+pub const WALL_GROUND_SNAP: i32 = 24;
+pub const WALL_OVERLAP: f32 = 6.0;
+pub const WALL_SNAP: f32 = 12.0;
+pub const WALL_MIN_LEN: f32 = 24.0;
+pub const WALL_MAX_LEN: f32 = 640.0;
+pub const WALL_MIN_RADIUS: f32 = 12.0;
+pub const GATEHOUSE_LEN: f32 = 24.0;
+pub const GATEHOUSE_MERGE: f32 = 48.0;
 /// A wooden tower, as big as a house, has places on top for TOWER_ARCHERS,
 /// and keeps arrows for them five times over (TOWER_ARROWS sheaves). The
 /// town guards on duty man the towers, shooting with the tower's own bows
