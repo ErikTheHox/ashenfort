@@ -134,7 +134,7 @@ pub fn slot_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
     nine(frame, slot(), x, y, w, h, (6, 6), tone);
 }
 
-/// Each good's icon as generated (32x32), in the order of `Cargo::ALL`.
+/// Each good's icon as generated (64x64), in the order of `Cargo::ALL`.
 const GOODS: [&[u8]; 33] = [
     include_bytes!("../../assets/ui/goods/food.png"),
     include_bytes!("../../assets/ui/goods/wood.png"),
@@ -172,17 +172,19 @@ const GOODS: [&[u8]; 33] = [
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its
-/// finer pixels, they are shown at the 32x32 they were painted at.
+/// finer pixels, they are shown at the 64x64 they were painted at.
 pub const ICON: i32 = 16;
 /// The finer pixels the icons are kept at.
-const ICON_FINE: i32 = 32;
+const ICON_FINE: i32 = 64;
 
 impl Sprite {
     /// The piece fitted into a `size` square, keeping its shape, centred:
     /// each pixel the most common solid colour of the patch it covers (clear
     /// if most of it is clear; the darkest on a tie, so outlines hold).
     fn fit(&self, size: i32) -> Sprite {
-        let side = self.w.max(self.h);
+        // (Never larger: a piece smaller than `size` is centred as it is, so
+        // its pixels stay even.)
+        let side = self.w.max(self.h).max(size);
         let (ox, oy) = ((side - self.w) / 2, (side - self.h) / 2);
         let mut px = Vec::with_capacity((size * size) as usize);
         for y in 0..size {
@@ -226,7 +228,7 @@ pub fn goods_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
 }
 
 /// The gold coins' icon, as `goods_icon` (gold is not carried, so it is not a
-/// `Cargo`; painted by hand, not PixelLab).
+/// `Cargo`).
 pub fn gold_icon(frame: &mut Frame, x: i32, y: i32) {
     static GOLD: OnceLock<Sprite> = OnceLock::new();
     icon(frame, GOLD.get_or_init(|| Sprite::load(include_bytes!("../../assets/ui/goods/gold.png")).fit(ICON_FINE)), x, y);
