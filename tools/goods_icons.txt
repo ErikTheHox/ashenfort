@@ -2,7 +2,7 @@ food|a wicker basket full of berries, mushrooms and nuts
 wood|a stack of three thick cut logs
 stone|a pile of grey quarried stone blocks
 coal|a pile of shiny black coal lumps
-iron|a dark grey iron ore rock with rusty orange streaks
+iron|a dark grey iron ore rock with rusty orange streaks (now the iron ore icon)
 hemp|a bundle of green hemp stalks tied with twine
 hops|a cluster of green hop cones with leaves
 honey|a clay honey pot with golden honey dripping
@@ -31,3 +31,4 @@ leather|a brown leather armour vest
 mail|an iron chainmail shirt
 swords|an iron sword, diagonal
 wood_arrows|a bundle of plain wooden arrows with sharpened wooden tips and no metal
+iron_ingots|a small stack of three grey iron ingot bars

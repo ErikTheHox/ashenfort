@@ -10,6 +10,10 @@ them — and build for themselves when they lack a roof, food, fuel or a fire.
 
 ## Contents
 
+Notes for Claude Code (working rules, build and test, code map) are in `../CLAUDE.md`; the
+PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
+
+
 | File | What it covers |
 |---|---|
 | [running.md](running.md) | Building, running, controls, headless scenarios, tests |
