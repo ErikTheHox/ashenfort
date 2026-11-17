@@ -771,7 +771,8 @@ pub const COLD_LIMIT_FRAIL: u8 = 5;
 pub const FRAIL_DAYS: i32 = 24;
 /// Heat a lived-in house needs each day, by season: nothing in spring and
 /// summer, a log's worth in autumn, two in winter. A log gives one unit of
-/// heat, a lump of coal COAL_HEAT. Fire pits burn FIRE_LOGS a day.
+/// heat, a lump of coal COAL_HEAT - so a house burns coal before wood. Fire
+/// pits burn FIRE_LOGS a day.
 pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
 /// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
 /// winter's worth - and burns only that. From summer on, while there is room
@@ -784,7 +785,7 @@ pub const HOUSE_FUEL: u8 = 24;
 /// every villager, one of them carries a load home from a store of an
 /// evening, after supper.
 pub const PANTRY_DAYS: u32 = 2;
-pub const COAL_HEAT: u32 = 2;
+pub const COAL_HEAT: u32 = 3;
 pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
 pub const SNOW_PACE: f32 = 0.7;
@@ -908,6 +909,9 @@ pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
 pub const NODE_REACH: f32 = 24.0;
 pub const MINE_TICKS: u32 = 480;
+/// A coal mine digs this many times as fast as a stone or iron mine: coal is
+/// the village's fuel.
+pub const COAL_MINE_PACE: f32 = 2.0;
 pub const MINE_DECLINE_YEARS: u32 = 20;
 /// For the expected yearly output shown on a building: the share of a day a
 /// worker spends at the work itself, once walking, eating and rest are taken off.

@@ -2014,7 +2014,7 @@ impl Game {
             return;
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
-        let every = ((MINE_TICKS as f32 / (self.mine_yield(b) * self.tool_pace)) as u32).max(1);
+        let every = ((MINE_TICKS as f32 / (self.mine_pace(b) * self.tool_pace)) as u32).max(1);
         if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);
         }
