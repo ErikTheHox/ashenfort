@@ -21,6 +21,7 @@ them — and build for themselves when they lack a roof, food, fuel or a fire.
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
 | [valley/](valley/README.md) | Screenshots of the valley: the range, the sea, the rivers, the ways in, the dead's route |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
+| [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |
 
 ## Source layout
 
