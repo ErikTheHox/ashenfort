@@ -11,7 +11,7 @@ use final_defense::sim::{Command, Game};
 use final_defense::world::*;
 
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
-    Pose { span: 0, kind, x, y, dx, dy }
+    Pose { mirror: false, span: 0, kind, x, y, dx, dy }
 }
 
 /// A flat grass world where only what the test places gets built.
@@ -1672,7 +1672,7 @@ fn a_villagers_market_sets_out_its_stalls_between_the_houses() {
         game.place_built(pose(Kind::House, x, 330.0, dx, dy)).unwrap();
         game.place_built(pose(Kind::House, x, 380.0, 0.0, -1.0)).unwrap();
     }
-    let market = game.place_built(Pose { span: 1, ..pose(Kind::Market, 256.0, 355.0, 0.0, -1.0) }).unwrap();
+    let market = game.place_built(Pose { mirror: false, span: 1, ..pose(Kind::Market, 256.0, 355.0, 0.0, -1.0) }).unwrap();
     let b = game.buildings[market as usize].as_ref().unwrap();
     assert_eq!(b.pose.parts().len(), 1, "one stall of its own");
     assert!(b.stalls.len() >= 4, "room found for more stalls: {:?}", b.stalls);
@@ -1963,8 +1963,9 @@ fn a_war_stable_raises_mounted_raiders() {
     let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 2_000);
-    game.put(g, Cargo::Swords, 10);
-    game.put(g, Cargo::Hay, 20);
+    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
+        game.put(g, c, n);
+    }
     game.buildings[hall as usize].as_mut().unwrap().horses = 6;
     game.coin = 2_000;
     let stable = |game: &Game| game.buildings[g as usize].as_ref().map(|b| (b.troop, b.mode, b.horses, b.residents)).unwrap();
@@ -2001,4 +2002,92 @@ fn a_war_stable_raises_mounted_raiders() {
     assert_eq!(stable(&game).2, 4, "the horses back in the stable");
     assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_ok());
     assert_eq!(stable(&game).1, Mode::Close);
+}
+
+/// Raiders shoot and keep their distance: they do not ride into the dead,
+/// and fall back from those who come close. With their arrows gone - or
+/// with nowhere to fall back to - they charge in with the sword.
+#[test]
+fn raiders_keep_their_distance_then_charge() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let setup = |seed: u64| {
+        let mut game = Game::with_world(World::blank(2048), seed);
+        game.autonomy = false;
+        let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+        for y in [960.0, 990.0, 1060.0, 1090.0] {
+            game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+        }
+        let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
+        game.add_settlers(16);
+        game.set_stock(Cargo::Food, 2_000);
+        for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
+            game.put(g, c, n);
+        }
+        game.buildings[hall as usize].as_mut().unwrap().horses = 4;
+        game.coin = 2_000;
+        game.apply(Command::Levy(g, 4, true)).unwrap();
+        run(&mut game, 2 * DAY_TICKS);
+        assert_eq!(game.soldiers.len(), 4);
+        assert!(game.soldiers.iter().all(|s| s.arrows > 0), "raiders carry a quiver");
+        game
+    };
+    let dead_at = |game: &mut Game, x: f32, y: f32| {
+        game.skeletons.clear();
+        game.skeletons.push(Skeleton { id: 0, x, y, hp: 250, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+    };
+    let nearest = |game: &Game| game.soldiers.iter().map(|s| (s.x - game.skeletons[0].x).hypot(s.y - game.skeletons[0].y)).fold(f32::MAX, f32::min);
+    // Out against one far off: they stop short and shoot.
+    let mut game = setup(53);
+    dead_at(&mut game, 1300.0, 1024.0);
+    let before: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
+    run(&mut game, 600);
+    dead_at(&mut game, 1300.0, 1024.0);
+    let near = nearest(&game);
+    assert!(near > KEEP_OFF * 0.6, "they keep their distance: {near:.0} px");
+    assert!(game.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>() < before, "and shoot");
+    // One comes up close: they fall back from it.
+    let anchor = game.lances[0].anchor;
+    let (fx, fy) = game.lances[0].facing;
+    dead_at(&mut game, anchor.0 + fx * 20.0, anchor.1 + fy * 20.0);
+    run(&mut game, 40);
+    let moved = game.lances[0].anchor;
+    assert!((moved.0 - game.skeletons[0].x).hypot(moved.1 - game.skeletons[0].y) > 30.0, "they fall back: {anchor:?} -> {moved:?}");
+    assert!(!game.lances[0].charging);
+    // Their arrows gone: in with the sword.
+    for s in game.soldiers.iter_mut() {
+        (s.arrows, s.iron_arrows) = (0, 0);
+    }
+    let held = game.skeletons[0].hp;
+    run(&mut game, 300);
+    assert!(game.lances.first().is_some_and(|l| l.charging), "they charge");
+    assert!(game.skeletons.first().is_none_or(|d| d.hp < held), "and cut at the dead");
+}
+
+/// A wall length is marked out whole, straight or bent - every piece
+/// placed, though each overlaps the next - and a bent one passes through
+/// the point it was dragged to, with no way through between its pieces.
+#[test]
+fn walls_are_laid_whole_straight_or_curved() {
+    let mut game = bare_game(54);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    let straight = game.wall_curve((60.0, 100.0), None, (250.0, 130.0));
+    let bent = game.wall_curve((60.0, 250.0), Some((160.0, 190.0)), (260.0, 250.0));
+    for p in straight.iter().chain(bent.iter()) {
+        game.apply(Command::Place(*p)).unwrap_or_else(|why| panic!("a piece at {:.0},{:.0} refused: {why}", p.x, p.y));
+    }
+    assert!(bent.iter().any(|p| (p.x - 160.0).hypot(p.y - 190.0) < WALL_PIECE / 2.0), "the bend goes through the dragged point");
+    for w in bent.windows(2) {
+        assert!((w[0].x - w[1].x).hypot(w[0].y - w[1].y) <= WALL_PIECE + 0.5, "pieces end to end");
+    }
+    // Built, nothing walks through the bent wall: no open cell along its line.
+    let mut game = bare_game(54);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    for p in &bent {
+        game.place_built(*p).unwrap();
+    }
+    game.nav.rebuild(&game.world);
+    for p in &bent {
+        let c = CELL as f32;
+        assert_eq!(game.nav.cost_at((p.x / c) as i32, (p.y / c) as i32), 0, "the wall line is closed at {:.0},{:.0}", p.x, p.y);
+    }
 }

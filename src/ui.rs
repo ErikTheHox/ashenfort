@@ -1120,12 +1120,12 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ChamberOfWar => &["COMMAND THE GARRISONS: LEVIES, ORDERS, RALLY POINTS", "CLICK IT TO OPEN THE WAR PANEL"],
-        Kind::WarStable => &["TRAINS RIDERS: 10 RAIDERS, OR 60 CAVALRY, OR 60 HORSE ARCHERS", "EACH NEEDS A HORSE BROUGHT HERE, AND HAY; RAIDERS RIDE OUT ANYWHERE"],
+        Kind::WarStable => &["TRAINS RIDERS: 10 RAIDERS, OR 60 CAVALRY, OR 60 HORSE ARCHERS", "EACH NEEDS A HORSE BROUGHT HERE, AND HAY; RAIDERS RIDE OUT ANYWHERE", "RAIDERS SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         Kind::Swordsmen => &["RECRUITS AND HOUSES UP TO 60 SWORDSMEN", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
-        Kind::Wall => &["A PALISADE: CLICK WHERE IT STARTS, THEN WHERE EACH LENGTH ENDS - RIGHT CLICK TO STOP", "THE DEAD MUST GO ROUND, OR BURN THEIR WAY THROUGH - 6 WOOD EVERY 24 PX"],
+        Kind::Wall => &["A PALISADE: CLICK WHERE IT STARTS, THEN WHERE EACH LENGTH ENDS - DRAG THAT CLICK TO BEND IT - RIGHT CLICK TO STOP", "THE DEAD MUST GO ROUND, OR BURN THEIR WAY THROUGH - 6 WOOD EVERY 24 PX"],
         Kind::Gate => &["SET INTO A WALL: THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["THE GUARDS ON DUTY MAN IT: 4 BOWS ON TOP, SHOOTING HALF AS FAR AGAIN", "KEEPS 1200 ARROWS - 5 TIMES WHAT ITS ARCHERS CARRY - AND GATHERS THEM"],
         _ => &[],
@@ -1278,6 +1278,9 @@ pub struct Session {
     anchor: Option<(f32, f32)>,
     /// Where the wall being laid starts: the last click.
     wall_from: Option<(f32, f32)>,
+    /// Where the mouse went down to end the next length of wall; dragging
+    /// from there bends it.
+    wall_press: Option<(f32, f32)>,
     message: String,
     message_time: f32,
     ticks_owed: f32,
@@ -1339,6 +1342,7 @@ impl Session {
             angle: std::f32::consts::FRAC_PI_2,
             anchor: None,
             wall_from: None,
+            wall_press: None,
             message: String::new(),
             message_time: 0.0,
             ticks_owed: 0.0,
@@ -1473,18 +1477,34 @@ impl Session {
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
         match self.tool {
             // A wall goes from click to click, each click starting the next
-            // length from the last; a right click ends it.
+            // length from the last; dragging on the click that ends a length
+            // bends it through the mouse; a right click ends the wall.
             Tool::Build(Kind::Wall) => {
-                if let Some(from) = self.wall_from {
-                    ghost = self.game.wall_line(from, (wx, wy)).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
-                }
                 if input.left_pressed && !over_ui {
-                    for (pose, _) in &ghost {
-                        if let Err(why) = self.game.apply(Command::Place(*pose)) {
+                    if self.wall_from.is_none() {
+                        self.wall_from = Some((wx, wy));
+                    } else {
+                        self.wall_press = Some((wx, wy));
+                    }
+                }
+                if let Some(from) = self.wall_from {
+                    let (to, bend) = match self.wall_press {
+                        Some(p) => (p, ((wx - p.0).hypot(wy - p.1) > 6.0).then_some((wx, wy))),
+                        None => ((wx, wy), None),
+                    };
+                    ghost = self.game.wall_curve(from, bend, to).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                    if self.wall_press.is_some() && !input.left_down {
+                        let mut refused = None;
+                        for (pose, _) in &ghost {
+                            if let Err(why) = self.game.apply(Command::Place(*pose)) {
+                                refused = Some(why);
+                            }
+                        }
+                        if let Some(why) = refused {
                             self.say(why);
                         }
+                        (self.wall_from, self.wall_press) = (Some(to), None);
                     }
-                    self.wall_from = Some((wx, wy));
                 }
             }
             Tool::Build(kind) => {
@@ -1501,7 +1521,7 @@ impl Session {
                 } else {
                     self.angle += input.rotate * 7.0 * dt;
                 }
-                let free = Pose { span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
+                let free = Pose { mirror: false, span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
@@ -1562,7 +1582,7 @@ impl Session {
             self.anchor = None;
         }
         if self.tool != Tool::Build(Kind::Wall) {
-            self.wall_from = None;
+            (self.wall_from, self.wall_press) = (None, None);
         }
 
         // Simulation.
@@ -1689,7 +1709,7 @@ impl Session {
             self.drag = Some((input.mx, input.my));
         } else {
             // (While laying a wall, it ends the wall.)
-            if self.right_was_down && !self.dragged && self.wall_from.take().is_none() {
+            if self.right_was_down && !self.dragged && self.wall_press.take().or(self.wall_from.take()).is_none() {
                 self.tool = Tool::None;
             }
             self.drag = None;

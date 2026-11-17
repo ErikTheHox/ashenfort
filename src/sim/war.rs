@@ -29,9 +29,9 @@ impl Arm {
         !self.bow()
     }
 
-    /// Those who shoot.
+    /// Those who shoot (raiders too, till their arrows are gone).
     pub fn bow(self) -> bool {
-        matches!(self, Arm::Bow | Arm::HorseArcher)
+        matches!(self, Arm::Bow | Arm::HorseArcher | Arm::Raider)
     }
 
     /// Those who ride.
@@ -128,6 +128,8 @@ pub struct Lance {
     pub garrison: u16,
     pub home: (f32, f32),
     pub stationed: bool,
+    /// Raiders out of arrows, or with nowhere left to fall back: in with the sword.
+    pub charging: bool,
 }
 
 /// An arrow in flight.
@@ -242,7 +244,8 @@ fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
         // (And a quiver of arrows, of either kind: `Game::fill_quiver`.)
         Arm::Bow | Arm::HorseArcher => &[(Cargo::Bows, 1)],
         Arm::Sword => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
-        Arm::Raider => &[(Cargo::Swords, 1)],
+        // A bow to keep the dead off, a sword for the charge.
+        Arm::Raider => &[(Cargo::Bows, 1), (Cargo::Swords, 1)],
         Arm::Spear | Arm::Cavalry => &[(Cargo::Spears, 1), (Cargo::Shields, 1)],
     }
 }
@@ -777,7 +780,7 @@ impl Game {
             // Behind the line - or, if there is no room, to either side of it.
             for (back, side) in [(24.0, 0.0), (24.0, 14.0), (24.0, -14.0), (34.0, 0.0)] {
                 let (x, y) = ((hx - fx * back - fy * side).floor() + 0.5, (hy - fy * back + fx * side).floor() + 0.5);
-                if self.place_built(Pose { span: 0, kind: Kind::FieldCamp, x, y, dx: fx, dy: fy }).is_ok() {
+                if self.place_built(Pose { mirror: false, span: 0, kind: Kind::FieldCamp, x, y, dx: fx, dy: fy }).is_ok() {
                     break;
                 }
             }
@@ -851,7 +854,7 @@ impl Game {
                     s.path.clear();
                     members.push(s.id);
                 }
-                self.lances.push(Lance { members, anchor: door, facing: (0.0, 1.0), mustering: Some(self.clock.tick), field: None, goal: (-1, -1), garrison: g as u16, home, stationed });
+                self.lances.push(Lance { members, anchor: door, facing: (0.0, 1.0), mustering: Some(self.clock.tick), field: None, goal: (-1, -1), garrison: g as u16, home, stationed, charging: false });
             }
         }
     }
@@ -886,6 +889,7 @@ impl Game {
             });
             let Some(target) = target else {
                 // Nothing to fight: home - to stand at the rally point, or in.
+                self.lances[k].charging = false;
                 let anchor = self.lances[k].anchor;
                 let away = (anchor.0 - home.0).hypot(anchor.1 - home.1);
                 self.lances[k].mustering = None;
@@ -918,10 +922,33 @@ impl Game {
                 k += 1;
                 continue;
             }
-            let spears = self.lances[k].members.iter().any(|id| self.soldiers.iter().any(|s| s.id == *id && s.arm.front()));
-            let hold = if spears { SPEAR_REACH + 3.0 } else { BOW_RANGE * 0.7 };
+            let members: Vec<&Soldier> = self.soldiers.iter().filter(|s| self.lances[k].members.contains(&s.id)).collect();
+            let spears = members.iter().any(|s| s.arm.front());
+            // Mounted bowmen alone keep their distance; raiders among them
+            // charge once none has an arrow left.
+            let riders = members.iter().all(|s| s.arm.mounted() && s.arm.bow());
+            let raiders = members.iter().any(|s| s.arm == Arm::Raider);
+            if raiders && members.iter().filter(|s| s.arm == Arm::Raider).all(|s| s.arrows == 0) {
+                self.lances[k].charging = true;
+            }
+            let charging = self.lances[k].charging;
+            let hold = if spears || charging { SPEAR_REACH + 3.0 } else { BOW_RANGE * 0.7 };
             self.lances[k].facing = (dx / d, dy / d);
-            if d > hold && !holding {
+            if holding {
+            } else if riders && !charging && d < KEEP_OFF {
+                // Too close: fall back, away from them - unless there is no
+                // way back (water, a building, the edge), and then raiders charge.
+                let anchor = self.lances[k].anchor;
+                let back = (anchor.0 - dx / d * KEEP_OFF, anchor.1 - dy / d * KEEP_OFF);
+                let c = CELL as f32;
+                let open = |p: (f32, f32)| self.nav.cost_at((p.0 / c).floor() as i32, (p.1 / c).floor() as i32) > 0;
+                let mid = (anchor.0 - dx / d * KEEP_OFF / 2.0, anchor.1 - dy / d * KEEP_OFF / 2.0);
+                if open(back) && open(mid) {
+                    self.advance(k, back);
+                } else if raiders {
+                    self.lances[k].charging = true;
+                }
+            } else if d > hold {
                 self.advance(k, target);
             }
             k += 1;
@@ -1006,16 +1033,32 @@ impl Game {
             return self.route_soldier(s, g);
         };
         let at = self.place_in(s.lance as usize, place);
-        self.step_to(s, at);
+        // Straight to their place - or, with something in the way (their own
+        // garrison, often), round it by a way found to it.
+        let far = (at.0 - s.x).hypot(at.1 - s.y) > 12.0;
+        if far && s.path.get(s.next).is_some() {
+            walk(s, s.speed());
+        } else {
+            let before = (at.0 - s.x).hypot(at.1 - s.y);
+            self.step_to(s, at);
+            // (Sliding along what is in the way gets them no nearer.)
+            let stuck = before - (at.0 - s.x).hypot(at.1 - s.y) < s.speed() * 0.3;
+            if far && stuck && (self.clock.tick + s.id as u64).is_multiple_of(5) {
+                self.detour(s, at);
+            }
+        }
         let lance = &self.lances[s.lance as usize];
         s.look = (s.x + lance.facing.0 * 10.0, s.y + lance.facing.1 * 10.0);
         // Up on a wall, a bowman sees and shoots further.
         let on_wall = self.world.inside(s.x as i32, s.y as i32) && is_wall(self.world.cover[self.world.idx(s.x as usize, s.y as usize)]);
+        // A raider shoots while the lance keeps its distance, else draws the sword.
+        let sword = s.arm == Arm::Raider && (lance.charging || s.arrows == 0);
         let reach = match s.arm {
             Arm::Spear | Arm::Cavalry => SPEAR_REACH,
-            Arm::Sword | Arm::Raider => SWORD_REACH,
-            Arm::Bow | Arm::HorseArcher if on_wall => BOW_RANGE * WALL_REACH,
-            Arm::Bow | Arm::HorseArcher => BOW_RANGE,
+            Arm::Sword => SWORD_REACH,
+            Arm::Raider if sword => SWORD_REACH,
+            Arm::Bow | Arm::HorseArcher | Arm::Raider if on_wall => BOW_RANGE * WALL_REACH,
+            Arm::Bow | Arm::HorseArcher | Arm::Raider => BOW_RANGE,
         };
         let Some(k) = self.nearest_dead(s.x, s.y, reach) else { return };
         let (tx, ty) = (self.skeletons[k].x, self.skeletons[k].y);
@@ -1029,7 +1072,12 @@ impl Game {
                 d.hp = d.hp.saturating_sub(SPEAR_HIT);
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
             }
-            Arm::Sword | Arm::Raider => {
+            Arm::Sword => {
+                let d = &mut self.skeletons[k];
+                d.hp = d.hp.saturating_sub(SWORD_HIT);
+                (s.cool, s.fought) = (SWORD_SWING, 0);
+            }
+            Arm::Raider if sword => {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(SWORD_HIT);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
@@ -1039,7 +1087,7 @@ impl Game {
                 d.hp = d.hp.saturating_sub(CHARGE_HIT);
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
             }
-            Arm::Bow | Arm::HorseArcher if s.arrows > 0 => {
+            Arm::Bow | Arm::HorseArcher | Arm::Raider if s.arrows > 0 => {
                 // Loosed at where they stand, a little off.
                 let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * ARROW_SPREAD;
                 let (ax, ay) = (tx + spread(&mut self.rng), ty + spread(&mut self.rng));
@@ -1051,11 +1099,34 @@ impl Game {
                 s.iron_arrows -= iron as u8;
                 (s.cool, s.fought) = (SHOOT_TICKS, 0);
             }
+            // (A raider with no arrows has drawn the sword, above.)
+            Arm::Raider => {}
             Arm::Bow | Arm::HorseArcher => {
                 if let Some(store) = self.arrow_store(s.x, s.y) {
                     (s.duty, s.store) = (Duty::Refill, store);
                 }
             }
+        }
+    }
+
+    /// A way for a soldier round what stands between them and `to`: the
+    /// cells of a flow field made to it, followed from where they stand.
+    fn detour(&self, s: &mut Soldier, to: (f32, f32)) {
+        let (c, n) = (CELL as f32, self.nav.n);
+        let goal = ((to.0 / c).clamp(0.0, n as f32 - 1.0) as usize, (to.1 / c).clamp(0.0, n as f32 - 1.0) as usize);
+        let reach = (((to.0 - s.x).hypot(to.1 - s.y) / c) as usize + 8).min(LANCE_FIELD_CELLS);
+        let field = build_field(&self.nav.cost, n, goal, Some(reach));
+        let (mut cx, mut cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
+        s.path.clear();
+        s.next = 0;
+        for _ in 0..4 * reach {
+            let d = field.dir_at(cx, cy);
+            if d == DIR_NONE || d == DIR_GOAL {
+                break;
+            }
+            let (dx, dy) = DIRS[d as usize];
+            (cx, cy) = (cx + dx, cy + dy);
+            s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
         }
     }
 

@@ -106,7 +106,7 @@ pub fn run(args: &Args) {
                 build_village(&mut game, c, c);
             } else {
                 // Only the town hall is marked: everything else is up to the villagers.
-                let _ = game.place(Pose { span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+                let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
             }
             let total = if args.ticks == 0 { YEAR_TICKS as u64 } else { args.ticks };
             let shots = 8;
@@ -228,12 +228,12 @@ pub fn run(args: &Args) {
             }
             let mut game = Game::with_world(world, args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 150.5, y: 384.5, dx: 1.0, dy: 0.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 384.5, dx: 1.0, dy: 0.0 });
             for y in [270.5, 300.5, 330.5, 440.5, 470.5, 500.5, 530.5, 560.5] {
-                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 90.5, y, dx: 1.0, dy: 0.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 90.5, y, dx: 1.0, dy: 0.0 });
             }
             for x in [420.5, 450.5, 480.5] {
-                let _ = game.place_built(Pose { span: 0, kind: Kind::Farm, x, y: 384.5, dx: -1.0, dy: 0.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Farm, x, y: 384.5, dx: -1.0, dy: 0.0 });
             }
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 100_000);
@@ -253,11 +253,11 @@ pub fn run(args: &Args) {
             world.ground.fill(crate::world::G_GRASS_DRY);
             let mut game = Game::with_world(world, args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 });
             for y in [200.5, 230.5, 290.5, 320.5] {
-                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 210.5, y, dx: 1.0, dy: 0.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 210.5, y, dx: 1.0, dy: 0.0 });
             }
-            let _ = game.place_built(Pose { span: 0, kind: Kind::Farm, x: 330.5, y: 256.5, dx: -1.0, dy: 0.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Farm, x: 330.5, y: 256.5, dx: -1.0, dy: 0.0 });
             game.set_stock(Cargo::Wood, 300);
             for _ in 0..7 * DAY_TICKS + DAY_TICKS / 4 {
                 game.tick();
@@ -271,15 +271,15 @@ pub fn run(args: &Args) {
             // is finished: the crowd, the hearts, the flag.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 256.5, y: 256.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 256.5, dx: 0.0, dy: 1.0 });
             for x in [120.5, 150.5, 180.5, 210.5, 300.5, 330.5, 360.5, 390.5] {
-                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 180.5, dx: 0.0, dy: 1.0 });
-                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 330.5, dx: 0.0, dy: -1.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 180.5, dx: 0.0, dy: 1.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 330.5, dx: 0.0, dy: -1.0 });
             }
-            let _ = game.place_built(Pose { span: 0, kind: Kind::FirePit, x: 200.5, y: 256.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::FirePit, x: 200.5, y: 256.5, dx: 0.0, dy: 1.0 });
             game.set_stock(Cargo::Food, 3000);
             game.set_stock(Cargo::Wood, 400);
-            let site = game.place(Pose { span: 0, kind: Kind::House, x: 150.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
+            let site = game.place(Pose { mirror: false, span: 0, kind: Kind::House, x: 150.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
             let mut frame = Frame::new(240, 135);
             let cam = Camera { x: 170.0, y: 256.0, zoom: 1 };
             let mut watched = false;
@@ -310,13 +310,13 @@ pub fn run(args: &Args) {
             // yard by a woodcutter to the town hall; and the logistics center.
             let mut game = Game::with_world(World::blank(768), args.seed);
             game.autonomy = false;
-            let hall = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 200.5, y: 384.5, dx: 1.0, dy: 0.0 }).unwrap_or(0);
+            let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.5, y: 384.5, dx: 1.0, dy: 0.0 }).unwrap_or(0);
             for y in [280.5, 310.5, 460.5, 490.5] {
-                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 140.5, y, dx: 1.0, dy: 0.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 140.5, y, dx: 1.0, dy: 0.0 });
             }
-            let center = game.place_built(Pose { span: 0, kind: Kind::Logistics, x: 330.5, y: 480.5, dx: 0.0, dy: -1.0 }).unwrap_or(0);
-            let yard = game.place_built(Pose { span: 0, kind: Kind::StorageYard, x: 560.5, y: 384.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
-            let _ = game.place_built(Pose { span: 0, kind: Kind::Woodcutter, x: 600.5, y: 430.5, dx: -1.0, dy: 0.0 });
+            let center = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: 330.5, y: 480.5, dx: 0.0, dy: -1.0 }).unwrap_or(0);
+            let yard = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 560.5, y: 384.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodcutter, x: 600.5, y: 430.5, dx: -1.0, dy: 0.0 });
             // Only the woodcutter's pair and the center's three: nobody else to carry.
             game.npcs.clear();
             game.add_settlers(5);
@@ -352,13 +352,13 @@ pub fn run(args: &Args) {
             // of goods: its stalls set out where there was room.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 256.5, y: 220.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 220.5, dx: 0.0, dy: 1.0 });
             for (k, x) in [166.5, 192.5, 218.5, 294.5, 320.5, 346.5].into_iter().enumerate() {
                 let (dx, dy) = if k % 2 == 0 { (0.0, 1.0) } else { (0.26, 0.966) };
-                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 300.5, dx, dy });
-                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x, y: 350.5, dx: 0.0, dy: -1.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 300.5, dx, dy });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 350.5, dx: 0.0, dy: -1.0 });
             }
-            if let Ok(m) = game.place_built(Pose { span: 1, kind: Kind::Market, x: 256.5, y: 325.5, dx: 0.0, dy: -1.0 }) {
+            if let Ok(m) = game.place_built(Pose { mirror: false, span: 1, kind: Kind::Market, x: 256.5, y: 325.5, dx: 0.0, dy: -1.0 }) {
                 if let Some(b) = game.buildings[m as usize].as_mut() {
                     b.goods[Cargo::Food as usize] = 120;
                 }
@@ -373,19 +373,20 @@ pub fn run(args: &Args) {
             // formation by day, and their field camp by night.
             let mut game = Game::with_world(World::blank(1024), args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 400.5, y: 512.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 400.5, y: 512.5, dx: 0.0, dy: 1.0 });
             for y in [450.5, 480.5, 550.5, 580.5] {
-                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 340.5, y, dx: 1.0, dy: 0.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 340.5, y, dx: 1.0, dy: 0.0 });
             }
-            let barracks = game.place_built(Pose { span: 0, kind: Kind::Barracks, x: 480.5, y: 512.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
-            let archery = game.place_built(Pose { span: 0, kind: Kind::Archery, x: 480.5, y: 600.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            let barracks = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x: 480.5, y: 512.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            let archery = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x: 480.5, y: 600.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
             // A war stable with raiders, their horses walked over from the hall.
-            let stable = game.place_built(Pose { span: 0, kind: Kind::WarStable, x: 480.5, y: 420.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            let stable = game.place_built(Pose { mirror: false, span: 0, kind: Kind::WarStable, x: 480.5, y: 420.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
             if let Some(h) = game.hall.and_then(|h| game.buildings[h as usize].as_mut()) {
                 h.horses = 10;
             }
-            game.put(stable, Cargo::Swords, 10);
-            game.put(stable, Cargo::Hay, 20);
+            for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
+                game.put(stable, c, n);
+            }
             let _ = game.apply(crate::sim::Command::Levy(stable, 10, true));
             game.add_settlers(40);
             game.set_stock(Cargo::Food, 3000);
@@ -421,7 +422,7 @@ pub fn run(args: &Args) {
             // villagers walking through; close up.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: -1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: -1.0 });
             for (a, b) in [((60.0, 200.0), (250.0, 200.0)), ((280.0, 120.0), (460.0, 300.0))] {
                 let pieces = game.wall_line(a, b);
                 for p in &pieces {
@@ -435,18 +436,35 @@ pub fn run(args: &Args) {
             for _ in 0..DAY_TICKS / 2 {
                 game.tick();
             }
+            // A bent length, built; and one only marked out, going up.
+            for p in game.wall_curve((300.0, 420.0), Some((380.0, 360.0)), (470.0, 420.0)) {
+                let _ = game.place_built(p);
+            }
+            for p in game.wall_line((60.0, 300.0), (250.0, 330.0)) {
+                let _ = game.apply(crate::sim::Command::Place(p));
+            }
+            for _ in 0..200 {
+                game.tick();
+            }
             let mut frame = Frame::new(240, 135);
-            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0)] {
+            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0), ("walls_site", 155.0, 310.0), ("walls_curve", 385.0, 400.0)] {
                 renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
             }
+            while game.clock.day_frac() < 0.9 {
+                game.tick();
+            }
+            for _ in 0..20 {
+                renderer.render(&game, &Camera { x: 155.0, y: 250.0, zoom: 1 }, &mut frame, 0.1);
+            }
+            save_png(&frame, &Path::new(&args.out).join("walls_night.png"), 6);
         }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group
             // caught out by nightfall, in camp.
             let mut game = Game::with_world(World::blank(2048), args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 1024.5, y: 1024.5, dx: 1.0, dy: 0.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1024.5, y: 1024.5, dx: 1.0, dy: 0.0 });
             game.set_stock(Cargo::Food, 3000);
             let mut frame = Frame::new(320, 180);
             let centre = |game: &Game| {
@@ -492,7 +510,7 @@ pub fn build_village(game: &mut Game, cx: f32, cy: f32) {
     let mut place = |kind: Kind, angle: f32, radius: f32, turn: f32| {
         let (s, c) = angle.to_radians().sin_cos();
         let (fs, fc) = (angle + 180.0 + turn).to_radians().sin_cos();
-        let pose = Pose { span: 0, kind, x: cx + c * radius, y: cy + s * radius, dx: fc, dy: fs };
+        let pose = Pose { mirror: false, span: 0, kind, x: cx + c * radius, y: cy + s * radius, dx: fc, dy: fs };
         if let Err(e) = game.place(pose) {
             println!("  could not place {} at {:.0} deg: {e}", kind.name(), angle);
         }
@@ -516,7 +534,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     let c = game.world.size as f32 / 2.0;
     let place = |game: &mut Game, kind: Kind, angle: f32, radius: f32| {
         let (s, co) = angle.sin_cos();
-        game.place_built(Pose { span: 0, kind, x: c + co * radius, y: c + s * radius, dx: -co, dy: -s }).is_ok()
+        game.place_built(Pose { mirror: false, span: 0, kind, x: c + co * radius, y: c + s * radius, dx: -co, dy: -s }).is_ok()
     };
     place(game, Kind::TownHall, 0.0, 0.0);
     let (mut houses, mut farms, mut pits) = (0, 0, 0);
@@ -649,7 +667,7 @@ fn ui_shots(game: Game, args: &Args) {
     }
     session.store = None;
     // The war panel, with a spearmen's garrison levied and its rally flag out.
-    if let Some(g) = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { span: 0, kind: Kind::Barracks, x, y, dx: 0.0, dy: 1.0 }).ok()) {
+    if let Some(g) = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x, y, dx: 0.0, dy: 1.0 }).ok()) {
         let _ = session.game.apply(crate::sim::Command::Levy(g, 20, true));
         let _ = session.game.apply(crate::sim::Command::Rally(g, Some((c + 60.0, c + 70.0))));
         let _ = session.game.apply(crate::sim::Command::SpawnPoint(Some((c - 60.0, c + 70.0))));
@@ -706,14 +724,14 @@ fn gallery(args: &Args) {
     game.autonomy = false;
     // Everything else needs a town hall first. It stands with the other
     // kinds at twice the scale, which have rows of their own further down.
-    if let Err(e) = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
+    if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place TOWN HALL: {e}");
     }
     let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Hunter];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
-            let pose = Pose { span: 0, kind: *kind, x: 48.0 + i as f32 * 56.0 + 0.5, y: 60.0 + row as f32 * 54.0 + 0.5, dx: c, dy: s };
+            let pose = Pose { mirror: false, span: 0, kind: *kind, x: 48.0 + i as f32 * 56.0 + 0.5, y: 60.0 + row as f32 * 54.0 + 0.5, dx: c, dy: s };
             if let Err(e) = game.place_built(pose) {
                 println!("  could not place {}: {e}", kind.name());
             }
@@ -722,7 +740,7 @@ fn gallery(args: &Args) {
     for (kind, x, _) in mines {
         for (k, (y, degrees)) in [(1090.5, 90.0f32), (1205.5, 300.0)].into_iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
-            let pose = Pose { span: 0, kind, x, y, dx: c, dy: s };
+            let pose = Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s };
             match game.place_built(pose) {
                 Ok(idx) => {
                     // Fill some of the storage slots, to see the blocks; and
@@ -751,7 +769,7 @@ fn gallery(args: &Args) {
     // dock with its pier out over a pond; and the logistics center.
     for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
         let (s, c) = degrees.to_radians().sin_cos();
-        if let Err(e) = game.place_built(Pose { span: 0, kind: Kind::Logistics, x: 590.5, y, dx: c, dy: s }) {
+        if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: 590.5, y, dx: c, dy: s }) {
             println!("  could not place LOGISTICS: {e}");
         }
     }
@@ -764,12 +782,12 @@ fn gallery(args: &Args) {
     for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::GuardPost, 350.5), (Kind::StorageYard, 392.5)] {
         for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
-            if let Err(e) = game.place_built(Pose { span: 0, kind, x, y, dx: c, dy: s }) {
+            if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {
                 println!("  could not place {}: {e}", kind.name());
             }
         }
     }
-    if let Err(e) = game.place_built(Pose { span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
+    if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place FISHING DOCK: {e}");
     }
     // A farm, a warehouse, the tavern and the workshops (the carpenter last), facing south and turned.
@@ -777,7 +795,7 @@ fn gallery(args: &Args) {
     for (kind, x) in big {
         for (y, degrees) in [(820.5, 90.0f32), (950.5, 20.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
-            if let Err(e) = game.place_built(Pose { span: 0, kind, x, y, dx: c, dy: s }) {
+            if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {
                 println!("  could not place {}: {e}", kind.name());
             }
         }
@@ -785,7 +803,7 @@ fn gallery(args: &Args) {
     // The homes, at twice the scale of the other buildings.
     for (kind, x, degrees) in [(Kind::House, 40.5, 90.0f32), (Kind::House, 84.5, 120.0), (Kind::TownHouse, 160.5, 90.0)] {
         let (s, c) = degrees.to_radians().sin_cos();
-        if let Err(e) = game.place_built(Pose { span: 0, kind, x, y: 600.5, dx: c, dy: s }) {
+        if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x, y: 600.5, dx: c, dy: s }) {
             println!("  could not place {}: {e}", kind.name());
         }
     }

@@ -911,16 +911,16 @@ impl Game {
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
                 let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + ride(war::Arm::Raider));
-                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + bare(war::Arm::Raider) + spears + swords;
+                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + spears + swords;
                 vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords), (Cargo::Swords, swords), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
-                let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
+                let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron, else wooden ones.
                 let arrows = if self.iron > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
             }
-            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + room(Kind::Archery) + ride(war::Arm::HorseArcher))],
+            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
             _ => return None,
         };
         // Arrows are counted together, of whichever kind.
@@ -1113,7 +1113,44 @@ impl Game {
         (0..n)
             .map(|i| {
                 let t = (i as f32 + 0.5) * step;
-                Pose { span: 0, kind: Kind::Wall, x: from.0 + ux * t, y: from.1 + uy * t, dx: uy, dy: -ux }
+                Pose { mirror: false, span: 0, kind: Kind::Wall, x: from.0 + ux * t, y: from.1 + uy * t, dx: uy, dy: -ux }
+            })
+            .collect()
+    }
+
+    /// A wall from `from` to `to` bent through `bend` (a quadratic curve that
+    /// passes through it halfway): pieces laid end to end along the curve,
+    /// each along its own chord. With no bend, a straight `wall_line`.
+    pub fn wall_curve(&self, from: (f32, f32), bend: Option<(f32, f32)>, to: (f32, f32)) -> Vec<Pose> {
+        let Some(m) = bend else { return self.wall_line(from, to) };
+        let c = (2.0 * m.0 - (from.0 + to.0) / 2.0, 2.0 * m.1 - (from.1 + to.1) / 2.0);
+        let at = |t: f32| {
+            let s = 1.0 - t;
+            (s * s * from.0 + 2.0 * s * t * c.0 + t * t * to.0, s * s * from.1 + 2.0 * s * t * c.1 + t * t * to.1)
+        };
+        // The curve sampled finely, and the length along it to each sample.
+        const SAMPLES: usize = 128;
+        let pts: Vec<(f32, f32)> = (0..=SAMPLES).map(|k| at(k as f32 / SAMPLES as f32)).collect();
+        let mut run = vec![0.0f32];
+        for k in 1..pts.len() {
+            run.push(run[k - 1] + (pts[k].0 - pts[k - 1].0).hypot(pts[k].1 - pts[k - 1].1));
+        }
+        let len = run[SAMPLES];
+        if len < 1.0 {
+            return Vec::new();
+        }
+        let point_at = |s: f32| {
+            let k = run.partition_point(|&r| r < s).clamp(1, SAMPLES);
+            let f = ((s - run[k - 1]) / (run[k] - run[k - 1]).max(1e-6)).clamp(0.0, 1.0);
+            (pts[k - 1].0 + (pts[k].0 - pts[k - 1].0) * f, pts[k - 1].1 + (pts[k].1 - pts[k - 1].1) * f)
+        };
+        let n = (len / WALL_PIECE).ceil().max(1.0) as usize;
+        (0..n)
+            .map(|i| {
+                let (a, b) = (point_at(len * i as f32 / n as f32), point_at(len * (i + 1) as f32 / n as f32));
+                let d = (b.0 - a.0).hypot(b.1 - a.1).max(1e-6);
+                let (ux, uy) = ((b.0 - a.0) / d, (b.1 - a.1) / d);
+                Pose { mirror: false, span: 0, kind: Kind::Wall, x: (a.0 + b.0) / 2.0, y: (a.1 + b.1) / 2.0, dx: uy, dy: -ux }
             })
             .collect()
     }

@@ -463,6 +463,10 @@ pub const RAIDERS_SIZE: u32 = 10;
 pub const RIDE_PACE: f32 = 2.0;
 pub const RIDER_WOUNDS: u8 = 2;
 pub const CHARGE_HIT: u8 = 3;
+/// Mounted bowmen keep the dead off: closer than KEEP_OFF, their lance falls
+/// back. Raiders charge in with the sword once their arrows are gone, or
+/// when they cannot fall back.
+pub const KEEP_OFF: f32 = 45.0;
 pub const LANCE_FIELD_CELLS: usize = 200;
 /// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
 /// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every

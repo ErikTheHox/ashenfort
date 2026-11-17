@@ -331,7 +331,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             let (sx, sy) = (x as i32 + dx, y as i32 + dy);
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
-                stands_up(w.cover[j]) || (k == 0 && w.canopy[j] != 0)
+                // (A site's bare earth lies flat.)
+                (stands_up(w.cover[j]) && w.cover[j] != M_SITE) || (k == 0 && w.canopy[j] != 0)
             }
         });
         if shaded {

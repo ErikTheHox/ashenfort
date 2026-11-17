@@ -573,6 +573,9 @@ pub struct Pose {
     pub y: f32,
     pub dx: f32,
     pub dy: f32,
+    /// Flipped side to side (R/F as it is placed): everything on its left
+    /// is on its right.
+    pub mirror: bool,
 }
 
 impl Pose {
@@ -604,12 +607,14 @@ impl Pose {
     #[inline]
     pub fn local(&self, px: f32, py: f32) -> (f32, f32) {
         let (rx, ry) = (px - self.x, py - self.y);
-        (-rx * self.dy + ry * self.dx, rx * self.dx + ry * self.dy)
+        let u = -rx * self.dy + ry * self.dx;
+        (if self.mirror { -u } else { u }, rx * self.dx + ry * self.dy)
     }
 
     /// The world point at local (u, v).
     #[inline]
     pub fn world(&self, u: f32, v: f32) -> (f32, f32) {
+        let u = if self.mirror { -u } else { u };
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 
@@ -1241,14 +1246,21 @@ impl Pose {
         let dock = self.kind == Kind::Dock;
         let bridge = self.kind == Kind::Bridge;
         let mut wet = false;
+        // A length of wall: its pieces overlap a little, built or not.
+        let fort = matches!(self.kind, Kind::Wall | Kind::Gate);
+        let forts: Vec<&Pose> = if fort {
+            buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::Wall | Kind::Gate) && (b.pose.x - self.x).hypot(b.pose.y - self.y) < 2.0 * WALL_PIECE).map(|b| &b.pose).collect()
+        } else {
+            Vec::new()
+        };
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
             wet |= is_water(world.ground[i]);
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
             let pier = dock && !self.parts()[0].holds(u, v, 0.0);
-            let fort = matches!(self.kind, Kind::Wall | Kind::Gate);
-            if (world.cover[i] >= C_BUILDING && !(fort && is_wall(world.cover[i]))) || (is_bridge(world.cover[i]) && !bridge) {
+            let ours = fort && (is_wall(world.cover[i]) || forts.iter().any(|p| p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.5)));
+            if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) {
                 reason = Some("SOMETHING IS IN THE WAY");
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
@@ -1288,7 +1300,8 @@ impl Pose {
         // Do not wall in a neighbour's door.
         let c = CELL as i32;
         for b in buildings.iter().flatten() {
-            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 {
+            // (A wall's "door" is only where its builders stand.)
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && matches!(b.kind(), Kind::Wall | Kind::Gate)) {
                 continue;
             }
             let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
@@ -1354,6 +1367,10 @@ impl Pose {
                 if progress >= 1.0 { M_GARDEN } else { M_SITE }
             } else if hash01(x as u32, y as u32, 57) < progress {
                 self.material(style, slots, u, v)
+            } else if matches!(self.kind, Kind::Wall | Kind::Gate) {
+                // A wall going up: a trench dug along its line, the stakes
+                // set in it one by one - no frame round it.
+                M_SITE
             } else if rim {
                 M_FRAME
             } else {
