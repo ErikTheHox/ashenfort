@@ -1495,3 +1495,5 @@ Also aggresively merge branches when done. if they are merged and have nothing o
 2026-11-17 16:35 UTC  PR #17: UI: a finer layer for the menus, 32x32 icons, list build menu, tables, draggable panels, gold
 2026-11-17 19:50 UTC  PR #19: World generation: a height map first, real-looking mountains and rivers, a smaller sea
 2026-11-17 20:07 UTC  PR #18: 64x64 icons, one pixel to a screen pixel; top bar as plaques
+2026-11-17 20:38 UTC  PR #20: Builders leave a site that is out of wood or stone, and haul instead
+2026-11-17 22:30 UTC  PR #21: Fields past roads, hay and grazing, smelter and charcoal, storage yards, cottages, carts, bigger farms; plans for walls

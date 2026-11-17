@@ -1,0 +1,64 @@
+# Final Defense - notes for Claude
+
+A top-down, extremely pixelated, gritty end-of-the-world city builder in Rust. The owner plays it
+on Windows; development runs in WSL on the owner's machine and on a Linux VM. The full
+documentation is in `dokumentation/` (start at `dokumentation/README.md`).
+
+## Working rules (the owner's)
+
+- **Branches.** Never commit on `main`. Work on a feature branch, commit as soon as a change is
+  done (the owner's `resetRepos` script wipes uncommitted work under `~/dev`). When a piece of
+  work is done - tests pass, docs and logs updated - push, open the PR and merge it without
+  waiting to be asked. Then delete branches, local and remote, that are merged and hold nothing
+  more (check `gh pr list --state open` first: another session may be using one).
+- **Every commit** includes the refreshed token count: run `python3 token-usage.py` right before
+  committing and stage `token-usage.md` and `token-usage.csv`. On a merge conflict in the csv,
+  join both sides' rows by id and rerun the script.
+- **`chat-history.txt`** keeps the owner's prompts and answers, per session, oldest first, and at
+  the end a dated list of merged PRs. Add new prompts verbatim (leave out keys, addresses and
+  emails) and each merged PR.
+- **Document behaviour** in `dokumentation/`: `gameplay.md` (rules of the world, building table,
+  what villagers found), `architecture.md` (how the code works), `running.md` (controls, the
+  headless scenarios, the test list), plans as `*-plan.md`. Update them in the same commit as the
+  change. Screenshots go in a folder per topic with a README.
+- **Ask before large changes**, with recommended answers first; then build in phases and commit
+  each. Be direct and brief in replies.
+- **Nothing teleports.** Villagers, carts, horses, boats and goods all travel; goods are carried
+  to where they are used (`haul::supplies`). Check every change for jumps.
+- **The owner's shell is WSL** (`erik@DESKTOP-2D236R8`). Give one command per message and say
+  which machine it runs on. Never print or write tokens.
+
+## Build, run, test
+
+- `cargo build --release`; `cargo test --release` (sim tests in `tests/sim.rs`, plus
+  `tests/old_roads.rs` and `tests/valley.rs` on generated maps, about 30 s each).
+- Windows build: `cargo xwin build --release --target x86_64-pc-windows-msvc` (only on the
+  owner's machine; this VM has no `xwin`).
+- Look at changes, do not guess: `./target/release/final-defense --headless --scenario NAME --out
+  DIR` writes PNGs (scenarios: `map`, `ui`, `farms`, `carts`, `gallery`, `walls`, `market`, ...;
+  see `running.md`). Use `--size 2048` for a quick `ui` run. Read the PNGs before calling a visual
+  change done.
+- `cargo fmt --check` is not clean on `main`; do not reformat unrelated code.
+
+## Code map (short)
+
+- `src/config.rs` every tunable number. `src/world.rs` pixel layers (ground, cover, canopy,
+  wear) and map generation; `src/terrain.rs` height grid, erosion, drainage.
+- `src/sim/` the game: `mod.rs` (Game, tick, placing, stores), `building.rs` (Kind, footprints
+  as Parts, materials per pixel, `Pose`), `npc.rs` (villagers' states and work), `sweep.rs`
+  (farm fields), `haul.rs` (what is carried where), `settle.rs` (what villagers found on their
+  own), `war.rs`, `drain.rs`, `nav.rs` (4 px cost grid and flow fields).
+- `src/render/` compositor and passes; `src/ui.rs` and `src/ui/card.rs` the interface.
+- A new building kind touches: `Kind` enum and `KINDS`, `name`, `parts`, `build_work`,
+  `wood_cost`/`stone_cost`, `jobs`, `material`, `ui.rs` (menu, `building_icon`, `kind_makes`,
+  the card status line), `haul.rs` (`supplies`, `trades`), `settle.rs` if villagers found it,
+  docs. A new good: `Cargo` (append at the end), `GOODS`, every `[_; GOODS]` table in
+  `config.rs`, `Game` stock field and `stock`/`stock_mut`, `ui.rs` `ICONS`, `render/art.rs`
+  `GOODS` (and an icon PNG, see the PixelLab skill).
+- The sim is deterministic: no `sin`/`cos`/`atan2` in sim geometry that must match across
+  machines; use `Game::unit` and plain arithmetic.
+- No save games exist, so kinds and goods can change freely.
+
+## Art
+
+UI art and goods icons are made with PixelLab: see `.claude/skills/pixellab/SKILL.md`.
