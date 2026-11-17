@@ -87,6 +87,36 @@ pub fn run(args: &Args) {
             let total = ground.iter().sum::<usize>() as f32 / 100.0;
             let parts: Vec<String> = crate::world::GROUND_NAMES.iter().zip(ground).map(|(n, g)| format!("{n} {:.1}%", g as f32 / total)).collect();
             println!("ground: {}", parts.join("  "));
+            // Wetlands: marsh joined up on a 16-pixel grid, counted from 64 cells (16 384 px) up.
+            let g = 16usize;
+            let n = w.size / g;
+            let wet: Vec<bool> = (0..n * n).map(|c| w.ground[(c / n) * g * w.size + (c % n) * g] == crate::world::G_MARSH).collect();
+            let mut seen = vec![false; n * n];
+            let mut sizes = Vec::new();
+            for c in 0..n * n {
+                if !wet[c] || seen[c] {
+                    continue;
+                }
+                let (mut stack, mut size) = (vec![c], 0usize);
+                seen[c] = true;
+                while let Some(k) = stack.pop() {
+                    size += 1;
+                    let (x, y) = (k % n, k / n);
+                    for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                        if nx >= 0 && ny >= 0 && (nx as usize) < n && (ny as usize) < n {
+                            let j = ny as usize * n + nx as usize;
+                            if wet[j] && !seen[j] {
+                                seen[j] = true;
+                                stack.push(j);
+                            }
+                        }
+                    }
+                }
+                sizes.push(size);
+            }
+            let big: Vec<usize> = sizes.iter().copied().filter(|&s| s >= 64).collect();
+            println!("wetlands: {} of 16k px or more, the largest {} px; {} smaller patches", big.len(), big.iter().max().unwrap_or(&0) * g * g, sizes.len() - big.len());
             let nodes = |ore: u8| w.nodes.iter().filter(|n| n.2 == ore).count();
             println!("mine nodes: stone {} coal {} iron {}", nodes(crate::world::G_ROCK), nodes(crate::world::G_COAL), nodes(crate::world::G_IRON));
             // Dense forest: 64-pixel blocks at least nine tenths under trees.

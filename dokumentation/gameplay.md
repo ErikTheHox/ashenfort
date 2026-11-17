@@ -39,7 +39,7 @@ differently.
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
 | Sand | Nothing grows | Slow | Beaches and lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
-| Marsh | Nothing grows | Very slow | Too wet to build on. Along the rivers, within 45 px of a bank, in patches, and in hollows too shallow to hold a lake; trees grow on it, a quarter as thick as on grass. A drain mill dries it into lush grass for good |
+| Marsh | Nothing grows | Very slow | Too wet to build on. In a few wide wetlands (fewer and larger since 2026-11-17: on a full map about a hundred, the largest a quarter of a million pixels): along the rivers, within 110 px of a bank, and in hollows too shallow to hold a lake; trees grow on it, a quarter as thick as on grass. A drain mill dries it into lush grass for good |
 | Ditch | Nothing grows | Slow, as marsh | A drain mill's ditch: a thin stream two pixels wide, never built on; it stays when the marsh is gone |
 | Water | — | Impassable | Lakes and rivers: crossed only by bridge |
 | Mountain | - | Impassable | The range round the valley: nobody crosses it, nothing is built on it |
