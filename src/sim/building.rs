@@ -54,6 +54,8 @@ pub enum Kind {
     ChamberOfWar,
     // Tents pitched by soldiers stationed out at a rally point.
     FieldCamp,
+    // Raiders, cavalry and horse archers, and their horses.
+    WarStable,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -77,7 +79,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 38;
+pub const KINDS: usize = 39;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -226,6 +228,8 @@ const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_PIECE / 2.0 + 0.5, WALL_DEPTH / 2.0
 // A wooden tower: a platform on four posts, as big as a house.
 const TOWER: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
+// A long stable of stalls, and the riding ground fenced behind it.
+const WAR_STABLE: [Part; 2] = [rect(0.0, 0.0, 18.5, 8.5), rect(0.0, -21.5, 19.5, 12.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -27.0);
 
@@ -269,6 +273,7 @@ impl Kind {
             Kind::Gate => "GATE",
             Kind::Tower => "TOWER",
             Kind::ChamberOfWar => "CHAMBER OF WAR",
+            Kind::WarStable => "WAR STABLE",
             Kind::FieldCamp => "FIELD CAMP",
         }
     }
@@ -315,6 +320,7 @@ impl Kind {
             Kind::Tower => &TOWER,
             Kind::ChamberOfWar => &CHAMBER_OF_WAR,
             Kind::FieldCamp => &FIELD_CAMP,
+            Kind::WarStable => &WAR_STABLE,
         }
     }
 
@@ -366,7 +372,7 @@ impl Kind {
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower | Kind::ChamberOfWar => 9600,
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 12800,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
         }
@@ -388,7 +394,7 @@ impl Kind {
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 50,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
             Kind::Bridge => 50,
             Kind::Tower => 60,
         }
@@ -486,7 +492,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable)
     }
 
 
@@ -516,11 +522,13 @@ impl Kind {
                     _ => 0,
                 }
             }
-            // A garrison keeps its soldiers' kit, armour, arrows and food.
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen => {
+            // A garrison keeps its soldiers' kit, armour, arrows and food; a
+            // war stable the kit of all three troops, and hay.
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => {
                 use super::npc::Cargo;
                 let c = Cargo::ALL[cargo];
                 let kit = match self {
+                    Kind::WarStable => matches!(c, Cargo::Swords | Cargo::Spears | Cargo::Shields | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Mail | Cargo::Leather | Cargo::Hay),
                     Kind::Archery => matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Leather),
                     Kind::Swordsmen => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail),
                     _ => matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Mail),
@@ -1124,6 +1132,21 @@ impl Pose {
             }
             (Kind::Barracks, _) => {
                 if pv < -6.5 && (pu.round() as i32).rem_euclid(2) == 0 { M_FRAME } else { M_PADDOCK }
+            }
+            // The war stable: a long roof over the stalls, its ridge along
+            // the front; the riding ground behind, fenced with rails, a hay
+            // rack at its back.
+            (Kind::WarStable, 0) => gable_u(3),
+            (Kind::WarStable, _) => {
+                let (au, av) = (pu.abs(), pv.abs());
+                // Two rails round it, a post every few pixels.
+                if (16.5..17.5).contains(&au) && av < 10.5 || (9.0..10.0).contains(&av) && au < 17.5 {
+                    M_FRAME
+                } else if pv < -8.5 && pu.abs() < 5.5 {
+                    M_HAY
+                } else {
+                    M_PADDOCK
+                }
             }
             // The workshop, and its open lean-to: a plank floor, a sawhorse
             // with a log across it.
@@ -1949,6 +1972,8 @@ pub struct Building {
     /// stand when not fighting: their rally point, or the garrison itself.
     pub mode: super::war::Mode,
     pub rally: Option<(f32, f32)>,
+    /// A war stable: the troop it trains (`war::Arm`, a mounted one).
+    pub troop: super::war::Arm,
     /// Which of its seats is offered next to someone looking for one.
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it

@@ -379,7 +379,15 @@ pub fn run(args: &Args) {
             }
             let barracks = game.place_built(Pose { span: 0, kind: Kind::Barracks, x: 480.5, y: 512.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
             let archery = game.place_built(Pose { span: 0, kind: Kind::Archery, x: 480.5, y: 600.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
-            game.add_settlers(30);
+            // A war stable with raiders, their horses walked over from the hall.
+            let stable = game.place_built(Pose { span: 0, kind: Kind::WarStable, x: 480.5, y: 420.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            if let Some(h) = game.hall.and_then(|h| game.buildings[h as usize].as_mut()) {
+                h.horses = 10;
+            }
+            game.put(stable, Cargo::Swords, 10);
+            game.put(stable, Cargo::Hay, 20);
+            let _ = game.apply(crate::sim::Command::Levy(stable, 10, true));
+            game.add_settlers(40);
             game.set_stock(Cargo::Food, 3000);
             game.set_stock(Cargo::Water, 300);
             for (g, c) in [(barracks, Cargo::Spears), (barracks, Cargo::Shields), (archery, Cargo::Bows), (archery, Cargo::Arrows)] {
@@ -397,6 +405,8 @@ pub fn run(args: &Args) {
             }
             renderer.render(&game, &cam, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("war_rally.png"), 6);
+            renderer.render(&game, &Camera { x: 470.0, y: 420.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("war_stable.png"), 6);
             while game.clock.day_frac() < 0.85 {
                 game.tick();
             }

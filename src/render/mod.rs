@@ -571,6 +571,11 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             Arm::Spear => ([150, 152, 160], [70 + tint, 80 + tint, 120], Kit::Spear),
             Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
             Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
+            // Riders: raiders in a brown jerkin and bare-headed, cavalry in
+            // iron and deep blue, horse archers hooded in green.
+            Arm::Raider => ([104, 70, 42], [124 + tint, 92 + tint, 56], Kit::Sword),
+            Arm::Cavalry => ([150, 152, 160], [52 + tint, 62 + tint, 116], Kit::Spear),
+            Arm::HorseArcher => ([70, 96, 58], [140 + tint, 118 + tint, 80], Kit::Bow),
         };
         // Armour over it: mail grey, leather brown. A hired sword keeps the
         // traveller's hood.
@@ -977,6 +982,23 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     };
     // Directions in a building's own frame, turned into the world's.
     let heading = |b: &crate::sim::building::Building, du: f32, dv: f32| (du * b.pose.dx + dv * b.pose.dy).atan2(-du * b.pose.dy + dv * b.pose.dx);
+    // Riders' horses, under them, heading the way they go or face.
+    for s in game.soldiers.iter().filter(|s| s.arm.mounted() && s.visible()) {
+        if !game.world.inside(s.x as i32, s.y as i32) || game.world.canopy[game.world.idx(s.x as usize, s.y as usize)] != 0 {
+            continue;
+        }
+        let to = s.path.get(s.next).filter(|_| !s.drilling).copied().unwrap_or(s.look);
+        horse(frame, s.x, s.y, (to.1 - s.y).atan2(to.0 - s.x));
+    }
+    // Horses waiting at a war stable for their riders: at the hay rack, on
+    // either side of it.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::WarStable) {
+        for k in 0..(b.horses as usize).min(8) {
+            let u = (6.5 + (k / 2) as f32 * 3.5) * if k % 2 == 0 { -1.0 } else { 1.0 };
+            let (x, y) = b.pose.world(u, -27.0);
+            horse(frame, x, y, heading(b, 0.0, -1.0));
+        }
+    }
     let mut working = vec![false; game.buildings.len()];
     for n in game.npcs.iter().filter(|n| n.state == State::Work) {
         if let Some(w) = working.get_mut(n.job as usize) {

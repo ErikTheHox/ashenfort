@@ -22,6 +22,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Bowmen's garrison | Recruits and houses up to 60 bowmen |
 | Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
 | Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield) |
+| War stable | Trains one troop of riders at a time: up to 10 raiders (a sword), or up to 60 cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders, who ride out against the dead anywhere (`WORLD`); the troop can be changed on the war panel (`TROOP`) only while it holds no riders, and cavalry and horse archers start on `CLOSE`. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
 | Wooden wall | A palisade laid click to click at any angle, in pieces 24 px long and 12 px deep (a walkway as wide as a market stall), 6 wood a piece. The dead must go round it or burn through |
 | Gate | Set into a wall, in place of a piece: the living pass, the dead stop at it and strike it till it burns |
 | Wooden tower | A platform as big as a house, 60 wood. The guards on duty man it - 4 bows on top, shooting half as far again as from the ground. Holds 5 times the arrows its archers carry (1200) and pulls arrows by default |
@@ -56,6 +57,14 @@ keep a stock in hand so a garrison can be refilled when it is needed.
     stores - carts and horse carts bring them. Soldiers stationed there live on it: a meal and
     water a day, or they go hungry, and starve after four days. Bowmen refill their quivers
     there. A camp with nobody stationed by it is struck at midnight.
+  - **Riders** (from a war stable) go twice a soldier's pace while their horse is fed: a bale of
+    hay, or grain, at midnight from the stable's store - or the field camp, when stationed out.
+    Unfed, the horse goes at a walk. Horse and rider take two more blows to fell; a cavalry
+    lance strikes for 3, a raider's sword as a swordsman's, a horse archer shoots as a bowman.
+    A lance goes at the pace of its slowest. Dismissed, a rider's horse goes back into the
+    stable (led in, if they were out); a rider who falls loses the horse too.
+  - **Drill:** by day, while no dead are near and their orders do not send them out, soldiers
+    drill in their garrison's yard; riders six to a row, further apart.
   - **Spawn point:** set once from the war panel; every garrison built after takes it as its
     rally point.
 - **War panel:** opened by clicking a chamber of war, or the "WAR" line on the town screen. It

@@ -42,6 +42,7 @@ enum WarAct {
     Mode(u16),
     Rally(u16),
     RallyClear(u16),
+    Troop(u16),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -140,6 +141,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("GATE", Tool::Build(Kind::Gate)),
             ("TOWER", Tool::Build(Kind::Tower)),
             ("WAR", Tool::Build(Kind::ChamberOfWar)),
+            ("WAR STABLE", Tool::Build(Kind::WarStable)),
         ],
     ),
 ];
@@ -1118,6 +1120,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ChamberOfWar => &["COMMAND THE GARRISONS: LEVIES, ORDERS, RALLY POINTS", "CLICK IT TO OPEN THE WAR PANEL"],
+        Kind::WarStable => &["TRAINS RIDERS: 10 RAIDERS, OR 60 CAVALRY, OR 60 HORSE ARCHERS", "EACH NEEDS A HORSE BROUGHT HERE, AND HAY; RAIDERS RIDE OUT ANYWHERE"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
@@ -1185,6 +1188,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Arrowsmith | Kind::ArrowSupply) => &ICONS[Cargo::Arrows as usize],
         Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
         Some(Kind::ChamberOfWar) => &ICONS[Cargo::Swords as usize],
+        Some(Kind::WarStable) => &ICONS[Cargo::Hay as usize],
         Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
@@ -1804,6 +1808,7 @@ impl Session {
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("FIELD CAMP{held} - SUPPLIES FOR THE SOLDIERS STANDING HERE"),
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
         }
     }
 
@@ -2004,7 +2009,8 @@ impl Session {
         for (i, b) in g.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
             let i = i as u16;
-            lines.push((format!("{} - {} OF {} RAISED", b.kind().name(), b.residents, b.levy), INK, Vec::new()));
+            let name = if b.kind() == Kind::WarStable { format!("WAR STABLE ({})", b.troop.name()) } else { b.kind().name().to_string() };
+            lines.push((format!("{name} - {} OF {} RAISED", b.residents, b.levy), INK, Vec::new()));
             let mut line = " ".to_string();
             let mut acts = Vec::new();
             let mut button = |line: &mut String, label: &str, act: WarAct| {
@@ -2012,6 +2018,10 @@ impl Session {
                 line.push_str(label);
                 line.push_str("  ");
             };
+            // A war stable with no riders yet may change its troop.
+            if b.kind() == Kind::WarStable && b.residents == 0 {
+                button(&mut line, "TROOP", WarAct::Troop(i));
+            }
             button(&mut line, "-5", WarAct::Levy(i, -5));
             button(&mut line, "+5", WarAct::Levy(i, 5));
             button(&mut line, if b.levy_workers { "WORKERS TOO" } else { "SPARE ONLY" }, WarAct::Workers(i));
@@ -2052,7 +2062,7 @@ impl Session {
 
     /// What a click on the war panel does.
     fn war_act(&mut self, act: WarAct) {
-        let garrison = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.levy, b.levy_workers, b.mode));
+        let garrison = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.levy, b.levy_workers, b.mode, b.troop, b.kind()));
         let result = match act {
             WarAct::Spawn => {
                 self.tool = Tool::SpawnPoint;
@@ -2060,15 +2070,18 @@ impl Session {
             }
             WarAct::SpawnClear => self.game.apply(Command::SpawnPoint(None)),
             WarAct::Levy(i, by) => match garrison(&self.game, i) {
-                Some((levy, workers, _)) => self.game.apply(Command::Levy(i, (levy as i32 + by as i32).clamp(0, GARRISON_SIZE as i32) as u8, workers)),
+                Some((levy, workers, _, troop, kind)) => {
+                    let most = if kind == Kind::WarStable { troop.most() } else { GARRISON_SIZE };
+                    self.game.apply(Command::Levy(i, (levy as i32 + by as i32).clamp(0, most as i32) as u8, workers))
+                }
                 None => Ok(()),
             },
             WarAct::Workers(i) => match garrison(&self.game, i) {
-                Some((levy, workers, _)) => self.game.apply(Command::Levy(i, levy, !workers)),
+                Some((levy, workers, ..)) => self.game.apply(Command::Levy(i, levy, !workers)),
                 None => Ok(()),
             },
             WarAct::Mode(i) => match garrison(&self.game, i) {
-                Some((.., mode)) => self.game.apply(Command::Mode(i, mode.next())),
+                Some((_, _, mode, ..)) => self.game.apply(Command::Mode(i, mode.next())),
                 None => Ok(()),
             },
             WarAct::Rally(i) => {
@@ -2077,6 +2090,10 @@ impl Session {
                 Ok(())
             }
             WarAct::RallyClear(i) => self.game.apply(Command::Rally(i, None)),
+            WarAct::Troop(i) => match garrison(&self.game, i) {
+                Some((.., troop, _)) => self.game.apply(Command::Troop(i, troop.next_troop())),
+                None => Ok(()),
+            },
         };
         if let Err(why) = result {
             self.say(why);

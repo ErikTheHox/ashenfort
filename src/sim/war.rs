@@ -16,12 +16,52 @@ pub enum Arm {
     Bow,
     Spear,
     Sword,
+    /// From a war stable, mounted: light riders with a sword; cavalry with
+    /// lance and shield; horse archers.
+    Raider,
+    Cavalry,
+    HorseArcher,
 }
 
 impl Arm {
-    /// Spearmen and swordsmen stand in the front line.
+    /// All but the bowmen stand in the front line.
     pub fn front(self) -> bool {
-        self != Arm::Bow
+        !self.bow()
+    }
+
+    /// Those who shoot.
+    pub fn bow(self) -> bool {
+        matches!(self, Arm::Bow | Arm::HorseArcher)
+    }
+
+    /// Those who ride.
+    pub fn mounted(self) -> bool {
+        matches!(self, Arm::Raider | Arm::Cavalry | Arm::HorseArcher)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Arm::Bow => "BOWMEN",
+            Arm::Spear => "SPEARMEN",
+            Arm::Sword => "SWORDSMEN",
+            Arm::Raider => "RAIDERS",
+            Arm::Cavalry => "CAVALRY",
+            Arm::HorseArcher => "HORSE ARCHERS",
+        }
+    }
+
+    /// A war stable's next troop round, for the player's button.
+    pub fn next_troop(self) -> Arm {
+        match self {
+            Arm::Raider => Arm::Cavalry,
+            Arm::Cavalry => Arm::HorseArcher,
+            _ => Arm::Raider,
+        }
+    }
+
+    /// How many of them one garrison holds.
+    pub fn most(self) -> u32 {
+        if self == Arm::Raider { RAIDERS_SIZE } else { GARRISON_SIZE }
     }
 }
 
@@ -131,6 +171,8 @@ pub struct Soldier {
     pub armour: u8,
     /// A traveller hired for the fight, who walks on after it.
     pub merc: bool,
+    /// A rider's horse had its feed today (else it goes at a walk).
+    pub horse_fed: bool,
     /// The day they were born and the day they will die, kept for when
     /// they are dismissed and live as villagers again.
     pub born: i32,
@@ -161,6 +203,7 @@ impl Soldier {
             store: NONE,
             armour: 0,
             merc: false,
+            horse_fed: true,
             born: 0,
             dies: i32::MAX,
         }
@@ -169,6 +212,7 @@ impl Soldier {
     /// The blows it takes to fell this soldier: more in armour.
     pub fn toughness(&self) -> u8 {
         SOLDIER_WOUNDS
+            + if self.arm.mounted() { RIDER_WOUNDS } else { 0 }
             + match self.armour {
                 1 => LEATHER_WOUNDS,
                 2 => IRON_WOUNDS,
@@ -181,34 +225,51 @@ impl Soldier {
         if self.merc { MERCENARY_PAY } else { SOLDIER_PAY }
     }
 
+    /// How far they go in a tick: a rider on a fed horse faster.
+    pub fn speed(&self) -> f32 {
+        if self.arm.mounted() && self.horse_fed { SOLDIER_SPEED * RIDE_PACE } else { SOLDIER_SPEED }
+    }
+
     /// Is the soldier out where they can be seen?
     pub fn visible(&self) -> bool {
         self.duty != Duty::Garrison || self.drilling
     }
 }
 
-/// The kit a garrison issues to each recruit.
-fn kit(kind: Kind) -> &'static [(Cargo, u32)] {
-    match kind {
+/// The kit each recruit is issued.
+fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
+    match arm {
         // (And a quiver of arrows, of either kind: `Game::fill_quiver`.)
-        Kind::Archery => &[(Cargo::Bows, 1)],
-        Kind::Swordsmen => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
-        _ => &[(Cargo::Spears, 1), (Cargo::Shields, 1)],
+        Arm::Bow | Arm::HorseArcher => &[(Cargo::Bows, 1)],
+        Arm::Sword => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
+        Arm::Raider => &[(Cargo::Swords, 1)],
+        Arm::Spear | Arm::Cavalry => &[(Cargo::Spears, 1), (Cargo::Shields, 1)],
     }
 }
 
-/// What a garrison's soldiers fight with.
-fn arm_of(kind: Kind) -> Arm {
-    match kind {
+/// Does a war stable training `troop` gather this good? Its kit, armour,
+/// arrows for horse archers, food and the horses' hay.
+pub fn stable_wants(troop: Arm, c: Cargo) -> bool {
+    kit(troop).iter().any(|&(k, _)| k == c)
+        || matches!(c, Cargo::Hay | Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat)
+        || (troop.bow() && matches!(c, Cargo::Arrows | Cargo::WoodArrows | Cargo::Leather))
+        || (!troop.bow() && c == Cargo::Mail)
+}
+
+/// What a garrison's soldiers fight with: by its kind, or the troop a war
+/// stable trains.
+fn arm_of(b: &Building) -> Arm {
+    match b.kind() {
         Kind::Archery => Arm::Bow,
         Kind::Swordsmen => Arm::Sword,
+        Kind::WarStable => b.troop,
         _ => Arm::Spear,
     }
 }
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Archery | Kind::Barracks | Kind::Swordsmen)
+    matches!(kind, Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable)
 }
 
 impl Game {
@@ -222,23 +283,30 @@ impl Game {
         let day = self.clock.day();
         for g in 0..self.buildings.len() {
             let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
-            if b.residents >= b.levy || b.residents as u32 >= GARRISON_SIZE {
+            let (arm, workers) = (arm_of(b), b.levy_workers);
+            if b.residents >= b.levy || b.residents as u32 >= arm.most() {
                 continue;
             }
-            let (kind, workers) = (b.kind(), b.levy_workers);
             let paid = (self.daily_pay() + SOLDIER_PAY) * GUARD_FUNDED;
-            let quiver = kind != Kind::Archery || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
-            if kit(kind).iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || self.coin < paid {
+            let quiver = !arm.bow() || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
+            // A rider needs a horse, standing at the stable.
+            let horse = !arm.mounted() || b.horses > 0;
+            if kit(arm).iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || !horse || self.coin < paid {
                 continue;
             }
             let Some(i) = self.recruit_from(day, workers) else { continue };
-            for &(c, n) in kit(kind) {
+            for &(c, n) in kit(arm) {
                 let got = self.take(g as u16, c, n);
                 self.tally(c, 0, got);
             }
+            if arm.mounted()
+                && let Some(b) = self.buildings[g].as_mut()
+            {
+                b.horses -= 1;
+            }
             let n = self.npcs.swap_remove(i);
             self.release(&n);
-            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm_of(kind));
+            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm);
             (s.born, s.dies) = (n.born, n.dies);
             self.route_soldier(&mut s, g as u16);
             if let Some(b) = self.buildings[g].as_mut() {
@@ -274,23 +342,50 @@ impl Game {
     /// again, coming out of its door.
     pub(super) fn set_levy(&mut self, g: u16, count: u8, workers: bool) -> Result<(), &'static str> {
         let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
-        (b.levy, b.levy_workers) = (count.min(GARRISON_SIZE as u8), workers);
-        let (kind, door) = (b.kind(), b.door_px());
+        let arm = arm_of(b);
+        (b.levy, b.levy_workers) = (count.min(arm.most() as u8), workers);
+        let door = b.door_px();
         let mut over = b.residents.saturating_sub(b.levy) as usize;
         while over > 0 {
             let pick = (0..self.soldiers.len()).filter(|&i| self.soldiers[i].garrison == g && self.soldiers[i].lance == NONE).max_by_key(|&i| (self.soldiers[i].duty == Duty::Garrison, self.soldiers[i].id));
             let Some(i) = pick else { break };
             let s = self.soldiers.swap_remove(i);
-            for &(c, n) in kit(kind) {
+            for &(c, n) in kit(arm) {
                 self.put(g, c, n);
             }
             self.discharge(&s);
             let at = if s.visible() { (s.x, s.y) } else { door };
+            // A rider's horse goes back to the stable: led in from where
+            // they were, or unsaddled there.
+            if s.arm.mounted() {
+                if s.visible() {
+                    self.send_horse(at, g);
+                } else if let Some(b) = self.buildings[g as usize].as_mut() {
+                    b.horses += 1;
+                }
+            }
             let mut n = npc::Npc::new(s.id, at.0, at.1, s.born, s.dies);
             n.at = g;
             self.npcs.push(n);
             over -= 1;
         }
+        Ok(())
+    }
+
+    /// Sets the troop a war stable trains - only while it holds none, so
+    /// raiders, cavalry and horse archers each keep their own stable. Raiders
+    /// ride out against the dead anywhere; the others meet those near.
+    pub(super) fn set_troop(&mut self, g: u16, arm: Arm) -> Result<(), &'static str> {
+        let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| b.kind() == Kind::WarStable).ok_or("THAT IS NOT A WAR STABLE")?;
+        if !arm.mounted() {
+            return Err("A WAR STABLE TRAINS RIDERS");
+        }
+        if b.residents > 0 {
+            return Err("DISMISS ITS RIDERS FIRST");
+        }
+        b.troop = arm;
+        b.mode = if arm == Arm::Raider { Mode::World } else { Mode::Close };
+        b.levy = b.levy.min(arm.most() as u8);
         Ok(())
     }
 
@@ -318,6 +413,16 @@ impl Game {
             // Stationed out at a rally point, they live on their field camp:
             // a meal and water a day, or they go hungry.
             let out = self.lances.get(s.lance as usize).filter(|l| l.stationed).map(|l| l.home);
+            // A rider's horse: hay, or grain, from the camp out there or the
+            // stable's store.
+            if s.arm.mounted() {
+                let from = out.and_then(|home| self.camp_at(home)).unwrap_or(s.garrison);
+                let feed = [Cargo::Hay, Cargo::Grain].into_iter().find(|&c| self.take(from, c, 1) == 1);
+                if let Some(c) = feed {
+                    self.tally(c, 0, 1);
+                }
+                s.horse_fed = feed.is_some();
+            }
             if let Some(home) = out {
                 let camp = self.camp_at(home);
                 let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1));
@@ -387,7 +492,7 @@ impl Game {
             return;
         }
         let Some(at) = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
-        let order = if s.arm == Arm::Bow { [(Cargo::Leather, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::Leather, 1)] };
+        let order = if s.arm.bow() { [(Cargo::Leather, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::Leather, 1)] };
         let g = s.garrison;
         if let Some((c, worn)) = order.into_iter().find(|&(c, _)| self.take(g, c, 1) == 1 || self.take_near(c, 1, at) == 1) {
             self.tally(c, 0, 1);
@@ -407,7 +512,7 @@ impl Game {
             let (front, bows) = self.soldiers.iter().fold((0, 0), |(f, b), m| if m.arm.front() { (f + 1, b) } else { (f, b + 1) });
             let room = |kind: Kind| (0..self.buildings.len()).find(|&g| self.buildings[g].as_ref().is_some_and(|b| b.built && b.kind() == kind && (b.residents as u32) < GARRISON_SIZE));
             let first = if bows < front * 3 { [Kind::Archery, Kind::Barracks, Kind::Swordsmen] } else { [Kind::Barracks, Kind::Swordsmen, Kind::Archery] };
-            let Some((g, kind)) = first.into_iter().find_map(|k| room(k).map(|g| (g, k))) else { return };
+            let Some((g, _)) = first.into_iter().find_map(|k| room(k).map(|g| (g, k))) else { return };
             let Some(i) = (0..self.npcs.len()).find(|&i| {
                 let n = &self.npcs[i];
                 n.guest && n.visible() && !matches!(n.state, npc::State::Arrive | npc::State::Leave | npc::State::Gone)
@@ -416,7 +521,8 @@ impl Game {
             };
             let n = self.npcs.swap_remove(i);
             self.release(&n);
-            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm_of(kind));
+            let Some(arm) = self.buildings[g].as_ref().map(arm_of) else { return };
+            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm);
             (s.merc, s.armour) = (true, 1);
             if s.arm == Arm::Bow {
                 (s.arrows, s.iron_arrows) = (ARROWS_CARRIED as u8, ARROWS_CARRIED as u8);
@@ -497,7 +603,7 @@ impl Game {
             s.fought = s.fought.saturating_add(1);
             match s.duty {
                 Duty::ToGarrison => {
-                    if walk(s, SOLDIER_SPEED) {
+                    if walk(s, s.speed()) {
                         s.duty = Duty::Garrison;
                         self.fill_quiver(s, s.garrison);
                         self.don_armour(s);
@@ -510,18 +616,21 @@ impl Game {
                     // The drill yard is behind: out by the back door, to one's
                     // place; and back in the same way when drill is over.
                     let back = pose.world(0.0, -b.kind().front() - 1.0);
-                    if daytime && k < DRILL_PLACES {
+                    // (Nor while their orders send them out against the dead.)
+                    let called = !self.skeletons.is_empty() && self.quarry(b.mode, b.rally.unwrap_or(b.door_px())).is_some();
+                    if daytime && k < DRILL_PLACES && !called {
                         if !s.drilling {
                             (s.x, s.y, s.drilling) = (back.0, back.1, true);
                         }
-                        let (u, v) = (-14.0 + (k % 8) as f32 * 4.0, -15.0 - (k / 8) as f32 * 5.0);
-                        self.step_to(s, pose.world(u, v));
+                        // Riders further apart: six to a row, a horse's length between rows.
+                        let (u, v) = if s.arm.mounted() { (-12.5 + (k % 6) as f32 * 5.0, -14.0 - (k / 6) as f32 * 9.0) } else { (-14.0 + (k % 8) as f32 * 4.0, -15.0 - (k / 8) as f32 * 5.0) };
+                        stride(s, pose.world(u, v));
                         s.look = pose.world(u, -40.0);
                     } else if s.drilling {
                         if (back.0 - s.x).hypot(back.1 - s.y) < 1.0 {
                             s.drilling = false;
                         } else {
-                            self.step_to(s, back);
+                            stride(s, back);
                         }
                     }
                 }
@@ -617,7 +726,7 @@ impl Game {
 
     /// A bowman tops up their quiver from the stores nearest `at`.
     fn fill_quiver(&mut self, s: &mut Soldier, garrison: u16) {
-        if s.arm != Arm::Bow || s.arrows as u32 >= ARROWS_CARRIED {
+        if !s.arm.bow() || s.arrows as u32 >= ARROWS_CARRIED {
             return;
         }
         let at = self.buildings.get(garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
@@ -845,7 +954,9 @@ impl Game {
             }
         };
         let d = (to.0 - ax).hypot(to.1 - ay).max(0.01);
-        let pace = SOLDIER_SPEED * LANCE_PACE;
+        // A lance goes at the pace of its slowest.
+        let pace = self.soldiers.iter().filter(|s| lance.members.contains(&s.id)).map(Soldier::speed).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * LANCE_PACE;
+        let lance = &mut self.lances[k];
         lance.anchor = (ax + (to.0 - ax) / d * pace, ay + (to.1 - ay) / d * pace);
     }
 
@@ -901,10 +1012,10 @@ impl Game {
         // Up on a wall, a bowman sees and shoots further.
         let on_wall = self.world.inside(s.x as i32, s.y as i32) && is_wall(self.world.cover[self.world.idx(s.x as usize, s.y as usize)]);
         let reach = match s.arm {
-            Arm::Spear => SPEAR_REACH,
-            Arm::Sword => SWORD_REACH,
-            Arm::Bow if on_wall => BOW_RANGE * WALL_REACH,
-            Arm::Bow => BOW_RANGE,
+            Arm::Spear | Arm::Cavalry => SPEAR_REACH,
+            Arm::Sword | Arm::Raider => SWORD_REACH,
+            Arm::Bow | Arm::HorseArcher if on_wall => BOW_RANGE * WALL_REACH,
+            Arm::Bow | Arm::HorseArcher => BOW_RANGE,
         };
         let Some(k) = self.nearest_dead(s.x, s.y, reach) else { return };
         let (tx, ty) = (self.skeletons[k].x, self.skeletons[k].y);
@@ -918,12 +1029,17 @@ impl Game {
                 d.hp = d.hp.saturating_sub(SPEAR_HIT);
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
             }
-            Arm::Sword => {
+            Arm::Sword | Arm::Raider => {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(SWORD_HIT);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
-            Arm::Bow if s.arrows > 0 => {
+            Arm::Cavalry => {
+                let d = &mut self.skeletons[k];
+                d.hp = d.hp.saturating_sub(CHARGE_HIT);
+                (s.cool, s.fought) = (THRUST_TICKS, 0);
+            }
+            Arm::Bow | Arm::HorseArcher if s.arrows > 0 => {
                 // Loosed at where they stand, a little off.
                 let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * ARROW_SPREAD;
                 let (ax, ay) = (tx + spread(&mut self.rng), ty + spread(&mut self.rng));
@@ -935,7 +1051,7 @@ impl Game {
                 s.iron_arrows -= iron as u8;
                 (s.cool, s.fought) = (SHOOT_TICKS, 0);
             }
-            Arm::Bow => {
+            Arm::Bow | Arm::HorseArcher => {
                 if let Some(store) = self.arrow_store(s.x, s.y) {
                     (s.duty, s.store) = (Duty::Refill, store);
                 }
@@ -973,7 +1089,7 @@ impl Game {
         if d < 0.3 {
             return;
         }
-        let step = SOLDIER_SPEED.min(d);
+        let step = s.speed().min(d);
         let (mx, my) = (dx / d * step, dy / d * step);
         let free = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && {
             // Soldiers climb onto the walls and walk along the top.
@@ -1012,7 +1128,18 @@ impl Game {
 
     /// Soldiers under arms, and how many of them are bowmen.
     pub fn under_arms(&self) -> (usize, usize) {
-        (self.soldiers.len(), self.soldiers.iter().filter(|s| s.arm == Arm::Bow).count())
+        (self.soldiers.len(), self.soldiers.iter().filter(|s| s.arm.bow()).count())
+    }
+}
+
+/// A step straight toward `to`, over the garrison's own yard (which is
+/// part of the building, so `step_to` would not go on it).
+fn stride(s: &mut Soldier, to: (f32, f32)) {
+    let (dx, dy) = (to.0 - s.x, to.1 - s.y);
+    let d = dx.hypot(dy);
+    if d > 0.01 {
+        let step = s.speed().min(d);
+        (s.x, s.y) = (s.x + dx / d * step, s.y + dy / d * step);
     }
 }
 

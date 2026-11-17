@@ -138,10 +138,12 @@ impl Game {
         // A logistics center gathers carts, horse carts and hay for its
         // haulers; an armory arms and armour, an arrow supply arrows, and a
         // garrison its soldiers' kit and food.
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp)) {
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable)) {
             for g in 0..GOODS {
+                // A war stable gathers only the kit of the troop it trains.
+                let other_kit = b.kind() == Kind::WarStable && !super::war::stable_wants(b.troop, Cargo::ALL[g]);
                 b.flow[g] = match b.policy[g] {
-                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    _ if b.kind().store_room(g) == 0 || other_kit => Flow::Keep,
                     Flow::Auto => Flow::Pull,
                     set => set,
                 };

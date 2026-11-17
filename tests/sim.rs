@@ -1945,3 +1945,60 @@ fn farms_keep_two_spare_horses() {
     assert_eq!(held(farm), FARM_HORSES, "the farm keeps two");
     assert_eq!(held(hall), 4 - FARM_HORSES, "the rest at the hall");
 }
+
+/// A war stable raises raiders, each on a horse walked over to it from
+/// where horses are kept. Raiders ride out against the dead anywhere, at a
+/// rider's pace; the troop cannot change while it holds riders; dismissed,
+/// a rider's horse goes back into the stable.
+#[test]
+fn a_war_stable_raises_mounted_raiders() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    use final_defense::sim::war::{Arm, Mode};
+    let mut game = Game::with_world(World::blank(2048), 52);
+    game.autonomy = false;
+    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    game.put(g, Cargo::Swords, 10);
+    game.put(g, Cargo::Hay, 20);
+    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
+    game.coin = 2_000;
+    let stable = |game: &Game| game.buildings[g as usize].as_ref().map(|b| (b.troop, b.mode, b.horses, b.residents)).unwrap();
+    assert_eq!(stable(&game).0, Arm::Raider, "raiders first");
+    assert_eq!(stable(&game).1, Mode::World, "raiders ride out anywhere");
+    game.apply(Command::Levy(g, 4, true)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.soldiers.len(), 4, "four raiders raised");
+    assert!(game.soldiers.iter().all(|s| s.arm == Arm::Raider));
+    // (A newcomer may have led one more in to the hall since.)
+    assert!(game.buildings[hall as usize].as_ref().unwrap().horses <= 3, "four horses walked over from the hall");
+    assert_eq!(stable(&game).2, 0, "each mounted");
+    assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_err(), "no change of troop while it holds riders");
+    // The dead 1000 px off: out against them, at a rider's pace.
+    game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (1700.0, 1024.0), striking: false });
+    run(&mut game, 200);
+    let from = game.lances.first().expect("the raiders ride out").anchor.0;
+    run(&mut game, 100);
+    let ridden = game.lances[0].anchor.0 - from;
+    assert!(ridden > SOLDIER_SPEED * LANCE_PACE * 100.0 * 1.5, "faster than a lance on foot: {ridden:.0} px in 100 ticks");
+    // The dead gone, they ride back in; dismissed, their horses stay.
+    game.skeletons.clear();
+    for _ in 0..2_000 {
+        game.tick();
+        if game.lances.is_empty() && game.soldiers.iter().all(|s| s.lance == u16::MAX && s.path.get(s.next).is_none()) {
+            break;
+        }
+    }
+    assert!(game.lances.is_empty(), "back from the ride");
+    game.apply(Command::Levy(g, 0, true)).unwrap();
+    assert!(game.soldiers.is_empty(), "all four dismissed");
+    // (Those out at drill lead theirs in.)
+    run(&mut game, 200);
+    assert_eq!(stable(&game).2, 4, "the horses back in the stable");
+    assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_ok());
+    assert_eq!(stable(&game).1, Mode::Close);
+}

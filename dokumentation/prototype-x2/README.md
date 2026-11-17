@@ -15,6 +15,7 @@ Still at the old scale: trees, animals and the map generator. The map stays 1638
 
 ## War: levies, orders and the war panel (2026-11-17)
 
+- **War stable** (`war_stable.png`): ten raiders at drill on their horses in the fenced riding ground behind the stable, two rows of six places, the hay rack at the back.
 - **Gate** (`gate_open.png`): an open passage of trodden earth through the palisade between two posts, the leaves swung back, the way worn in on both sides.
 - **Rally point** (`war_rally.png`): spearmen and bowmen standing in formation at their rally flag, by day. The field camp they pitched the night before is behind them.
 - **Field camp** (`war_camp.png`): the same by night, three tents with a fire lighting the line. Carts keep the camp supplied with food and water.

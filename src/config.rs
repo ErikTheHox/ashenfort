@@ -454,6 +454,15 @@ pub const LANCE_SIZE: usize = 20;
 pub const LANCE_FRONT: usize = 5;
 pub const MUSTER_TICKS: u64 = 600;
 pub const LANCE_PACE: f32 = 0.8;
+/// A war stable trains one troop at a time: up to RAIDERS_SIZE raiders, or
+/// up to GARRISON_SIZE cavalry or horse archers. Each rider needs a horse,
+/// brought to the stable, and goes RIDE_PACE times a soldier's pace while
+/// the horse is fed (a bale of hay, or grain, a day); horse and rider take
+/// RIDER_WOUNDS more blows; a cavalryman's lance strikes for CHARGE_HIT.
+pub const RAIDERS_SIZE: u32 = 10;
+pub const RIDE_PACE: f32 = 2.0;
+pub const RIDER_WOUNDS: u8 = 2;
+pub const CHARGE_HIT: u8 = 3;
 pub const LANCE_FIELD_CELLS: usize = 200;
 /// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
 /// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every

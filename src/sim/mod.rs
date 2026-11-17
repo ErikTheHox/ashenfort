@@ -80,6 +80,8 @@ pub enum Command {
     Rally(u16, Option<(f32, f32)>),
     /// Where new garrisons send their soldiers to stand, by default.
     SpawnPoint(Option<(f32, f32)>),
+    /// The troop a war stable trains (only while it holds none).
+    Troop(u16, war::Arm),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
 }
@@ -699,6 +701,8 @@ impl Game {
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
+                    // A war stable: a horse for every rider still to be raised.
+                    Kind::WarStable => b.levy.saturating_sub(b.residents) as u32,
                     _ => return None,
                 };
                 let have = b.horses as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
@@ -727,7 +731,9 @@ impl Game {
             }
         }
         // (Counting the horses on their way, and those drawing horse carts.)
-        let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1], 0);
+        // (And those the riders ride.)
+        let riders = self.soldiers.iter().filter(|s| s.arm.mounted()).count() as u32;
+        let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1] + riders, 0);
         for i in 0..self.buildings.len() {
             let Some((at, kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| ((b.pose.x, b.pose.y), b.kind(), b.horses as u32)) else { continue };
             let hay = self.take_near(Cargo::Hay, horses, at);
@@ -736,7 +742,7 @@ impl Game {
             self.tally(Cargo::Grain, 0, grain);
             let fed = hay + grain == horses;
             total += horses;
-            if fed && kind.quarries().is_none() {
+            if fed && kind.quarries().is_none() && kind != Kind::WarStable {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
             }
             if let Some(b) = self.buildings[i].as_mut() {
@@ -899,20 +905,22 @@ impl Game {
     pub fn armament(&self, smith: Kind) -> Option<Cargo> {
         let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
         let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
+        // War stables, by the troop each trains: room for riders, as a garrison's.
+        let ride = |arm: war::Arm| garrisons(Kind::WarStable).filter(|b| b.troop == arm).map(|b| (b.levy as u32).saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
         let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                let (spears, swords) = (room(Kind::Barracks), room(Kind::Swordsmen));
-                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + spears + swords;
+                let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + ride(war::Arm::Raider));
+                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + bare(war::Arm::Raider) + spears + swords;
                 vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords), (Cargo::Swords, swords), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
-                let (free, bowmen) = (room(Kind::Archery), garrisons(Kind::Archery).map(|b| b.residents as u32).sum::<u32>());
+                let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron, else wooden ones.
                 let arrows = if self.iron > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
             }
-            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + room(Kind::Archery))],
+            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + room(Kind::Archery) + ride(war::Arm::HorseArcher))],
             _ => return None,
         };
         // Arrows are counted together, of whichever kind.
@@ -1057,6 +1065,7 @@ impl Game {
             Command::Levy(garrison, count, workers) => self.set_levy(garrison, count, workers),
             Command::Mode(garrison, mode) => self.set_mode(garrison, mode),
             Command::Rally(garrison, at) => self.set_rally(garrison, at),
+            Command::Troop(stable, arm) => self.set_troop(stable, arm),
             Command::SpawnPoint(at) => {
                 self.spawn_point = at;
                 Ok(())
@@ -1153,8 +1162,10 @@ impl Game {
             seat_next: 0,
             levy: 0,
             levy_workers: false,
-            mode: war::Mode::Close,
+            // A war stable starts with raiders, who ride out against the dead anywhere.
+            mode: if pose.kind == Kind::WarStable { war::Mode::World } else { war::Mode::Close },
             rally: None,
+            troop: war::Arm::Raider,
             tied: 0,
             stalls: Vec::new(),
             raised: 0,

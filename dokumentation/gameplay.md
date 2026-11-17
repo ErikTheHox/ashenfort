@@ -168,6 +168,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Bowmen's garrison | `F7` | Long hall with stone gable ends, a range with three straw targets behind | - | 50 | Recruits and houses up to 60 bowmen. Recruits only the levy the player sets it (see military.md); keeps its soldiers' kit and food |
 | Leatherworker | `F10` | Shingled workshop with a frame of hides stretched on poles | 2 | 25 | Leather armour from 2 hides, for every bowman without armour and every free place in the bowmen's garrisons. Villagers raise one once a bowmen's garrison wants it and there are hides |
 | Swordsmen's garrison | `F12` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Recruits and houses up to 60 swordsmen (sword and shield), who fight in the front line beside the spearmen. Recruits only the levy the player sets it; keeps its soldiers' kit and food |
+| War stable | menu | A long stable roof over the stalls, the riding ground behind it fenced with rails and a hay rack at its back; the horses waiting for riders stand at the rack | - | 50 | Trains raiders (up to 10, the first troop, riding out anywhere), cavalry or horse archers (up to 60); each rider needs a horse brought to it. See [military](military.md) |
 | Chamber of war | menu | A tiled hall within stone walls, a banner over the door, and a round stone tower with a banner on top | - | 30 + 20 stone | Click it for the war panel: the garrisons' levies, their orders (hold, close, world) and rally points, and the spawn point |
 | Spearmen's garrison | `F8` | Long hall with stone gable ends, a drill yard with a spear rack behind | - | 50 | Recruits and houses up to 60 spearmen. Recruits only the levy the player sets it (see military.md); keeps its soldiers' kit and food |
 | Wall | - | A palisade: pointed stakes along both faces, a planked walkway between | - | 6 a piece | Laid click to click (right click stops), at any angle, in 24 px pieces. Nobody walks through it; the dead go round, or set it alight. Yours to place only |
@@ -353,8 +354,10 @@ gathers carts, horse carts and hay from the other stores.
 A new mine's first work is clearing the ground for its horse gin and pen: until no tree stands
 there, its miners fell trees instead of digging, and the trees are wood for the village.
 
-Every horse belongs somewhere: to a mine, to a horse farm, or - one that came with a settlers'
-wagon - to the nearest horse farm, else a logistics center, else the town hall. Each morning a
+Every horse belongs somewhere: to a mine, to a horse farm, to a war stable's riders, or - one
+that came with settlers - to the nearest horse farm, else a farm with room in its pen (a farm
+keeps up to two spare horses, grazing in its pen), else a logistics center, else the town
+hall. Each morning a
 mine short of its pair is sent a horse, from the nearest horse farm with more than its breeding
 pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
 where they are: a unit of hay each, or grain when there is no hay, from the stores nearest. A
@@ -601,8 +604,9 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
     are without a roof, all who are waiting (up to 24) set out together of a morning by one of
     the old roads, and camp together if night falls on the way.
   - About a third of a group are children, when that leaves more than two grown-ups.
-  - A group of ten or more brings a horse-drawn wagon with 60 food. The horse and the wagon
-    (a horse cart) stay with the village.
+  - A group of six or more brings a horse-drawn wagon with 60 food. The horse and the wagon
+    (a horse cart) stay with the village. A group of ten or more also leads a second horse in.
+    Both horses walk to where they are kept.
   - They do not wait for a bed: they build their own.
 - **Nobody walks the roads by night.** Newcomers and travellers alike - coming or going - who
   are still more than 400 px from the town hall at bedtime make camp where they are: a fire and
