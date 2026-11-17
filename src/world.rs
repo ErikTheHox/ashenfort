@@ -144,7 +144,9 @@ pub const M_WALK: u8 = 104;
 pub const M_GATE: u8 = 105;
 /// Every other stake catches the light.
 pub const M_STAKE_LIT: u8 = 106;
-pub const MATERIALS: usize = 107;
+/// A moat's water, between its banks.
+pub const M_MOAT: u8 = 107;
+pub const MATERIALS: usize = 108;
 
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]

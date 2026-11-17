@@ -2110,3 +2110,52 @@ fn flipped_buildings_stand_mirrored() {
     assert!(stands_up(cover(&game, side(&plain, 21.0))) && !stands_up(cover(&game, side(&plain, -21.0))));
     assert!(stands_up(cover(&game, side(&flipped, -21.0))) && !stands_up(cover(&game, side(&flipped, 21.0))));
 }
+
+/// A moat dug along a wall at one click lies on the wall's outside, end to
+/// end along it (round a bend too), with a gap before the gate; built, it
+/// closes the ground it lies on, and the way out of the gate stays open.
+#[test]
+fn a_moat_follows_its_wall_with_a_gap_at_the_gate() {
+    let mut game = bare_game(56);
+    let hall = (256.0, 420.0);
+    game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, -1.0)).unwrap();
+    // A wall north of the hall, bent at its east end, with a gate in the middle.
+    let mut pieces = game.wall_line((80.0, 250.0), (300.0, 250.0));
+    pieces.extend(game.wall_line((300.0, 250.0), (400.0, 330.0)));
+    for p in &pieces {
+        game.place_built(*p).unwrap();
+    }
+    let gate = pieces[4];
+    game.place_built(Pose { kind: Kind::Gate, ..gate }).unwrap();
+    let first = game.building_at(pieces[0].x, pieces[0].y).unwrap();
+    let moat = game.moat_along(first);
+    let walls = pieces.len() - 1;
+    assert!(moat.len() >= walls, "a piece before every wall piece ({} for {walls})", moat.len());
+    let (cx, cy) = (hall.0, hall.1);
+    for m in &moat {
+        let w = pieces.iter().min_by(|a, b| (a.x - m.x).hypot(a.y - m.y).total_cmp(&(b.x - m.x).hypot(b.y - m.y))).unwrap();
+        assert!((m.x - cx).hypot(m.y - cy) > (w.x - cx).hypot(w.y - cy), "outside the wall: {:.0},{:.0}", m.x, m.y);
+        assert!((m.x - gate.x).hypot(m.y - gate.y) > WALL_PIECE * 0.75, "none before the gate");
+    }
+    for m in &moat {
+        game.place_built(*m).unwrap_or_else(|why| panic!("moat piece at {:.0},{:.0}: {why}", m.x, m.y));
+    }
+    game.nav.rebuild(&game.world);
+    let c = CELL as f32;
+    let open = |x: f32, y: f32| game.nav.cost_at((x / c) as i32, (y / c) as i32) > 0;
+    // Along the moat's line, every few pixels: closed, round the bend too.
+    let line: Vec<(f32, f32)> = moat.iter().map(|m| (m.x, m.y)).collect();
+    for m in &moat {
+        assert!(!open(m.x, m.y), "the moat closes {:.0},{:.0}", m.x, m.y);
+    }
+    for w in line.windows(2) {
+        let d = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        if d < MOAT_PIECE {
+            let mid = ((w[0].0 + w[1].0) / 2.0, (w[0].1 + w[1].1) / 2.0);
+            assert!(!open(mid.0, mid.1), "no gap between pieces at {:.0},{:.0}", mid.0, mid.1);
+        }
+    }
+    // Out of the gate and past where the moat runs: open.
+    let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
+    assert!(open(gate.x, gate.y - off), "the way out of the gate is open");
+}

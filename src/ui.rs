@@ -141,6 +141,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
             ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
             ("WALL", Tool::Build(Kind::Wall)),
+            ("MOAT", Tool::Build(Kind::Moat)),
             ("GATE", Tool::Build(Kind::Gate)),
             ("TOWER", Tool::Build(Kind::Tower)),
             ("WAR", Tool::Build(Kind::ChamberOfWar)),
@@ -1129,6 +1130,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         Kind::Swordsmen => &["RECRUITS AND HOUSES UP TO 60 SWORDSMEN", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
         Kind::Wall => &["A PALISADE: CLICK WHERE IT STARTS, THEN WHERE EACH LENGTH ENDS - DRAG THAT CLICK TO BEND IT - RIGHT CLICK TO STOP", "THE DEAD MUST GO ROUND, OR BURN THEIR WAY THROUGH - 6 WOOD EVERY 24 PX"],
+        Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "NEAR A WALL IT FOLLOWS IT; A GAP IS LEFT BEFORE EACH GATE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["SET INTO A WALL: THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["THE GUARDS ON DUTY MAN IT: 4 BOWS ON TOP, SHOOTING HALF AS FAR AGAIN", "KEEPS 1200 ARROWS - 5 TIMES WHAT ITS ARCHERS CARRY - AND GATHERS THEM"],
         _ => &[],
@@ -1195,6 +1197,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
+        Some(Kind::Moat) => &ICONS[Cargo::Water as usize],
         Some(Kind::Tower) => &ICONS[Cargo::Bows as usize],
         Some(Kind::Archery) => &ICONS[Cargo::Bows as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
@@ -1495,8 +1498,22 @@ impl Session {
             // A wall goes from click to click, each click starting the next
             // length from the last; dragging on the click that ends a length
             // bends it through the mouse; a right click ends the wall.
-            Tool::Build(Kind::Wall) => {
-                if input.left_pressed && !over_ui {
+            // A moat is drawn the same way; or, started on a wall, it is dug
+            // along the whole of that wall at one click.
+            Tool::Build(kind @ (Kind::Wall | Kind::Moat)) => {
+                let on_wall = (kind == Kind::Moat && self.wall_from.is_none())
+                    .then(|| self.game.building_at(wx, wy))
+                    .flatten()
+                    .filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| matches!(b.kind(), Kind::Wall | Kind::Gate)));
+                if let Some(w) = on_wall {
+                    ghost = self.game.moat_along(w).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                    if input.left_pressed && !over_ui {
+                        for (pose, _) in &ghost {
+                            // (Where there is a moat already, it is left be.)
+                            let _ = self.game.apply(Command::Place(*pose));
+                        }
+                    }
+                } else if input.left_pressed && !over_ui {
                     if self.wall_from.is_none() {
                         self.wall_from = Some((wx, wy));
                     } else {
@@ -1508,7 +1525,8 @@ impl Session {
                         Some(p) => (p, ((wx - p.0).hypot(wy - p.1) > 6.0).then_some((wx, wy))),
                         None => ((wx, wy), None),
                     };
-                    ghost = self.game.wall_curve(from, bend, to).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                    let line = if kind == Kind::Moat { self.game.moat_curve(from, bend, to) } else { self.game.wall_curve(from, bend, to) };
+                    ghost = line.into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
                     if self.wall_press.is_some() && !input.left_down {
                         let mut refused = None;
                         for (pose, _) in &ghost {
@@ -1597,7 +1615,7 @@ impl Session {
         if !matches!(self.tool, Tool::Build(_)) {
             self.anchor = None;
         }
-        if self.tool != Tool::Build(Kind::Wall) {
+        if !matches!(self.tool, Tool::Build(Kind::Wall | Kind::Moat)) {
             (self.wall_from, self.wall_press) = (None, None);
         }
 
@@ -1836,7 +1854,7 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
-            Kind::Bridge | Kind::GuardPost | Kind::Wall | Kind::Gate => kind.name().to_string(),
+            Kind::Bridge | Kind::GuardPost | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
             Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),

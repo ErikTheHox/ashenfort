@@ -16,6 +16,7 @@ Still at the old scale: trees, animals and the map generator. The map stays 1638
 ## War: levies, orders and the war panel (2026-11-17)
 
 - **War stable** (`war_stable.png`): ten raiders at drill on their horses in the fenced riding ground behind the stable, two rows of six places, the hay rack at the back.
+- **Moat** (`moat.png`): dug along a wall at one click, on its outside, with a gap before the gate.
 - **Flip** (`flip.png`): a horse farm, a brewery and a war stable, each placed plain (left) and flipped with R/F (right). The war stable is the same flipped, so R/F turn it instead.
 - **Curved wall** (`wall_curve.png`): a length bent by dragging the click that ends it, laid in pieces along the curve.
 - **Wall going up** (`wall_site.png`): a length marked out, a trench dug along its line - no frame round each piece any more.

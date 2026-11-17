@@ -1155,6 +1155,89 @@ impl Game {
             .collect()
     }
 
+    /// A moat piece before wall piece `w`: along it, on its outside (away
+    /// from the middle of the village), MOAT_GAP out from its face.
+    fn moat_before(&self, w: &Pose) -> Pose {
+        let (cx, cy) = self.centre();
+        let out = if (w.x - cx) * w.dx + (w.y - cy) * w.dy >= 0.0 { 1.0 } else { -1.0 };
+        let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
+        Pose { mirror: false, span: 0, kind: Kind::Moat, x: w.x + w.dx * out * off, y: w.y + w.dy * out * off, dx: w.dx * out, dy: w.dy * out }
+    }
+
+    /// A moat drawn from `from` to `to` (bent through `bend`, as a wall is).
+    /// A piece near a wall follows that wall on its outside instead - and
+    /// none is dug before a gate, so the way through stays open.
+    pub fn moat_curve(&self, from: (f32, f32), bend: Option<(f32, f32)>, to: (f32, f32)) -> Vec<Pose> {
+        let mut used = Vec::new();
+        let mut out = Vec::new();
+        // (Moat pieces are laid at the moat's length along the line.)
+        for p in self.wall_curve(from, bend, to) {
+            let near = (0..self.buildings.len())
+                .filter_map(|i| self.buildings[i].as_ref().filter(|b| matches!(b.kind(), Kind::Wall | Kind::Gate)).map(|b| (i, b, (b.pose.x - p.x).hypot(b.pose.y - p.y))))
+                .filter(|&(.., d)| d < WALL_PIECE)
+                .min_by(|a, b| a.2.total_cmp(&b.2));
+            match near {
+                Some((_, b, _)) if b.kind() == Kind::Gate => {}
+                Some((i, b, _)) => {
+                    if !used.contains(&i) {
+                        used.push(i);
+                        out.push(self.moat_before(&b.pose));
+                    }
+                }
+                None => out.push(Pose { kind: Kind::Moat, ..p }),
+            }
+        }
+        out
+    }
+
+    /// The moat for the whole wall that piece `start` is part of: a piece
+    /// before every wall piece joined to it, end to end, on the outside; a
+    /// piece more at each bend, so it stays closed; a gap before each gate.
+    pub fn moat_along(&self, start: u16) -> Vec<Pose> {
+        let fort = |i: usize| self.buildings[i].as_ref().filter(|b| matches!(b.kind(), Kind::Wall | Kind::Gate));
+        let mut run = vec![start as usize];
+        let mut k = 0;
+        while k < run.len() {
+            let Some(a) = fort(run[k]).map(|b| b.pose) else { break };
+            for i in 0..self.buildings.len() {
+                if !run.contains(&i) && fort(i).is_some_and(|b| (b.pose.x - a.x).hypot(b.pose.y - a.y) < WALL_PIECE * 1.15) {
+                    run.push(i);
+                }
+            }
+            k += 1;
+        }
+        let mut out = Vec::new();
+        for (k, &i) in run.iter().enumerate() {
+            let Some(b) = fort(i) else { continue };
+            if b.kind() == Kind::Gate {
+                continue;
+            }
+            let here = self.moat_before(&b.pose);
+            out.push(here);
+            // At a bend to a neighbour (not a gate), one more piece across it.
+            for &j in &run[k + 1..] {
+                let Some(n) = fort(j).filter(|n| n.kind() == Kind::Wall && (n.pose.x - b.pose.x).hypot(n.pose.y - b.pose.y) < WALL_PIECE * 1.15) else { continue };
+                let there = self.moat_before(&n.pose);
+                if here.dx * there.dx + here.dy * there.dy < 0.97 {
+                    let (nx, ny) = (here.dx + there.dx, here.dy + there.dy);
+                    let l = nx.hypot(ny).max(1e-6);
+                    // Off the joint where the two wall pieces meet, along
+                    // the bend's middle, as far out as the rest of the moat.
+                    let ends = |p: &Pose| [p.world(WALL_PIECE / 2.0, 0.0), p.world(-WALL_PIECE / 2.0, 0.0)];
+                    let joint = ends(&b.pose)
+                        .into_iter()
+                        .flat_map(|a| ends(&n.pose).map(|c| (a, c)))
+                        .min_by(|p, q| (p.0.0 - p.1.0).hypot(p.0.1 - p.1.1).total_cmp(&(q.0.0 - q.1.0).hypot(q.0.1 - q.1.1)))
+                        .map(|(a, c)| ((a.0 + c.0) / 2.0, (a.1 + c.1) / 2.0))
+                        .unwrap_or((b.pose.x, b.pose.y));
+                    let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
+                    out.push(Pose { x: joint.0 + nx / l * off, y: joint.1 + ny / l * off, dx: nx / l, dy: ny / l, ..here });
+                }
+            }
+        }
+        out
+    }
+
     /// Marks out a building site. It becomes a building once villagers have
     /// built it; until then it only occupies the ground. A gate set into a
     /// wall takes the place of the piece it stands on.

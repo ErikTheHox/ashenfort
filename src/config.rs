@@ -553,6 +553,12 @@ pub const SWORDSMEN_PEOPLE: usize = 100;
 /// a piece the living pass through; the dead have to burn it.
 pub const WALL_PIECE: f32 = 24.0;
 pub const WALL_DEPTH: f32 = 12.0;
+/// A moat is dug in pieces MOAT_PIECE long and MOAT_DEPTH across (longer
+/// than a wall's, so they overlap round the outside of a bend), MOAT_GAP
+/// out from the face of the wall it follows.
+pub const MOAT_PIECE: f32 = 28.0;
+pub const MOAT_DEPTH: f32 = 10.0;
+pub const MOAT_GAP: f32 = 2.0;
 /// A wooden tower, as big as a house, has places on top for TOWER_ARCHERS,
 /// and keeps arrows for them five times over (TOWER_ARROWS sheaves). The
 /// town guards on duty man the towers, shooting with the tower's own bows

@@ -452,6 +452,12 @@ pub fn run(args: &Args) {
             for _ in 0..DAY_TICKS / 2 {
                 game.tick();
             }
+            // A moat dug along the first wall, a gap left at its gate.
+            if let Some(w) = game.building_at(70.0, 200.0) {
+                for p in game.moat_along(w) {
+                    let _ = game.place_built(p);
+                }
+            }
             // A bent length, built; and one only marked out, going up.
             for p in game.wall_curve((300.0, 420.0), Some((380.0, 360.0)), (470.0, 420.0)) {
                 let _ = game.place_built(p);

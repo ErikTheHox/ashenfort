@@ -352,5 +352,5 @@ impl Game {
 /// Everything burns but stone - the town hall and the armory - and what
 /// lies on the ground.
 fn burns(kind: Kind) -> bool {
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat)
 }
