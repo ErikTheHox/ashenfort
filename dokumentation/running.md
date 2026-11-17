@@ -38,6 +38,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
 | Click a chamber of war | The war panel: levies, orders, rally points, the spawn point; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
+| Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | `T` | Mark the town hall (only until there is one) |
 | Build menu (bottom row) | Click a category, then a building |
 | `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |

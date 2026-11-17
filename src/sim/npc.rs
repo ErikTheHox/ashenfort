@@ -315,6 +315,9 @@ pub struct Npc {
     pub ale_day: u32,
     /// The store a load fetched from another store is being carried to.
     pub drop: u16,
+    /// The building this villager last set out from (for the card when one
+    /// with a cart is clicked).
+    pub from: u16,
     /// What is being carried goes home: fuel, or food for the pantry.
     pub home_load: bool,
     /// The last day this child did a chore.
@@ -364,6 +367,7 @@ impl Npc {
             exit: (x, y),
             stroll: NONE,
             drop: NONE,
+            from: NONE,
             thirst: 0,
             ale_day: u32::MAX,
             home_load: false,
@@ -1610,6 +1614,9 @@ impl Game {
     /// field of the hub the villager stands at.
     pub(super) fn route_hub(&mut self, n: &mut Npc, hub: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(hub as usize) else { return false };
+        if n.at != NONE && n.at != hub {
+            n.from = n.at;
+        }
         let door = b.door_px();
         let seed = hash2(n.id, self.clock.tick as u32, 5);
         // Everyone ends on a slightly different pixel, so doorsteps do not wear to a point.

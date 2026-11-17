@@ -1702,7 +1702,20 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
             if (v + 8.0).floor() as i32 % 2 == 0 { [136, 100, 62] } else { [104, 76, 48] }
         }
         Cargo::Stone => lump([150, 146, 138], [112, 108, 102]),
-        Cargo::Coal => lump([46, 44, 48], [72, 70, 74]),
+        // Coal in round black lumps, three pixels to a lump with the one
+        // between them darkest: shaded on the north side, catching the light
+        // on the south.
+        Cargo::Coal => {
+            let (row, col) = ((v + 64.0).floor() as i32, (u + 64.0).floor() as i32);
+            let (a, b) = ((col + (row / 3) % 2).rem_euclid(3), row.rem_euclid(3));
+            if a == 2 || b == 2 {
+                [18, 17, 21]
+            } else if b == 0 {
+                [36, 34, 40]
+            } else {
+                [70, 68, 76]
+            }
+        }
         Cargo::IronOre => lump([150, 92, 64], [110, 66, 48]),
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }

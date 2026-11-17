@@ -1098,6 +1098,19 @@ fn ui_shots(game: Game, args: &Args) {
     session.menu = Some(5);
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_military");
     session.menu = None;
+    // A hauler with a cart, clicked on: where from, where to.
+    session.game.set_stock(Cargo::Carts, 3);
+    for _ in 0..DAY_TICKS {
+        if session.game.npcs.iter().any(|n| n.cart > 0 && n.carry > 0) {
+            break;
+        }
+        session.game.tick();
+    }
+    if let Some(n) = session.game.npcs.iter().find(|n| n.cart > 0) {
+        (session.watched, session.cam.x, session.cam.y) = (Some(n.id), n.x, n.y);
+        snap(&mut session, Input { mx: 400, my: 200, ..Default::default() }, "carter");
+        (session.watched, session.cam.x, session.cam.y) = (None, c, c);
+    }
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
     session.people = false;

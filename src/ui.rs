@@ -1394,6 +1394,9 @@ pub struct Session {
     /// The building whose card is pinned at the right: a store (whose goods
     /// can be clicked to set what it gathers and sends away) or a house.
     pub pinned: Option<u16>,
+    /// A villager with a cart, clicked on: where they come from and are going
+    /// is shown (by the villager's id).
+    pub watched: Option<u32>,
     /// The build menu's open category, if any.
     pub menu: Option<usize>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
@@ -1495,6 +1498,7 @@ impl Session {
             people: false,
             war: false,
             pinned: None,
+            watched: None,
             menu: None,
             magnified: false,
             zoomed: Frame::new(1, 1),
@@ -1560,6 +1564,7 @@ impl Session {
                 }
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
+                Key::Cancel if self.tool == Tool::None && self.watched.is_some() => self.watched = None,
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
@@ -1790,10 +1795,17 @@ impl Session {
                 (self.war, self.pinned) = (!self.war, None);
             }
             Tool::None if input.left_pressed && !over_ui => {
+                // A villager with a cart or a horse cart, close under the
+                // click: where it comes from and goes is shown.
+                let near = |n: &&crate::sim::npc::Npc| (n.x - wx).hypot(n.y - wy);
+                let carter = self.game.npcs.iter().filter(|n| n.cart > 0).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| near(n) < 6.0).map(|n| n.id);
+                self.watched = carter;
                 let hit = self.game.building_at(wx, wy);
                 // A store or a house: its card pinned, or unpinned.
                 let carded = hit.filter(|&i| self.card(i, true).is_some());
-                if hit.is_some() && hit == self.game.hall {
+                if carter.is_some() {
+                    self.pinned = None;
+                } else if hit.is_some() && hit == self.game.hall {
                     self.people = !self.people;
                     self.pinned = hit.filter(|_| self.people);
                 } else if carded.is_some() {
@@ -1885,6 +1897,28 @@ impl Session {
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
+            // A watched carter: where it set out from, and a dotted line to
+            // where it is going, both buildings marked.
+            if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
+                let building = |i: u16| self.game.buildings.get(i as usize).and_then(|b| b.as_ref());
+                if let Some(b) = building(n.from) {
+                    self.draw_ghost(&b.pose, false, target);
+                }
+                if let Some(b) = building(n.dest) {
+                    self.draw_ghost(&b.pose, true, target);
+                    let (dx, dy) = b.door_px();
+                    let steps = ((dx - n.x).hypot(dy - n.y) / 3.0) as i32;
+                    for k in 0..steps {
+                        let t = k as f32 / steps.max(1) as f32;
+                        let (fx, fy) = self.cam.to_frame(target.w, target.h, n.x + (dx - n.x) * t, n.y + (dy - n.y) * t);
+                        target.blend(fx, fy, [120, 220, 120], 220);
+                    }
+                }
+                let (fx, fy) = self.cam.to_frame(target.w, target.h, n.x, n.y);
+                for (ox, oy) in [(-3, -3), (3, -3), (-3, 3), (3, 3)] {
+                    target.blend(fx + ox, fy + oy, [250, 220, 120], 230);
+                }
+            }
             // The rally flags and the spawn point; and a flag in hand.
             self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint).then_some((wx, wy)));
         }
@@ -1914,6 +1948,26 @@ impl Session {
             }
         }
 
+        // The watched carter's note, at the top left: what it carries, from
+        // where and to where.
+        if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
+            let name = |i: u16| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).map_or("NOWHERE".to_string(), |b| b.kind().name().to_string());
+            let mut lines = vec![if n.cart == 2 { "A HAULER WITH A HORSE CART".to_string() } else { "A HAULER WITH A HAND CART".to_string() }];
+            lines.push(if n.carry > 0 { format!("CARRYING {} {}", n.carry, n.cargo.name()) } else { "EMPTY".to_string() });
+            lines.push(format!("FROM {}", name(n.from)));
+            lines.push(format!("TO {}", name(n.dest)));
+            if n.drop != crate::sim::building::NONE && n.drop != n.dest {
+                lines.push(format!("THEN ON TO {}", name(n.drop)));
+            }
+            lines.push("ESC OR A CLICK ELSEWHERE LETS IT GO".to_string());
+            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
+            let (x, y) = (4, TOP_BAR + 4);
+            art::note_box(ui, x, y, w, h);
+            for (k, line) in lines.iter().enumerate() {
+                text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, ink(if k == 0 { INK } else { DIM }));
+            }
+        }
         if let Some(card) = hover_card {
             let (w, h) = card.size();
             let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
