@@ -11,7 +11,7 @@ pub mod palette;
 mod particles;
 
 use crate::config::{HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
-use crate::rng::{hash2, tile_noise};
+use crate::rng::{hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, NONE};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
@@ -436,9 +436,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             }
         }
     };
-    // Faint shading of the slopes, lit from the north-west, to give the land shape.
+    // Shading of the slopes, lit from the north-west, to give the land shape:
+    // faint on the lowland, strong high on the mountainsides.
     let slope = w.height(x as f32 - 12.0, y as f32 - 12.0) - w.height(x as f32 + 12.0, y as f32 + 12.0);
-    f = (f as f32 * (1.0 + (slope * 2.5).clamp(-0.12, 0.12))) as u32;
+    let steep = smoothstep(0.3, 0.55, hill);
+    let most = 0.12 + 0.2 * steep;
+    f = (f as f32 * (1.0 + (slope * (2.5 + 7.5 * steep)).clamp(-most, most))) as u32;
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.

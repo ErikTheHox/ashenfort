@@ -2,7 +2,7 @@
 
 use crate::config::*;
 use crate::rng::{fbm, hash01, hash2, smoothstep};
-use crate::terrain::Grid;
+use crate::terrain::{erode, Grid};
 use crate::time::WINTER;
 use rayon::prelude::*;
 
@@ -479,6 +479,11 @@ const MOUNT_T: f32 = 0.62;
 /// px further across.
 const BAY_HEAD: f32 = 2000.0;
 const BAY_TURN: f32 = 3.0;
+/// Gullies worn down the slopes: the largest this far apart and this deep,
+/// at full depth on slopes this steep (height per pixel) and up.
+const EROSION_WAVE: f32 = 192.0;
+const EROSION_DEPTH: f32 = 0.06;
+const EROSION_STEEP: f32 = 0.0012;
 
 /// The valley the game starts in, on a map large enough for it: a mountain
 /// range round three sides, the sea along the fourth, and three ways in - a
@@ -603,7 +608,7 @@ impl Valley {
     fn massif(&self, x: f32, y: f32) -> f32 {
         let Some((d, s)) = self.crest_at(x, y, MASSIF_HALF.1 + 60.0) else { return 0.0 };
         let wide = MASSIF_HALF.0 + (MASSIF_HALF.1 - MASSIF_HALF.0) * smoothstep(0.3, 0.7, fbm(s / 900.0, 3.1, 2, self.seed ^ 0xA7));
-        let slope = smoothstep(wide, 0.0, d).powf(1.3);
+        let slope = smoothstep(wide, 0.25 * wide, d);
         let crests = 1.0 - (fbm(x / 300.0, y / 300.0, 4, self.seed ^ 0xA8) * 2.0 - 1.0).abs();
         let saddle = 0.15 + 0.85 * self.open(s, MASSIF_SADDLE);
         let end = smoothstep(0.0, 600.0, self.length - s);
@@ -722,6 +727,10 @@ impl World {
         let cells = size / RELIEF_CELL;
         let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
         let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), valley.as_ref()));
+        // Worn by the weather into gullies and spurs, the crest standing above it all.
+        let mut height = erode(&height, s ^ 0xE0, EROSION_WAVE, EROSION_DEPTH, 3, (0.15, 0.45), EROSION_STEEP);
+        let crest = Grid::build(cells, RELIEF_CELL, |x, y| crest_height(x, y, valley.as_ref()));
+        height.v.iter_mut().zip(&crest.v).for_each(|(h, &c)| *h = h.max(c));
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
@@ -800,7 +809,7 @@ impl World {
                     // Marsh along the rivers, thickest by the banks.
                     if bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.55 {
                         G_MARSH
-                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) + j > 0.75 {
+                    } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) * 0.8 + j > 0.5 {
                         // Rock stands in solid masses with clean edges. Here
                         // and there a seam of coal or a vein of iron runs through it.
                         if fbm(fx / 70.0, fy / 70.0, 2, s ^ 0x24) + j * 0.3 > 0.69 {
@@ -810,7 +819,7 @@ impl World {
                         } else {
                             G_ROCK
                         }
-                    } else if high + j > 0.5 && hash01(x as u32, y as u32, s ^ 0xA7) < 0.3 {
+                    } else if high + j > 0.3 && hash01(x as u32, y as u32, s ^ 0xA7) < 0.3 {
                         // Scree down the mountainsides.
                         G_GRAVEL
                     } else if patch > 0.71 {
@@ -1252,7 +1261,7 @@ impl World {
     pub fn forest_chance(&self, x: f32, y: f32) -> f32 {
         let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
         // Above the treeline, high on the mountainsides, nothing grows.
-        let treeline = 1.0 - smoothstep(MOUNT_T - 0.2, MOUNT_T - 0.05, self.height(x, y));
+        let treeline = 1.0 - smoothstep(MOUNT_T - 0.3, MOUNT_T - 0.13, self.height(x, y));
         forest_density(x, y, self.size as f32 / 2.0, self.seed) * TREE_FACTOR[g as usize] * treeline
     }
 
@@ -1485,7 +1494,7 @@ fn hilliness(x: f32, y: f32, s: u32) -> f32 {
 /// The height of the land at a point, about 0..1 (below 0 in the sea): low
 /// rolling hills on broad swells, a little higher at the start; in a valley
 /// rising gently away from the sea and up the range's massif to its crest,
-/// which stands above MOUNT_T all along.
+/// which stands above MOUNT_T all along (`crest_height`).
 fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, valley: Option<&Valley>) -> f32 {
     let home = smoothstep(700.0, 150.0, (x - half).hypot(y - half));
     let broad = fbm(x / 2600.0, y / 2600.0, 3, s ^ 0xB3);
@@ -1497,12 +1506,15 @@ fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, valley: Option<&Val
         }
         h = h * (0.2 + 0.8 * smoothstep(0.0, 400.0, -sea)) + 0.06 * smoothstep(0.0, 2500.0, -sea);
         h += MASSIF_LIFT * v.massif(x, y);
-        let ridge = v.ridge(x, y);
-        if ridge > 0.0 {
-            h = h.max(MOUNT_T + 0.08 + 0.3 * ridge.min(1.0));
-        }
     }
     h
+}
+
+/// The height of the range's crest band at a point, which stands above
+/// MOUNT_T all along whatever wears the land down (0 off it).
+fn crest_height(x: f32, y: f32, valley: Option<&Valley>) -> f32 {
+    let ridge = valley.map_or(-1.0, |v| v.ridge(x, y));
+    if ridge > 0.0 { MOUNT_T + 0.05 + 0.15 * ridge.min(1.0) } else { 0.0 }
 }
 
 /// Chance of a tree at a point. Forest is the rule: where the noise is above
