@@ -107,7 +107,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 75 integration tests (`tests/sim.rs`) and two on map generation: `tests/old_roads.rs` (about 25 s: in the valley three old roads, few and short bridges on two maps - 5 bridges over 106 px of water on the current generator) and `tests/valley.rs` (about 11 s: on three maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 5% of the map):
+`cargo test` runs 75 integration tests (`tests/sim.rs`) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.

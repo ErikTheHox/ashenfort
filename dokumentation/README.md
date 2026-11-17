@@ -19,7 +19,8 @@ them — and build for themselves when they lack a roof, food, fuel or a fire.
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
-| [valley/](valley/README.md) | Screenshots of the valley: the range, the sea, the ways in, the dead's route |
+| [valley/](valley/README.md) | Screenshots of the valley: the range, the sea, the rivers, the ways in, the dead's route |
+| [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 
 ## Source layout
 
@@ -30,6 +31,7 @@ src/ui.rs              camera, build tools, auras, HUD
 src/headless.rs        scripted scenarios that write PNG screenshots
 src/config.rs          every tunable number
 src/world.rs           pixel layers, ground types, map generation, crop growth
+src/terrain.rs         the land's height grid: erosion filter, drainage, river chains
 src/time.rs            calendar, daylight, snow
 src/rng.rs             deterministic random numbers and noise
 src/sim/mod.rs         game state, tick, placing buildings, births, deaths, fuel

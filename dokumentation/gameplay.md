@@ -37,13 +37,13 @@ differently.
 | Rock | Nothing grows | Slower | Solid masses of stone; stone mines quarry it |
 | Coal seam | Nothing grows | Slower | Black veins in rocky ground - only at a coal node, where a mine can stand |
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
-| Sand | Nothing grows | Slow | Lake shores, and bars on the insides of the river's bends |
+| Sand | Nothing grows | Slow | Beaches and lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
-| Marsh | Nothing grows | Very slow | Too wet to build on. Only along the rivers, within 45 px of a bank, in patches; trees grow on it, a quarter as thick as on grass. A drain mill dries it into lush grass for good |
+| Marsh | Nothing grows | Very slow | Too wet to build on. Along the rivers, within 45 px of a bank, in patches, and in hollows too shallow to hold a lake; trees grow on it, a quarter as thick as on grass. A drain mill dries it into lush grass for good |
 | Ditch | Nothing grows | Slow, as marsh | A drain mill's ditch: a thin stream two pixels wide, never built on; it stays when the marsh is gone |
-| Water | — | Impassable | Lakes, and the river: crossed only by bridge |
+| Water | — | Impassable | Lakes and rivers: crossed only by bridge |
 | Mountain | - | Impassable | The range round the valley: nobody crosses it, nothing is built on it |
-| Sea | - | Impassable | Along one side of the valley; it never freezes |
+| Sea | - | Impassable | A bay at the valley's mouth; it never freezes |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
@@ -53,42 +53,54 @@ On a map large enough (16384 and 8192 across; not on the small maps tests use), 
 in a valley. The point is that it can be shut with a few short walls rather than a ring round
 the town:
 
-- **The sea** lies along one side of the map, its shore some 1750 px out from the start,
-  swinging in bays and points, with a beach before it. It never freezes, and docks fish it.
+- **The sea** is a bay with the valley at its head: its shore runs some 1750 px out from the
+  start across the valley's mouth, with a beach before it, and beyond the range's ends the coast
+  turns away toward the map's edge in long points and bays. It takes about 15% of the map (39%
+  before 2026-11-17). It never freezes, and docks fish it.
 - **A mountain range** runs round the other three sides some 1650 px out, wandering in long
-  sweeps and kinks, its corners rounded; 70 to 190 px across, so it takes under half a percent
-  of the full map. On one side it runs out into the sea as a headland; on the other it stops
-  some 260 px short of the shore.
+  sweeps and kinks, its corners rounded. It is a broad massif, 560 to 1100 px across, rising
+  from foothills to peaks and spurs, worn into gullies. Only its crest and its highest peaks are
+  mountain (impassable): about 1.3% of the full map. Below them its sides are bare rock, scree
+  and dry grass above a treeline, then forest; they can be built on, and stone mines find rock
+  there. On one side the range runs out into the sea as a headland; on the other it stops some
+  260 px short of the shore.
 - **Three ways in:** a pass through the range at the back and one through the side that meets
-  the sea, each about 70 px wide, the range narrowing to it; and the gap between the shore and
-  the end of the range on the open side. Wall those three and the valley is shut.
-- **The river** rises in the range at the back and runs down the valley to the sea, never
-  through the start; its arms rise in the range too. Rivers in the valley still hold the dead
+  the sea, each about 70 px wide where the crest is cut, the massif sinking to a saddle around it;
+  and the gap between the shore and the end of the range on the open side. Wall those three and
+  the valley is shut.
+- **Rivers and lakes** follow the land (*The land*, below). Rivers in the valley hold the dead
   back until bridges are built over them.
-- **Lakes** lie larger out beyond the range; none forms in a way in.
 - **The mountains look the part:** cold grey rock lit strongly on the faces turned toward the
-  light and dark on the others, in a few dithered steps; crevices and strata; a dark line of
-  cliff where they meet the land and scree below it; snow on the sunlit crests all year and
-  further down in winter; no trees; shadows thrown across the valley floor when the sun is low.
-  Placing a building on them is refused: "CANNOT BUILD ON MOUNTAINS". Surf breaks on the shores.
+  light and dark on the others; crevices and strata; a dark line of cliff where they meet the
+  land; snow on the highest sunlit peaks all year and further down in winter; no trees above the
+  treeline; shadows thrown across the valley floor when the sun is low. Placing a building on
+  them is refused: "CANNOT BUILD ON MOUNTAINS". Surf breaks on the shores.
 
 The dead come from out in the forest beyond one of the ways in (which one is the map's),
 700 px out, and walk in through it. With a wall, gate or tower in hand, their way to the town
 hall shows as a dotted red line; it moves when walls change it.
 
-On a smaller map there is no valley, and a river runs through the land, in at one edge of the map and out at the opposite one; it never
-loops back on itself. It sweeps in long curves with tighter bends on top, runs narrow on its
-straights and up to three times as wide on its bends,
-and here and there opens into a long, smooth-sided pool up to 150 pixels across - a lake of its
-own, with the river running in at one end and out at the other. In places an arm comes in from
-the edge to join it - where the two run close, the land between is water and they run as one -
-and below each join the river is a third wider; an arm never opens into a pool. It never runs through the starting
-glade but passes some 260 pixels from it. There are no fords: water is crossed by bridge or not
-at all. Fishing docks stand on its banks, or on a lake's.
+### The land
 
-Lakes lie in the land on their own, none within 150 pixels of a river, so no river runs in or
-out of a lake twice. They are larger than they were before 2026-11-16, a few hundred pixels
-across. Marsh lies along the rivers' banks, not round the lakes.
+The land has a height everywhere, and everything else follows it (since 2026-11-17):
+
+- **Lie of the land:** rolling hills on broad swells, rising gently in from the sea and the
+  map's edges, a little higher at the start; in a valley, up the range's massif. Slopes are
+  shaded, faintly on the lowland and strongly high up.
+- **Rivers** are where the rain runs. It falls everywhere (more on the heights, none on the
+  starting glade) and runs downhill to the sea or off the map's edge. Wherever enough of it
+  gathers there is a river: streams rise in the mountains and hills, join, and grow wider
+  toward their mouths, wandering in meanders. Water runs round the start, so no river comes
+  through the starting glade. There are no fords: water is crossed by bridge or not at all.
+  Fishing docks stand on rivers' banks, or on a lake's.
+- **Lakes** lie in the hollows where water pools, filled to the brim with a sandy shore; a river
+  runs out of each at its lowest point, and may run in. None lies near the start, in a way into
+  the valley, or on the line an old road takes.
+- **Ground:** low ground near water is wetter and greener, the heights drier; steep land is bare
+  rock; marsh lies along the rivers and in hollows too shallow for a lake.
+
+On a smaller map (under 5200 px across) there is no valley: the land, its rivers and lakes are
+made the same way, the water running off at the map's edges.
 
 ## Water
 
@@ -147,7 +159,7 @@ through water, and they bridge it as little as they can:
 - Where it must cross, it looks up to 90 px along both banks for the narrowest place, and an
   old wooden bridge, thirteen pixels wide, carries it straight across there.
 
-On the valley maps of seeds 1 and 2 that is 5 bridges over 106 px of water; before the valley,
+On the valley maps of seeds 1 and 2 that is 14 bridges over 265 px of water, the longest 27 px, with rivers that follow the land (5 over 106 px with the two rivers of the first valley); before the valley,
 four roads made 14 bridges over 732 px, and before these rules six made 63 over 5,177 px. Travellers come in by one road and leave by another,
 and newcomers arrive by them too, so the town's paths join them early.
 

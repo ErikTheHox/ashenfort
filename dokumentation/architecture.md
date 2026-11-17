@@ -81,20 +81,53 @@ neighbourhood has its own fire pit, and in the evening they stroll from one gath
 neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: guard posts by day; taverns, fire pits and posts by night).
 Travellers always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per way into the valley, or one per side on a map without one. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
 
+## The land's height
+
+`World::generate` works out the land's height first, on the 16-px relief grid
+(`terrain::Grid`, read smoothly between squares' middles), and reads everything else from it:
+
+1. `hilliness` (warped noise) and `land_height`: hills on broad swells, rising by `TILT` over
+   `TILT_SPAN` in from the sea and the map's edges, the valley's massif (`Valley::massif`) on
+   top; negative in the sea.
+2. `terrain::erode`, an erosion filter after runevision's *Fast and Gorgeous Erosion Filter*:
+   per octave, stripes running down the slope, blended from a 4x4 neighbourhood of randomly
+   placed points, brought back to full strength, weighted by how steep the land is; each octave
+   half the size and following the slope the last one left. Then the crest band
+   (`crest_height`) is laid over it, so it stands above `MOUNT_T` whatever the erosion did.
+3. `terrain::drain`: Priority-Flood (Barnes et al.) from the sea squares and the grid's edge,
+   lowest first, with a tiny rise across filled hollows; each square drains into the one it was
+   reached from, and rain is added up from the last reached to the first. The drainage runs on
+   the height plus a rise round the start (`START_DRY`) and a little noise, so water runs round
+   the start and wanders. `Drainage::level` is the brim of each hollow.
+4. `lake_grid`: hollows deeper than `LAKE_DEPTH` over at least `LAKE_SQUARES` squares, wholly
+   clear of the start, the ways in and the old roads' lines (a breadth-first fill per hollow).
+5. `terrain::rivers` and `river_courses`: squares with at least `RIVER_FLOW` running through;
+   a chain from each source runs on while it is the larger stream at each join, so every square
+   is in one chain and joins are on both. Each chain is smoothed (`terrain::smooth`, Catmull-Rom
+   through every third square and every join) and wiggled by the same noise for all, so joins
+   still meet; its half width grows with the root of the flow. `World::lay_river` stamps it after
+   the per-pixel pass, never over mountain or sea.
+
+Per pixel: the range's crest, sea, beach, peaks above `MOUNT_T`, scree; then lakes (the lake
+grid plus ragged noise), then ground from height, steepness (`ROCK_STEEP`), distance to a river's
+bank (a grid stamped from the courses) and moisture. `World::relief` is the height, which the
+renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
+
 ## The valley
 
 `world::Valley` (only on maps whose half is at least `VALLEY_MIN`) works in its own terms: how far
-a point lies toward the sea (`a`) and across (`b`), the sea along one map edge picked by the
-seed. The shore is worked out once per step across (`Valley::coast`). The range is a spine of six
-points (cut corners) from a headland in the sea round the back to `COAST_GAP` short of the shore;
-`Valley::ridge` gives how far into the range a point lies: the distance to the spine after
-warping the point by two octaves of noise - held still near the spine's ends and passes, so the
-ways in stay where `Valley::ways` says - against a half width that varies along it and narrows
-to nothing at the two passes, with a ragged foot. Per pixel, `World::generate` asks the range and
-the sea first (mountain, sea, shallows, beach, scree), then everything as before; the river is
-made along the valley's length with a smaller swing (`River::new` takes the axis and the swing)
-and cut off behind the back range; lakes stay out of the ways in. The relief takes the range's
-height, which the renderer shades (`mountain_pixel`). `World::ways_in` (middle, way out) and
+a point lies toward the sea (`a`) and across (`b`), the sea toward one map edge picked by the
+seed. The shore is worked out once per step across (`Valley::coast`); `Valley::sea_depth` turns
+it into a bay, the coast running away beyond `BAY_HEAD` across at `BAY_TURN` and swinging on
+two scales of noise. The range is a spine of six points (cut corners) from a headland in the sea
+round the back to `COAST_GAP` short of the shore. `Valley::crest_at` gives the distance to the
+spine after warping the point by two octaves of noise - held still near the spine's ends and
+passes, so the ways in stay where `Valley::ways` says - and how far along it.
+`Valley::ridge` is the crest band: a half width that varies along it and narrows to nothing at
+the two passes, with a ragged foot. `Valley::massif` is the broad range round it: `MASSIF_HALF`
+out, ridged noise for peaks and spurs, cut to a saddle `MASSIF_SADDLE` either side of each pass
+and sinking away toward the open end.
+`World::ways_in` (middle, way out) and
 `World::gates` are kept; the old roads run leg by leg from their gate through their way in, not
 winding in a pass. `passable` (not water, not mountain) is what the cost grid, `open_px`, the
 dead's `walled` and placement go by. `Game::find_raid_from` puts the dead `RAID_OUT` beyond one
@@ -307,12 +340,6 @@ A building's warmth is written into the `wear` layer under its footprint — a l
 otherwise unused there. The renderer reads it per pixel: a warm roof sheds snow, and the embers
 of a fire pit with no wood are drawn as ash. No separate layer or per-pixel building lookup is
 needed.
-
-The river (`world::River`) is a centre line per step along one axis, so it can only run from
-edge to edge; arms are copies of it pushed steadily aside. Its width grows on bends, measured
-by how far the centre bows out of line over 40 pixels either way, and below each arm's join.
-Where an arm runs within `RIVER_MERGE` of the main stream, `River::fills` floods the land between,
-measured straight across rather than square to the arm, so a slanting arm never overreaches.
 
 Fences and bridges are cover values below `C_BUILDING`. A cell with any fence pixel is blocked
 (`nav::scan_cell`); since the pathfinder never cuts corners, a one-pixel fence seals what it
