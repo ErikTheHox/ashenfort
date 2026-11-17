@@ -1070,7 +1070,7 @@ fn ui_shots(game: Game, args: &Args) {
     session.game = game;
     session.cam.x = c;
     session.cam.y = c;
-    let mut frame = Frame::new(320, 180);
+    let mut frame = Frame::new(480, 270);
     let mut snap = |session: &mut Session, input: Input, name: &str| {
         session.frame(&input, 0.0, &mut frame);
         save_png(&frame, &Path::new(&args.out).join(format!("ui_{name}.png")), 3);

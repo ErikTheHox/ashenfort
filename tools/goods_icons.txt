@@ -1,0 +1,33 @@
+food|a wicker basket full of berries, mushrooms and nuts
+wood|a stack of three thick cut logs
+stone|a pile of grey quarried stone blocks
+coal|a pile of shiny black coal lumps
+iron|a dark grey iron ore rock with rusty orange streaks
+hemp|a bundle of green hemp stalks tied with twine
+hops|a cluster of green hop cones with leaves
+honey|a clay honey pot with golden honey dripping
+meat|a raw ham leg of meat with a bone
+milk|a wooden pail full of white milk
+hides|a stretched brown animal pelt with four legs spread out, flat, fur texture
+grain|a sheaf of golden wheat tied in the middle
+flour|a white sack of flour tied at the top
+bread|a long oval loaf of golden brown bread with diagonal cuts on top
+tools|a hammer and a pickaxe crossed
+yarn|a ball of cream wool yarn
+water|a wooden bucket full of blue water
+fish|a silver fish
+potatoes|three brown potatoes
+barley|a bunch of pale golden barley ears with long whiskers
+ale|a wooden tankard of foaming ale
+hay|a square bale of yellow hay tied with string
+barrels|a wooden barrel with iron hoops
+carts|a small wooden handcart with two wheels
+horse_carts|a covered wooden wagon with white canvas top and two big spoked wheels, seen from the side, bold
+bows|a wooden hunting bow placed diagonally, thick curved brown limbs and a straight string, bold dark outline
+arrows|three arrows crossed, each with a pointed iron arrowhead and white feathers
+spears|an iron-tipped wooden spear, diagonal
+shields|a round wooden shield with an iron rim and boss
+leather|a brown leather armour vest
+mail|an iron chainmail shirt
+swords|an iron sword, diagonal
+wood_arrows|a bundle of plain wooden arrows with sharpened wooden tips and no metal

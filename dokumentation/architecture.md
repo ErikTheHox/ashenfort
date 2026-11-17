@@ -431,3 +431,29 @@ Per frame:
 ## Tunables
 
 Every number that shapes the game lives in `src/config.rs`.
+
+## UI art
+
+The UI's boxes are painted pieces (`assets/ui/*.png`), made with the PixelLab API by
+`tools/pixellab.py` (token in `PIXELLAB_SECRET`, never printed; one generation per call, Tier 1
+has 2,000 a month). The PNGs are committed, so building and playing never need the API. They
+are built into the binary (`include_bytes!`) and decoded once (`render::art`), cropped to their
+painted part. A piece is drawn by 9-slicing (`art::nine`): its corners (`PANEL_EDGE` etc. in
+from each side) as painted, its edges and middle tiled to any size; `Tone` lightens it when
+pointed at or darkens it when pressed or chosen, so buttons need no extra pictures.
+Goods icons (`assets/ui/goods/`, one per `Cargo`, in `Cargo::ALL` order in `art::GOODS`) are
+32x32 as generated and fitted to `art::ICON` (16) on first use (`Sprite::fit`: crop, keep the
+shape, the most common solid colour per patch). To remake one: edit its line in
+`tools/goods_icons.txt` and run `python3 tools/pixellab.py pixflux assets/ui/goods/NAME.png 32 32
+"pixel art inventory icon of DESCRIPTION, single item, large, filling the frame, centered, dark
+outline, no background, no text" SEED`.
+Text is a 5x7 pixel font (`render::font`, glyphs in `font_glyphs.rs`, generated from the
+drawings in `tools/font5x7.py`): `CHAR_W` 6 per letter, `CHAR_H` 7 for capitals, `LINE` 10 per
+line with room for descenders. The UI's strings are written in capitals and shown in sentence
+case (`font::shown`, the same length, so positions counted in letters hold): a capital to begin
+and after `. ! ? :`; words with a digit and single letters (keys) as written, "a" excepted.
+`text_as_is` draws part of a line already shown. The UI lays out by `CHAR_W` and `LINE`.
+Text on parchment is drawn in dark ink: `ui::ink` maps the board's light colours (`INK`, `DIM`,
+`WARN`, `GOOD`) to inks. To make more pieces in the same colours, pass the chosen panel as the
+palette: `python3 tools/pixellab.py pixflux OUT.png W H "description" SEED --palette
+assets/ui/panel.png` (at least 32x32 in area; transparent up to 200x200; one job at a time).
