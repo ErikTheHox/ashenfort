@@ -107,6 +107,8 @@ pub const COST_ROAD: u32 = 6;
 /// A bridge costs ten times ordinary ground to cross, so people take one
 /// only when they must cross the water.
 pub const COST_BRIDGE: u32 = 200;
+/// Across a storage yard: only to fetch or stack there, never on the way through.
+pub const COST_YARD: u32 = 160;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_MARSH: u32 = 56;
@@ -622,12 +624,34 @@ pub const GOODS: usize = 33;
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
 /// armour, iron armour, swords, sheaves of wooden arrows. What is brought in
-/// beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
+/// beyond that is lost. The town hall keeps only food (forage, fish,
+/// potatoes, grain, flour, bread, meat, milk, honey), barley, water, and the
+/// barrels the food is kept in: materials go to the yards and warehouses.
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
-/// A storage yard holds only what can stand out in the weather: wood, stone,
-/// coal, iron, stacked hay, and carts.
-pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6, 0, 0, 0, 0, 0, 0, 0, 0];
+/// A storage yard holds anything but what spoils (food, meat, milk, bread,
+/// fish) and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
+/// Wood, stone, coal and ore each take whole squares of their own (as many
+/// as they fill); everything else shares the squares left. A unit takes the
+/// space YARD_SIZE gives it: a log, stone, hay or ore 4, light goods (honey,
+/// tools, yarn, arrows) 1, a cart 20, a horse cart 34, the rest 2 - so a
+/// square holds 25 wood or 50 coal, a yard 150 wood.
+pub const YARD_SQUARES: usize = 6;
+pub const YARD_SQUARE: u32 = 100;
+pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1];
+/// What one square of a yard holds of each good (0: not kept in a yard).
+pub const fn yard_room(cargo: usize) -> u32 {
+    if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }
+}
+
+/// Goods that take whole squares of a yard to themselves: wood, stone,
+/// coal, iron (ore).
+pub const YARD_BULKY: [usize; 4] = [1, 2, 3, 4];
+
+/// How many of a yard's squares `n` of a good fill.
+pub const fn yard_squares(cargo: usize, n: u32) -> usize {
+    (n * YARD_SIZE[cargo]).div_ceil(YARD_SQUARE) as usize
+}
 /// The armory keeps only arms and armour, and plenty of them: bows, sheaves
 /// of arrows, spears, shields, leather armour, iron armour, swords, sheaves of
 /// wooden arrows. An arrow supply

@@ -717,14 +717,29 @@ impl Game {
         got
     }
 
-    /// Sets the village's stock of a good, all of it in the town hall (beyond
-    /// its room if need be): for tests and scenarios.
+    /// Sets the village's stock of a good, all of it in the town hall if it
+    /// keeps that good, else in the yard or warehouse nearest it (beyond its
+    /// room if need be): for tests and scenarios.
     pub fn set_stock(&mut self, cargo: Cargo, n: u32) {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.kind().is_store()) {
             b.goods[cargo as usize] = 0;
         }
-        if let Some(h) = self.hall.and_then(|h| self.buildings[h as usize].as_mut()) {
-            h.goods[cargo as usize] = n;
+        // In the hall if it keeps that good, else in the store nearest it that does.
+        let c = cargo as usize;
+        let at = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y));
+        let keeper = self.hall.filter(|&h| self.buildings[h as usize].as_ref().is_some_and(|b| b.kind().store_room(c) > 0)).or_else(|| {
+            let (x, y) = at?;
+            (0..self.buildings.len())
+                .filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind().store_room(c) > 0 && matches!(b.kind(), Kind::StorageYard | Kind::Warehouse)))
+                .min_by(|&a, &b| {
+                    let d = |i: usize| self.buildings[i].as_ref().map_or(f32::MAX, |b| (b.pose.x - x).hypot(b.pose.y - y));
+                    d(a).total_cmp(&d(b))
+                })
+                .map(|i| i as u16)
+                .or(self.hall)
+        });
+        if let Some(h) = keeper.and_then(|h| self.buildings[h as usize].as_mut()) {
+            h.goods[c] = n;
         }
         *self.stock_mut(cargo) = n;
     }
@@ -1367,6 +1382,7 @@ impl Game {
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
+            pantry_due: 0,
             drain: None,
             seat_next: 0,
             levy: 0,
@@ -1457,10 +1473,13 @@ impl Game {
             self.hall = Some(idx as u16);
             self.start = true;
             self.founded = self.clock.day();
+            // Their wagons are unloaded into two storage yards in the back
+            // corners of the hall: it keeps only food, water and barrels.
+            self.found_hall_yards(idx as u16);
             self.put(idx as u16, Cargo::Food, START_FOOD);
             self.put(idx as u16, Cargo::Water, START_WATER);
-            self.put(idx as u16, Cargo::Wood, START_WOOD);
-            self.put(idx as u16, Cargo::Hay, START_HAY);
+            self.put_near(idx as u16, Cargo::Wood, START_WOOD);
+            self.put_near(idx as u16, Cargo::Hay, START_HAY);
             self.put(idx as u16, Cargo::Barrels, START_BARRELS);
             self.next_far = self.clock.tick;
             self.add_settlers(START_SETTLERS);
@@ -1477,7 +1496,7 @@ impl Game {
         // lie on it for its builders (a town hall keeps them in store), and
         // what they do not need is carried off.
         let timber = if self.keeps_stock(idx as u16) {
-            self.put(idx as u16, Cargo::Wood, timber)
+            self.put_near(idx as u16, Cargo::Wood, timber)
         } else if let Some(b) = self.buildings[idx].as_mut() {
             b.felled = timber.min(u8::MAX as u32) as u8;
             b.felled as u32
@@ -1486,6 +1505,45 @@ impl Game {
         };
         self.tally(Cargo::Wood, timber, 0);
         Ok(idx as u16)
+    }
+
+    /// Two storage yards, standing at once, in the back corners of the town
+    /// hall's cross, against its wings - or as near there as there is room.
+    fn found_hall_yards(&mut self, hall: u16) {
+        let Some(pose) = self.buildings[hall as usize].as_ref().map(|b| b.pose) else { return };
+        for side in [1.0, -1.0] {
+            'tries: for out in [23.5f32, 26.5, 30.5] {
+                for v in [-21.5f32, -24.5, -28.5] {
+                    let (x, y) = pose.world(side * out, v);
+                    let yard = Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: pose.dx, dy: pose.dy };
+                    if self.place_built(yard).is_ok() {
+                        break 'tries;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Puts up to `n` of a good into the stores nearest `from` that take it,
+    /// and says how much went in.
+    pub fn put_near(&mut self, from: u16, cargo: Cargo, n: u32) -> u32 {
+        let Some(at) = self.buildings[from as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return 0 };
+        let mut stores: Vec<(f32, u16)> = (0..self.buildings.len())
+            .filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.kind().is_store() && (b.built || i == from as usize) && b.kind().store_room(cargo as usize) > 0))
+            .map(|i| {
+                let b = self.buildings[i].as_ref().unwrap();
+                ((b.pose.x - at.0).hypot(b.pose.y - at.1), i as u16)
+            })
+            .collect();
+        stores.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut put = 0;
+        for (_, s) in stores {
+            put += self.put(s, cargo, n - put);
+            if put == n {
+                break;
+            }
+        }
+        put
     }
 
     /// Places a building already standing (for scripted set-ups and tests).
@@ -2188,6 +2246,8 @@ impl Game {
         let mut hall = None;
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && (b.kind().is_home() || b.kind() == Kind::TownHall)) {
             let before = b.heat;
+            // (A load for the pantry that never came home is forgotten by morning.)
+            b.pantry_due = 0;
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
             let wanted = if in_use { HEAT_BY_SEASON[season] } else { 0 };
             let mut need = wanted;
@@ -2208,13 +2268,15 @@ impl Game {
         if let Some((mut need, wanted, before)) = hall
             && let Some(h) = self.hall
         {
+            // (From the yards beside it: the hall keeps no fuel of its own.)
+            let at = self.buildings[h as usize].as_ref().map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
             while need > 0 {
                 if self.embers > 0 {
                     self.embers -= 1;
-                } else if self.take(h, Cargo::Coal, 1) == 1 {
+                } else if self.take_near(Cargo::Coal, 1, at) == 1 {
                     self.embers += COAL_HEAT - 1;
                     self.flow[Cargo::Coal as usize][1] += 1;
-                } else if self.take(h, Cargo::Wood, 1) == 1 {
+                } else if self.take_near(Cargo::Wood, 1, at) == 1 {
                     self.flow[Cargo::Wood as usize][1] += 1;
                 } else {
                     break;

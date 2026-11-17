@@ -532,7 +532,7 @@ impl Kind {
         match self {
             Kind::TownHall => HALL_STORE[cargo],
             Kind::Warehouse => WAREHOUSE_STORE[cargo],
-            Kind::StorageYard => YARD_STORE[cargo],
+            Kind::StorageYard => yard_room(cargo) * YARD_SQUARES as u32,
             Kind::Logistics => match cargo {
                 c if c == super::npc::Cargo::Carts as usize => LOGISTICS_STORE.0,
                 c if c == super::npc::Cargo::HorseCarts as usize => LOGISTICS_STORE.1,
@@ -773,8 +773,8 @@ impl Pose {
             return if matches!(self.kind, Kind::FirePit | Kind::Well) {
                 M_STONE
             } else if self.kind == Kind::StorageYard {
-                // A rail fence, open at the gate.
-                if at_door { M_PADDOCK } else { M_FRAME }
+                // No fence: a post at each corner, open all round.
+                if u.abs() > 11.0 && v.abs() > 7.0 { M_FRAME } else { M_YARD }
             } else if at_door {
                 M_DOOR
             } else if self.wall_window(u, v) {
@@ -1079,7 +1079,7 @@ impl Pose {
                 }
             }
             // Trodden earth; what is stored there is drawn over it.
-            (Kind::StorageYard, _) => M_PADDOCK,
+            (Kind::StorageYard, _) => M_YARD,
             // (Drawn above, before the outline.)
             (Kind::Wall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
@@ -1340,8 +1340,10 @@ impl Pose {
         }
         // A wall has no front: its builders may come from either side.
         let flipped = Pose { dx: -self.dx, dy: -self.dy, ..*self };
-        let door = self
-            .find_door(world)
+        // A yard is open all round: its people go to the middle of it.
+        let door = if self.kind == Kind::StorageYard { Some((self.x as u16, self.y as u16)) } else { None };
+        let door = door
+            .or_else(|| self.find_door(world))
             .or_else(|| if self.kind.laid() { flipped.find_door(world) } else { None })
             .ok_or("NO ROOM FOR THE DOOR")?;
         // Do not wall in a neighbour's door.
@@ -2112,6 +2114,8 @@ pub struct Building {
     pub drain: Option<Box<super::drain::Drain>>,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
+    /// Food on its way home to this house's pantry, carried by its people.
+    pub pantry_due: u32,
     /// Where a woodcutter's or forager's people have worked lately.
     pub trail: Vec<(u16, u16)>,
     /// What a farm's animals, bees and winter spinning have given and nobody
@@ -2143,6 +2147,19 @@ impl Building {
     pub fn room(&self, cargo: usize) -> u32 {
         use super::npc::Cargo;
         let base = self.kind().store_room(cargo);
+        // A yard: wood, stone, coal and ore in whole squares of their own,
+        // the rest sharing the squares left over.
+        if self.kind() == Kind::StorageYard && base > 0 {
+            let bulky = |g: usize| YARD_BULKY.contains(&g);
+            let shared: u32 = (0..self.goods.len()).filter(|&g| g != cargo && !bulky(g)).map(|g| self.goods[g] * YARD_SIZE[g]).sum();
+            let whole: usize = (0..self.goods.len()).filter(|&g| g != cargo && bulky(g)).map(|g| yard_squares(g, self.goods[g])).sum();
+            let free = YARD_SQUARES.saturating_sub(whole) as u32 * YARD_SQUARE;
+            return if bulky(cargo) {
+                free.saturating_sub(shared.div_ceil(YARD_SQUARE) * YARD_SQUARE) / YARD_SIZE[cargo]
+            } else {
+                free.saturating_sub(shared) / YARD_SIZE[cargo]
+            };
+        }
         let barrelled = [Cargo::Food, Cargo::Meat, Cargo::Fish, Cargo::Ale].iter().any(|&c| c as usize == cargo);
         if base > 0 && barrelled { base + self.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { base }
     }

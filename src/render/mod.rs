@@ -662,13 +662,11 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     });
 }
 
-/// A storage yard's piles: logs, stone, coal and iron in four bays, each as
-/// high as the yard is full of it.
+/// Logs felled and lying at a building; a storage yard's crates.
 fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
-    let piles = [(Cargo::Wood, [126, 92, 58], [96, 70, 44]), (Cargo::Stone, [158, 154, 146], [108, 104, 100]), (Cargo::Coal, [44, 42, 46], [28, 26, 30]), (Cargo::Iron, [150, 92, 64], [110, 66, 48])];
     // Felled wood lying at a building, waiting to be fetched (or for its
     // builders): logs stacked beside the door, a row for every three.
     for b in game.buildings.iter().flatten().filter(|b| b.felled > 0) {
@@ -682,17 +680,51 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             }
         }
     }
+    // A storage yard's squares: one good to each, in crates - up to four to
+    // a square, as many as it is full of that good - each crate's lid open
+    // on what is in it.
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::StorageYard) {
-        for (k, &(cargo, top, side)) in piles.iter().enumerate() {
-            let full = b.goods[cargo as usize] as f32 / b.room(cargo as usize).max(1) as f32;
-            // A bay of 4 x 12 pixels, filled from the back as the stock grows.
-            let rows = (full.min(1.0) * 12.0).round() as i32;
-            let u0 = -10.0 + k as f32 * 5.5;
-            for row in 0..rows {
-                for col in 0..4 {
-                    let (x, y) = b.pose.world(u0 + col as f32, -6.5 + row as f32);
+        // Wood, stone, coal and ore in whole squares of their own, as many as
+        // they fill; then everything else in crates of a quarter square each,
+        // side by side in the squares left.
+        use crate::config::{YARD_BULKY, YARD_SIZE, YARD_SQUARE, YARD_SQUARES};
+        let mut crates: Vec<(usize, i32, Cargo)> = Vec::new();
+        let mut square = 0;
+        for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && YARD_BULKY.contains(&(c as usize))) {
+            let mut left = b.goods[cargo as usize] * YARD_SIZE[cargo as usize];
+            while left > 0 && square < YARD_SQUARES {
+                let here = left.min(YARD_SQUARE);
+                left -= here;
+                for k in 0..(here * 4).div_ceil(YARD_SQUARE) as i32 {
+                    crates.push((square, k, cargo));
+                }
+                square += 1;
+            }
+        }
+        let mut k = 0;
+        for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && !YARD_BULKY.contains(&(c as usize))) {
+            for _ in 0..(b.goods[cargo as usize] * YARD_SIZE[cargo as usize] * 4).div_ceil(YARD_SQUARE) {
+                if square + k / 4 < YARD_SQUARES {
+                    crates.push((square + k / 4, (k % 4) as i32, cargo));
+                }
+                k += 1;
+            }
+        }
+        for (square, c, cargo) in crates {
+            let (u0, v0) = (-11.0 + (square % 3) as f32 * 8.0, -7.0 + (square / 3) as f32 * 8.0);
+            let (cu, cv) = (u0 + (c % 2) as f32 * 4.0, v0 + (c / 2) as f32 * 4.0);
+            for dv in 0..3 {
+                for du in 0..3 {
+                    let colour = if du == 1 && dv == 1 {
+                        load_colour(cargo, cu, cv)
+                    } else if du == 2 || dv == 2 {
+                        [96, 70, 44]
+                    } else {
+                        [138, 102, 64]
+                    };
+                    let (x, y) = b.pose.world(cu + du as f32, cv + dv as f32);
                     let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-                    frame.put(fx, fy, if (row + col) % 3 == 0 { side } else { top });
+                    frame.put(fx, fy, colour);
                 }
             }
         }

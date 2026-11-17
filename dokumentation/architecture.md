@@ -227,9 +227,15 @@ spots and the bales - is only drawn (`horses_pass`), from the time.
 ## Stores and carrying
 
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
-to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, storage
-yards only wood, stone, coal, iron, hay and carts), and for food, meat, fish and ale more for the
-barrels it holds. The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
+to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, the hall
+only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
+storage yard's room depends on what it already holds: six squares of `YARD_SQUARE` space, wood,
+stone, coal and iron in whole squares of their own (`YARD_BULKY`), the rest sharing what is left,
+each unit taking `YARD_SIZE`. The yard's floor is `M_YARD`: stood on (`open_px`), and in the cost
+grid `COST_YARD` rather than blocked, so a path never crosses one but a walk can end in it; its
+door is its middle, reached from any side. The hall's two yards are placed with it
+(`Game::found_hall_yards`), and goods it does not keep go to the nearest store that does
+(`Game::put_near`). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
 over the stores; `Game::capacity` is the sum of their room. Every change to a store goes through
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for tools wearing out. A building that uses goods keeps a supply in its own `Building::goods`

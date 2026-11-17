@@ -21,6 +21,15 @@ fn bare_game(seed: u64) -> Game {
     game
 }
 
+/// The two storage yards set up with the town hall, in its back corners:
+/// they keep what the hall does not.
+fn hall_yards(game: &Game, hall: u16) -> Vec<u16> {
+    let h = game.buildings[hall as usize].as_ref().unwrap();
+    (0..game.buildings.len() as u16)
+        .filter(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::StorageYard && (b.pose.x - h.pose.x).hypot(b.pose.y - h.pose.y) < 60.0))
+        .collect()
+}
+
 fn run(game: &mut Game, ticks: u32) {
     for _ in 0..ticks {
         game.tick();
@@ -688,8 +697,8 @@ fn remote_woodcutter_gets_a_storage_yard() {
 }
 
 /// Every store keeps its own goods, which add up to the village's. Goods
-/// move toward those who use them: the hall among the houses pulls wood and
-/// food from a warehouse standing by itself, and sends nothing back.
+/// move toward those who use them: the hall among the houses pulls food from
+/// a warehouse standing by itself, and its yards wood, and nothing is sent back.
 #[test]
 fn stores_keep_their_own_goods() {
     let mut game = bare_game(15);
@@ -709,14 +718,16 @@ fn stores_keep_their_own_goods() {
         assert_eq!(sum, game.stock(c), "the stores' {} should add up to the village's", c.name());
     }
     let flow = |game: &Game, i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().flow[c as usize];
-    assert_eq!((flow(&game, hall, Cargo::Wood), flow(&game, store, Cargo::Wood)), (Flow::Pull, Flow::Keep));
-    assert!(held(&game, hall, Cargo::Wood) > 0, "the hall among the houses should have pulled wood");
+    let yards = hall_yards(&game, hall);
+    assert_eq!(yards.len(), 2, "the hall has its two yards");
+    assert_eq!((flow(&game, yards[0], Cargo::Wood), flow(&game, store, Cargo::Wood)), (Flow::Pull, Flow::Keep));
+    assert!(yards.iter().map(|&y| held(&game, y, Cargo::Wood)).sum::<u32>() > 0, "the hall's yards among the houses should have pulled wood");
     assert!(held(&game, hall, Cargo::Bread) > 0, "and bread");
     assert_eq!(held(&game, store, Cargo::Food), 0, "nothing goes back to a store nobody is near");
 }
 
 /// A storage yard with only a woodcutter near empties its wood toward the
-/// houses - until the player tells it to keep it.
+/// houses, into the hall's yards - until the player tells it to keep it.
 #[test]
 fn a_yard_by_a_woodcutter_empties_its_wood() {
     let mut game = bare_game(20);
@@ -732,13 +743,15 @@ fn a_yard_by_a_woodcutter_empties_its_wood() {
     let held = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().goods[Cargo::Wood as usize];
     run(&mut game, 40);
     assert_eq!(game.buildings[yard as usize].as_ref().unwrap().flow[Cargo::Wood as usize], Flow::Empty, "only a woodcutter is near");
-    assert!(game.hauls.iter().any(|h| h.from == yard && h.to == hall && h.cargo == Cargo::Wood), "a load for the haulers: {:?}", game.hauls);
+    let yards = hall_yards(&game, hall);
+    assert!(game.hauls.iter().any(|h| h.from == yard && yards.contains(&h.to) && h.cargo == Cargo::Wood), "a load for the haulers: {:?}", game.hauls);
     game.apply(Command::Flow(yard, Cargo::Wood, Flow::Keep)).unwrap();
     run(&mut game, 40);
     assert!(!game.hauls.iter().any(|h| h.from == yard), "told to keep it, the yard sends nothing: {:?}", game.hauls);
     game.apply(Command::Flow(yard, Cargo::Wood, Flow::Auto)).unwrap();
     run(&mut game, DAY_TICKS);
-    assert!(held(&game, yard) < 150 && held(&game, hall) > 0, "wood should have gone from the yard ({}) to the hall ({})", held(&game, yard), held(&game, hall));
+    let by_hall: u32 = yards.iter().map(|&y| held(&game, y)).sum();
+    assert!(held(&game, yard) < 150 && by_hall > 0, "wood should have gone from the yard ({}) to the hall's yards ({by_hall})", held(&game, yard));
 }
 
 /// A warehouse beside a mill pulls grain from the hall, and haulers bring
@@ -1015,7 +1028,8 @@ fn travellers_are_hired_when_it_is_dire() {
 }
 
 /// The dead come on the morning they are due, walk in on the town hall and
-/// go on to set the houses alight, and a house on fire burns down.
+/// go on to set what stands about it alight (the houses, the hall's yards),
+/// and a building on fire burns down.
 #[test]
 fn the_dead_come_and_houses_burn() {
     let mut game = bare_game(35);
@@ -1037,10 +1051,10 @@ fn the_dead_come_and_houses_burn() {
         game.tick();
         game.buildings.iter().flatten().any(|b| b.burning > 0)
     });
-    assert!(alight, "the dead should set a house alight");
-    let houses = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).count();
+    assert!(alight, "the dead should set a building alight");
+    let standing = game.buildings.iter().flatten().count();
     run(&mut game, BURN_TICKS + DAY_TICKS / 4);
-    assert!(game.burnt > 0 && game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).count() < houses, "a house on fire burns down");
+    assert!(game.burnt > 0 && game.buildings.iter().flatten().count() < standing, "a building on fire burns down");
 }
 
 /// When the dead come near, the soldiers form lances and put them down, and
@@ -1392,8 +1406,9 @@ fn a_cart_triples_a_load() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 300);
     game.set_stock(Cargo::Wood, 0);
-    game.put(yard, Cargo::Wood, 150);
+    // (The carts' square first: the wood fills the other five.)
     game.put(yard, Cargo::Carts, 2);
+    game.put(yard, Cargo::Wood, 150);
     let mut most = 0;
     for _ in 0..DAY_TICKS {
         game.tick();
@@ -1401,8 +1416,10 @@ fn a_cart_triples_a_load() {
     }
     assert_eq!(most, CARRY_MAX as u32 * CART_LOADS, "a cart should carry three loads");
     let held = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().goods[c as usize];
-    assert!(held(hall, Cargo::Wood) >= most, "the wood should have reached the hall");
-    assert_eq!(held(hall, Cargo::Carts) + held(yard, Cargo::Carts) + game.carts_out[0], 2, "no cart lost or made");
+    let yards = hall_yards(&game, hall);
+    assert!(yards.iter().map(|&y| held(y, Cargo::Wood)).sum::<u32>() >= most, "the wood should have reached the hall's yards");
+    let carts: u32 = game.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(|b| b.goods[Cargo::Carts as usize]).sum();
+    assert_eq!(carts + game.carts_out[0], 2, "no cart lost or made");
     assert!(game.world.ruts.iter().flatten().any(|c| c.iter().any(|&r| r > RUT_SHOW)), "the cart's wheels should wear ruts");
 }
 

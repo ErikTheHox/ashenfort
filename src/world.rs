@@ -159,7 +159,10 @@ pub const M_GRAVE: u8 = 107;
 pub const M_GRAVE_OLD: u8 = 108;
 /// A moat's water, between its banks.
 pub const M_MOAT: u8 = 109;
-pub const MATERIALS: usize = 110;
+/// A storage yard's trodden floor: open all round, stood on to fetch and
+/// stack, but dear to walk across, so nobody takes a way through it.
+pub const M_YARD: u8 = 110;
+pub const MATERIALS: usize = 111;
 
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]

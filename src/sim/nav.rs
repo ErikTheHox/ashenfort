@@ -29,7 +29,7 @@ pub struct Nav {
 
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
-    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road, mut yard) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -37,6 +37,10 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
             // A gate is open to the living.
             if c == M_GATE {
                 road += 1;
+                continue;
+            }
+            if c == M_YARD {
+                yard += 1;
                 continue;
             }
             if c >= C_BUILDING {
@@ -70,6 +74,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
         0
     } else if bridge > 0 {
         COST_BRIDGE
+    } else if yard > 0 {
+        COST_YARD
     } else if road * 4 >= CELL as u32 * CELL as u32 {
         COST_ROAD
     } else if marsh >= half {
@@ -89,7 +95,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
 fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     let b = base[cy * n + cx] as u32;
     // Nothing makes a bridge cheaper to cross.
-    if b == 0 || b == COST_BRIDGE {
+    if b == 0 || b == COST_BRIDGE || b == COST_YARD {
         return b as u8;
     }
     // Wear is blurred over the cells four either way, weighted toward the

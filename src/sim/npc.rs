@@ -1067,6 +1067,9 @@ impl Game {
             {
                 let load = self.take(n.at, cargo, room.min(CARRY_MAX as u32));
                 (n.cargo, n.carry, n.home_load) = (cargo, load as u8, true);
+                if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
+                    home.pantry_due += load;
+                }
             }
         }
         // A load hauled to a workshop is set down inside, for its people to
@@ -1477,7 +1480,7 @@ impl Game {
     fn pantry_room(&self, n: &Npc, day: u32) -> Option<u32> {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return None };
         let fill = PANTRY_DAYS * home.kind().beds().0 as u32;
-        let room = fill.saturating_sub(self.pantry(n.home));
+        let room = fill.saturating_sub(self.pantry(n.home) + home.pantry_due);
         (n.adult(day) && n.carry == 0 && !n.guest && n.fed_day == day && home.kind().is_home() && room * 2 >= fill && self.pantry_spare).then_some(room)
     }
 
@@ -1732,6 +1735,9 @@ impl Game {
                 {
                     if Cargo::EDIBLE.contains(&n.cargo) || n.cargo == Cargo::Water {
                         home.goods[n.cargo as usize] += n.carry as u32;
+                        if Cargo::EDIBLE.contains(&n.cargo) {
+                            home.pantry_due = home.pantry_due.saturating_sub(n.carry as u32);
+                        }
                     } else {
                         let heat = n.carry * if n.cargo == Cargo::Coal { COAL_HEAT as u8 } else { 1 };
                         home.input = (home.input + heat).min(HOUSE_FUEL);
@@ -1864,9 +1870,9 @@ impl Game {
                     self.arrived += 1;
                     // The group's wagon is unloaded; its horse and the wagon stay.
                     if std::mem::take(&mut n.wagon) {
-                        let food = self.put(n.at, Cargo::Food, WAGON_FOOD);
+                        let food = self.put_near(n.at, Cargo::Food, WAGON_FOOD);
                         self.tally(Cargo::Food, food, 0);
-                        self.put(n.at, Cargo::HorseCarts, 1);
+                        self.put_near(n.at, Cargo::HorseCarts, 1);
                         self.stable_horse((n.x, n.y));
                     }
                     // A horse led in goes to be kept.
@@ -2698,7 +2704,7 @@ impl Game {
             return false;
         }
         let i = self.world.idx(x as usize, y as usize);
-        self.world.cover[i] < C_BUILDING && passable(self.world.ground[i])
+        (self.world.cover[i] < C_BUILDING || self.world.cover[i] == M_YARD) && passable(self.world.ground[i])
     }
 
     /// A random unit vector, without trigonometry (keeps the simulation portable).
