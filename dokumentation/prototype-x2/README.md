@@ -12,6 +12,23 @@ At the new scale: the grown villagers, every building, and roads and bridges.
 
 Still at the old scale: trees, animals and the map generator. The map stays 16384 across, so it plays like a map half that size.
 
+
+## War: levies, orders and the war panel (2026-11-17)
+
+- **War stable** (`war_stable.png`): ten raiders at drill on their horses in the fenced riding ground behind the stable, two rows of six places, the hay rack at the back.
+- **Goods carried** (`carry.png`): a warehouse going up in a wood, the trees felled for its site stacked by its door for its builders; a fire pit lit from logs carried to it. Nothing is taken from the hall at a distance any more.
+- **Drain mill** (`drain_ditches.png`, `drain_half.png`, `drain_done.png`): a drain mill on a river bank at a marsh - its six ditches dug out through the marsh; half a year on, the far marsh dry and only the half-circle round the mill left; done, lush grass with the ditches left as streams, and the mill a windmill.
+- **War map** (`map_default.png`, `map_war.png`, `map_war_winter.png`, `map_war_night.png`): the same view zoomed out, plain and as the war map - garrisons as blue squares, the soldiers at their rally point blue, a raid party coming from the east red - in autumn, in winter snow and at night.
+- **War stats** (`war_panel.png`): the next raid's day and side, what is on the map, and the totals so far, at the top of the war panel.
+- **Moat** (`moat.png`): dug along a wall at one click, on its outside, with a gap before the gate.
+- **Flip** (`flip.png`): a horse farm, a brewery and a war stable, each placed plain (left) and flipped with R/F (right). The war stable is the same flipped, so R/F turn it instead.
+- **Curved wall** (`wall_curve.png`): a length bent by dragging the click that ends it, laid in pieces along the curve.
+- **Wall going up** (`wall_site.png`): a length marked out, a trench dug along its line - no frame round each piece any more.
+- **Gate** (`gate_open.png`): an open passage of trodden earth through the palisade between two posts, the leaves swung back, the way worn in on both sides.
+- **Rally point** (`war_rally.png`): spearmen and bowmen standing in formation at their rally flag, by day. The field camp they pitched the night before is behind them.
+- **Field camp** (`war_camp.png`): the same by night, three tents with a fire lighting the line. Carts keep the camp supplied with food and water.
+- **War panel** (`war_panel.png`): soldiers in total, and those who can be spared. Below that, the spawn point, then each garrison with its soldiers raised of the levy. Clickable parts: -5, +5, whether working folk may be taken, the mode (hold, close, world), the rally point, and call in.
+
 ## Every pose of a grown villager
 
 A row for each facing: south, east, north, west. The columns, left to right:

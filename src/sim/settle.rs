@@ -12,6 +12,35 @@ use crate::world::*;
 
 impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
+    /// A stand-in for the player's defence, for the headless scenarios that
+    /// leave everything to the villagers: as the villagers once did, raise a
+    /// spearmen's and a bowmen's garrison by the stores from GARRISON_PEOPLE,
+    /// a swordsmen's from SWORDSMEN_PEOPLE, and set each a levy of a sixth of
+    /// the grown villagers, open to the working folk. The game itself never
+    /// does this: garrisons and levies are the player's.
+    pub fn stand_in_defence(&mut self) {
+        let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
+        let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
+        let pop = self.villagers();
+        let mut have = [0usize; KINDS];
+        for b in self.buildings.iter().flatten() {
+            have[b.kind() as usize] += 1;
+        }
+        let stores: Vec<(f32, f32)> = self.store_list().iter().filter_map(|&s| self.buildings[s as usize].as_ref().map(|b| (b.pose.x, b.pose.y))).collect();
+        let stores = if stores.is_empty() { vec![centre] } else { stores };
+        for (kind, people) in [(Kind::Barracks, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE), (Kind::Swordsmen, SWORDSMEN_PEOPLE)] {
+            if have[kind as usize] == 0 && pop >= people && self.wood >= kind.wood_cost() && self.stone >= kind.stone_cost() && self.found_at(kind, &stores, (60.0, 180.0)) {
+                return;
+            }
+        }
+        let levy = (pop / 6).min(GARRISON_SIZE as usize) as u8;
+        for g in 0..self.buildings.len() {
+            if self.buildings[g].as_ref().is_some_and(|b| super::war::is_garrison(b.kind()) && b.levy != levy) {
+                let _ = self.set_levy(g as u16, levy, true);
+            }
+        }
+    }
+
     pub(super) fn settle(&mut self) {
         // Once the way about is known, the first settlers mark out a start beside the hall.
         if self.start
@@ -209,24 +238,16 @@ impl Game {
         if afford(Kind::GuardPost) && of(Kind::GuardPost) < GUARD_POSTS && pop >= GUARD_POST_PEOPLE && self.found_post(centre, town + 30.0) {
             return;
         }
-        // A village of some size raises a garrison of spearmen and one of
-        // bowmen; the weaponsmith's, arrowsmith's and leatherworker's to arm
-        // them; and in time an armory to keep the arms in.
+        // Garrisons are the player's to raise. Once there is one, the
+        // villagers set up the weaponsmith's, arrowsmith's and
+        // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for kind in [Kind::Barracks, Kind::Archery] {
-            if afford(kind) && stone(kind) && of(kind) == 0 && pop >= GARRISON_PEOPLE && self.found_at(kind, &stores, (60.0, 180.0)) {
-                return;
-            }
-        }
         for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
             let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.found_at(kind, &stores, (48.0, 120.0)) {
                 return;
             }
-        }
-        if afford(Kind::Swordsmen) && stone(Kind::Swordsmen) && of(Kind::Swordsmen) == 0 && pop >= SWORDSMEN_PEOPLE && self.found_at(Kind::Swordsmen, &stores, (60.0, 180.0)) {
-            return;
         }
         if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_at(Kind::Armory, &stores, (48.0, 120.0)) {
             return;
@@ -250,7 +271,7 @@ impl Game {
         for _ in 0..16 {
             let (ux, uy) = self.unit();
             let r = self.rng.range(48.0, 80.0);
-            let pose = Pose { span: 0, kind: Kind::FirePit, x: (centre.0 + ux * r).floor() + 0.5, y: (centre.1 + uy * r).floor() + 0.5, dx: ux, dy: uy };
+            let pose = Pose { mirror: false, span: 0, kind: Kind::FirePit, x: (centre.0 + ux * r).floor() + 0.5, y: (centre.1 + uy * r).floor() + 0.5, dx: ux, dy: uy };
             if self.free_ground(&pose) && self.place(pose).is_ok() {
                 break;
             }
@@ -271,7 +292,7 @@ impl Game {
             // A market the villagers set up is one stall to begin with, the
             // rest set out about it where there is room.
             let span = (kind == Kind::Market) as u8;
-            let pose = Pose { span, kind, x, y, dx, dy };
+            let pose = Pose { mirror: false, span, kind, x, y, dx, dy };
             // On the same bank as what it is put by.
             if self.over_water((ax, ay), (x, y)) {
                 continue;
@@ -332,7 +353,7 @@ impl Game {
             for side in [1.0, -1.0, 2.0, -2.0] {
                 let (px, py) = ((x - ry * side * 14.0).floor() + 0.5, (y + rx * side * 14.0).floor() + 0.5);
                 let len = ((x - px).powi(2) + (y - py).powi(2)).sqrt().max(0.1);
-                let pose = Pose { span: 0, kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
+                let pose = Pose { mirror: false, span: 0, kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
                 if self.free_ground(&pose) {
                     return self.place(pose).is_ok();
                 }
@@ -355,7 +376,7 @@ impl Game {
             }
             for (dx, dy) in DIRS {
                 let len = ((dx * dx + dy * dy) as f32).sqrt();
-                let pose = Pose { span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: dx as f32 / len, dy: dy as f32 / len };
+                let pose = Pose { mirror: false, span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: dx as f32 / len, dy: dy as f32 / len };
                 if self.free_ground(&pose) {
                     return self.place(pose).is_ok();
                 }
@@ -392,7 +413,7 @@ impl Game {
                 .collect();
             ways.sort_by_key(|w| std::cmp::Reverse(w.0));
             for (wet, ux, uy) in ways {
-                let pose = Pose { span: 0, kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
+                let pose = Pose { mirror: false, span: 0, kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
                 if wet > 0 && self.free_ground(&pose) {
                     return self.place(pose).is_ok();
                 }
@@ -415,7 +436,7 @@ impl Game {
             let r = self.rng.range(48.0, 110.0);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { span: 0, kind: Kind::Warehouse, x, y, dx, dy };
+            let pose = Pose { mirror: false, span: 0, kind: Kind::Warehouse, x, y, dx, dy };
             // On the same bank as what it serves.
             if self.over_water((ax, ay), (x, y)) {
                 continue;
@@ -457,13 +478,13 @@ impl Game {
                 let along = if along != 0.0 && self.row_length(&anchor, along.signum()) >= ROW_LENGTH { along + along.signum() * ROW_GAP } else { along };
                 let (x, y) = anchor.world(along, across);
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
-                Pose { span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
+                Pose { mirror: false, span: 0, kind, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: anchor.dx * turn, dy: anchor.dy * turn }
             } else {
                 let (ux, uy) = self.unit();
                 let r = clear + self.rng.range(0.0, 8.0);
                 let (x, y) = ((anchor.x + ux * r).floor() + 0.5, (anchor.y + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
-                Pose { span: 0, kind, x, y, dx, dy }
+                Pose { mirror: false, span: 0, kind, x, y, dx, dy }
             };
             // A plot between two rows would join them: never into one longer than ROW_LENGTH.
             if in_row && self.row_length(&pose, 1.0) > ROW_LENGTH {
@@ -501,7 +522,7 @@ impl Game {
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
                 let row = (p.dy * turn).atan2(p.dx * turn);
                 let a = row + ((angle - row) / FRAC_PI_2).round() * FRAC_PI_2;
-                let pose = Pose { span: 0, kind, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
+                let pose = Pose { mirror: false, span: 0, kind, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
                 let d = (pose.x - x).powi(2) + (pose.y - y).powi(2);
                 if best.as_ref().is_none_or(|(most, _)| d < *most) && self.check_place(&pose).is_ok() {
                     best = Some((d, pose));
@@ -556,7 +577,7 @@ impl Game {
                 continue;
             }
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { span: 0, kind: Kind::Farm, x, y, dx, dy };
+            let pose = Pose { mirror: false, span: 0, kind: Kind::Farm, x, y, dx, dy };
             if !self.free_ground(&pose) {
                 continue;
             }
@@ -578,7 +599,7 @@ impl Game {
         let (dx, dy) = (farm.dx * c - farm.dy * s, farm.dx * s + farm.dy * c);
         for (u, v) in [(12.0, 9.0), (-12.0, 9.0), (15.0, 15.0), (-15.0, 15.0), (0.0, 18.0)] {
             let (x, y) = farm.world(u, farm.kind.front() + v);
-            let house = Pose { span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
+            let house = Pose { mirror: false, span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx, dy };
             if self.free_ground(&house) {
                 let _ = self.place(house);
                 break;
@@ -601,7 +622,7 @@ impl Game {
             let (ux, uy) = self.unit();
             let r = self.rng.range(town + GRAVEYARD_OUT + near, town + GRAVEYARD_OUT + far);
             let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
-            let pose = Pose { span: 0, kind: Kind::Graveyard, x, y, dx: -ux, dy: -uy };
+            let pose = Pose { mirror: false, span: 0, kind: Kind::Graveyard, x, y, dx: -ux, dy: -uy };
             if !self.free_ground(&pose) {
                 continue;
             }
@@ -654,7 +675,7 @@ impl Game {
                 let r = self.rng.range(near + out, far + out);
                 let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
-                let pose = Pose { span: 0, kind, x, y, dx, dy };
+                let pose = Pose { mirror: false, span: 0, kind, x, y, dx, dy };
                 // A hunter's hut is no use where the game has been hunted out.
                 if !self.free_ground(&pose) || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
                     continue;
@@ -751,7 +772,7 @@ impl Game {
                 (false, true) => (-ux, -uy),
                 _ => continue,
             };
-            let pose = Pose { span: half, kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
+            let pose = Pose { mirror: false, span: half, kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
             if self.check_place(&pose).is_ok() {
                 best = Some((score, pose));
             }
@@ -767,6 +788,48 @@ impl Game {
             let (x, y) = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
             w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)])
         })
+    }
+
+    /// A gate in hand: fitted into the nearest wall piece within reach, in its
+    /// place; else, on a road or a well-trodden path, across it, the way
+    /// running straight through the gate; else as it was.
+    pub fn fit_gate(&self, pose: Pose) -> Pose {
+        let (x, y) = (pose.x, pose.y);
+        let wall = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Wall).map(|b| (b, (b.pose.x - x).hypot(b.pose.y - y))).filter(|&(_, d)| d < WALL_PIECE * 0.75).min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((b, _)) = wall {
+            return Pose { kind: Kind::Gate, ..b.pose };
+        }
+        // The way under it: the middle of the road's pixels near by, and the
+        // way they run (the long axis of their spread).
+        let w = &self.world;
+        let mut pts = Vec::new();
+        for dy in -16..=16 {
+            for dx in -16..=16 {
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                if dx * dx + dy * dy <= 256 && w.inside(px, py) {
+                    let i = w.idx(px as usize, py as usize);
+                    if is_road(w.ground[i], w.wear[i]) && w.cover[i] < C_BUILDING {
+                        pts.push((px as f32 + 0.5, py as f32 + 0.5));
+                    }
+                }
+            }
+        }
+        if pts.len() < 20 {
+            return pose;
+        }
+        let k = pts.len() as f32;
+        let (mx, my) = (pts.iter().map(|p| p.0).sum::<f32>() / k, pts.iter().map(|p| p.1).sum::<f32>() / k);
+        let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+        for &(px, py) in &pts {
+            sxx += (px - mx) * (px - mx);
+            syy += (py - my) * (py - my);
+            sxy += (px - mx) * (py - my);
+        }
+        // The long axis: the way the road runs, which the gate faces along.
+        let a = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+        // Of the two ways along it, the one nearer how the gate was held.
+        let (dx, dy) = if a.cos() * pose.dx + a.sin() * pose.dy >= 0.0 { (a.cos(), a.sin()) } else { (-a.cos(), -a.sin()) };
+        Pose { x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy, ..pose }
     }
 
     /// A bridge fitted to the water under it: just long enough to reach a
@@ -805,7 +868,7 @@ impl Game {
         for _ in 0..16 {
             let (ux, uy) = self.unit();
             let r = self.rng.range(32.0, 60.0);
-            let pose = Pose { span: 0, kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
+            let pose = Pose { mirror: false, span: 0, kind: Kind::FirePit, x: (hx + ux * r).floor() + 0.5, y: (hy + uy * r).floor() + 0.5, dx: ux, dy: uy };
             if self.free_ground(&pose) {
                 return self.place(pose).is_ok();
             }

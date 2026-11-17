@@ -41,6 +41,8 @@ pub enum State {
     ToFetch,
     /// In camp for the night, on the road (`Npc::back` is what comes after).
     Camp,
+    /// Walking out along a dock's pier to the boat.
+    ToPier,
     /// Stopped to talk with someone met on the way (till `Npc::chat_until`,
     /// then `Npc::back`).
     Chat,
@@ -294,6 +296,8 @@ pub struct Npc {
     pub bundle: bool,
     /// What a hauler pulls: 0 nothing, 1 a cart, 2 a horse cart.
     pub cart: u8,
+    /// A traveller's horse: 0 none, 1 led along, 2 tied at the inn's rail.
+    pub horse: u8,
     pub exit: (f32, f32),
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
@@ -349,6 +353,7 @@ impl Npc {
             look: (x, y),
             bundle: false,
             cart: 0,
+            horse: 0,
             exit: (x, y),
             stroll: NONE,
             drop: NONE,
@@ -529,27 +534,55 @@ impl Game {
         true
     }
 
+    /// A traveller's horse tied at the inn is untied, to be led on.
+    fn untie(&mut self, n: &mut Npc) {
+        if n.horse == 2 {
+            n.horse = 1;
+            if let Some(Some(b)) = self.buildings.get_mut(n.at as usize) {
+                b.tied = b.tied.saturating_sub(1);
+            }
+        }
+    }
+
+    /// Which of its dock's boats is a fisher's: by their order among the
+    /// dock's fishers, so each keeps their own.
+    pub(super) fn boat_of(&self, n: &Npc) -> usize {
+        self.npcs.iter().filter(|o| o.job == n.job && o.id < n.id).count()
+    }
+
     /// Takes a cart from a store for the hauler: a horse cart while one of
     /// the spare horses fed today is free to draw it, else a hand cart.
     fn take_cart(&mut self, n: &mut Npc, store: u16) {
         if n.cart > 0 {
             return;
         }
-        let horse = self.carts_out[1] < self.spare_horses && self.held_at(store, Cargo::HorseCarts) > 0;
+        // A horse cart only where a horse is kept to draw it, fed today.
+        let horse = self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
         let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
         if self.take(store, cargo, 1) == 1 {
             n.cart = kind;
             self.carts_out[kind as usize - 1] += 1;
+            if let Some(Some(b)) = self.buildings.get_mut(store as usize).filter(|_| kind == 2) {
+                b.horses -= 1;
+            }
         }
     }
 
     /// Puts the hauler's cart into a store, if it has room for one.
     pub(super) fn return_cart(&mut self, n: &mut Npc, store: u16) {
         let cargo = if n.cart == 2 { Cargo::HorseCarts } else { Cargo::Carts };
-        if n.cart > 0 && self.put(store, cargo, 1) == 1 {
-            self.carts_out[n.cart as usize - 1] -= 1;
-            n.cart = 0;
+        // A horse cart goes back only where its horse can be kept.
+        let keeps = self.kind_of(store).is_some_and(|k| matches!(k, Kind::Logistics | Kind::TownHall));
+        if n.cart == 0 || (n.cart == 2 && !keeps) || self.put(store, cargo, 1) != 1 {
+            return;
         }
+        self.carts_out[n.cart as usize - 1] -= 1;
+        if n.cart == 2
+            && let Some(Some(b)) = self.buildings.get_mut(store as usize)
+        {
+            b.horses = b.horses.saturating_add(1);
+        }
+        n.cart = 0;
     }
 
     fn far_from_town(&self, n: &Npc) -> bool {
@@ -587,9 +620,14 @@ impl Game {
 
     /// Frees the villager's bed, job and errand.
     pub(super) fn release(&mut self, n: &Npc) {
-        // A cart left with nobody to pull it is lost.
+        // A cart left with nobody to pull it is lost - but a horse cart's
+        // horse goes home.
         if n.cart > 0 {
             self.carts_out[n.cart as usize - 1] -= 1;
+        }
+        if n.cart == 2 {
+            self.horses -= 1;
+            self.stable_horse((n.x, n.y));
         }
         if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
             b.builders = b.builders.saturating_sub(1);
@@ -651,38 +689,40 @@ impl Game {
                 }
             }
             State::Porch => {
-                self.drift(n, 0.4);
+                // Late: in for the night - stepping over to the door first.
+                let late = phase == Phase::Night && !watch && (now.t >= now.bed + o || now.t < now.wake + o);
+                if late && let Some(Some(home)) = self.buildings.get(n.home as usize) {
+                    (n.tx, n.ty) = home.door_px();
+                }
+                let at_door = self.drift(n, 0.4);
                 if my_turn {
                     if phase != Phase::Night || watch {
                         self.decide(n, phase, now.day);
-                    } else if now.t >= now.bed + o || now.t < now.wake + o {
-                        // Late: in for the night.
-                        if let Some(Some(home)) = self.buildings.get(n.home as usize) {
-                            (n.x, n.y) = home.door_px();
-                        }
+                    } else if late && at_door {
                         n.state = State::Home;
                     }
                 }
             }
             State::Play => {
                 // Children run about, never still for long, from first light
-                // until they are called in.
+                // until they are called in - and then run home to the door.
+                let called = now.t >= now.bed + o || now.t < now.wake + o;
+                if called && let Some(Some(home)) = self.buildings.get(n.home as usize) {
+                    (n.tx, n.ty) = home.door_px();
+                    if self.drift(n, 1.6) {
+                        n.state = State::Home;
+                    }
+                    return n.hunger < STARVE_DAYS && n.state != State::Gone;
+                }
                 // Re-aimed on arrival (after a breath), and every so often on
                 // the way, so the gang moves as one as its meeting point wanders.
                 let arrived = self.drift(n, 1.6);
                 if (arrived && (now.tick + n.id as u64).is_multiple_of(8)) || (now.tick + n.id as u64).is_multiple_of(30) {
                     self.pick_play_spot(n);
                 }
-                if my_turn {
-                    if now.t >= now.bed + o || now.t < now.wake + o {
-                        if let Some(Some(home)) = self.buildings.get(n.home as usize) {
-                            (n.x, n.y) = home.door_px();
-                        }
-                        n.state = State::Home;
-                    } else if (phase == Phase::Evening && n.fed_day != now.day) || (phase == Phase::Day && n.job != NONE) {
-                        // Supper - or a market stall to mind.
-                        self.decide(n, phase, now.day);
-                    }
+                if my_turn && ((phase == Phase::Evening && n.fed_day != now.day) || (phase == Phase::Day && n.job != NONE)) {
+                    // Supper - or a market stall to mind.
+                    self.decide(n, phase, now.day);
                 }
             }
             State::Wait => {
@@ -762,12 +802,20 @@ impl Game {
             let chance = if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] };
             if n.leave_day != 0 && self.rng.f32() < chance {
                 n.guest = false;
+                // Staying, they give their horse to the village's.
+                if n.horse > 0 {
+                    self.untie(n);
+                    n.horse = 0;
+                    self.stable_horse((n.x, n.y));
+                }
                 self.arrived += 1;
                 self.stayed += 1;
                 return self.decide(n, phase, day);
             }
-            // Decided: on the road again - by the market for provisions, if
-            // someone is minding a stall, and then the hall, which knows the way out.
+            // Decided: on the road again - the horse untied - by the market
+            // for provisions, if someone is minding a stall, and then the
+            // hall, which knows the way out.
+            self.untie(n);
             n.leave_day = 0;
             if let Some(market) = self.nearest_market(n).or(self.market).filter(|_| n.fed_day != day) {
                 if n.at != market && self.route_hub(n, market) {
@@ -802,6 +850,16 @@ impl Game {
             b.residents += 1;
             self.coin += TAVERN_NIGHT;
             n.state = State::Home;
+            // The horse is tied at the rail for the night, with hay set out
+            // from the inn's own - if there is any, and room at the rail.
+            let room = (b.tied as usize) < crate::sim::building::TAVERN_HORSES.len();
+            if n.horse == 1 && room && self.take_here(inn, Cargo::Hay, 1) == 1 {
+                self.tally(Cargo::Hay, 0, 1);
+                n.horse = 2;
+                if let Some(Some(b)) = self.buildings.get_mut(inn as usize) {
+                    b.tied += 1;
+                }
+            }
             return;
         }
         if n.at == inn {
@@ -909,7 +967,8 @@ impl Game {
             // Under the winter snow the farmers spin, if there is hemp, or
             // clear forest for next year's fields.
             Kind::Farm if self.clock.season() == WINTER => self.clearing(job) || self.can_process(b, self.recipe_of(job)),
-            Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || self.wood > 0),
+            // (A fence needs the wood lying at the farm, felled or carried there.)
+            Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
             // A mine never runs out; it stops only while its yard is full.
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL,
             Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
@@ -919,8 +978,8 @@ impl Game {
             // The smithy forges only as many tools as there are hands to use them.
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
-            // A brewery needs a barrel for every batch.
-            Kind::Brewery => self.barrels > 0 && self.can_process(b, self.recipe_of(job)),
+            // A brewery needs a barrel, brought to it, for every batch.
+            Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry().is_some() && self.can_process(b, self.recipe_of(job))),
             Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => b.stored > 0 || (self.armament(b.kind()).is_some() && self.can_process(b, self.recipe_of(job))),
@@ -953,11 +1012,11 @@ impl Game {
         }
         // At a store - the hall or a warehouse, whichever was nearest: hand in
         // what was gathered, and eat.
-        let at_store = n.state != State::Home && self.kind_of(n.at).is_some_and(Kind::is_store);
+        let at_store = n.state != State::Home && self.keeps_stock(n.at);
         // Of an evening at the tavern, a mug of ale while there is any.
-        if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at) == Some(Kind::Tavern) && self.ale > 0 {
-            let at = self.buildings[n.at as usize].as_ref().map_or((n.x, n.y), |b| (b.pose.x, b.pose.y));
-            if self.take_near(Cargo::Ale, 1, at) == 1 {
+        if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at) == Some(Kind::Tavern) {
+            // (From the tavern's own barrels.)
+            if self.take_here(n.at, Cargo::Ale, 1) == 1 {
                 self.tally(Cargo::Ale, 0, 1);
                 n.ale_day = day;
             }
@@ -990,7 +1049,10 @@ impl Game {
             self.eat(n, phase, day);
             // Of an evening, a load of fuel to carry home - or of food for
             // the pantry, of what is eaten first.
-            if phase == Phase::Evening && self.needs_fuel(n, day) {
+            if phase == Phase::Evening && self.needs_water(n, day) && self.held_at(n.at, Cargo::Water) > 0 {
+                let load = self.take(n.at, Cargo::Water, CARRY_MAX as u32);
+                (n.cargo, n.carry, n.home_load) = (Cargo::Water, load as u8, true);
+            } else if phase == Phase::Evening && self.needs_fuel(n, day) {
                 let cargo = if self.held_at(n.at, Cargo::Coal) > 0 { Cargo::Coal } else { Cargo::Wood };
                 let load = self.take(n.at, cargo, CARRY_MAX as u32);
                 self.tally(cargo, 0, load);
@@ -1006,7 +1068,7 @@ impl Game {
         // A load hauled to a workshop is set down inside, for its people to
         // work on; one for a market goes on its stalls. One whose workshop is
         // gone goes back to a store.
-        if n.drop != NONE && !self.buildings.get(n.drop as usize).is_some_and(|b| b.as_ref().is_some_and(|b| b.built)) {
+        if n.drop != NONE && !self.buildings.get(n.drop as usize).is_some_and(|b| b.as_ref().is_some_and(|b| b.built || !super::haul::supplies(b).is_empty())) {
             n.drop = NONE;
         }
         if n.drop == n.at
@@ -1015,7 +1077,8 @@ impl Game {
             && n.state != State::Home
             && let Some(Some(b)) = self.buildings.get_mut(n.at as usize)
         {
-            if b.kind() == Kind::Market {
+            // So does a building's supply (`haul::supplies`), a site's wood and stone.
+            if b.kind() == Kind::Market || super::haul::supplies(b).iter().any(|&(c, _)| c == n.cargo) {
                 b.goods[n.cargo as usize] += n.carry as u32;
                 n.carry = 0;
             } else {
@@ -1058,7 +1121,7 @@ impl Game {
             self.eat_at_home(n, day);
         }
         let hungry = phase == Phase::Evening && n.fed_day != day;
-        let chore = phase == Phase::Evening && (self.needs_fuel(n, day) || self.pantry_room(n, day).is_some() || n.home_load);
+        let chore = phase == Phase::Evening && (self.needs_water(n, day) || self.needs_fuel(n, day) || self.pantry_room(n, day).is_some() || n.home_load);
         if !adult && !hungry && !chore && !(keeper && phase == Phase::Day) && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
             if n.state != State::Play {
                 n.state = State::Play;
@@ -1085,6 +1148,12 @@ impl Game {
         // Building and carrying are daytime work for whoever has no job to do.
         let resting = night_duty && n.home != NONE;
         let free = phase == Phase::Day && adult && n.carry == 0 && !working && !guard;
+        // The dead lying out come before any load: a hauler with a cart
+        // carts them to the graveyard first.
+        if free && n.cart > 0 && self.cart_the_dead(n) {
+            self.leave_errand(n);
+            return;
+        }
         let errand = if free { self.claim_errand(n) } else { self.leave_errand(n) };
         // A load given up before it was fetched is nobody's any more.
         if !free && n.carry == 0 {
@@ -1094,10 +1163,6 @@ impl Game {
         // felling the nearest trees - which near a town is how the ground gets
         // cleared - or foraging in the woods.
         let dedicated = trade == Some(Kind::Logistics);
-        // A hauler with a cart and nothing to haul carts the dead.
-        if free && errand == NONE && n.cart > 0 && self.cart_the_dead(n) {
-            return;
-        }
         if free
             && errand == NONE
             && !dedicated
@@ -1360,6 +1425,13 @@ impl Game {
     /// Should this villager fetch fuel for the house? A grown-up, or a child
     /// past half its childhood, with nothing in hand, from summer on, while
     /// the house has room for a load and the stores have fuel.
+    /// Should this villager carry water home? A house away from open water
+    /// keeps a few days of it, which its people bring from the stores.
+    fn needs_water(&self, n: &Npc, day: u32) -> bool {
+        let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
+        n.adult(day) && n.carry == 0 && !n.guest && home.kind().is_home() && home.water > WELL_REACH && home.goods[Cargo::Water as usize] < HOUSE_WATER && self.water > 0
+    }
+
     fn needs_fuel(&self, n: &Npc, day: u32) -> bool {
         let old_enough = day as i32 - n.born >= CHILD_DAYS / 2;
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
@@ -1646,7 +1718,7 @@ impl Game {
                 if n.home_load
                     && let Some(Some(home)) = self.buildings.get_mut(n.home as usize)
                 {
-                    if Cargo::EDIBLE.contains(&n.cargo) {
+                    if Cargo::EDIBLE.contains(&n.cargo) || n.cargo == Cargo::Water {
                         home.goods[n.cargo as usize] += n.carry as u32;
                     } else {
                         let heat = n.carry * if n.cargo == Cargo::Coal { COAL_HEAT as u8 } else { 1 };
@@ -1701,6 +1773,8 @@ impl Game {
                         Cargo::Honey => b.yard[3] -= take,
                         Cargo::Yarn => b.yard[4] -= take,
                         Cargo::Hay => b.yard[5] -= take,
+                        // Felled wood lying there first (a woodcutter's own is `stored`).
+                        Cargo::Wood if b.felled >= take => b.felled -= take,
                         _ => {
                             b.stored -= take;
                             // A mine's yard shows how many blocks are left.
@@ -1746,6 +1820,10 @@ impl Game {
                 n.state = State::Chop;
                 n.timer = CHOP_TICKS;
             }
+            // At the boat: out on the water.
+            State::ToPier => {
+                (n.state, n.work, n.timer) = (State::Work, 0, 0);
+            }
             State::ToForage => {
                 n.state = State::Forage;
                 n.timer = FORAGE_TICKS;
@@ -1775,6 +1853,10 @@ impl Game {
                         self.put(n.at, Cargo::HorseCarts, 1);
                         self.stable_horse((n.x, n.y));
                     }
+                    // A horse led in goes to be kept.
+                    if std::mem::take(&mut n.horse) > 0 {
+                        self.stable_horse((n.x, n.y));
+                    }
                     self.eat(n, phase, day);
                 }
                 n.state = State::Wait;
@@ -1799,8 +1881,14 @@ impl Game {
             _ => {
                 n.state = State::Work;
                 match kind {
-                    // Out on the pier.
-                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -16.0 - (n.id % 2 * 8) as f32),
+                    // Out along the pier to the boat.
+                    Kind::Dock => {
+                        let spot = pose.pier_spot(self.boat_of(n));
+                        if self.route_spot(n, n.job, spot) {
+                            n.state = State::ToPier;
+                        }
+                        return;
+                    }
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard => {
@@ -1865,10 +1953,11 @@ impl Game {
         }
         n.work += 1;
         if n.work.is_multiple_of(ticks) {
-            // A brewery fills a barrel with every batch, and waits for one.
-            let (kind, at) = (b.kind(), (b.pose.x, b.pose.y));
+            // A brewery fills a barrel with every batch, and waits for one
+            // to be brought.
+            let (kind, shop) = (b.kind(), n.job);
             if kind == Kind::Brewery {
-                if self.take_near(Cargo::Barrels, 1, at) == 0 {
+                if self.take_here(shop, Cargo::Barrels, 1) == 0 {
                     return self.rethink(n, phase, day);
                 }
                 self.tally(Cargo::Barrels, 0, 1);
@@ -1880,11 +1969,12 @@ impl Game {
                 Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
                 _ => &[],
             };
-            if metal.iter().any(|&(c, k)| self.stock(c) < k) {
+            // (Iron and coal carried to the smithy.)
+            if metal.iter().any(|&(c, k)| self.buildings[shop as usize].as_ref().is_none_or(|b| b.goods[c as usize] < k)) {
                 return self.rethink(n, phase, day);
             }
             for &(c, k) in metal {
-                let got = self.take_near(c, k, at);
+                let got = self.take_here(shop, c, k);
                 self.tally(c, 0, got);
             }
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
@@ -1939,7 +2029,7 @@ impl Game {
             self.drift(n, 0.8);
             return true;
         }
-        let (tree, at) = (b.pose.tree_in_gin(&self.world), (b.pose.x, b.pose.y));
+        let tree = b.pose.tree_in_gin(&self.world);
         let Some((x, y)) = tree else {
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.yard_clear = true;
@@ -1954,10 +2044,13 @@ impl Game {
             }
         }
         self.world.touch(x as usize, y as usize);
+        // The wood lies at the workplace, to be fetched.
         if n.reaped >= CANOPY_PER_WOOD {
             n.reaped -= CANOPY_PER_WOOD;
-            let wood = self.put_near(Cargo::Wood, 1, at);
-            self.tally(Cargo::Wood, wood, 0);
+            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                b.felled = b.felled.saturating_add(1);
+                self.tally(Cargo::Wood, 1, 0);
+            }
         }
         (n.tx, n.ty, n.timer) = (x as f32 + 1.5, y as f32 + 0.5, CLEARING_WORK * SOW_TICKS);
         true
@@ -2170,10 +2263,17 @@ impl Game {
 
     /// One tick of fishing from the pier.
     fn fish(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        // The row out to the water being fished, and back, takes this long.
-        let sail = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.sail_ticks());
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
+        // Setting out, the boat is aimed at the water the dock last fished (or
+        // off the pier's tip), and keeps to it till it is back.
+        if n.work == 0 && n.timer == 0 {
+            (n.tx, n.ty) = if b.fishing_at != (0.0, 0.0) { b.fishing_at } else { b.pose.world(0.0, -40.0) };
+        }
+        // The row out there, and back, takes this long.
+        let tip = b.pose.pier_tip();
+        let sail = ((n.tx - tip.0).hypot(n.ty - tip.1) / BOAT_PACE) as u32;
         if n.timer > 0 || phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
-            // Rowing back - then ashore.
+            // Rowing back - then ashore, along the pier to the door.
             if n.timer == 0 && n.work > 0 {
                 n.timer = n.work.min(sail).max(1);
             }
@@ -2181,10 +2281,12 @@ impl Game {
             if n.timer > 0 {
                 return;
             }
-            if let Some(Some(b)) = self.buildings.get(n.job as usize) {
-                (n.x, n.y) = b.door_px();
-            }
             n.work = 0;
+            let dock = n.job;
+            if self.route_hub(n, dock) {
+                n.state = State::ToStore;
+                return;
+            }
             return self.rethink(n, phase, day);
         }
         n.work += 1;
@@ -2263,7 +2365,7 @@ impl Game {
             return;
         }
         let (main, bonus, second) = (sweep.crop, sweep.bonus, sweep.second.map(|(crop, ..)| crop));
-        // Wood the work gives or uses, to or from the stores nearest the farm.
+        // Wood the work gives or uses: felled, it lies at the barn.
         let (mut wood_in, mut wood_out) = (0, 0);
         match sweep.work(cx, cy, &mut self.world) {
             Step::Cleared => {
@@ -2314,8 +2416,13 @@ impl Game {
             }
             Step::Sown | Step::Done => {}
         }
-        let wood_in = self.put_near(Cargo::Wood, wood_in, (cx, cy));
-        let wood_out = self.take_near(Cargo::Wood, wood_out, (cx, cy));
+        // Felled trees lie at the barn to be fetched; a fence's wood comes
+        // from them, else from what has been carried there.
+        let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
+        b.felled = b.felled.saturating_add(wood_in.min(u8::MAX as u32) as u8);
+        let from_pile = wood_out.min(b.felled as u32);
+        b.felled -= from_pile as u8;
+        let wood_out = from_pile + self.take_here(n.job, Cargo::Wood, wood_out - from_pile);
         self.tally(Cargo::Wood, wood_in, wood_out);
     }
 
@@ -2448,18 +2555,25 @@ impl Game {
         }
         self.drift(n, 0.6);
         let Some(Some(b)) = self.buildings.get(n.site as usize) else { return };
-        // Building uses up wood as it goes, from the stores nearest the site;
-        // with none left the work stops.
-        let (work, cost, stone, at) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost(), (b.pose.x, b.pose.y));
+        // Building uses up wood and stone as it goes: the trees felled on the
+        // site first, then what has been carried to it (`haul::supplies`) -
+        // or, for the town hall, what it holds. With none there the work waits.
+        let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
         let (wood_due, stone_due) = ((b.progress + 1) * cost / work > b.progress * cost / work, (b.progress + 1) * stone / work > b.progress * stone / work);
-        if (wood_due && self.wood == 0) || (stone_due && self.stone == 0) {
+        let site = n.site;
+        let here = |game: &Game, c: Cargo| if game.keeps_stock(site) { game.held_at(site, c) } else { b.goods[c as usize] };
+        if (wood_due && b.felled == 0 && here(self, Cargo::Wood) == 0) || (stone_due && here(self, Cargo::Stone) == 0) {
             return;
         }
         if wood_due {
-            self.flow[Cargo::Wood as usize][1] += self.take_near(Cargo::Wood, 1, at);
+            if let Some(Some(b)) = self.buildings.get_mut(site as usize).filter(|b| b.as_ref().is_some_and(|b| b.felled > 0)) {
+                b.felled -= 1;
+            } else {
+                self.flow[Cargo::Wood as usize][1] += self.take_here(site, Cargo::Wood, 1);
+            }
         }
         if stone_due {
-            self.flow[Cargo::Stone as usize][1] += self.take_near(Cargo::Stone, 1, at);
+            self.flow[Cargo::Stone as usize][1] += self.take_here(site, Cargo::Stone, 1);
         }
         let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
         b.progress += 1;
@@ -2717,7 +2831,7 @@ impl Game {
                     _ if n.chore_day == day => (door.0 + ox * 0.5, door.1 + oy * 0.5),
                     Some(spot) if (spot.0 - n.x).hypot(spot.1 - n.y) < 4.0 => {
                         n.chore_day = day;
-                        self.do_chore(n, play, spot);
+                        self.do_chore(n, play);
                         (door.0 + ox * 0.5, door.1 + oy * 0.5)
                     }
                     Some(spot) => (spot.0 + ox * 0.5, spot.1 + oy * 0.5),
@@ -2738,8 +2852,9 @@ impl Game {
     }
 
     /// What a child's chore brings in: a stick of firewood for the hearth
-    /// at home, a bucket of water, or a handful of grain, to the stores.
-    fn do_chore(&mut self, n: &Npc, play: Play, at: (f32, f32)) {
+    /// at home, a bucket of water for the house, or a handful of grain for
+    /// the pot - all carried home, nothing put into a store from afar.
+    fn do_chore(&mut self, n: &Npc, play: Play) {
         match play {
             Play::Kindling => {
                 if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
@@ -2747,9 +2862,11 @@ impl Game {
                 }
             }
             Play::Water | Play::Gleaning => {
-                let cargo = if play == Play::Water { Cargo::Water } else { Cargo::Grain };
-                let put = self.put_near(cargo, 1, at);
-                self.tally(cargo, put, 0);
+                let cargo = if play == Play::Water { Cargo::Water } else { Cargo::Food };
+                if let Some(Some(home)) = self.buildings.get_mut(n.home as usize).filter(|h| h.as_ref().is_some_and(|h| h.kind().is_home())) {
+                    home.goods[cargo as usize] += 1;
+                    self.tally(cargo, 1, 0);
+                }
             }
             _ => {}
         }

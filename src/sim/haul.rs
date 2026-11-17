@@ -32,6 +32,44 @@ const STORE_KINDS: [Kind; 3] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYa
 /// when it is short of all of these together, not of each.
 const READY_FOOD: [Cargo; 7] = [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::Meat, Cargo::Milk, Cargo::Potatoes, Cargo::Honey];
 
+/// What a building that is no store keeps on hand of what it uses up, and
+/// how much: haulers bring it from the stores and set it down there, and it
+/// is used from there alone. A site keeps the wood and stone for its next
+/// stretch of work.
+pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
+    use Cargo::*;
+    let load = CARRY_MAX as u32;
+    if !b.built {
+        let work = b.kind().build_work().max(1);
+        let left = |cost: u32| cost - b.progress.min(work) * cost / work;
+        return [(Wood, left(b.kind().wood_cost())), (Stone, left(b.kind().stone_cost()))].into_iter().filter(|&(_, n)| n > 0).map(|(c, n)| (c, n.min(3 * load))).collect();
+    }
+    // Hay for its horses, and a little grain for when there is none.
+    let horses = |most: u32| if most > 0 { vec![(Hay, 2 + 2 * most), (Grain, 2)] } else { Vec::new() };
+    match b.kind() {
+        Kind::FirePit => vec![(Wood, 6)],
+        Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
+        Kind::Brewery => vec![(Barrels, 4)],
+        Kind::Weaponsmith => vec![(Iron, 6), (Coal, 3)],
+        Kind::Arrowsmith => vec![(Iron, 6)],
+        Kind::Stable => horses(b.horses as u32),
+        k if k.quarries().is_some() => horses(HORSES_PER_MINE),
+        Kind::Farm => {
+            let mut v = horses(b.horses as u32);
+            if let Some(s) = b.sweep.as_ref() {
+                if s.fenced && s.animals == crate::world::PIGS {
+                    v.push((Grain, 3 * (s.herd as u32 * 3).div_ceil(5).max(1)));
+                }
+                if s.fencing() {
+                    v.push((Wood, 4));
+                }
+            }
+            v
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// What a building uses up of the goods kept in stores, and what it makes.
 pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
     use Cargo::*;
@@ -136,11 +174,14 @@ impl Game {
             }
         }
         // A logistics center gathers carts, horse carts and hay for its
-        // haulers; an armory arms and armour, an arrow supply arrows.
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower)) {
+        // haulers; an armory arms and armour, an arrow supply arrows, and a
+        // garrison its soldiers' kit and food.
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable)) {
             for g in 0..GOODS {
+                // A war stable gathers only the kit of the troop it trains.
+                let other_kit = b.kind() == Kind::WarStable && !super::war::stable_wants(b.troop, Cargo::ALL[g]);
                 b.flow[g] = match b.policy[g] {
-                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    _ if b.kind().store_room(g) == 0 || other_kit => Flow::Keep,
                     Flow::Auto => Flow::Pull,
                     set => set,
                 };
@@ -206,6 +247,9 @@ impl Game {
                 let (ti, tb) = stores[t];
                 let room = tb.room(g);
                 let empty = due[t] < load && !READY_FOOD.contains(&c);
+                // Soldiers live on their store alone: theirs is filled from
+                // any store with plenty, not only once it is empty.
+                let military = matches!(tb.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp | Kind::Tower);
                 if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
                     continue;
                 }
@@ -214,7 +258,7 @@ impl Game {
                         && match stores[s].1.flow[g] {
                             Flow::Empty => left[s] > 0,
                             Flow::Keep => left[s] >= load,
-                            _ => empty && left[s] >= 3 * load,
+                            _ => (empty || military) && left[s] >= 3 * load,
                         }
                 };
                 let Some(s) = (0..stores.len()).filter(gives).min_by(|&a, &b| apart(stores[a].1, tb).total_cmp(&apart(stores[b].1, tb))) else { continue };
@@ -281,6 +325,23 @@ impl Game {
             if let Some(&(s, _)) = stores.iter().filter(holds).min_by(|a, b| apart(a.1, market).total_cmp(&apart(b.1, market))) {
                 let loads = (most - have).div_ceil(load).min(2);
                 hauls.push(Haul { from: s, to: i as u16, cargo, loads: loads as u8, urgent: market.goods[cargo as usize] == 0 });
+            }
+        }
+        // Each building's supply on hand, topped up from the nearest store
+        // holding it once it is down to half - urgently, when it is out.
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| !(b.kind().is_store() && (b.built || self.hall == Some(i as u16)))) else { continue };
+            for (c, keep) in supplies(b) {
+                let felled = if c == Cargo::Wood && !b.built { b.felled as u32 } else { 0 };
+                let have = b.goods[c as usize] + felled + coming(i as u16, c);
+                if have * 2 > keep {
+                    continue;
+                }
+                let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0;
+                if let Some(&(s, _)) = stores.iter().filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
+                    let loads = (keep - have).div_ceil(load).clamp(1, 3);
+                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: b.goods[c as usize] + felled == 0 });
+                }
             }
         }
         for (i, shop) in self.buildings.iter().enumerate() {

@@ -21,8 +21,10 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
 | Bowmen's garrison | Recruits and houses up to 60 bowmen |
 | Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
-| Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield); villagers raise one from 100 people |
-| Wooden wall | A palisade laid click to click at any angle, in pieces 24 px long and 12 px deep (a walkway as wide as a market stall), 6 wood a piece. The dead must go round it or burn through |
+| Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield) |
+| War stable | Trains one troop of riders at a time: up to 10 raiders (a bow and a sword), or up to 60 cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders, who ride out against the dead anywhere (`WORLD`); the troop can be changed on the war panel (`TROOP`) only while it holds no riders, and cavalry and horse archers start on `CLOSE`. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
+| Wooden wall | A palisade laid click to click at any angle, in pieces 24 px long and 12 px deep (a walkway as wide as a market stall), 6 wood a piece. Click where it starts, then where each length ends: released where it was pressed, the length is straight; dragged on that click, it bends into a curve through the mouse. A length is marked out whole (its pieces overlap a little). While it goes up it shows as a trench dug along its line, the stakes set in it one by one. The dead must go round it or burn through |
+| Moat | A ditch of water between muddy banks, dug in pieces 28 px long and 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside (away from the middle of the village), 2 px out from the wall's face, with a piece more at each bend so it stays closed and a gap before each gate so the way out stays open. Drawn like a wall (click, click or drag to bend), pieces that come near a wall follow it the same way. Nobody crosses it - the dead must go round, through a gate's gap - and nothing burns it |
 | Gate | Set into a wall, in place of a piece: the living pass, the dead stop at it and strike it till it burns |
 | Wooden tower | A platform as big as a house, 60 wood. The guards on duty man it - 4 bows on top, shooting half as far again as from the ground. Holds 5 times the arrows its archers carry (1200) and pulls arrows by default |
 
@@ -31,8 +33,65 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 
 ## Soldiers
 
-- **Recruits** are adult villagers. A garrison with room enlists one every so often while its kit
-  is in store. The recruit leaves their job and home and lives at the garrison.
+- **Recruits** are adult villagers, raised only when the player orders it. Each garrison has a
+  levy: how many soldiers it is to hold (up to 60), and whether it may take them from the working
+  folk. It then enlists one every 120 ticks until it holds the levy:
+  - those who can be spared go first: grown villagers without work, never a hall guard;
+  - with the levy open to the working folk, then those in the trades last in the work order.
+  - each recruit takes their kit from the garrison's own store (spear and shield, sword and
+    shield, or bow and a quiver of arrows), and only while the coin will pay every soldier for
+    four days. The recruit leaves their job and home, walks to the garrison and lives there.
+- **A garrison is a store** of its soldiers' kit, armour, arrows and food (20 of each piece of
+  kit, 40 of each food), which it gathers from the other stores: haulers bring it. Soldiers eat
+  and arm from it first.
+- **Orders** (each garrison, set on the war panel):
+  - **Mode:** `HOLD` - never move off their ground, fight what comes into reach; `CLOSE` (the
+    default) - go out against the dead within 500 px of where they stand, then come back;
+    `WORLD` - go out against the dead anywhere on the map.
+  - **Rally point:** a flag the player puts on the map. The garrison's soldiers form up at its
+    door, march out to the flag and stay there in formation, on duty, for good - until the flag
+    is moved or they are called in. Without one they wait in the garrison and go out by their
+    mode, measured from it.
+  - **Field camp:** soldiers standing at their rally point when night falls pitch a field camp
+    behind their line (one to a rally point): three tents and a fire. It is a store of food,
+    water and arrows (60 of each food, 60 water, 30 sheaves), which it gathers from the other
+    stores - carts and horse carts bring them. Soldiers stationed there live on it: a meal and
+    water a day, or they go hungry, and starve after four days. Bowmen refill their quivers
+    there. A camp with nobody stationed by it is struck at midnight.
+  - **Riders** (from a war stable) go twice a soldier's pace while their horse is fed: a bale of
+    hay, or grain, at midnight from the stable's store - or the field camp, when stationed out.
+    Unfed, the horse goes at a walk. Horse and rider take two more blows to fell; a cavalry
+    lance strikes for 3, a horse archer shoots as a bowman.
+  - **Raiders and horse archers keep their distance:** they never ride into the dead. They halt
+    within bow shot and shoot; when the dead come within 45 px, the lance falls back away from
+    them. Raiders charge in with the sword (struck as a swordsman's) once none of them has an
+    arrow left, or when there is no way back - water, a building or the edge of the map behind
+    them - and keep at it till the dead are gone. Horse archers with an empty quiver ride for
+    arrows instead.
+  - **Getting to their place:** a soldier whose way to their place in the lance is blocked
+    (their own garrison between them and the dead, often) finds a way round it.
+    A lance goes at the pace of its slowest. Dismissed, a rider's horse goes back into the
+    stable (led in, if they were out); a rider who falls loses the horse too.
+  - **Drill:** by day, while no dead are near and their orders do not send them out, soldiers
+    drill in their garrison's yard; riders six to a row, further apart.
+  - **Spawn point:** set once from the war panel; every garrison built after takes it as its
+    rally point.
+- **War panel:** opened by clicking a chamber of war, or the "WAR" line on the town screen. It
+  shows the soldiers and those who can be spared, the spawn point, and each garrison: soldiers
+  raised of the levy, `-5` `+5`, whether the levy takes working folk, the mode, and the rally
+  point (set, move, call in). Setting a flag, the next click on the map places it.
+- **War stats** at the top of the war panel: the next raid - its day, how many days off, and
+  the side it comes from (the east, then the south or north, then any side) - or that one is
+  due today; what is on the map (the dead, our soldiers out, lances); the soldiers under arms by
+  kind; and so far: raids, the dead slain, soldiers fallen, villagers killed, buildings burnt.
+- **War map:** `M`, or `MAP` on the war panel, turns it on and off. The picture is greyed
+  toward a narrow middle band - so summer green, snow and night all come out alike - and over
+  it our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
+  dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For
+  following a fight zoomed out.
+- **Dismissal:** only the player dismisses soldiers, by lowering the levy. Those at the garrison
+  go first; they are villagers again, at the age they were, and come out of its door; their kit
+  goes back into its store.
 - **Upkeep:** soldiers eat like villagers and are paid 1 coin a day. With no coin, nobody enlists.
 - **Taxes pay for it:** at midnight the grown villagers pay a coin for every 5 of them. A town of
   100 grown people brings in 20 a day, enough to keep about that many soldiers.
@@ -51,7 +110,10 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 
 ## The dead
 
-- **Skeletons** come in groups of 4 from one place at first, far out in the forest.
+- **Skeletons** come in groups of 4, far out in the forest - from the east the first two raids,
+  then from the south or the north for two more, and only then from any side. So the first
+  defences can be planned toward the east. In the valley they come in by its ways through the
+  mountains: each raid by the way in that lies nearest its side, out in the forest beyond it.
 - The first group comes in mid-autumn of the first year, then one every 3 days; as the years pass, sometimes two
   groups at once.
 - They walk slowly toward the town hall and turn on whatever they meet on the way:

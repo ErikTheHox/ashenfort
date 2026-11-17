@@ -53,6 +53,16 @@ pub enum Kind {
     /// A standing stone by a gate, and the fenced ground behind it where the
     /// dead are buried.
     Graveyard,
+    // Where the player commands the garrisons.
+    ChamberOfWar,
+    // Tents pitched by soldiers stationed out at a rally point.
+    FieldCamp,
+    // Raiders, cavalry and horse archers, and their horses.
+    WarStable,
+    // A ditch of water before the walls.
+    Moat,
+    // A windmill by the river that drains a marsh, then grinds.
+    DrainMill,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -76,7 +86,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 37;
+pub const KINDS: usize = 42;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -218,6 +228,10 @@ const WEAPONSMITH: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 
 const ARROWSMITH: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(-16.5, -1.0, 5.5, 6.5)];
 // The armory: a strong stone house.
 const ARMORY: [Part; 1] = [rect(0.0, 0.0, 14.5, 10.5)];
+// Three tents in a row, pitched behind soldiers standing out at a rally point.
+const FIELD_CAMP: [Part; 1] = [rect(0.0, 0.0, 11.5, 4.5)];
+// A hall of stone with a tower of its own, where the war is planned.
+const CHAMBER_OF_WAR: [Part; 2] = [rect(0.0, 0.0, 12.5, 9.5), disc(-15.0, -4.0, 6.0)];
 // An arrow supply: a covered box of arrows, as big as a market stall.
 const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A garrison: the soldiers' long hall, and behind it the bowmen's range or
@@ -228,9 +242,12 @@ const LEATHERWORKER: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
 const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_PIECE / 2.0 + 0.5, WALL_DEPTH / 2.0)];
+const MOAT: [Part; 1] = [rect(0.0, 0.0, MOAT_PIECE / 2.0, MOAT_DEPTH / 2.0)];
 // A wooden tower: a platform on four posts, as big as a house.
 const TOWER: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
+// A long stable of stalls, and the riding ground fenced behind it.
+const WAR_STABLE: [Part; 2] = [rect(0.0, 0.0, 18.5, 8.5), rect(0.0, -21.5, 19.5, 12.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
 const PIER_TIP: (f32, f32) = (0.0, -27.0);
 
@@ -250,6 +267,7 @@ impl Kind {
             Kind::Warehouse => "WAREHOUSE",
             Kind::Tavern => "TAVERN",
             Kind::Mill => "MILL",
+            Kind::DrainMill => "DRAIN MILL",
             Kind::Bakery => "BAKERY",
             Kind::Market => "MARKET",
             Kind::Dock => "FISHING DOCK",
@@ -273,6 +291,10 @@ impl Kind {
             Kind::Wall => "WALL",
             Kind::Gate => "GATE",
             Kind::Tower => "TOWER",
+            Kind::ChamberOfWar => "CHAMBER OF WAR",
+            Kind::WarStable => "WAR STABLE",
+            Kind::Moat => "MOAT",
+            Kind::FieldCamp => "FIELD CAMP",
             Kind::Graveyard => "GRAVEYARD",
         }
     }
@@ -295,7 +317,7 @@ impl Kind {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
-            Kind::Mill => &MILL,
+            Kind::Mill | Kind::DrainMill => &MILL,
             Kind::Bakery => &BAKERY,
             Kind::Market => &MARKET,
             Kind::Dock => &DOCK,
@@ -317,6 +339,10 @@ impl Kind {
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::Wall | Kind::Gate => &WALL,
             Kind::Tower => &TOWER,
+            Kind::ChamberOfWar => &CHAMBER_OF_WAR,
+            Kind::FieldCamp => &FIELD_CAMP,
+            Kind::WarStable => &WAR_STABLE,
+            Kind::Moat => &MOAT,
             Kind::Graveyard => &GRAVEYARD,
         }
     }
@@ -361,15 +387,16 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall | Kind::Graveyard => 1280,
+            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard => 1280,
+            Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
             Kind::Tavern => 14400,
-            Kind::Warehouse | Kind::Mill => 12800,
+            Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower => 9600,
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 12800,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower | Kind::ChamberOfWar => 9600,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
         }
@@ -380,7 +407,8 @@ impl Kind {
     /// can be stopped by an empty woodpile.
     pub fn wood_cost(self) -> u32 {
         match self {
-            Kind::TownHall | Kind::Woodcutter => 0,
+            // (Soldiers carry their own tents; a moat is only dug.)
+            Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp | Kind::Moat => 0,
             Kind::FirePit => 5,
             Kind::Wall => 6,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
@@ -388,9 +416,9 @@ impl Kind {
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
-            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
+            Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
-            Kind::Archery | Kind::Barracks | Kind::Swordsmen => 50,
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
             Kind::Bridge => 50,
             Kind::Tower => 60,
         }
@@ -399,7 +427,7 @@ impl Kind {
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
         match self {
-            Kind::TownHouse | Kind::Armory => 20,
+            Kind::TownHouse | Kind::Armory | Kind::ChamberOfWar => 20,
             _ => 0,
         }
     }
@@ -486,9 +514,19 @@ impl Kind {
         }
     }
 
+    /// Laid in lengths, piece by piece, with no front to it: walls, gates, moats.
+    pub fn laid(self) -> bool {
+        matches!(self, Kind::Wall | Kind::Gate | Kind::Moat)
+    }
+
+    /// Is its footprint the same flipped side to side? (Then R/F turn it.)
+    pub fn symmetric(self) -> bool {
+        self.parts().iter().all(|p| p.u == 0.0)
+    }
+
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable)
     }
 
 
@@ -508,13 +546,42 @@ impl Kind {
             Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
             Kind::ArrowSupply if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => ARROW_SUPPLY_STORE,
             Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
+            // A field camp keeps food, water and arrows for the soldiers out there.
+            Kind::FieldCamp => {
+                use super::npc::Cargo;
+                match Cargo::ALL[cargo] {
+                    Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat => CAMP_FOOD,
+                    Cargo::Water => CAMP_WATER,
+                    Cargo::Arrows | Cargo::WoodArrows => CAMP_ARROWS,
+                    _ => 0,
+                }
+            }
+            // A garrison keeps its soldiers' kit, armour, arrows and food; a
+            // war stable the kit of all three troops, and hay.
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => {
+                use super::npc::Cargo;
+                let c = Cargo::ALL[cargo];
+                let kit = match self {
+                    Kind::WarStable => matches!(c, Cargo::Swords | Cargo::Spears | Cargo::Shields | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Mail | Cargo::Leather | Cargo::Hay),
+                    Kind::Archery => matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Leather),
+                    Kind::Swordsmen => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail),
+                    _ => matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Mail),
+                };
+                if kit {
+                    GARRISON_KIT
+                } else if matches!(c, Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat) {
+                    GARRISON_FOOD
+                } else {
+                    0
+                }
+            }
             _ => 0,
         }
     }
 
     /// Hubs are destinations many villagers share; each gets a flow field.
     pub fn is_hub(self) -> bool {
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::Gate)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::Gate | Kind::Moat)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -541,6 +608,9 @@ pub struct Pose {
     pub y: f32,
     pub dx: f32,
     pub dy: f32,
+    /// Flipped side to side (R/F as it is placed): everything on its left
+    /// is on its right.
+    pub mirror: bool,
 }
 
 impl Pose {
@@ -572,12 +642,14 @@ impl Pose {
     #[inline]
     pub fn local(&self, px: f32, py: f32) -> (f32, f32) {
         let (rx, ry) = (px - self.x, py - self.y);
-        (-rx * self.dy + ry * self.dx, rx * self.dx + ry * self.dy)
+        let u = -rx * self.dy + ry * self.dx;
+        (if self.mirror { -u } else { u }, rx * self.dx + ry * self.dy)
     }
 
     /// The world point at local (u, v).
     #[inline]
     pub fn world(&self, u: f32, v: f32) -> (f32, f32) {
+        let u = if self.mirror { -u } else { u };
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 
@@ -671,13 +743,24 @@ impl Pose {
             return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
         }
 
-        // A palisade: stakes along both faces, the walkway between; a gate's
-        // leaves across its middle.
+        // A moat: water between muddy banks.
+        if self.kind == Kind::Moat {
+            return if v.abs() < MOAT_DEPTH / 2.0 - 1.5 { M_MOAT } else { M_SITE };
+        }
+        // A palisade: stakes along both faces, the walkway between. A gate:
+        // a passage of trodden earth straight through, open on both sides,
+        // between two heavy posts, its leaves swung back against them.
         if matches!(self.kind, Kind::Wall | Kind::Gate) {
             let (along, across) = (u.round() as i32, v.abs());
-            return if self.kind == Kind::Gate && u.abs() < WALL_PIECE / 2.0 - 4.0 {
-                M_GATE
-            } else if across > WALL_DEPTH / 2.0 - 2.0 {
+            let opening = WALL_PIECE / 2.0 - 4.0;
+            if self.kind == Kind::Gate && u.abs() < opening {
+                // The leaves lie open along the posts, at both faces.
+                return if u.abs() > opening - 1.5 && across > WALL_DEPTH / 2.0 - 3.0 { M_FRAME } else { M_GATE };
+            }
+            if self.kind == Kind::Gate && u.abs() < opening + 2.0 {
+                return M_RIDGE;
+            }
+            return if across > WALL_DEPTH / 2.0 - 2.0 {
                 // Stakes, side by side, every other one catching the light.
                 if along.rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
             } else if along.rem_euclid(3) == 0 {
@@ -700,8 +783,11 @@ impl Pose {
                 M_DOOR
             } else if self.wall_window(u, v) {
                 M_WINDOW
-            } else if (mine || matches!(self.kind, Kind::Dock | Kind::Stable)) && !in_body {
-                // A mine's storage yard is fenced with timber; a pier is timber.
+            } else if self.kind == Kind::Dock && !in_body {
+                // The deck and the pier are walked on: planks railed at the sides.
+                C_RAIL
+            } else if (mine || self.kind == Kind::Stable) && !in_body {
+                // A mine's storage yard is fenced with timber.
                 M_FRAME
             } else {
                 M_EDGE
@@ -930,11 +1016,11 @@ impl Pose {
                 }
             }
             // A round tower under a red cap tiled in rings, and the shed beside it.
-            (Kind::Mill, 0) => {
+            (Kind::Mill | Kind::DrainMill, 0) => {
                 let d = (pu * pu + pv * pv).sqrt();
                 if d < 1.5 { M_RIDGE } else { texture(roof(2, (pu * right + pv * front) / d), 2, d, pv.atan2(pu) * d, 0) }
             }
-            (Kind::Mill, _) => gable_v(1),
+            (Kind::Mill | Kind::DrainMill, _) => gable_v(1),
             // The bakehouse, and behind it the oven of coursed stone with its fire showing.
             (Kind::Bakery, 0) => gable_u(1),
             (Kind::Bakery, _) => {
@@ -1012,6 +1098,7 @@ impl Pose {
             (Kind::StorageYard, _) => M_PADDOCK,
             // (Drawn above, before the outline.)
             (Kind::Wall | Kind::Gate, _) => M_WALK,
+            (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
             // The tower's platform: planks within a parapet of stakes, a
             // post at each corner, the ladder's hatch in the middle.
@@ -1043,6 +1130,34 @@ impl Pose {
             (Kind::Armory, _) => {
                 if pu.abs() > 11.5 || pv.abs() > 7.5 { masonry } else { gable_u(2) }
             }
+            // The chamber of war: a tiled hall within stone walls, a banner
+            // over the door; its tower of coursed stone, a banner on top.
+            (Kind::ChamberOfWar, 0) => {
+                if pu.abs() < 1.5 && pv > 6.5 {
+                    M_BANNER
+                } else if pu.abs() > 10.5 || pv.abs() > 7.5 {
+                    masonry
+                } else {
+                    gable_u(2)
+                }
+            }
+            (Kind::ChamberOfWar, _) => {
+                if pu * pu + pv * pv < 2.5 { M_BANNER } else { masonry }
+            }
+            // Three tents of canvas, each with its ridge pole, lit on one side.
+            (Kind::FieldCamp, _) => {
+                let k = ((pu + 11.5) / 8.0).floor();
+                let across = pu + 11.5 - k * 8.0;
+                if pv.abs() < 0.5 {
+                    M_FRAME
+                } else if across < 1.0 {
+                    M_EDGE
+                } else if (pv > 0.0) == lit {
+                    M_HIDE
+                } else {
+                    M_SPOIL
+                }
+            }
             // An arrow supply: a box of planks, a lid of shingles.
             (Kind::ArrowSupply, _) => {
                 if pu.abs() > 4.5 || pv.abs() > 3.0 { M_FRAME } else { gable_u(1) }
@@ -1069,6 +1184,21 @@ impl Pose {
             (Kind::Barracks, _) => {
                 if pv < -6.5 && (pu.round() as i32).rem_euclid(2) == 0 { M_FRAME } else { M_PADDOCK }
             }
+            // The war stable: a long roof over the stalls, its ridge along
+            // the front; the riding ground behind, fenced with rails, a hay
+            // rack at its back.
+            (Kind::WarStable, 0) => gable_u(3),
+            (Kind::WarStable, _) => {
+                let (au, av) = (pu.abs(), pv.abs());
+                // Two rails round it, a post every few pixels.
+                if (16.5..17.5).contains(&au) && av < 10.5 || (9.0..10.0).contains(&av) && au < 17.5 {
+                    M_FRAME
+                } else if pv < -8.5 && pu.abs() < 5.5 {
+                    M_HAY
+                } else {
+                    M_PADDOCK
+                }
+            }
             // The workshop, and its open lean-to: a plank floor, a sawhorse
             // with a log across it.
             // The cart shed under planks, and the stable behind it.
@@ -1088,16 +1218,9 @@ impl Pose {
             // The fishers' hut; the deck, its planks laid along the shore;
             // and the pier, planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
-            (Kind::Dock, 1) => {
-                if (pv.round() as i32).rem_euclid(2) == 0 { M_BARREL } else { M_LOGS }
-            }
-            (Kind::Dock, _) => {
-                if (pv.round() as i32).rem_euclid(3) == 0 {
-                    M_BARREL
-                } else {
-                    M_LOGS
-                }
-            }
+            // The deck and the pier: planks, walked on like a bridge's, so the
+            // fishers go out along them to their boats.
+            (Kind::Dock, _) => C_BRIDGE,
             // A long shed: a plank roof crossed by beams.
             (Kind::Warehouse, _) => {
                 if (pu.round() as i32).rem_euclid(8) < 2 {
@@ -1169,24 +1292,46 @@ impl Pose {
         let dock = self.kind == Kind::Dock;
         let bridge = self.kind == Kind::Bridge;
         let mut wet = false;
+        // A length of wall: its pieces overlap a little, built or not.
+        // (And so do a moat's.)
+        let fort = self.kind.laid();
+        let kin = |k: Kind| if self.kind == Kind::Moat { k == Kind::Moat } else { matches!(k, Kind::Wall | Kind::Gate) };
+        let forts: Vec<&Pose> = if fort {
+            buildings.iter().flatten().filter(|b| kin(b.kind()) && (b.pose.x - self.x).hypot(b.pose.y - self.y) < 2.0 * MOAT_PIECE).map(|b| &b.pose).collect()
+        } else {
+            Vec::new()
+        };
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
             wet |= is_water(world.ground[i]);
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
             let pier = dock && !self.parts()[0].holds(u, v, 0.0);
-            let fort = matches!(self.kind, Kind::Wall | Kind::Gate);
-            if (world.cover[i] >= C_BUILDING && !(fort && is_wall(world.cover[i]))) || (is_bridge(world.cover[i]) && !bridge) {
+            let ours = fort && ((self.kind != Kind::Moat && is_wall(world.cover[i])) || forts.iter().any(|p| p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.5)));
+            if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) {
                 reason = Some("SOMETHING IS IN THE WAY");
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
                 reason = Some("CANNOT BUILD ON WATER");
             } else if world.ground[i] == G_MOUNTAIN {
                 reason = Some("CANNOT BUILD ON MOUNTAINS");
+            } else if self.kind == Kind::DrainMill && world.ground[i] == G_MARSH {
+                // (A drain mill may stand in the marsh it is to drain.)
             } else if !can_build(world.ground[i]) {
                 reason = Some("TOO WET TO BUILD HERE");
             }
         });
+        if self.kind == Kind::DrainMill && reason.is_none() {
+            let mut river = false;
+            self.pixels(3.0, |x, y, _, _| river |= world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)]));
+            let r = 40i32;
+            let marsh = (-r..=r).any(|dy| (-r..=r).any(|dx| dx * dx + dy * dy <= r * r && world.inside(self.x as i32 + dx, self.y as i32 + dy) && world.ground[world.idx((self.x as i32 + dx) as usize, (self.y as i32 + dy) as usize)] == G_MARSH));
+            if !river {
+                reason = Some("A DRAIN MILL MUST STAND BY THE RIVER");
+            } else if !marsh {
+                reason = Some("NO MARSH HERE TO DRAIN");
+            }
+        }
         let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);
         if dock && !is_water(world.ground[world.idx(tx as usize, ty as usize)]) {
             reason = Some("THE PIER MUST REACH OPEN WATER");
@@ -1213,12 +1358,13 @@ impl Pose {
         let flipped = Pose { dx: -self.dx, dy: -self.dy, ..*self };
         let door = self
             .find_door(world)
-            .or_else(|| if matches!(self.kind, Kind::Wall | Kind::Gate) { flipped.find_door(world) } else { None })
+            .or_else(|| if self.kind.laid() { flipped.find_door(world) } else { None })
             .ok_or("NO ROOM FOR THE DOOR")?;
         // Do not wall in a neighbour's door.
         let c = CELL as i32;
         for b in buildings.iter().flatten() {
-            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 {
+            // (A wall's "door" is only where its builders stand.)
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) {
                 continue;
             }
             let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
@@ -1247,7 +1393,20 @@ impl Pose {
                 world.canopy[i] = 0;
             }
         });
-        let patch = if self.kind.is_home() || matches!(self.kind, Kind::Wall | Kind::Gate) { -1 } else { 4 };
+        // A gate's way is worn in on both sides.
+        if self.kind == Kind::Gate {
+            for side in [-1.0f32, 1.0] {
+                for k in -3..=3 {
+                    for d in 0..6 {
+                        let (x, y) = self.world(k as f32, side * (WALL_DEPTH / 2.0 + 1.0 + d as f32));
+                        if world.inside(x as i32, y as i32) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
+                            world.add_wear(x as usize, y as usize, 150);
+                        }
+                    }
+                }
+            }
+        }
+        let patch = if self.kind.is_home() || self.kind.laid() { -1 } else { 4 };
         for dy in -patch..=patch {
             for dx in -patch..=patch {
                 let (x, y) = (door.0 as i32 + dx, door.1 as i32 + dy);
@@ -1271,6 +1430,10 @@ impl Pose {
                 if progress >= 1.0 { M_GARDEN } else { M_SITE }
             } else if hash01(x as u32, y as u32, 57) < progress {
                 self.material(style, slots, u, v)
+            } else if self.kind.laid() {
+                // A wall going up: a trench dug along its line, the stakes
+                // set in it one by one - no frame round it.
+                M_SITE
             } else if rim {
                 M_FRAME
             } else {
@@ -1461,6 +1624,13 @@ impl Pose {
                         put(-1.0 + du, back + dv, m);
                     }
                 }
+            }
+            Kind::FieldCamp => {
+                // A fire before the tents, in a ring of stones.
+                for (du, dv) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                    put(du, front + 3.0 + dv, M_STONE);
+                }
+                put(0.0, front + 3.0, M_EMBER);
             }
             Kind::Dock => {
                 // Barrels for the catch along the hut's side, and crates of
@@ -1732,6 +1902,12 @@ impl Pose {
         None
     }
 
+    /// Where a dock's fisher stands on the pier, by their boat (`k`: which of
+    /// the dock's boats is theirs).
+    pub fn pier_spot(&self, k: usize) -> (f32, f32) {
+        self.world(0.0, -16.0 - (k % 2) as f32 * 5.0)
+    }
+
     /// A graveyard's plots, in its own terms: the corner of each grave at the
     /// head end, row by row from the back of the fenced ground toward the
     /// gate - so the gravedigger never has to climb over a grave to reach the
@@ -1908,12 +2084,24 @@ pub struct Building {
     pub stalls: Vec<(f32, f32, f32)>,
     /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
     pub tied: u8,
+    /// A garrison: the soldiers the player wants it to hold, and whether it
+    /// may take them from the working folk (else only those who can be spared).
+    pub levy: u8,
+    pub levy_workers: bool,
+    /// How the garrison's soldiers meet the dead (`war::Mode`), and where they
+    /// stand when not fighting: their rally point, or the garrison itself.
+    pub mode: super::war::Mode,
+    pub rally: Option<(f32, f32)>,
+    /// A war stable: the troop it trains (`war::Arm`, a mounted one).
+    pub troop: super::war::Arm,
     /// Which of its seats is offered next to someone looking for one.
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it
     /// comes to (never `Auto`).
     pub policy: [Flow; GOODS],
     pub flow: [Flow; GOODS],
+    /// A drain mill's work: the marsh it is drying and its ditches.
+    pub drain: Option<Box<super::drain::Drain>>,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Where a woodcutter's or forager's people have worked lately.
@@ -1921,6 +2109,9 @@ pub struct Building {
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
     pub yard: [u8; 6],
+    /// Wood lying at the building to be fetched: trees felled clearing its
+    /// site, its yard or its land. A site's builders use it first.
+    pub felled: u8,
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }

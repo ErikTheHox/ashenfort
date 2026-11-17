@@ -174,11 +174,17 @@ once the map is picked clean; a chunk whose stones were built over is found out 
 
 Horses are counted per building (`Building::horses`): a mine's pair, a horse farm's herd (it
 starts with `STABLE_KEEPS` and never goes below), or wagon horses at a logistics center or the
-hall (`Game::stable_horse`). `Game::horses` is the total. Each morning `Game::feed_horses` first
-moves one horse to every mine short of its pair (whose gin is cleared) from the nearest building
-with one to spare, then feeds every building's horses where they are; `Building::horsed` marks a
+hall (`Game::stable_horse`). `Game::horses` is the total, counting those on their way
+(`Game::led`, a `LedHorse` each, walked along the destination's way-field by `walk_horses` and
+kept there on arrival) and those drawing horse carts. Each morning `Game::feed_horses` first sends
+horses where they are wanted - a pair at every mine whose gin is cleared, one for each horse cart
+a logistics center keeps - from the nearest horse farm with more than its pair, or the hall or a
+logistics center, counting those already on their way; then feeds every building's horses where
+they are; `Building::horsed` marks a
 mine whose pair was fed, which is what its digging reads, and a horse farm whose herd was.
-`Game::spare_horses` (fed, beyond the breeding pairs, not at mines) limits horse carts, and
+A horse cart is taken only where a fed horse is kept (a logistics center or the hall), and the
+horse goes with it; it is put back only where a horse can be kept. Travellers lead a horse, one
+to a group (`Npc::horse`: 1 led, 2 tied at the inn's rail for the night, with hay). `Game::spare_horses` (fed, beyond the breeding pairs, not at mines) is reported, and
 `Game::horses_wanted` (pairs short at mines, plus horse carts without a horse) is what a horse
 farm breeds for. Mines and horse farms first clear the trees from their gin and pen
 (`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do - walking a mine's gin while its
@@ -191,12 +197,16 @@ Every store - the town hall, warehouses, storage yards - holds its own goods (`B
 to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, storage
 yards only wood, stone, coal, iron, hay and carts), and for food, meat, fish and ale more for the
 barrels it holds. The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
-over the stores; `Game::capacity` is the sum of their room. Every change goes through four helpers:
-`put` and `take` at one store, and `put_near` and `take_near` at the stores nearest a point, for
-what nobody carries - a site's timber and building materials, wood a farm clears or fences with, a
-house's daily water, kitchen gardens, pigs' feed, the hall's heating, fire pits' logs, ale at the
-tavern, tools wearing out. `set_stock` puts an amount into the hall, for tests and scenarios. A
-bulldozed store's goods are lost.
+over the stores; `Game::capacity` is the sum of their room. Every change to a store goes through
+`put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
+only for tools wearing out. A building that uses goods keeps a supply in its own `Building::goods`
+(`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
+sites), which `plan_hauls` tops up from the nearest store and haulers set down there; it is used
+with `Game::take_here` (a store's own stock, or that supply). Goods outside the stores - a
+supply, a market's stalls, a house's pantry and water, a load in hand - are not in the village's
+totals. Wood felled at a building lies in `Building::felled` until fetched like a mine's output. A
+house's water is carried home by its people (`needs_water`). `set_stock` puts an amount into the
+hall, for tests and scenarios. A bulldozed store's goods are lost.
 
 Villagers go to the nearest store that serves what they need (`nearest_store` with a `Need`): room
 for what they carry, the good a workshop or market wants, something to eat, or fuel. Mines, mills
@@ -206,10 +216,22 @@ slots before anything else. Errands and building sites share the same claim mech
 
 ## Fishing boats
 
-A fisher at work (`Npc::fish`) counts the ticks out in `Npc::work` and, once rowing back, the ticks
-left in `Npc::timer`; `Building::sail_ticks` is the row from the pier to `fishing_at` at
-`BOAT_PACE`. The boats are drawn from these (`boats_pass`): along the line from the boat's
-mooring (`Pose::mooring`) to its spot on the water, and moored when nobody is out in it.
+A dock's deck and pier are `C_BRIDGE` with `C_RAIL` edges, so they are walked on. A fisher walks
+out to `Pose::pier_spot` (`State::ToPier`), and is in `State::Work` while out in the boat:
+`Npc::work` counts the ticks out, `Npc::timer` those left rowing back, and `Npc::tx/ty` hold the
+water the boat set out for (the dock's `fishing_at` at that moment), so the row is fixed for the
+trip. Ashore, they walk back to the door. Each fisher's boat is theirs by their order among the
+dock's fishers (`Game::boat_of`). The boats are drawn from these (`boats_pass`).
+
+## Nothing teleports
+
+A standing rule (2026-11-17): no position is set to somewhere the thing has not travelled to.
+`tests/sim.rs` `nobody_teleports` runs a village with a dock, a farm and a mine through two
+summer days and fails on any villager moving more than 6 px in a tick; `lances_put_down_the_dead`
+does the same for soldiers seen in the open, and `horse_farms_deliver_horses_to_mines` for horses
+on their way; `goods_are_carried_to_where_they_are_used` that a fire pit and a site get nothing
+with nobody to carry. Appearing at a building's door when coming out of it, and starting at the map's
+edge, are the allowed exceptions.
 
 ## Talk and bubbles
 

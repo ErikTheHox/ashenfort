@@ -35,13 +35,14 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
 | Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size); with a building in hand, turn it |
 | `Ctrl` + mouse wheel | Zoom while a building is in hand |
-| `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods) |
+| `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
+| Click a chamber of war | The war panel: levies, orders, rally points, the spawn point; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | `T` | Mark the town hall (only until there is one) |
 | Build menu (bottom row) | Click a category, then a building |
-| `H` `V` `P` `K` `R` | Mark a house, well, fire pit, tavern, market |
-| `F` `U` `O` `N` `B` | Mark a farm, forager, fishing dock, mill, bakery |
-| `L` `M` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
+| `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |
+| `.` `U` `O` `N` `B` | Mark a farm, forager, fishing dock, mill, bakery |
+| `L` `/` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
 | `6` | Mark a brewery |
 | `7` | Mark a town house |
 | `8` | Mark a horse farm |
@@ -57,6 +58,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Press and drag | Aim the door, release to mark |
 | Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with the wheel in quarter turns; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, to any angle |
+| `R` `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead, `R` one way and `F` the other |
+| `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
@@ -81,13 +84,18 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 |---|---|
 | `map` | The generated map at every zoom and in every season, the old roads' two longest bridges close up, and the valley's ways in at midsummer |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
-| `settle` | Marks only the town hall: everything else is built by the villagers |
+| `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and levies a sixth of the grown villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
 | `ui` | The player's view: HUD, farm aura, hover notes, a store's goods panel, and the dead's route with a wall in hand |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
+| `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
+| `drain` | A river with marsh on one bank and a drain mill: its ditches dug, the marsh half dry, and drained |
+| `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
+| `walls` | A straight wall and a slanting one, each with a gate, villagers passing through, a moat along the straight one; a curved wall; a length going up; the walls at night; close up |
+| `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A market the villagers set up between two rows of houses, full: its stalls set out where there was room |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
@@ -99,7 +107,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 60 integration tests (`tests/sim.rs`) and two on map generation: `tests/old_roads.rs` (about 25 s: in the valley three old roads, few and short bridges on two maps - 5 bridges over 106 px of water on the current generator) and `tests/valley.rs` (about 11 s: on three maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 5% of the map):
+`cargo test` runs 75 integration tests (`tests/sim.rs`) and two on map generation: `tests/old_roads.rs` (about 25 s: in the valley three old roads, few and short bridges on two maps - 5 bridges over 106 px of water on the current generator) and `tests/valley.rs` (about 11 s: on three maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 5% of the map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -152,6 +160,21 @@ screen and quits. It proves the window path works on a given machine.
 49. A forest fire burns a small patch round the tree struck, and nothing beyond its reach.
 50. Marking the town hall marks a well tight against its wall.
 51. A graveyard holds about twenty graves.
+52. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).
+53. Raids come from the east first, then the south or north, then any side.
+54. Soldiers stand at their rally point; holding they stay, close they go out within 500 px, world anywhere.
+55. Soldiers at a rally point pitch a field camp at nightfall, are fed from it by the haulers, and it is struck when they are called in.
+56. A gate fits into the nearest wall piece, or across a road with the way running through.
+57. With the stand-in for the player on, a village nobody plays raises a garrison and its levy and puts down its first raid.
+58. With no horse farm, horses brought in go to a farm until it keeps two, the rest to the hall, walking there.
+59. A war stable raises raiders on horses walked over from the hall; they ride out against the dead anywhere at a rider's pace; the troop cannot change while it holds riders; dismissed, their horses go back into the stable.
+60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and charge with the sword when their arrows are gone.
+61. A wall length, straight or bent, is marked out whole; a bent one passes through the dragged point and leaves no way through.
+62. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.
+63. A moat dug along a bent wall with a gate lies outside it, closed along its length and round the bend, with the way out of the gate open.
+64. The next raid is foretold: its day, and the east for the first ones, then the south or the north.
+65. A drain mill is refused away from the river; by it, it digs ditches out through the marsh, dries the far edge first and its own ground last, drains it all for good and becomes a windmill.
+66. Goods are carried to where they are used: with nobody to carry, a fire pit stays dark and a site bare though the hall is full of wood; with people, the logs are carried out and the site goes up.
 
 ## Measured performance
 

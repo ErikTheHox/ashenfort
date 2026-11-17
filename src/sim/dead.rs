@@ -47,7 +47,8 @@ impl Game {
         if day < self.first_raid() + self.raids_sent * RAID_DAYS {
             return;
         }
-        let Some((x, y)) = self.raid_from.or_else(|| self.find_raid_from()) else { return };
+        // From a side of its own for each raid (`find_raid_from`).
+        let Some((x, y)) = self.find_raid_from() else { return };
         self.raid_from = Some((x, y));
         self.raids_sent += 1;
         let years = (day - self.founded) / YEAR_DAYS;
@@ -68,30 +69,70 @@ impl Game {
         if day >= self.founded { day } else { day + YEAR_DAYS }
     }
 
-    /// Where the dead come from, now that they have been seen or have yet to be.
-    pub fn raid_start(&self) -> Option<(f32, f32)> {
-        self.raid_from.or_else(|| self.find_raid_from())
+    /// The way raid `wave` comes from (east is 0, south a quarter turn), and
+    /// how far either side of it: east for the first RAIDS_EAST, then south
+    /// or north until RAIDS_SIDES, then any side.
+    fn raid_bearing(&self, wave: u32) -> (f32, f32) {
+        use std::f32::consts::{FRAC_PI_2, TAU};
+        let pick = hash01(self.world.seed, wave, 0xDEAD);
+        if wave < RAIDS_EAST {
+            (0.0, 0.35)
+        } else if wave < RAIDS_SIDES {
+            (if pick < 0.5 { FRAC_PI_2 } else { -FRAC_PI_2 }, 0.35)
+        } else {
+            (pick * TAU, TAU / 2.0)
+        }
     }
 
-    /// The place the dead come from: in the valley, out in the forest beyond
-    /// one of its ways in, RAID_OUT from it; else deep in the forest,
-    /// RAID_DISTANCE from the town hall. Somewhere the town hall can be
-    /// walked to from.
+    /// The next raid, while raids are on: the day it comes, and the side it
+    /// comes from (as the war panel tells it) - from where it will start,
+    /// once the way in is known.
+    pub fn next_raid(&self) -> Option<(u32, &'static str)> {
+        if !self.raids || self.hall.is_none() {
+            return None;
+        }
+        let (cx, cy) = self.centre();
+        let toward = self.find_raid_from().map_or(self.raid_bearing(self.raids_sent).0, |(x, y)| (y - cy).atan2(x - cx));
+        // Eighths of a turn, clockwise from the east (y grows southward).
+        let k = ((toward.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 8.0).round() as usize) % 8;
+        let side = ["THE EAST", "THE SOUTH-EAST", "THE SOUTH", "THE SOUTH-WEST", "THE WEST", "THE NORTH-WEST", "THE NORTH", "THE NORTH-EAST"][k];
+        Some((self.first_raid() + self.raids_sent * RAID_DAYS, side))
+    }
+
+    /// Where the dead come from: those about now, while there are any; else
+    /// where the next raid will.
+    pub fn raid_start(&self) -> Option<(f32, f32)> {
+        self.raid_from.filter(|_| !self.skeletons.is_empty()).or_else(|| self.find_raid_from())
+    }
+
+    /// Where this raid comes from: the first RAIDS_EAST from the east, then
+    /// from the south or the north until RAIDS_SIDES, then from any side -
+    /// so the first defences can be planned. In the valley, out in the
+    /// forest beyond the way in that lies nearest that side, RAID_OUT from
+    /// it; else as far out as there is a way in, up to RAID_DISTANCE from
+    /// the town hall. Somewhere the town hall can be walked to from.
     fn find_raid_from(&self) -> Option<(f32, f32)> {
+        use std::f32::consts::{PI, TAU};
         let (cx, cy) = self.centre();
         let far = self.far.as_ref()?;
+        let (toward, spread) = self.raid_bearing(self.raids_sent);
         let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && far.reaches(x, y) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
         let ways = &self.world.ways_in;
         if !ways.is_empty() {
-            let ((mx, my), (ox, oy)) = ways[(hash2(self.world.seed, 4, 0xDEAD) as usize) % ways.len()];
-            if let Some(r) = [1.0, 0.7, 1.3, 0.4].map(|f| f * RAID_OUT).into_iter().find(|&r| open(mx + ox * r, my + oy * r)) {
-                return Some((mx + ox * r, my + oy * r));
+            let off = |w: &&((f32, f32), (f32, f32))| (((w.0.1 - cy).atan2(w.0.0 - cx) - toward + PI).rem_euclid(TAU) - PI).abs();
+            let mut order: Vec<&((f32, f32), (f32, f32))> = ways.iter().collect();
+            order.sort_by(|a, b| off(a).total_cmp(&off(b)));
+            for &((mx, my), (ox, oy)) in order {
+                if let Some(r) = [1.0, 0.7, 1.3, 0.4].map(|f| f * RAID_OUT).into_iter().find(|&r| open(mx + ox * r, my + oy * r)) {
+                    return Some((mx + ox * r, my + oy * r));
+                }
             }
         }
-        let turn = hash01(self.world.seed, 3, 0xDEAD) * std::f32::consts::TAU;
         for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
             for k in 0..24 {
-                let a = turn + k as f32 * std::f32::consts::TAU / 24.0;
+                // Out from the middle of that side, then either side of it.
+                let off = ((k + 1) / 2) as f32 * spread / 12.0 * if k % 2 == 0 { 1.0 } else { -1.0 };
+                let a = toward + off;
                 let (x, y) = (cx + a.cos() * r, cy + a.sin() * r);
                 if open(x, y) {
                     return Some((x, y));
@@ -367,5 +408,5 @@ impl Game {
 /// Everything burns but stone - the town hall and the armory - and what
 /// lies on the ground.
 fn burns(kind: Kind) -> bool {
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Graveyard)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard)
 }

@@ -16,6 +16,7 @@ pub mod dead;
 pub mod fire;
 pub mod remember;
 pub mod war;
+pub mod drain;
 mod wild;
 
 use crate::config::*;
@@ -47,6 +48,18 @@ impl Default for Census {
     }
 }
 
+/// A horse on its way from one building to another - to a mine short of its
+/// pair, a logistics center with a horse cart, a horse farm - walking, and
+/// kept there once it arrives.
+#[derive(Clone, Debug)]
+pub struct LedHorse {
+    pub x: f32,
+    pub y: f32,
+    pub to: u16,
+    pub path: Vec<(f32, f32)>,
+    pub next: usize,
+}
+
 /// A camp on the road: where a group stopped for the night.
 #[derive(Clone, Copy, Debug)]
 pub struct Camp {
@@ -61,6 +74,17 @@ pub enum Command {
     Bulldoze(f32, f32),
     /// Moves a trade one place up the work order.
     Promote(Kind),
+    /// How many soldiers a garrison is to hold, and whether it may take them
+    /// from the working folk; fewer than it holds are dismissed.
+    Levy(u16, u8, bool),
+    /// How a garrison's soldiers meet the dead.
+    Mode(u16, war::Mode),
+    /// Where a garrison's soldiers stand (None: at the garrison).
+    Rally(u16, Option<(f32, f32)>),
+    /// Where new garrisons send their soldiers to stand, by default.
+    SpawnPoint(Option<(f32, f32)>),
+    /// The troop a war stable trains (only while it holds none).
+    Troop(u16, war::Arm),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
 }
@@ -130,6 +154,8 @@ pub struct Game {
     pub skeletons: Vec<dead::Skeleton>,
     pub raid_from: Option<(f32, f32)>,
     pub raids_sent: u32,
+    /// Marshes drained by drain mills, all told.
+    pub drained: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
     pub raids: bool,
@@ -245,6 +271,13 @@ pub struct Game {
     pantry_spare: bool,
     next_party: u32,
     pub camps: Vec<Camp>,
+    /// Where new garrisons send their soldiers to stand, by default.
+    pub spawn_point: Option<(f32, f32)>,
+    /// For tests and headless scenarios with nobody playing: a stand-in for
+    /// the player raises garrisons and their levies (`stand_in_defence`).
+    pub stand_in: bool,
+    /// Horses walking to where they are to be kept.
+    pub led: Vec<LedHorse>,
     /// Snowmen the children have built, standing till the thaw.
     pub snowmen: Vec<(f32, f32)>,
     /// Forest fires, burning or burned out (`fire.rs`), and where and when
@@ -323,6 +356,7 @@ impl Game {
             skeletons: Vec::new(),
             raid_from: None,
             raids_sent: 0,
+            drained: 0,
             next_skeleton: 0,
             raids: false,
             killed: 0,
@@ -400,6 +434,9 @@ impl Game {
             pantry_spare: false,
             next_party: 1,
             camps: Vec::new(),
+            spawn_point: None,
+            stand_in: false,
+            led: Vec::new(),
             snowmen: Vec::new(),
             wildfires: Vec::new(),
             strikes: Vec::new(),
@@ -484,13 +521,20 @@ impl Game {
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
         }
-        if tick % RECRUIT_TICKS == 29 {
+        if tick % 20 == 13 {
+            self.drain_marshes();
+        }
+        if tick % LEVY_TICKS == 29 {
             self.recruit();
+        }
+        if self.stand_in && tick % 100 == 61 {
+            self.stand_in_defence();
         }
         if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
             self.raise_dead();
         }
         self.celebrate();
+        self.walk_horses();
         self.step_npcs();
         self.step_soldiers();
         self.step_dead();
@@ -551,13 +595,13 @@ impl Game {
             if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {
                 self.market = Some(i as u16);
             }
-            if b.stored >= SLOT_UNITS || b.yard.iter().any(|&y| y >= SLOT_UNITS) {
+            if b.stored >= SLOT_UNITS || b.felled >= SLOT_UNITS || b.yard.iter().any(|&y| y >= SLOT_UNITS) {
                 self.pickups.push(i as u16);
             }
         }
         self.tool_pace = (1.0 + TOOL_BOOST * (self.tools as f32 / hands.max(1) as f32).min(1.0)) * (1.0 + ALE_CHEER * self.cheer);
         self.tool_demand = hands;
-        // One tool in so many wears out each day.
+        // One tool in so many wears out each day (worn out, not moved).
         if self.clock.tick.is_multiple_of(DAY_TICKS as u64) {
             let worn = self.take_near(Cargo::Tools, hands.div_ceil(TOOL_LIFE), self.centre());
             self.tally(Cargo::Tools, 0, worn);
@@ -645,8 +689,28 @@ impl Game {
         n
     }
 
-    /// Takes up to `n` of a good from the stores nearest `at` first: for
-    /// what is used up where nobody carries it, like a fire's logs.
+    /// Does this building keep its goods in the village's stock? A store
+    /// once built - and the town hall even before.
+    pub(crate) fn keeps_stock(&self, i: u16) -> bool {
+        self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind().is_store() && (b.built || self.hall == Some(i)))
+    }
+
+    /// Takes up to `n` of a good kept at building `i` itself: a store's from
+    /// its stock, any other's from the supply haulers set down there
+    /// (`haul::supplies`). Nothing comes from anywhere else.
+    pub(crate) fn take_here(&mut self, i: u16, cargo: Cargo, n: u32) -> u32 {
+        if self.keeps_stock(i) {
+            return self.take(i, cargo, n);
+        }
+        let Some(b) = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()) else { return 0 };
+        let n = n.min(b.goods[cargo as usize]);
+        b.goods[cargo as usize] -= n;
+        n
+    }
+
+    /// Takes up to `n` of a good from the stores nearest `at` first. Only for
+    /// what wears out where it is kept - the village's tools - never for a
+    /// good used somewhere else: that is carried (`haul::supplies`).
     pub(crate) fn take_near(&mut self, cargo: Cargo, n: u32, at: (f32, f32)) -> u32 {
         if n == 0 || self.stock(cargo) == 0 {
             return 0;
@@ -659,20 +723,6 @@ impl Game {
             got += self.take(s, cargo, n - got);
         }
         got
-    }
-
-    /// Puts up to `n` of a good into the stores nearest `at` first, as they
-    /// have room: for what comes in without being carried, like a cleared
-    /// site's timber. Says how much went in.
-    pub(crate) fn put_near(&mut self, cargo: Cargo, n: u32, at: (f32, f32)) -> u32 {
-        let mut put = 0;
-        for s in self.stores_near(at) {
-            if put >= n {
-                break;
-            }
-            put += self.put(s, cargo, n - put);
-        }
-        put
     }
 
     /// Sets the village's stock of a good, all of it in the town hall (beyond
@@ -701,36 +751,57 @@ impl Game {
     /// only while its herd is fed; fed horses beyond the pairs may draw the
     /// horse carts.
     fn feed_horses(&mut self) {
-        let has = |b: &Option<Building>, kind: fn(Kind) -> bool| b.as_ref().is_some_and(|b| b.built && kind(b.kind()));
-        let mines: Vec<usize> = (0..self.buildings.len()).filter(|&i| has(&self.buildings[i], |k| k.quarries().is_some())).collect();
-        for &m in &mines {
-            let Some(at) = self.buildings[m].as_ref().filter(|b| b.yard_clear && (b.horses as u32) < HORSES_PER_MINE).map(|b| (b.pose.x, b.pose.y)) else { continue };
-            let spare = |b: &Building| b.built && (if b.kind() == Kind::Stable { b.horses > STABLE_KEEPS } else { b.horses > 0 && !b.kind().quarries().is_some() });
-            let from = (0..self.buildings.len())
-                .filter(|&i| self.buildings[i].as_ref().is_some_and(spare))
-                .min_by(|&a, &b| {
+        // Where horses are wanted: a pair at every mine whose gin is cleared,
+        // and at a logistics center one for each horse cart it keeps.
+        let wanted: Vec<(usize, u32)> = (0..self.buildings.len())
+            .filter_map(|i| {
+                let b = self.buildings[i].as_ref().filter(|b| b.built)?;
+                let want = match b.kind() {
+                    k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE,
+                    Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
+                    // A war stable: a horse for every rider still to be raised.
+                    Kind::WarStable => b.levy.saturating_sub(b.residents) as u32,
+                    _ => return None,
+                };
+                let have = b.horses as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
+                (have < want).then_some((i, want - have))
+            })
+            .collect();
+        for (to, short) in wanted {
+            for _ in 0..short {
+                let Some(at) = self.buildings[to].as_ref().map(|b| (b.pose.x, b.pose.y)) else { break };
+                // From the nearest horse farm with more than its pair, or a
+                // horse kept at a logistics center or the hall (not the one
+                // that wants it).
+                let spare = |i: usize, b: &Building| b.built && i != to && (if b.kind() == Kind::Stable { b.horses > STABLE_KEEPS } else { b.horses > 0 && matches!(b.kind(), Kind::TownHall | Kind::Logistics | Kind::Farm) });
+                let from = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| spare(i, b))).min_by(|&a, &b| {
                     let d = |i: usize| self.buildings[i].as_ref().map_or(f32::MAX, |b| (b.pose.x - at.0).hypot(b.pose.y - at.1));
                     d(a).total_cmp(&d(b))
                 });
-            if let Some(f) = from {
-                if let Some(b) = self.buildings[f].as_mut() {
+                let Some(f) = from else { break };
+                let Some(door) = self.buildings[f].as_mut().map(|b| {
                     b.horses -= 1;
-                }
-                if let Some(b) = self.buildings[m].as_mut() {
-                    b.horses += 1;
-                }
+                    b.door_px()
+                }) else {
+                    break;
+                };
+                self.send_horse(door, to as u16);
             }
         }
-        let (mut total, mut spare) = (0, 0);
+        // (Counting the horses on their way, and those drawing horse carts.)
+        // (And those the riders ride.)
+        let riders = self.soldiers.iter().filter(|s| s.arm.mounted()).count() as u32;
+        let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1] + riders, 0);
         for i in 0..self.buildings.len() {
-            let Some((at, kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| ((b.pose.x, b.pose.y), b.kind(), b.horses as u32)) else { continue };
-            let hay = self.take_near(Cargo::Hay, horses, at);
-            let grain = self.take_near(Cargo::Grain, horses - hay, at);
+            let Some((kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| (b.kind(), b.horses as u32)) else { continue };
+            // Hay - or grain - kept where they stand, carried there.
+            let hay = self.take_here(i as u16, Cargo::Hay, horses);
+            let grain = self.take_here(i as u16, Cargo::Grain, horses - hay);
             self.tally(Cargo::Hay, 0, hay);
             self.tally(Cargo::Grain, 0, grain);
             let fed = hay + grain == horses;
             total += horses;
-            if fed && kind.quarries().is_none() {
+            if fed && kind.quarries().is_none() && kind != Kind::WarStable {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
             }
             if let Some(b) = self.buildings[i].as_mut() {
@@ -744,21 +815,6 @@ impl Game {
         (self.horses, self.spare_horses) = (total, spare);
     }
 
-    /// The travellers at a tavern tonight came on horseback, one horse to
-    /// every two: tied at its rail with hay from the stores nearest, three at
-    /// most. With no hay to set out, no horse is tied there.
-    fn stable_travellers(&mut self) {
-        for i in 0..self.buildings.len() {
-            let Some(at) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::Tavern).map(|b| (b.pose.x, b.pose.y)) else { continue };
-            let guests = self.npcs.iter().filter(|n| n.guest && n.at == i as u16).count() as u32;
-            let horses = guests.div_ceil(2).min(crate::sim::building::TAVERN_HORSES.len() as u32);
-            let hay = self.take_near(Cargo::Hay, horses, at);
-            self.tally(Cargo::Hay, 0, hay);
-            if let Some(b) = self.buildings[i].as_mut() {
-                b.tied = hay as u8;
-            }
-        }
-    }
 
     /// Up to eight places for a market's other stalls: on open ground (no
     /// building, water, road or tree, clear of the other stalls) within 60 px,
@@ -812,23 +868,72 @@ impl Game {
     /// Horses wanted that are not yet there: a pair at every mine, and one
     /// for every horse cart, less the spare ones.
     pub fn horses_wanted(&self) -> u32 {
-        let at_mines: u32 = self.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some()).map(|b| HORSES_PER_MINE.saturating_sub(b.horses as u32)).sum();
+        let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u32;
+        let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter(|(_, b)| b.built && b.kind().quarries().is_some()).map(|(i, b)| HORSES_PER_MINE.saturating_sub(b.horses as u32 + coming(i))).sum();
         let carts = (self.horse_carts + self.carts_out[1]).saturating_sub(self.spare_horses);
         at_mines + carts
     }
 
     /// Where a horse that came with a wagon is kept: at the nearest horse
-    /// farm, else a logistics center, else the town hall.
-    pub(crate) fn stable_horse(&mut self, at: (f32, f32)) {
+    /// farm, else a farm with room in its pen (FARM_HORSES), else a
+    /// logistics center, else the town hall.
+    pub fn stable_horse(&mut self, at: (f32, f32)) {
         let d = |b: &Building| (b.pose.x - at.0).hypot(b.pose.y - at.1);
-        let pick = [Kind::Stable, Kind::Logistics, Kind::TownHall].into_iter().find_map(|kind| {
-            (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == kind)).min_by(|&a, &b| {
+        let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u8;
+        let room = |i: usize, b: &Building| b.kind() != Kind::Farm || b.horses + coming(i) < FARM_HORSES;
+        let pick = [Kind::Stable, Kind::Farm, Kind::Logistics, Kind::TownHall].into_iter().find_map(|kind| {
+            (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == kind && room(i, b))).min_by(|&a, &b| {
                 d(self.buildings[a].as_ref().unwrap()).total_cmp(&d(self.buildings[b].as_ref().unwrap()))
             })
         });
-        if let Some(b) = pick.and_then(|i| self.buildings[i].as_mut()) {
-            b.horses = b.horses.saturating_add(1);
+        if let Some(to) = pick {
+            self.send_horse(at, to as u16);
             self.horses += 1;
+        }
+    }
+
+    /// Sets a horse walking from a point to a building, by the building's
+    /// way-field (straight, if it has none).
+    pub(crate) fn send_horse(&mut self, from: (f32, f32), to: u16) {
+        let Some(door) = self.buildings.get(to as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { return };
+        let mut path = Vec::new();
+        let seed = hash2(to as u32, self.clock.tick as u32, 0x48);
+        let routed = self.fields.get(to as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, door, false, seed, STRAY, &mut path));
+        if !routed {
+            path = vec![door];
+        }
+        self.led.push(LedHorse { x: from.0, y: from.1, to, path, next: 0 });
+    }
+
+    /// The horses on their way walk on; one that arrives is kept there (or,
+    /// its building gone, sent on to another).
+    fn walk_horses(&mut self) {
+        let mut led = std::mem::take(&mut self.led);
+        let mut arrived = Vec::new();
+        led.retain_mut(|h| {
+            let Some(&(tx, ty)) = h.path.get(h.next) else {
+                arrived.push((h.to, (h.x, h.y)));
+                return false;
+            };
+            let (dx, dy) = (tx - h.x, ty - h.y);
+            let d = dx.hypot(dy);
+            if d <= NPC_SPEED {
+                (h.x, h.y) = (tx, ty);
+                h.next += 1;
+            } else {
+                (h.x, h.y) = (h.x + dx / d * NPC_SPEED, h.y + dy / d * NPC_SPEED);
+            }
+            true
+        });
+        self.led = led;
+        for (to, at) in arrived {
+            match self.buildings.get_mut(to as usize).and_then(|b| b.as_mut()) {
+                Some(b) => b.horses = b.horses.saturating_add(1),
+                None => {
+                    self.horses -= 1;
+                    self.stable_horse(at);
+                }
+            }
         }
     }
 
@@ -859,20 +964,22 @@ impl Game {
     pub fn armament(&self, smith: Kind) -> Option<Cargo> {
         let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
         let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
+        // War stables, by the troop each trains: room for riders, as a garrison's.
+        let ride = |arm: war::Arm| garrisons(Kind::WarStable).filter(|b| b.troop == arm).map(|b| (b.levy as u32).saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
         let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                let (spears, swords) = (room(Kind::Barracks), room(Kind::Swordsmen));
-                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + spears + swords;
+                let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + ride(war::Arm::Raider));
+                let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + spears + swords;
                 vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords), (Cargo::Swords, swords), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
-                let (free, bowmen) = (room(Kind::Archery), garrisons(Kind::Archery).map(|b| b.residents as u32).sum::<u32>());
+                let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron, else wooden ones.
                 let arrows = if self.iron > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
             }
-            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + room(Kind::Archery))],
+            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
             _ => return None,
         };
         // Arrows are counted together, of whichever kind.
@@ -967,6 +1074,7 @@ impl Game {
         let own = output_of(b).map(|cargo| (cargo, b.stored));
         own.into_iter()
             .chain(yard)
+            .chain([(Cargo::Wood, b.felled)])
             .filter(|&(cargo, amount)| amount >= SLOT_UNITS && self.stock(cargo) < self.capacity(cargo))
             .max_by_key(|&(_, amount)| amount)
     }
@@ -1020,6 +1128,14 @@ impl Game {
                 Ok(())
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
+            Command::Levy(garrison, count, workers) => self.set_levy(garrison, count, workers),
+            Command::Mode(garrison, mode) => self.set_mode(garrison, mode),
+            Command::Rally(garrison, at) => self.set_rally(garrison, at),
+            Command::Troop(stable, arm) => self.set_troop(stable, arm),
+            Command::SpawnPoint(at) => {
+                self.spawn_point = at;
+                Ok(())
+            }
         }
     }
 
@@ -1063,9 +1179,129 @@ impl Game {
         (0..n)
             .map(|i| {
                 let t = (i as f32 + 0.5) * step;
-                Pose { span: 0, kind: Kind::Wall, x: from.0 + ux * t, y: from.1 + uy * t, dx: uy, dy: -ux }
+                Pose { mirror: false, span: 0, kind: Kind::Wall, x: from.0 + ux * t, y: from.1 + uy * t, dx: uy, dy: -ux }
             })
             .collect()
+    }
+
+    /// A wall from `from` to `to` bent through `bend` (a quadratic curve that
+    /// passes through it halfway): pieces laid end to end along the curve,
+    /// each along its own chord. With no bend, a straight `wall_line`.
+    pub fn wall_curve(&self, from: (f32, f32), bend: Option<(f32, f32)>, to: (f32, f32)) -> Vec<Pose> {
+        let Some(m) = bend else { return self.wall_line(from, to) };
+        let c = (2.0 * m.0 - (from.0 + to.0) / 2.0, 2.0 * m.1 - (from.1 + to.1) / 2.0);
+        let at = |t: f32| {
+            let s = 1.0 - t;
+            (s * s * from.0 + 2.0 * s * t * c.0 + t * t * to.0, s * s * from.1 + 2.0 * s * t * c.1 + t * t * to.1)
+        };
+        // The curve sampled finely, and the length along it to each sample.
+        const SAMPLES: usize = 128;
+        let pts: Vec<(f32, f32)> = (0..=SAMPLES).map(|k| at(k as f32 / SAMPLES as f32)).collect();
+        let mut run = vec![0.0f32];
+        for k in 1..pts.len() {
+            run.push(run[k - 1] + (pts[k].0 - pts[k - 1].0).hypot(pts[k].1 - pts[k - 1].1));
+        }
+        let len = run[SAMPLES];
+        if len < 1.0 {
+            return Vec::new();
+        }
+        let point_at = |s: f32| {
+            let k = run.partition_point(|&r| r < s).clamp(1, SAMPLES);
+            let f = ((s - run[k - 1]) / (run[k] - run[k - 1]).max(1e-6)).clamp(0.0, 1.0);
+            (pts[k - 1].0 + (pts[k].0 - pts[k - 1].0) * f, pts[k - 1].1 + (pts[k].1 - pts[k - 1].1) * f)
+        };
+        let n = (len / WALL_PIECE).ceil().max(1.0) as usize;
+        (0..n)
+            .map(|i| {
+                let (a, b) = (point_at(len * i as f32 / n as f32), point_at(len * (i + 1) as f32 / n as f32));
+                let d = (b.0 - a.0).hypot(b.1 - a.1).max(1e-6);
+                let (ux, uy) = ((b.0 - a.0) / d, (b.1 - a.1) / d);
+                Pose { mirror: false, span: 0, kind: Kind::Wall, x: (a.0 + b.0) / 2.0, y: (a.1 + b.1) / 2.0, dx: uy, dy: -ux }
+            })
+            .collect()
+    }
+
+    /// A moat piece before wall piece `w`: along it, on its outside (away
+    /// from the middle of the village), MOAT_GAP out from its face.
+    fn moat_before(&self, w: &Pose) -> Pose {
+        let (cx, cy) = self.centre();
+        let out = if (w.x - cx) * w.dx + (w.y - cy) * w.dy >= 0.0 { 1.0 } else { -1.0 };
+        let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
+        Pose { mirror: false, span: 0, kind: Kind::Moat, x: w.x + w.dx * out * off, y: w.y + w.dy * out * off, dx: w.dx * out, dy: w.dy * out }
+    }
+
+    /// A moat drawn from `from` to `to` (bent through `bend`, as a wall is).
+    /// A piece near a wall follows that wall on its outside instead - and
+    /// none is dug before a gate, so the way through stays open.
+    pub fn moat_curve(&self, from: (f32, f32), bend: Option<(f32, f32)>, to: (f32, f32)) -> Vec<Pose> {
+        let mut used = Vec::new();
+        let mut out = Vec::new();
+        // (Moat pieces are laid at the moat's length along the line.)
+        for p in self.wall_curve(from, bend, to) {
+            let near = (0..self.buildings.len())
+                .filter_map(|i| self.buildings[i].as_ref().filter(|b| matches!(b.kind(), Kind::Wall | Kind::Gate)).map(|b| (i, b, (b.pose.x - p.x).hypot(b.pose.y - p.y))))
+                .filter(|&(.., d)| d < WALL_PIECE)
+                .min_by(|a, b| a.2.total_cmp(&b.2));
+            match near {
+                Some((_, b, _)) if b.kind() == Kind::Gate => {}
+                Some((i, b, _)) => {
+                    if !used.contains(&i) {
+                        used.push(i);
+                        out.push(self.moat_before(&b.pose));
+                    }
+                }
+                None => out.push(Pose { kind: Kind::Moat, ..p }),
+            }
+        }
+        out
+    }
+
+    /// The moat for the whole wall that piece `start` is part of: a piece
+    /// before every wall piece joined to it, end to end, on the outside; a
+    /// piece more at each bend, so it stays closed; a gap before each gate.
+    pub fn moat_along(&self, start: u16) -> Vec<Pose> {
+        let fort = |i: usize| self.buildings[i].as_ref().filter(|b| matches!(b.kind(), Kind::Wall | Kind::Gate));
+        let mut run = vec![start as usize];
+        let mut k = 0;
+        while k < run.len() {
+            let Some(a) = fort(run[k]).map(|b| b.pose) else { break };
+            for i in 0..self.buildings.len() {
+                if !run.contains(&i) && fort(i).is_some_and(|b| (b.pose.x - a.x).hypot(b.pose.y - a.y) < WALL_PIECE * 1.15) {
+                    run.push(i);
+                }
+            }
+            k += 1;
+        }
+        let mut out = Vec::new();
+        for (k, &i) in run.iter().enumerate() {
+            let Some(b) = fort(i) else { continue };
+            if b.kind() == Kind::Gate {
+                continue;
+            }
+            let here = self.moat_before(&b.pose);
+            out.push(here);
+            // At a bend to a neighbour (not a gate), one more piece across it.
+            for &j in &run[k + 1..] {
+                let Some(n) = fort(j).filter(|n| n.kind() == Kind::Wall && (n.pose.x - b.pose.x).hypot(n.pose.y - b.pose.y) < WALL_PIECE * 1.15) else { continue };
+                let there = self.moat_before(&n.pose);
+                if here.dx * there.dx + here.dy * there.dy < 0.97 {
+                    let (nx, ny) = (here.dx + there.dx, here.dy + there.dy);
+                    let l = nx.hypot(ny).max(1e-6);
+                    // Off the joint where the two wall pieces meet, along
+                    // the bend's middle, as far out as the rest of the moat.
+                    let ends = |p: &Pose| [p.world(WALL_PIECE / 2.0, 0.0), p.world(-WALL_PIECE / 2.0, 0.0)];
+                    let joint = ends(&b.pose)
+                        .into_iter()
+                        .flat_map(|a| ends(&n.pose).map(|c| (a, c)))
+                        .min_by(|p, q| (p.0.0 - p.1.0).hypot(p.0.1 - p.1.1).total_cmp(&(q.0.0 - q.1.0).hypot(q.0.1 - q.1.1)))
+                        .map(|(a, c)| ((a.0 + c.0) / 2.0, (a.1 + c.1) / 2.0))
+                        .unwrap_or((b.pose.x, b.pose.y));
+                    let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
+                    out.push(Pose { x: joint.0 + nx / l * off, y: joint.1 + ny / l * off, dx: nx / l, dy: ny / l, ..here });
+                }
+            }
+        }
+        out
     }
 
     /// Marks out a building site. It becomes a building once villagers have
@@ -1110,7 +1346,14 @@ impl Game {
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
+            drain: None,
             seat_next: 0,
+            levy: 0,
+            levy_workers: false,
+            // A war stable starts with raiders, who ride out against the dead anywhere.
+            mode: if pose.kind == Kind::WarStable { war::Mode::World } else { war::Mode::Close },
+            rally: None,
+            troop: war::Arm::Raider,
             tied: 0,
             stalls: Vec::new(),
             raised: 0,
@@ -1124,6 +1367,7 @@ impl Game {
             goods: [0; GOODS],
             trail: Vec::new(),
             yard: [0; 6],
+            felled: 0,
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
                 _ => None,
@@ -1154,9 +1398,23 @@ impl Game {
             if n.state == State::Home {
                 continue;
             }
+            // Anyone standing where it goes walks off it, to the nearest clear spot.
             let under = pose.contains(n.x, n.y, 1.5);
             if under {
-                (n.x, n.y) = door_px;
+                let off = (1..48).flat_map(|r| (0..16).map(move |k| (r, k))).map(|(r, k)| {
+                    let a = k as f32 / 16.0 * std::f32::consts::TAU;
+                    (n.x + a.cos() * r as f32, n.y + a.sin() * r as f32)
+                });
+                let world = &self.world;
+                let clear = |&(x, y): &(f32, f32)| {
+                    world.inside(x as i32, y as i32) && {
+                        let i = world.idx(x as usize, y as usize);
+                        world.cover[i] < C_BUILDING && !is_water(world.ground[i]) && !pose.contains(x, y, 2.0)
+                    }
+                };
+                let exit = off.into_iter().find(clear).unwrap_or(door_px);
+                (n.path, n.next, n.dest, n.at, n.state) = (vec![exit], 0, NONE, NONE, State::ToStore);
+                continue;
             }
             let mut from = (n.x, n.y);
             let blocked = n.path.iter().skip(n.next).any(|&to| {
@@ -1193,9 +1451,17 @@ impl Game {
                 self.npcs[k].dies = self.npcs[k].born + LIFE_DAYS.1 as i32;
             }
         }
-        // The trees that stood on the site are the first of its timber, in the
-        // store nearest it (for a town hall, the hall itself).
-        let timber = self.put_near(Cargo::Wood, timber, (pose.x, pose.y));
+        // The trees that stood on the site are the first of its timber: they
+        // lie on it for its builders (a town hall keeps them in store), and
+        // what they do not need is carried off.
+        let timber = if self.keeps_stock(idx as u16) {
+            self.put(idx as u16, Cargo::Wood, timber)
+        } else if let Some(b) = self.buildings[idx].as_mut() {
+            b.felled = timber.min(u8::MAX as u32) as u8;
+            b.felled as u32
+        } else {
+            0
+        };
         self.tally(Cargo::Wood, timber, 0);
         Ok(idx as u16)
     }
@@ -1208,7 +1474,7 @@ impl Game {
         let Some(pose) = self.buildings[hall as usize].as_ref().map(|b| b.pose) else { return };
         for side in [1.0, -1.0] {
             let (x, y) = pose.world(side * HALL_WELL.0, HALL_WELL.1);
-            let well = Pose { span: 0, kind: Kind::Well, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: pose.dx, dy: pose.dy };
+            let well = Pose { mirror: false, span: 0, kind: Kind::Well, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: pose.dx, dy: pose.dy };
             if self.place(well).is_ok() {
                 return;
             }
@@ -1239,6 +1505,12 @@ impl Game {
         if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
+        }
+        // A new garrison sends its soldiers to the spawn point, if one is set.
+        if war::is_garrison(kind)
+            && let Some(b) = self.buildings[idx as usize].as_mut()
+        {
+            b.rally = self.spawn_point;
         }
         // A market the villagers set up looks for room for its other stalls.
         if kind == Kind::Market && pose.span == 1 {
@@ -1315,8 +1587,10 @@ impl Game {
             }
             if n.job == idx {
                 n.job = NONE;
-                // Nobody is left standing out on a pier that is gone.
-                if n.state == State::Work {
+                // Nobody is left out on a pier that is gone: whoever stands
+                // on water now is set ashore (the only way back there is).
+                let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
+                if n.state == State::Work && is_water(self.world.ground[i]) {
                     (n.x, n.y) = b.door_px();
                 }
             }
@@ -1686,19 +1960,15 @@ impl Game {
     fn tend_herds(&mut self, day: u32) {
         const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
         for i in 0..self.buildings.len() {
-            // Pigs eat grain - or food - from the stores nearest the farm.
+            // Pigs eat the grain carried to the farm for them.
             let pigs = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::Farm).and_then(|b| {
                 let s = b.sweep.as_ref().filter(|s| s.fenced && s.animals == PIGS)?;
-                Some(((s.herd as u32 * 3).div_ceil(5), (b.pose.x, b.pose.y)))
+                Some((s.herd as u32 * 3).div_ceil(5))
             });
-            let fed = pigs.is_some_and(|(feed, at)| {
-                let cargo = if self.grain >= feed { Cargo::Grain } else { Cargo::Food };
-                if self.stock(cargo) < feed {
-                    return false;
-                }
-                let eaten = self.take_near(cargo, feed, at);
-                self.flow[cargo as usize][1] += eaten;
-                true
+            let fed = pigs.is_some_and(|feed| {
+                let eaten = self.take_here(i as u16, Cargo::Grain, feed);
+                self.flow[Cargo::Grain as usize][1] += eaten;
+                eaten == feed
             });
             let Some(b) = self.buildings[i].as_mut().filter(|b| b.built && b.kind() == Kind::Farm) else { continue };
             let Some(sweep) = b.sweep.as_mut().filter(|s| s.fenced) else { continue };
@@ -1757,7 +2027,8 @@ impl Game {
         }
 
         // Water for the day: a house beside open water drinks from it; any
-        // other draws a unit from the market near it, or else from the stores.
+        // other draws a unit from the market near it, or else from what its
+        // people have carried home.
         let mut wet = vec![false; self.buildings.len()];
         let mut drawn = 0;
         let markets: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Market)).collect();
@@ -1772,7 +2043,7 @@ impl Game {
                         m.goods[Cargo::Water as usize] -= 1;
                     }
                     wet[i] = true;
-                } else if self.take_near(Cargo::Water, 1, (x, y)) == 1 {
+                } else if self.take_here(i as u16, Cargo::Water, 1) == 1 {
                     drawn += 1;
                     wet[i] = true;
                 }
@@ -1834,13 +2105,17 @@ impl Game {
         // warm half of the year.
         if (season == SUMMER || season == AUTUMN) && day.is_multiple_of(GARDEN_DAYS) {
             let harvest = day / GARDEN_DAYS;
-            let homes: Vec<(f32, f32, u32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0).map(|b| (b.pose.x, b.pose.y, b.pose.garden_food(harvest))).collect();
-            let grown: u32 = homes.into_iter().map(|(x, y, food)| self.put_near(Cargo::Food, food, (x, y))).sum();
+            // What grows goes straight into the house's own pantry.
+            let mut grown = 0;
+            for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0) {
+                let food = b.pose.garden_food(harvest);
+                b.goods[Cargo::Food as usize] += food;
+                grown += food;
+            }
             self.tally(Cargo::Food, grown, 0);
         }
         self.tend_herds(day);
         self.feed_horses();
-        self.stable_travellers();
         self.gather_settlers();
         self.grow_saplings();
         self.world.fill_ruts();
@@ -1905,17 +2180,19 @@ impl Game {
                 }
                 continue;
             }
-            // The town hall burns coal, or wood, from the stores nearest it.
-            hall = Some((need, wanted, before, (b.pose.x, b.pose.y)));
+            // The town hall burns coal, or wood, from its own store.
+            hall = Some((need, wanted, before));
         }
-        if let Some((mut need, wanted, before, at)) = hall {
+        if let Some((mut need, wanted, before)) = hall
+            && let Some(h) = self.hall
+        {
             while need > 0 {
                 if self.embers > 0 {
                     self.embers -= 1;
-                } else if self.take_near(Cargo::Coal, 1, at) == 1 {
+                } else if self.take(h, Cargo::Coal, 1) == 1 {
                     self.embers += COAL_HEAT - 1;
                     self.flow[Cargo::Coal as usize][1] += 1;
-                } else if self.take_near(Cargo::Wood, 1, at) == 1 {
+                } else if self.take(h, Cargo::Wood, 1) == 1 {
                     self.flow[Cargo::Wood as usize][1] += 1;
                 } else {
                     break;
@@ -1936,9 +2213,8 @@ impl Game {
     fn fuel_fires(&mut self, season: usize) {
         let pits: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::FirePit)).collect();
         for i in pits {
-            let Some(at) = self.buildings[i].as_ref().map(|b| (b.pose.x, b.pose.y)) else { continue };
-            // Logs from the stores nearest the fire.
-            let burnt = self.take_near(Cargo::Wood, FIRE_LOGS[season], at);
+            // Logs carried to the fire and stacked by it.
+            let burnt = self.take_here(i as u16, Cargo::Wood, FIRE_LOGS[season]);
             self.flow[Cargo::Wood as usize][1] += burnt;
             if let Some(b) = self.buildings[i].as_mut() {
                 b.heat = if burnt > 0 { 255 } else { 0 };
@@ -2097,15 +2373,15 @@ impl Game {
             // that is higher than where this villager works now.
             let trade = kind_at(&self.buildings, n.job);
             let below = if n.job == NONE { jobs.len() } else { trade.map_or(0, |k| rank[k as usize]) };
-            let found = if looking && grown { jobs[..below].iter().enumerate().find_map(|(r, list)| nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))) } else { None };
+            // (A fisher out in the boat finishes the trip first.)
+            let afloat = n.state == State::Work && trade == Some(Kind::Dock);
+            let found = if looking && grown && !afloat { jobs[..below].iter().enumerate().find_map(|(r, list)| nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))) } else { None };
             if let Some((r, k, j)) = found {
                 if let Some(Some(old)) = self.buildings.get_mut(n.job as usize) {
                     old.workers = old.workers.saturating_sub(1);
-                    // Whatever was being done there is dropped.
+                    // Whatever was being done there is dropped - where it was
+                    // being done: they walk on from there.
                     if matches!(n.state, State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage) {
-                        if n.state == State::Work {
-                            (n.x, n.y) = old.door_px();
-                        }
                         n.state = State::Wait;
                         n.timer = 0;
                         n.at = NONE;
@@ -2286,6 +2562,8 @@ impl Game {
                 n.party = party;
                 if let Some(to) = exit {
                     (n.guest, n.exit) = (true, to);
+                    // The first of travellers rides; they lead the horse in.
+                    n.horse = (k == 0) as u8;
                 } else if k >= size - children {
                     n.born = day - young;
                 }
@@ -2294,6 +2572,10 @@ impl Game {
         let came = (self.npcs.len() - first) as u32;
         if let Some(n) = self.npcs.get_mut(first).filter(|_| exit.is_none() && came >= WAGON_GROUP) {
             n.wagon = true;
+        }
+        // A large group leads a horse in besides the wagon's.
+        if let Some(n) = self.npcs.get_mut(first + 1).filter(|_| exit.is_none() && came >= HORSE_GROUP) {
+            n.horse = 1;
         }
         self.next_party += (came > 0) as u32;
         came

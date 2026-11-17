@@ -174,7 +174,11 @@ pub const IMMIGRANTS_PER_DAY: f32 = 6.0;
 pub const IMMIGRANTS_WAITING: f32 = 24.0;
 pub const GROUP_MIN: u32 = 4;
 pub const GROUPS_PER_DAY: u8 = 1;
-pub const WAGON_GROUP: u32 = 10;
+pub const WAGON_GROUP: u32 = 6;
+/// A group of HORSE_GROUP or more leads a second horse in besides.
+pub const HORSE_GROUP: u32 = 10;
+/// A farm keeps up to FARM_HORSES spare horses in its pen.
+pub const FARM_HORSES: u8 = 2;
 pub const WAGON_FOOD: u32 = 60;
 /// Nobody walks the roads by night: whoever is still more than CAMP_FAR from
 /// the town hall at bedtime makes camp - a fire, and a tent for every two -
@@ -365,6 +369,19 @@ pub const WATER_REACH: f32 = 200.0;
 pub const WATER_DRY: i32 = 10;
 /// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
 pub const MILL_WATER: f32 = 30.0;
+/// A house away from open water keeps up to HOUSE_WATER days of water,
+/// carried home from the stores by its people of an evening.
+pub const HOUSE_WATER: u32 = 4;
+/// A drain mill stands by the river at the edge of a marsh. Once built it
+/// digs DRAIN_DITCHES ditches out through the marsh toward the mill over
+/// DITCH_TICKS, then dries the marsh joined to it within DRAIN_REACH,
+/// farthest first and the mill's own ground last: DRAIN_NORMAL pixels take
+/// a year (a smaller marsh is done sooner, never under a season). Drained
+/// ground is lush grass for good; the mill then grinds as a windmill.
+pub const DRAIN_REACH: f32 = 220.0;
+pub const DRAIN_DITCHES: usize = 6;
+pub const DITCH_TICKS: u64 = 2 * DAY_TICKS as u64;
+pub const DRAIN_NORMAL: u64 = 20_000;
 
 /// Villagers build a wooden bridge over the river once they are this many,
 /// and another for every PEOPLE_PER_BRIDGE more, at least BRIDGE_SPACING
@@ -428,6 +445,25 @@ pub const ARROWS_CARRIED: u32 = 60;
 /// people. A soldier is paid SOLDIER_PAY coin a day and eats from the
 /// stores; by day the first DRILL_PLACES of each garrison drill in its yard.
 pub const RECRUIT_TICKS: u64 = 1800;
+/// A garrison raises the levy the player set it, one recruit every
+/// LEVY_TICKS, while its kit is in its own store; it keeps GARRISON_KIT of
+/// each piece of kit and GARRISON_FOOD of each food for its soldiers.
+pub const LEVY_TICKS: u64 = 120;
+pub const GARRISON_KIT: u32 = 20;
+pub const GARRISON_FOOD: u32 = 40;
+/// The dead come from the east the first RAIDS_EAST times, then from the
+/// south or the north until RAIDS_SIDES, then from any side.
+pub const RAIDS_EAST: u32 = 2;
+pub const RAIDS_SIDES: u32 = 4;
+/// A garrison's soldiers in Close mode go out against the dead within
+/// CLOSE_REACH of where they stand (their rally point, or the garrison).
+pub const CLOSE_REACH: f32 = 500.0;
+/// A field camp keeps CAMP_FOOD of each food, CAMP_WATER of water and
+/// CAMP_ARROWS sheaves of arrows for the soldiers stationed by it; it is
+/// struck a day after the last of them has gone.
+pub const CAMP_FOOD: u32 = 60;
+pub const CAMP_WATER: u32 = 60;
+pub const CAMP_ARROWS: u32 = 30;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
 /// them - what keeps the soldiers and the guards.
 pub const TAX_ADULTS: u32 = 5;
@@ -452,6 +488,19 @@ pub const LANCE_SIZE: usize = 20;
 pub const LANCE_FRONT: usize = 5;
 pub const MUSTER_TICKS: u64 = 600;
 pub const LANCE_PACE: f32 = 0.8;
+/// A war stable trains one troop at a time: up to RAIDERS_SIZE raiders, or
+/// up to GARRISON_SIZE cavalry or horse archers. Each rider needs a horse,
+/// brought to the stable, and goes RIDE_PACE times a soldier's pace while
+/// the horse is fed (a bale of hay, or grain, a day); horse and rider take
+/// RIDER_WOUNDS more blows; a cavalryman's lance strikes for CHARGE_HIT.
+pub const RAIDERS_SIZE: u32 = 10;
+pub const RIDE_PACE: f32 = 2.0;
+pub const RIDER_WOUNDS: u8 = 2;
+pub const CHARGE_HIT: u8 = 3;
+/// Mounted bowmen keep the dead off: closer than KEEP_OFF, their lance falls
+/// back. Raiders charge in with the sword once their arrows are gone, or
+/// when they cannot fall back.
+pub const KEEP_OFF: f32 = 45.0;
 pub const LANCE_FIELD_CELLS: usize = 200;
 /// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
 /// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every
@@ -540,6 +589,12 @@ pub const SWORDSMEN_PEOPLE: usize = 100;
 /// a piece the living pass through; the dead have to burn it.
 pub const WALL_PIECE: f32 = 24.0;
 pub const WALL_DEPTH: f32 = 12.0;
+/// A moat is dug in pieces MOAT_PIECE long and MOAT_DEPTH across (longer
+/// than a wall's, so they overlap round the outside of a bend), MOAT_GAP
+/// out from the face of the wall it follows.
+pub const MOAT_PIECE: f32 = 28.0;
+pub const MOAT_DEPTH: f32 = 10.0;
+pub const MOAT_GAP: f32 = 2.0;
 /// A wooden tower, as big as a house, has places on top for TOWER_ARCHERS,
 /// and keeps arrows for them five times over (TOWER_ARROWS sheaves). The
 /// town guards on duty man the towers, shooting with the tower's own bows

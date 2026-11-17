@@ -141,6 +141,8 @@ impl Pal {
                 ground[g][lvl] = scale(ground[g][lvl], soak);
             }
             ground[G_ROAD as usize][lvl] = scale(ground[G_ROAD as usize][lvl], soak);
+            // A ditch: water running thin over a muddy bed.
+            ground[G_DITCH as usize][lvl] = mix(water, [150, 178, 190], 0.3);
         }
 
         // --- Trees ----------------------------------------------------------
@@ -204,10 +206,11 @@ impl Pal {
         mat[M_GARDEN as usize] = [88, 70, 50];
         mat[M_STAKE as usize] = [112, 80, 50];
         mat[M_WALK as usize] = [150, 112, 70];
-        mat[M_GATE as usize] = [96, 66, 40];
+        mat[M_GATE as usize] = [128, 102, 72];
         mat[M_STAKE_LIT as usize] = [146, 108, 66];
         mat[M_GRAVE as usize] = [92, 70, 50];
         mat[M_GRAVE_OLD as usize] = scale(mix(grass, [92, 70, 50], 0.35), 0.92);
+        mat[M_MOAT as usize] = [46, 70, 86];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
         mat[M_WINDOW as usize] = if day < 0.5 { [250, 186, 96] } else { [62, 74, 84] };

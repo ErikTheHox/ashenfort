@@ -11,7 +11,9 @@ use crate::sim::{Command, Game};
 
 /// The town screen: its width for clicks, and the line its work order starts on.
 const PEOPLE_W: i32 = 112;
-const ORDER_LINE: i32 = 4;
+const ORDER_LINE: i32 = 5;
+/// The town screen's line that opens the war panel.
+const WAR_LINE: i32 = 3;
 /// A store's panel: how many goods to a column, a column's width, and the
 /// lines above the goods.
 const STORE_ROWS: usize = 13;
@@ -25,6 +27,23 @@ pub enum Tool {
     None,
     Build(Kind),
     Bulldoze,
+    /// Placing a garrison's rally flag, or the spawn point, on the map.
+    Rally(u16),
+    SpawnPoint,
+}
+
+/// What a click on the war panel does.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum WarAct {
+    Spawn,
+    SpawnClear,
+    Levy(u16, i8),
+    Workers(u16),
+    Mode(u16),
+    Rally(u16),
+    RallyClear(u16),
+    Troop(u16),
+    Map,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -37,6 +56,11 @@ pub enum Key {
     People,
     /// Turns the house tool's snapping into rows on or off.
     Snap,
+    /// R and F: flips the building in hand side to side - or, if it looks
+    /// the same flipped, turns it a quarter, one way or the other.
+    Flip(i8),
+    /// The war map on or off.
+    WarMap,
 }
 
 /// What the player did this frame. Mouse position is in framebuffer pixels.
@@ -71,16 +95,17 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("V WELL", Tool::Build(Kind::Well)),
             ("P FIRE PIT", Tool::Build(Kind::FirePit)),
             ("K TAVERN", Tool::Build(Kind::Tavern)),
-            ("R MARKET", Tool::Build(Kind::Market)),
+            (", MARKET", Tool::Build(Kind::Market)),
         ],
     ),
     (
         "FOOD",
         &[
-            ("F FARM", Tool::Build(Kind::Farm)),
+            (". FARM", Tool::Build(Kind::Farm)),
             ("U FORAGER", Tool::Build(Kind::Hunter)),
             ("O DOCK", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
+            ("DRAIN MILL", Tool::Build(Kind::DrainMill)),
             ("B BAKERY", Tool::Build(Kind::Bakery)),
             ("6 BREWERY", Tool::Build(Kind::Brewery)),
         ],
@@ -89,7 +114,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
         "INDUSTRY",
         &[
             ("L WOODCUT", Tool::Build(Kind::Woodcutter)),
-            ("M STONE", Tool::Build(Kind::Mine)),
+            ("/ STONE", Tool::Build(Kind::Mine)),
             ("C COAL", Tool::Build(Kind::CoalMine)),
             ("I IRON", Tool::Build(Kind::IronMine)),
             ("Y SMITHY", Tool::Build(Kind::Smithy)),
@@ -121,8 +146,11 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
             ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
             ("WALL", Tool::Build(Kind::Wall)),
+            ("MOAT", Tool::Build(Kind::Moat)),
             ("GATE", Tool::Build(Kind::Gate)),
             ("TOWER", Tool::Build(Kind::Tower)),
+            ("WAR", Tool::Build(Kind::ChamberOfWar)),
+            ("WAR STABLE", Tool::Build(Kind::WarStable)),
         ],
     ),
 ];
@@ -1120,11 +1148,15 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Weaponsmith => &["A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
+        Kind::ChamberOfWar => &["COMMAND THE GARRISONS: LEVIES, ORDERS, RALLY POINTS", "CLICK IT TO OPEN THE WAR PANEL"],
+        Kind::WarStable => &["TRAINS RIDERS: 10 RAIDERS, OR 60 CAVALRY, OR 60 HORSE ARCHERS", "EACH NEEDS A HORSE BROUGHT HERE, AND HAY; RAIDERS RIDE OUT ANYWHERE", "RAIDERS SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         Kind::Swordsmen => &["RECRUITS AND HOUSES UP TO 60 SWORDSMEN", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
-        Kind::Wall => &["A PALISADE: CLICK WHERE IT STARTS, THEN WHERE EACH LENGTH ENDS - RIGHT CLICK TO STOP", "THE DEAD MUST GO ROUND, OR BURN THEIR WAY THROUGH - 6 WOOD EVERY 24 PX"],
+        Kind::Wall => &["A PALISADE: CLICK WHERE IT STARTS, THEN WHERE EACH LENGTH ENDS - DRAG THAT CLICK TO BEND IT - RIGHT CLICK TO STOP", "THE DEAD MUST GO ROUND, OR BURN THEIR WAY THROUGH - 6 WOOD EVERY 24 PX"],
+        Kind::DrainMill => &["BY THE RIVER, AT A MARSH: DIGS DITCHES, THEN DRIES THE MARSH FOR GOOD - ABOUT A YEAR", "THE FAR EDGE DRIES FIRST, THE MILL'S GROUND LAST; THEN IT GRINDS AS A WINDMILL"],
+        Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "NEAR A WALL IT FOLLOWS IT; A GAP IS LEFT BEFORE EACH GATE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["SET INTO A WALL: THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["THE GUARDS ON DUTY MAN IT: 4 BOWS ON TOP, SHOOTING HALF AS FAR AGAIN", "KEEPS 1200 ARROWS - 5 TIMES WHAT ITS ARCHERS CARRY - AND GATHERS THEM"],
         _ => &[],
@@ -1187,9 +1219,12 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Weaponsmith | Kind::Barracks) => &ICONS[Cargo::Spears as usize],
         Some(Kind::Arrowsmith | Kind::ArrowSupply) => &ICONS[Cargo::Arrows as usize],
         Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
+        Some(Kind::ChamberOfWar) => &ICONS[Cargo::Swords as usize],
+        Some(Kind::WarStable) => &ICONS[Cargo::Hay as usize],
         Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
+        Some(Kind::Moat | Kind::DrainMill) => &ICONS[Cargo::Water as usize],
         Some(Kind::Tower) => &ICONS[Cargo::Bows as usize],
         Some(Kind::Archery) => &ICONS[Cargo::Bows as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
@@ -1213,7 +1248,7 @@ fn draw_picture(frame: &mut Frame, (rows, colours): &Icon, x: i32, y: i32, scale
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
 
-const HELP: [&str; 21] = [
+const HELP: [&str; 23] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "",
@@ -1222,15 +1257,17 @@ const HELP: [&str; 21] = [
     "CTRL + MOUSE WHEEL           ZOOM WHILE PLACING A BUILDING",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
     "BOTTOM ROW                   BUILD MENU BY CATEGORY - OR THE KEYS:",
-    "H V P K R                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
-    "F U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
-    "L M C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
+    "H V P K ,                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
+    ". U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
+    "L / C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
     "G Z                          WAREHOUSE, BRIDGE",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK                        MARK THE SITE",
     "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
+    "R  F                         FLIP IT - OR, IF THE SAME FLIPPED, TURN IT A QUARTER",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
+    "M                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
@@ -1253,6 +1290,9 @@ pub struct Session {
     pub help: bool,
     /// Whether the list of who does what is showing.
     pub people: bool,
+    /// Whether the war panel is showing: the garrisons, their levies, orders
+    /// and rally points.
+    pub war: bool,
     /// The store whose goods are showing, to see and set what it gathers
     /// and what it sends away.
     pub store: Option<u16>,
@@ -1268,11 +1308,16 @@ pub struct Session {
     /// Facing of the building being placed, in radians. It is the player's to
     /// set, and stays as set from one building to the next.
     angle: f32,
+    /// The building in hand is flipped side to side.
+    mirror: bool,
     /// Where the mouse went down with a build tool: the building goes there,
     /// and dragging away from it aims the door.
     anchor: Option<(f32, f32)>,
     /// Where the wall being laid starts: the last click.
     wall_from: Option<(f32, f32)>,
+    /// Where the mouse went down to end the next length of wall; dragging
+    /// from there bends it.
+    wall_press: Option<(f32, f32)>,
     message: String,
     message_time: f32,
     ticks_owed: f32,
@@ -1325,14 +1370,17 @@ impl Session {
             speed: 0,
             help: false,
             people: false,
+            war: false,
             store: None,
             menu: None,
             magnified: false,
             zoomed: Frame::new(1, 1),
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
+            mirror: false,
             anchor: None,
             wall_from: None,
+            wall_press: None,
             message: String::new(),
             message_time: 0.0,
             ticks_owed: 0.0,
@@ -1382,6 +1430,7 @@ impl Session {
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
                 Key::Cancel if self.tool == Tool::None && self.store.is_some() => self.store = None,
+                Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
                 Key::Cancel => self.tool = Tool::None,
                 Key::Help => self.help = !self.help,
@@ -1389,6 +1438,16 @@ impl Session {
                 Key::Snap => {
                     self.snap = !self.snap;
                     self.say(if self.snap { "HOUSES SNAP INTO ROWS" } else { "HOUSES GO WHERE YOU PUT THEM" });
+                }
+                Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
+                Key::Flip(way) => {
+                    if let Tool::Build(kind) = self.tool {
+                        if kind.symmetric() {
+                            self.angle += way as f32 * std::f32::consts::FRAC_PI_2;
+                        } else {
+                            self.mirror = !self.mirror;
+                        }
+                    }
                 }
             }
         }
@@ -1411,8 +1470,16 @@ impl Session {
         }
         let store_row = self.store_row(fw as i32, input.mx, input.my);
         let on_store = self.store_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_store;
+        let war_hit = self.war_hit(fw as i32, input.mx, input.my);
+        let on_war = self.war_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_store || on_war;
         if input.left_pressed {
+            if let Some(act) = war_hit {
+                self.war_act(act);
+            }
+            if on_people && (input.my - TOP_BAR - 3).div_euclid(7) == WAR_LINE {
+                (self.war, self.store) = (!self.war, None);
+            }
             if let (Some(store), Some((cargo, policy))) = (self.store, store_row) {
                 let next = [Flow::Pull, Flow::Empty, Flow::Keep, Flow::Auto][policy as usize];
                 if let Err(why) = self.game.apply(Command::Flow(store, cargo, next)) {
@@ -1458,18 +1525,49 @@ impl Session {
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
         match self.tool {
             // A wall goes from click to click, each click starting the next
-            // length from the last; a right click ends it.
-            Tool::Build(Kind::Wall) => {
-                if let Some(from) = self.wall_from {
-                    ghost = self.game.wall_line(from, (wx, wy)).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
-                }
-                if input.left_pressed && !over_ui {
-                    for (pose, _) in &ghost {
-                        if let Err(why) = self.game.apply(Command::Place(*pose)) {
-                            self.say(why);
+            // length from the last; dragging on the click that ends a length
+            // bends it through the mouse; a right click ends the wall.
+            // A moat is drawn the same way; or, started on a wall, it is dug
+            // along the whole of that wall at one click.
+            Tool::Build(kind @ (Kind::Wall | Kind::Moat)) => {
+                let on_wall = (kind == Kind::Moat && self.wall_from.is_none())
+                    .then(|| self.game.building_at(wx, wy))
+                    .flatten()
+                    .filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| matches!(b.kind(), Kind::Wall | Kind::Gate)));
+                if let Some(w) = on_wall {
+                    ghost = self.game.moat_along(w).into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                    if input.left_pressed && !over_ui {
+                        for (pose, _) in &ghost {
+                            // (Where there is a moat already, it is left be.)
+                            let _ = self.game.apply(Command::Place(*pose));
                         }
                     }
-                    self.wall_from = Some((wx, wy));
+                } else if input.left_pressed && !over_ui {
+                    if self.wall_from.is_none() {
+                        self.wall_from = Some((wx, wy));
+                    } else {
+                        self.wall_press = Some((wx, wy));
+                    }
+                }
+                if let Some(from) = self.wall_from {
+                    let (to, bend) = match self.wall_press {
+                        Some(p) => (p, ((wx - p.0).hypot(wy - p.1) > 6.0).then_some((wx, wy))),
+                        None => ((wx, wy), None),
+                    };
+                    let line = if kind == Kind::Moat { self.game.moat_curve(from, bend, to) } else { self.game.wall_curve(from, bend, to) };
+                    ghost = line.into_iter().map(|p| (p, self.game.check_place(&p).err())).collect();
+                    if self.wall_press.is_some() && !input.left_down {
+                        let mut refused = None;
+                        for (pose, _) in &ghost {
+                            if let Err(why) = self.game.apply(Command::Place(*pose)) {
+                                refused = Some(why);
+                            }
+                        }
+                        if let Some(why) = refused {
+                            self.say(why);
+                        }
+                        (self.wall_from, self.wall_press) = (Some(to), None);
+                    }
                 }
             }
             Tool::Build(kind) => {
@@ -1486,16 +1584,13 @@ impl Session {
                 } else {
                     self.angle += input.rotate * 7.0 * dt;
                 }
-                let free = Pose { span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
+                let free = Pose { mirror: self.mirror, span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
                 let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { free };
-                // A gate in hand fits itself into the wall under it.
-                let free = match self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()) {
-                    Some(b) if kind == Kind::Gate && b.kind() == Kind::Wall => Pose { kind: Kind::Gate, ..b.pose },
-                    _ => free,
-                };
+                // A gate in hand fits itself into the nearest wall, or across a road.
+                let free = if kind == Kind::Gate { self.game.fit_gate(free) } else { free };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
@@ -1519,6 +1614,20 @@ impl Session {
             }
             // A click on the town hall opens (or closes) the list of who does
             // what, and its goods; a click on any other store, its goods.
+            // A rally flag, or the spawn point, where the click is.
+            Tool::Rally(g) if input.left_pressed && !over_ui => {
+                if let Err(why) = self.game.apply(Command::Rally(g, Some((wx, wy)))) {
+                    self.say(why);
+                }
+                self.tool = Tool::None;
+            }
+            Tool::SpawnPoint if input.left_pressed && !over_ui => {
+                let _ = self.game.apply(Command::SpawnPoint(Some((wx, wy))));
+                self.tool = Tool::None;
+            }
+            Tool::None if input.left_pressed && !over_ui && self.game.building_at(wx, wy).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::ChamberOfWar)) => {
+                (self.war, self.store) = (!self.war, None);
+            }
             Tool::None if input.left_pressed && !over_ui => {
                 let hit = self.game.building_at(wx, wy);
                 let store = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store()));
@@ -1527,6 +1636,7 @@ impl Session {
                     self.store = hit.filter(|_| self.people);
                 } else if store.is_some() {
                     self.store = store.filter(|_| self.store != store);
+                    self.war = false;
                 }
             }
             _ => {}
@@ -1534,8 +1644,8 @@ impl Session {
         if !matches!(self.tool, Tool::Build(_)) {
             self.anchor = None;
         }
-        if self.tool != Tool::Build(Kind::Wall) {
-            self.wall_from = None;
+        if !matches!(self.tool, Tool::Build(Kind::Wall | Kind::Moat)) {
+            (self.wall_from, self.wall_press) = (None, None);
         }
 
         // Simulation.
@@ -1611,6 +1721,8 @@ impl Session {
             if let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
+            // The rally flags and the spawn point; and a flag in hand.
+            self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint).then_some((wx, wy)));
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
@@ -1640,6 +1752,7 @@ impl Session {
         self.message_time = (self.message_time - dt).max(0.0);
         self.draw_hud(frame, &rows, layouts, hover, speed_x);
         self.draw_store(frame, store_row.map(|(cargo, _)| cargo));
+        self.draw_war(frame, war_hit);
     }
 
     fn move_camera(&mut self, input: &Input, wheel: i32, dt: f32, fw: usize, fh: usize) {
@@ -1662,7 +1775,7 @@ impl Session {
             self.drag = Some((input.mx, input.my));
         } else {
             // (While laying a wall, it ends the wall.)
-            if self.right_was_down && !self.dragged && self.wall_from.take().is_none() {
+            if self.right_was_down && !self.dragged && self.wall_press.take().or(self.wall_from.take()).is_none() {
                 self.tool = Tool::None;
             }
             self.drag = None;
@@ -1780,12 +1893,24 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
-            Kind::Bridge | Kind::GuardPost | Kind::Wall | Kind::Gate => kind.name().to_string(),
+            Kind::Bridge | Kind::GuardPost | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
             Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
+            Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
+            Kind::FieldCamp => format!("FIELD CAMP{held} - SUPPLIES FOR THE SOLDIERS STANDING HERE"),
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::DrainMill => match b.drain.as_deref() {
+                None => "DRAIN MILL - ABOUT TO START".to_string(),
+                Some(d) if d.dug < d.ditch.len() => format!("DRAIN MILL - DIGGING ITS DITCHES: {} OF {} PX", d.dug, d.ditch.len()),
+                Some(d) => {
+                    let gone = g.clock.tick.saturating_sub(d.from + DITCH_TICKS);
+                    let days = d.takes().saturating_sub(gone).div_ceil(DAY_TICKS as u64);
+                    format!("DRAIN MILL - {:.0}% OF THE MARSH DRY, ABOUT {days} DAYS TO GO", d.done() * 100.0)
+                }
+            },
+            Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
         }
     }
 
@@ -1933,6 +2058,7 @@ impl Session {
             (format!("PEOPLE {}", g.villagers()), INK),
             (format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed), DIM),
             (format!("CHILDREN {}", c.children), INK),
+            ("WAR - CLICK FOR THE WAR PANEL".to_string(), WARN),
             ("WORK ORDER - CLICK TO MOVE UP".to_string(), DIM),
         ];
         // The trades in the order they are filled: hands at work of the places there are.
@@ -1961,6 +2087,195 @@ impl Session {
         frame.rect_blend(0, TOP_BAR, w, lines.len() as i32 * 7 + 5, PANEL, 170);
         for (i, (line, color)) in lines.iter().enumerate() {
             text(frame, 4, TOP_BAR + 3 + i as i32 * 7, line, *color);
+        }
+    }
+
+    /// The war panel's lines: each a text, its colour, and the clickable
+    /// parts in it (first character, length, what a click does).
+    fn war_lines(&self) -> Vec<(String, [u8; 3], Vec<(usize, usize, WarAct)>)> {
+        use crate::sim::war::is_garrison;
+        let g = &self.game;
+        let mut lines = vec![(format!("WAR - {} SOLDIERS, {} WHO CAN BE SPARED", g.soldiers.len(), g.reserves()), INK, Vec::new())];
+        // What is on the map, and what is coming.
+        let day = g.clock.day();
+        let coming = match g.next_raid() {
+            Some((d, side)) if d > day => format!("NEXT RAID DAY {d} (IN {} DAYS), FROM {side}", d - day),
+            Some((_, side)) => format!("A RAID IS DUE TODAY, FROM {side}"),
+            None => "NO RAIDS".to_string(),
+        };
+        lines.push((coming, if g.skeletons.is_empty() { DIM } else { WARN }, Vec::new()));
+        let out = g.soldiers.iter().filter(|s| s.visible()).count();
+        lines.push((format!("ON THE MAP: {} OF THE DEAD - {out} OF OURS OUT, {} LANCES", g.skeletons.len(), g.lances.len()), DIM, Vec::new()));
+        use crate::sim::war::Arm;
+        let arms: Vec<String> = [Arm::Spear, Arm::Sword, Arm::Bow, Arm::Raider, Arm::Cavalry, Arm::HorseArcher]
+            .into_iter()
+            .map(|a| (a, g.soldiers.iter().filter(|s| s.arm == a).count()))
+            .filter(|&(_, n)| n > 0)
+            .map(|(a, n)| format!("{n} {}", a.name()))
+            .collect();
+        if !arms.is_empty() {
+            lines.push((format!("UNDER ARMS: {}", arms.join(", ")), DIM, Vec::new()));
+        }
+        lines.push((format!("SO FAR: {} RAIDS - {} OF THE DEAD SLAIN, {} SOLDIERS FALLEN", g.raids_sent, g.slain, g.fallen), DIM, Vec::new()));
+        lines.push((format!("{} VILLAGERS KILLED, {} BUILDINGS BURNT", g.killed, g.burnt), DIM, Vec::new()));
+        let map = if self.renderer.war_map { "MAP: WAR (M)" } else { "MAP: DEFAULT (M)" };
+        lines.push((map.to_string(), INK, vec![(0, map.len(), WarAct::Map)]));
+        let spawn = match g.spawn_point {
+            Some((x, y)) => format!("SPAWN POINT AT {x:.0},{y:.0}"),
+            None => "NO SPAWN POINT".to_string(),
+        };
+        let mut line = format!("{spawn}  ");
+        let mut acts = vec![(line.len(), 3, WarAct::Spawn)];
+        line.push_str("SET  ");
+        if g.spawn_point.is_some() {
+            acts.push((line.len(), 5, WarAct::SpawnClear));
+            line.push_str("CLEAR");
+        }
+        lines.push((line, DIM, acts));
+        for (i, b) in g.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
+            let i = i as u16;
+            let name = if b.kind() == Kind::WarStable { format!("WAR STABLE ({})", b.troop.name()) } else { b.kind().name().to_string() };
+            lines.push((format!("{name} - {} OF {} RAISED", b.residents, b.levy), INK, Vec::new()));
+            let mut line = " ".to_string();
+            let mut acts = Vec::new();
+            let mut button = |line: &mut String, label: &str, act: WarAct| {
+                acts.push((line.len(), label.len(), act));
+                line.push_str(label);
+                line.push_str("  ");
+            };
+            // A war stable with no riders yet may change its troop.
+            if b.kind() == Kind::WarStable && b.residents == 0 {
+                button(&mut line, "TROOP", WarAct::Troop(i));
+            }
+            button(&mut line, "-5", WarAct::Levy(i, -5));
+            button(&mut line, "+5", WarAct::Levy(i, 5));
+            button(&mut line, if b.levy_workers { "WORKERS TOO" } else { "SPARE ONLY" }, WarAct::Workers(i));
+            button(&mut line, b.mode.name(), WarAct::Mode(i));
+            button(&mut line, if b.rally.is_some() { "MOVE RALLY" } else { "SET RALLY" }, WarAct::Rally(i));
+            if b.rally.is_some() {
+                button(&mut line, "CALL IN", WarAct::RallyClear(i));
+            }
+            lines.push((line, DIM, acts));
+        }
+        if !g.buildings.iter().flatten().any(|b| b.built && is_garrison(b.kind())) {
+            lines.push(("NO GARRISON YET".to_string(), DIM, Vec::new()));
+        }
+        lines
+    }
+
+    /// Where the war panel is drawn: at the right, under the top bar.
+    fn war_panel(&self, fw: i32) -> Option<(i32, i32, i32, i32)> {
+        if !self.war {
+            return None;
+        }
+        let lines = self.war_lines();
+        let w = lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8;
+        Some((fw - w, TOP_BAR + 1, w, lines.len() as i32 * 7 + 5))
+    }
+
+    /// The clickable part of the war panel under the mouse, if any.
+    fn war_hit(&self, fw: i32, mx: i32, my: i32) -> Option<WarAct> {
+        let (x, y, w, h) = self.war_panel(fw)?;
+        if !(x..x + w).contains(&mx) || !(y..y + h).contains(&my) {
+            return None;
+        }
+        let (row, col) = ((my - y - 3).div_euclid(7), (mx - x - 3).div_euclid(4));
+        let lines = self.war_lines();
+        let (_, _, acts) = lines.get(row as usize)?;
+        acts.iter().find(|&&(at, len, _)| (at as i32..(at + len) as i32).contains(&col)).map(|&(.., act)| act)
+    }
+
+    /// What a click on the war panel does.
+    fn war_act(&mut self, act: WarAct) {
+        let garrison = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.levy, b.levy_workers, b.mode, b.troop, b.kind()));
+        let result = match act {
+            WarAct::Spawn => {
+                self.tool = Tool::SpawnPoint;
+                Ok(())
+            }
+            WarAct::SpawnClear => self.game.apply(Command::SpawnPoint(None)),
+            WarAct::Levy(i, by) => match garrison(&self.game, i) {
+                Some((levy, workers, _, troop, kind)) => {
+                    let most = if kind == Kind::WarStable { troop.most() } else { GARRISON_SIZE };
+                    self.game.apply(Command::Levy(i, (levy as i32 + by as i32).clamp(0, most as i32) as u8, workers))
+                }
+                None => Ok(()),
+            },
+            WarAct::Workers(i) => match garrison(&self.game, i) {
+                Some((levy, workers, ..)) => self.game.apply(Command::Levy(i, levy, !workers)),
+                None => Ok(()),
+            },
+            WarAct::Mode(i) => match garrison(&self.game, i) {
+                Some((_, _, mode, ..)) => self.game.apply(Command::Mode(i, mode.next())),
+                None => Ok(()),
+            },
+            WarAct::Rally(i) => {
+                self.tool = Tool::Rally(i);
+                self.say("CLICK THE MAP WHERE THEY ARE TO STAND");
+                Ok(())
+            }
+            WarAct::RallyClear(i) => self.game.apply(Command::Rally(i, None)),
+            WarAct::Map => {
+                self.renderer.war_map = !self.renderer.war_map;
+                Ok(())
+            }
+            WarAct::Troop(i) => match garrison(&self.game, i) {
+                Some((.., troop, _)) => self.game.apply(Command::Troop(i, troop.next_troop())),
+                None => Ok(()),
+            },
+        };
+        if let Err(why) = result {
+            self.say(why);
+        }
+    }
+
+    /// The war panel: the town's soldiers and those who can be spared, the
+    /// spawn point, and each garrison with its levy and orders - the parts
+    /// that can be clicked lit up under the mouse.
+    fn draw_war(&self, frame: &mut Frame, over: Option<WarAct>) {
+        let Some((x, y, w, h)) = self.war_panel(frame.w as i32) else { return };
+        frame.rect_blend(x, y, w, h, PANEL, 214);
+        for (row, (line, colour, acts)) in self.war_lines().iter().enumerate() {
+            let ly = y + 3 + row as i32 * 7;
+            text(frame, x + 3, ly, line, *colour);
+            for &(at, len, act) in acts {
+                let lit = over == Some(act);
+                let (bx, bw) = (x + 3 + at as i32 * 4 - 1, len as i32 * 4 + 1);
+                frame.rect_blend(bx, ly - 1, bw, 7, if lit { [200, 170, 110] } else { [110, 100, 86] }, if lit { 120 } else { 60 });
+                text(frame, x + 3 + at as i32 * 4, ly, &line[at..at + len], if lit { [255, 236, 190] } else { INK });
+            }
+        }
+    }
+
+    /// Rally flags - blue, on a pole - where garrisons' soldiers stand, the
+    /// spawn point as a larger white-and-blue banner, and a flag in hand at
+    /// the cursor while one is being placed.
+    fn draw_flags(&self, frame: &mut Frame, in_hand: Option<(f32, f32)>) {
+        let flag = |frame: &mut Frame, (x, y): (f32, f32), big: bool| {
+            let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
+            let tall = if big { 9 } else { 6 };
+            for dy in 0..tall {
+                frame.put(fx, fy - dy, [60, 46, 36]);
+            }
+            let (w, h) = if big { (5, 4) } else { (3, 3) };
+            for dy in 0..h {
+                for dx in 1..=w {
+                    let colour = if big && (dx + dy) % 2 == 0 { [236, 236, 240] } else { [60, 110, 220] };
+                    frame.put(fx + dx, fy - tall + 1 + dy, colour);
+                }
+            }
+        };
+        for b in self.game.buildings.iter().flatten() {
+            if let Some(at) = b.rally {
+                flag(frame, at, false);
+            }
+        }
+        if let Some(at) = self.game.spawn_point {
+            flag(frame, at, true);
+        }
+        if let Some(at) = in_hand {
+            flag(frame, at, self.tool == Tool::SpawnPoint);
         }
     }
 
