@@ -167,6 +167,12 @@ children's chores, graves (walked round) and carts keeping to their ruts.
    a building saved stays charred and works on. The town hall is marked with a well against
    its wall. *(done)*
 
+9. The valley (decided 2026-11-17): on full-size maps the start lies in a valley - a mountain
+   range round three sides (a new ground nobody crosses, shaded rock with snowy crests), the
+   sea along the fourth, three ways in (two passes and a gap by the shore) that the old roads
+   come through; the river runs from the range to the sea; larger lakes outside. The dead come
+   in through one way in, and their route shows while a wall is in hand. *(done)*
+
 Not done: mourners at the graves and funerals; empty houses falling
 into ruin; stumps where trees were felled; ruins and a stone circle in the wild.
 

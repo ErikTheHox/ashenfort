@@ -12,7 +12,7 @@ A square pixel map (default 16384×16384) stored as four byte layers:
 
 | Layer | Holds |
 |---|---|
-| `ground` | grass, dry grass, bare earth, rock, coal, iron, sand, gravel, marsh, water |
+| `ground` | grass, dry grass, bare earth, rock, coal, iron, sand, gravel, marsh, water, deep water, old road, mountain, sea |
 | `cover` | crops (which crop and how far grown), stubble, porches, and building materials |
 | `wear` | how trodden each pixel is, 0–255; under a building, its warmth instead |
 | `canopy` | tree crowns: species and shade |
@@ -79,7 +79,27 @@ Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from be
 around the town hall is where people walk *between*: they eat at the nearest store, each
 neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
 neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: guard posts by day; taverns, fire pits and posts by night).
-Travellers always use the same four gates at the map's edges (`World::gate`), one per side. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
+Travellers always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per way into the valley, or one per side on a map without one. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
+
+## The valley
+
+`world::Valley` (only on maps whose half is at least `VALLEY_MIN`) works in its own terms: how far
+a point lies toward the sea (`a`) and across (`b`), the sea along one map edge picked by the
+seed. The shore is worked out once per step across (`Valley::coast`). The range is a spine of six
+points (cut corners) from a headland in the sea round the back to `COAST_GAP` short of the shore;
+`Valley::ridge` gives how far into the range a point lies: the distance to the spine after
+warping the point by two octaves of noise - held still near the spine's ends and passes, so the
+ways in stay where `Valley::ways` says - against a half width that varies along it and narrows
+to nothing at the two passes, with a ragged foot. Per pixel, `World::generate` asks the range and
+the sea first (mountain, sea, shallows, beach, scree), then everything as before; the river is
+made along the valley's length with a smaller swing (`River::new` takes the axis and the swing)
+and cut off behind the back range; lakes stay out of the ways in. The relief takes the range's
+height, which the renderer shades (`mountain_pixel`). `World::ways_in` (middle, way out) and
+`World::gates` are kept; the old roads run leg by leg from their gate through their way in, not
+winding in a pass. `passable` (not water, not mountain) is what the cost grid, `open_px`, the
+dead's `walled` and placement go by. `Game::find_raid_from` puts the dead `RAID_OUT` beyond one
+way in; `Game::raid_start` is that point for the UI's route (`Session::draw_dead_route`, the
+hall's map-wide field traced from it).
 
 ## Navigation
 

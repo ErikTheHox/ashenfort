@@ -52,7 +52,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
             field += (is_field(c) || c == C_FIELD_FENCE) as u32;
             if is_bridge(c) {
                 bridge += 1;
-            } else if is_water(g) {
+            } else if !passable(g) {
                 water += 1;
             } else if g == G_MARSH {
                 marsh += 1;

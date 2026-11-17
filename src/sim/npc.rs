@@ -2503,7 +2503,7 @@ impl Game {
             return false;
         }
         let i = self.world.idx(x as usize, y as usize);
-        self.world.cover[i] < C_BUILDING && !is_water(self.world.ground[i])
+        self.world.cover[i] < C_BUILDING && passable(self.world.ground[i])
     }
 
     /// A random unit vector, without trigonometry (keeps the simulation portable).

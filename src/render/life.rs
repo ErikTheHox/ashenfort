@@ -38,7 +38,7 @@ fn seen(cam: &Camera, frame: &Frame, x: f32, y: f32, margin: i32) -> Option<(i32
 fn bare(w: &World, x: f32, y: f32) -> bool {
     w.inside(x as i32, y as i32) && {
         let i = w.idx(x as usize, y as usize);
-        (w.cover[i] == C_NONE || w.cover[i] == C_PORCH) && w.canopy[i] == 0 && !is_water(w.ground[i])
+        (w.cover[i] == C_NONE || w.cover[i] == C_PORCH) && w.canopy[i] == 0 && passable(w.ground[i])
     }
 }
 

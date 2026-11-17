@@ -52,6 +52,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
 | `X` | Remove a building or site |
+| A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
 | Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with the wheel in quarter turns; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
@@ -78,11 +79,11 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
 |---|---|
-| `map` | The generated map at every zoom and in every season, and the old roads' two longest bridges close up |
+| `map` | The generated map at every zoom and in every season, the old roads' two longest bridges close up, and the valley's ways in at midsummer |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
-| `ui` | The player's view: HUD, farm aura, hover notes, a store's goods panel |
+| `ui` | The player's view: HUD, farm aura, hover notes, a store's goods panel, and the dead's route with a wall in hand |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
@@ -98,7 +99,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 60 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
+`cargo test` runs 60 integration tests (`tests/sim.rs`) and two on map generation: `tests/old_roads.rs` (about 25 s: in the valley three old roads, few and short bridges on two maps - 5 bridges over 106 px of water on the current generator) and `tests/valley.rs` (about 11 s: on three maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 5% of the map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.

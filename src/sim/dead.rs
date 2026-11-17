@@ -68,17 +68,32 @@ impl Game {
         if day >= self.founded { day } else { day + YEAR_DAYS }
     }
 
-    /// The place the dead come from: deep in the forest, RAID_DISTANCE from
-    /// the town hall, somewhere the town hall can be walked to from.
+    /// Where the dead come from, now that they have been seen or have yet to be.
+    pub fn raid_start(&self) -> Option<(f32, f32)> {
+        self.raid_from.or_else(|| self.find_raid_from())
+    }
+
+    /// The place the dead come from: in the valley, out in the forest beyond
+    /// one of its ways in, RAID_OUT from it; else deep in the forest,
+    /// RAID_DISTANCE from the town hall. Somewhere the town hall can be
+    /// walked to from.
     fn find_raid_from(&self) -> Option<(f32, f32)> {
         let (cx, cy) = self.centre();
         let far = self.far.as_ref()?;
+        let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && far.reaches(x, y) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
+        let ways = &self.world.ways_in;
+        if !ways.is_empty() {
+            let ((mx, my), (ox, oy)) = ways[(hash2(self.world.seed, 4, 0xDEAD) as usize) % ways.len()];
+            if let Some(r) = [1.0, 0.7, 1.3, 0.4].map(|f| f * RAID_OUT).into_iter().find(|&r| open(mx + ox * r, my + oy * r)) {
+                return Some((mx + ox * r, my + oy * r));
+            }
+        }
         let turn = hash01(self.world.seed, 3, 0xDEAD) * std::f32::consts::TAU;
         for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
             for k in 0..24 {
                 let a = turn + k as f32 * std::f32::consts::TAU / 24.0;
                 let (x, y) = (cx + a.cos() * r, cy + a.sin() * r);
-                if self.world.inside(x as i32, y as i32) && far.reaches(x, y) && !is_water(self.world.ground[self.world.idx(x as usize, y as usize)]) {
+                if open(x, y) {
                     return Some((x, y));
                 }
             }
@@ -240,9 +255,12 @@ impl Game {
         false
     }
 
-    /// Is this pixel inside a building?
+    /// Is this pixel inside a building, or in water or a mountain?
     fn walled(&self, x: f32, y: f32) -> bool {
-        !self.world.inside(x as i32, y as i32) || stands_up(self.world.cover[self.world.idx(x as usize, y as usize)])
+        !self.world.inside(x as i32, y as i32) || {
+            let i = self.world.idx(x as usize, y as usize);
+            stands_up(self.world.cover[i]) || !passable(self.world.ground[i])
+        }
     }
 
     /// The building, if any, within reach of a skeleton here.

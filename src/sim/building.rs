@@ -1181,6 +1181,8 @@ impl Pose {
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
                 reason = Some("CANNOT BUILD ON WATER");
+            } else if world.ground[i] == G_MOUNTAIN {
+                reason = Some("CANNOT BUILD ON MOUNTAINS");
             } else if !can_build(world.ground[i]) {
                 reason = Some("TOO WET TO BUILD HERE");
             }

@@ -296,6 +296,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             } else {
                 pal.mat[M_SPOIL as usize + 1]
             }
+        } else if w.ground[i] == G_MOUNTAIN {
+            mountain_pixel(scene, x, y, &mut f, snow, snow_roll)
         } else {
             let g = w.ground[i];
             // An old road looks as worn as roads get, whatever the traffic.
@@ -342,6 +344,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 } else if g == G_MARSH && (h >> 16) & 31 < 3 {
                     // Standing water.
                     pal.ground[G_WATER as usize][0]
+                } else if g == G_WATER && scene.ruts && hash2(x as u32, y as u32, flicker / 4) & 3 == 0 && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                    let (px, py) = (x as i32 + dx, y as i32 + dy);
+                    w.inside(px, py) && !is_water(w.ground[py as usize * w.size + px as usize])
+                }) {
+                    // Surf breaking on the shore.
+                    palette::mix(pal.ground[g as usize][0], [214, 224, 230], 0.6)
                 } else {
                     pal.ground[g as usize][lvl as usize]
                 }
@@ -354,12 +362,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.
-    if can == 0 && !stands_up(w.cover[i]) {
+    if can == 0 && !stands_up(w.cover[i]) && w.ground[i] != G_MOUNTAIN {
         let shaded = shadow.iter().take_while(|s| s.0 != 0 || s.1 != 0).enumerate().any(|(k, &(dx, dy))| {
             let (sx, sy) = (x as i32 + dx, y as i32 + dy);
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
-                stands_up(w.cover[j]) || (k == 0 && w.canopy[j] != 0)
+                stands_up(w.cover[j]) || w.ground[j] == G_MOUNTAIN || (k == 0 && w.canopy[j] != 0)
             }
         });
         if shaded {
@@ -372,6 +380,39 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
         ((c[2] as u32 * f) >> 8).min(255) as u8,
         alpha,
     ]
+}
+
+/// A pixel of a mountain range: bare rock, lit strongly on the faces turned
+/// toward the light and dark on the others, a dark line of cliff where it
+/// meets the land, snow on the crests all year and lower down in winter.
+#[inline]
+fn mountain_pixel(scene: &Scene, x: usize, y: usize, f: &mut u32, snow: Rgb, roll: u32) -> Rgb {
+    const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
+    let (w, pal) = (scene.w, scene.pal);
+    let (fx, fy) = (x as f32, y as f32);
+    let height = w.height(fx, fy);
+    let slope = w.height(fx - 6.0, fy - 6.0) - w.height(fx + 6.0, fy + 6.0);
+    // The light on the faces in a few steps, dithered between them.
+    let light = ((slope * 7.0).clamp(-0.45, 0.45) * 5.0 + BAYER[(y & 3) * 4 + (x & 3)] / 16.0).floor() / 5.0;
+    *f = (*f as f32 * (1.0 + light)) as u32;
+    let cliff = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+        let (px, py) = (x as i32 + dx, y as i32 + dy);
+        w.inside(px, py) && w.ground[py as usize * w.size + px as usize] != G_MOUNTAIN
+    });
+    // Crevices and the lines of the strata in the rock.
+    let h = hash2(x as u32, y as u32, 0x6B);
+    if cliff {
+        *f = (*f * 140) >> 8;
+    } else if h & 15 == 0 || (scene.noise[((y * 5) & (NOISE - 1)) * NOISE + ((x * 2) & (NOISE - 1))] as u32 * 4) % 256 < 30 {
+        *f = (*f * 200) >> 8;
+    }
+    // Snow on the crests, on the faces the sun reaches - lower down in winter.
+    let line = if pal.snow_ground > 0 { 0.8 } else { 0.95 };
+    if !cliff && slope > -0.02 && height + (roll as f32 / 256.0 - 0.5) * 0.08 > line {
+        snow
+    } else {
+        pal.ground[G_MOUNTAIN as usize][0]
+    }
 }
 
 /// The colour a deep wheel rut darkens the ground toward: wet mud.

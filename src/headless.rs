@@ -70,6 +70,12 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, (ax + bx) / 2.0, (ay + by) / 2.0, 2, &format!("map_old_bridge_{k}"), &args.out);
             }
             println!("old roads: {} bridges", bridges.len());
+            // The ways into the valley, close up and from a little further out, at midsummer.
+            game.clock.tick = (SEASON_DAYS as u64 * 3 / 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            for (k, &((x, y), _)) in game.world.ways_in.clone().iter().enumerate() {
+                shot(&game, &mut renderer, x, y, 1, &format!("map_way_{k}"), &args.out);
+                shot(&game, &mut renderer, x, y, 4, &format!("map_way_{k}_z4"), &args.out);
+            }
             // How much of the land is what.
             let w = &game.world;
             let mut ground = [0usize; crate::world::GROUND_KINDS];
@@ -921,6 +927,10 @@ fn ui_shots(game: Game, args: &Args) {
     session.tool = Tool::None;
     session.cam.zoom = 4;
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "zoomed_out");
+    // With a wall in hand, the way the dead will come is shown.
+    session.pick(Tool::Build(Kind::Wall));
+    session.cam.zoom = 16;
+    snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "dead_route");
 }
 
 /// One of every building, at several angles, on open ground: to see that each
