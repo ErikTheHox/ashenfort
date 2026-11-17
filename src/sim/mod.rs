@@ -17,6 +17,7 @@ pub mod fire;
 pub mod remember;
 pub mod war;
 pub mod drain;
+pub mod wall;
 mod wild;
 
 use crate::config::*;
