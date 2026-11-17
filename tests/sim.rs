@@ -1159,9 +1159,9 @@ fn newcomers_come_in_groups() {
     assert!(settlers.len() <= 4 * GROUPS_PER_DAY as usize);
     assert!(groups.values().any(|g| g.0), "travellers should have come by");
     assert!(groups.values().filter(|g| g.0).all(|g| (2..=3).contains(&g.1) && g.2 == 0), "travellers go two or three together: {groups:?}");
-    // The ten brought a wagon: its horse and the wagon stay.
-    // (A traveller who stayed may have brought a horse too.)
-    assert!(game.horses >= 1 && game.horse_carts == 1, "{} horses, {} horse carts", game.horses, game.horse_carts);
+    // Groups of six and more bring a wagon: its horse and the wagon stay;
+    // the ten led a second horse in besides.
+    assert!(game.horse_carts >= 1 && game.horses > game.horse_carts, "{} horses, {} horse carts", game.horses, game.horse_carts);
 }
 
 /// A group still far from the village at bedtime makes camp, and walks on
@@ -1927,4 +1927,21 @@ fn a_stand_in_defends_a_village_nobody_plays() {
     assert!(game.raids_sent >= 1, "the first raid should have come");
     run(&mut game, DAY_TICKS);
     assert!(game.slain >= RAID_GROUP, "the soldiers should put the first raid down ({} slain, {} still about)", game.slain, game.skeletons.len());
+}
+
+/// With no horse farm, a horse brought in goes to a farm while its pen has
+/// room for FARM_HORSES, walking there; beyond that, to the town hall.
+#[test]
+fn farms_keep_two_spare_horses() {
+    let mut game = bare_game(51);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    for _ in 0..4 {
+        game.stable_horse((256.0, 300.0));
+    }
+    assert!(game.led.len() == 4, "the horses are led, not set down");
+    run(&mut game, 600);
+    let held = |i: u16| game.buildings[i as usize].as_ref().unwrap().horses;
+    assert_eq!(held(farm), FARM_HORSES, "the farm keeps two");
+    assert_eq!(held(hall), 4 - FARM_HORSES, "the rest at the hall");
 }

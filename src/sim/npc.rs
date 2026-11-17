@@ -1750,6 +1750,10 @@ impl Game {
                         self.put(n.at, Cargo::HorseCarts, 1);
                         self.stable_horse((n.x, n.y));
                     }
+                    // A horse led in goes to be kept.
+                    if std::mem::take(&mut n.horse) > 0 {
+                        self.stable_horse((n.x, n.y));
+                    }
                     self.eat(n, phase, day);
                 }
                 n.state = State::Wait;

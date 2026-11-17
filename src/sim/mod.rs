@@ -711,7 +711,7 @@ impl Game {
                 // From the nearest horse farm with more than its pair, or a
                 // horse kept at a logistics center or the hall (not the one
                 // that wants it).
-                let spare = |i: usize, b: &Building| b.built && i != to && (if b.kind() == Kind::Stable { b.horses > STABLE_KEEPS } else { b.horses > 0 && matches!(b.kind(), Kind::TownHall | Kind::Logistics) });
+                let spare = |i: usize, b: &Building| b.built && i != to && (if b.kind() == Kind::Stable { b.horses > STABLE_KEEPS } else { b.horses > 0 && matches!(b.kind(), Kind::TownHall | Kind::Logistics | Kind::Farm) });
                 let from = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| spare(i, b))).min_by(|&a, &b| {
                     let d = |i: usize| self.buildings[i].as_ref().map_or(f32::MAX, |b| (b.pose.x - at.0).hypot(b.pose.y - at.1));
                     d(a).total_cmp(&d(b))
@@ -810,11 +810,14 @@ impl Game {
     }
 
     /// Where a horse that came with a wagon is kept: at the nearest horse
-    /// farm, else a logistics center, else the town hall.
-    pub(crate) fn stable_horse(&mut self, at: (f32, f32)) {
+    /// farm, else a farm with room in its pen (FARM_HORSES), else a
+    /// logistics center, else the town hall.
+    pub fn stable_horse(&mut self, at: (f32, f32)) {
         let d = |b: &Building| (b.pose.x - at.0).hypot(b.pose.y - at.1);
-        let pick = [Kind::Stable, Kind::Logistics, Kind::TownHall].into_iter().find_map(|kind| {
-            (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == kind)).min_by(|&a, &b| {
+        let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u8;
+        let room = |i: usize, b: &Building| b.kind() != Kind::Farm || b.horses + coming(i) < FARM_HORSES;
+        let pick = [Kind::Stable, Kind::Farm, Kind::Logistics, Kind::TownHall].into_iter().find_map(|kind| {
+            (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == kind && room(i, b))).min_by(|&a, &b| {
                 d(self.buildings[a].as_ref().unwrap()).total_cmp(&d(self.buildings[b].as_ref().unwrap()))
             })
         });
@@ -2337,6 +2340,10 @@ impl Game {
         let came = (self.npcs.len() - first) as u32;
         if let Some(n) = self.npcs.get_mut(first).filter(|_| exit.is_none() && came >= WAGON_GROUP) {
             n.wagon = true;
+        }
+        // A large group leads a horse in besides the wagon's.
+        if let Some(n) = self.npcs.get_mut(first + 1).filter(|_| exit.is_none() && came >= HORSE_GROUP) {
+            n.horse = 1;
         }
         self.next_party += (came > 0) as u32;
         came

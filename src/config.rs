@@ -157,7 +157,11 @@ pub const IMMIGRANTS_PER_DAY: f32 = 6.0;
 pub const IMMIGRANTS_WAITING: f32 = 24.0;
 pub const GROUP_MIN: u32 = 4;
 pub const GROUPS_PER_DAY: u8 = 1;
-pub const WAGON_GROUP: u32 = 10;
+pub const WAGON_GROUP: u32 = 6;
+/// A group of HORSE_GROUP or more leads a second horse in besides.
+pub const HORSE_GROUP: u32 = 10;
+/// A farm keeps up to FARM_HORSES spare horses in its pen.
+pub const FARM_HORSES: u8 = 2;
 pub const WAGON_FOOD: u32 = 60;
 /// Nobody walks the roads by night: whoever is still more than CAMP_FAR from
 /// the town hall at bedtime makes camp - a fire, and a tent for every two -

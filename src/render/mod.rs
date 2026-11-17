@@ -1043,6 +1043,18 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             }
         }
     }
+    // Spare horses kept at a farm, in its pen by the barn.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Farm && b.horses > 0) {
+        // No pen yet: by the barn's side.
+        let (px, py, r) = b.sweep.as_ref().map(|s| s.ring_at).filter(|r| r.2 > 0.0).unwrap_or_else(|| {
+            let (x, y) = b.pose.world(-26.0, 0.0);
+            (x, y, 10.0)
+        });
+        for k in 0..b.horses as usize {
+            let a = time * 0.03 + k as f32 * 2.6 + b.pose.x;
+            horse(frame, px + a.cos() * r * 0.4, py + a.sin() * r * 0.4, a + std::f32::consts::FRAC_PI_2);
+        }
+    }
     // The spare horses at the horse farms, in pairs: from a grazing spot
     // to one of the hay bales and back, now and then.
     let stables: Vec<&crate::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).collect();
