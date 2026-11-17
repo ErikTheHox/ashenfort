@@ -441,6 +441,12 @@ are built into the binary (`include_bytes!`) and decoded once (`render::art`), c
 painted part. A piece is drawn by 9-slicing (`art::nine`): its corners (`PANEL_EDGE` etc. in
 from each side) as painted, its edges and middle tiled to any size; `Tone` lightens it when
 pointed at or darkens it when pressed or chosen, so buttons need no extra pictures.
+Text is a 5x7 pixel font (`render::font`, glyphs in `font_glyphs.rs`, generated from the
+drawings in `tools/font5x7.py`): `CHAR_W` 6 per letter, `CHAR_H` 7 for capitals, `LINE` 10 per
+line with room for descenders. The UI's strings are written in capitals and shown in sentence
+case (`font::shown`, the same length, so positions counted in letters hold): a capital to begin
+and after `. ! ? :`; words with a digit and single letters (keys) as written, "a" excepted.
+`text_as_is` draws part of a line already shown. The UI lays out by `CHAR_W` and `LINE`.
 Text on parchment is drawn in dark ink: `ui::ink` maps the board's light colours (`INK`, `DIM`,
 `WARN`, `GOOD`) to inks. To make more pieces in the same colours, pass the chosen panel as the
 palette: `python3 tools/pixellab.py pixflux OUT.png W H "description" SEED --palette

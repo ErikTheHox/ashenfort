@@ -1,92 +1,74 @@
-//! A 3x5 pixel font covering ASCII 32..=95 (lowercase is drawn as uppercase).
+//! A 5x7 pixel font covering ASCII 32..=126, with lowercase and descenders
+//! (`font_glyphs`, drawn in `tools/font5x7.py`).
+//!
+//! The UI's strings are written in capitals; they are shown in sentence
+//! case (`shown`): a capital to begin a sentence, and after a colon; keys
+//! and figures - words with a digit, single letters, the pause sign - kept
+//! as written.
 
 use super::Frame;
+use super::font_glyphs::GLYPHS;
 
-/// Five rows of three bits per glyph, top to bottom.
-const GLYPHS: [[u8; 5]; 64] = [
-    [0b000, 0b000, 0b000, 0b000, 0b000], // space
-    [0b010, 0b010, 0b010, 0b000, 0b010], // !
-    [0b101, 0b101, 0b000, 0b000, 0b000], // "
-    [0b101, 0b111, 0b101, 0b111, 0b101], // #
-    [0b011, 0b110, 0b010, 0b011, 0b110], // $
-    [0b101, 0b001, 0b010, 0b100, 0b101], // %
-    [0b010, 0b101, 0b010, 0b101, 0b011], // &
-    [0b010, 0b010, 0b000, 0b000, 0b000], // '
-    [0b001, 0b010, 0b010, 0b010, 0b001], // (
-    [0b100, 0b010, 0b010, 0b010, 0b100], // )
-    [0b000, 0b101, 0b010, 0b101, 0b000], // *
-    [0b000, 0b010, 0b111, 0b010, 0b000], // +
-    [0b000, 0b000, 0b000, 0b010, 0b100], // ,
-    [0b000, 0b000, 0b111, 0b000, 0b000], // -
-    [0b000, 0b000, 0b000, 0b000, 0b010], // .
-    [0b001, 0b001, 0b010, 0b100, 0b100], // /
-    [0b111, 0b101, 0b101, 0b101, 0b111], // 0
-    [0b010, 0b110, 0b010, 0b010, 0b111], // 1
-    [0b111, 0b001, 0b111, 0b100, 0b111], // 2
-    [0b111, 0b001, 0b111, 0b001, 0b111], // 3
-    [0b101, 0b101, 0b111, 0b001, 0b001], // 4
-    [0b111, 0b100, 0b111, 0b001, 0b111], // 5
-    [0b111, 0b100, 0b111, 0b101, 0b111], // 6
-    [0b111, 0b001, 0b001, 0b001, 0b001], // 7
-    [0b111, 0b101, 0b111, 0b101, 0b111], // 8
-    [0b111, 0b101, 0b111, 0b001, 0b111], // 9
-    [0b000, 0b010, 0b000, 0b010, 0b000], // :
-    [0b000, 0b010, 0b000, 0b010, 0b100], // ;
-    [0b001, 0b010, 0b100, 0b010, 0b001], // <
-    [0b000, 0b111, 0b000, 0b111, 0b000], // =
-    [0b100, 0b010, 0b001, 0b010, 0b100], // >
-    [0b111, 0b001, 0b010, 0b000, 0b010], // ?
-    [0b111, 0b101, 0b111, 0b100, 0b111], // @
-    [0b010, 0b101, 0b111, 0b101, 0b101], // A
-    [0b110, 0b101, 0b110, 0b101, 0b110], // B
-    [0b011, 0b100, 0b100, 0b100, 0b011], // C
-    [0b110, 0b101, 0b101, 0b101, 0b110], // D
-    [0b111, 0b100, 0b110, 0b100, 0b111], // E
-    [0b111, 0b100, 0b110, 0b100, 0b100], // F
-    [0b011, 0b100, 0b101, 0b101, 0b011], // G
-    [0b101, 0b101, 0b111, 0b101, 0b101], // H
-    [0b111, 0b010, 0b010, 0b010, 0b111], // I
-    [0b001, 0b001, 0b001, 0b101, 0b010], // J
-    [0b101, 0b101, 0b110, 0b101, 0b101], // K
-    [0b100, 0b100, 0b100, 0b100, 0b111], // L
-    [0b101, 0b111, 0b111, 0b101, 0b101], // M
-    [0b110, 0b101, 0b101, 0b101, 0b101], // N
-    [0b010, 0b101, 0b101, 0b101, 0b010], // O
-    [0b110, 0b101, 0b110, 0b100, 0b100], // P
-    [0b010, 0b101, 0b101, 0b110, 0b011], // Q
-    [0b110, 0b101, 0b110, 0b101, 0b101], // R
-    [0b011, 0b100, 0b010, 0b001, 0b110], // S
-    [0b111, 0b010, 0b010, 0b010, 0b010], // T
-    [0b101, 0b101, 0b101, 0b101, 0b111], // U
-    [0b101, 0b101, 0b101, 0b010, 0b010], // V
-    [0b101, 0b101, 0b111, 0b111, 0b101], // W
-    [0b101, 0b101, 0b010, 0b101, 0b101], // X
-    [0b101, 0b101, 0b010, 0b010, 0b010], // Y
-    [0b111, 0b001, 0b010, 0b100, 0b111], // Z
-    [0b011, 0b010, 0b010, 0b010, 0b011], // [
-    [0b100, 0b100, 0b010, 0b001, 0b001], // backslash
-    [0b110, 0b010, 0b010, 0b010, 0b110], // ]
-    [0b010, 0b101, 0b000, 0b000, 0b000], // ^
-    [0b000, 0b000, 0b000, 0b000, 0b111], // _
-];
-
-pub const CHAR_W: i32 = 4;
-pub const CHAR_H: i32 = 5;
+/// A letter's advance (5 pixels and a gap), the capitals' height, and the
+/// height of a line of text (with room for descenders).
+pub const CHAR_W: i32 = 6;
+pub const CHAR_H: i32 = 7;
+pub const LINE: i32 = 10;
 
 pub fn text_width(s: &str) -> i32 {
     (s.len() as i32 * CHAR_W - 1).max(0)
 }
 
-/// Draws text with its top-left corner at (x, y).
+/// How a UI string is shown: in sentence case. The same length as `s`, so
+/// positions counted in letters still hold.
+pub fn shown(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    // A capital is due: at the start, and after the end of a sentence.
+    let mut capital = true;
+    for word in s.split_inclusive(' ') {
+        let bare = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        let letters = bare.chars().filter(|c| c.is_ascii_alphabetic()).count();
+        // Keys and figures as written: F8, X2, Y1, 606/1100, M, (M), II.
+        // (But "a" is a word.)
+        let keep = bare.chars().any(|c| c.is_ascii_digit()) || (letters == 1 && bare != "A") || bare == "II";
+        let mut first = true;
+        for c in word.chars() {
+            if c.is_ascii_alphabetic() {
+                let upper = keep || (capital && first);
+                out.push(if upper { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() });
+                first = false;
+            } else {
+                out.push(c);
+            }
+        }
+        // A word, or a bare number, takes the capital; a key (F8, Y1) leaves it
+        // for the word after.
+        if (letters > 0 && !keep) || (letters == 0 && !bare.is_empty()) {
+            capital = false;
+        }
+        // A new sentence after a full stop, a question or a colon.
+        if word.trim_end().ends_with(['.', '!', '?', ':']) {
+            capital = true;
+        }
+    }
+    out
+}
+
+/// Draws text with its top-left corner (the top of a capital) at (x, y),
+/// in sentence case (`shown`).
 pub fn text(frame: &mut Frame, x: i32, y: i32, s: &str, color: [u8; 3]) {
+    text_as_is(frame, x, y, &shown(s), color);
+}
+
+/// Draws text exactly as given: for part of a line already `shown`.
+pub fn text_as_is(frame: &mut Frame, x: i32, y: i32, s: &str, color: [u8; 3]) {
     let mut cx = x;
     for ch in s.bytes() {
-        let ch = ch.to_ascii_uppercase();
-        if (32..96).contains(&ch) {
+        if (32..127).contains(&ch) {
             let glyph = &GLYPHS[(ch - 32) as usize];
             for (row, bits) in glyph.iter().enumerate() {
-                for col in 0..3 {
-                    if bits & (0b100 >> col) != 0 {
+                for col in 0..5 {
+                    if bits & (0b10000 >> col) != 0 {
                         frame.put(cx + col, y + row as i32, color);
                     }
                 }
@@ -100,4 +82,22 @@ pub fn text(frame: &mut Frame, x: i32, y: i32, s: &str, color: [u8; 3]) {
 pub fn text_shadow(frame: &mut Frame, x: i32, y: i32, s: &str, color: [u8; 3]) {
     text(frame, x + 1, y + 1, s, [12, 10, 10]);
     text(frame, x, y, s, color);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown;
+
+    #[test]
+    fn sentence_case_keeps_keys_and_figures() {
+        assert_eq!(shown("PEOPLE 41"), "People 41");
+        assert_eq!(shown("WAR - CLICK FOR THE WAR PANEL"), "War - click for the war panel");
+        assert_eq!(shown("F8 SPEARMEN"), "F8 Spearmen");
+        assert_eq!(shown("MAP: DEFAULT (M)"), "Map: Default (M)");
+        assert_eq!(shown("Y1 SPRING 5  12:00"), "Y1 Spring 5  12:00");
+        assert_eq!(shown("II"), "II");
+        assert_eq!(shown("HOLDS 606/1100 FORAGE. THE VILLAGE"), "Holds 606/1100 forage. The village");
+        assert_eq!(shown("ON THE MAP: 0 OF THE DEAD"), "On the map: 0 of the dead");
+        assert_eq!(shown("CLICK A LINE - PRESS T"), "Click a line - press T");
+    }
 }

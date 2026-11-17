@@ -14,10 +14,16 @@ rest generated in its colours (`pieces.png`).
   of the build menu.
 - `assets/ui/slot.png` - an iron-rimmed recess: each building in the menu.
 
-Pictures (320x180 UI, the smallest screen):
+The text is a 5x7 pixel font with lowercase and descenders, drawn by hand in
+`tools/font5x7.py` (which writes `src/render/font_glyphs.rs`), shown in
+sentence case: "People 41", "War - click for the war panel"; keys and figures
+(F8, X2, Y1, 606/1100, M) as written.
+
+Pictures (480x270 UI, the default on a 1080p screen):
 - `before_war_panel.png` - the war panel as it was.
 - `ui_war_panel.png`, `ui_store_hall.png`, `ui_people.png` - panels.
 - `ui_larder.png`, `ui_hover_hall.png`, `ui_card.png` - notes and cards.
 - `ui_village.png` - the top bar and the build menu.
+- `ui_start.png` - the first screen.
 
 How the pieces are made and drawn: `dokumentation/architecture.md`, "UI art".

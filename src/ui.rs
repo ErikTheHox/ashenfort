@@ -2,7 +2,7 @@
 //! about windows; it is fed an `Input` each frame and draws into a `Frame`.
 
 use crate::config::*;
-use crate::render::font::{text, text_shadow, text_width};
+use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
 use crate::render::{art, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, water_bonus, Soil};
@@ -10,14 +10,14 @@ use crate::sim::npc::{recipe, Cargo};
 use crate::sim::{Command, Game};
 
 /// The town screen: its width for clicks, and the line its work order starts on.
-const PEOPLE_W: i32 = 112;
+const PEOPLE_W: i32 = 150;
 const ORDER_LINE: i32 = 5;
 /// The town screen's line that opens the war panel.
 const WAR_LINE: i32 = 3;
 /// A store's panel: how many goods to a column, a column's width, and the
 /// lines above the goods.
-const STORE_ROWS: usize = 13;
-const STORE_COL: i32 = 29 * 4;
+const STORE_ROWS: usize = 17;
+const STORE_COL: i32 = 32 * CHAR_W;
 const STORE_HEAD: i32 = 2;
 use crate::time::SEASON_NAMES;
 use crate::world::{CATTLE, FARM_NAMES};
@@ -170,11 +170,13 @@ fn category(tool: Tool) -> Option<usize> {
     MENU.iter().position(|(_, tools)| tools.iter().any(|t| t.1 == tool))
 }
 
-const BUTTON_W: i32 = 62;
+const BUTTON_W: i32 = 74;
 const BUTTON_H: i32 = 15;
 /// A building's button in the build menu: a square with its picture.
 const TILE: i32 = 24;
-const TOP_BAR: i32 = 28;
+const TOP_BAR: i32 = 31;
+/// Where the people panel's first line of text is drawn.
+const PEOPLE_TOP: i32 = TOP_BAR + 2 + PANEL_PAD;
 /// A 12 x 12 pixel picture of each kind of goods for the top bar, in `Cargo`
 /// order: rows of pixels (`.` for none, `o` for the dark outline) and the
 /// colour of every other letter used.
@@ -1246,7 +1248,7 @@ fn draw_picture(frame: &mut Frame, (rows, colours): &Icon, x: i32, y: i32, scale
 }
 
 /// Pause and the speeds, at the right of the top bar.
-const SPEED_W: i32 = 13;
+const SPEED_W: i32 = 15;
 
 const HELP: [&str; 23] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
@@ -1476,9 +1478,9 @@ impl Session {
         let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
         let menu_top = if rows[0].is_empty() { tabs.y } else { items.y };
         let speed_x = |k: i32| fw as i32 - 3 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1);
-        let speed_hover = (0..=SPEEDS.len() as i32).find(|&k| (speed_x(k)..speed_x(k) + SPEED_W).contains(&input.mx) && (1..9).contains(&input.my));
+        let speed_hover = (0..=SPEEDS.len() as i32).find(|&k| (speed_x(k)..speed_x(k) + SPEED_W).contains(&input.mx) && (1..12).contains(&input.my));
         // The town screen's work order: a click moves a trade up a place.
-        let order_row = (input.my - TOP_BAR - 3).div_euclid(7) - ORDER_LINE;
+        let order_row = (input.my - PEOPLE_TOP).div_euclid(LINE) - ORDER_LINE;
         let on_people = self.people && self.game.hall.is_some() && input.mx < PEOPLE_W && input.my >= TOP_BAR;
         // A store's panel: a click on a good's line moves it on to the next setting.
         if self.store.is_some() && self.store_goods().is_none() {
@@ -1493,7 +1495,7 @@ impl Session {
             if let Some(act) = war_hit {
                 self.war_act(act);
             }
-            if on_people && (input.my - TOP_BAR - 3).div_euclid(7) == WAR_LINE {
+            if on_people && (input.my - PEOPLE_TOP).div_euclid(LINE) == WAR_LINE {
                 (self.war, self.store) = (!self.war, None);
             }
             if let (Some(store), Some((cargo, policy))) = (self.store, store_row) {
@@ -1756,13 +1758,13 @@ impl Session {
             let mut lines: Vec<(String, [u8; 3])> = wrap(&line, fw as i32 - 16).into_iter().map(|l| (l, color)).collect();
             lines.extend(details.iter().flat_map(|d| wrap(d, fw as i32 - 16)).map(|l| (l, DIM)));
             let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * 8 + 2 * NOTE_PAD - 2;
+            let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
             let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
             // (Above the hint line over the menu.)
-            let y = (input.my + 12).min(menu_top - 24 - h).max(TOP_BAR + 1);
+            let y = (input.my + 12).min(menu_top - 28 - h).max(TOP_BAR + 1);
             art::note_box(frame, x, y, w, h);
             for (k, (part, colour)) in lines.iter().enumerate() {
-                text(frame, x + NOTE_PAD, y + NOTE_PAD + 8 * k as i32, part, ink(*colour));
+                text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, part, ink(*colour));
             }
         }
 
@@ -2101,9 +2103,9 @@ impl Session {
         ];
         let lines: Vec<(String, [u8; 3])> = lines.into_iter().chain(trades).chain(rest).collect();
         let w = (lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 2 * PANEL_PAD).max(PEOPLE_W);
-        art::panel_box(frame, 0, TOP_BAR + 2, w, lines.len() as i32 * 7 + 2 * PANEL_PAD - 2);
+        art::panel_box(frame, 0, TOP_BAR + 2, w, lines.len() as i32 * LINE + 2 * PANEL_PAD - 3);
         for (i, (line, color)) in lines.iter().enumerate() {
-            text(frame, PANEL_PAD, TOP_BAR + 2 + PANEL_PAD + i as i32 * 7, line, ink(*color));
+            text(frame, PANEL_PAD, PEOPLE_TOP + i as i32 * LINE, line, ink(*color));
         }
     }
 
@@ -2189,7 +2191,7 @@ impl Session {
         let lines = self.war_lines();
         let w = lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8;
         // (Inside its frame, which stays on the screen.)
-        Some((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD, w, lines.len() as i32 * 7 + 5))
+        Some((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD, w, lines.len() as i32 * LINE + 3))
     }
 
     /// The clickable part of the war panel under the mouse, if any.
@@ -2198,7 +2200,7 @@ impl Session {
         if !(x..x + w).contains(&mx) || !(y..y + h).contains(&my) {
             return None;
         }
-        let (row, col) = ((my - y - 3).div_euclid(7), (mx - x - 3).div_euclid(4));
+        let (row, col) = ((my - y - 1).div_euclid(LINE), (mx - x - 3).div_euclid(CHAR_W));
         let lines = self.war_lines();
         let (_, _, acts) = lines.get(row as usize)?;
         acts.iter().find(|&&(at, len, _)| (at as i32..(at + len) as i32).contains(&col)).map(|&(.., act)| act)
@@ -2256,14 +2258,15 @@ impl Session {
         let pad = PANEL_PAD - 3;
         art::panel_box(frame, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
         for (row, (line, colour, acts)) in self.war_lines().iter().enumerate() {
-            let ly = y + 3 + row as i32 * 7;
-            text(frame, x + 3, ly, line, ink(*colour));
+            let ly = y + 2 + row as i32 * LINE;
+            let line = shown(line);
+            text_as_is(frame, x + 3, ly, &line, ink(*colour));
             // What can be clicked: inked in a darker box, lit under the mouse.
             for &(at, len, act) in acts {
                 let lit = over == Some(act);
-                let (bx, bw) = (x + 3 + at as i32 * 4 - 1, len as i32 * 4 + 1);
-                frame.rect_blend(bx, ly - 1, bw, 7, if lit { [120, 70, 30] } else { [120, 92, 62] }, if lit { 150 } else { 70 });
-                text(frame, x + 3 + at as i32 * 4, ly, &line[at..at + len], if lit { [255, 236, 190] } else { ink(INK) });
+                let (bx, bw) = (x + 3 + at as i32 * CHAR_W - 1, len as i32 * CHAR_W + 1);
+                frame.rect_blend(bx, ly - 1, bw, LINE - 1, if lit { [120, 70, 30] } else { [120, 92, 62] }, if lit { 150 } else { 70 });
+                text_as_is(frame, x + 3 + at as i32 * CHAR_W, ly, &line[at..at + len], if lit { [255, 236, 190] } else { ink(INK) });
             }
         }
     }
@@ -2309,14 +2312,14 @@ impl Session {
     fn store_panel(&self, fw: i32) -> Option<(i32, i32, i32, i32)> {
         let goods = self.store_goods()?.len();
         let w = goods.div_ceil(STORE_ROWS) as i32 * STORE_COL + 6;
-        Some((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD, w, (STORE_HEAD + goods.min(STORE_ROWS) as i32) * 7 + 5))
+        Some((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD, w, (STORE_HEAD + goods.min(STORE_ROWS) as i32) * LINE + 3))
     }
 
     /// The good whose line of the store's panel the mouse is on, and how the
     /// player has set it.
     fn store_row(&self, fw: i32, mx: i32, my: i32) -> Option<(Cargo, Flow)> {
         let (x, y, w, _) = self.store_panel(fw)?;
-        let (col, row) = ((mx - x - 3).div_euclid(STORE_COL), (my - y - 3).div_euclid(7) - STORE_HEAD);
+        let (col, row) = ((mx - x - 3).div_euclid(STORE_COL), (my - y - 1).div_euclid(LINE) - STORE_HEAD);
         if !(x..x + w).contains(&mx) || row < 0 || row >= STORE_ROWS as i32 || col < 0 {
             return None;
         }
@@ -2333,23 +2336,23 @@ impl Session {
         let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) else { return };
         let pad = PANEL_PAD - 3;
         art::panel_box(frame, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
-        text(frame, x + 3, y + 3, &format!("{} GOODS", b.kind().name()), ink(INK));
-        text(frame, x + 3, y + 10, "CLICK A LINE TO CHANGE IT", ink(DIM));
+        text(frame, x + 3, y + 2, &format!("{} GOODS", b.kind().name()), ink(INK));
+        text(frame, x + 3, y + 2 + LINE, "CLICK A LINE TO CHANGE IT", ink(DIM));
         for (i, &c) in goods.iter().enumerate() {
-            let (cx, cy) = (x + 3 + (i / STORE_ROWS) as i32 * STORE_COL, y + 3 + (STORE_HEAD + (i % STORE_ROWS) as i32) * 7);
+            let (cx, cy) = (x + 3 + (i / STORE_ROWS) as i32 * STORE_COL, y + 2 + (STORE_HEAD + (i % STORE_ROWS) as i32) * LINE);
             if over == Some(c) {
-                frame.rect_blend(cx - 1, cy - 1, STORE_COL - 2, 7, [120, 92, 62], 70);
+                frame.rect_blend(cx - 1, cy - 1, STORE_COL - 2, LINE - 1, [120, 92, 62], 70);
             }
             let (policy, flow) = (b.policy[c as usize], b.flow[c as usize]);
             let held = b.goods[c as usize];
-            text(frame, cx, cy, &format!("{:<11}{:>4}/{:<4}", c.name(), held, b.room(c as usize)), ink(if held > 0 { INK } else { DIM }));
+            text(frame, cx, cy, &format!("{:<14}{:>4}/{:<4}", c.name(), held, b.room(c as usize)), ink(if held > 0 { INK } else { DIM }));
             let mode = if policy == Flow::Auto { format!("A-{}", flow.name()) } else { policy.name().to_string() };
             let colour = match flow {
                 Flow::Pull => GOOD,
                 Flow::Empty => WARN,
                 _ => DIM,
             };
-            text(frame, cx + 21 * 4, cy, &mode, ink(colour));
+            text(frame, cx + 24 * CHAR_W, cy, &mode, ink(colour));
         }
     }
 
@@ -2438,30 +2441,30 @@ impl Session {
         let census = g.census();
         let mut x = 3;
         let people_x = x;
-        put(frame, &mut x, 2, format!("PEOPLE {}", g.villagers()), INK);
-        let people_hover = (people_x..x).contains(&self.mouse.0) && (0..9).contains(&self.mouse.1);
-        put(frame, &mut x, 2, format!("KIDS {}", census.children), DIM);
-        put(frame, &mut x, 2, format!("FREE BEDS {free_beds}"), if free_beds > 0 { GOOD } else { INK });
-        put(frame, &mut x, 2, format!("NO WORK {}", census.no_job), if census.no_job > 0 { INK } else { DIM });
+        put(frame, &mut x, 3, format!("PEOPLE {}", g.villagers()), INK);
+        let people_hover = (people_x..x).contains(&self.mouse.0) && (0..12).contains(&self.mouse.1);
+        put(frame, &mut x, 3, format!("KIDS {}", census.children), DIM);
+        put(frame, &mut x, 3, format!("FREE BEDS {free_beds}"), if free_beds > 0 { GOOD } else { INK });
+        put(frame, &mut x, 3, format!("NO WORK {}", census.no_job), if census.no_job > 0 { INK } else { DIM });
         if g.homeless() > 0 {
-            put(frame, &mut x, 2, format!("HOMELESS {}", g.homeless()), WARN);
+            put(frame, &mut x, 3, format!("HOMELESS {}", g.homeless()), WARN);
         }
         if g.dry > 0 {
-            put(frame, &mut x, 2, format!("NO WATER {}", g.dry), WARN);
+            put(frame, &mut x, 3, format!("NO WATER {}", g.dry), WARN);
         }
         if g.coin > 0 {
             let tax = if g.taxed > 0 { format!(" (+{} TAX)", g.taxed) } else { String::new() };
-            put(frame, &mut x, 2, format!("COIN {}{tax}", g.coin), [240, 208, 110]);
+            put(frame, &mut x, 3, format!("COIN {}{tax}", g.coin), [240, 208, 110]);
         }
         if g.arriving() > 0 {
-            put(frame, &mut x, 2, format!("COMING {}", g.arriving()), DIM);
+            put(frame, &mut x, 3, format!("COMING {}", g.arriving()), DIM);
         }
         let (soldiers, bowmen) = g.under_arms();
         if soldiers > 0 {
-            put(frame, &mut x, 2, format!("SOLDIERS {soldiers} ({bowmen} BOWS)"), INK);
+            put(frame, &mut x, 3, format!("SOLDIERS {soldiers} ({bowmen} BOWS)"), INK);
         }
         if g.the_dead() > 0 {
-            put(frame, &mut x, 2, format!("THE DEAD {}", g.the_dead()), WARN);
+            put(frame, &mut x, 3, format!("THE DEAD {}", g.the_dead()), WARN);
         }
 
         // Row 2: the stores, as a row of coloured chips with a number each.
@@ -2486,9 +2489,9 @@ impl Session {
             if x + w > right {
                 break;
             }
-            draw_icon(frame, i, x, 13);
-            text(frame, x + 14, 17, &label, if have * 10 >= room * 9 { WARN } else { INK });
-            if (x - 2..x + w + 3).contains(&self.mouse.0) && (9..TOP_BAR).contains(&self.mouse.1) {
+            draw_icon(frame, i, x, 15);
+            text(frame, x + 14, 18, &label, if have * 10 >= room * 9 { WARN } else { INK });
+            if (x - 2..x + w + 3).contains(&self.mouse.0) && (12..TOP_BAR).contains(&self.mouse.1) {
                 let flow = g.flow_yesterday[i];
                 larder = food;
                 pointed = Some(format!("{} {have} OF {room} - YESTERDAY +{} -{}", cargo.name(), flow[0], flow[1]));
@@ -2501,8 +2504,8 @@ impl Session {
             let label = if k == 0 { "II".to_string() } else { format!("X{}", SPEEDS[k as usize - 1]) };
             let on = if k == 0 { self.paused } else { !self.paused && self.speed == k as usize - 1 };
             let bx = speed_x(k);
-            art::button_box(frame, bx, 1, SPEED_W, 9, if on { art::Tone::Lit } else { art::Tone::Plain });
-            text(frame, bx + (SPEED_W - text_width(&label)) / 2, 3, &label, if on { [250, 226, 170] } else { DIM });
+            art::button_box(frame, bx, 1, SPEED_W, 11, if on { art::Tone::Lit } else { art::Tone::Plain });
+            text(frame, bx + (SPEED_W - text_width(&label)) / 2 + 1, 3, &label, if on { [250, 226, 170] } else { DIM });
         }
         let hours = g.clock.day_frac() * 24.0;
         let date = format!(
@@ -2513,7 +2516,7 @@ impl Session {
             hours as u32,
             (hours.fract() * 60.0) as u32
         );
-        text(frame, fw - text_width(&date) - 3, 17, &date, DIM);
+        text(frame, fw - text_width(&date) - 4, 18, &date, DIM);
         if people_hover {
             // Who the village is: grown-ups and children, who works and who does not.
             let adults = g.villagers() - census.children;
@@ -2524,10 +2527,10 @@ impl Session {
                 format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
             ];
             let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * 8 + 2 * NOTE_PAD - 2;
+            let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
             art::note_box(frame, 2, TOP_BAR + 3, w, h);
             for (k, line) in lines.iter().enumerate() {
-                text(frame, 2 + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD + 8 * k as i32, line, ink(INK));
+                text(frame, 2 + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD + LINE * k as i32, line, ink(INK));
             }
         } else if larder {
             // Every kind of food in store, each with its icon.
@@ -2543,18 +2546,18 @@ impl Session {
                 })
                 .collect();
             let w = lines.iter().map(|(_, l)| text_width(l)).max().unwrap_or(0) + 18 + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * 14 + 2 * NOTE_PAD - 2;
+            let h = lines.len() as i32 * 14 + 2 * NOTE_PAD - 3;
             let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
             art::note_box(frame, tx, TOP_BAR + 3, w, h);
             for (k, (cargo, line)) in lines.iter().enumerate() {
                 let y = TOP_BAR + 3 + NOTE_PAD - 1 + k as i32 * 14;
                 draw_icon(frame, *cargo, tx + NOTE_PAD, y);
-                text(frame, tx + NOTE_PAD + 16, y + 4, line, ink(if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK }));
+                text(frame, tx + NOTE_PAD + 16, y + 3, line, ink(if g.stock(Cargo::ALL[*cargo]) == 0 { DIM } else { INK }));
             }
         } else if let Some(line) = pointed {
             let w = text_width(&line) + 2 * NOTE_PAD;
             let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
-            art::note_box(frame, tx, TOP_BAR + 3, w, 6 + 2 * NOTE_PAD - 2);
+            art::note_box(frame, tx, TOP_BAR + 3, w, CHAR_H + 2 * NOTE_PAD - 2);
             text(frame, tx + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD, &line, ink(INK));
         }
 
@@ -2603,7 +2606,7 @@ impl Session {
                     // A category: a picture for it, and its name.
                     Button::Tab(c) => {
                         draw_picture(frame, building_icon(Some(MENU_PICTURES[c])), bx + 2, by + 2, 1);
-                        text(frame, bx + 17, by + 5, label, if active { [250, 226, 170] } else { INK });
+                        text(frame, bx + 17, by + (h - CHAR_H) / 2, label, if active { [250, 226, 170] } else { INK });
                     }
                 }
             }
@@ -2615,12 +2618,12 @@ impl Session {
         let centred = |frame: &mut Frame, y: i32, s: &str, c: [u8; 3]| {
             let lines = wrap(s, fw - 8);
             for (k, part) in lines.iter().enumerate() {
-                text_shadow(frame, (fw - text_width(part)) / 2, y - 8 * (lines.len() - 1 - k) as i32, part, c);
+                text_shadow(frame, (fw - text_width(part)) / 2, y - LINE * (lines.len() - 1 - k) as i32, part, c);
             }
         };
         let pointed_tool = hover.filter(|&(r, _)| r == 0).map(|(_, i)| rows[0][i].0);
         if self.message_time > 0.0 {
-            centred(frame, layout.y - 16, &self.message, WARN);
+            centred(frame, layout.y - 18, &self.message, WARN);
         } else if let Some(label) = pointed_tool {
             // A card for the building under the cursor: what it costs, who
             // lives or works there, and what it makes.
@@ -2659,11 +2662,11 @@ impl Session {
             }
             let lines: Vec<(String, [u8; 3])> = lines.into_iter().flat_map(|(l, c)| wrap(&l, fw - 16).into_iter().map(move |part| (part, c))).collect();
             let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * 8 + 2 * NOTE_PAD - 2;
+            let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
             let (x, y) = ((fw - w) / 2, layout.y - 10 - h);
             art::note_box(frame, x, y, w, h);
             for (k, (line, colour)) in lines.iter().enumerate() {
-                text(frame, x + NOTE_PAD, y + NOTE_PAD + 8 * k as i32, line, ink(*colour));
+                text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, ink(*colour));
             }
         } else if matches!(self.tool, Tool::Build(_)) {
             let hint = if matches!(self.tool, Tool::Build(k) if k.is_home()) {
@@ -2671,26 +2674,26 @@ impl Session {
             } else {
                 "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"
             };
-            centred(frame, layout.y - 16, hint, DIM);
+            centred(frame, layout.y - 18, hint, DIM);
         } else if g.grace_left() > 0 {
             // One line at a time above the menu: this one only when nothing else has it.
             let hours = g.grace_left() * 24 / DAY_TICKS as u64 + 1;
-            centred(frame, layout.y - 16, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
+            centred(frame, layout.y - 18, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
         }
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
-            centred(frame, fh / 2 - 24, "THE LAST PEOPLE NEED A HOME", INK);
-            centred(frame, fh / 2 - 15, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);
-            centred(frame, fh / 2 - 6, "F1 FOR HELP", DIM);
-            centred(frame, fh / 2 + 3, &format!("MAP {}", g.world.seed), DIM);
+            centred(frame, fh / 2 - 3 * LINE, "THE LAST PEOPLE NEED A HOME", INK);
+            centred(frame, fh / 2 - 2 * LINE, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);
+            centred(frame, fh / 2 - LINE, "F1 FOR HELP", DIM);
+            centred(frame, fh / 2, &format!("MAP {}", g.world.seed), DIM);
         }
 
         if self.help {
             let w = HELP.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * PANEL_PAD + 4;
-            let h = HELP.len() as i32 * 8 + 2 * PANEL_PAD + 2;
+            let h = HELP.len() as i32 * LINE + 2 * PANEL_PAD + 1;
             let (hx, hy) = ((fw - w) / 2, (fh - h) / 2);
             art::panel_box(frame, hx, hy, w, h);
             for (i, line) in HELP.iter().enumerate() {
-                text(frame, hx + PANEL_PAD + 2, hy + PANEL_PAD + 2 + i as i32 * 8, line, ink(INK));
+                text(frame, hx + PANEL_PAD + 2, hy + PANEL_PAD + 2 + i as i32 * LINE, line, ink(INK));
             }
         }
     }
