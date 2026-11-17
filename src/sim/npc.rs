@@ -1385,12 +1385,12 @@ impl Game {
         list.get((roll >> 8) as usize % list.len().max(1)).copied().unwrap_or(hall)
     }
 
-    /// At sowing time a farm wants only its sower - and the other hands
+    /// At sowing time a farm wants only its sowers - and the other hands
     /// while there are trees in the way to fell.
     fn farm_hand(&self, n: &Npc) -> bool {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return true };
         let Some(s) = b.sweep.as_ref().filter(|s| s.task == Task::Sow) else { return true };
-        s.sower == n.id || self.clock.tick > s.sower_seen + SOWER_STALE || s.forest_ahead
+        s.sowers.contains(&n.id) || s.sowers_seen.iter().any(|&t| self.clock.tick > t + SOWER_STALE) || s.forest_ahead
     }
 
     /// Is there room for wood in the stores? Then anyone with nothing else to
@@ -2411,16 +2411,12 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         let sowing = self.buildings[n.job as usize].as_ref().and_then(|b| b.sweep.as_ref()).is_some_and(|s| s.task == Task::Sow);
-        // The first farmer out at sowing time is the sower; while they keep
-        // at it, nobody else.
+        // The first two farmers out at sowing time are the sowers; while
+        // they keep at it, nobody else.
         let tick = self.clock.tick;
         let sower = sowing
             && self.buildings[n.job as usize].as_mut().and_then(|b| b.sweep.as_mut()).is_some_and(|s| {
-                let mine = s.sower == n.id || tick > s.sower_seen + SOWER_STALE;
-                if mine {
-                    (s.sower, s.sower_seen) = (n.id, tick);
-                }
-                mine
+                s.sower(n.id, tick, true)
             });
         if sowing {
             // Sowing: first walk to where the seed goes, or the tree to fell.

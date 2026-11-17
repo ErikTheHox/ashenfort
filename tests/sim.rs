@@ -2510,7 +2510,7 @@ fn a_graveyard_holds_about_twenty_graves() {
 }
 
 /// A path across a farm's land does not stop its field: the field goes on
-/// beyond it, the path left unsown. One farmer sows, walking the rows.
+/// beyond it, the path left unsown. Two farmers sow, walking the rows.
 #[test]
 fn fields_go_on_past_a_path() {
     let mut game = bare_game(41);
@@ -2543,7 +2543,7 @@ fn fields_go_on_past_a_path() {
     let on_path = (0..512 * 512).filter(|&i| is_crop(game.world.cover[i]) && (20.0..22.0).contains(&((i % 512) as f32 + 0.5 - fx).hypot((i / 512) as f32 + 0.5 - fy))).count();
     assert!(beyond > 500, "the field goes on past the path ({beyond} px beyond it)");
     assert_eq!(on_path, 0, "the path itself is not sown");
-    assert_eq!(sowers, 1, "one farmer sows");
+    assert!((1..=SOWERS).contains(&sowers), "two farmers sow, no more ({sowers})");
 }
 
 /// A smelter makes iron ingots from iron ore, a unit of coal for each, the

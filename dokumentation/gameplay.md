@@ -632,13 +632,14 @@ A crop farm that could not sow a full field - hemmed in by forest, or finished a
 winter, until there is room for a full field next year. The trees are wood for the village.
 
 At sowing time the farm picks the year's field at once - the nearest free ground on its land,
-a full field and a tenth more for what gets trodden into paths before it is sown - and one
-farmer, the sower, walks it in furrows: swaths four pixels wide, back and forth along the way
-the barn faces, casting seed from the right hand, the crop coming up where they have passed.
-A full field takes about two days. The other farmers fell the trees in the sower's way and,
-once there are none, go about other work until the reaping. If the sower stops (night, a meal)
-another farmer takes over the next morning. A field that runs short (built on or trodden into
-paths before the sower got there) is picked again and the sowing goes on.
+a full field (6000 pixels) and a tenth more for what gets trodden into paths before it is
+sown - and two farmers, the sowers, walk it in furrows side by side: swaths four pixels wide,
+back and forth along the way the barn faces, casting seed from the right hand, the crop coming
+up where they have passed. A full field takes about two days. The other farmers fell the trees
+in the sowers' way and, once there are none, go about other work until the reaping. If a sower
+stops (night, a meal) another farmer takes their place the next morning. A field that runs short
+(built on or trodden into paths before the sowers got there) is picked again and the sowing goes
+on. As a farm's field is large, villagers found another farm for every 40 of them.
 
 A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.

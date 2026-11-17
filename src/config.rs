@@ -712,7 +712,7 @@ pub const MAX_OPEN_SITES: usize = 8;
 /// what the player marks, so there is time to lay the village out.
 pub const GRACE_DAYS: u32 = 2;
 /// Villagers found another farm when there are more than this many of them per farm.
-pub const PEOPLE_PER_FARM: usize = 20;
+pub const PEOPLE_PER_FARM: usize = 40;
 /// A farm that is sowing or reaping takes this many hands more than its jobs.
 pub const FARM_HELPERS: u8 = 4;
 /// Houses are founded in rows: the next plot along a row is this far on from
@@ -858,7 +858,7 @@ pub const FIELD_CLEAR_NEAR: f32 = 24.0;
 /// A farm's land is what lies nearer its barn than any other; with
 /// neighbours within FIELD_RADIUS it reaches further, up to FIELD_RADIUS_MAX,
 /// so that farms side by side each still sow a full field.
-pub const FIELD_CAP: u32 = 3000;
+pub const FIELD_CAP: u32 = 6000;
 pub const FIELD_RADIUS: i32 = 72;
 pub const FIELD_RADIUS_MAX: i32 = 144;
 /// Hay for the horses: a farm mows the grass on its land in summer while the
@@ -872,6 +872,8 @@ pub const MOW_PX_PER_HAY: u32 = 20;
 pub const SOW_TICKS: u32 = 6;
 /// A sower not seen sowing for this many ticks gives the place up to another farmer.
 pub const SOWER_STALE: u64 = 300;
+/// Two farmers sow a farm's field, side by side along the rows.
+pub const SOWERS: usize = 2;
 /// The sower casts seed over a swath this many pixels wide: a pixel of each
 /// furrow at every step.
 pub const SWATH: i32 = 4;

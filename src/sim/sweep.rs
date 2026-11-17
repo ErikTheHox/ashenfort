@@ -7,7 +7,7 @@
 //! than any other - so farms side by side share the ground between them and
 //! no pixel is worked twice. Sowing claims free ground up to a yearly cap:
 //! the flood picks the year's field at once (going on past roads and paths,
-//! which are left unsown), and one sower walks it in furrows, row by row,
+//! which are left unsown), and two sowers walk it in furrows, row by row,
 //! while the other hands fell the trees in the way; reaping takes what has ripened;
 //! clearing, in autumn and winter, fells forest a farm short of land will
 //! sow next year.
@@ -111,9 +111,9 @@ pub struct Sweep {
     /// on) after some was sown.
     sown_at_plan: u32,
     replan: bool,
-    /// The sower (a villager's id) and the tick they last sowed.
-    pub sower: u32,
-    pub sower_seen: u64,
+    /// The sowers (villagers' ids) and the tick each last sowed.
+    pub sowers: [u32; SOWERS],
+    pub sowers_seen: [u64; SOWERS],
     /// Where the last unit of work was done, and the way the sower is going.
     pub at: (f32, f32),
     pub heading: (f32, f32),
@@ -169,8 +169,8 @@ impl Sweep {
             forest_ahead: false,
             sown_at_plan: 0,
             replan: false,
-            sower: u32::MAX,
-            sower_seen: 0,
+            sowers: [u32::MAX; SOWERS],
+            sowers_seen: [0; SOWERS],
             at: (0.0, 0.0),
             heading: (1.0, 0.0),
         }
@@ -504,7 +504,17 @@ impl Sweep {
         self.heap.push(Reverse((prio, (y as u32) << 16 | x as u32)));
     }
 
-    /// Does one unit of work (`sower`: the one sowing, when it is sowing time).
+    /// Is this villager one of the sowers - or may they take a sower's place
+    /// (one not seen sowing lately)? With `claim`, they take it.
+    pub fn sower(&mut self, id: u32, tick: u64, claim: bool) -> bool {
+        let slot = self.sowers.iter().position(|&s| s == id).or_else(|| self.sowers_seen.iter().position(|&t| tick > t + SOWER_STALE));
+        if let Some(k) = slot.filter(|_| claim) {
+            (self.sowers[k], self.sowers_seen[k]) = (id, tick);
+        }
+        slot.is_some()
+    }
+
+    /// Does one unit of work (`sower`: one sowing, when it is sowing time).
     pub fn work(&mut self, cx: f32, cy: f32, world: &mut World, sower: bool) -> Step {
         if self.task == Task::Sow {
             return self.sow(cx, cy, world, sower);

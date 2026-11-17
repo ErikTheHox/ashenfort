@@ -1024,7 +1024,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (Act::Chop, Some(n.look))
             } else if chopping {
                 (Act::Chop, None)
-            } else if let Some(h) = field.filter(|s| s.task == Task::Sow && s.sower == n.id).map(|s| s.heading) {
+            } else if let Some(h) = field.filter(|s| s.task == Task::Sow && s.sowers.contains(&n.id)).map(|s| s.heading) {
                 // The sower, casting seed along the row.
                 (Act::Sow, Some((n.x + h.0, n.y + h.1)))
             } else if n.state == State::Mow || field.is_some_and(|s| matches!(s.task, Task::Mow | Task::Harvest)) {
