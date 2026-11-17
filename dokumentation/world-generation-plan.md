@@ -1,0 +1,173 @@
+# World generation: research and plan (2026-11-17)
+
+Status: **proposal, not approved**. Nothing here is built yet.
+
+Goal (owner, 2026-11-17): a better looking world. Mountains and rivers that look real, built from a
+height map during creation. A smaller ocean: it is not really part of the game, only an obstacle.
+
+## What we have now
+
+`World::generate` (`src/world.rs`) paints every pixel from independent rules, with no shared
+height behind them. The overview in [valley/overview.png](valley/overview.png) shows the result:
+
+| Feature | How it is made today | Why it looks off |
+|---|---|---|
+| Sea | `Valley::coast`: a noisy line 1750 px out from the start; everything beyond it is sea, to the map edge | The sea is a band about 6,400 px wide: **39 % of the 16384 map** (29 % of the 8192 map). A flat blue third of the world |
+| Mountains | `Valley::ridge`: distance to a 6-point spine, warped by noise, 70-190 px across | A thin wall. No foothills, no massif, no peaks; it reads as a stone fence |
+| Rivers | `River::new`: a centre line per step across the map, `fbm` swing plus wiggle, two arms | They do not follow the land, because there is no land height. The two valley rivers run parallel, edge to edge, like ruled lines |
+| Lakes | `fbm` below a threshold, kept away from rivers | Blobs that are not fed by anything and drain nowhere |
+| Relief (`World::relief`, 16-px cells) | Worked out last, from the same hill noise plus the ridge | Only used for shading mountains and snow; nothing else follows it |
+
+## Research
+
+### Minecraft (Java 1.18 and later)
+
+- The height of the land comes from separate noise "parameters". **Continentalness** says how far
+  inland a point is (ocean, coast, inland). **Erosion** says how flat or mountainous it is (high
+  erosion = flat). **Peaks and valleys** (derived from "weirdness") adds ridges and the valleys
+  between them.
+- **Splines** turn those parameter values into height. They are hand-tuned curves, so designers can
+  put steep cliffs and plateaus exactly where they want them, which plain noise cannot do.
+- **Rivers in Minecraft are not hydrological.** They are a biome placed where the peaks-and-valleys
+  value is near zero: a band of noise, carved down to sea level. They do not collect water or flow
+  downhill to the sea. That is the same idea as our current rivers, and it is why ours look
+  ruled: **Minecraft is the wrong model for real-looking rivers.**
+
+What we take from it: build height from a few designed fields mapped through curves, not from one
+noise. Our fields are not random like Minecraft's; they come from the valley's layout, because the
+game needs a valley that three walls can shut.
+
+### Rivers that follow the land (mapgen4 and terrain-analysis tools)
+
+- Red Blob Games' **mapgen4** settled on *noise → elevation → coastline and rivers*. The author
+  tried making rivers first and fitting mountains to them, and dropped it. Mountains are distance
+  fields around points, refined with noise. Rivers are drawn where enough rain has collected,
+  only the larger ones shown.
+- **Priority-Flood** (Barnes et al.) fills pits in a height map from its edges inward with a
+  priority queue. After the fill, every cell drains to the edge (here: to the sea). The reference
+  implementation is under 100 lines.
+- **Flow accumulation**: visit cells from high to low and add each cell's water to the one it
+  drains to. The count is how much land drains through a cell. A river is wherever it passes a
+  threshold, and its width grows with the count, so tributaries join and the river widens below
+  each join on its own. A pit that the fill had to raise is a lake, and it always has exactly one
+  outlet.
+- Reported weakness: rivers traced on a coarse grid run straight from cell to cell, with no
+  meanders. Fix: smooth the path and add a little sideways noise (our current bend code can be
+  reused for this).
+
+### Mountains that look eroded
+
+- **Ridged noise** (`1 - |noise|`, several octaves) gives sharp crests. **Domain warping** (noise
+  that moves the input point) bends the ranges so they are not straight.
+- **Fast and Gorgeous Erosion Filter** (Rune Skovbo Johansen, March 2026) is a filter over any
+  height function. It gives branching gullies and ridges that run down the slope, and each point is
+  computed on its own, without a simulation. The Shadertoy code is under MPL-2.0. It is only a
+  look: it does not move sediment.
+- **Simulated erosion** (Cordonnier et al. 2016: tectonic uplift plus the stream power law; a
+  faster analytic follow-up in 2024) gives the most realistic river networks and ridges. It is too
+  heavy for us: a simulation over the whole map at every map creation, and hard to keep the three
+  ways in exactly where the game needs them.
+
+## The plan
+
+### Principle
+
+**One height map first, everything else read from it.** The valley's layout (spine, passes, ways
+in, gates) stays as it is: it is the gameplay guarantee that three walls shut the valley. What
+changes is that the layout now **shapes a height map**, and sea, mountains, rivers, lakes and
+ground types are read from that height.
+
+The height map is `World::relief`, at the 16-px cells it already uses: 1024 × 1024 cells on the
+16384 map, 512 × 512 on the 8192 map. It is worked out in `f32` while generating and stored as
+`u8` as now. All the river work happens on this grid, so it stays cheap. Pixels are drawn from
+it at full size afterwards.
+
+### Height, in layers
+
+1. **Lowland**: gentle, broad noise, domain-warped, tilted slightly down toward the sea, with a
+   small raised plateau at the start so no river runs through it.
+2. **The range**: ridged noise around the existing spine. The massif is broad (about 600-1000 px on
+   the 16384 map) with foothills, but **only the crest above a set height is `G_MOUNTAIN`**
+   (impassable). The slopes below are rock, scree, gravel and dry grass, which can be built on and
+   mined. So the mountains look big but block as little as now.
+3. **Passes**: a saddle cut down to below the crest height along each way in, about 70 px wide as
+   now. `Valley::ways` keeps saying where they are.
+4. **The sea as a bay**: the shore stays about 1750 px from the start inside the valley (the third
+   way in is still the gap between shore and range). Beyond the range ends, the coast turns away
+   toward the map edge, so the sea is a bay with the valley at its head, not a band along the
+   whole edge. Estimate: **about 10-12 % of the map instead of 39 %**.
+5. **Erosion filter** over the range and the hills: gullies and spurs running down the slopes,
+   which the mountain shading and snow line follow automatically, because `mountain_pixel` already
+   shades from `World::height`.
+
+### Water, from the height
+
+1. Priority-Flood from the sea (and from the map edges outside the valley) fills the pits.
+2. Flow direction and accumulation on the 16-px grid.
+3. **Rivers** wherever the accumulation passes a threshold. The main river and its tributaries
+   rise in the range and run downhill to the sea, joining as they go. Width grows with the
+   accumulation. Paths are smoothed and given a little meander at full size. Sand bars on the
+   inside of bends and wider water on bends are kept, with curvature measured along the new path.
+4. **Lakes** where the fill raised a pit by more than a set depth and area: a lake sits where
+   water would really pool, with one river out.
+5. **Marsh** on low, flat ground next to rivers and lakes.
+
+### Ground from height and slope
+
+Steep slopes are rock (with coal and iron veins as now); high ground is dry grass; low ground near
+water is lush. Coal and iron outcrops near the start stay forced, as now. Optionally, faint
+hill-shading on all land, not just on mountains.
+
+### What must still hold (tests are the acceptance criteria)
+
+- `tests/valley.rs`: three ways in; walled, the valley is shut; each way open alone leads out;
+  mountains under 5 % of the map. That limit still fits, since only the crest is `G_MOUNTAIN`.
+- `tests/old_roads.rs`: old roads bridge seldom and short. A real river network has more branches,
+  so this is the test most at risk; the threshold that decides which streams are drawn is the
+  control.
+- The river never runs through the start; no fords; the dead are held by rivers until bridged.
+- Generation stays deterministic: ties in the priority queue are broken by cell index.
+- Generation time: **not measured yet**. Phase 0 measures it, and the new map should not add more
+  than about a second on the 16384 map.
+
+### Phases (one PR each, screenshots of seeds 1 and 2 in `dokumentation/valley/` each time)
+
+| Phase | What | Visible result |
+|---|---|---|
+| 0 | Measure generation time; take before screenshots | Baseline |
+| 1 | Height map in layers (lowland, broad range, saddles, bay); sea, mountain and beach read from it; rivers and lakes unchanged | Real mountain massifs; sea down to about a tenth of the map |
+| 2 | Erosion filter on the range and hills | Branching gullies and spurs, snow in the gullies |
+| 3 | Rivers and lakes from drainage; replaces `River` and the noise lakes; marsh from height | Rivers that rise in the mountains, join and widen toward the sea; lakes where water pools |
+| 4 | Ground types from height and slope; optional hill-shading on all land | The land reads as hills and lowland, not even noise |
+
+Small maps (under `VALLEY_MIN`, used by tests) keep today's generator through phases 1-2. Phase 3
+gives them the same drainage on a plain tilted height map, so the old `River` code can be removed.
+
+## Decisions for the owner
+
+1. **Sea as a bay at the valley mouth** (recommended), or a narrower band along the whole map
+   edge? A narrow band needs the valley to reach much further toward the sea, or the start moved off
+   the map centre, which many systems assume.
+2. **Broad mountains with only the crest impassable** (recommended), or keep today's thin
+   impassable band and only improve its look?
+3. **Lakes on rivers**: real lakes have rivers in and one out. Today's rule is "no lake within 150
+   px of a river". Recommended: drop that rule.
+4. **How many rivers in the valley**: one main river with two or three tributaries (recommended),
+   or more?
+
+## Sources
+
+- Minecraft Wiki, [World generation](https://minecraft.wiki/w/World_generation),
+  [Terrain features](https://minecraft.wiki/w/Terrain),
+  [Custom world generation](https://minecraft.wiki/w/Tutorial%3ACustom_world_generation)
+- [How Minecraft generates worlds you want to explore](https://dawnosaur.substack.com/p/how-minecraft-generates-worlds-you)
+- Red Blob Games: [mapgen4](https://www.redblobgames.com/maps/mapgen4),
+  [mapgen4 elevation](https://simblob.blogspot.com/2018/08/mapgen4-elevation.html),
+  [Procedural river drainage basins](https://www.redblobgames.com/x/1723-procedural-river-growing/),
+  [Elevation from rivers](https://www.redblobgames.com/x/1724-elevation-from-rivers)
+- Barnes et al., [Priority-Flood](https://ar5iv.arxiv.org/html/1511.04463);
+  [Landlab PriorityFlood flow router](https://landlab.readthedocs.io/en/latest/tutorials/flow_direction_and_accumulation/the_Flow_Director_Accumulator_PriorityFlood.html);
+  [How rivers find their way](https://alexlaverty.github.io/blog/how-rivers-find-their-way/)
+- Rune Skovbo Johansen, [Fast and Gorgeous Erosion Filter](https://blog.runevision.com/2026/03/)
+  ([summary on 80.lv](https://80.lv/articles/fast-terrain-erosion-filter-that-emulates-erosion-without-simulation))
+- Cordonnier et al. 2016, [Large Scale Terrain Generation from Tectonic Uplift and Fluvial Erosion](https://hal.archives-ouvertes.fr/hal-01262376)
