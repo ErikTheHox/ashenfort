@@ -651,10 +651,12 @@ pub const CHORE_REACH: f32 = 160.0;
 pub const SNOWMEN: usize = 40;
 /// What the village remembers: bones and blood lie REMAINS_DAYS where
 /// someone fell, a burned building's shell stands RUIN_DAYS, and a grave
-/// grows over GRAVE_GREEN_DAYS after it is dug.
+/// grows over GRAVE_GREEN_DAYS after it is dug and is gone after
+/// GRAVE_DAYS (sinking in its last season), its plot free again.
 pub const REMAINS_DAYS: u32 = 4;
 pub const RUIN_DAYS: u32 = 16;
 pub const GRAVE_GREEN_DAYS: u32 = 8;
+pub const GRAVE_DAYS: u32 = 2 * YEAR_DAYS;
 /// A gravedigger takes DIG_TICKS at the plot to dig a grave and fill it in.
 /// Villagers found a graveyard GRAVEYARD_OUT pixels or more beyond the
 /// houses' reach.

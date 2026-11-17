@@ -158,7 +158,8 @@ children's chores, graves (walked round) and carts keeping to their ruts.
 7. Graveyard as a building (decided 2026-11-17): a standing stone by a gate and a round fenced
    ground behind it, like the horse farm's pen; placed by the player or founded by the
    villagers well out of the town when the dead wait; a gravedigger who fetches the dead from
-   where they lie and buries them; haulers with carts cart the dead to its gate. *(done)*
+   where they lie and buries them; haulers with carts cart the dead to its gate. Graves are
+   gone after two years, their plots free again (decided 2026-11-17). *(done)*
 
 8. Fire (decided 2026-11-17): lightning strikes about once a year near the village, setting a
    building alight or starting a forest fire that burns a small patch and dies; villagers near
