@@ -2,7 +2,7 @@
 
 use crate::config::*;
 use crate::rng::{fbm, hash01, hash2, smoothstep};
-use crate::terrain::{erode, Grid};
+use crate::terrain::{drain, erode, rivers, smooth, Drainage, Grid, NONE};
 use crate::time::WINTER;
 use rayon::prelude::*;
 
@@ -249,202 +249,30 @@ pub struct World {
     pub ways_in: Vec<((f32, f32), (f32, f32))>,
 }
 
-/// The river: how far it swings from side to side and over what length (long
-/// sweeps, with tighter bends on top), how far from the start it passes, its
-/// half width in pixels where it runs as a stream, and how wide it spreads
-/// where it opens into a lake-like pool (up to 96 pixels across).
-const RIVER_SWING: f32 = 1100.0;
-const RIVER_BEND: f32 = 1400.0;
-const RIVER_WIGGLE: (f32, f32) = (160.0, 280.0);
-const RIVER_PASS: f32 = 260.0;
-const RIVER_HALF_WIDTH: (f32, f32) = (4.8, 10.8);
-const RIVER_POOL: f32 = 75.0;
-/// No lake forms within LAKE_GAP of a river's banks, so the only lakes a
-/// river runs through are its own pools - one way in, one way out. Marsh
-/// lies only within MARSH_REACH of a river's banks.
-const LAKE_GAP: f32 = 150.0;
+/// No stream rises within START_DRY of the start, and water runs round it.
+/// A river is wherever RIVER_FLOW of rain runs through a square (a square's
+/// own rain is 1, up to 3 on the heights); its half width grows with the
+/// root of its flow, from RIVER_HW's least to its most, and it wanders up
+/// to RIVER_WIGGLE either side of the course the water takes.
+const START_DRY: f32 = 450.0;
+const RIVER_FLOW: f32 = 4000.0;
+const RIVER_HW: (f32, f32) = (3.0, 13.0);
+const RIVER_HW_GROW: f32 = 0.045;
+const RIVER_WIGGLE: f32 = 50.0;
+/// The land rises by TILT over TILT_SPAN in from the sea and the map's
+/// edges, so most of the water runs off rather than standing in hollows.
+const TILT: f32 = 0.12;
+const TILT_SPAN: f32 = 3500.0;
+/// A lake fills a hollow at least LAKE_DEPTH deep (in height) and
+/// LAKE_SQUARES relief squares across; deep water where it is LAKE_DEEP
+/// deeper than that; its edge ragged by LAKE_RAGGED, with a sandy shore
+/// LAKE_SHORE wide. Marsh lies only within MARSH_REACH of a river's banks.
+const LAKE_DEPTH: f32 = 0.008;
+const LAKE_SQUARES: usize = 40;
+const LAKE_DEEP: f32 = 0.02;
+const LAKE_RAGGED: f32 = 0.004;
+const LAKE_SHORE: f32 = 0.0015;
 const MARSH_REACH: f32 = 45.0;
-/// The lakes' noise is this coarse: the larger, the larger the lakes - and
-/// coarser still out beyond a valley's range, over LAKE_BLEND.
-const LAKE_SCALE: f32 = 560.0;
-const LAKE_SCALE_WILD: f32 = 1100.0;
-const LAKE_BLEND: f32 = 400.0;
-/// How sharply the river turns is measured over this many pixels either way;
-/// a turn that bows this far out of line doubles its width, and a sharper one
-/// up to triples it. Straight stretches stay narrow.
-const RIVER_BEND_SPAN: usize = 40;
-const RIVER_BEND_WIDEN: f32 = 6.0;
-const RIVER_BEND_MOST: f32 = 2.0;
-/// Where an arm runs this close to the main stream - a strip of land
-/// narrower than this between them - the two run as one; and below where an
-/// arm joins, the river is this much wider.
-const RIVER_MERGE: f32 = 24.0;
-const RIVER_JOIN_WIDEN: f32 = 0.35;
-
-/// Where a river runs: its centre across the map, at every step along it.
-/// It flows one way from edge to edge, never doubling back and never closing
-/// a loop. Here and there an arm comes in from the edge to join it, and below
-/// the join the river runs wider.
-struct River {
-    /// Whether it runs west to east (else north to south).
-    across: bool,
-    /// Centre line of each channel at every point along: the main stream and
-    /// its side channels, with each one's half width.
-    channels: Vec<Vec<(f32, f32)>>,
-    /// How far the main stream bows at each point, and to which side.
-    bends: Vec<f32>,
-    /// For each side channel at every point along: how much of the land
-    /// between it and the main stream is water, out from its inner bank.
-    fills: Vec<Vec<f32>>,
-}
-
-impl River {
-    /// A river across the map, west to east or north to south (`across`, or
-    /// as the seed has it), swinging `swing` from side to side.
-    fn new(size: usize, seed: u32, across: Option<bool>, swing: f32) -> River {
-        let half = size as f32 / 2.0;
-        let across = across.unwrap_or(hash01(seed, 7, 0x79) < 0.5);
-        let raw = |t: f32| {
-            (fbm(t / RIVER_BEND, 0.5, 3, seed ^ 0x77) - 0.5) * 2.0 * swing
-                + (fbm(t / RIVER_WIGGLE.1, 2.5, 2, seed ^ 0x7B) - 0.5) * 2.0 * RIVER_WIGGLE.0
-        };
-        // Passing the start a little way off, on one side or the other.
-        let side = if hash01(seed, 8, 0x79) < 0.5 { 1.0 } else { -1.0 };
-        let shift = half + side * RIVER_PASS - raw(half);
-        // A stream that narrows and widens, and here and there opens into a
-        // pool - a lake of its own.
-        let stream = |t: f32| RIVER_HALF_WIDTH.0 + (RIVER_HALF_WIDTH.1 - RIVER_HALF_WIDTH.0) * smoothstep(0.3, 0.7, fbm(t / 300.0, 1.5, 2, seed ^ 0x7A));
-        let pool = |t: f32| smoothstep(0.60, 0.74, fbm(t / 900.0, 3.5, 2, seed ^ 0x7C));
-        let centre: Vec<f32> = (0..size).map(|t| raw(t as f32) + shift).collect();
-        // Water spreads on the bends: the sharper the turn, the wider the river.
-        let bow = |t: usize| {
-            let (a, b) = (t.saturating_sub(RIVER_BEND_SPAN), (t + RIVER_BEND_SPAN).min(size - 1));
-            (centre[a] + centre[b]) / 2.0 - centre[t]
-        };
-        let bends: Vec<f32> = (0..size).map(bow).collect();
-        let bend = |t: usize| bends[t].abs();
-        // Two arms, each joining the main stream from the side away from the
-        // start, drawing further from it all the way to the edge of the map:
-        // where it joins, how long it takes to draw away, and how far.
-        let arms: Vec<(f32, f32, f32)> = (0..2u32)
-            .map(|k| {
-                let from = size as f32 * (0.1 + 0.4 * k as f32 + 0.3 * hash01(seed, 9 + k, 0x79));
-                let len = 900.0 + 900.0 * hash01(seed, 11 + k, 0x79);
-                (from, len, side * (250.0 + 350.0 * hash01(seed, 13 + k, 0x79)))
-            })
-            .collect();
-        // (The stream spreads on its bends, and below each arm; a pool is smooth-sided.)
-        let main: Vec<(f32, f32)> = (0..size)
-            .map(|t| {
-                let joined: f32 = arms.iter().map(|&(from, _, _)| 1.0 + RIVER_JOIN_WIDEN * smoothstep(0.0, 150.0, from - t as f32)).product();
-                let spread = stream(t as f32) * joined * (1.0 + (bend(t) / RIVER_BEND_WIDEN).min(RIVER_BEND_MOST));
-                (centre[t], spread + (RIVER_POOL - spread).max(0.0) * pool(t as f32))
-            })
-            .collect();
-        let mut channels = vec![main];
-        let mut fills = Vec::new();
-        for &(from, len, out) in &arms {
-            let (branch, fill): (Vec<(f32, f32)>, Vec<f32>) = (0..size)
-                .map(|t| {
-                    let u = (t as f32 - from) / len;
-                    let (c, wd) = channels[0][t];
-                    // Below where it joins the arm does not exist.
-                    // (It never opens into a pool: a lake has one river in and one out.)
-                    if u < 0.0 {
-                        return ((f32::MAX, 0.0), 0.0);
-                    }
-                    let off = out * smoothstep(0.0, 1.0, u) + out * 0.3 * (u - 1.0).max(0.0);
-                    let hw = (wd * 0.7).min(RIVER_HALF_WIDTH.1 * 0.7);
-                    // Where only a strip of land would part them, the land
-                    // between is water: one river, the land opening as a
-                    // wedge as they draw apart.
-                    let gap = off.abs() - hw - wd;
-                    let fill = (gap + wd * 0.5).max(0.0) * (1.0 - smoothstep(RIVER_MERGE, 2.0 * RIVER_MERGE, gap));
-                    ((c + off, hw), fill)
-                })
-                .unzip();
-            channels.push(branch);
-            fills.push(fill);
-        }
-        River { across, channels, bends, fills }
-    }
-
-    /// Is this river pixel on a sand bar? Where the main stream bends, sand
-    /// builds up on the inside of the turn, out from the bank: a pixel is
-    /// sand if the bank - the first dry land inward, whichever channel runs
-    /// between - is near enough, so a bar always grows from the land and
-    /// never floats free of it. Not in the river's pools.
-    fn bar(&self, x: usize, y: usize, seed: u32) -> bool {
-        let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
-        let (centre, hw) = self.channels[0][t];
-        let bow = self.bends[t];
-        // The inside of the turn is the side the chord lies on.
-        let side = bow.signum();
-        let pool = hw > RIVER_HALF_WIDTH.1 * (1.0 + RIVER_BEND_MOST);
-        if pool || bow.abs() < RIVER_BEND_WIDEN * 0.6 || (c - centre) * side <= 0.0 {
-            return false;
-        }
-        let at = |k: i32| {
-            let b = c + side * k as f32;
-            if self.across { (x as f32, b) } else { (b, y as f32) }
-        };
-        let dry = |(bx, by): (f32, f32)| bx < 0.0 || by < 0.0 || self.depth(bx as usize, by as usize).0 == 0.0;
-        let Some(k) = (1..(hw * 3.0) as i32 + 2).find(|&k| dry(at(k))) else { return false };
-        // How far out from the bank, measured square to the course as the
-        // banks are; the sharper the bend, the wider the bar.
-        let next = self.channels[0][(t + 1).min(self.channels[0].len() - 1)].0;
-        let stretch = if next == f32::MAX { 1.0 } else { (1.0 + (next - centre).powi(2)).sqrt() };
-        let lump = fbm(x as f32 / 9.0, y as f32 / 9.0, 2, seed ^ 0x7D) * 0.3;
-        // It tapers away where the bend eases, rather than stopping short.
-        let bend = bow.abs() / RIVER_BEND_WIDEN - 0.6;
-        let width = hw * (0.5 - lump + bend.min(1.0) * 0.15) * (bend / 0.2).min(1.0);
-        (k as f32 - 0.5) / stretch < width
-    }
-
-    /// How far a pixel lies from the nearest bank of any channel (0 in the river).
-    fn bank(&self, x: usize, y: usize) -> f32 {
-        let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
-        let mut nearest = f32::MAX;
-        for ch in &self.channels {
-            let (centre, hw) = ch[t];
-            if hw == 0.0 || centre == f32::MAX {
-                continue;
-            }
-            nearest = nearest.min(((c - centre).abs() - hw).max(0.0));
-        }
-        nearest
-    }
-
-    /// How deep in the river a pixel lies: 0 outside, 1 at a channel's edge
-    /// rising to 2 in its middle; and how wide the channel is there. Distance
-    /// is measured square to the channel's course, so bends are as wide as
-    /// straight stretches.
-    fn depth(&self, x: usize, y: usize) -> (f32, f32) {
-        let (t, c) = if self.across { (x, y as f32) } else { (y, x as f32) };
-        let (mut best, mut wide) = (0.0f32, 0.0f32);
-        for (k, ch) in self.channels.iter().enumerate() {
-            let (centre, hw) = ch[t];
-            if hw == 0.0 {
-                continue;
-            }
-            let next = ch[(t + 1).min(ch.len() - 1)].0;
-            let stretch = if next == f32::MAX { 1.0 } else { (1.0 + (next - centre).powi(2)).sqrt() };
-            let d = (c - centre).abs() / stretch;
-            if d < hw && 2.0 - d / hw > best {
-                (best, wide) = (2.0 - d / hw, hw);
-            }
-            // The land a side channel fills toward the main stream, shallow.
-            if k > 0 {
-                let toward = (self.channels[0][t].0 - centre).signum();
-                let past = (c - centre) * toward - hw * stretch;
-                if past >= 0.0 && past < self.fills[k - 1][t] && best < 1.2 {
-                    (best, wide) = (1.2, hw);
-                }
-            }
-        }
-        (best, wide)
-    }
-}
 
 /// The valley the game starts in: the range's spine VALLEY_SPINE out from
 /// the start at the back and the sides, its corners cut VALLEY_CORNER back,
@@ -453,7 +281,7 @@ impl River {
 /// either side of its middle, the range narrowing to it over PASS_TAPER; the
 /// shore COAST_OUT out toward the sea, swinging COAST_SWING; on the open side
 /// the range stops COAST_GAP short of the shore, on the other it runs
-/// HEADLAND out into the sea. The river in the valley swings VALLEY_RIVER_SWING.
+/// HEADLAND out into the sea.
 /// A map whose half is less than VALLEY_MIN has no valley.
 const VALLEY_SPINE: f32 = 1650.0;
 const VALLEY_CORNER: f32 = 500.0;
@@ -465,7 +293,6 @@ const COAST_OUT: f32 = 1750.0;
 const COAST_SWING: f32 = 220.0;
 const COAST_GAP: f32 = 260.0;
 const HEADLAND: f32 = 250.0;
-const VALLEY_RIVER_SWING: f32 = 450.0;
 const VALLEY_MIN: f32 = 2600.0;
 /// The range's massif: its half width (least, most) out from the crest
 /// line, how high it lifts the land at most, and how far either side of a
@@ -717,12 +544,6 @@ impl World {
         w.natural_forest = true;
         let valley = Valley::new(size, s);
         let ways = valley.as_ref().map_or(Vec::new(), |v| v.ways(size));
-        // The river never runs through the start, but is never far from it.
-        // In the valley it runs down its length, rising in the range.
-        let river = match &valley {
-            Some(v) => River::new(size, s, Some(v.sea.0 != 0.0), VALLEY_RIVER_SWING),
-            None => River::new(size, s, None, RIVER_SWING),
-        };
         // The lie of the land, first, on a coarse grid: how hilly, and how high.
         let cells = size / RELIEF_CELL;
         let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
@@ -731,6 +552,43 @@ impl World {
         let mut height = erode(&height, s ^ 0xE0, EROSION_WAVE, EROSION_DEPTH, 3, (0.15, 0.45), EROSION_STEEP);
         let crest = Grid::build(cells, RELIEF_CELL, |x, y| crest_height(x, y, valley.as_ref()));
         height.v.iter_mut().zip(&crest.v).for_each(|(h, &c)| *h = h.max(c));
+        // Where the rain runs: down to the sea or off the map, pooling in
+        // hollows on the way. Water runs round the start (it stands as if on
+        // a rise), and no stream rises there; more rain falls on the heights.
+        let centre = |c: usize| (((c % cells) as f32 + 0.5) * RELIEF_CELL as f32, ((c / cells) as f32 + 0.5) * RELIEF_CELL as f32);
+        let from_start = |c: usize| {
+            let (x, y) = centre(c);
+            (x - half).hypot(y - half)
+        };
+        // (Small unevenness turns the water this way and that, as it does.)
+        let lie: Vec<f32> = (0..cells * cells)
+            .map(|c| {
+                let (x, y) = centre(c);
+                height.v[c] + 0.3 * smoothstep(START_DRY, START_DRY * 0.4, from_start(c)) + (fbm(x / 90.0, y / 90.0, 2, s ^ 0xC3) - 0.5) * 0.012
+            })
+            .collect();
+        let rain: Vec<f32> = (0..cells * cells).map(|c| if height.v[c] <= 0.0 || from_start(c) < START_DRY { 0.0 } else { 1.0 + 2.0 * smoothstep(0.3, 0.7, height.v[c]) }).collect();
+        let drainage = drain(&lie, cells, &rain, |c| height.v[c] <= 0.0);
+        let roads: Vec<((f32, f32), (f32, f32))> = if ways.is_empty() {
+            (0..OLD_ROADS).map(|r| (w.gate(r), (half, half))).collect()
+        } else {
+            ways.iter().flat_map(|&(mid, _, gate)| [(gate, mid), (mid, (half, half))]).collect()
+        };
+        let lakes = lake_grid(&lie, &drainage, cells, half, &ways, &roads);
+        let courses = river_courses(&drainage, cells, s);
+        // How far each square lies from a river's bank, for the marsh along them.
+        let mut banks = Grid { n: cells, cell: RELIEF_CELL as f32, v: vec![1e6; cells * cells] };
+        let reach = ((RIVER_HW.1 + MARSH_REACH) / RELIEF_CELL as f32).ceil() as i32 + 1;
+        for &(x, y, hw) in courses.iter().flatten() {
+            let (cx, cy) = ((x / RELIEF_CELL as f32) as i32, (y / RELIEF_CELL as f32) as i32);
+            for qy in (cy - reach).max(0)..(cy + reach + 1).min(cells as i32) {
+                for qx in (cx - reach).max(0)..(cx + reach + 1).min(cells as i32) {
+                    let c = qy as usize * cells + qx as usize;
+                    let (px, py) = centre(c);
+                    banks.v[c] = banks.v[c].min(((px - x).hypot(py - y) - hw).max(0.0));
+                }
+            }
+        }
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
@@ -765,46 +623,25 @@ impl World {
                         continue;
                     }
                 }
-                // The river rises in the range at the back of the valley.
-                let behind = valley.as_ref().is_some_and(|v| v.local(fx, fy).0 < -VALLEY_SPINE);
-                let bank = if behind { f32::MAX } else { river.bank(x, y) };
-                let (depth, _) = if behind { (0.0, 0.0) } else { river.depth(x, y) };
-                let sand_bar = depth > 0.0 && river.bar(x, y, s);
-                let river = depth;
-                // No lake near a river: its own pools are its lakes; none in
-                // the ways into the valley.
-                let way = ways.iter().map(|w| (w.0.0 - fx).hypot(w.0.1 - fy)).fold(f32::MAX, f32::min);
-                let wild = valley.as_ref().map_or(0.0, |v| {
-                    let (a, b) = v.local(fx, fy);
-                    smoothstep(0.0, LAKE_BLEND, (-VALLEY_SPINE - a).max(b.abs() - VALLEY_SPINE))
-                });
-                let mut lake = fbm(fx / LAKE_SCALE, fy / LAKE_SCALE, 4, s ^ 0x11);
-                if wild > 0.0 {
-                    lake += (fbm(fx / LAKE_SCALE_WILD, fy / LAKE_SCALE_WILD, 4, s ^ 0x13) - lake) * wild;
+                // A lake fills a hollow to its brim, with a sandy shore; its
+                // edge is ragged.
+                let mut lake = lakes.at(fx, fy);
+                if lake > -LAKE_DEPTH * 0.999 {
+                    lake += (fbm(fx / 30.0, fy / 30.0, 2, s ^ 0x11) - 0.5) * LAKE_RAGGED + j * 0.02;
                 }
-                let lake = lake + home * 0.2 + (1.0 - bank / LAKE_GAP).max(0.0) * 0.25 + (1.0 - way / 300.0).max(0.0) * 0.3 + high * 0.6;
-                *g = if lake < 0.275 {
+                let bank = banks.at(fx, fy);
+                *g = if lake > LAKE_DEEP {
                     G_DEEP
-                } else if lake < 0.305 {
+                } else if lake > 0.0 {
                     G_WATER
-                } else if river > 0.0 {
-                    // No fords: the river is crossed by bridge or not at all.
-                    // Sand bars lie on the insides of the bends.
-                    if sand_bar {
-                        G_SAND
-                    } else if river > 1.5 {
-                        G_DEEP
-                    } else {
-                        G_WATER
-                    }
-                } else if lake + j * 0.3 < 0.32 {
+                } else if lake > -LAKE_SHORE {
                     G_SAND
                 } else {
                     let wet = fbm(fx / 110.0, fy / 110.0, 2, s ^ 0x12) + j;
                     let hill = hills.at(fx, fy) + j * 0.6 - home * 0.2;
                     let stone = fbm(fx / 150.0, fy / 150.0, 4, s ^ 0x23) + j;
                     // Wetter near water; large dry regions elsewhere.
-                    let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (0.40 - lake).max(0.0) * 1.5 + home * 0.15;
+                    let moist = fbm(fx / 640.0, fy / 640.0, 3, s ^ 0x33) + j + (1.0 - bank / 400.0).max(0.0) * 0.15 + home * 0.15;
                     let patch = fbm(fx / 60.0, fy / 60.0, 3, s ^ 0x34) + j;
                     // Marsh along the rivers, thickest by the banks.
                     if bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.55 {
@@ -832,6 +669,10 @@ impl World {
                 };
             }
         });
+        // The rivers, down their courses. No fords: crossed by bridge or not at all.
+        for course in &courses {
+            w.lay_river(course);
+        }
 
         // Whatever the noise gave, there is always coal and iron near the start:
         // two outcrops a short walk from the middle, in different directions.
@@ -1111,6 +952,36 @@ impl World {
         }
         let length: f32 = way.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).sum();
         (length <= straight * OLD_DETOUR).then_some(way)
+    }
+
+    /// A river down its course: water as wide as it runs there, deep in the
+    /// middle of the larger ones. It does not cut the mountains or run into
+    /// the sea's own water.
+    fn lay_river(&mut self, course: &[(f32, f32, f32)]) {
+        for pair in course.windows(2) {
+            let ((ax, ay, aw), (bx, by, bw)) = (pair[0], pair[1]);
+            let steps = ((bx - ax).hypot(by - ay) / 1.5).ceil().max(1.0) as usize;
+            for k in 0..steps {
+                let t = k as f32 / steps as f32;
+                let (cx, cy, hw) = (ax + (bx - ax) * t, ay + (by - ay) * t, aw + (bw - aw) * t);
+                let r = hw.ceil() as i32;
+                for oy in -r..=r {
+                    for ox in -r..=r {
+                        let (x, y) = (cx as i32 + ox, cy as i32 + oy);
+                        if !self.inside(x, y) {
+                            continue;
+                        }
+                        let d = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
+                        let i = self.idx(x as usize, y as usize);
+                        let g = self.ground[i];
+                        if d > hw || g == G_MOUNTAIN || g == G_SEA || g == G_DEEP {
+                            continue;
+                        }
+                        self.ground[i] = if hw > 5.0 && d < hw * 0.55 { G_DEEP } else { G_WATER };
+                    }
+                }
+            }
+        }
     }
 
     /// One step of an old road: a round patch of packed earth six pixels across.
@@ -1483,6 +1354,90 @@ impl World {
     }
 }
 
+/// The lakes: for every relief square, how far its water stands above the
+/// lake's edge (below 0 off a lake). A lake fills a hollow the water pools
+/// in, deep and wide enough; none near the start, in a way in, or on the
+/// line an old road will take (they were laid on dry ground).
+fn lake_grid(lie: &[f32], d: &Drainage, n: usize, half: f32, ways: &[((f32, f32), (f32, f32), (f32, f32))], roads: &[((f32, f32), (f32, f32))]) -> Grid {
+    let cell = RELIEF_CELL as f32;
+    let centre = |c: usize| (((c % n) as f32 + 0.5) * cell, ((c / n) as f32 + 0.5) * cell);
+    let mut v: Vec<f32> = (0..n * n).map(|c| d.level[c] - lie[c] - LAKE_DEPTH).collect();
+    let allowed = |c: usize| {
+        let (x, y) = centre(c);
+        let off_road = |&(a, b): &((f32, f32), (f32, f32))| {
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let t = (((x - a.0) * dx + (y - a.1) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
+            (x - a.0 - dx * t).hypot(y - a.1 - dy * t) > 450.0
+        };
+        (x - half).hypot(y - half) > START_DRY + 150.0 && ways.iter().all(|w| (w.0.0 - x).hypot(w.0.1 - y) > 300.0) && roads.iter().all(off_road)
+    };
+    // Each hollow on its own: too small a one, or one reaching where no lake may be, is dry.
+    let mut seen = vec![false; n * n];
+    for c0 in 0..n * n {
+        if seen[c0] || v[c0] <= 0.0 {
+            continue;
+        }
+        let mut hollow = vec![c0];
+        seen[c0] = true;
+        let mut k = 0;
+        while k < hollow.len() {
+            let c = hollow[k];
+            k += 1;
+            let (x, y) = (c % n, c / n);
+            for nb in [(x > 0).then(|| c - 1), (x + 1 < n).then(|| c + 1), (y > 0).then(|| c - n), (y + 1 < n).then(|| c + n)].into_iter().flatten() {
+                if !seen[nb] && v[nb] > 0.0 {
+                    seen[nb] = true;
+                    hollow.push(nb);
+                }
+            }
+        }
+        if hollow.len() < LAKE_SQUARES || !hollow.iter().all(|&c| allowed(c)) {
+            for c in hollow {
+                v[c] = -LAKE_DEPTH;
+            }
+        }
+    }
+    Grid { n, cell, v }
+}
+
+/// The rivers' courses, each a line of points with the river's half width
+/// there: the way the water runs, smoothed, wandering a little from side to side.
+fn river_courses(d: &Drainage, n: usize, s: u32) -> Vec<Vec<(f32, f32, f32)>> {
+    let cell = RELIEF_CELL as f32;
+    let chains = rivers(d, n, RIVER_FLOW);
+    // Where one river joins another the two must meet: the join is a point on both.
+    let mut join = vec![false; n * n];
+    for chain in &chains {
+        let last = *chain.last().unwrap();
+        if d.down[last] != NONE {
+            join[last] = true;
+        }
+    }
+    // Long meanders, and smaller bends on them.
+    let wiggle = |x: f32, y: f32| {
+        let off = |k: u32| (fbm(x / 400.0, y / 400.0, 2, s ^ k) - 0.5) * 2.0 * RIVER_WIGGLE + (fbm(x / 90.0, y / 90.0, 2, s ^ k ^ 0x40) - 0.5) * 0.5 * RIVER_WIGGLE;
+        (x + off(0xC1), y + off(0xC2))
+    };
+    chains
+        .iter()
+        .map(|chain| {
+            let points: Vec<(f32, f32)> = chain.iter().map(|&c| (((c % n) as f32 + 0.5) * cell, ((c / n) as f32 + 0.5) * cell)).collect();
+            // (A joining stream keeps its own width to the end.)
+            let width = |i: usize| {
+                let i = if i + 1 == chain.len() && chain.len() > 1 && join[chain[i]] { i - 1 } else { i };
+                (RIVER_HW.0 + RIVER_HW_GROW * d.flow[chain[i]].sqrt()).min(RIVER_HW.1)
+            };
+            smooth(&points, |i| join[chain[i]], 3, 6)
+                .into_iter()
+                .map(|(x, y, i)| {
+                    let (x, y) = wiggle(x, y);
+                    (x, y, width(i))
+                })
+                .collect()
+        })
+        .collect()
+}
+
 /// How hilly the land is at a point, 0..1: smooth noise, its pattern bent
 /// so the hills lie in winding bands rather than round blobs.
 fn hilliness(x: f32, y: f32, s: u32) -> f32 {
@@ -1492,22 +1447,24 @@ fn hilliness(x: f32, y: f32, s: u32) -> f32 {
 }
 
 /// The height of the land at a point, about 0..1 (below 0 in the sea): low
-/// rolling hills on broad swells, a little higher at the start; in a valley
-/// rising gently away from the sea and up the range's massif to its crest,
-/// which stands above MOUNT_T all along (`crest_height`).
+/// rolling hills on broad swells, a little higher at the start, rising
+/// gently away from the sea and the map's edges (where the water runs off);
+/// in a valley, up the range's massif to its crest, which stands above
+/// MOUNT_T all along (`crest_height`).
 fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, valley: Option<&Valley>) -> f32 {
     let home = smoothstep(700.0, 150.0, (x - half).hypot(y - half));
     let broad = fbm(x / 2600.0, y / 2600.0, 3, s ^ 0xB3);
-    let mut h = 0.03 + 0.16 * smoothstep(0.3, 0.75, hill) + 0.08 * smoothstep(0.3, 0.7, broad) + 0.04 * home;
+    let mut h = 0.16 * hill + 0.08 * broad + 0.04 * home;
+    let mut out = (x.min(y).min(2.0 * half - x).min(2.0 * half - y)).max(0.0);
     if let Some(v) = valley {
         let sea = v.sea_depth(x, y);
         if sea > 0.0 {
             return -0.02 - 0.00003 * sea.min(3000.0);
         }
-        h = h * (0.2 + 0.8 * smoothstep(0.0, 400.0, -sea)) + 0.06 * smoothstep(0.0, 2500.0, -sea);
-        h += MASSIF_LIFT * v.massif(x, y);
+        out = out.min(-sea);
+        h = h * (0.2 + 0.8 * smoothstep(0.0, 400.0, -sea)) + MASSIF_LIFT * v.massif(x, y);
     }
-    h
+    h + TILT * smoothstep(0.0, TILT_SPAN, out)
 }
 
 /// The height of the range's crest band at a point, which stands above
