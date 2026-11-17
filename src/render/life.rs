@@ -6,10 +6,10 @@
 //! blood where someone fell. (Graves are stamped into the world.)
 
 use super::palette::{Pal, Rgb};
-use super::{figure, hand_cart, sprite, wagon, Camera, Frame};
+use super::{figure, hand_cart, horse, sprite, wagon, Camera, Frame};
 use crate::config::{DAY_TICKS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS};
 use crate::rng::hash2;
-use crate::sim::building::{Kind, Pose, Shape, GRAVE_PEN, RAIL_OUT};
+use crate::sim::building::{Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, GRAVE_PEN, RAIL_OUT};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
@@ -123,7 +123,17 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
         }
         // Carts standing at the store that holds them, out of the way at
         // its sides: hand carts on one side, a horse cart on the other.
-        if b.kind().is_store() {
+        // A logistics center's horse carts stand in its cart yard, a row
+        // each, the horse in the shafts ahead.
+        if b.kind() == Kind::Logistics {
+            let across = p.dy.atan2(p.dx) + std::f32::consts::FRAC_PI_2;
+            for (k, &v) in CART_YARD_ROWS.iter().enumerate().take(b.goods[Cargo::HorseCarts as usize] as usize) {
+                let (x, y) = p.world(CART_YARD_U - 4.0 - (k % 2) as f32, v);
+                sprite(frame, cam, x, y, across, 6.0, |u, v| wagon(u, v, false, None));
+                let (hx, hy) = p.world(CART_YARD_U + 7.0 - (k % 2) as f32, v);
+                horse(frame, cam, hx, hy, across, 9.0);
+            }
+        } else if b.kind().is_store() {
             let ahead = p.dy.atan2(p.dx);
             let hw = half_width(p);
             let hand = b.goods[Cargo::Carts as usize].min(2);

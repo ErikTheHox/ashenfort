@@ -600,6 +600,18 @@ impl Game {
         n.cart = 0;
     }
 
+    /// The nearest logistics center with room for another horse cart.
+    fn cart_shed(&self, n: &Npc) -> Option<u16> {
+        let room = |b: &Building| b.built && b.kind() == Kind::Logistics && b.goods[Cargo::HorseCarts as usize] < b.room(Cargo::HorseCarts as usize);
+        (0..self.buildings.len())
+            .filter(|&i| self.buildings[i].as_ref().is_some_and(room))
+            .min_by(|&a, &b| {
+                let d = |i: usize| self.buildings[i].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).hypot(b.pose.y - n.y));
+                d(a).total_cmp(&d(b))
+            })
+            .map(|i| i as u16)
+    }
+
     fn far_from_town(&self, n: &Npc) -> bool {
         let (x, y) = self.centre();
         (n.x - x).hypot(n.y - y) > CAMP_FAR
@@ -1217,7 +1229,11 @@ impl Game {
                 return;
             }
         }
-        let want = match phase {
+        // An empty horse cart goes back to a logistics center with room for
+        // it, its horse to the stable there: a logistics hauler's at the end
+        // of the day, anyone else's as soon as its load is delivered.
+        let cart_back = if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) { self.cart_shed(n) } else { None };
+        let want = if let Some(shed) = cart_back { Want::Hub(shed, State::ToStore) } else { match phase {
             Phase::Day => {
                 // A hauler carries a load on to where it is wanted. Else, to a
                 // store: with a load, or for a sack the workshop is out of.
@@ -1292,7 +1308,7 @@ impl Game {
                     Want::Loiter(fire)
                 }
             }
-        };
+        } };
         match want {
             Want::Home => {
                 if matches!(n.state, State::Home | State::Porch) {

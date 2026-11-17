@@ -1647,7 +1647,7 @@ fn sprite(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, reach: 
 
 /// A horse from above, `len` pixels from nose to tail: the head and the dark
 /// mane down the neck, the body three wide, the tail.
-fn horse(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, len: f32) {
+pub(crate) fn horse(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, len: f32) {
     let half = len / 2.0;
     sprite(frame, cam, x, y, heading, half + 1.0, |u, v| {
         let v = v.abs();
@@ -1794,6 +1794,23 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let (x, y, a) = trail(n, 17.5);
         sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
         horse(frame, cam, hx, hy, ha, 9.0);
+    }
+    // A cart its hauler has taken home for the night stands parked in the
+    // road before the house, along it - a horse cart with its horse.
+    for n in game.npcs.iter().filter(|n| n.cart > 0 && n.state == State::Home) {
+        let Some(home) = game.buildings.get(n.home as usize).and_then(|b| b.as_ref()) else { continue };
+        let p = &home.pose;
+        let along = p.dy.atan2(p.dx) + std::f32::consts::FRAC_PI_2;
+        let side = if n.id % 2 == 0 { 1.0 } else { -1.0 };
+        if n.cart == 1 {
+            let (x, y) = p.world(side * 5.0, p.front() + 6.0);
+            sprite(frame, cam, x, y, along, 4.5, |u, v| hand_cart(u, v, false, None));
+        } else {
+            let (x, y) = p.world(side * 7.0 - 5.0, p.front() + 8.0);
+            sprite(frame, cam, x, y, along, 6.0, |u, v| wagon(u, v, false, None));
+            let (hx, hy) = p.world(side * 7.0 + 6.0, p.front() + 8.0);
+            horse(frame, cam, hx, hy, along, 9.0);
+        }
     }
 }
 

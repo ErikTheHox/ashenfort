@@ -222,8 +222,14 @@ const CHARCOAL_BURNER: [Part; 2] = [rect(0.0, 0.0, 5.5, 5.5), disc(0.0, -17.0, 1
 // An open yard of trodden earth behind a rail fence, its gate in front.
 const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
-// stable behind; the hitching rail before it is one of its yard things.
-const LOGISTICS: [Part; 2] = [rect(0.0, 0.0, 16.5, 8.5), rect(0.0, -15.0, 12.5, 6.5)];
+// stable behind, and at its side the cart yard - open ground where the horse
+// carts stand with their horses; the hitching rail before it is one of its
+// yard things.
+const LOGISTICS: [Part; 3] = [rect(0.0, 0.0, 16.5, 8.5), rect(0.0, -15.0, 12.5, 6.5), rect(31.0, 0.0, 13.5, 12.5)];
+/// Where a logistics center's horse carts stand in its cart yard, in its
+/// own terms: three rows across it, the horse ahead.
+pub const CART_YARD_ROWS: [f32; 3] = [-8.0, 0.0, 8.0];
+pub const CART_YARD_U: f32 = 31.0;
 /// Where a logistics center's horses stand at the rail, along its front (u),
 /// and how far out (v, past the front).
 pub const RAIL_SPOTS: [f32; 4] = [-12.0, -7.0, 7.0, 12.0];
@@ -794,6 +800,9 @@ impl Pose {
             } else if self.kind == Kind::StorageYard {
                 // No fence: a post at each corner, open all round.
                 if u.abs() > 11.0 && v.abs() > 7.0 { M_FRAME } else { M_YARD }
+            } else if self.kind == Kind::Logistics && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) {
+                // The cart yard: open, a post at its far corners.
+                if u > 43.0 && v.abs() > 11.0 { M_FRAME } else { M_YARD }
             } else if at_door {
                 M_DOOR
             } else if self.wall_window(u, v) {
@@ -1239,6 +1248,7 @@ impl Pose {
             // The workshop, and its open lean-to: a plank floor, a sawhorse
             // with a log across it.
             // The cart shed under planks, and the stable behind it.
+            (Kind::Logistics, 2) => M_YARD,
             (Kind::Logistics, _) => gable_u(3),
             (Kind::Carpenter, 0) => gable_u(3),
             (Kind::Carpenter, _) => {

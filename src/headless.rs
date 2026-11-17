@@ -350,6 +350,9 @@ pub fn run(args: &Args) {
             }
             renderer.render(&game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("carts_on_the_way.png"), 4);
+            // The center close up: its cart yard, a horse cart standing there.
+            renderer.render(&game, &Camera { x: 350.0, y: 470.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("cart_yard.png"), 4);
             let _ = hall;
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
