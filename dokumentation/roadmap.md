@@ -137,6 +137,38 @@ Bubbles are small (7 x 7) and hidden when zoomed out; breaks and talks cost real
 4. The market is stocked by the haulers' pull, and people fetch food and water there while a stall
    is minded; people walking at night keep together. *(done)*
 
+## The living world (decided 2026-11-17)
+
+For how alive and how gritty the village looks. Everything here is for the eye except the
+children's chores, graves (walked round) and carts keeping to their ruts.
+
+1. Carts: solid at any angle, following the road round bends, bigger (hand cart 6×5 with shafts,
+   horse 9 long, wagon 7×9), the load showing; carts standing at the stores. *(done)*
+2. Wheel ruts in a sparse layer, carts straying less so they share ruts; old roads rutted for
+   good. *(done)*
+3. Weather: showers, wet ground and puddles, thunderstorms with lightning, cloud shadows, dust
+   behind carts. *(done)*
+4. Children's games (ring, tag, follow the leader, ball, kites, snowballs and snowmen,
+   puddles) and chores (kindling, gleaning, water) that bring in a little. *(done)*
+5. Clutter and animals: marks on the ground by trade, woodpiles by fuel, hens, dogs, cats,
+   crows. *(done)*
+6. Dark grit: graves for every death, bones and blood after raids, burned shells, the stocks, a
+   gibbet by the watchtowers, the homeless in rags, drunks weaving home. *(done)*
+
+7. Graveyard as a building (decided 2026-11-17): a standing stone by a gate and a round fenced
+   ground behind it, like the horse farm's pen; placed by the player or founded by the
+   villagers well out of the town when the dead wait; a gravedigger who fetches the dead from
+   where they lie and buries them; haulers with carts cart the dead to its gate. *(done)*
+
+8. Fire (decided 2026-11-17): lightning strikes about once a year near the village, setting a
+   building alight or starting a forest fire that burns a small patch and dies; villagers near
+   any burning building, the dead's fires included, form a bucket line from the nearest water;
+   a building saved stays charred and works on. The town hall is marked with a well against
+   its wall. *(done)*
+
+Not done: mourners at the graves and funerals; empty houses falling
+into ruin; stumps where trees were felled; ruins and a stone circle in the wild.
+
 Places villagers could use next, on the same seats-and-facing mechanism (`Kind::seats`): a well
 to draw water at and talk by; a notice board at the town hall to read; market stalls to browse;
 a hitching rail at the logistics center (7b); a porch seat at each house; a pier end to sit on;

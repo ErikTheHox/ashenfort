@@ -7,6 +7,23 @@ pub const WORLD_SIZE: usize = 16384;
 pub const CHUNK: usize = 64;
 /// Navigation cell edge in pixels.
 pub const CELL: usize = 4;
+/// How far a walker strays either way from the line of its path, at each
+/// turn of it - so busy routes wear in wide - and a cart, which keeps closer
+/// to the line, so its wheels run in the same ruts.
+pub const STRAY: f32 = 3.0;
+pub const CART_STRAY: f32 = 1.0;
+/// Wheel ruts: each wheel that rolls over a pixel wears it RUT_STEP deeper
+/// (to 255); every day a rut fills in by a RUT_FILL-th, so it settles at a
+/// depth that reflects the cart traffic. Ruts show from RUT_SHOW. The wheels
+/// run HAND_CART_GAUGE either side of a hand cart's way, WAGON_GAUGE of a
+/// horse cart's or a wagon's.
+pub const RUT_STEP: u8 = 20;
+pub const RUT_FILL: u8 = 6;
+pub const RUT_SHOW: u8 = 40;
+pub const HAND_CART_GAUGE: f32 = 2.5;
+/// How deep the old roads' ruts are, worn long ago and never filled in.
+pub const OLD_RUT: u8 = 110;
+pub const WAGON_GAUGE: f32 = 3.0;
 
 // --- Time ------------------------------------------------------------------
 pub const TICKS_PER_SEC: u32 = 20;
@@ -227,6 +244,10 @@ pub const MILL_TICKS: u32 = 60;
 /// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
 /// times as fast as in a calm, where it grinds WIND_MILL.0 times as fast.
 pub const WIND_TICKS: f32 = 1800.0;
+/// Rain: the ground dries over DRY_DAYS of a day once it stops. In a storm
+/// lightning may strike once in every LIGHTNING_TICKS.
+pub const DRY_DAYS: f32 = 0.33;
+pub const LIGHTNING_TICKS: u64 = 240;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// A brewery makes two ale from two barley, honey or potatoes every
 /// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
@@ -621,6 +642,55 @@ pub const GARDEN_DAYS: u32 = 2;
 pub const GANG_PATCH: f32 = 64.0;
 pub const GANGS: u32 = 2;
 pub const GANG_TICKS: u64 = 240;
+/// A gang keeps to one game or chore for PLAY_SPELL of its moves. A child
+/// does a chore at most every CHORE_DAYS days, within CHORE_REACH of the
+/// gang's meeting point. At most SNOWMEN snowmen stand at once.
+pub const PLAY_SPELL: u64 = 3;
+pub const CHORE_DAYS: u32 = 3;
+pub const CHORE_REACH: f32 = 160.0;
+pub const SNOWMEN: usize = 40;
+/// What the village remembers: bones and blood lie REMAINS_DAYS where
+/// someone fell, a burned building's shell stands RUIN_DAYS, and a grave
+/// grows over GRAVE_GREEN_DAYS after it is dug.
+pub const REMAINS_DAYS: u32 = 4;
+pub const RUIN_DAYS: u32 = 16;
+pub const GRAVE_GREEN_DAYS: u32 = 8;
+/// A gravedigger takes DIG_TICKS at the plot to dig a grave and fill it in.
+/// Villagers found a graveyard GRAVEYARD_OUT pixels or more beyond the
+/// houses' reach.
+pub const DIG_TICKS: u32 = 900;
+pub const GRAVEYARD_OUT: f32 = 120.0;
+/// A hauler carting the dead picks up another lying within CART_GATHER, while
+/// the cart has room (a hand cart holds CART_LOADS of the dead, a horse cart
+/// HORSE_CART_LOADS).
+pub const CART_GATHER: f32 = 60.0;
+/// Lightning: in LIGHTNING_ODDS of thunderstorms - about one a year - it strikes
+/// once, somewhere within LIGHTNING_REACH of the town hall, hitting whatever
+/// building or tree stands within LIGHTNING_PULL of there.
+pub const LIGHTNING_ODDS: f32 = 0.45;
+pub const LIGHTNING_REACH: f32 = 800.0;
+pub const LIGHTNING_PULL: f32 = 30.0;
+/// A forest fire burns out to a radius of WILDFIRE_REACH (pixels, the least
+/// and the most), WILDFIRE_PACE pixels a tick, taking a step every
+/// WILDFIRE_STEP ticks; its scorch fades after SCORCH_DAYS.
+pub const WILDFIRE_REACH: (f32, f32) = (12.0, 28.0);
+pub const WILDFIRE_PACE: f32 = 0.04;
+pub const WILDFIRE_STEP: u64 = 20;
+pub const SCORCH_DAYS: u32 = 16;
+/// A bucket line runs from water within FIRE_WATER_REACH of the burning
+/// building, a villager every BUCKET_SPACING pixels, FIRE_CREW at most,
+/// called from within FIRE_CALL. The fire is out once QUENCH_WORK ticks of
+/// work per pixel of the building's radius have gone into it - more the
+/// further the water.
+pub const FIRE_WATER_REACH: f32 = 250.0;
+pub const BUCKET_SPACING: f32 = 6.0;
+pub const FIRE_CREW: usize = 12;
+pub const FIRE_CALL: f32 = 200.0;
+pub const QUENCH_WORK: u32 = 400;
+/// The town hall's well stands this far to the side of the hall's middle and
+/// this far toward its front: in the corner of the cross, a pixel or so from
+/// both walls.
+pub const HALL_WELL: (f32, f32) = (18.0, 20.0);
 /// Days of childhood (a year): children do not work.
 pub const CHILD_DAYS: i32 = YEAR_DAYS as i32;
 /// Villagers die of old age somewhere between these ages, in days (5-7 years).

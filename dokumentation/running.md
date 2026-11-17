@@ -63,7 +63,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F2` | Pixel size |
 | `F11` | Fullscreen |
 
-Start by marking the town hall. Thirty-two settlers and six children arrive, and build it. From then on they found
+Start by marking the town hall; a well is marked with it, against its wall. Thirty-two settlers and six children arrive, and build them. From then on they found
 what they need themselves; anything you mark is built first. Point at a building to see who
 lives or works there.
 
@@ -90,6 +90,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `market` | A market the villagers set up between two rows of houses, full: its stalls set out where there was room |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
+| `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores, clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
 
 `final-defense --selftest FILE.png` opens the window, runs for 240 frames, saves what is on
@@ -97,7 +98,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 42 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
+`cargo test` runs 60 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -141,6 +142,15 @@ screen and quits. It proves the window path works on a given machine.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
 41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
 42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
+43. A cart's wheels wear ruts; feet alone wear none.
+44. Children take up several games, and do chores that bring something in.
+45. The dead lie where they died; the gravedigger fetches them and buries each in the graveyard under a mound with a cross.
+46. Haulers with carts cart several of the dead at once to the graveyard's gate; the villagers found a graveyard well out of the town.
+47. Lightning strikes the ground about once a year.
+48. A bucket line puts out a house struck by lightning when there is a well near; with no water in reach it burns down.
+49. A forest fire burns a small patch round the tree struck, and nothing beyond its reach.
+50. Marking the town hall marks a well tight against its wall.
+51. A graveyard holds about twenty graves.
 
 ## Measured performance
 

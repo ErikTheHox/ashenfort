@@ -118,7 +118,7 @@ impl Game {
                 let door = self.buildings[hub as usize].as_ref().map(|b| b.door_px()).unwrap_or((n.x, n.y));
                 let Some(field) = self.fields.get(hub as usize).and_then(|f| f.as_ref()) else { continue };
                 let mut path = Vec::new();
-                if self.nav.route(field, (n.x, n.y), door, false, n.id, &mut path) {
+                if self.nav.route(field, (n.x, n.y), door, false, n.id, STRAY, &mut path) {
                     (n.path, n.next, n.state, n.dest, n.at) = (path, 0, State::Flee, hub, NONE);
                     break;
                 }
@@ -143,6 +143,9 @@ impl Game {
             self.step_skeleton(s);
         }
         let before = skeletons.len();
+        for s in skeletons.iter().filter(|s| s.hp == 0) {
+            self.leave_remains(s.x, s.y, true);
+        }
         skeletons.retain(|s| s.hp > 0);
         self.slain += (before - skeletons.len()) as u32;
         self.skeletons = skeletons;
@@ -277,6 +280,9 @@ impl Game {
                 if let Some(n) = self.npcs.iter_mut().find(|n| n.id == id && n.state != State::Gone) {
                     n.state = State::Gone;
                     self.killed += 1;
+                    let (x, y) = (n.x, n.y);
+                    self.leave_remains(x, y, false);
+                    self.lay_out(x, y);
                 }
             }
             Prey::Soldier(id) => {
@@ -293,7 +299,7 @@ impl Game {
 
     /// Sets a building burning, if it can burn: everything but stone - the
     /// town hall and the armory - and what lies on the ground.
-    fn set_alight(&mut self, b: u16) {
+    pub(super) fn set_alight(&mut self, b: u16) {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
         if bd.burning == 0 && bd.built && burns(bd.kind()) {
             bd.burning = 1;
@@ -320,9 +326,10 @@ impl Game {
             }
         }
         for i in gone {
-            let Some((x, y)) = self.buildings[i].as_ref().map(|b| (b.pose.x, b.pose.y)) else { continue };
-            if self.bulldoze(x, y).is_ok() {
+            let Some(pose) = self.buildings[i].as_ref().map(|b| b.pose) else { continue };
+            if self.bulldoze(pose.x, pose.y).is_ok() {
                 self.burnt += 1;
+                self.leave_ruin(pose);
             }
         }
     }
@@ -336,5 +343,5 @@ impl Game {
 /// Everything burns but stone - the town hall and the armory - and what
 /// lies on the ground.
 fn burns(kind: Kind) -> bool {
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Graveyard)
 }

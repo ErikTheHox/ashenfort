@@ -13,6 +13,8 @@ pub mod npc;
 mod settle;
 pub mod sweep;
 pub mod dead;
+pub mod fire;
+pub mod remember;
 pub mod war;
 mod wild;
 
@@ -65,9 +67,11 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 18] = [
+pub const TRADES: [Kind; 19] = [
     Kind::Farm,
     Kind::Well,
+    // One hand each, who does other work while nobody waits to be buried.
+    Kind::Graveyard,
     Kind::Hunter,
     Kind::Dock,
     Kind::Woodcutter,
@@ -241,6 +245,19 @@ pub struct Game {
     pantry_spare: bool,
     next_party: u32,
     pub camps: Vec<Camp>,
+    /// Snowmen the children have built, standing till the thaw.
+    pub snowmen: Vec<(f32, f32)>,
+    /// Forest fires, burning or burned out (`fire.rs`), and where and when
+    /// lightning last struck.
+    pub wildfires: Vec<fire::Wildfire>,
+    pub strikes: Vec<(f32, f32, u64)>,
+    /// What the village remembers (`remember.rs`): the dead waiting for the
+    /// gravedigger; the graves dug - the graveyard, the plot and the day;
+    /// remains where someone fell; buildings burned down, and when.
+    pub bodies: Vec<remember::Body>,
+    pub graves: Vec<(Pose, (f32, f32), u32)>,
+    pub remains: Vec<remember::Remains>,
+    pub ruins: Vec<(Pose, u32)>,
     /// Buildings finished this tick, for the cheer.
     pub(crate) cheers: Vec<u16>,
     /// Loads for the haulers to move (`Game::plan_hauls`).
@@ -250,6 +267,10 @@ pub struct Game {
     layout: (usize, usize),
     pub(crate) pickups: Vec<u16>,
     pub(crate) taverns: Vec<u16>,
+    /// The wells, by their doors, for the children's buckets and the bucket lines.
+    pub(crate) wells: Vec<(f32, f32)>,
+    /// The graveyards standing, and their gates.
+    pub(crate) graveyards: Vec<(u16, (f32, f32))>,
     /// Where people gather and the night watch passes: fires, taverns,
     /// markets, bakeries, stores.
     pub(crate) haunts: Vec<u16>,
@@ -379,11 +400,20 @@ impl Game {
             pantry_spare: false,
             next_party: 1,
             camps: Vec::new(),
+            snowmen: Vec::new(),
+            wildfires: Vec::new(),
+            strikes: Vec::new(),
+            bodies: Vec::new(),
+            graves: Vec::new(),
+            remains: Vec::new(),
+            ruins: Vec::new(),
             cheers: Vec::new(),
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
             taverns: Vec::new(),
+            wells: Vec::new(),
+            graveyards: Vec::new(),
             haunts: Vec::new(),
             posts: Vec::new(),
             towers: Vec::new(),
@@ -434,6 +464,13 @@ impl Game {
         if tick % 20 == 13 {
             self.socialize();
         }
+        if tick % 20 == 17 {
+            self.call_fire_crews();
+        }
+        if tick.is_multiple_of(WILDFIRE_STEP) {
+            self.spread_wildfires();
+        }
+        self.lightning();
         if tick % IMMIGRATION_TICKS == 11 {
             self.immigrate();
         }
@@ -469,6 +506,8 @@ impl Game {
         self.stores.clear();
         self.pickups.clear();
         self.taverns.clear();
+        self.wells.clear();
+        self.graveyards.clear();
         self.haunts.clear();
         self.posts.clear();
         self.towers.clear();
@@ -486,6 +525,12 @@ impl Game {
             }
             if b.kind() == Kind::Tavern {
                 self.taverns.push(i as u16);
+            }
+            if b.kind() == Kind::Well {
+                self.wells.push(b.door_px());
+            }
+            if b.kind() == Kind::Graveyard {
+                self.graveyards.push((i as u16, b.door_px()));
             }
             let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
@@ -960,7 +1005,13 @@ impl Game {
     /// Applies a player action. Works while paused: it happens between ticks.
     pub fn apply(&mut self, cmd: Command) -> Result<(), &'static str> {
         match cmd {
-            Command::Place(pose) => self.place(pose).map(|_| ()),
+            Command::Place(pose) => {
+                let idx = self.place(pose)?;
+                if pose.kind == Kind::TownHall {
+                    self.place_hall_well(idx);
+                }
+                Ok(())
+            }
             Command::Bulldoze(x, y) => self.bulldoze(x, y),
             Command::Promote(kind) => {
                 if let Some(i) = self.order.iter().position(|&k| k == kind).filter(|&i| i > 0) {
@@ -1051,6 +1102,7 @@ impl Game {
             since: 0,
             made: [0; 2],
             burning: 0,
+            quench: 0,
             fishing_at: (0.0, 0.0),
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
@@ -1149,6 +1201,20 @@ impl Game {
     }
 
     /// Places a building already standing (for scripted set-ups and tests).
+    /// The town hall's well, marked with it, tight against its wall in a
+    /// corner of the cross beside the door - the right one, else the left.
+    /// Like any well site, it is built first.
+    fn place_hall_well(&mut self, hall: u16) {
+        let Some(pose) = self.buildings[hall as usize].as_ref().map(|b| b.pose) else { return };
+        for side in [1.0, -1.0] {
+            let (x, y) = pose.world(side * HALL_WELL.0, HALL_WELL.1);
+            let well = Pose { span: 0, kind: Kind::Well, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: pose.dx, dy: pose.dy };
+            if self.place(well).is_ok() {
+                return;
+            }
+        }
+    }
+
     pub fn place_built(&mut self, pose: Pose) -> Result<u16, &'static str> {
         let idx = self.place(pose)?;
         self.finish(idx);
@@ -1737,6 +1803,7 @@ impl Game {
             let (old, frozen) = (day as i32 >= n.dies, n.cold >= if frail { COLD_LIMIT_FRAIL } else { COLD_LIMIT });
             let parched = n.thirst >= if frail { THIRST_DAYS_FRAIL } else { THIRST_DAYS };
             if old || frozen || parched {
+                self.lay_out(n.x, n.y);
                 self.died_old += old as u32;
                 self.frozen += (frozen && !old) as u32;
                 self.parched += (parched && !frozen && !old) as u32;
@@ -1776,6 +1843,11 @@ impl Game {
         self.stable_travellers();
         self.gather_settlers();
         self.grow_saplings();
+        self.world.fill_ruts();
+        if self.clock.snow() < 0.2 {
+            self.snowmen.clear();
+        }
+        self.remember();
         self.regrow_forest();
         self.renew_wild(season);
     }

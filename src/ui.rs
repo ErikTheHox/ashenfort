@@ -104,6 +104,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
             ("Z BRIDGE", Tool::Build(Kind::Bridge)),
+            ("GRAVEYARD", Tool::Build(Kind::Graveyard)),
             ("X CLEAR", Tool::Bulldoze),
         ],
     ),
@@ -785,6 +786,25 @@ const HORSE_ICON: Icon = (
     &[(b'b', [128, 84, 52]), (b'm', [52, 36, 28]), (b'w', [240, 230, 210]), (b'n', [40, 30, 26])],
 );
 
+/// A graveyard: a grave mound with a wooden cross at its head.
+const GRAVE_ICON: Icon = (
+    [
+        "............",
+        ".....oo.....",
+        ".....ww.....",
+        "...oowwoo...",
+        "...wwwwww...",
+        ".....ww.....",
+        ".....ww.....",
+        "...oowwoo...",
+        "..obbbbbbo..",
+        ".obbbmmbbbo.",
+        "obbbbbbbbbbo",
+        "oooooooooooo",
+    ],
+    &[(b'w', [150, 120, 78]), (b'b', [104, 80, 58]), (b'm', [80, 60, 44])],
+);
+
 /// A 12 x 12 picture for each building on the build menu: what it is for,
 /// not what it looks like. Made like the goods' icons.
 const BUILDING_ICONS: [(Option<Kind>, Icon); 15] = [
@@ -1093,6 +1113,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY, OR GRAIN", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
+        Kind::Graveyard => &["ITS GRAVEDIGGER FETCHES THE DEAD FROM WHERE THEY LIE AND BURIES THEM", "THE FENCED GROUND BEHIND THE STONE HOLDS ABOUT 20 GRAVES"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
@@ -1156,6 +1177,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::TownHouse) => &BUILDING_ICONS[0].1,
         Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
         Some(Kind::Stable) => &HORSE_ICON,
+        Some(Kind::Graveyard) => &GRAVE_ICON,
         Some(Kind::GuardPost) => &SPEAR_ICON,
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
@@ -1705,6 +1727,11 @@ impl Session {
         let workers = format!("{name} {}/{}", b.workers, kind.jobs());
         let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
         match kind {
+            _ if b.burning > 0 => {
+                let crew = index.map_or(0, |i| g.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Fire && n.dest == i).count());
+                let line = if index.and_then(|i| g.fire_line(i)).is_none() { "NO WATER IN REACH TO PUT IT OUT".to_string() } else { format!("{crew} IN THE BUCKET LINE") };
+                format!("{} - ON FIRE - {line}", kind.name())
+            }
             k if k.is_home() && b.residents == 0 => format!("{} - EMPTY", k.name()),
             k @ (Kind::House | Kind::TownHouse) => {
                 let (beds, grown) = k.beds();
@@ -1732,6 +1759,8 @@ impl Session {
                 format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
             }
             Kind::Stable if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
+            Kind::Graveyard if !b.yard_clear => format!("{workers} - CLEARING THE GROUND"),
+            Kind::Graveyard => format!("{workers} - {} PLOTS FREE - {} DEAD WAITING TO BE BURIED", g.free_plots(b), g.bodies.len()),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
@@ -2004,6 +2033,27 @@ impl Session {
                     // (A fire pit is round: it has no front.)
                     if !matches!(pose.kind, Kind::FirePit | Kind::Well | Kind::Bridge) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
+                    }
+                }
+            }
+        }
+        // A horse farm's pen and a graveyard's fenced ground come with them:
+        // their fence is shown too, a graveyard's open at the gate.
+        let pen = match pose.kind {
+            Kind::Stable => Some((crate::sim::building::STABLE_PEN, crate::sim::building::STABLE_PEN_RADIUS)),
+            Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_RADIUS)),
+            _ => None,
+        };
+        if let Some(((pu, pv), radius)) = pen {
+            let (cx, cy) = self.cam.to_frame(fw, fh, pose.world(pu, pv).0, pose.world(pu, pv).1);
+            let r = (radius / z).ceil() as i32 + 2;
+            for fy in cy - r..=cy + r {
+                for fx in cx - r..=cx + r {
+                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                    let (u, v) = pose.local(wx, wy);
+                    let gate = pose.kind == Kind::Graveyard && v > pv && u.abs() < crate::sim::building::GATE_HALF;
+                    if ((u - pu).hypot(v - pv) - radius).abs() < 0.5 * z.max(1.0) && !gate {
+                        frame.blend(fx, fy, color, 170);
                     }
                 }
             }

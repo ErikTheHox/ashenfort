@@ -50,6 +50,9 @@ pub enum Kind {
     Wall,
     Gate,
     Tower,
+    /// A standing stone by a gate, and the fenced ground behind it where the
+    /// dead are buried.
+    Graveyard,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -73,7 +76,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 36;
+pub const KINDS: usize = 37;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -130,6 +133,16 @@ pub const GIN: (f32, f32) = (-31.0, 2.0);
 pub const STABLE_PEN: (f32, f32) = (0.0, -33.0);
 pub const STABLE_PEN_RADIUS: f32 = 22.5;
 pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4.0, 13.0)];
+// A graveyard: its middle is the gate in the fence, the standing stone
+// beside it; the fenced ground behind, its middle and radius; and a grave,
+// a cross at its head and the mound, three across and seven long.
+const GRAVEYARD: [Part; 1] = [disc(9.0, 0.0, 3.0)];
+pub const GRAVE_PEN: (f32, f32) = (0.0, -24.0);
+pub const GRAVE_PEN_RADIUS: f32 = 22.5;
+pub const GRAVE: (f32, f32) = (3.0, 7.0);
+/// Graves side by side, and rows, this far apart; the gate this wide either side.
+pub const GRAVE_PITCH: (f32, f32) = (5.0, 9.0);
+pub const GATE_HALF: f32 = 4.5;
 // The stable, and its barn for the hay beside it.
 const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), rect(21.0, -3.0, 7.5, 10.5)];
 // A brewhouse with two round copper vats beside it.
@@ -260,6 +273,7 @@ impl Kind {
             Kind::Wall => "WALL",
             Kind::Gate => "GATE",
             Kind::Tower => "TOWER",
+            Kind::Graveyard => "GRAVEYARD",
         }
     }
 
@@ -303,6 +317,7 @@ impl Kind {
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::Wall | Kind::Gate => &WALL,
             Kind::Tower => &TOWER,
+            Kind::Graveyard => &GRAVEYARD,
         }
     }
 
@@ -346,7 +361,7 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall => 1280,
+            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall | Kind::Graveyard => 1280,
             Kind::Gate => 2400,
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
@@ -368,7 +383,7 @@ impl Kind {
             Kind::TownHall | Kind::Woodcutter => 0,
             Kind::FirePit => 5,
             Kind::Wall => 6,
-            Kind::Well | Kind::StorageYard | Kind::ArrowSupply => 8,
+            Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             Kind::Gate => 15,
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
@@ -420,7 +435,7 @@ impl Kind {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
             Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
-            Kind::Well => 1,
+            Kind::Well | Kind::Graveyard => 1,
             _ => 0,
         }
     }
@@ -506,7 +521,8 @@ impl Kind {
     pub fn field_radius(self) -> usize {
         match self {
             Kind::TownHall => HALL_RADIUS,
-            Kind::Woodcutter | Kind::Hunter => LODGE_RADIUS,
+            // The gravedigger fetches the dead from all over the town.
+            Kind::Woodcutter | Kind::Hunter | Kind::Graveyard => LODGE_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
             Kind::IronMine => (IRON_SEARCH / CELL as f32) as usize + 24,
             _ => HUB_RADIUS,
@@ -645,6 +661,11 @@ impl Pose {
         let roof = |style: u8, facing: f32| M_ROOF + style * ROOF_SHADES + ((1.0 - facing) * 2.0).round().clamp(0.0, 4.0) as u8;
         let parts = self.parts();
         let mine = self.kind.quarries().is_some();
+        // A standing stone, its outline dark, the face toward the light pale.
+        if self.kind == Kind::Graveyard {
+            let (su, sv) = (u - parts[0].u, v - parts[0].v);
+            return if !parts[0].holds(u, v, -1.0) { M_EDGE } else if su + sv < 0.0 { M_SPOIL } else { M_STONE };
+        }
         // A bridge is not built up but walked on: planks, with a rail each side.
         if self.kind == Kind::Bridge {
             return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
@@ -991,6 +1012,7 @@ impl Pose {
             (Kind::StorageYard, _) => M_PADDOCK,
             // (Drawn above, before the outline.)
             (Kind::Wall | Kind::Gate, _) => M_WALK,
+            (Kind::Graveyard, _) => M_STONE,
             // The tower's platform: planks within a parapet of stakes, a
             // post at each corner, the ladder's hatch in the middle.
             (Kind::Tower, _) => {
@@ -1515,6 +1537,20 @@ impl Pose {
                     }
                 }
             }
+            Kind::Graveyard => {
+                // A round fence behind the stone, open at the gate, a post
+                // either side of it.
+                let (pu, pv) = GRAVE_PEN;
+                for k in 0..160 {
+                    let a = k as f32 / 160.0 * std::f32::consts::TAU;
+                    let (u, v) = (pu + a.cos() * GRAVE_PEN_RADIUS, pv + a.sin() * GRAVE_PEN_RADIUS);
+                    if v > pv && u.abs() < GATE_HALF {
+                        continue;
+                    }
+                    let post = v > pv && u.abs() < GATE_HALF + 1.5;
+                    put(u, v, if post { M_FRAME } else { C_FENCE });
+                }
+            }
             Kind::Logistics => {
                 // The hitching rail, on posts, with a gap at the door; and hay
                 // set out under it for the horses tied there.
@@ -1672,11 +1708,16 @@ impl Pose {
                 let (pu, pv) = STABLE_PEN;
                 ((pu - STABLE_PEN_RADIUS, pu + STABLE_PEN_RADIUS), (pv - STABLE_PEN_RADIUS, pv + STABLE_PEN_RADIUS), true)
             }
+            Kind::Graveyard => {
+                let (pu, pv) = GRAVE_PEN;
+                ((pu - GRAVE_PEN_RADIUS, pu + GRAVE_PEN_RADIUS), (pv - GRAVE_PEN_RADIUS, pv + GRAVE_PEN_RADIUS), true)
+            }
             _ => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0), false),
         };
         for v in v0 as i32..=v1 as i32 {
             for u in u0 as i32..=u1 as i32 {
-                if round && (u as f32 - STABLE_PEN.0).hypot(v as f32 - STABLE_PEN.1) > STABLE_PEN_RADIUS {
+                let (pen, radius) = if self.kind == Kind::Graveyard { (GRAVE_PEN, GRAVE_PEN_RADIUS) } else { (STABLE_PEN, STABLE_PEN_RADIUS) };
+                if round && (u as f32 - pen.0).hypot(v as f32 - pen.1) > radius {
                     continue;
                 }
                 let (x, y) = self.world(u as f32, v as f32);
@@ -1687,6 +1728,25 @@ impl Pose {
             }
         }
         None
+    }
+
+    /// A graveyard's plots, in its own terms: the corner of each grave at the
+    /// head end, row by row from the back of the fenced ground toward the
+    /// gate - so the gravedigger never has to climb over a grave to reach the
+    /// next - each row from the middle out. The graves lie head to the back.
+    pub fn plots(&self) -> Vec<(f32, f32)> {
+        let (pu, pv) = GRAVE_PEN;
+        let inner = GRAVE_PEN_RADIUS - 2.5;
+        let mut plots = Vec::new();
+        let mut v = pv - inner + 2.0;
+        while v + GRAVE.1 < pv + inner {
+            let mut row: Vec<(f32, f32)> = (-5..=5).map(|k| (pu + k as f32 * GRAVE_PITCH.0 - GRAVE.0 / 2.0, v)).collect();
+            row.retain(|&(u, v)| [(u, v), (u + GRAVE.0, v), (u, v + GRAVE.1), (u + GRAVE.0, v + GRAVE.1)].iter().all(|c| (c.0 - pu).hypot(c.1 - pv) < inner));
+            row.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
+            plots.extend(row);
+            v += GRAVE_PITCH.1;
+        }
+        plots
     }
 
     /// Where a dock's boats lie moored: alongside the pier, one either side.
@@ -1820,8 +1880,10 @@ pub struct Building {
     pub since: u32,
     /// What it has made: so far this year, and all of last year.
     pub made: [u32; 2],
-    /// Ticks it has been on fire (0: not burning).
+    /// Ticks it has been on fire (0: not burning), and what the bucket line
+    /// has thrown on the fire so far.
     pub burning: u32,
+    pub quench: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).
     pub goods: [u32; GOODS],

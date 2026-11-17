@@ -43,6 +43,14 @@ pub struct Pal {
     pub ambient: [f32; 3],
     /// Brightness (0..=256) of ground in the shadow of a building or a tree.
     pub shadow: u32,
+    /// The weather: how hard it rains and how wet the ground is (0..=1), a
+    /// puddle's colour, and whether washing hangs out to dry.
+    pub rain: f32,
+    pub wet: f32,
+    pub puddle: Rgb,
+    pub laundry: bool,
+    /// How much cloud drifts over (0..=1), for the cloud shadows.
+    pub cloud: f32,
 }
 
 pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
@@ -91,6 +99,9 @@ impl Pal {
         let water = key([[58, 82, 98], [56, 86, 100], [54, 74, 88], [142, 158, 168]], yf);
         let deep = key([[44, 66, 84], [42, 70, 86], [40, 58, 74], [116, 136, 152]], yf);
 
+        let weather = clock.weather();
+        // Wet ground and wet thatch are darker.
+        let soak = 1.0 - 0.14 * weather.wet;
         let mut ground = [[[0u8; 3]; 16]; GROUND_KINDS];
         for lvl in 0..16 {
             let w = (lvl * 16 + 8) as f32;
@@ -120,6 +131,10 @@ impl Pal {
             ground[G_DEEP as usize][lvl] = deep;
             // An old road: packed earth, as a worn road at its most.
             ground[G_ROAD as usize][lvl] = ramp(bare);
+            for g in 0..G_WATER as usize {
+                ground[g][lvl] = scale(ground[g][lvl], soak);
+            }
+            ground[G_ROAD as usize][lvl] = scale(ground[G_ROAD as usize][lvl], soak);
         }
 
         // --- Trees ----------------------------------------------------------
@@ -147,7 +162,7 @@ impl Pal {
         let roofs: [Rgb; 4] = [[146, 122, 76], [104, 80, 58], [118, 60, 50], [108, 88, 62]];
         for (style, base) in roofs.iter().enumerate() {
             for (shade, f) in [1.24, 1.10, 0.96, 0.80, 0.64].iter().enumerate() {
-                mat[M_ROOF as usize + style * ROOF_SHADES as usize + shade] = scale(*base, *f);
+                mat[M_ROOF as usize + style * ROOF_SHADES as usize + shade] = scale(*base, *f * (0.3 + 0.7 * soak));
             }
         }
         mat[M_RIDGE as usize] = [56, 46, 40];
@@ -185,6 +200,8 @@ impl Pal {
         mat[M_WALK as usize] = [150, 112, 70];
         mat[M_GATE as usize] = [96, 66, 40];
         mat[M_STAKE_LIT as usize] = [146, 108, 66];
+        mat[M_GRAVE as usize] = [92, 70, 50];
+        mat[M_GRAVE_OLD as usize] = scale(mix(grass, [92, 70, 50], 0.35), 0.92);
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
         mat[M_WINDOW as usize] = if day < 0.5 { [250, 186, 96] } else { [62, 74, 84] };
@@ -219,10 +236,13 @@ impl Pal {
         let night: [f32; 3] = [0.24, 0.28, 0.43];
         // Warm tint while the sun is low.
         let low = day * (1.0 - day) * 4.0;
+        // Rain dims the day; lightning lights up day and night alike.
+        let grey = 1.0 - day * (0.24 * weather.rain + 0.05 * weather.cloud);
+        let (flash, _) = clock.flash();
         let ambient = [
-            night[0] + (sun[0] as f32 / 255.0 - night[0]) * day + low * 0.16,
-            night[1] + (sun[1] as f32 / 255.0 - night[1]) * day + low * 0.03,
-            night[2] + (sun[2] as f32 / 255.0 - night[2]) * day - low * 0.06,
+            (night[0] + (sun[0] as f32 / 255.0 - night[0]) * day + low * 0.16) * grey + flash * 0.45,
+            (night[1] + (sun[1] as f32 / 255.0 - night[1]) * day + low * 0.03) * grey + flash * 0.5,
+            (night[2] + (sun[2] as f32 / 255.0 - night[2]) * day - low * 0.06) * grey + flash * 0.65,
         ];
 
         let sc = |f: f32| (snow * f * 256.0) as u32;
@@ -248,8 +268,15 @@ impl Pal {
             stubble_thr,
             daylight: day,
             ambient,
-            // Shadows are deepest under a high sun and gone by night.
-            shadow: 256 - (76.0 * day) as u32,
+            // Shadows are deepest under a high sun and gone by night - and
+            // under rain clouds.
+            shadow: 256 - (76.0 * day * (1.0 - 0.8 * weather.rain)) as u32,
+            rain: weather.rain,
+            wet: weather.wet,
+            // Muddy water, with a little of the sky in it.
+            puddle: scale(mix(water, [118, 124, 126], 0.35), soak),
+            laundry: day > 0.5 && weather.rain == 0.0 && snow < 0.05,
+            cloud: weather.cloud * (1.0 - weather.rain),
         }
     }
 }

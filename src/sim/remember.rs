@@ -1,0 +1,133 @@
+//! What the village remembers: the dead lie where they died until the
+//! gravedigger fetches them and buries them in a graveyard; bones and blood
+//! lie where the dead were fought; a building that burned down leaves its
+//! charred shell.
+
+use super::building::{Building, Pose, GRAVE};
+use super::Game;
+use crate::config::*;
+use crate::world::*;
+
+/// Someone who has died, lying where they died - laid out at the door, if
+/// they died at home - till someone takes them to a graveyard.
+#[derive(Clone, Copy, Debug)]
+pub struct Body {
+    pub x: f32,
+    pub y: f32,
+    pub day: u32,
+}
+
+/// Left on the ground where someone fell: the bones of one of the dead, or
+/// a villager's or a soldier's blood. Gone after REMAINS_DAYS.
+#[derive(Clone, Copy, Debug)]
+pub struct Remains {
+    pub x: f32,
+    pub y: f32,
+    pub day: u32,
+    pub bones: bool,
+}
+
+impl Game {
+    /// Someone has died here.
+    pub(super) fn lay_out(&mut self, x: f32, y: f32) {
+        self.bodies.push(Body { x, y, day: self.clock.day() });
+    }
+
+    /// Something left where someone fell.
+    pub(super) fn leave_remains(&mut self, x: f32, y: f32, bones: bool) {
+        self.remains.push(Remains { x, y, day: self.clock.day(), bones });
+    }
+
+    /// Daily: fresh graves grow over after a season; old remains and ruins
+    /// are gone.
+    pub(super) fn remember(&mut self) {
+        let day = self.clock.day();
+        self.remains.retain(|r| day - r.day < REMAINS_DAYS);
+        self.ruins.retain(|r| day - r.1 < RUIN_DAYS);
+        for k in 0..self.graves.len() {
+            let (pose, plot, dug) = self.graves[k];
+            if day - dug == GRAVE_GREEN_DAYS {
+                self.stamp_grave(&pose, plot, M_GRAVE_OLD);
+            }
+        }
+    }
+
+    /// The next plot of a graveyard still free, in its own terms: the far
+    /// rows first, so the near ones stay open to walk over.
+    pub fn free_plot(&self, b: &Building) -> Option<(f32, f32)> {
+        b.pose.plots().into_iter().find(|&plot| self.plot_free(&b.pose, plot))
+    }
+
+    /// How many of a graveyard's plots are still free.
+    pub fn free_plots(&self, b: &Building) -> usize {
+        b.pose.plots().into_iter().filter(|&plot| self.plot_free(&b.pose, plot)).count()
+    }
+
+    /// Calls `f(x, y, column, row)` for every pixel of a grave at `plot` of
+    /// the graveyard, a pixel `margin` round it included (column and row
+    /// then run outside 0..3 and 0..7).
+    fn grave_pixels(pose: &Pose, (u, v): (f32, f32), margin: f32, mut f: impl FnMut(i32, i32, i32, i32)) {
+        let corners = [(u - margin, v - margin), (u + GRAVE.0 + margin, v - margin), (u - margin, v + GRAVE.1 + margin), (u + GRAVE.0 + margin, v + GRAVE.1 + margin)].map(|(cu, cv)| pose.world(cu, cv));
+        let (x0, x1) = (corners.iter().map(|c| c.0).fold(f32::MAX, f32::min) as i32, corners.iter().map(|c| c.0).fold(f32::MIN, f32::max) as i32);
+        let (y0, y1) = (corners.iter().map(|c| c.1).fold(f32::MAX, f32::min) as i32, corners.iter().map(|c| c.1).fold(f32::MIN, f32::max) as i32);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let (lu, lv) = pose.local(x as f32 + 0.5, y as f32 + 0.5);
+                let (du, dv) = (lu - u, lv - v);
+                if du >= -margin && du < GRAVE.0 + margin && dv >= -margin && dv < GRAVE.1 + margin {
+                    f(x, y, du.floor() as i32, dv.floor() as i32);
+                }
+            }
+        }
+    }
+
+    /// True if a grave fits in the plot: open ground with nothing on it.
+    fn plot_free(&self, pose: &Pose, plot: (f32, f32)) -> bool {
+        let w = &self.world;
+        let mut free = true;
+        Game::grave_pixels(pose, plot, 1.0, |x, y, _, _| {
+            free &= w.inside(x, y) && {
+                let i = w.idx(x as usize, y as usize);
+                (w.cover[i] == C_NONE || is_field(w.cover[i])) && w.canopy[i] == 0 && !is_water(w.ground[i])
+            };
+        });
+        free
+    }
+
+    /// Buries someone in the graveyard's next free plot.
+    pub(super) fn dig_grave(&mut self, pose: &Pose, plot: (f32, f32)) {
+        self.graves.push((*pose, plot, self.clock.day()));
+        self.stamp_grave(pose, plot, M_GRAVE);
+    }
+
+    /// A mound of earth, fresh or grown over, and a wooden cross at its head.
+    /// Graves are walked round, like anything else that stands up.
+    fn stamp_grave(&mut self, pose: &Pose, plot: (f32, f32), mound: u8) {
+        let world = &mut self.world;
+        let (mut lo, mut hi) = ((i32::MAX, i32::MAX), (i32::MIN, i32::MIN));
+        Game::grave_pixels(pose, plot, 0.0, |x, y, col, row| {
+            if !world.inside(x, y) {
+                return;
+            }
+            let i = world.idx(x as usize, y as usize);
+            if mound == M_GRAVE_OLD && world.cover[i] != M_GRAVE {
+                return;
+            }
+            world.cover[i] = match row {
+                0..=2 if col == 1 || row == 1 => M_FRAME,
+                0..=2 => C_NONE,
+                _ => mound,
+            };
+            (lo, hi) = ((lo.0.min(x), lo.1.min(y)), (hi.0.max(x), hi.1.max(y)));
+        });
+        if lo.0 <= hi.0 {
+            self.nav.rebuild_rect(&self.world, lo.0 - 4, lo.1 - 4, hi.0 + 4, hi.1 + 4);
+            self.nav_dirty = true;
+        }
+    }
+
+    /// A building burned down leaves its charred shell for a while.
+    pub(super) fn leave_ruin(&mut self, pose: Pose) {
+        self.ruins.push((pose, self.clock.day()));
+    }
+}

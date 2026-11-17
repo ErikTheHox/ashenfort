@@ -1,7 +1,7 @@
 //! Calendar derived from the tick counter.
 
 use crate::config::*;
-use crate::rng::{smoothstep, vnoise};
+use crate::rng::{hash01, hash2, smoothstep, vnoise};
 
 pub const SEASON_NAMES: [&str; 4] = ["SPRING", "SUMMER", "AUTUMN", "WINTER"];
 pub const SPRING: usize = 0;
@@ -92,6 +92,92 @@ impl Clock {
     pub fn day_of_season(&self) -> u32 {
         self.day() % SEASON_DAYS
     }
+
+    /// The day's shower, if it has one: when it starts and ends (fractions
+    /// of that day; it may run on past midnight) and whether it brings
+    /// thunder. Showers are likeliest in autumn, rarer in summer but stormy;
+    /// winter brings snow instead. The same for every game, like the wind.
+    fn shower(day: u32) -> Option<(f32, f32, bool)> {
+        let season = ((day / SEASON_DAYS) % 4) as usize;
+        let (odds, storms) = [(0.4, 0.2), (0.3, 0.55), (0.5, 0.1), (0.0, 0.0)][season];
+        if hash01(day, 1, 0xA1) >= odds {
+            return None;
+        }
+        let start = hash01(day, 2, 0xA1) * 0.85;
+        let length = 0.06 + hash01(day, 3, 0xA1) * 0.24;
+        Some((start, start + length, hash01(day, 4, 0xA1) < storms))
+    }
+
+    /// The weather now: how hard it rains, how wet the ground still is (it
+    /// dries over a third of a day once the rain stops), how much cloud there
+    /// is, and whether a storm is overhead.
+    pub fn weather(&self) -> Weather {
+        let (day, t) = (self.day(), self.day_frac());
+        let mut w = Weather { rain: 0.0, wet: 0.0, cloud: smoothstep(0.35, 0.75, vnoise(self.tick as f32 / 9000.0, 3.5, 0x53)) * 0.7, storm: false };
+        // Today's shower, and yesterday's if it ran on past midnight.
+        for (d, at) in [(day, t), (day.wrapping_sub(1), t + 1.0)] {
+            let Some((start, end, storm)) = (day > 0 || d == day).then(|| Clock::shower(d)).flatten() else { continue };
+            let rain = smoothstep(start, start + 0.02, at) * (1.0 - smoothstep(end - 0.02, end, at));
+            let wet = if at < start { 0.0 } else if at < end { smoothstep(start, start + 0.04, at) } else { 1.0 - smoothstep(end, end + DRY_DAYS, at) };
+            w.rain = w.rain.max(rain);
+            w.wet = w.wet.max(wet);
+            // The sky clouds over a little before and clears a little after.
+            w.cloud = w.cloud.max(smoothstep(start - 0.05, start, at) * (1.0 - smoothstep(end, end + 0.05, at)));
+            w.storm |= storm && rain > 0.3;
+        }
+        w
+    }
+
+    /// The tick lightning strikes the ground near the village, from the
+    /// day's thunderstorm: in LIGHTNING_ODDS of them, about a third of the way
+    /// through.
+    pub fn strike_tick(day: u32) -> Option<u64> {
+        let (start, end, storm) = Clock::shower(day)?;
+        if !storm || hash01(day, 5, 0xA1) >= LIGHTNING_ODDS {
+            return None;
+        }
+        let at = start + (end - start) * (0.3 + 0.4 * hash01(day, 6, 0xA1));
+        Some(day as u64 * DAY_TICKS as u64 + (at * DAY_TICKS as f32) as u64)
+    }
+
+    /// Lightning, in a storm: how bright the flash is now (0..1) and a number
+    /// to place its bolt by. A flash comes now and then, flickering twice -
+    /// and at the moment of a strike on the ground.
+    pub fn flash(&self) -> (f32, u32) {
+        let day = self.day();
+        let struck = [day, day.wrapping_sub(1)].into_iter().filter_map(Clock::strike_tick).find(|&t| self.tick >= t && self.tick - t < 12);
+        if !self.weather().storm && struck.is_none() {
+            return (0.0, 0);
+        }
+        let bucket = (self.tick / LIGHTNING_TICKS) as u32;
+        let h = hash2(bucket, 7, 0xB0);
+        if h % 3 == 0 && struck.is_none() {
+            return (0.0, 0);
+        }
+        let at = struck.unwrap_or(bucket as u64 * LIGHTNING_TICKS + (h >> 8) as u64 % (LIGHTNING_TICKS - 12));
+        let since = self.tick.wrapping_sub(at);
+        let bright = match since {
+            0..=2 => 1.0,
+            3..=4 => 0.25,
+            5..=6 => 0.8,
+            7..=11 => 0.5 - (since - 7) as f32 * 0.1,
+            _ => 0.0,
+        };
+        (bright, h)
+    }
+}
+
+/// See `Clock::weather`.
+#[derive(Clone, Copy, Debug)]
+pub struct Weather {
+    /// How hard it is raining, 0..=1.
+    pub rain: f32,
+    /// How wet the ground is, 0..=1: puddles stand while it is.
+    pub wet: f32,
+    /// How much of the sky is cloud, 0..=1.
+    pub cloud: f32,
+    /// Thunder and lightning.
+    pub storm: bool,
 }
 
 impl Default for Clock {

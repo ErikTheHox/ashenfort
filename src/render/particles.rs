@@ -3,7 +3,7 @@
 
 use super::{Camera, Frame};
 use crate::config::MAX_SMOKE;
-use crate::rng::{hash2, smoothstep, Rng};
+use crate::rng::{hash01, hash2, smoothstep, Rng};
 use crate::sim::building::Kind;
 use crate::sim::Game;
 
@@ -15,6 +15,8 @@ struct Puff {
     age: f32,
     life: f32,
     seed: u32,
+    /// Not smoke: dust thrown up by wheels, or steam off a fire being put out.
+    tint: Option<[u8; 3]>,
 }
 
 /// A speck drifting across the screen (framebuffer coordinates).
@@ -26,6 +28,11 @@ struct Fleck {
 
 const ASH: usize = 36;
 const FLECKS: usize = 300;
+/// Rain streaks and splashes in view at the height of a shower.
+const RAIN: u32 = 260;
+const DUST: [u8; 3] = [178, 160, 124];
+const STEAM: [u8; 3] = [222, 226, 230];
+const SPLASHES: u32 = 50;
 
 pub struct Particles {
     puffs: Vec<Puff>,
@@ -83,7 +90,7 @@ impl Particles {
                 for _ in 0..3 {
                     if self.puffs.len() < MAX_SMOKE && self.rng.f32() < 10.0 * dt / z {
                         let (x, y) = (p.x + self.rng.range(-r, r), p.y + self.rng.range(-r, r));
-                        self.puffs.push(Puff { x, y, vx: self.rng.range(-2.0, 2.0), vy: self.rng.range(-2.0, 2.0), age: 0.0, life: self.rng.range(8.0, 16.0), seed: self.rng.next_u64() as u32 });
+                        self.puffs.push(Puff { x, y, vx: self.rng.range(-2.0, 2.0), vy: self.rng.range(-2.0, 2.0), age: 0.0, life: self.rng.range(8.0, 16.0), seed: self.rng.next_u64() as u32, tint: None });
                     }
                 }
                 continue;
@@ -107,6 +114,7 @@ impl Particles {
                     age: 0.0,
                     life: self.rng.range(6.0, 13.0),
                     seed: self.rng.next_u64() as u32,
+                    tint: None,
                 });
             }
         }
@@ -121,7 +129,39 @@ impl Particles {
                     age: 0.0,
                     life: self.rng.range(5.0, 10.0),
                     seed: self.rng.next_u64() as u32,
+                    tint: None,
                 });
+            }
+        }
+        // Dust behind the carts on a dry road, out of winter.
+        let weather = game.clock.weather();
+        if weather.wet < 0.05 && game.clock.snow() < 0.05 {
+            for n in game.npcs.iter().filter(|n| (n.cart > 0 || n.wagon) && n.next < n.path.len() && n.visible()) {
+                let (x, y, _) = super::trail(n, if n.cart == 1 && !n.wagon { 7.0 } else { 20.0 });
+                let rate = if n.cart == 1 && !n.wagon { 1.5 } else { 3.5 };
+                if x >= x0 && y >= y0 && x <= x1 && y <= y1 && self.puffs.len() < MAX_SMOKE && self.rng.f32() < rate * dt / z {
+                    let (x, y) = (x + self.rng.range(-2.0, 2.0), y + self.rng.range(-2.0, 2.0));
+                    self.puffs.push(Puff { x, y, vx: self.rng.range(-1.0, 1.0), vy: self.rng.range(-1.0, 1.0), age: 0.0, life: self.rng.range(1.5, 3.0), seed: self.rng.next_u64() as u32, tint: Some(DUST) });
+                }
+            }
+        }
+        // Smoke off the burning edge of a forest fire, and steam where a
+        // bucket line throws water on a building.
+        for f in game.wildfires.iter().filter(|f| f.out == 0 && f.x >= x0 && f.y >= y0 && f.x <= x1 && f.y <= y1) {
+            for _ in 0..2 {
+                if self.puffs.len() < MAX_SMOKE && self.rng.f32() < 8.0 * dt / z {
+                    let a = self.rng.f32() * std::f32::consts::TAU;
+                    let (x, y) = (f.x + a.cos() * f.radius, f.y + a.sin() * f.radius);
+                    self.puffs.push(Puff { x, y, vx: self.rng.range(-2.0, 2.0), vy: self.rng.range(-2.0, 2.0), age: 0.0, life: self.rng.range(8.0, 14.0), seed: self.rng.next_u64() as u32, tint: None });
+                }
+            }
+        }
+        for n in game.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Fire && n.path.len() <= n.next && (n.tx - n.x).hypot(n.ty - n.y) <= 1.0) {
+            let Some(b) = game.buildings.get(n.dest as usize).and_then(|b| b.as_ref()) else { continue };
+            if b.pose.x >= x0 && b.pose.y >= y0 && b.pose.x <= x1 && b.pose.y <= y1 && self.puffs.len() < MAX_SMOKE && self.rng.f32() < 0.6 * dt / z {
+                let r = b.pose.radius() * 0.6;
+                let (x, y) = (b.pose.x + self.rng.range(-r, r), b.pose.y + self.rng.range(-r, r));
+                self.puffs.push(Puff { x, y, vx: self.rng.range(-1.0, 1.0), vy: self.rng.range(-1.0, 1.0), age: 0.0, life: self.rng.range(2.0, 4.0), seed: self.rng.next_u64() as u32, tint: Some(STEAM) });
             }
         }
         for p in self.puffs.iter_mut() {
@@ -153,11 +193,11 @@ impl Particles {
         for p in &self.puffs {
             let t = p.age / p.life;
             let (fx, fy) = cam.to_frame(frame.w, frame.h, p.x, p.y);
-            let r = ((1.2 + t * 5.5) / z).max(0.6);
-            let alpha = ((1.0 - t).powf(1.3) * 150.0) as u32;
+            let r = if p.tint.is_some() { ((0.8 + t * 3.0) / z).max(0.6) } else { ((1.2 + t * 5.5) / z).max(0.6) };
+            let alpha = ((1.0 - t).powf(1.3) * if p.tint.is_some() { 90.0 } else { 150.0 }) as u32;
             // Dark where it leaves the fire, paler as it thins.
             let g = 56.0 + t.sqrt() * 84.0;
-            let color = [g as u8, (g * 0.97) as u8, (g * 0.94) as u8];
+            let color = p.tint.unwrap_or([g as u8, (g * 0.97) as u8, (g * 0.94) as u8]);
             let ir = r.ceil() as i32;
             for dy in -ir..=ir {
                 for dx in -ir..=ir {
@@ -181,6 +221,58 @@ impl Particles {
                 frame.blend(x, y, [176, 170, 162], 84);
             } else {
                 frame.blend(x, y, [236, 240, 244], 200);
+            }
+        }
+        // Rain: streaks slanting with the wind, and drops splashing.
+        let weather = game.clock.weather();
+        let (fw, fh) = (frame.w as f32, frame.h as f32);
+        if weather.rain > 0.0 {
+            let slant = (wind(game).0 / 11.0).clamp(-0.6, 0.6);
+            for i in 0..(RAIN as f32 * weather.rain) as u32 {
+                let h = hash2(i, 0, 0x7A1);
+                let speed = 1.4 + (h & 255) as f32 / 255.0;
+                let t = ((h >> 18) as f32 / 16383.0 + self.time * speed).fract();
+                let (x, y) = (((h >> 8) & 1023) as f32 / 1023.0 * fw + slant * t * fh, t * fh);
+                for k in 0..3 {
+                    frame.blend((x - slant * k as f32).rem_euclid(fw) as i32, y as i32 - k, [184, 198, 212], 100 - k as u32 * 25);
+                }
+            }
+            let beat = (self.time * 14.0) as u32;
+            for i in 0..(SPLASHES as f32 * weather.rain) as u32 {
+                let h = hash2(i, beat, 0x7A2);
+                frame.blend((h & 1023) as i32 % frame.w as i32, ((h >> 10) & 1023) as i32 % frame.h as i32, [210, 220, 230], 130);
+            }
+        }
+        // Lightning: a jagged bolt from the sky down to the ground, in the
+        // first bright moment of a strike.
+        let (flash, seed) = game.clock.flash();
+        if flash >= 0.8 {
+            // Down to where it struck, if that is in view; else anywhere.
+            let struck = game.strikes.iter().rev().find(|s| game.clock.tick >= s.2 && game.clock.tick - s.2 < 12).map(|s| cam.to_frame(frame.w, frame.h, s.0, s.1)).filter(|&(x, y)| x >= 0 && y >= 0 && x < frame.w as i32 && y < frame.h as i32);
+            let (mut x, mut y) = (hash01(seed, 1, 3) * fw, 0.0f32);
+            let end = struck.map_or((0.35 + hash01(seed, 2, 3) * 0.5) * fh, |s| s.1 as f32);
+            if let Some((sx, _)) = struck {
+                x = sx as f32 + (hash01(seed, 9, 3) - 0.5) * 30.0;
+            }
+            let aim = struck.map(|s| s.0 as f32);
+            let mut k = 0;
+            while y < end {
+                let step = (3.0 + hash01(seed, k, 4) * 5.0).min(end - y).max(1.0);
+                let wander = x + (hash01(seed, k, 5) - 0.5) * 9.0;
+                // A bolt bound for a strike closes in on it as it comes down.
+                let nx = aim.map_or(wander, |a| wander + (a - wander) * ((y + step) / end.max(1.0)).powi(2));
+                for j in 0..step as i32 {
+                    let f = j as f32 / step;
+                    frame.glow((x + (nx - x) * f) as i32, (y + j as f32) as i32, [236, 236, 255]);
+                }
+                // Now and then a short fork off to the side.
+                if k % 4 == 3 {
+                    let side = if hash2(seed, k, 6) & 1 == 0 { 1.0 } else { -1.0 };
+                    for j in 0..6 {
+                        frame.glow((nx + side * j as f32) as i32, (y + step + j as f32 * 0.8) as i32, [200, 200, 240]);
+                    }
+                }
+                (x, y, k) = (nx, y + step, k + 1);
             }
         }
     }

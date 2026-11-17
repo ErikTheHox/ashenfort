@@ -227,7 +227,7 @@ impl Game {
         let Some(b) = self.buildings[g as usize].as_ref() else { return };
         let door = b.door_px();
         let mut path = std::mem::take(&mut s.path);
-        let routed = self.fields.get(g as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, &mut path));
+        let routed = self.fields.get(g as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));
         if !routed {
             path.clear();
             path.push(door);
@@ -254,6 +254,7 @@ impl Game {
                 return true;
             }
             self.starved += 1;
+            self.lay_out(s.x, s.y);
             self.discharge(s);
             false
         });
@@ -334,6 +335,8 @@ impl Game {
     /// A soldier cut down by the dead.
     pub(super) fn discharge_fallen(&mut self, s: &Soldier) {
         self.fallen += 1;
+        self.leave_remains(s.x, s.y, false);
+        self.lay_out(s.x, s.y);
         self.discharge(s);
     }
 
