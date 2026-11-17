@@ -1431,6 +1431,49 @@ make farms more dynamically build, just start with one house as now, the round s
 2026-11-17 21:45 UTC
 what happend to the chamber of war and other war systems?
 
+2026-11-17 21:50 UTC
+Make the cloads move slighly faster
+
+2026-11-17 21:51 UTC
+Carts that re taken hom during the night should be parked outside the house in the road
+
+2026-11-17 21:52 UTC
+Town hall has a red square in the middle, Bug? remove it. Same for my taver but this square is on one corner of the building
+
+2026-11-17 21:54 UTC
+Ohh. The horse cart was probably dragged around by misstake, i see him shop wood now.
+
+2026-11-17 21:55 UTC
+Lets make the horse cart be returned to the Logistic center when done. make a square outside to let the horse+cart stary outside., give them an area. the hourse cart system is one of the nice we have so want to do that as much as possible for that building
+
+2026-11-17 21:56 UTC
+Also for debugging purposes or understanding to be able to click on npc with cart or hourse wit h cart and wee where they are going, and orging building
+
+2026-11-17 21:58 UTC
+Coal piles can be rouded black bals with shade on the north side, or shading betwen the balls
+
+2026-11-17 22:03 UTC
+Lets rework completely walls. they cant be square segments, they will need procedural generation, reserch and plan this in detail. new building method. click or drag out 2 points then allow to drag the center point with a marker, to create the bending, the wall palisades can be 4 npc wide make it walkable, make the wals walls, and impassible. if the wall is placed across a road a automatic guard house is placed there. plan this out, do tests for it. make sure it also can handle mountiain sides. som auto fill to the mountain or slight overlap into mountain area is wanted
+
+2026-11-17 22:08 UTC
+All mine sites, can have carts, available, if they the worker wants to move something they will use the horse cart with one of the mine horses, an extra can be avialable in the mines. When mines are build a small storage yard  quite close is wanted. if no storage yard is close then it can be promoted for auto construction as well, as this will help alot for the mine production as it will usually be far away.
+
+2026-11-17 22:16 UTC
+Actuall the Drain mills, they should stay drain mills forever, make the weatlands larger in sizes but few of them. also for the drain mills make them farmlads afterward high quality farmlands, they should be marked as such, trees should be shopped down or marked for shopping. make it so that npcs will have to till and build a small dike around the weatlands before the draining can comince, also that npcs needs to dig the water diks that now is currently auto generated. no diks/water paths on roads. Now when dried out and earth works around all of the wetlands, then this area can now only be sued by farms. The farms in general should cover larger areas, they are little to small now i feal.
+
+2026-11-17 22:21 UTC
+Answered:
+  Wall width: 16 px (Recommended)
+  No gate: Let them in the first version just climb the wall, they are skeletons and we will have other enemis that will break wals, moats should also just slow the skeletons, but walls should be realy slow to climb.
+  Earthworks: Drain mill's crew (Recommended)
+  Farm size: Twice (6000 px) (Recommended)
+
+2026-11-17 22:23 UTC
+Also plan up what buildings we can do more dynamic, it have trully hellped with the houses to give this world more life. se what buildings we can do multiple pars. black smiths might be able to walk around outsde between buildings to do work, or the forge visible where he hammers, things like this is things we want, slightly larger building is not an issue if it gives life to the world.
+
+2026-11-17 22:26 UTC
+Also aggresively merge branches when done. if they are merged and have nothing of value delete them. ALso create a CLAUDE.md file and skills for the pixellab. write down imprtant things
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
