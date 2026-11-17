@@ -247,7 +247,7 @@ impl Game {
         let along = (SKELETON_SPEED * dx.signum(), SKELETON_SPEED * dy.signum());
         s.look = to;
         for (mx, my) in [(sx, sy), (along.0, 0.0), (0.0, along.1)] {
-            if (mx != 0.0 || my != 0.0) && !self.walled(s.x + mx, s.y + my) {
+            if (mx != 0.0 || my != 0.0) && !self.barred(s.x + mx, s.y + my) {
                 (s.x, s.y) = (s.x + mx, s.y + my);
                 return true;
             }
@@ -255,11 +255,17 @@ impl Game {
         false
     }
 
-    /// Is this pixel inside a building, or in water or a mountain?
+    /// Is this pixel inside a building?
     fn walled(&self, x: f32, y: f32) -> bool {
-        !self.world.inside(x as i32, y as i32) || {
+        !self.world.inside(x as i32, y as i32) || stands_up(self.world.cover[self.world.idx(x as usize, y as usize)])
+    }
+
+    /// Off the way, going straight: a building, or water (but for a bridge)
+    /// or a mountain, none of which the dead wade or climb.
+    fn barred(&self, x: f32, y: f32) -> bool {
+        self.walled(x, y) || {
             let i = self.world.idx(x as usize, y as usize);
-            stands_up(self.world.cover[i]) || !passable(self.world.ground[i])
+            !passable(self.world.ground[i]) && !is_bridge(self.world.cover[i])
         }
     }
 
