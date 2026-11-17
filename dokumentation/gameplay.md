@@ -681,7 +681,7 @@ game has the same weather on the same day, as it has the same wind.
   one in ten in autumn:
   lightning flashes now and then, a jagged bolt and a flash that lights the land, day or night.
   About once a year it strikes the ground near the village (see *Fire*).
-- **Clouds** drift over on fair days, their shadows moving across the land.
+- **Clouds** drift over on fair days, their shadows gliding across the land one way, each keeping its shape until it passes out of sight.
 - **Dust** rises behind the carts on dry roads.
 - **Washing** is taken in at night, in the rain and while snow lies.
 

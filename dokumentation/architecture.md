@@ -459,7 +459,8 @@ Per frame:
    trunk, facing it.
    Then hens, dogs, cats' eyes and crows (`critters_pass`) and what the children play with
    (`play_pass`).
-4. **Cloud shadows** (`clouds_pass`): two octaves of the tiling noise, drifting with the clock,
+4. **Cloud shadows** (`clouds_pass`): two octaves of the tiling noise, both shifted by the same
+   `CLOUD_DRIFT` per tick so the pattern glides as one piece (a cloud keeps its shape),
    darken the picture where they pass, more the more cloud there is; none at night or in rain.
 5. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind, and dust behind carts
    on dry roads; ash; snowfall; rain streaks and splashes; a lightning bolt in the first bright
