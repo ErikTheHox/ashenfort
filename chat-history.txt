@@ -1363,6 +1363,74 @@ Also allow horses to graze during spring and summer, no need for hay if gras in 
 2026-11-17 21:08 UTC
 The default "food" icon in the menu can be the bread instead
 
+2026-11-17 21:12 UTC
+Lets introduce a ironsmelter, if autobuilt it will be placed close to a ironmine and a storage for its resources nearby at the same time. icron ignots needs iron ore + coal. make a charcoal burnder, that produces coal from wood, should be a charcol hut, a square dirt camp ten in sweish called "Kål mina". and the burning will be a a large dirt circkle that takes 50 wood, and converts its to coal in 4 days. the single worker will collect wood him self and fill it. coal can be held on site for carts to pick up, site can hold one production syckle worth of coal
+
+2026-11-17 21:12 UTC
+iron ingnots will be what is used for anything that used irone ore before.
+
+2026-11-17 21:13 UTC
+Answered:
+  Smelting: 1 ore + 1 coal (Recommended)
+  Charcoal: 25 coal (Recommended)
+  Name: CHARCOAL BURNER
+  Auto-build: Coal short, forest near (Recommended)
+
+2026-11-17 21:14 UTC
+coal short, and the worksite does not hold down a work slot if not working in it
+
+2026-11-17 21:16 UTC
+Also move the wepon producers to there own bottom menu arms production.
+
+2026-11-17 21:20 UTC
+Remove the square houses, placment stays square. but add T shaped houses. when hovering type out food production done this year from the house farm. Have full house inventory. we want to know what type sof foad a house have. for futher Happy states and bonueses and house upgrades
+
+2026-11-17 21:21 UTC
+Make Town hall not stock material, in the start of the map, storage yards are placed ath the same time as the townhall connected to it
+
+2026-11-17 21:23 UTC
+Storage yards should be able to store any material that is none parisable food. make boxes to represent it. also make the yard have a fixed amout of "space" that can be filled with anything. different materials can have different space sising. make the yard have max 6 different resource types. i square per resource
+
+2026-11-17 21:24 UTC
+Make yards have no entrence when placed, it can be accessed freely, not patable over it , but 2 yards beside eachother should always be accessible accross another yard
+
+2026-11-17 21:26 UTC
+Make coal higher energy like 3x wood. for heating purposes. that will make shar coal burners better to produce it. then burning wood. the mine can produce more coal. as coal will be the prefered heating and production use.
+
+2026-11-17 21:27 UTC
+Why does my "weapong smith" have the text "Making barrels" same as my "arrowsmith"
+
+2026-11-17 21:30 UTC
+Answered:
+  Hall stock: Food + water only (Recommended)
+  Yard goods: All but perishable food (Recommended)
+  Yard space: 100 space, sized goods (Recommended)
+  Coal mine: Twice as much (Recommended)
+
+2026-11-17 21:31 UTC
+Make market stall a single building staffed by 1 person instead. no other thing around i. around the market stall place crates or barrels, to fill up a little bit more, 2 maket stalls beside each other should be a prefered building system. make them thight on clsoe to houses, even eating up the farm areas of houses.
+
+2026-11-17 21:35 UTC
+Make house farms be ble to spawn on ny side of the house. allow fences to be built between house farms and roads
+
+2026-11-17 21:36 UTC
+Make Tavers front area of benches be marked on the rendering as a green dotted area on the placment tool
+
+2026-11-17 21:38 UTC
+We want travelers horses to be visible on the backside of taverns when the arrive on them. als travelers will ride there horses not guide them. imigrants will still guide there horses
+
+2026-11-17 21:41 UTC
+When building remote fishing spots, or farms or work places. some house also can be placed down at the same time. Make a new smaller ware house, a third of the size also, that we can use on this more remove places. same for yards a third of the size or 2 boxes
+
+2026-11-17 21:42 UTC
+In storage boxes on the yars actually allow multiple materials, to make it easier on the game. but wood / stone / ore / coal will take up an entire spot
+
+2026-11-17 21:44 UTC
+make farms more dynamically build, just start with one house as now, the round silo can be placed more freely, the farm can have a slightly larger foot print than its building size to accomidate this, and also add a shed and som boxes/barrels atleast 1 water barrel on any farm. but we want it to have a more living fealing than jsut static layout
+
+2026-11-17 21:45 UTC
+what happend to the chamber of war and other war systems?
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
