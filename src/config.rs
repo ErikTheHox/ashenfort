@@ -420,6 +420,12 @@ pub const RAIDS_SIDES: u32 = 4;
 /// A garrison's soldiers in Close mode go out against the dead within
 /// CLOSE_REACH of where they stand (their rally point, or the garrison).
 pub const CLOSE_REACH: f32 = 500.0;
+/// A field camp keeps CAMP_FOOD of each food, CAMP_WATER of water and
+/// CAMP_ARROWS sheaves of arrows for the soldiers stationed by it; it is
+/// struck a day after the last of them has gone.
+pub const CAMP_FOOD: u32 = 60;
+pub const CAMP_WATER: u32 = 60;
+pub const CAMP_ARROWS: u32 = 30;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
 /// them - what keeps the soldiers and the guards.
 pub const TAX_ADULTS: u32 = 5;

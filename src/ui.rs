@@ -1805,6 +1805,7 @@ impl Session {
             Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
+            Kind::FieldCamp => format!("FIELD CAMP{held} - SUPPLIES FOR THE SOLDIERS STANDING HERE"),
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
         }
     }

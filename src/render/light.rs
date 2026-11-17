@@ -75,6 +75,11 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 // A building on fire lights up everything around it.
                 _ if b.burning > 0 => (b.pose.x, b.pose.y, 70.0 + b.kind().radius() * 2.0, 1.3),
                 Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 92.0, 1.15),
+                // A field camp's fire, before its tents.
+                Kind::FieldCamp => {
+                    let (x, y) = b.pose.world(0.0, b.kind().front() + 3.0);
+                    (x, y, 56.0, 1.0)
+                }
                 Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 48.0, 0.8),
                 // The tavern is never dark.
                 Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 44.0, 1.0),

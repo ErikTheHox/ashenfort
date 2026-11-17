@@ -52,6 +52,8 @@ pub enum Kind {
     Tower,
     // Where the player commands the garrisons.
     ChamberOfWar,
+    // Tents pitched by soldiers stationed out at a rally point.
+    FieldCamp,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -75,7 +77,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 37;
+pub const KINDS: usize = 38;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -207,6 +209,8 @@ const WEAPONSMITH: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 
 const ARROWSMITH: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(-16.5, -1.0, 5.5, 6.5)];
 // The armory: a strong stone house.
 const ARMORY: [Part; 1] = [rect(0.0, 0.0, 14.5, 10.5)];
+// Three tents in a row, pitched behind soldiers standing out at a rally point.
+const FIELD_CAMP: [Part; 1] = [rect(0.0, 0.0, 11.5, 4.5)];
 // A hall of stone with a tower of its own, where the war is planned.
 const CHAMBER_OF_WAR: [Part; 2] = [rect(0.0, 0.0, 12.5, 9.5), disc(-15.0, -4.0, 6.0)];
 // An arrow supply: a covered box of arrows, as big as a market stall.
@@ -265,6 +269,7 @@ impl Kind {
             Kind::Gate => "GATE",
             Kind::Tower => "TOWER",
             Kind::ChamberOfWar => "CHAMBER OF WAR",
+            Kind::FieldCamp => "FIELD CAMP",
         }
     }
 
@@ -309,6 +314,7 @@ impl Kind {
             Kind::Wall | Kind::Gate => &WALL,
             Kind::Tower => &TOWER,
             Kind::ChamberOfWar => &CHAMBER_OF_WAR,
+            Kind::FieldCamp => &FIELD_CAMP,
         }
     }
 
@@ -352,7 +358,7 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall => 1280,
+            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp => 1280,
             Kind::Gate => 2400,
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
@@ -371,7 +377,8 @@ impl Kind {
     /// can be stopped by an empty woodpile.
     pub fn wood_cost(self) -> u32 {
         match self {
-            Kind::TownHall | Kind::Woodcutter => 0,
+            // (Soldiers carry their own tents.)
+            Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp => 0,
             Kind::FirePit => 5,
             Kind::Wall => 6,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply => 8,
@@ -479,7 +486,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp)
     }
 
 
@@ -499,6 +506,16 @@ impl Kind {
             Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
             Kind::ArrowSupply if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => ARROW_SUPPLY_STORE,
             Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
+            // A field camp keeps food, water and arrows for the soldiers out there.
+            Kind::FieldCamp => {
+                use super::npc::Cargo;
+                match Cargo::ALL[cargo] {
+                    Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat => CAMP_FOOD,
+                    Cargo::Water => CAMP_WATER,
+                    Cargo::Arrows | Cargo::WoodArrows => CAMP_ARROWS,
+                    _ => 0,
+                }
+            }
             // A garrison keeps its soldiers' kit, armour, arrows and food.
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => {
                 use super::npc::Cargo;
@@ -1061,6 +1078,20 @@ impl Pose {
             (Kind::ChamberOfWar, _) => {
                 if pu * pu + pv * pv < 2.5 { M_BANNER } else { masonry }
             }
+            // Three tents of canvas, each with its ridge pole, lit on one side.
+            (Kind::FieldCamp, _) => {
+                let k = ((pu + 11.5) / 8.0).floor();
+                let across = pu + 11.5 - k * 8.0;
+                if pv.abs() < 0.5 {
+                    M_FRAME
+                } else if across < 1.0 {
+                    M_EDGE
+                } else if (pv > 0.0) == lit {
+                    M_HIDE
+                } else {
+                    M_SPOIL
+                }
+            }
             // An arrow supply: a box of planks, a lid of shingles.
             (Kind::ArrowSupply, _) => {
                 if pu.abs() > 4.5 || pv.abs() > 3.0 { M_FRAME } else { gable_u(1) }
@@ -1470,6 +1501,13 @@ impl Pose {
                         put(-1.0 + du, back + dv, m);
                     }
                 }
+            }
+            Kind::FieldCamp => {
+                // A fire before the tents, in a ring of stones.
+                for (du, dv) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                    put(du, front + 3.0 + dv, M_STONE);
+                }
+                put(0.0, front + 3.0, M_EMBER);
             }
             Kind::Dock => {
                 // Barrels for the catch along the hut's side, and crates of

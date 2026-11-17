@@ -368,6 +368,44 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 256.0, y: 325.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("market_loose.png"), 6);
         }
+        "war" => {
+            // A garrison levied and sent out to its rally flag: the soldiers in
+            // formation by day, and their field camp by night.
+            let mut game = Game::with_world(World::blank(1024), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 400.5, y: 512.5, dx: 0.0, dy: 1.0 });
+            for y in [450.5, 480.5, 550.5, 580.5] {
+                let _ = game.place_built(Pose { span: 0, kind: Kind::House, x: 340.5, y, dx: 1.0, dy: 0.0 });
+            }
+            let barracks = game.place_built(Pose { span: 0, kind: Kind::Barracks, x: 480.5, y: 512.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            let archery = game.place_built(Pose { span: 0, kind: Kind::Archery, x: 480.5, y: 600.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            game.add_settlers(30);
+            game.set_stock(Cargo::Food, 3000);
+            game.set_stock(Cargo::Water, 300);
+            for (g, c) in [(barracks, Cargo::Spears), (barracks, Cargo::Shields), (archery, Cargo::Bows), (archery, Cargo::Arrows)] {
+                game.put(g, c, 20);
+            }
+            game.coin = 3000;
+            for g in [barracks, archery] {
+                let _ = game.apply(crate::sim::Command::Levy(g, 8, true));
+                let _ = game.apply(crate::sim::Command::Rally(g, Some((640.0, 512.0))));
+            }
+            let mut frame = Frame::new(240, 135);
+            let cam = Camera { x: 600.0, y: 520.0, zoom: 1 };
+            while game.clock.day_frac() < 0.55 || game.clock.day() < 1 {
+                game.tick();
+            }
+            renderer.render(&game, &cam, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("war_rally.png"), 6);
+            while game.clock.day_frac() < 0.85 {
+                game.tick();
+            }
+            for _ in 0..20 {
+                renderer.render(&game, &cam, &mut frame, 0.1);
+            }
+            save_png(&frame, &Path::new(&args.out).join("war_camp.png"), 6);
+            println!("{} soldiers, {} lances, camp: {}", game.soldiers.len(), game.lances.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
+        }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group
             // caught out by nightfall, in camp.

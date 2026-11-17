@@ -88,6 +88,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
+| `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night |
 | `market` | A market the villagers set up between two rows of houses, full: its stalls set out where there was room |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
@@ -98,7 +99,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 55 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
+`cargo test` runs 56 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -142,6 +143,7 @@ screen and quits. It proves the window path works on a given machine.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
 41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
 42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
+46. Soldiers at a rally point pitch a field camp at nightfall, are fed from it by the haulers, and it is struck when they are called in.
 45. Soldiers stand at their rally point; holding they stay, close they go out within 500 px, world anywhere.
 44. Raids come from the east first, then the south or north, then any side.
 43. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).

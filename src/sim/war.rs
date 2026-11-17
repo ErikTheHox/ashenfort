@@ -315,13 +315,32 @@ impl Game {
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
             let at = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
-            // From the garrison's own store; else, for now, the stores nearest.
-            let g = s.garrison;
-            let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| MEALS.into_iter().find(|&c| self.take_near(c, 1, at) == 1));
-            if let Some(c) = meal {
-                self.tally(c, 0, 1);
-                s.hunger = 0;
-                return true;
+            // Stationed out at a rally point, they live on their field camp:
+            // a meal and water a day, or they go hungry.
+            let out = self.lances.get(s.lance as usize).filter(|l| l.stationed).map(|l| l.home);
+            if let Some(home) = out {
+                let camp = self.camp_at(home);
+                let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1));
+                let drink = camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1);
+                if let Some(m) = meal {
+                    self.tally(m, 0, 1);
+                }
+                if drink {
+                    self.tally(Cargo::Water, 0, 1);
+                }
+                if meal.is_some() && drink {
+                    s.hunger = 0;
+                    return true;
+                }
+            } else {
+                // From the garrison's own store; else, for now, the stores nearest.
+                let g = s.garrison;
+                let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| MEALS.into_iter().find(|&c| self.take_near(c, 1, at) == 1));
+                if let Some(c) = meal {
+                    self.tally(c, 0, 1);
+                    s.hunger = 0;
+                    return true;
+                }
             }
             s.hunger += 1;
             if s.hunger < STARVE_DAYS {
@@ -332,6 +351,18 @@ impl Game {
             false
         });
         self.soldiers = soldiers;
+        // A camp with nobody stationed by it is struck.
+        let idle: Vec<(f32, f32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.built && b.kind() == Kind::FieldCamp)
+            .filter(|b| !self.lances.iter().any(|l| l.stationed && (l.home.0 - b.pose.x).hypot(l.home.1 - b.pose.y) < 60.0))
+            .map(|b| (b.pose.x, b.pose.y))
+            .collect();
+        for (x, y) in idle {
+            let _ = self.bulldoze(x, y);
+        }
     }
 
     /// What the soldiers cost a day.
@@ -437,6 +468,9 @@ impl Game {
         }
         if self.clock.tick % RECRUIT_TICKS == 37 {
             self.armour_up();
+        }
+        if self.clock.tick % 100 == 71 {
+            self.pitch_camps();
         }
         self.step_lances();
         let t = self.clock.day_frac();
@@ -606,6 +640,37 @@ impl Game {
             s.arrows += more;
             if c == Cargo::Arrows {
                 s.iron_arrows += more;
+            }
+        }
+    }
+
+    /// The field camp of soldiers stationed at `home`, if they have pitched one.
+    pub(super) fn camp_at(&self, home: (f32, f32)) -> Option<u16> {
+        (0..self.buildings.len()).find(|&i| self.buildings[i].as_ref().is_some_and(|b| b.kind() == Kind::FieldCamp && (b.pose.x - home.0).hypot(b.pose.y - home.1) < 60.0)).map(|i| i as u16)
+    }
+
+    /// After dark, soldiers standing at their rally point pitch a field
+    /// camp behind their line, if they have none - three tents, kept
+    /// supplied from the stores like any store (`haul::trades`).
+    fn pitch_camps(&mut self) {
+        let t = self.clock.day_frac();
+        let (_, evening, _) = self.clock.schedule();
+        if t < evening {
+            return;
+        }
+        for k in 0..self.lances.len() {
+            let lance = &self.lances[k];
+            let at_home = (lance.anchor.0 - lance.home.0).hypot(lance.anchor.1 - lance.home.1) < 3.0;
+            if !lance.stationed || !at_home || lance.mustering.is_some() || self.camp_at(lance.home).is_some() {
+                continue;
+            }
+            let ((hx, hy), (fx, fy)) = (lance.home, lance.facing);
+            // Behind the line - or, if there is no room, to either side of it.
+            for (back, side) in [(24.0, 0.0), (24.0, 14.0), (24.0, -14.0), (34.0, 0.0)] {
+                let (x, y) = ((hx - fx * back - fy * side).floor() + 0.5, (hy - fy * back + fx * side).floor() + 0.5);
+                if self.place_built(Pose { span: 0, kind: Kind::FieldCamp, x, y, dx: fx, dy: fy }).is_ok() {
+                    break;
+                }
             }
         }
     }

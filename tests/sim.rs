@@ -1831,3 +1831,44 @@ fn soldiers_stand_at_their_rally_point_and_keep_their_mode() {
     run(&mut game, 300);
     assert!(anchor(&game).unwrap().0 > 950.0, "world: out against the dead anywhere");
 }
+
+/// Soldiers stationed at a rally point pitch a field camp at nightfall;
+/// haulers keep it in food and water, which the soldiers live on - unfed,
+/// they go hungry; called in, the camp is struck.
+#[test]
+fn stationed_soldiers_camp_and_are_supplied() {
+    let mut game = Game::with_world(World::blank(1024), 48);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 400.0, 512.0, 0.0, 1.0)).unwrap();
+    for y in [450.0, 480.0, 550.0, 580.0] {
+        game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 480.0, 512.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Water, 200);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Levy(g, 5, true)).unwrap();
+    game.apply(Command::Rally(g, Some((680.0, 512.0)))).unwrap();
+    let camp = |game: &Game| game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::FieldCamp));
+    let mut pitched = None;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        if pitched.is_none() && let Some(c) = camp(&game) {
+            let (_, evening, _) = game.clock.schedule();
+            assert!(game.clock.day_frac() >= evening, "the camp is pitched at nightfall");
+            pitched = Some(c);
+        }
+    }
+    let c = pitched.expect("a field camp should have been pitched") as u16;
+    let b = game.buildings[c as usize].as_ref().unwrap();
+    assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < 60.0, "by the rally point");
+    assert!(b.goods[Cargo::Water as usize] > 0 || game.flow[Cargo::Water as usize][1] > 0, "water hauled out to it");
+    assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
+    game.apply(Command::Rally(g, None)).unwrap();
+    run(&mut game, DAY_TICKS + 10);
+    assert!(camp(&game).is_none(), "called in, the camp is struck");
+}

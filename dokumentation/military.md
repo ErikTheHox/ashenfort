@@ -50,6 +50,12 @@ keep a stock in hand so a garrison can be refilled when it is needed.
     door, march out to the flag and stay there in formation, on duty, for good - until the flag
     is moved or they are called in. Without one they wait in the garrison and go out by their
     mode, measured from it.
+  - **Field camp:** soldiers standing at their rally point when night falls pitch a field camp
+    behind their line (one to a rally point): three tents and a fire. It is a store of food,
+    water and arrows (60 of each food, 60 water, 30 sheaves), which it gathers from the other
+    stores - carts and horse carts bring them. Soldiers stationed there live on it: a meal and
+    water a day, or they go hungry, and starve after four days. Bowmen refill their quivers
+    there. A camp with nobody stationed by it is struck at midnight.
   - **Spawn point:** set once from the war panel; every garrison built after takes it as its
     rally point.
 - **War panel:** opened by clicking a chamber of war, or the "WAR" line on the town screen. It
