@@ -1086,7 +1086,7 @@ fn ui_shots(game: Game, args: &Args) {
     let mut ui = Frame::layer(480, 270, UI_DETAIL);
     let mut snap = |session: &mut Session, input: Input, name: &str| {
         session.frame(&input, 0.0, &mut frame, &mut ui);
-        save_png(&under(&frame, &ui), &Path::new(&args.out).join(format!("ui_{name}.png")), 2);
+        save_png(&under(&frame, &ui), &Path::new(&args.out).join(format!("ui_{name}.png")), 1);
     };
     snap(&mut session, Input { mx: 160, my: 90, ..Default::default() }, "start");
 
@@ -1096,7 +1096,7 @@ fn ui_shots(game: Game, args: &Args) {
         session.game.tick();
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
-    snap(&mut session, Input { mx: 10, my: 18, ..Default::default() }, "larder");
+    snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
     session.people = false;

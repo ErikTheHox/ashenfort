@@ -425,10 +425,10 @@ at the thaw). The renderer asks `playing` too, for the balls, kites and splashes
 
 The world's framebuffer is the window divided by the pixel size (`PIXEL_SCALES`, F2; default 4:
 480×270 at 1080p). The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
-always `UI_SCALE` (4) screen pixels to a pixel whatever F2 is, with `UI_DETAIL` (2) finer pixels to
+always `UI_SCALE` (4) screen pixels to a pixel whatever F2 is, with `UI_DETAIL` (4) finer pixels to
 each: the UI lays out in its pixels as before (`put`, `rect`, text and the painted pieces fill the
-whole block), and the goods icons draw into the finer ones (`Frame::paint_fine`), so they show at
-the 32x32 they were painted at. `Session::frame` takes both; the window shows them as two
+whole block), and the goods icons draw into the finer ones (`Frame::paint_fine`), one icon pixel to a screen
+pixel, at the 64x64 they were painted at. `Session::frame` takes both; the window shows them as two
 textures, and the headless UI shots lay one over the other (`headless::under`). The mouse comes
 in UI pixels (`Input::mx`, `my`) and in the world's (`Input::world_mouse`).
 Per frame:
@@ -476,10 +476,12 @@ painted part. A piece is drawn by 9-slicing (`art::nine`): its corners (`PANEL_E
 from each side) as painted, its edges and middle tiled to any size; `Tone` lightens it when
 pointed at or darkens it when pressed or chosen, so buttons need no extra pictures.
 Goods icons (`assets/ui/goods/`, one per `Cargo`, in `Cargo::ALL` order in `art::GOODS`) are
-32x32 as generated, take `art::ICON` (16) UI pixels in the layout, and are drawn in the UI
-layer's finer pixels at their full 32x32 (`art::goods_icon`; `Sprite::fit` crops each and
-squares it, the most common solid colour per patch). To remake one: edit its line in
-`tools/goods_icons.txt` and run `python3 tools/pixellab.py pixflux assets/ui/goods/NAME.png 32 32
+64x64 as generated, take `art::ICON` (16) UI pixels in the layout, and are drawn in the UI
+layer's finer pixels at their full 64x64 (`art::goods_icon`; `Sprite::fit` crops each to what is
+painted and centres it, never enlarged). The top bar draws them, and its own pictures
+(`art::Pic`, `assets/ui/top/`), at `art::TOP_ICON` (8): fitted once to 32x32, half size. Its
+plaques are `button_box`es sized to their figures; the speeds are drawn by `art::play`. To remake one: edit its line in
+`tools/goods_icons.txt` and run `python3 tools/pixellab.py pixflux assets/ui/goods/NAME.png 64 64
 "pixel art inventory icon of DESCRIPTION, single item, large, filling the frame, centered, dark
 outline, no background, no text" SEED`.
 Text is a 5x7 pixel font (`render::font`, glyphs in `font_glyphs.rs`, generated from the

@@ -916,9 +916,10 @@ pub const TRAIL_LENGTH: usize = 40;
 /// Screen pixels per world framebuffer pixel (F2 cycles).
 pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
 /// Screen pixels per UI pixel, whatever F2 is set to; each UI pixel holds
-/// UI_DETAIL x UI_DETAIL finer ones, so the goods icons show at 32x32.
+/// UI_DETAIL x UI_DETAIL finer ones - one to a screen pixel - so the goods
+/// icons show at the 64x64 they were painted at.
 pub const UI_SCALE: u32 = 4;
-pub const UI_DETAIL: usize = 2;
+pub const UI_DETAIL: usize = 4;
 /// World pixels per framebuffer pixel (mouse wheel).
 pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
 pub const MAX_SMOKE: usize = 4000;

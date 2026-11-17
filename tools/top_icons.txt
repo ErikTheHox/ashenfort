@@ -1,0 +1,6 @@
+people|three villagers in simple medieval tunics standing together, seen from the front
+no_work|a villager in a brown tunic sitting idle with arms crossed, a small grey question mark above
+bed|a simple wooden bed with a straw mattress and a grey wool blanket
+homeless|a small wooden house with a red roof and a big red cross over it
+skull|a white human skull, slightly cracked
+gold|a small pile of shiny gold coins

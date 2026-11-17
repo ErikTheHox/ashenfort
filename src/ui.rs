@@ -228,7 +228,10 @@ const BUTTON_W: i32 = 74;
 const BUTTON_H: i32 = 15;
 /// A building's row in the build menu's list.
 const LIST_H: i32 = 16;
-const TOP_BAR: i32 = 36;
+/// The top bar's plaques: their height, the room above them, and how far
+/// down the screen the bar reaches.
+const PLAQUE_H: i32 = 14;
+const TOP_BAR: i32 = PLAQUE_H + 4;
 /// A 12 x 12 pixel picture of each kind of goods for the top bar, in `Cargo`
 /// order: rows of pixels (`.` for none, `o` for the dark outline) and the
 /// colour of every other letter used.
@@ -1299,8 +1302,26 @@ fn draw_picture(frame: &mut Frame, (rows, colours): &Icon, x: i32, y: i32, scale
     }
 }
 
-/// Pause and the speeds, at the right of the top bar.
-const SPEED_W: i32 = 15;
+/// Pause and the speeds, at the right of the top bar: each button's width.
+const SPEED_W: i32 = 7;
+
+/// Where the pause button (k = 0) or the k-th speed is: x, y, width, height.
+fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
+    (fw - 10 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1), 2 + (PLAQUE_H - 8) / 2, SPEED_W, 8)
+}
+
+/// A top bar figure's picture: one of its own, or a good's.
+#[derive(Clone, Copy)]
+enum TopPic {
+    Pic(art::Pic),
+    Good(usize),
+}
+
+/// What pointing at a top bar figure shows: lines, or a table of goods.
+enum Tip {
+    Lines(Vec<String>),
+    Goods(Vec<Cargo>),
+}
 
 const HELP: [&str; 23] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
@@ -1349,8 +1370,6 @@ fn ink(c: [u8; 3]) -> [u8; 3] {
 /// How far in a panel's text sits from its frame, and a note's.
 const PANEL_PAD: i32 = 14;
 const NOTE_PAD: i32 = 7;
-/// Room between a top bar chip's iron rim and its icon.
-const CHIP_PAD: i32 = 2;
 
 pub struct Session {
     pub game: Game,
@@ -1564,8 +1583,10 @@ impl Session {
         let layouts = [&items, &tabs];
         let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
         let menu_top = if rows[0].is_empty() { tabs.y } else { items.y };
-        let speed_x = |k: i32| fw as i32 - 3 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1);
-        let speed_hover = (0..=SPEEDS.len() as i32).find(|&k| (speed_x(k)..speed_x(k) + SPEED_W).contains(&input.mx) && (1..12).contains(&input.my));
+        let speed_hover = (0..=SPEEDS.len() as i32).find(|&k| {
+            let (x, y, w, h) = speed_button(fw as i32, k);
+            (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my)
+        });
         // The town screen's work order: a click moves a trade up a place.
         // A panel being dragged follows the mouse; letting go puts it down.
         if !input.left_down {
@@ -1894,7 +1915,7 @@ impl Session {
         }
 
         self.message_time = (self.message_time - dt).max(0.0);
-        self.draw_hud(ui, &rows, layouts, hover, speed_x);
+        self.draw_hud(ui, &rows, layouts, hover, speed_hover);
         if let Some((x, y, card)) = &pinned {
             self.draw_card(ui, card, *x, *y, card_hit);
         }
@@ -2553,73 +2574,55 @@ impl Session {
         }
     }
 
-    fn draw_hud(&self, frame: &mut Frame, rows: &[Vec<(&str, Button)>; 2], layouts: [&Layout; 2], hover: Option<(usize, usize)>, speed_x: impl Fn(i32) -> i32) {
+    fn draw_hud(&self, frame: &mut Frame, rows: &[Vec<(&str, Button)>; 2], layouts: [&Layout; 2], hover: Option<(usize, usize)>, speed_hover: Option<i32>) {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
-        art::button_box(frame, 0, 0, fw, TOP_BAR, art::Tone::Pressed);
-        // Both rows stop short of the speed buttons and the date at the right.
-        let right = speed_x(0) - 6;
-        let put = |frame: &mut Frame, x: &mut i32, y: i32, s: String, c: [u8; 3]| {
-            if *x + text_width(&s) <= right {
-                text(frame, *x, y, &s, c);
-            }
-            *x += text_width(&s) + 7;
-        };
-
-        // Row 1: the people.
-        let (_, free_beds) = g.housing();
+        // The top bar: plaques sized to what they hold, the world between
+        // them - the people at the left, then the gold and the stores, and
+        // at the right the date with pause and the speeds.
         let census = g.census();
-        let mut x = 3;
-        let people_x = x;
-        put(frame, &mut x, 3, format!("PEOPLE {}", g.villagers()), INK);
-        let people_hover = (people_x..x).contains(&self.mouse.0) && (0..12).contains(&self.mouse.1);
-        put(frame, &mut x, 3, format!("KIDS {}", census.children), DIM);
-        put(frame, &mut x, 3, format!("FREE BEDS {free_beds}"), if free_beds > 0 { GOOD } else { INK });
-        put(frame, &mut x, 3, format!("NO WORK {}", census.no_job), if census.no_job > 0 { INK } else { DIM });
+        let (_, free_beds) = g.housing();
+        let adults = g.villagers() - census.children;
+        let mut people = vec![(
+            TopPic::Pic(art::Pic::People),
+            g.villagers().to_string(),
+            INK,
+            Tip::Lines(
+                [
+                    format!("PEOPLE {} - GROWN-UPS {adults}, CHILDREN {}", g.villagers(), census.children),
+                    format!("AT WORK {}", adults - census.no_job),
+                    format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
+                    format!("ON THEIR WAY HERE {}", g.arriving()),
+                ]
+                .to_vec(),
+            ),
+        )];
+        people.push((
+            TopPic::Pic(art::Pic::NoWork),
+            census.no_job.to_string(),
+            if census.no_job > 0 { INK } else { DIM },
+            Tip::Lines(vec![
+                format!("WITHOUT WORK {}", census.no_job),
+                format!("BUILDING {}, CARRYING {}, IDLE {}", census.building, census.carrying, census.no_job - census.building - census.carrying),
+            ]),
+        ));
+        people.push((TopPic::Pic(art::Pic::Bed), free_beds.to_string(), if free_beds > 0 { GOOD } else { INK }, Tip::Lines(vec![format!("FREE BEDS {free_beds}")])));
         if g.homeless() > 0 {
-            put(frame, &mut x, 3, format!("HOMELESS {}", g.homeless()), WARN);
+            people.push((TopPic::Pic(art::Pic::Homeless), g.homeless().to_string(), WARN, Tip::Lines(vec![format!("HOMELESS {} - THEY NEED HOUSES", g.homeless())])));
         }
         if g.dry > 0 {
-            put(frame, &mut x, 3, format!("NO WATER {}", g.dry), WARN);
-        }
-        if g.arriving() > 0 {
-            put(frame, &mut x, 3, format!("COMING {}", g.arriving()), DIM);
+            people.push((TopPic::Good(Cargo::Water as usize), g.dry.to_string(), WARN, Tip::Lines(vec![format!("NO WATER: {} HOUSES WENT DRY THIS MORNING - BUILD A WELL", g.dry)])));
         }
         let (soldiers, bowmen) = g.under_arms();
         if soldiers > 0 {
-            put(frame, &mut x, 3, format!("SOLDIERS {soldiers} ({bowmen} BOWS)"), INK);
+            people.push((TopPic::Good(Cargo::Swords as usize), soldiers.to_string(), INK, Tip::Lines(vec![format!("SOLDIERS {soldiers}, {bowmen} OF THEM WITH BOWS")])));
         }
         if g.the_dead() > 0 {
-            put(frame, &mut x, 3, format!("THE DEAD {}", g.the_dead()), WARN);
+            people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead())])));
         }
-
-        // Row 2: the stores, as a row of coloured chips with a number each.
-        // Only what the village has (and always food and wood). A number turns
-        // amber when the store for it is nearly full. Pointing at a chip shows
-        // its good in a table; the food chip, the whole larder.
-        let mut x = 3;
-        let mut pointed: Option<Vec<Cargo>> = None;
-        let mut gold_pointed = false;
-        let chip_h = art::ICON + 2 * CHIP_PAD + 2;
-        // A chip for `label`, its icon drawn by `icon`; whether it is pointed at,
-        // or None if there is no room left for it.
-        let chip = |frame: &mut Frame, x: &mut i32, label: &str, colour: [u8; 3], icon: &dyn Fn(&mut Frame, i32, i32)| -> Option<bool> {
-            let w = chip_h + text_width(label) + CHIP_PAD;
-            if *x + w > right {
-                return None;
-            }
-            frame.rect(*x, 12, w, chip_h, [214, 188, 142]);
-            frame.outline(*x, 12, w, chip_h, [118, 112, 104]);
-            icon(frame, *x + 1 + CHIP_PAD, 13 + CHIP_PAD);
-            text(frame, *x + chip_h, 12 + (chip_h - CHAR_H) / 2, label, ink(colour));
-            let over = (*x..*x + w).contains(&self.mouse.0) && (12..12 + chip_h).contains(&self.mouse.1);
-            *x += w + 4;
-            Some(over)
-        };
-        // Gold first: the coin the village has.
-        if let Some(over) = chip(frame, &mut x, &g.coin.to_string(), INK, &|f, x, y| art::gold_icon(f, x, y)) {
-            gold_pointed = over;
-        }
+        // The stores: only what the village has (and always food and wood). A
+        // figure turns amber when the store for it is nearly full.
+        let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), INK, Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY", g.coin, g.taxed), "SOLDIERS AND GUARDS ARE PAID FROM IT".to_string()]))];
         for (i, cargo) in Cargo::ALL.iter().enumerate() {
             let food = *cargo == Cargo::Food;
             if !food && Cargo::EDIBLE.contains(cargo) {
@@ -2629,57 +2632,71 @@ impl Session {
             if have == 0 && i > 1 {
                 continue;
             }
-            // On a small parchment chip rimmed with iron, the icon CHIP_PAD in
-            // from the rim, so it stands out from the board.
-            let colour = if have * 10 >= room * 9 { WARN } else { INK };
-            match chip(frame, &mut x, &have.to_string(), colour, &|f, x, y| draw_icon(f, i, x, y)) {
-                None => break,
-                Some(true) => pointed = Some(if food { Cargo::EDIBLE.to_vec() } else { vec![*cargo] }),
-                Some(false) => {}
-            }
+            let tip = Tip::Goods(if food { Cargo::EDIBLE.to_vec() } else { vec![*cargo] });
+            goods.push((TopPic::Good(i), have.to_string(), if have * 10 >= room * 9 { WARN } else { INK }, tip));
         }
 
-        // Right: pause and speed buttons, the date below.
-        for k in 0..=SPEEDS.len() as i32 {
-            let label = if k == 0 { "II".to_string() } else { format!("X{}", SPEEDS[k as usize - 1]) };
-            let on = if k == 0 { self.paused } else { !self.paused && self.speed == k as usize - 1 };
-            let bx = speed_x(k);
-            art::button_box(frame, bx, 1, SPEED_W, 11, if on { art::Tone::Lit } else { art::Tone::Plain });
-            text(frame, bx + (SPEED_W - text_width(&label)) / 2 + 1, 3, &label, if on { [250, 226, 170] } else { DIM });
-        }
+        // Right: the date, pause, and four arrows - as many filled as the speed.
         let hours = g.clock.day_frac() * 24.0;
-        let date = format!(
-            "Y{} {} {}  {:02}:{:02}",
-            g.clock.year() + 1,
-            SEASON_NAMES[g.clock.season()],
-            g.clock.day_of_season() + 1,
-            hours as u32,
-            (hours.fract() * 60.0) as u32
-        );
-        text(frame, fw - text_width(&date) - 4, 19, &date, DIM);
-        if people_hover {
-            // Who the village is: grown-ups and children, who works and who does not.
-            let adults = g.villagers() - census.children;
-            let lines = [
-                format!("GROWN-UPS {adults} - CHILDREN {}", census.children),
-                format!("AT WORK {}", adults - census.no_job),
-                format!("WITHOUT WORK {}: BUILDING {}, CARRYING {}, IDLE {}", census.no_job, census.building, census.carrying, census.no_job - census.building - census.carrying),
-                format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
-            ];
-            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
-            let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
-            art::note_box(frame, 2, TOP_BAR + 3, w, h);
-            for (k, line) in lines.iter().enumerate() {
-                text(frame, 2 + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD + LINE * k as i32, line, ink(INK));
+        let date = format!("Y{} {} {}  {:02}:{:02}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32);
+        let date_w = text_width("Y00 AUTUMN 0  00:00");
+        let (px, ..) = speed_button(fw, 0);
+        let clock_x = px - 6 - date_w - 8;
+        art::button_box(frame, clock_x, 2, fw - 2 - clock_x, PLAQUE_H, art::Tone::Pressed);
+        text(frame, px - 6 - text_width(&date), 2 + (PLAQUE_H - CHAR_H) / 2, &date, INK);
+        for k in 0..=SPEEDS.len() as i32 {
+            let (bx, by, bw, bh) = speed_button(fw, k);
+            let on = if k == 0 { self.paused } else { self.speed + 1 >= k as usize };
+            let colour = if speed_hover == Some(k) { [255, 240, 200] } else if on && (k == 0 || !self.paused) { [250, 226, 170] } else { DIM };
+            art::play(frame, bx, by, bw, bh, k == 0, on, colour);
+        }
+
+        // The plaques at the left, the second stopping short of the clock.
+        let mut tip: Option<(i32, &Tip)> = None;
+        let mut x = 2;
+        for items in [&people, &goods] {
+            let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 6;
+            // (Clear of the plank's iron bands at each end.)
+            let mut w = 2 * 8;
+            let mut shown = 0;
+            for (_, label, ..) in items.iter() {
+                if x + w + item_w(label) > clock_x - 4 {
+                    break;
+                }
+                w += item_w(label);
+                shown += 1;
             }
-        } else if let Some(goods) = pointed {
-            self.draw_goods_table(frame, &goods);
-        } else if gold_pointed {
-            let line = format!("GOLD {} - TAXES BRING {} A DAY, SOLDIERS AND GUARDS ARE PAID FROM IT", g.coin, g.taxed);
-            let w = text_width(&line) + 2 * NOTE_PAD;
-            let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
-            art::note_box(frame, tx, TOP_BAR + 3, w, CHAR_H + 2 * NOTE_PAD - 2);
-            text(frame, tx + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD, &line, ink(INK));
+            if shown == 0 {
+                break;
+            }
+            art::button_box(frame, x, 2, w, PLAQUE_H, art::Tone::Pressed);
+            let mut ix = x + 8;
+            for (pic, label, colour, item_tip) in items.iter().take(shown) {
+                let iy = 2 + (PLAQUE_H - art::TOP_ICON) / 2;
+                match *pic {
+                    TopPic::Pic(p) => art::pic(frame, p, ix, iy),
+                    TopPic::Good(i) => art::goods_icon_small(frame, i, ix, iy),
+                }
+                text(frame, ix + art::TOP_ICON + 2, 2 + (PLAQUE_H - CHAR_H) / 2, label, *colour);
+                if (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1) {
+                    tip = Some((ix, item_tip));
+                }
+                ix += item_w(label);
+            }
+            x += w + 4;
+        }
+        match tip {
+            Some((_, Tip::Goods(goods))) => self.draw_goods_table(frame, goods),
+            Some((ix, Tip::Lines(lines))) => {
+                let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+                let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
+                let tx = (ix - 4).clamp(1, (fw - w - 1).max(1));
+                art::note_box(frame, tx, TOP_BAR + 1, w, h);
+                for (k, line) in lines.iter().enumerate() {
+                    text(frame, tx + NOTE_PAD, TOP_BAR + 1 + NOTE_PAD + LINE * k as i32, line, ink(INK));
+                }
+            }
+            None => {}
         }
 
         if self.people && g.hall.is_some() {
