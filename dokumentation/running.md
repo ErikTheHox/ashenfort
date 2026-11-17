@@ -80,7 +80,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 |---|---|
 | `map` | The generated map at every zoom and in every season, and the old roads' two longest bridges close up |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
-| `settle` | Marks only the town hall: everything else is built by the villagers |
+| `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in_defence`): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and levies a sixth of the grown villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
 | `ui` | The player's view: HUD, farm aura, hover notes, a store's goods panel |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
@@ -97,7 +97,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 53 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
+`cargo test` runs 54 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -141,6 +141,7 @@ screen and quits. It proves the window path works on a given machine.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
 41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
 42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
+44. Raids come from the east first, then the south or north, then any side.
 43. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).
 
 ## Measured performance

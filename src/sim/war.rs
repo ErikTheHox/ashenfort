@@ -95,6 +95,10 @@ pub struct Soldier {
     pub armour: u8,
     /// A traveller hired for the fight, who walks on after it.
     pub merc: bool,
+    /// The day they were born and the day they will die, kept for when
+    /// they are dismissed and live as villagers again.
+    pub born: i32,
+    pub dies: i32,
 }
 
 impl Soldier {
@@ -121,6 +125,8 @@ impl Soldier {
             store: NONE,
             armour: 0,
             merc: false,
+            born: 0,
+            dies: i32::MAX,
         }
     }
 
@@ -170,34 +176,34 @@ pub fn is_garrison(kind: Kind) -> bool {
 }
 
 impl Game {
-    /// Every RECRUIT_TICKS each garrison with room enlists one grown villager,
-    /// while its kit is in store and the coin will pay every soldier for
-    /// GUARD_FUNDED days - but never more than one in SOLDIER_SHARE of the
-    /// grown villagers. The jobless go first, then those in the trades last
-    /// in the work order. Their kit comes from the stores nearest the
-    /// garrison: the armory, if it stands by.
+    /// Every LEVY_TICKS each garrison short of the levy the player set it
+    /// enlists one grown villager, while its kit is in its own store and the
+    /// coin will pay every soldier for GUARD_FUNDED days. Those who can be
+    /// spared go first - the jobless; with the levy open to the working
+    /// folk, then those in the trades last in the work order. The recruit
+    /// walks to the garrison, where the kit is.
     pub(super) fn recruit(&mut self) {
         let day = self.clock.day();
         for g in 0..self.buildings.len() {
             let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
-            if b.residents as u32 >= GARRISON_SIZE {
+            if b.residents >= b.levy || b.residents as u32 >= GARRISON_SIZE {
                 continue;
             }
-            let (kind, at) = (b.kind(), (b.pose.x, b.pose.y));
+            let (kind, workers) = (b.kind(), b.levy_workers);
             let paid = (self.daily_pay() + SOLDIER_PAY) * GUARD_FUNDED;
-            let quiver = kind != Kind::Archery || (self.arrows + self.wood_arrows) * ARROW_SHEAF >= ARROWS_CARRIED;
-            if kit(kind).iter().any(|&(c, n)| self.stock(c) < n) || !quiver || self.coin < paid {
+            let quiver = kind != Kind::Archery || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
+            if kit(kind).iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || self.coin < paid {
                 continue;
             }
-            let Some(i) = self.recruit_from(day) else { return };
+            let Some(i) = self.recruit_from(day, workers) else { continue };
             for &(c, n) in kit(kind) {
-                let got = self.take_near(c, n, at);
+                let got = self.take(g as u16, c, n);
                 self.tally(c, 0, got);
             }
             let n = self.npcs.swap_remove(i);
             self.release(&n);
             let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm_of(kind));
-            self.fill_quiver(&mut s, g as u16);
+            (s.born, s.dies) = (n.born, n.dies);
             self.route_soldier(&mut s, g as u16);
             if let Some(b) = self.buildings[g].as_mut() {
                 b.residents += 1;
@@ -207,19 +213,49 @@ impl Game {
         }
     }
 
-    /// The villager a garrison takes next, if any may go.
-    fn recruit_from(&self, day: u32) -> Option<usize> {
-        let grown = |n: &npc::Npc| !n.guest && n.adult(day) && !n.on_the_way();
-        let adults = self.npcs.iter().filter(|n| grown(n)).count();
-        if (self.soldiers.len() + 1) * SOLDIER_SHARE > adults + self.soldiers.len() {
-            return None;
-        }
-        // Lower in the work order is easier spared; the jobless most of all.
+    /// The villager a garrison takes next, if any may go: one who can be
+    /// spared - without work - or, with `workers`, anyone grown, those in the
+    /// trades last in the work order first. Never a guard of the hall.
+    fn recruit_from(&self, day: u32, workers: bool) -> Option<usize> {
+        let grown = |n: &npc::Npc| !n.guest && n.adult(day) && !n.on_the_way() && self.hall != Some(n.job);
         let spare = |n: &npc::Npc| match self.kind_of(n.job) {
-            None => usize::MAX,
-            Some(kind) => self.order.iter().position(|&k| k == kind).unwrap_or(0),
+            None => Some(usize::MAX),
+            Some(kind) if workers => Some(self.order.iter().position(|&k| k == kind).unwrap_or(0)),
+            Some(_) => None,
         };
-        (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i]) && self.hall != Some(self.npcs[i].job)).max_by_key(|&i| (spare(&self.npcs[i]), self.npcs[i].id))
+        (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).filter_map(|i| spare(&self.npcs[i]).map(|s| (s, self.npcs[i].id, i))).max().map(|(.., i)| i)
+    }
+
+    /// Grown villagers who could be spared for a levy: those without work.
+    pub fn reserves(&self) -> usize {
+        let day = self.clock.day();
+        self.npcs.iter().filter(|n| !n.guest && n.adult(day) && !n.on_the_way() && n.job == NONE).count()
+    }
+
+    /// Sets how many soldiers a garrison is to hold, and whether the levy may
+    /// take working folk. Fewer than it holds are dismissed: those at the
+    /// garrison first, their kit back into its store; they are villagers
+    /// again, coming out of its door.
+    pub(super) fn set_levy(&mut self, g: u16, count: u8, workers: bool) -> Result<(), &'static str> {
+        let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
+        (b.levy, b.levy_workers) = (count.min(GARRISON_SIZE as u8), workers);
+        let (kind, door) = (b.kind(), b.door_px());
+        let mut over = b.residents.saturating_sub(b.levy) as usize;
+        while over > 0 {
+            let pick = (0..self.soldiers.len()).filter(|&i| self.soldiers[i].garrison == g && self.soldiers[i].lance == NONE).max_by_key(|&i| (self.soldiers[i].duty == Duty::Garrison, self.soldiers[i].id));
+            let Some(i) = pick else { break };
+            let s = self.soldiers.swap_remove(i);
+            for &(c, n) in kit(kind) {
+                self.put(g, c, n);
+            }
+            self.discharge(&s);
+            let at = if s.visible() { (s.x, s.y) } else { door };
+            let mut n = npc::Npc::new(s.id, at.0, at.1, s.born, s.dies);
+            n.at = g;
+            self.npcs.push(n);
+            over -= 1;
+        }
+        Ok(())
     }
 
     /// Sets the soldier walking to their garrison's door.
@@ -243,7 +279,9 @@ impl Game {
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
             let at = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
-            let meal = MEALS.into_iter().find(|&c| self.take_near(c, 1, at) == 1);
+            // From the garrison's own store; else, for now, the stores nearest.
+            let g = s.garrison;
+            let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| MEALS.into_iter().find(|&c| self.take_near(c, 1, at) == 1));
             if let Some(c) = meal {
                 self.tally(c, 0, 1);
                 s.hunger = 0;
@@ -283,7 +321,8 @@ impl Game {
         }
         let Some(at) = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
         let order = if s.arm == Arm::Bow { [(Cargo::Leather, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::Leather, 1)] };
-        if let Some((c, worn)) = order.into_iter().find(|&(c, _)| self.take_near(c, 1, at) == 1) {
+        let g = s.garrison;
+        if let Some((c, worn)) = order.into_iter().find(|&(c, _)| self.take(g, c, 1) == 1 || self.take_near(c, 1, at) == 1) {
             self.tally(c, 0, 1);
             s.armour = worn;
         }
@@ -512,7 +551,11 @@ impl Game {
             return;
         }
         let at = self.buildings.get(garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
-        self.quiver_from(s, |game, c, n| game.take_near(c, n, at));
+        // From the garrison's own store; else, for now, the stores nearest.
+        self.quiver_from(s, |game, c, n| {
+            let got = game.take(garrison, c, n);
+            got + game.take_near(c, n - got, at)
+        });
     }
 
     /// Fills a quiver with sheaves taken by `take`: iron-headed arrows

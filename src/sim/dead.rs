@@ -47,7 +47,8 @@ impl Game {
         if day < self.first_raid() + self.raids_sent * RAID_DAYS {
             return;
         }
-        let Some((x, y)) = self.raid_from.or_else(|| self.find_raid_from()) else { return };
+        // From a side of its own for each raid (`find_raid_from`).
+        let Some((x, y)) = self.find_raid_from() else { return };
         self.raid_from = Some((x, y));
         self.raids_sent += 1;
         let years = (day - self.founded) / YEAR_DAYS;
@@ -70,13 +71,28 @@ impl Game {
 
     /// The place the dead come from: deep in the forest, RAID_DISTANCE from
     /// the town hall, somewhere the town hall can be walked to from.
+    /// Where this raid comes from: the first RAIDS_EAST from the east, then
+    /// from the south or the north until RAIDS_SIDES, then from any side -
+    /// so the first defences can be planned. As far out as there is a way in.
     fn find_raid_from(&self) -> Option<(f32, f32)> {
+        use std::f32::consts::{FRAC_PI_2, TAU};
         let (cx, cy) = self.centre();
         let far = self.far.as_ref()?;
-        let turn = hash01(self.world.seed, 3, 0xDEAD) * std::f32::consts::TAU;
+        let wave = self.raids_sent;
+        let pick = hash01(self.world.seed, wave, 0xDEAD);
+        // The way they come (east is +x, south +y), and how far either side of it.
+        let (toward, spread) = if wave < RAIDS_EAST {
+            (0.0, 0.35)
+        } else if wave < RAIDS_SIDES {
+            (if pick < 0.5 { FRAC_PI_2 } else { -FRAC_PI_2 }, 0.35)
+        } else {
+            (pick * TAU, TAU / 2.0)
+        };
         for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
             for k in 0..24 {
-                let a = turn + k as f32 * std::f32::consts::TAU / 24.0;
+                // Out from the middle of that side, then either side of it.
+                let off = ((k + 1) / 2) as f32 * spread / 12.0 * if k % 2 == 0 { 1.0 } else { -1.0 };
+                let a = toward + off;
                 let (x, y) = (cx + a.cos() * r, cy + a.sin() * r);
                 if self.world.inside(x as i32, y as i32) && far.reaches(x, y) && !is_water(self.world.ground[self.world.idx(x as usize, y as usize)]) {
                     return Some((x, y));

@@ -12,6 +12,35 @@ use crate::world::*;
 
 impl Game {
     /// Founds at most one new site, for the most pressing unmet need.
+    /// A stand-in for the player's defence, for the headless scenarios that
+    /// leave everything to the villagers: as the villagers once did, raise a
+    /// spearmen's and a bowmen's garrison by the stores from GARRISON_PEOPLE,
+    /// a swordsmen's from SWORDSMEN_PEOPLE, and set each a levy of a sixth of
+    /// the grown villagers, open to the working folk. The game itself never
+    /// does this: garrisons and levies are the player's.
+    pub fn stand_in_defence(&mut self) {
+        let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
+        let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
+        let pop = self.villagers();
+        let mut have = [0usize; KINDS];
+        for b in self.buildings.iter().flatten() {
+            have[b.kind() as usize] += 1;
+        }
+        let stores: Vec<(f32, f32)> = self.store_list().iter().filter_map(|&s| self.buildings[s as usize].as_ref().map(|b| (b.pose.x, b.pose.y))).collect();
+        let stores = if stores.is_empty() { vec![centre] } else { stores };
+        for (kind, people) in [(Kind::Barracks, GARRISON_PEOPLE), (Kind::Archery, GARRISON_PEOPLE), (Kind::Swordsmen, SWORDSMEN_PEOPLE)] {
+            if have[kind as usize] == 0 && pop >= people && self.wood >= kind.wood_cost() && self.stone >= kind.stone_cost() && self.found_at(kind, &stores, (60.0, 180.0)) {
+                return;
+            }
+        }
+        let levy = (pop / 6).min(GARRISON_SIZE as usize) as u8;
+        for g in 0..self.buildings.len() {
+            if self.buildings[g].as_ref().is_some_and(|b| super::war::is_garrison(b.kind()) && b.levy != levy) {
+                let _ = self.set_levy(g as u16, levy, true);
+            }
+        }
+    }
+
     pub(super) fn settle(&mut self) {
         // Once the way about is known, the first settlers mark out a start beside the hall.
         if self.start
@@ -203,24 +232,16 @@ impl Game {
         if afford(Kind::GuardPost) && of(Kind::GuardPost) < GUARD_POSTS && pop >= GUARD_POST_PEOPLE && self.found_post(centre, town + 30.0) {
             return;
         }
-        // A village of some size raises a garrison of spearmen and one of
-        // bowmen; the weaponsmith's, arrowsmith's and leatherworker's to arm
-        // them; and in time an armory to keep the arms in.
+        // Garrisons are the player's to raise. Once there is one, the
+        // villagers set up the weaponsmith's, arrowsmith's and
+        // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for kind in [Kind::Barracks, Kind::Archery] {
-            if afford(kind) && stone(kind) && of(kind) == 0 && pop >= GARRISON_PEOPLE && self.found_at(kind, &stores, (60.0, 180.0)) {
-                return;
-            }
-        }
         for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
             let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.found_at(kind, &stores, (48.0, 120.0)) {
                 return;
             }
-        }
-        if afford(Kind::Swordsmen) && stone(Kind::Swordsmen) && of(Kind::Swordsmen) == 0 && pop >= SWORDSMEN_PEOPLE && self.found_at(Kind::Swordsmen, &stores, (60.0, 180.0)) {
-            return;
         }
         if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_at(Kind::Armory, &stores, (48.0, 120.0)) {
             return;

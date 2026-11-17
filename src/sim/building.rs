@@ -473,7 +473,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen)
     }
 
 
@@ -493,6 +493,23 @@ impl Kind {
             Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
             Kind::ArrowSupply if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => ARROW_SUPPLY_STORE,
             Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
+            // A garrison keeps its soldiers' kit, armour, arrows and food.
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen => {
+                use super::npc::Cargo;
+                let c = Cargo::ALL[cargo];
+                let kit = match self {
+                    Kind::Archery => matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Leather),
+                    Kind::Swordsmen => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail),
+                    _ => matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Mail),
+                };
+                if kit {
+                    GARRISON_KIT
+                } else if matches!(c, Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat) {
+                    GARRISON_FOOD
+                } else {
+                    0
+                }
+            }
             _ => 0,
         }
     }
@@ -1846,6 +1863,10 @@ pub struct Building {
     pub stalls: Vec<(f32, f32, f32)>,
     /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
     pub tied: u8,
+    /// A garrison: the soldiers the player wants it to hold, and whether it
+    /// may take them from the working folk (else only those who can be spared).
+    pub levy: u8,
+    pub levy_workers: bool,
     /// Which of its seats is offered next to someone looking for one.
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it

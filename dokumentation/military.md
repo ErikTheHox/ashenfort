@@ -21,7 +21,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
 | Bowmen's garrison | Recruits and houses up to 60 bowmen |
 | Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
-| Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield); villagers raise one from 100 people |
+| Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield) |
 | Wooden wall | A palisade laid click to click at any angle, in pieces 24 px long and 12 px deep (a walkway as wide as a market stall), 6 wood a piece. The dead must go round it or burn through |
 | Gate | Set into a wall, in place of a piece: the living pass, the dead stop at it and strike it till it burns |
 | Wooden tower | A platform as big as a house, 60 wood. The guards on duty man it - 4 bows on top, shooting half as far again as from the ground. Holds 5 times the arrows its archers carry (1200) and pulls arrows by default |
@@ -31,8 +31,20 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 
 ## Soldiers
 
-- **Recruits** are adult villagers. A garrison with room enlists one every so often while its kit
-  is in store. The recruit leaves their job and home and lives at the garrison.
+- **Recruits** are adult villagers, raised only when the player orders it. Each garrison has a
+  levy: how many soldiers it is to hold (up to 60), and whether it may take them from the working
+  folk. It then enlists one every 120 ticks until it holds the levy:
+  - those who can be spared go first: grown villagers without work, never a hall guard;
+  - with the levy open to the working folk, then those in the trades last in the work order.
+  - each recruit takes their kit from the garrison's own store (spear and shield, sword and
+    shield, or bow and a quiver of arrows), and only while the coin will pay every soldier for
+    four days. The recruit leaves their job and home, walks to the garrison and lives there.
+- **A garrison is a store** of its soldiers' kit, armour, arrows and food (20 of each piece of
+  kit, 40 of each food), which it gathers from the other stores: haulers bring it. Soldiers eat
+  and arm from it first.
+- **Dismissal:** only the player dismisses soldiers, by lowering the levy. Those at the garrison
+  go first; they are villagers again, at the age they were, and come out of its door; their kit
+  goes back into its store.
 - **Upkeep:** soldiers eat like villagers and are paid 1 coin a day. With no coin, nobody enlists.
 - **Taxes pay for it:** at midnight the grown villagers pay a coin for every 5 of them. A town of
   100 grown people brings in 20 a day, enough to keep about that many soldiers.
@@ -51,7 +63,9 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 
 ## The dead
 
-- **Skeletons** come in groups of 4 from one place at first, far out in the forest.
+- **Skeletons** come in groups of 4, far out in the forest - from the east the first two raids,
+  then from the south or the north for two more, and only then from any side. So the first
+  defences can be planned toward the east.
 - The first group comes in mid-autumn of the first year, then one every 3 days; as the years pass, sometimes two
   groups at once.
 - They walk slowly toward the town hall and turn on whatever they meet on the way:

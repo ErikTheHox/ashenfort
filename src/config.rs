@@ -407,6 +407,16 @@ pub const ARROWS_CARRIED: u32 = 60;
 /// people. A soldier is paid SOLDIER_PAY coin a day and eats from the
 /// stores; by day the first DRILL_PLACES of each garrison drill in its yard.
 pub const RECRUIT_TICKS: u64 = 1800;
+/// A garrison raises the levy the player set it, one recruit every
+/// LEVY_TICKS, while its kit is in its own store; it keeps GARRISON_KIT of
+/// each piece of kit and GARRISON_FOOD of each food for its soldiers.
+pub const LEVY_TICKS: u64 = 120;
+pub const GARRISON_KIT: u32 = 20;
+pub const GARRISON_FOOD: u32 = 40;
+/// The dead come from the east the first RAIDS_EAST times, then from the
+/// south or the north until RAIDS_SIDES, then from any side.
+pub const RAIDS_EAST: u32 = 2;
+pub const RAIDS_SIDES: u32 = 4;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
 /// them - what keeps the soldiers and the guards.
 pub const TAX_ADULTS: u32 = 5;

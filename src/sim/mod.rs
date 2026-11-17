@@ -71,6 +71,9 @@ pub enum Command {
     Bulldoze(f32, f32),
     /// Moves a trade one place up the work order.
     Promote(Kind),
+    /// How many soldiers a garrison is to hold, and whether it may take them
+    /// from the working folk; fewer than it holds are dismissed.
+    Levy(u16, u8, bool),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
 }
@@ -462,7 +465,7 @@ impl Game {
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
         }
-        if tick % RECRUIT_TICKS == 29 {
+        if tick % LEVY_TICKS == 29 {
             self.recruit();
         }
         if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
@@ -1032,6 +1035,7 @@ impl Game {
                 Ok(())
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
+            Command::Levy(garrison, count, workers) => self.set_levy(garrison, count, workers),
         }
     }
 
@@ -1122,6 +1126,8 @@ impl Game {
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
             seat_next: 0,
+            levy: 0,
+            levy_workers: false,
             tied: 0,
             stalls: Vec::new(),
             raised: 0,

@@ -905,7 +905,8 @@ fn wooden_arrows_without_iron() {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
     game.place_built(pose(Kind::Arrowsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
-    game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let archery = game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.apply(Command::Levy(archery, 6, true)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 200);
@@ -917,11 +918,12 @@ fn wooden_arrows_without_iron() {
     assert!(!bowmen.is_empty() && bowmen.iter().all(|s| s.iron_arrows == 0), "bowmen should enlist with wooden arrows");
 }
 
-/// A garrison enlists grown villagers while it has their kit and the coin to
-/// pay them - never more than a third of the grown - and they leave the
-/// villagers for it.
+/// A garrison raises only the levy the player sets it: from those who can be
+/// spared, or - with the levy open to them - the working folk; while its
+/// kit is in its own store and the coin will pay them. Lowering the levy
+/// dismisses soldiers: villagers again, their kit back in the garrison.
 #[test]
-fn garrison_enlists_villagers() {
+fn garrison_raises_the_levy_it_is_set() {
     let mut game = bare_game(33);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
@@ -930,23 +932,32 @@ fn garrison_enlists_villagers() {
     let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(12);
     game.set_stock(Cargo::Food, 1_000);
-    game.set_stock(Cargo::Spears, 20);
-    game.set_stock(Cargo::Shields, 20);
-    game.set_stock(Cargo::Mail, 20);
+    for c in [Cargo::Spears, Cargo::Shields, Cargo::Mail] {
+        game.put(g, c, 20);
+    }
+    game.coin = 1_000;
+    run(&mut game, DAY_TICKS / 4);
+    assert!(game.soldiers.is_empty(), "nobody enlists unless the player raises a levy");
+    let reserves = game.reserves();
+    game.apply(Command::Levy(g, 4, false)).unwrap();
     game.coin = 0;
-    run(&mut game, DAY_TICKS / 2);
+    run(&mut game, DAY_TICKS / 4);
     assert!(game.soldiers.is_empty(), "nobody enlists with no coin to pay them");
     game.coin = 1_000;
-    run(&mut game, 2 * DAY_TICKS);
+    run(&mut game, DAY_TICKS / 2);
     let soldiers = game.soldiers.len();
-    assert!(soldiers > 0, "the garrison should have enlisted someone");
+    assert_eq!(soldiers, 4.min(reserves), "the levy is raised from those who can be spared ({reserves})");
     assert!(game.soldiers.iter().all(|s| game.npcs.iter().all(|n| n.id != s.id)), "soldiers leave the villagers");
-    let grown = game.npcs.iter().filter(|n| !n.guest && n.adult(game.clock.day())).count();
-    assert!(soldiers * 3 <= grown + soldiers, "at most a third under arms: {soldiers} of {}", grown + soldiers);
-    assert_eq!(game.buildings[g as usize].as_ref().unwrap().residents as usize, soldiers);
-    assert_eq!(game.spears, 20 - soldiers as u32, "each took a spear");
+    let held = |game: &Game, c: Cargo| game.buildings[g as usize].as_ref().unwrap().goods[c as usize];
+    assert_eq!(held(&game, Cargo::Spears), 20 - soldiers as u32, "each took a spear from the garrison's store");
     run(&mut game, RECRUIT_TICKS as u32);
     assert!(game.soldiers.iter().filter(|s| s.duty == final_defense::sim::war::Duty::Garrison).all(|s| s.armour == 2), "spearmen at the garrison put on iron armour");
+    // Down to one: the others are villagers again.
+    let villagers = game.npcs.len();
+    game.apply(Command::Levy(g, 1, false)).unwrap();
+    assert_eq!(game.soldiers.len(), 1, "dismissed down to the levy");
+    assert_eq!(game.npcs.len(), villagers + soldiers - 1, "the dismissed are villagers again");
+    assert_eq!(held(&game, Cargo::Spears), 20 - 1, "their spears back in the garrison");
 }
 
 /// With the dead at the door and too few soldiers, travellers are hired into
@@ -1016,12 +1027,15 @@ fn lances_put_down_the_dead() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    game.place_built(pose(Kind::Barracks, 180.0, 400.0, 0.0, -1.0)).unwrap();
-    game.place_built(pose(Kind::Archery, 340.0, 400.0, 0.0, -1.0)).unwrap();
+    let barracks = game.place_built(pose(Kind::Barracks, 180.0, 400.0, 0.0, -1.0)).unwrap();
+    let archery = game.place_built(pose(Kind::Archery, 340.0, 400.0, 0.0, -1.0)).unwrap();
     game.add_settlers(20);
-    for (c, n) in [(Cargo::Food, 1_000), (Cargo::Spears, 10), (Cargo::Shields, 10), (Cargo::Bows, 10), (Cargo::Arrows, 30)] {
-        game.set_stock(c, n);
+    game.set_stock(Cargo::Food, 1_000);
+    for (g, c, n) in [(barracks, Cargo::Spears, 10), (barracks, Cargo::Shields, 10), (archery, Cargo::Bows, 10), (archery, Cargo::Arrows, 20)] {
+        game.put(g, c, n);
     }
+    game.apply(Command::Levy(barracks, 8, true)).unwrap();
+    game.apply(Command::Levy(archery, 6, true)).unwrap();
     game.coin = 1_000;
     run(&mut game, 2 * DAY_TICKS);
     assert!(game.under_arms().1 > 0 && game.under_arms().0 > game.under_arms().1, "both garrisons should have recruited: {:?}", game.under_arms());
@@ -1726,4 +1740,37 @@ fn nobody_teleports() {
         }
     }
     assert!(jumps.is_empty(), "jumps: {jumps:#?}");
+}
+
+/// The dead come from the east the first raids, then from the south or the
+/// north, and only then from any side.
+#[test]
+fn raids_come_from_the_east_first() {
+    let mut game = Game::with_world(World::blank(4096), 46);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 2048.0, 2048.0, 0.0, 1.0)).unwrap();
+    game.raids = true;
+    // The map-wide way-field the dead come by is built in the background.
+    while game.far.is_none() {
+        game.tick();
+    }
+    let mut from = Vec::new();
+    for k in 0..5 {
+        // On to the morning of each raid.
+        game.clock.tick = (game.first_raid() + k * RAID_DAYS) as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 2;
+        run(&mut game, 4);
+        assert_eq!(game.raids_sent, k + 1);
+        from.push(game.raid_from.unwrap());
+        // (Not to be fought here: the dead are cleared away.)
+        game.skeletons.clear();
+    }
+    let (cx, cy) = (2048.0, 2048.0);
+    for (k, &(x, y)) in from.iter().enumerate() {
+        let (dx, dy) = (x - cx, y - cy);
+        if (k as u32) < RAIDS_EAST {
+            assert!(dx > dy.abs(), "raid {k} from the east: {:?}", (dx, dy));
+        } else if (k as u32) < RAIDS_SIDES {
+            assert!(dy.abs() > dx.abs(), "raid {k} from the south or north: {:?}", (dx, dy));
+        }
+    }
 }

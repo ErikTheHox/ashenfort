@@ -112,6 +112,10 @@ pub fn run(args: &Args) {
             for k in 1..=shots {
                 while game.clock.tick - Clock::new().tick < total * k / shots {
                     game.tick();
+                    // Nobody plays: a stand-in raises the garrisons and their levies.
+                    if args.scenario == "settle" && game.clock.tick % 100 == 61 {
+                        game.stand_in_defence();
+                    }
                 }
                 let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built).count();
                 // How close the houses stand: the mean distance to the nearest other house.
