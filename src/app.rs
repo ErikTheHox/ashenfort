@@ -54,7 +54,7 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::P, Key::Tool(Tool::Build(Kind::FirePit))),
         (KeyCode::L, Key::Tool(Tool::Build(Kind::Woodcutter))),
         (KeyCode::U, Key::Tool(Tool::Build(Kind::Hunter))),
-        (KeyCode::M, Key::Tool(Tool::Build(Kind::Mine))),
+        (KeyCode::Slash, Key::Tool(Tool::Build(Kind::Mine))),
         (KeyCode::C, Key::Tool(Tool::Build(Kind::CoalMine))),
         (KeyCode::I, Key::Tool(Tool::Build(Kind::IronMine))),
         (KeyCode::G, Key::Tool(Tool::Build(Kind::Warehouse))),
@@ -86,7 +86,7 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::F1, Key::Help),
         (KeyCode::Tab, Key::People),
         (KeyCode::J, Key::Snap),
-        (KeyCode::Slash, Key::WarMap),
+        (KeyCode::M, Key::WarMap),
     ];
     for (code, key) in bindings {
         if is_key_pressed(code) {

@@ -113,7 +113,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
         "INDUSTRY",
         &[
             ("L WOODCUT", Tool::Build(Kind::Woodcutter)),
-            ("M STONE", Tool::Build(Kind::Mine)),
+            ("/ STONE", Tool::Build(Kind::Mine)),
             ("C COAL", Tool::Build(Kind::CoalMine)),
             ("I IRON", Tool::Build(Kind::IronMine)),
             ("Y SMITHY", Tool::Build(Kind::Smithy)),
@@ -1235,7 +1235,7 @@ const HELP: [&str; 23] = [
     "BOTTOM ROW                   BUILD MENU BY CATEGORY - OR THE KEYS:",
     "H V P K ,                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
     ". U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
-    "L M C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
+    "L / C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
     "G Z                          WAREHOUSE, BRIDGE",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK                        MARK THE SITE",
@@ -1243,7 +1243,7 @@ const HELP: [&str; 23] = [
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
     "R  F                         FLIP IT - OR, IF THE SAME FLIPPED, TURN IT A QUARTER",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
-    "/                            THE WAR MAP: ON OR OFF",
+    "M                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
@@ -2075,7 +2075,7 @@ impl Session {
         }
         lines.push((format!("SO FAR: {} RAIDS - {} OF THE DEAD SLAIN, {} SOLDIERS FALLEN", g.raids_sent, g.slain, g.fallen), DIM, Vec::new()));
         lines.push((format!("{} VILLAGERS KILLED, {} BUILDINGS BURNT", g.killed, g.burnt), DIM, Vec::new()));
-        let map = if self.renderer.war_map { "MAP: WAR (/)" } else { "MAP: DEFAULT (/)" };
+        let map = if self.renderer.war_map { "MAP: WAR (M)" } else { "MAP: DEFAULT (M)" };
         lines.push((map.to_string(), INK, vec![(0, map.len(), WarAct::Map)]));
         let spawn = match g.spawn_point {
             Some((x, y)) => format!("SPAWN POINT AT {x:.0},{y:.0}"),

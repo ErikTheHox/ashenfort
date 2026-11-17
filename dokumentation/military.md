@@ -84,7 +84,7 @@ keep a stock in hand so a garrison can be refilled when it is needed.
   the side it comes from (the east, then the south or north, then any side) - or that one is
   due today; what is on the map (the dead, our soldiers out, lances); the soldiers under arms by
   kind; and so far: raids, the dead slain, soldiers fallen, villagers killed, buildings burnt.
-- **War map:** `/`, or `MAP` on the war panel, turns it on and off. The picture is greyed
+- **War map:** `M`, or `MAP` on the war panel, turns it on and off. The picture is greyed
   toward a narrow middle band - so summer green, snow and night all come out alike - and over
   it our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
   dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For

@@ -42,7 +42,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Build menu (bottom row) | Click a category, then a building |
 | `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |
 | `.` `U` `O` `N` `B` | Mark a farm, forager, fishing dock, mill, bakery |
-| `L` `M` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
+| `L` `/` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
 | `6` | Mark a brewery |
 | `7` | Mark a town house |
 | `8` | Mark a horse farm |
@@ -58,7 +58,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with the wheel in quarter turns; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, to any angle |
 | `R` `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead, `R` one way and `F` the other |
-| `/` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
+| `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
