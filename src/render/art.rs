@@ -136,7 +136,7 @@ pub fn slot_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
 
 /// Each good's icon as generated (64x64), in the order of `Cargo::ALL`.
 const GOODS: [&[u8]; 33] = [
-    include_bytes!("../../assets/ui/goods/food.png"),
+    include_bytes!("../../assets/ui/goods/bread.png"), // Food shows as bread.
     include_bytes!("../../assets/ui/goods/wood.png"),
     include_bytes!("../../assets/ui/goods/stone.png"),
     include_bytes!("../../assets/ui/goods/coal.png"),

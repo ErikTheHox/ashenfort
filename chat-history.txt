@@ -1338,6 +1338,31 @@ Yes do that, pull the latest from git before starting, previous world generation
 2026-11-17 19:49 UTC
 commit and push update all logs and then merge
 
+2026-11-17 19:50 UTC
+pull latest and build it
+
+2026-11-17 20:44 UTC
+what is the text "Your people build only what you mark for 10 more hours
+
+2026-11-17 21:04 UTC
+Farmers need to be able to plant across roads, looks like a walked path right now completely blocks planting. some planting animation would be nice with one of the farmers just foloing lines planting. And we are a gonna need a sorurce of hay early in the game for the horses, either provided in townhall on createtion.
+
+2026-11-17 21:05 UTC
+Guard posts we can drop does not bring value or have any purpose
+
+2026-11-17 21:07 UTC
+Answered:
+  Roads: Grow past, road unsown (Recommended)
+  Sowing: Real rows, one sower (Recommended)
+  Hay: Hall stock + hall mows (Recommended)
+  Guard posts: Remove entirely (Recommended)
+
+2026-11-17 21:07 UTC
+Also allow horses to graze during spring and summer, no need for hay if gras in the pen
+
+2026-11-17 21:08 UTC
+The default "food" icon in the menu can be the bread instead
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
