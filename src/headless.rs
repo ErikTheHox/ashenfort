@@ -415,6 +415,25 @@ pub fn run(args: &Args) {
                 renderer.render(&game, &cam, &mut frame, 0.1);
             }
             save_png(&frame, &Path::new(&args.out).join("war_camp.png"), 6);
+            // The war map, zoomed out: a raid party coming in from the east.
+            for k in 0..14 {
+                let a = k as f32 * 2.4;
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false });
+            }
+            let wide = Camera { x: 620.0, y: 512.0, zoom: 4 };
+            let noon = |game: &mut Game, day: u64| game.clock.tick = day * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            for (name, day, war) in [("map_default", 20, false), ("map_war", 20, true), ("map_war_winter", 28, true)] {
+                noon(&mut game, day);
+                renderer.war_map = war;
+                renderer.render(&game, &wide, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            }
+            game.clock.tick += DAY_TICKS as u64 * 2 / 5;
+            for _ in 0..20 {
+                renderer.render(&game, &wide, &mut frame, 0.1);
+            }
+            save_png(&frame, &Path::new(&args.out).join("map_war_night.png"), 6);
+            renderer.war_map = false;
             println!("{} soldiers, {} lances, camp: {}", game.soldiers.len(), game.lances.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
         }
         "flip" => {

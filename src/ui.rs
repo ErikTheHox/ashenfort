@@ -43,6 +43,7 @@ enum WarAct {
     Rally(u16),
     RallyClear(u16),
     Troop(u16),
+    Map,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -58,6 +59,8 @@ pub enum Key {
     /// R and F: flips the building in hand side to side - or, if it looks
     /// the same flipped, turns it a quarter, one way or the other.
     Flip(i8),
+    /// The war map on or off.
+    WarMap,
 }
 
 /// What the player did this frame. Mouse position is in framebuffer pixels.
@@ -1221,7 +1224,7 @@ fn draw_picture(frame: &mut Frame, (rows, colours): &Icon, x: i32, y: i32, scale
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
 
-const HELP: [&str; 22] = [
+const HELP: [&str; 23] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "",
@@ -1240,6 +1243,7 @@ const HELP: [&str; 22] = [
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
     "R  F                         FLIP IT - OR, IF THE SAME FLIPPED, TURN IT A QUARTER",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
+    "/                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
     "F2  PIXEL SIZE     F11  FULLSCREEN     F1  CLOSE HELP",
@@ -1411,6 +1415,7 @@ impl Session {
                     self.snap = !self.snap;
                     self.say(if self.snap { "HOUSES SNAP INTO ROWS" } else { "HOUSES GO WHERE YOU PUT THEM" });
                 }
+                Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
                 Key::Flip(way) => {
                     if let Tool::Build(kind) = self.tool {
                         if kind.symmetric() {
@@ -2048,6 +2053,30 @@ impl Session {
         use crate::sim::war::is_garrison;
         let g = &self.game;
         let mut lines = vec![(format!("WAR - {} SOLDIERS, {} WHO CAN BE SPARED", g.soldiers.len(), g.reserves()), INK, Vec::new())];
+        // What is on the map, and what is coming.
+        let day = g.clock.day();
+        let coming = match g.next_raid() {
+            Some((d, side)) if d > day => format!("NEXT RAID DAY {d} (IN {} DAYS), FROM {side}", d - day),
+            Some((_, side)) => format!("A RAID IS DUE TODAY, FROM {side}"),
+            None => "NO RAIDS".to_string(),
+        };
+        lines.push((coming, if g.skeletons.is_empty() { DIM } else { WARN }, Vec::new()));
+        let out = g.soldiers.iter().filter(|s| s.visible()).count();
+        lines.push((format!("ON THE MAP: {} OF THE DEAD - {out} OF OURS OUT, {} LANCES", g.skeletons.len(), g.lances.len()), DIM, Vec::new()));
+        use crate::sim::war::Arm;
+        let arms: Vec<String> = [Arm::Spear, Arm::Sword, Arm::Bow, Arm::Raider, Arm::Cavalry, Arm::HorseArcher]
+            .into_iter()
+            .map(|a| (a, g.soldiers.iter().filter(|s| s.arm == a).count()))
+            .filter(|&(_, n)| n > 0)
+            .map(|(a, n)| format!("{n} {}", a.name()))
+            .collect();
+        if !arms.is_empty() {
+            lines.push((format!("UNDER ARMS: {}", arms.join(", ")), DIM, Vec::new()));
+        }
+        lines.push((format!("SO FAR: {} RAIDS - {} OF THE DEAD SLAIN, {} SOLDIERS FALLEN", g.raids_sent, g.slain, g.fallen), DIM, Vec::new()));
+        lines.push((format!("{} VILLAGERS KILLED, {} BUILDINGS BURNT", g.killed, g.burnt), DIM, Vec::new()));
+        let map = if self.renderer.war_map { "MAP: WAR (/)" } else { "MAP: DEFAULT (/)" };
+        lines.push((map.to_string(), INK, vec![(0, map.len(), WarAct::Map)]));
         let spawn = match g.spawn_point {
             Some((x, y)) => format!("SPAWN POINT AT {x:.0},{y:.0}"),
             None => "NO SPAWN POINT".to_string(),
@@ -2086,7 +2115,7 @@ impl Session {
             }
             lines.push((line, DIM, acts));
         }
-        if lines.len() == 2 {
+        if !g.buildings.iter().flatten().any(|b| b.built && is_garrison(b.kind())) {
             lines.push(("NO GARRISON YET".to_string(), DIM, Vec::new()));
         }
         lines
@@ -2144,6 +2173,10 @@ impl Session {
                 Ok(())
             }
             WarAct::RallyClear(i) => self.game.apply(Command::Rally(i, None)),
+            WarAct::Map => {
+                self.renderer.war_map = !self.renderer.war_map;
+                Ok(())
+            }
             WarAct::Troop(i) => match garrison(&self.game, i) {
                 Some((.., troop, _)) => self.game.apply(Command::Troop(i, troop.next_troop())),
                 None => Ok(()),

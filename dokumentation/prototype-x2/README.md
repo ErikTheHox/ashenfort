@@ -16,6 +16,8 @@ Still at the old scale: trees, animals and the map generator. The map stays 1638
 ## War: levies, orders and the war panel (2026-11-17)
 
 - **War stable** (`war_stable.png`): ten raiders at drill on their horses in the fenced riding ground behind the stable, two rows of six places, the hay rack at the back.
+- **War map** (`map_default.png`, `map_war.png`, `map_war_winter.png`, `map_war_night.png`): the same view zoomed out, plain and as the war map - garrisons as blue squares, the soldiers at their rally point blue, a raid party coming from the east red - in autumn, in winter snow and at night.
+- **War stats** (`war_panel.png`): the next raid's day and side, what is on the map, and the totals so far, at the top of the war panel.
 - **Moat** (`moat.png`): dug along a wall at one click, on its outside, with a gap before the gate.
 - **Flip** (`flip.png`): a horse farm, a brewery and a war stable, each placed plain (left) and flipped with R/F (right). The war stable is the same flipped, so R/F turn it instead.
 - **Curved wall** (`wall_curve.png`): a length bent by dragging the click that ends it, laid in pieces along the curve.

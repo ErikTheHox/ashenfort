@@ -80,6 +80,15 @@ keep a stock in hand so a garrison can be refilled when it is needed.
   shows the soldiers and those who can be spared, the spawn point, and each garrison: soldiers
   raised of the levy, `-5` `+5`, whether the levy takes working folk, the mode, and the rally
   point (set, move, call in). Setting a flag, the next click on the map places it.
+- **War stats** at the top of the war panel: the next raid - its day, how many days off, and
+  the side it comes from (the east, then the south or north, then any side) - or that one is
+  due today; what is on the map (the dead, our soldiers out, lances); the soldiers under arms by
+  kind; and so far: raids, the dead slain, soldiers fallen, villagers killed, buildings burnt.
+- **War map:** `/`, or `MAP` on the war panel, turns it on and off. The picture is greyed
+  toward a narrow middle band - so summer green, snow and night all come out alike - and over
+  it our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
+  dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For
+  following a fight zoomed out.
 - **Dismissal:** only the player dismisses soldiers, by lowering the levy. Those at the garrison
   go first; they are villagers again, at the age they were, and come out of its door; their kit
   goes back into its store.

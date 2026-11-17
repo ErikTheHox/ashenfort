@@ -69,25 +69,43 @@ impl Game {
         if day >= self.founded { day } else { day + YEAR_DAYS }
     }
 
+    /// The way raid `wave` comes from (east is 0, south a quarter turn), and
+    /// how far either side of it: east for the first RAIDS_EAST, then south
+    /// or north until RAIDS_SIDES, then any side.
+    fn raid_bearing(&self, wave: u32) -> (f32, f32) {
+        use std::f32::consts::{FRAC_PI_2, TAU};
+        let pick = hash01(self.world.seed, wave, 0xDEAD);
+        if wave < RAIDS_EAST {
+            (0.0, 0.35)
+        } else if wave < RAIDS_SIDES {
+            (if pick < 0.5 { FRAC_PI_2 } else { -FRAC_PI_2 }, 0.35)
+        } else {
+            (pick * TAU, TAU / 2.0)
+        }
+    }
+
+    /// The next raid, while raids are on: the day it comes, and the side it
+    /// comes from (as the war panel tells it).
+    pub fn next_raid(&self) -> Option<(u32, &'static str)> {
+        if !self.raids || self.hall.is_none() {
+            return None;
+        }
+        let (toward, _) = self.raid_bearing(self.raids_sent);
+        // Eighths of a turn, clockwise from the east (y grows southward).
+        let k = ((toward.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 8.0).round() as usize) % 8;
+        let side = ["THE EAST", "THE SOUTH-EAST", "THE SOUTH", "THE SOUTH-WEST", "THE WEST", "THE NORTH-WEST", "THE NORTH", "THE NORTH-EAST"][k];
+        Some((self.first_raid() + self.raids_sent * RAID_DAYS, side))
+    }
+
     /// The place the dead come from: deep in the forest, RAID_DISTANCE from
     /// the town hall, somewhere the town hall can be walked to from.
     /// Where this raid comes from: the first RAIDS_EAST from the east, then
     /// from the south or the north until RAIDS_SIDES, then from any side -
     /// so the first defences can be planned. As far out as there is a way in.
     fn find_raid_from(&self) -> Option<(f32, f32)> {
-        use std::f32::consts::{FRAC_PI_2, TAU};
         let (cx, cy) = self.centre();
         let far = self.far.as_ref()?;
-        let wave = self.raids_sent;
-        let pick = hash01(self.world.seed, wave, 0xDEAD);
-        // The way they come (east is +x, south +y), and how far either side of it.
-        let (toward, spread) = if wave < RAIDS_EAST {
-            (0.0, 0.35)
-        } else if wave < RAIDS_SIDES {
-            (if pick < 0.5 { FRAC_PI_2 } else { -FRAC_PI_2 }, 0.35)
-        } else {
-            (pick * TAU, TAU / 2.0)
-        };
+        let (toward, spread) = self.raid_bearing(self.raids_sent);
         for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
             for k in 0..24 {
                 // Out from the middle of that side, then either side of it.

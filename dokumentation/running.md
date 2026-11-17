@@ -58,6 +58,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with the wheel in quarter turns; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, to any angle |
 | `R` `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead, `R` one way and `F` the other |
+| `/` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
@@ -91,7 +92,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
 | `walls` | A straight wall and a slanting one, each with a gate, villagers passing through, a moat along the straight one; a curved wall; a length going up; the walls at night; close up |
-| `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night; and a war stable's raiders at drill |
+| `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A market the villagers set up between two rows of houses, full: its stalls set out where there was room |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
@@ -102,7 +103,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 64 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
+`cargo test` runs 65 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -146,6 +147,7 @@ screen and quits. It proves the window path works on a given machine.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
 41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
 42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
+55. The next raid is foretold: its day, and the east for the first ones, then the south or the north.
 54. A moat dug along a bent wall with a gate lies outside it, closed along its length and round the bend, with the way out of the gate open.
 53. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.
 52. A wall length, straight or bent, is marked out whole; a bent one passes through the dragged point and leaves no way through.

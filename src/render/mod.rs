@@ -133,11 +133,13 @@ pub struct Renderer {
     /// For each mine, how far its horses have walked from the pen to the gin
     /// (0 in the pen, 1 at the gin): they walk over, not jump.
     gin: Vec<f32>,
+    /// The war map: the world greyed, our soldiers blue and the dead red.
+    pub war_map: bool,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new() }
+        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new(), war_map: false }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -164,6 +166,10 @@ impl Renderer {
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
+        if self.war_map {
+            war_map_pass(game, cam, frame);
+            return;
+        }
         bubbles::bubbles_pass(game, cam, self.time, frame);
     }
 
@@ -481,6 +487,43 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
 /// The dead: bare bone, a rusted blade swung at whatever they strike.
+/// The war map, over the picture: the world greyed toward a middle tone -
+/// so snow, summer green and night all come out alike - and over it our
+/// garrisons and towers as blue squares, our soldiers as blue dots and the
+/// dead as red ones, each ringed dark so it stands out on any ground.
+fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    for p in frame.px.iter_mut() {
+        let luma = (p[0] as u32 * 77 + p[1] as u32 * 150 + p[2] as u32 * 29) >> 8;
+        // (A narrow band: snow and bare ground, day and night, all near alike.)
+        let grey = 92 + luma * 56 / 255;
+        for c in 0..3 {
+            p[c] = ((p[c] as u32 + grey * 7) / 8) as u8;
+        }
+    }
+    let big = if cam.zoom >= 4 { 1 } else { 2 };
+    const OURS: Rgb = [70, 150, 255];
+    const THEIRS: Rgb = [240, 48, 40];
+    let mut marks: Vec<(f32, f32, i32, Rgb)> = Vec::new();
+    for b in game.buildings.iter().flatten().filter(|b| b.built && (crate::sim::war::is_garrison(b.kind()) || b.kind() == Kind::Tower)) {
+        marks.push((b.pose.x, b.pose.y, big + 1, [40, 90, 190]));
+    }
+    marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
+    marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, big - 1, THEIRS)));
+    // Every ring first, then every middle: a crowd reads as one patch of
+    // colour with a dark edge, not as a dark blot.
+    for ring in [true, false] {
+        for &(x, y, r, c) in &marks {
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            let r = r.max(1) + ring as i32;
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    frame.put(fx + dx, fy + dy, if ring { [16, 16, 24] } else { c });
+                }
+            }
+        }
+    }
+}
+
 fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;

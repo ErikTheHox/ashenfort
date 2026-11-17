@@ -2159,3 +2159,19 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gate() {
     let off = WALL_DEPTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
     assert!(open(gate.x, gate.y - off), "the way out of the gate is open");
 }
+
+/// The war panel's forecast: the next raid's day and the side it comes
+/// from - the east for the first ones, then the south or the north.
+#[test]
+fn the_next_raid_is_foretold() {
+    let mut game = bare_game(57);
+    assert_eq!(game.next_raid(), None, "no hall, no raids");
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.raids = true;
+    let (day, side) = game.next_raid().unwrap();
+    assert_eq!((day, side), (game.first_raid(), "THE EAST"));
+    game.raids_sent = RAIDS_EAST;
+    let (later, side) = game.next_raid().unwrap();
+    assert_eq!(later, game.first_raid() + RAIDS_EAST * RAID_DAYS);
+    assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
+}
