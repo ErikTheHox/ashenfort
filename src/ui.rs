@@ -1,6 +1,7 @@
 //! The player's side of the game: camera, build tools and the HUD. Knows nothing
 //! about windows; it is fed an `Input` each frame and draws into a `Frame`.
 
+mod card;
 use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
 use crate::render::{art, Camera, Frame, Renderer};
@@ -16,9 +17,6 @@ const ORDER_LINE: i32 = 5;
 const WAR_LINE: i32 = 3;
 /// A store's panel: how many goods to a column, a column's width, and the
 /// lines above the goods.
-const STORE_ROWS: usize = 17;
-const STORE_COL: i32 = 32 * CHAR_W;
-const STORE_HEAD: i32 = 2;
 use crate::time::SEASON_NAMES;
 use crate::world::{CATTLE, FARM_NAMES};
 
@@ -1312,9 +1310,9 @@ pub struct Session {
     /// Whether the war panel is showing: the garrisons, their levies, orders
     /// and rally points.
     pub war: bool,
-    /// The store whose goods are showing, to see and set what it gathers
-    /// and what it sends away.
-    pub store: Option<u16>,
+    /// The building whose card is pinned at the right: a store (whose goods
+    /// can be clicked to set what it gathers and sends away) or a house.
+    pub pinned: Option<u16>,
     /// The build menu's open category, if any.
     menu: Option<usize>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
@@ -1390,7 +1388,7 @@ impl Session {
             help: false,
             people: false,
             war: false,
-            store: None,
+            pinned: None,
             menu: None,
             magnified: false,
             zoomed: Frame::new(1, 1),
@@ -1448,7 +1446,7 @@ impl Session {
                 }
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
-                Key::Cancel if self.tool == Tool::None && self.store.is_some() => self.store = None,
+                Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
                 Key::Cancel => self.tool = Tool::None,
@@ -1484,22 +1482,29 @@ impl Session {
         let order_row = (input.my - PEOPLE_TOP).div_euclid(LINE) - ORDER_LINE;
         let on_people = self.people && self.game.hall.is_some() && input.mx < PEOPLE_W && input.my >= TOP_BAR;
         // A store's panel: a click on a good's line moves it on to the next setting.
-        if self.store.is_some() && self.store_goods().is_none() {
-            self.store = None;
+        if self.pinned.is_some() && self.pinned_card(fw as i32).is_none() {
+            self.pinned = None;
         }
-        let store_row = self.store_row(fw as i32, input.mx, input.my);
-        let on_store = self.store_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        // The pinned card: the good under the mouse, and whether it is over the card.
+        let pinned = self.pinned_card(fw as i32);
+        let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, input.mx, input.my).map(|cell| cell.cargo));
+        let on_card = pinned.as_ref().is_some_and(|(x, y, card)| {
+            let (w, h) = card.size();
+            (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)
+        });
         let war_hit = self.war_hit(fw as i32, input.mx, input.my);
         let on_war = self.war_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_store || on_war;
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war;
         if input.left_pressed {
             if let Some(act) = war_hit {
                 self.war_act(act);
             }
             if on_people && (input.my - PEOPLE_TOP).div_euclid(LINE) == WAR_LINE {
-                (self.war, self.store) = (!self.war, None);
+                (self.war, self.pinned) = (!self.war, None);
             }
-            if let (Some(store), Some((cargo, policy))) = (self.store, store_row) {
+            if let (Some(store), Some(cargo)) = (self.pinned, card_hit)
+                && let Some(policy) = self.game.buildings[store as usize].as_ref().filter(|b| b.kind().is_store()).map(|b| b.policy[cargo as usize])
+            {
                 let next = [Flow::Pull, Flow::Empty, Flow::Keep, Flow::Auto][policy as usize];
                 if let Err(why) = self.game.apply(Command::Flow(store, cargo, next)) {
                     self.say(why);
@@ -1645,16 +1650,17 @@ impl Session {
                 self.tool = Tool::None;
             }
             Tool::None if input.left_pressed && !over_ui && self.game.building_at(wx, wy).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::ChamberOfWar)) => {
-                (self.war, self.store) = (!self.war, None);
+                (self.war, self.pinned) = (!self.war, None);
             }
             Tool::None if input.left_pressed && !over_ui => {
                 let hit = self.game.building_at(wx, wy);
-                let store = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store()));
+                // A store or a house: its card pinned, or unpinned.
+                let carded = hit.filter(|&i| self.card(i, true).is_some());
                 if hit.is_some() && hit == self.game.hall {
                     self.people = !self.people;
-                    self.store = hit.filter(|_| self.people);
-                } else if store.is_some() {
-                    self.store = store.filter(|_| self.store != store);
+                    self.pinned = hit.filter(|_| self.people);
+                } else if carded.is_some() {
+                    self.pinned = carded.filter(|_| self.pinned != carded);
                     self.war = false;
                 }
             }
@@ -1695,6 +1701,7 @@ impl Session {
         let hovered_building = hovered.and_then(|i| self.game.buildings[i as usize].as_ref());
         let mut note: Option<(String, [u8; 3])> = None;
         let mut details: Vec<String> = Vec::new();
+        let mut hover_card: Option<card::Card> = None;
         {
             let target: &mut Frame = if m == 2 {
                 zoomed.resize(wfw, wfh);
@@ -1733,11 +1740,16 @@ impl Session {
                         }
                     }
                 }
-                note = Some((self.describe(b, hovered), INK));
-                details = self.details(b, hovered);
+                // A store or a house shows its card (unless it is the one pinned).
+                if let Some(card) = hovered.filter(|&i| self.pinned != Some(i)).and_then(|i| self.card(i, false)) {
+                    hover_card = Some(card);
+                } else if self.pinned != hovered {
+                    note = Some((self.describe(b, hovered), INK));
+                    details = self.details(b, hovered);
+                }
             }
             // The store whose goods are showing is marked.
-            if let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) {
+            if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
             // The rally flags and the spawn point; and a flag in hand.
@@ -1769,9 +1781,18 @@ impl Session {
             }
         }
 
+        if let Some(card) = hover_card {
+            let (w, h) = card.size();
+            let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
+            let y = (input.my + 12).min(menu_top - 28 - h).max(TOP_BAR + 1);
+            self.draw_card(frame, &card, x, y, None);
+        }
+
         self.message_time = (self.message_time - dt).max(0.0);
         self.draw_hud(frame, &rows, layouts, hover, speed_x);
-        self.draw_store(frame, store_row.map(|(cargo, _)| cargo));
+        if let Some((x, y, card)) = &pinned {
+            self.draw_card(frame, card, *x, *y, card_hit);
+        }
         self.draw_war(frame, war_hit);
     }
 
@@ -2300,60 +2321,6 @@ impl Session {
         }
         if let Some(at) = in_hand {
             flag(frame, at, self.tool == Tool::SpawnPoint);
-        }
-    }
-
-    /// The goods the open store keeps, in the order its panel lists them.
-    fn store_goods(&self) -> Option<Vec<Cargo>> {
-        let b = self.game.buildings.get(self.store? as usize)?.as_ref().filter(|b| b.built && b.kind().is_store())?;
-        Some(Cargo::ALL.iter().copied().filter(|&c| b.kind().store_room(c as usize) > 0).collect())
-    }
-
-    /// Where the open store's panel is drawn: at the right, under the top bar.
-    fn store_panel(&self, fw: i32) -> Option<(i32, i32, i32, i32)> {
-        let goods = self.store_goods()?.len();
-        let w = goods.div_ceil(STORE_ROWS) as i32 * STORE_COL + 6;
-        Some((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD, w, (STORE_HEAD + goods.min(STORE_ROWS) as i32) * LINE + 3))
-    }
-
-    /// The good whose line of the store's panel the mouse is on, and how the
-    /// player has set it.
-    fn store_row(&self, fw: i32, mx: i32, my: i32) -> Option<(Cargo, Flow)> {
-        let (x, y, w, _) = self.store_panel(fw)?;
-        let (col, row) = ((mx - x - 3).div_euclid(STORE_COL), (my - y - 1).div_euclid(LINE) - STORE_HEAD);
-        if !(x..x + w).contains(&mx) || row < 0 || row >= STORE_ROWS as i32 || col < 0 {
-            return None;
-        }
-        let cargo = *self.store_goods()?.get(col as usize * STORE_ROWS + row as usize)?;
-        let b = self.game.buildings[self.store? as usize].as_ref()?;
-        Some((cargo, b.policy[cargo as usize]))
-    }
-
-    /// The open store's goods: what it holds of each and the room it has,
-    /// and whether it gathers the good, sends it away or just keeps it - as
-    /// the store has worked out for itself (A-), or as the player has set it.
-    fn draw_store(&self, frame: &mut Frame, over: Option<Cargo>) {
-        let (Some(goods), Some((x, y, w, h))) = (self.store_goods(), self.store_panel(frame.w as i32)) else { return };
-        let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) else { return };
-        let pad = PANEL_PAD - 3;
-        art::panel_box(frame, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
-        text(frame, x + 3, y + 2, &format!("{} GOODS", b.kind().name()), ink(INK));
-        text(frame, x + 3, y + 2 + LINE, "CLICK A LINE TO CHANGE IT", ink(DIM));
-        for (i, &c) in goods.iter().enumerate() {
-            let (cx, cy) = (x + 3 + (i / STORE_ROWS) as i32 * STORE_COL, y + 2 + (STORE_HEAD + (i % STORE_ROWS) as i32) * LINE);
-            if over == Some(c) {
-                frame.rect_blend(cx - 1, cy - 1, STORE_COL - 2, LINE - 1, [120, 92, 62], 70);
-            }
-            let (policy, flow) = (b.policy[c as usize], b.flow[c as usize]);
-            let held = b.goods[c as usize];
-            text(frame, cx, cy, &format!("{:<14}{:>4}/{:<4}", c.name(), held, b.room(c as usize)), ink(if held > 0 { INK } else { DIM }));
-            let mode = if policy == Flow::Auto { format!("A-{}", flow.name()) } else { policy.name().to_string() };
-            let colour = match flow {
-                Flow::Pull => GOOD,
-                Flow::Empty => WARN,
-                _ => DIM,
-            };
-            text(frame, cx + 24 * CHAR_W, cy, &mode, ink(colour));
         }
     }
 

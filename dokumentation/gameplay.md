@@ -344,8 +344,7 @@ what they gather to the nearest store with room for it, eat at the nearest store
 (a store with none is no supper: they walk on to one that has, and go hungry only when no store
 has any), and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
 Fires, building sites and the like use only what has been carried to them (see "Nothing
-teleports"). Pointing at a store shows
-what it holds, and what the village holds in all.
+teleports"). Pointing at a store shows its card (see "Building cards").
 
 ### What a store gathers and sends away
 
@@ -376,10 +375,26 @@ built, marked out or removed.
 | A building site | Wood, and stone if it takes any |
 
 So the yard beside a woodcutter out in the forest empties its wood toward the houses, and the
-warehouse beside a mill gathers wheat. Click a store to see its goods and settings (`A-PULL` is a
-setting the store worked out; `PULL` one you set) and click a good's line to change it: pull,
-empty, keep, and back to auto. The town hall's goods open with the town screen. `Esc` closes the
-panel. Pointing at a store lists what it gathers and sends away.
+warehouse beside a mill gathers wheat. Click a store to pin its card, and click a good on it to
+change what the store does with it: gather (pull), send away (empty), keep, and back to auto. The
+mouse over a good names it with its setting, "(auto)" if the store worked it out, "(set)" if you
+did. The town hall's card opens with the town screen. `Esc` or a second click closes it.
+
+### Building cards
+
+Pointing at a store or a house shows its card by the cursor; clicking pins it at the right.
+- **A store** (town hall, warehouse, storage yard, logistics center, armory, arrow supply, tower,
+  garrisons, field camp): its name and what its line says (the hall's guards), tags for its state
+  - "Room to spare", or "Nearly full: wood, stone" in amber, "On fire" - and its goods as icons,
+  each with the amount, a bar for how full its room is (amber when nine tenths full), and a mark
+  for what the store does with it: a green arrow down (gathers), a red arrow up (sends away), a dot
+  (keeps, on the pinned card only). Under the cursor it shows what it holds, then what it gathers
+  and has none of; pinned, every good it can keep, to be set.
+- **A house**: tags - "Warm" or "Cold" (in the cold seasons with no fire), "No water", "Pantry
+  empty", "Nobody lives here" - the grown-ups and children against its beds, the pantry against
+  its fill, and as icons its fuel (with a bar to its fill), its water carried home (if it is far
+  from open water) and each food in its pantry.
+Every other building still shows its line of text.
 
 The settings give the haulers their loads:
 
