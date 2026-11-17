@@ -1092,6 +1092,10 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
+    // The build menu's arms tab.
+    session.menu = Some(4);
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_arms");
+    session.menu = None;
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
     session.people = false;

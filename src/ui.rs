@@ -88,7 +88,7 @@ pub struct Input {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[(&str, Tool)]); 5] = [
+const MENU: [(&str, &[(&str, Tool)]); 6] = [
     (
         "HOMES",
         &[
@@ -136,16 +136,21 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
         ],
     ),
     (
-        "MILITARY",
+        "ARMS",
         &[
             ("F4 WEAPONS", Tool::Build(Kind::Weaponsmith)),
             ("F5 ARROWS", Tool::Build(Kind::Arrowsmith)),
+            ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
             ("F6 ARMORY", Tool::Build(Kind::Armory)),
             ("F9 SUPPLY", Tool::Build(Kind::ArrowSupply)),
+        ],
+    ),
+    (
+        "MILITARY",
+        &[
             ("F7 BOWMEN", Tool::Build(Kind::Archery)),
             ("F8 SPEARMEN", Tool::Build(Kind::Barracks)),
             ("F12 SWORDSMEN", Tool::Build(Kind::Swordsmen)),
-            ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
             ("WALL", Tool::Build(Kind::Wall)),
             ("MOAT", Tool::Build(Kind::Moat)),
             ("GATE", Tool::Build(Kind::Gate)),
@@ -157,7 +162,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
 /// The building whose picture each category's tab shows.
-const MENU_PICTURES: [Kind; 5] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::Tower];
+const MENU_PICTURES: [Kind; 6] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::Weaponsmith, Kind::Tower];
 
 /// A build menu label's key, if it has one, and its name: "H HOUSE",
 /// "F4 WEAPONS", "WALL".
@@ -1366,7 +1371,7 @@ pub struct Session {
     /// can be clicked to set what it gathers and sends away) or a house.
     pub pinned: Option<u16>,
     /// The build menu's open category, if any.
-    menu: Option<usize>,
+    pub menu: Option<usize>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
     /// twice as large; the menus and the top bar stay as they are.
     pub magnified: bool,
