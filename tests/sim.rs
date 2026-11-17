@@ -2374,7 +2374,12 @@ fn goods_are_carried_to_where_they_are_used() {
     };
     // Nobody to carry: the pit stays dark, the site bare, though the hall is full of wood.
     let (mut game, pit, site) = setup(0);
+    // And nobody arriving, or they would carry it: no settlers, and in
+    // winter no travellers who might stay.
+    game.settlers_due = -1_000.0;
+    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64;
     run(&mut game, 2 * DAY_TICKS);
+    assert!(game.npcs.is_empty(), "nobody came");
     assert_eq!(game.buildings[pit as usize].as_ref().unwrap().heat, 0, "no logs brought, no fire");
     let progress = game.buildings[site as usize].as_ref().unwrap().progress;
     assert!(game.buildings[site as usize].as_ref().unwrap().felled == 0 || progress == 0, "nobody builds");

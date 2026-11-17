@@ -338,7 +338,9 @@ those and a few fell trees. A hall put up whole, as in the test scenarios, skips
 reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields;
 when the work is done it lets them go again, to fetch and carry or take other work.
 Marking a site fells the trees close around it, which are its first timber. Builders go to a
-well or a woodcutter's site before any other.
+well or a woodcutter's site before any other. A site out of the wood or stone its next step
+uses gets no builders: those on it leave at once for other work - most often carrying that
+wood there - and come back when it has arrived.
 
 A woodcutter is a forester too. Only foresters spare the young trees, and besides the sapling
 left at every stump they set one on bare ground near by after each tree felled - which takes
