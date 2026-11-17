@@ -2091,3 +2091,22 @@ fn walls_are_laid_whole_straight_or_curved() {
         assert_eq!(game.nav.cost_at((p.x / c) as i32, (p.y / c) as i32), 0, "the wall line is closed at {:.0},{:.0}", p.x, p.y);
     }
 }
+
+/// R/F: a building placed flipped stands mirrored side to side - its barn,
+/// its door's surroundings, all on the other side; one whose footprint is
+/// the same flipped is turned instead.
+#[test]
+fn flipped_buildings_stand_mirrored() {
+    let mut game = bare_game(55);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    assert!(Kind::House.symmetric() && !Kind::Stable.symmetric());
+    let plain = pose(Kind::Stable, 150.0, 200.0, 0.0, 1.0);
+    let flipped = Pose { mirror: true, ..pose(Kind::Stable, 350.0, 200.0, 0.0, 1.0) };
+    game.place_built(plain).unwrap();
+    game.place_built(flipped).unwrap();
+    let cover = |game: &Game, (x, y): (f32, f32)| game.world.cover[game.world.idx(x as usize, y as usize)];
+    // The barn (the second part, 21 px to the side): on opposite sides.
+    let side = |p: &Pose, u: f32| Pose { mirror: false, ..*p }.world(u, -3.0);
+    assert!(stands_up(cover(&game, side(&plain, 21.0))) && !stands_up(cover(&game, side(&plain, -21.0))));
+    assert!(stands_up(cover(&game, side(&flipped, -21.0))) && !stands_up(cover(&game, side(&flipped, 21.0))));
+}

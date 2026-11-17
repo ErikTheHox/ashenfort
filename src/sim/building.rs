@@ -490,6 +490,11 @@ impl Kind {
         }
     }
 
+    /// Is its footprint the same flipped side to side? (Then R/F turn it.)
+    pub fn symmetric(self) -> bool {
+        self.parts().iter().all(|p| p.u == 0.0)
+    }
+
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
         matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable)

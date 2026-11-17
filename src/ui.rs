@@ -55,6 +55,9 @@ pub enum Key {
     People,
     /// Turns the house tool's snapping into rows on or off.
     Snap,
+    /// R and F: flips the building in hand side to side - or, if it looks
+    /// the same flipped, turns it a quarter, one way or the other.
+    Flip(i8),
 }
 
 /// What the player did this frame. Mouse position is in framebuffer pixels.
@@ -89,13 +92,13 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("V WELL", Tool::Build(Kind::Well)),
             ("P FIRE PIT", Tool::Build(Kind::FirePit)),
             ("K TAVERN", Tool::Build(Kind::Tavern)),
-            ("R MARKET", Tool::Build(Kind::Market)),
+            (", MARKET", Tool::Build(Kind::Market)),
         ],
     ),
     (
         "FOOD",
         &[
-            ("F FARM", Tool::Build(Kind::Farm)),
+            (". FARM", Tool::Build(Kind::Farm)),
             ("U FORAGER", Tool::Build(Kind::Hunter)),
             ("O DOCK", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
@@ -1215,7 +1218,7 @@ fn draw_picture(frame: &mut Frame, (rows, colours): &Icon, x: i32, y: i32, scale
 /// Pause and the speeds, at the right of the top bar.
 const SPEED_W: i32 = 13;
 
-const HELP: [&str; 21] = [
+const HELP: [&str; 22] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "",
@@ -1224,14 +1227,15 @@ const HELP: [&str; 21] = [
     "CTRL + MOUSE WHEEL           ZOOM WHILE PLACING A BUILDING",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
     "BOTTOM ROW                   BUILD MENU BY CATEGORY - OR THE KEYS:",
-    "H V P K R                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
-    "F U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
+    "H V P K ,                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
+    ". U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
     "L M C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
     "G Z                          WAREHOUSE, BRIDGE",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK                        MARK THE SITE",
     "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
+    "R  F                         FLIP IT - OR, IF THE SAME FLIPPED, TURN IT A QUARTER",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
@@ -1273,6 +1277,8 @@ pub struct Session {
     /// Facing of the building being placed, in radians. It is the player's to
     /// set, and stays as set from one building to the next.
     angle: f32,
+    /// The building in hand is flipped side to side.
+    mirror: bool,
     /// Where the mouse went down with a build tool: the building goes there,
     /// and dragging away from it aims the door.
     anchor: Option<(f32, f32)>,
@@ -1340,6 +1346,7 @@ impl Session {
             zoomed: Frame::new(1, 1),
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
+            mirror: false,
             anchor: None,
             wall_from: None,
             wall_press: None,
@@ -1400,6 +1407,15 @@ impl Session {
                 Key::Snap => {
                     self.snap = !self.snap;
                     self.say(if self.snap { "HOUSES SNAP INTO ROWS" } else { "HOUSES GO WHERE YOU PUT THEM" });
+                }
+                Key::Flip(way) => {
+                    if let Tool::Build(kind) = self.tool {
+                        if kind.symmetric() {
+                            self.angle += way as f32 * std::f32::consts::FRAC_PI_2;
+                        } else {
+                            self.mirror = !self.mirror;
+                        }
+                    }
                 }
             }
         }
@@ -1521,7 +1537,7 @@ impl Session {
                 } else {
                     self.angle += input.rotate * 7.0 * dt;
                 }
-                let free = Pose { mirror: false, span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
+                let free = Pose { mirror: self.mirror, span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.

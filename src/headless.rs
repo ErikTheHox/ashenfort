@@ -417,6 +417,22 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("war_camp.png"), 6);
             println!("{} soldiers, {} lances, camp: {}", game.soldiers.len(), game.lances.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
         }
+        "flip" => {
+            // Pairs placed plain and flipped (R/F): a horse farm, a brewery,
+            // a war stable - each pair mirror images.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 440.5, dx: 0.0, dy: -1.0 });
+            for (k, kind) in [Kind::Stable, Kind::Brewery, Kind::WarStable].into_iter().enumerate() {
+                for (j, mirror) in [false, true].into_iter().enumerate() {
+                    let (x, y) = (190.5 + j as f32 * 130.0, 150.5 + k as f32 * 75.0);
+                    let _ = game.place_built(Pose { mirror, span: 0, kind, x, y, dx: 0.0, dy: 1.0 });
+                }
+            }
+            let mut frame = Frame::new(240, 135);
+            renderer.render(&game, &Camera { x: 256.0, y: 225.0, zoom: 2 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("flip.png"), 6);
+        }
         "walls" => {
             // A wall laid straight and one laid at a slant, each with a gate,
             // villagers walking through; close up.
