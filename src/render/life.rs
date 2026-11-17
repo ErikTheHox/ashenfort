@@ -1,15 +1,15 @@
 //! The clutter of a lived-in village, its animals and its grit, all only to
 //! look at: marks on the ground about the buildings, woodpiles as full as
 //! the hearth's store, carts standing at the stores, the stocks before the
-//! hall and a gibbet by the watchtowers; hens, dogs, cats and crows; and
+//! hall; hens, dogs, cats and crows; and
 //! what the village remembers - the shells of burned buildings, bones and
 //! blood where someone fell. (Graves are stamped into the world.)
 
 use super::palette::{Pal, Rgb};
-use super::{figure, hand_cart, sprite, wagon, Camera, Frame};
+use super::{figure, hand_cart, horse, sprite, wagon, Camera, Frame};
 use crate::config::{DAY_TICKS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS};
 use crate::rng::hash2;
-use crate::sim::building::{Kind, Pose, Shape, GRAVE_PEN, RAIL_OUT};
+use crate::sim::building::{Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, GRAVE_PEN, RAIL_OUT};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
@@ -74,7 +74,7 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
 }
 
 /// Marks on the ground, woodpiles, carts standing at the stores, the
-/// stocks and the gibbets; the shells of burned buildings; bones and blood.
+/// stocks; the shells of burned buildings; bones and blood.
 pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
@@ -123,7 +123,17 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
         }
         // Carts standing at the store that holds them, out of the way at
         // its sides: hand carts on one side, a horse cart on the other.
-        if b.kind().is_store() {
+        // A logistics center's horse carts stand in its cart yard, a row
+        // each, the horse in the shafts ahead.
+        if b.kind() == Kind::Logistics {
+            let across = p.dy.atan2(p.dx) + std::f32::consts::FRAC_PI_2;
+            for (k, &v) in CART_YARD_ROWS.iter().enumerate().take(b.goods[Cargo::HorseCarts as usize] as usize) {
+                let (x, y) = p.world(CART_YARD_U - 4.0 - (k % 2) as f32, v);
+                sprite(frame, cam, x, y, across, 6.0, |u, v| wagon(u, v, false, None));
+                let (hx, hy) = p.world(CART_YARD_U + 7.0 - (k % 2) as f32, v);
+                horse(frame, cam, hx, hy, across, 9.0);
+            }
+        } else if b.kind().is_store() {
             let ahead = p.dy.atan2(p.dx);
             let hw = half_width(p);
             let hand = b.goods[Cargo::Carts as usize].min(2);
@@ -151,27 +161,6 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
                 }
                 for dx in -3..=3 {
                     frame.put(fx + dx, fy, if dx.abs() == 3 { [70, 52, 36] } else { [112, 82, 52] });
-                }
-            }
-            // A gibbet by every other watchtower: a post, an arm, and the
-            // cage with what is left in it.
-            Kind::GuardPost if hash2(i as u32, 0, 0x5D) % 2 == 0 => {
-                let (x, y) = p.world(p.radius() + 5.0, 0.0);
-                let Some((fx, fy)) = seen(cam, frame, x, y, 8) else { continue };
-                if !bare(w, x, y) {
-                    continue;
-                }
-                let mut marks: Vec<(i32, i32, Rgb)> = vec![(0, 0, [70, 52, 36]), (1, 0, [70, 52, 36]), (0, 1, [70, 52, 36]), (1, 1, [70, 52, 36])];
-                marks.extend((2..6).map(|dx| (dx, 0, [96, 72, 48])));
-                for (dx, dy) in [(5, 1), (6, 1), (7, 1), (5, 2), (7, 2), (5, 3), (6, 3), (7, 3)] {
-                    marks.push((dx, dy, [58, 58, 64]));
-                }
-                marks.push((6, 2, [214, 206, 186]));
-                for &(dx, dy, _) in &marks {
-                    frame.blend(fx + dx + 2, fy + dy + 2, [0, 0, 0], 60);
-                }
-                for (dx, dy, c) in marks {
-                    frame.put(fx + dx, fy + dy, c);
                 }
             }
             _ => {}
@@ -288,7 +277,7 @@ fn crow(frame: &mut Frame, fx: i32, fy: i32, flap: bool, lift: i32) {
 
 /// Hens about the doors, dogs with the children or on the porch, cats'
 /// eyes in the dark, and crows: on the stubble, and wheeling over the
-/// gibbets, the graves and wherever someone fell.
+/// graves and wherever someone fell.
 pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mut Frame) {
     if cam.zoom > 1 {
         return;
@@ -398,10 +387,9 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
             }
         }
     }
-    // And wheeling high over the gibbets, the graveyard and where the dead
+    // And wheeling high over the graveyard and where the dead
     // were fought.
     let mut over: Vec<(f32, f32)> = game.remains.iter().map(|r| (r.x, r.y)).collect();
-    over.extend(game.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.kind() == Kind::GuardPost && hash2(i as u32, 0, 0x5D) % 2 == 0).map(|b| b.pose.world(b.pose.radius() + 8.0, 2.0))));
     over.extend(game.bodies.iter().map(|b| (b.x, b.y)));
     over.extend(game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Graveyard).map(|b| b.pose.world(GRAVE_PEN.0, GRAVE_PEN.1)));
     for (k, &(x, y)) in over.iter().enumerate() {

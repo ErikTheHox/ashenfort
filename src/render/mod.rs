@@ -15,6 +15,7 @@ use crate::rng::{hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, NONE};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
+use crate::sim::sweep::Task;
 use crate::world::*;
 use figure::{Act, Figure, Kit};
 use palette::{Pal, Rgb};
@@ -229,6 +230,7 @@ impl Renderer {
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
         yards_pass(game, cam, frame);
+        kilns_pass(game, cam, self.time, frame);
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
         snowmen_pass(game, cam, frame);
@@ -637,7 +639,8 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     if cam.zoom > 4 || pal.cloud < 0.02 || pal.daylight < 0.05 {
         return;
     }
-    let t = game.clock.tick as f32;
+    // (Half again as fast as they first drifted.)
+    let t = game.clock.tick as f32 * 1.5;
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom as f32;
     let edge = 250.0 - pal.cloud * 130.0;
@@ -661,13 +664,11 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     });
 }
 
-/// A storage yard's piles: logs, stone, coal and iron in four bays, each as
-/// high as the yard is full of it.
+/// Logs felled and lying at a building; a storage yard's crates.
 fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
-    let piles = [(Cargo::Wood, [126, 92, 58], [96, 70, 44]), (Cargo::Stone, [158, 154, 146], [108, 104, 100]), (Cargo::Coal, [44, 42, 46], [28, 26, 30]), (Cargo::Iron, [150, 92, 64], [110, 66, 48])];
     // Felled wood lying at a building, waiting to be fetched (or for its
     // builders): logs stacked beside the door, a row for every three.
     for b in game.buildings.iter().flatten().filter(|b| b.felled > 0) {
@@ -681,18 +682,99 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             }
         }
     }
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::StorageYard) {
-        for (k, &(cargo, top, side)) in piles.iter().enumerate() {
-            let full = b.goods[cargo as usize] as f32 / b.room(cargo as usize).max(1) as f32;
-            // A bay of 4 x 12 pixels, filled from the back as the stock grows.
-            let rows = (full.min(1.0) * 12.0).round() as i32;
-            let u0 = -10.0 + k as f32 * 5.5;
-            for row in 0..rows {
-                for col in 0..4 {
-                    let (x, y) = b.pose.world(u0 + col as f32, -6.5 + row as f32);
-                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-                    frame.put(fx, fy, if (row + col) % 3 == 0 { side } else { top });
+    // A storage yard's squares: one good to each, in crates - up to four to
+    // a square, as many as it is full of that good - each crate's lid open
+    // on what is in it.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_yard()) {
+        // Wood, stone, coal and ore in whole squares of their own, as many as
+        // they fill; then everything else in crates of a quarter square each,
+        // side by side in the squares left.
+        use crate::config::{YARD_BULKY, YARD_SIZE, YARD_SQUARE};
+        let squares = b.kind().squares();
+        // (A small yard's two squares side by side, a big one's in two rows of three.)
+        let at = |square: usize| if squares == 2 { (-7.0 + square as f32 * 8.0, -3.0) } else { (-11.0 + (square % 3) as f32 * 8.0, -7.0 + (square / 3) as f32 * 8.0) };
+        let mut crates: Vec<(usize, i32, Cargo)> = Vec::new();
+        let mut square = 0;
+        for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && YARD_BULKY.contains(&(c as usize))) {
+            let mut left = b.goods[cargo as usize] * YARD_SIZE[cargo as usize];
+            while left > 0 && square < squares {
+                let here = left.min(YARD_SQUARE);
+                left -= here;
+                for k in 0..(here * 4).div_ceil(YARD_SQUARE) as i32 {
+                    crates.push((square, k, cargo));
                 }
+                square += 1;
+            }
+        }
+        let mut k = 0;
+        for cargo in Cargo::ALL.iter().copied().filter(|&c| b.goods[c as usize] > 0 && !YARD_BULKY.contains(&(c as usize))) {
+            for _ in 0..(b.goods[cargo as usize] * YARD_SIZE[cargo as usize] * 4).div_ceil(YARD_SQUARE) {
+                if square + k / 4 < squares {
+                    crates.push((square + k / 4, (k % 4) as i32, cargo));
+                }
+                k += 1;
+            }
+        }
+        for (square, c, cargo) in crates {
+            let (u0, v0) = at(square);
+            let (cu, cv) = (u0 + (c % 2) as f32 * 4.0, v0 + (c / 2) as f32 * 4.0);
+            for dv in 0..3 {
+                for du in 0..3 {
+                    let colour = if du == 1 && dv == 1 {
+                        load_colour(cargo, cu, cv)
+                    } else if du == 2 || dv == 2 {
+                        [96, 70, 44]
+                    } else {
+                        [138, 102, 64]
+                    };
+                    let (x, y) = b.pose.world(cu + du as f32, cv + dv as f32);
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                    frame.put(fx, fy, colour);
+                }
+            }
+        }
+    }
+}
+
+/// A charcoal kiln, drawn over its bare earth: the wood stacked as high as
+/// it is filled; once lit, a dark mound of earth over it with embers
+/// breathing through; burned out, a heap of coal waiting for carts.
+fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    use crate::config::{KILN_COAL, KILN_WOOD};
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::CharcoalBurner) {
+        let (r, burning) = if b.kiln > 0 {
+            (8.5, true)
+        } else if b.stored > 0 {
+            (6.5 * (b.stored as f32 / KILN_COAL as f32).sqrt().max(0.4), false)
+        } else {
+            (8.5 * (b.input as f32 / KILN_WOOD as f32).sqrt(), false)
+        };
+        if r < 1.0 {
+            continue;
+        }
+        let ri = r.ceil() as i32;
+        for dv in -ri..=ri {
+            for du in -ri..=ri {
+                let (u, v) = (du as f32, dv as f32);
+                if u * u + v * v > r * r {
+                    continue;
+                }
+                let h = hash2((du + 16) as u32, (dv + 16) as u32, 77);
+                let colour: Rgb = if burning {
+                    // Embers glowing through the turf, now here, now there.
+                    let glow = (h % 23 == 0) && ((time * 1.5 + (h % 7) as f32).sin() > 0.3);
+                    if glow { [214, 96, 40] } else if h % 3 == 0 { [52, 44, 38] } else { [74, 62, 48] }
+                } else if b.stored > 0 {
+                    load_colour(Cargo::Coal, u, v)
+                } else {
+                    load_colour(Cargo::Wood, u, v + (h % 2) as f32)
+                };
+                let (x, y) = b.pose.world(u, v - 17.0);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, colour);
             }
         }
     }
@@ -933,6 +1015,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let size = (if n.adult(day) { 4 } else { 2 }) / z;
         if size >= 4 {
             // A gravedigger walks the way planned while at work, and digs at the plot.
+            // A farmer out in the fields, and what the farm is doing there.
+            let field = (trade == Some(Kind::Farm) && n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref())).flatten();
             let digging = trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0;
             let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
                 (Act::Walk, Some(p))
@@ -940,6 +1024,11 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (Act::Chop, Some(n.look))
             } else if chopping {
                 (Act::Chop, None)
+            } else if let Some(h) = field.filter(|s| s.task == Task::Sow && s.sowers.contains(&n.id)).map(|s| s.heading) {
+                // The sower, casting seed along the row.
+                (Act::Sow, Some((n.x + h.0, n.y + h.1)))
+            } else if n.state == State::Mow || field.is_some_and(|s| matches!(s.task, Task::Mow | Task::Harvest)) {
+                (Act::Mow, Some((n.tx, n.ty)))
             } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
                 (Act::Hammer, game.buildings.get(n.site as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)))
             } else if matches!(n.state, State::Chat | State::Cheer) || (matches!(n.state, State::Loiter | State::Rest) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6) {
@@ -1157,7 +1246,7 @@ fn face_toward(dx: f32, dy: f32) -> Option<u8> {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToMow | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
     )
 }
 
@@ -1561,7 +1650,7 @@ fn sprite(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, reach: 
 
 /// A horse from above, `len` pixels from nose to tail: the head and the dark
 /// mane down the neck, the body three wide, the tail.
-fn horse(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, len: f32) {
+pub(crate) fn horse(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, len: f32) {
     let half = len / 2.0;
     sprite(frame, cam, x, y, heading, half + 1.0, |u, v| {
         let v = v.abs();
@@ -1616,8 +1705,24 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
             if (v + 8.0).floor() as i32 % 2 == 0 { [136, 100, 62] } else { [104, 76, 48] }
         }
         Cargo::Stone => lump([150, 146, 138], [112, 108, 102]),
-        Cargo::Coal => lump([46, 44, 48], [72, 70, 74]),
-        Cargo::Iron => lump([150, 92, 64], [110, 66, 48]),
+        // Coal in round black lumps, three pixels to a lump with the one
+        // between them darkest: shaded on the north side, catching the light
+        // on the south.
+        Cargo::Coal => {
+            let (row, col) = ((v + 64.0).floor() as i32, (u + 64.0).floor() as i32);
+            let (a, b) = ((col + (row / 3) % 2).rem_euclid(3), row.rem_euclid(3));
+            if a == 2 || b == 2 {
+                [18, 17, 21]
+            } else if b == 0 {
+                [36, 34, 40]
+            } else {
+                [70, 68, 76]
+            }
+        }
+        Cargo::IronOre => lump([150, 92, 64], [110, 66, 48]),
+        Cargo::Iron => {
+            if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
+        }
         Cargo::Hay => lump([214, 178, 84], [176, 144, 66]),
         Cargo::Water | Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
         Cargo::Meat | Cargo::Fish => lump([150, 62, 52], [170, 184, 192]),
@@ -1692,6 +1797,23 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let (x, y, a) = trail(n, 17.5);
         sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
         horse(frame, cam, hx, hy, ha, 9.0);
+    }
+    // A cart its hauler has taken home for the night stands parked in the
+    // road before the house, along it - a horse cart with its horse.
+    for n in game.npcs.iter().filter(|n| n.cart > 0 && n.state == State::Home) {
+        let Some(home) = game.buildings.get(n.home as usize).and_then(|b| b.as_ref()) else { continue };
+        let p = &home.pose;
+        let along = p.dy.atan2(p.dx) + std::f32::consts::FRAC_PI_2;
+        let side = if n.id % 2 == 0 { 1.0 } else { -1.0 };
+        if n.cart == 1 {
+            let (x, y) = p.world(side * 5.0, p.front() + 6.0);
+            sprite(frame, cam, x, y, along, 4.5, |u, v| hand_cart(u, v, false, None));
+        } else {
+            let (x, y) = p.world(side * 7.0 - 5.0, p.front() + 8.0);
+            sprite(frame, cam, x, y, along, 6.0, |u, v| wagon(u, v, false, None));
+            let (hx, hy) = p.world(side * 7.0 + 6.0, p.front() + 8.0);
+            horse(frame, cam, hx, hy, along, 9.0);
+        }
     }
 }
 

@@ -107,6 +107,8 @@ pub const COST_ROAD: u32 = 6;
 /// A bridge costs ten times ordinary ground to cross, so people take one
 /// only when they must cross the water.
 pub const COST_BRIDGE: u32 = 200;
+/// Across a storage yard: only to fetch or stack there, never on the way through.
+pub const COST_YARD: u32 = 160;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_MARSH: u32 = 56;
@@ -148,6 +150,12 @@ pub const START_FOOD: u32 = 800;
 pub const START_WATER: u32 = 120;
 /// Wood for ten houses.
 pub const START_WOOD: u32 = 200;
+/// Hay for the first horses, until there is a farm to mow.
+pub const START_HAY: u32 = 40;
+/// A villager mowing for hay carries this many units back.
+pub const HAY_CARRY: u8 = 5;
+/// A pen feeds its horses in spring and summer while at least this share of it is grass.
+pub const PEN_GRASS: f32 = 0.3;
 /// A house is one household: two adults and their children.
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
@@ -238,7 +246,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -399,6 +407,16 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
+/// A smelter makes an iron ingot from a unit of ore and one of coal every
+/// SMELT_TICKS of work.
+pub const SMELT_TICKS: u32 = 240;
+/// A charcoal kiln is filled with KILN_WOOD wood, felled and carried there by
+/// its burner, then burns on its own for KILN_DAYS and leaves KILN_COAL coal,
+/// which waits at the kiln for carts to fetch. While it burns or holds coal
+/// its burner is free for other work.
+pub const KILN_WOOD: u32 = 50;
+pub const KILN_COAL: u32 = 25;
+pub const KILN_DAYS: u32 = 4;
 
 // --- Arms ---------------------------------------------------------------------
 /// Every military building is the player's to place: the villagers never
@@ -555,6 +573,13 @@ pub const SMITHY_MIN_IRON: u32 = 10;
 pub const PEOPLE_PER_SMITHY: usize = 150;
 pub const COAL_MINE_PEOPLE: usize = 40;
 pub const IRON_MINE_PEOPLE: usize = 40;
+/// Villagers set up a charcoal burner at the forest's edge from
+/// CHARCOAL_PEOPLE people, while the stores hold less coal than COAL_PER_HEARTH
+/// for every hearth and there is wood to spare: one more for every
+/// PEOPLE_PER_CHARCOAL.
+pub const CHARCOAL_PEOPLE: usize = 20;
+pub const COAL_PER_HEARTH: u32 = 4;
+pub const PEOPLE_PER_CHARCOAL: usize = 80;
 /// Villagers open a mine on a node within MINE_SEARCH of the town hall -
 /// iron, which is scarce, within IRON_SEARCH.
 pub const MINE_SEARCH: f32 = 900.0;
@@ -567,13 +592,9 @@ pub const IRON_SEARCH: f32 = 1600.0;
 /// only while the coin would pay them all for GUARD_FUNDED days. When the coin
 /// runs short, the last hired go back to ordinary work.
 /// Half the guards are on duty by day and half by night, changing over every
-/// day. By day they stand at the guard posts where the roads come into town and
-/// walk the streets; by night, with a lamp, they walk between the taverns, the
-/// fire pits and the posts. Villagers raise guard posts on the roads in, from
-/// GUARD_POST_PEOPLE people, up to GUARD_POSTS.
+/// day. By day they walk the streets; by night, with a lamp, they walk between the
+/// taverns and the fire pits.
 pub const GUARD_PER_PEOPLE: usize = 25;
-pub const GUARD_POST_PEOPLE: usize = 50;
-pub const GUARD_POSTS: usize = 4;
 /// Villagers raise a spearmen's and a bowmen's garrison from GARRISON_PEOPLE
 /// people, the workshops that arm them once a garrison wants kit, and an
 /// armory from ARMORY_PEOPLE. Walls, towers and arrow supplies are the
@@ -614,18 +635,50 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 33;
+pub const GOODS: usize = 34;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour, swords, sheaves of wooden arrows. What is brought in
-/// beyond that is lost.
-pub const HALL_STORE: [u32; GOODS] = [1000, 300, 60, 60, 60, 40, 40, 40, 150, 80, 40, 800, 100, 300, 40, 40, 200, 200, 600, 300, 100, 100, 40, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
-/// A storage yard holds only what can stand out in the weather: wood, stone,
-/// coal, iron, stacked hay, and carts.
-pub const YARD_STORE: [u32; GOODS] = [0, 200, 150, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 10, 6, 0, 0, 0, 0, 0, 0, 0, 0];
+/// armour, iron armour, swords, sheaves of wooden arrows, iron ore. What is brought in
+/// beyond that is lost. The town hall keeps only food (forage, fish,
+/// potatoes, grain, flour, bread, meat, milk, honey), barley, water, and the
+/// barrels the food is kept in: materials go to the yards and warehouses.
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100];
+/// A storage yard holds anything but what spoils (food, meat, milk, bread,
+/// fish) and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
+/// Wood, stone, coal and iron ore each take whole squares of their own (as many
+/// as they fill); everything else shares the squares left. A unit takes the
+/// space YARD_SIZE gives it: a log, stone, hay or ore 4, light goods (honey,
+/// tools, yarn, arrows) 1, a cart 20, a horse cart 34, the rest 2 - so a
+/// square holds 25 wood or 50 coal, a yard 150 wood.
+pub const YARD_SQUARES: usize = 6;
+/// A small yard, for a mine or a workplace far out: two squares.
+pub const SMALL_YARD_SQUARES: usize = 2;
+/// A mine with no store within MINE_YARD_REACH gets a small yard beside it.
+pub const MINE_YARD_REACH: f32 = 90.0;
+/// A workplace this far beyond the town, with no home within REMOTE_HOME_NEAR,
+/// gets a house built beside it for its people.
+pub const REMOTE_HOME: f32 = 200.0;
+pub const REMOTE_HOME_NEAR: f32 = 120.0;
+/// A storehouse holds a third of what a warehouse does (rounded up).
+pub const STOREHOUSE_SHARE: u32 = 3;
+pub const YARD_SQUARE: u32 = 100;
+pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4];
+/// What one square of a yard holds of each good (0: not kept in a yard).
+pub const fn yard_room(cargo: usize) -> u32 {
+    if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }
+}
+
+/// Goods that take whole squares of a yard to themselves: wood, stone,
+/// coal, iron ore.
+pub const YARD_BULKY: [usize; 4] = [1, 2, 3, 33];
+
+/// How many of a yard's squares `n` of a good fill.
+pub const fn yard_squares(cargo: usize, n: u32) -> usize {
+    (n * YARD_SIZE[cargo]).div_ceil(YARD_SQUARE) as usize
+}
 /// The armory keeps only arms and armour, and plenty of them: bows, sheaves
 /// of arrows, spears, shields, leather armour, iron armour, swords, sheaves of
 /// wooden arrows. An arrow supply
@@ -659,7 +712,7 @@ pub const MAX_OPEN_SITES: usize = 8;
 /// what the player marks, so there is time to lay the village out.
 pub const GRACE_DAYS: u32 = 2;
 /// Villagers found another farm when there are more than this many of them per farm.
-pub const PEOPLE_PER_FARM: usize = 20;
+pub const PEOPLE_PER_FARM: usize = 40;
 /// A farm that is sowing or reaping takes this many hands more than its jobs.
 pub const FARM_HELPERS: u8 = 4;
 /// Houses are founded in rows: the next plot along a row is this far on from
@@ -769,7 +822,8 @@ pub const COLD_LIMIT_FRAIL: u8 = 5;
 pub const FRAIL_DAYS: i32 = 24;
 /// Heat a lived-in house needs each day, by season: nothing in spring and
 /// summer, a log's worth in autumn, two in winter. A log gives one unit of
-/// heat, a lump of coal COAL_HEAT. Fire pits burn FIRE_LOGS a day.
+/// heat, a lump of coal COAL_HEAT - so a house burns coal before wood. Fire
+/// pits burn FIRE_LOGS a day.
 pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
 /// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
 /// winter's worth - and burns only that. From summer on, while there is room
@@ -782,7 +836,7 @@ pub const HOUSE_FUEL: u8 = 24;
 /// every villager, one of them carries a load home from a store of an
 /// evening, after supper.
 pub const PANTRY_DAYS: u32 = 2;
-pub const COAL_HEAT: u32 = 2;
+pub const COAL_HEAT: u32 = 3;
 pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
 pub const SNOW_PACE: f32 = 0.7;
@@ -804,7 +858,7 @@ pub const FIELD_CLEAR_NEAR: f32 = 24.0;
 /// A farm's land is what lies nearer its barn than any other; with
 /// neighbours within FIELD_RADIUS it reaches further, up to FIELD_RADIUS_MAX,
 /// so that farms side by side each still sow a full field.
-pub const FIELD_CAP: u32 = 3000;
+pub const FIELD_CAP: u32 = 6000;
 pub const FIELD_RADIUS: i32 = 72;
 pub const FIELD_RADIUS_MAX: i32 = 144;
 /// Hay for the horses: a farm mows the grass on its land in summer while the
@@ -816,6 +870,13 @@ pub const MOW_DAY_PX: u32 = 300;
 pub const MOW_PX_PER_HAY: u32 = 20;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 6;
+/// A sower not seen sowing for this many ticks gives the place up to another farmer.
+pub const SOWER_STALE: u64 = 300;
+/// Two farmers sow a farm's field, side by side along the rows.
+pub const SOWERS: usize = 2;
+/// The sower casts seed over a swath this many pixels wide: a pixel of each
+/// furrow at every step.
+pub const SWATH: i32 = 4;
 pub const HARVEST_TICKS: u32 = 4;
 pub const HARVEST_PX_PER_FOOD: u32 = 4;
 /// Food a farmer carries before walking it to the town hall.
@@ -901,6 +962,9 @@ pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
 pub const NODE_REACH: f32 = 24.0;
 pub const MINE_TICKS: u32 = 480;
+/// A coal mine digs this many times as fast as a stone or iron mine: coal is
+/// the village's fuel.
+pub const COAL_MINE_PACE: f32 = 2.0;
 pub const MINE_DECLINE_YEARS: u32 = 20;
 /// For the expected yearly output shown on a building: the share of a day a
 /// worker spends at the work itself, once walking, eating and rest are taken off.

@@ -26,7 +26,7 @@ pub struct Haul {
 }
 
 /// The kinds of store there are: a building looks to the nearest of each.
-const STORE_KINDS: [Kind; 3] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard];
+const STORE_KINDS: [Kind; 5] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard, Kind::SmallYard, Kind::Storehouse];
 
 /// What households eat as it comes. A store among houses is short of food
 /// when it is short of all of these together, not of each.
@@ -52,6 +52,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::Brewery => vec![(Barrels, 4)],
         Kind::Weaponsmith => vec![(Iron, 6), (Coal, 3)],
         Kind::Arrowsmith => vec![(Iron, 6)],
+        Kind::Smelter => vec![(Coal, 6)],
         Kind::Stable => horses(b.horses as u32),
         k if k.quarries().is_some() => horses(HORSES_PER_MINE),
         Kind::Farm => {
@@ -89,6 +90,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Mill => (&[Grain], &[Flour]),
         Kind::Bakery => (&[Flour], &[Bread]),
         Kind::Smithy => (&[Iron], &[Tools]),
+        Kind::Smelter => (&[IronOre, Coal], &[Iron]),
+        Kind::CharcoalBurner => (&[], &[Coal]),
         Kind::Brewery => (&[Barley, Honey, Potatoes, Barrels], &[Ale]),
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Spears, Shields, Mail]),
@@ -97,7 +100,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Stable => (&[Hay], &[]),
         Kind::Mine => (&[Hay], &[Stone]),
         Kind::CoalMine => (&[Hay], &[Coal]),
-        Kind::IronMine => (&[Hay], &[Iron]),
+        Kind::IronMine => (&[Hay], &[IronOre]),
         Kind::Woodcutter => (&[], &[Wood]),
         Kind::Hunter => (&[], &[Food]),
         Kind::Dock => (&[], &[Fish]),

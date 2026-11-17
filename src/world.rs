@@ -159,7 +159,10 @@ pub const M_GRAVE: u8 = 107;
 pub const M_GRAVE_OLD: u8 = 108;
 /// A moat's water, between its banks.
 pub const M_MOAT: u8 = 109;
-pub const MATERIALS: usize = 110;
+/// A storage yard's trodden floor: open all round, stood on to fetch and
+/// stack, but dear to walk across, so nobody takes a way through it.
+pub const M_YARD: u8 = 110;
+pub const MATERIALS: usize = 111;
 
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]
@@ -266,13 +269,17 @@ const TILT_SPAN: f32 = 3500.0;
 /// A lake fills a hollow at least LAKE_DEPTH deep (in height) and
 /// LAKE_SQUARES relief squares across; deep water where it is LAKE_DEEP
 /// deeper than that; its edge ragged by LAKE_RAGGED, with a sandy shore
-/// LAKE_SHORE wide. Marsh lies only within MARSH_REACH of a river's banks.
+/// LAKE_SHORE wide. Marsh lies only within MARSH_REACH of a river's banks
+/// (or in a hollow too shallow for a lake), in a few wide wetlands where a
+/// slow noise (MARSH_SCALE across) runs above MARSH_WET.
 const LAKE_DEPTH: f32 = 0.008;
 const LAKE_SQUARES: usize = 40;
 const LAKE_DEEP: f32 = 0.02;
 const LAKE_RAGGED: f32 = 0.004;
 const LAKE_SHORE: f32 = 0.0015;
-const MARSH_REACH: f32 = 45.0;
+const MARSH_REACH: f32 = 110.0;
+const MARSH_SCALE: f32 = 420.0;
+const MARSH_WET: f32 = 0.70;
 /// Land this steep (height per pixel) is bare rock.
 const ROCK_STEEP: f32 = 0.0016;
 
@@ -503,6 +510,15 @@ pub fn is_arable(g: u8) -> bool {
     fertility(g) > 0
 }
 
+/// Grass a horse can graze: unworn ground that grows something, with
+/// nothing on it but stubble grown over.
+pub fn is_grass(w: &World, x: i32, y: i32) -> bool {
+    w.inside(x, y) && {
+        let i = w.idx(x as usize, y as usize);
+        is_arable(w.ground[i]) && matches!(w.cover[i], C_NONE | C_STUBBLE) && w.canopy[i] == 0 && w.wear[i] < WEAR_DIRT
+    }
+}
+
 impl World {
     /// A flat grass world, for tests.
     pub fn blank(size: usize) -> World {
@@ -655,7 +671,8 @@ impl World {
                     let cliff = steep.at(fx, fy) / ROCK_STEEP;
                     // Marsh along the rivers, thickest by the banks, and in
                     // hollows too shallow to hold a lake.
-                    if (bank < MARSH_REACH && wet + (1.0 - bank / MARSH_REACH) * 0.12 > 0.55) || (lake > -LAKE_DEPTH * 0.6 && wet > 0.45) {
+                    let fen = fbm(fx / MARSH_SCALE, fy / MARSH_SCALE, 2, s ^ 0x13) + j + (wet - 0.5) * 0.08;
+                    if (bank < MARSH_REACH && fen + (1.0 - bank / MARSH_REACH) * 0.10 > MARSH_WET) || (lake > -LAKE_DEPTH * 0.6 && fen > MARSH_WET - 0.06) {
                         G_MARSH
                     } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) * 0.8 + j > 0.5 || cliff + (stone - 0.5) + j > 1.0 {
                         // Rock stands in solid masses with clean edges. Here

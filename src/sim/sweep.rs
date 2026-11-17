@@ -5,8 +5,10 @@
 //! noise, so the worked area grows as a ragged shape that flows around
 //! obstacles. It keeps to the farm's own land - what lies nearer its barn
 //! than any other - so farms side by side share the ground between them and
-//! no pixel is worked twice. Sowing claims free ground up to a yearly cap
-//! (clearing forest as it goes, slowly); reaping takes what has ripened;
+//! no pixel is worked twice. Sowing claims free ground up to a yearly cap:
+//! the flood picks the year's field at once (going on past roads and paths,
+//! which are left unsown), and two sowers walk it in furrows, row by row,
+//! while the other hands fell the trees in the way; reaping takes what has ripened;
 //! clearing, in autumn and winter, fells forest a farm short of land will
 //! sow next year.
 
@@ -97,6 +99,34 @@ pub struct Sweep {
     pub animals: u8,
     /// Whether the farm has grown enough to keep bees: its hives are out.
     pub hives: bool,
+    /// This year's field, pixel by pixel in the order it is sown: in rows,
+    /// back and forth. How far the sower has got, and how far ahead the
+    /// trees in the way have been looked for; whether any are left.
+    plan: Vec<(u16, u16)>,
+    next: usize,
+    fell: usize,
+    pub forest_ahead: bool,
+    /// What had been sown when the field was picked, and whether to pick
+    /// more: the field ran out short of the cap (trodden into paths, built
+    /// on) after some was sown.
+    sown_at_plan: u32,
+    replan: bool,
+    /// The sowers (villagers' ids) and the tick each last sowed.
+    pub sowers: [u32; SOWERS],
+    pub sowers_seen: [u64; SOWERS],
+    /// Where the last unit of work was done, and the way the sower is going.
+    pub at: (f32, f32),
+    pub heading: (f32, f32),
+}
+
+/// Is a pixel beside a road or a path?
+fn by_road(world: &World, x: i32, y: i32) -> bool {
+    [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+        world.inside(x + dx, y + dy) && {
+            let j = world.idx((x + dx) as usize, (y + dy) as usize);
+            is_road(world.ground[j], world.wear[j])
+        }
+    })
 }
 
 /// Fields are sown from the first day of spring to early summer.
@@ -133,6 +163,16 @@ impl Sweep {
             ring_at: (0.0, 0.0, 0.0),
             animals: CATTLE,
             hives: false,
+            plan: Vec::new(),
+            next: 0,
+            fell: 0,
+            forest_ahead: false,
+            sown_at_plan: 0,
+            replan: false,
+            sowers: [u32::MAX; SOWERS],
+            sowers_seen: [0; SOWERS],
+            at: (0.0, 0.0),
+            heading: (1.0, 0.0),
         }
     }
 
@@ -243,6 +283,8 @@ impl Sweep {
                 self.sown = 0;
                 self.cleared = 0;
                 self.begin(Task::Sow, pose, world, land);
+            } else if self.task == Task::Idle && self.replan {
+                self.begin(Task::Sow, pose, world, land);
             }
         } else if season == SUMMER || season == AUTUMN {
             if self.task == Task::Sow {
@@ -284,6 +326,162 @@ impl Sweep {
                 self.push(pose.x, pose.y, x, y, world);
             }
         });
+        if task == Task::Sow {
+            self.plan_field(pose, world);
+        }
+    }
+
+    /// Picks this year's field: the flood, run to the cap, taking every free
+    /// pixel it reaches. It goes on past roads and paths (they stay unsown,
+    /// the field carrying on beyond them), stops at bare rock, water,
+    /// buildings and a pasture. Then the field is put in sowing order: swaths
+    /// SWATH furrows wide along the way the barn faces, back and forth, the
+    /// furrows' pixels side by side at each step.
+    fn plan_field(&mut self, pose: &Pose, world: &World) {
+        let (cx, cy) = (pose.x, pose.y);
+        let span = self.radius * 2 + 1;
+        let (ox, oy) = (cx as i32 - self.radius, cy as i32 - self.radius);
+        let (rx, ry, rr) = self.ring_at;
+        self.plan.clear();
+        (self.next, self.fell, self.forest_ahead) = (0, 0, false);
+        (self.sown_at_plan, self.replan) = (self.sown, false);
+        // (Pixels beside a road are fenced, not sown: they do not count.)
+        let mut field = 0;
+        while let Some(Reverse((_, packed))) = self.heap.pop() {
+            let (x, y) = ((packed & 0xFFFF) as i32, (packed >> 16) as i32);
+            let (lx, ly) = (x - ox, y - oy);
+            if lx < 0 || ly < 0 || lx >= span || ly >= span || self.seen[(ly * span + lx) as usize] {
+                continue;
+            }
+            self.seen[(ly * span + lx) as usize] = true;
+            let i = world.idx(x as usize, y as usize);
+            let (ground, cover) = (world.ground[i], world.cover[i]);
+            let pasture = self.crop >= CATTLE && (x as f32 - rx).powi(2) + (y as f32 - ry).powi(2) < (rr * 1.3).powi(2);
+            if cover >= C_PORCH || is_water(ground) || !passable(ground) || pasture {
+                continue;
+            }
+            if ground == G_ROAD || world.wear[i] >= WEAR_NO_SOW {
+                self.spread(cx, cy, x, y, world);
+                continue;
+            }
+            if !is_arable(ground) {
+                continue;
+            }
+            self.spread(cx, cy, x, y, world);
+            if is_crop(cover) {
+                continue;
+            }
+            self.forest_ahead |= world.canopy[i] != 0;
+            self.plan.push((x as u16, y as u16));
+            // (A tenth more than the cap, for what is trodden into paths or
+            // built on before the sower gets there.)
+            field += !by_road(world, x, y) as u32;
+            if field >= FIELD_CAP + FIELD_CAP / 10 {
+                break;
+            }
+        }
+        self.heap.clear();
+        let (fx, fy) = (pose.dx, pose.dy);
+        self.plan.sort_by_key(|&(x, y)| {
+            let (px, py) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+            let across = (py * fx - px * fy).round() as i32;
+            let row = across.div_euclid(SWATH);
+            let along = (px * fx + py * fy).round() as i32;
+            (row, if row & 1 == 0 { along } else { -along }, across)
+        });
+    }
+
+    /// Fells the trees round a pixel of the field (a patch of five).
+    fn clear_patch(world: &mut World, x: i32, y: i32) {
+        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+            if world.inside(x + dx, y + dy) {
+                let j = world.idx((x + dx) as usize, (y + dy) as usize);
+                world.canopy[j] = 0;
+            }
+        }
+        world.touch(x as usize, y as usize);
+    }
+
+    /// A unit of sowing. The sower sows the next step of the field in order,
+    /// up to SWATH pixels across the swath (felling the trees there first, if
+    /// the others have not); the
+    /// others fell the trees further along the rows, and have nothing to
+    /// do once there are none.
+    fn sow(&mut self, cx: f32, cy: f32, world: &mut World, sower: bool) -> Step {
+        if !sower {
+            let mut k = self.fell.max(self.next);
+            while let Some(&(x, y)) = self.plan.get(k) {
+                if world.canopy[world.idx(x as usize, y as usize)] != 0 {
+                    Self::clear_patch(world, x as i32, y as i32);
+                    (self.fell, self.at) = (k + 1, (x as f32 + 0.5, y as f32 + 0.5));
+                    return Step::Cleared;
+                }
+                k += 1;
+            }
+            (self.fell, self.forest_ahead) = (k, false);
+            return Step::Done;
+        }
+        let mut cast = 0;
+        while let Some(&(x, y)) = self.plan.get(self.next) {
+            let (x, y) = (x as i32, y as i32);
+            let i = world.idx(x as usize, y as usize);
+            let (ground, cover) = (world.ground[i], world.cover[i]);
+            // Built on, trodden into a path or sown since the field was picked.
+            if cover >= C_PORCH || is_water(ground) || !is_arable(ground) || world.wear[i] >= WEAR_NO_SOW || is_crop(cover) {
+                self.next += 1;
+                continue;
+            }
+            let here = (x as f32 + 0.5, y as f32 + 0.5);
+            // (A step ends where the swath's next pixel lies apart from this one.)
+            if cast > 0 && (here.0 - self.at.0).abs().max((here.1 - self.at.1).abs()) > SWATH as f32 {
+                return Step::Sown;
+            }
+            if cast == 0 {
+                let (hx, hy) = (here.0 - self.at.0, here.1 - self.at.1);
+                if hx.abs().max(hy.abs()) > 0.1 {
+                    let d = hx.hypot(hy);
+                    self.heading = (hx / d, hy / d);
+                }
+                self.at = here;
+                self.front = (here.0 - cx).hypot(here.1 - cy);
+            }
+            if world.canopy[i] != 0 {
+                if cast > 0 {
+                    return Step::Sown;
+                }
+                Self::clear_patch(world, x, y);
+                return Step::Cleared;
+            }
+            self.next += 1;
+            // Where the field meets a road, its edge is fenced instead of sown.
+            if by_road(world, x, y) {
+                world.cover[i] = C_FIELD_FENCE;
+                world.touch(x as usize, y as usize);
+                continue;
+            }
+            let crop = match self.second {
+                Some((other, dx, dy)) if (x as f32 - cx) * dx + (y as f32 - cy) * dy > 0.0 => other,
+                // Round a pasture, potatoes.
+                _ if self.crop >= CATTLE => POTATO,
+                _ => self.crop,
+            };
+            world.set_field(x as usize, y as usize, crop * 8 + STAGE_SOWN);
+            self.sown += 1;
+            cast += 1;
+            if self.sown >= FIELD_CAP {
+                self.task = Task::Idle;
+                return Step::Sown;
+            }
+            if cast == SWATH {
+                return Step::Sown;
+            }
+        }
+        if cast > 0 {
+            return Step::Sown;
+        }
+        self.replan = self.sown < FIELD_CAP && self.sown > self.sown_at_plan;
+        self.task = Task::Idle;
+        Step::Done
     }
 
     fn push(&mut self, cx: f32, cy: f32, x: i32, y: i32, world: &World) {
@@ -306,8 +504,21 @@ impl Sweep {
         self.heap.push(Reverse((prio, (y as u32) << 16 | x as u32)));
     }
 
-    /// Does one unit of work.
-    pub fn work(&mut self, cx: f32, cy: f32, world: &mut World) -> Step {
+    /// Is this villager one of the sowers - or may they take a sower's place
+    /// (one not seen sowing lately)? With `claim`, they take it.
+    pub fn sower(&mut self, id: u32, tick: u64, claim: bool) -> bool {
+        let slot = self.sowers.iter().position(|&s| s == id).or_else(|| self.sowers_seen.iter().position(|&t| tick > t + SOWER_STALE));
+        if let Some(k) = slot.filter(|_| claim) {
+            (self.sowers[k], self.sowers_seen[k]) = (id, tick);
+        }
+        slot.is_some()
+    }
+
+    /// Does one unit of work (`sower`: one sowing, when it is sowing time).
+    pub fn work(&mut self, cx: f32, cy: f32, world: &mut World, sower: bool) -> Step {
+        if self.task == Task::Sow {
+            return self.sow(cx, cy, world, sower);
+        }
         if self.task == Task::Fence {
             while let Some(&(x, y)) = self.ring.get(self.ring_built) {
                 self.ring_built += 1;
@@ -354,7 +565,7 @@ impl Sweep {
         }
         let span = self.radius * 2 + 1;
         let (ox, oy) = (cx as i32 - self.radius, cy as i32 - self.radius);
-        while let Some(Reverse((prio, packed))) = self.heap.pop() {
+        while let Some(Reverse((_, packed))) = self.heap.pop() {
             let (x, y) = ((packed & 0xFFFF) as i32, (packed >> 16) as i32);
             let (lx, ly) = (x - ox, y - oy);
             if lx < 0 || ly < 0 || lx >= span || ly >= span {
@@ -373,60 +584,6 @@ impl Sweep {
             // How far from the building this pixel is: where the workers gather.
             let here = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
             match self.task {
-                Task::Sow => {
-                    // Fields stop at bare rock and at worn ground, which is a
-                    // path - and a farm that keeps animals sows round its pasture.
-                    let (rx, ry, rr) = self.ring_at;
-                    let pasture = self.crop >= CATTLE && (x as f32 - rx).powi(2) + (y as f32 - ry).powi(2) < (rr * 1.3).powi(2);
-                    if !is_arable(ground) || world.wear[i] >= WEAR_NO_SOW || pasture {
-                        self.seen[s] = true;
-                        continue;
-                    }
-                    if world.canopy[i] != 0 {
-                        // Forest: clear a patch, and come back to sow it.
-                        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
-                            if world.inside(x + dx, y + dy) {
-                                let j = world.idx((x + dx) as usize, (y + dy) as usize);
-                                world.canopy[j] = 0;
-                            }
-                        }
-                        world.touch(x as usize, y as usize);
-                        self.heap.push(Reverse((prio, packed)));
-                        self.front = here;
-                        return Step::Cleared;
-                    }
-                    self.seen[s] = true;
-                    self.spread(cx, cy, x, y, world);
-                    if is_crop(cover) {
-                        continue;
-                    }
-                    // Where the field meets a road, its edge is fenced instead of sown.
-                    let by_road = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
-                        world.inside(x + dx, y + dy) && {
-                            let j = world.idx((x + dx) as usize, (y + dy) as usize);
-                            is_road(world.ground[j], world.wear[j])
-                        }
-                    });
-                    if by_road {
-                        world.cover[i] = C_FIELD_FENCE;
-                        world.touch(x as usize, y as usize);
-                        continue;
-                    }
-                    let crop = match self.second {
-                        Some((other, dx, dy)) if (x as f32 - cx) * dx + (y as f32 - cy) * dy > 0.0 => other,
-                        // Round a pasture, potatoes.
-                        _ if self.crop >= CATTLE => POTATO,
-                        _ => self.crop,
-                    };
-                    world.set_field(x as usize, y as usize, crop * 8 + STAGE_SOWN);
-                    self.sown += 1;
-                    self.front = here;
-                    if self.sown >= FIELD_CAP {
-                        self.task = Task::Idle;
-                        self.heap.clear();
-                    }
-                    return Step::Sown;
-                }
                 Task::Harvest => {
                     self.seen[s] = true;
                     if !is_field(cover) {
@@ -484,7 +641,7 @@ impl Sweep {
                     }
                     return Step::Mown(self.mown.is_multiple_of(MOW_PX_PER_HAY));
                 }
-                Task::Idle | Task::Fence => return Step::Done,
+                Task::Idle | Task::Fence | Task::Sow => return Step::Done,
             }
         }
         self.task = Task::Idle;

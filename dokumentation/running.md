@@ -38,6 +38,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
 | Click a chamber of war | The war panel: levies, orders, rally points, the spawn point; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
+| Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | `T` | Mark the town hall (only until there is one) |
 | Build menu (bottom row) | Click a category, then a building |
 | `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |
@@ -49,7 +50,6 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `5` | Mark a storage yard |
 | `0` | Mark a carpenter's |
 | `F3` | Mark a logistics center |
-| `9` | Mark a guard post |
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
 | `X` | Remove a building or site |
@@ -107,7 +107,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 75 integration tests (`tests/sim.rs`) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
+`cargo test` runs 76 integration tests (`tests/sim.rs`) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -132,7 +132,7 @@ screen and quits. It proves the window path works on a given machine.
 21. Loose stones are picked up, and do not come back.
 22. A woodcutter far from the stores gets a storage yard.
 23. Every store keeps its own goods; the village totals are their sum; the hall among houses pulls wood and bread from a store standing alone.
-24. Horses eat hay, then grain; unfed, they do not work the mine.
+24. Horses eat hay, then grain; unfed, they do not work the mine; in spring they graze their pen.
 25. Farms make hay while there are horses to feed.
 26. A brewery fills a barrel with every batch and brews nothing without; barrels add room for food.
 27. A carpenter's makes barrels and carts from wood.
@@ -175,6 +175,7 @@ screen and quits. It proves the window path works on a given machine.
 64. The next raid is foretold: its day, and the east for the first ones, then the south or the north.
 65. A drain mill is refused away from the river; by it, it digs ditches out through the marsh, dries the far edge first and its own ground last, drains it all for good and becomes a windmill.
 66. Goods are carried to where they are used: with nobody to carry, a fire pit stays dark and a site bare though the hall is full of wood; with people, the logs are carried out and the site goes up.
+67. A path round a farm does not stop its field: it is sown on past the path, the path left bare, by one sower.
 
 ## Measured performance
 

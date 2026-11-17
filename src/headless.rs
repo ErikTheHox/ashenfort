@@ -87,6 +87,36 @@ pub fn run(args: &Args) {
             let total = ground.iter().sum::<usize>() as f32 / 100.0;
             let parts: Vec<String> = crate::world::GROUND_NAMES.iter().zip(ground).map(|(n, g)| format!("{n} {:.1}%", g as f32 / total)).collect();
             println!("ground: {}", parts.join("  "));
+            // Wetlands: marsh joined up on a 16-pixel grid, counted from 64 cells (16 384 px) up.
+            let g = 16usize;
+            let n = w.size / g;
+            let wet: Vec<bool> = (0..n * n).map(|c| w.ground[(c / n) * g * w.size + (c % n) * g] == crate::world::G_MARSH).collect();
+            let mut seen = vec![false; n * n];
+            let mut sizes = Vec::new();
+            for c in 0..n * n {
+                if !wet[c] || seen[c] {
+                    continue;
+                }
+                let (mut stack, mut size) = (vec![c], 0usize);
+                seen[c] = true;
+                while let Some(k) = stack.pop() {
+                    size += 1;
+                    let (x, y) = (k % n, k / n);
+                    for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                        if nx >= 0 && ny >= 0 && (nx as usize) < n && (ny as usize) < n {
+                            let j = ny as usize * n + nx as usize;
+                            if wet[j] && !seen[j] {
+                                seen[j] = true;
+                                stack.push(j);
+                            }
+                        }
+                    }
+                }
+                sizes.push(size);
+            }
+            let big: Vec<usize> = sizes.iter().copied().filter(|&s| s >= 64).collect();
+            println!("wetlands: {} of 16k px or more, the largest {} px; {} smaller patches", big.len(), big.iter().max().unwrap_or(&0) * g * g, sizes.len() - big.len());
             let nodes = |ore: u8| w.nodes.iter().filter(|n| n.2 == ore).count();
             println!("mine nodes: stone {} coal {} iron {}", nodes(crate::world::G_ROCK), nodes(crate::world::G_COAL), nodes(crate::world::G_IRON));
             // Dense forest: 64-pixel blocks at least nine tenths under trees.
@@ -131,7 +161,7 @@ pub fn run(args: &Args) {
                     / homes.len().max(1) as f32;
                 println!("house spacing {near:.0}");
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} posts {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -160,7 +190,6 @@ pub fn run(args: &Args) {
                     game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stable).map(|b| if b.built { b.workers as usize * 10 + 1 } else { 0 }).sum::<usize>(),
                     game.horses,
                     game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or(0, |b| b.workers),
-                    count(Kind::GuardPost),
                     count(Kind::Well),
                     game.dry,
                     game.water,
@@ -245,7 +274,7 @@ pub fn run(args: &Args) {
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 100_000);
             game.set_stock(Cargo::Wood, 1_000);
-            for (frac, name) in [(0.40, "farms_sown"), (0.55, "farms_summer")] {
+            for (frac, name) in [(0.02, "farms_sowing"), (0.40, "farms_sown"), (0.55, "farms_summer")] {
                 while game.clock.tick < (YEAR_TICKS as f32 * frac) as u64 {
                     game.tick();
                 }
@@ -351,6 +380,9 @@ pub fn run(args: &Args) {
             }
             renderer.render(&game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("carts_on_the_way.png"), 4);
+            // The center close up: its cart yard, a horse cart standing there.
+            renderer.render(&game, &Camera { x: 350.0, y: 470.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("cart_yard.png"), 4);
             let _ = hall;
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
@@ -788,9 +820,6 @@ fn life(renderer: &mut Renderer, args: &Args) {
         })
     };
     let center = put_up(Kind::Logistics, 150.5, 10.5, 0.0, -1.0);
-    for (x, y) in [(-200.5, 40.5), (-30.5, -210.5), (40.5, 215.5)] {
-        put_up(Kind::GuardPost, x, y, 1.0, 0.0);
-    }
     let yard = put_up(Kind::StorageYard, 330.5, 240.5, -1.0, 0.0);
     put_up(Kind::Woodcutter, 370.5, 272.5, -1.0, 0.0);
     game.put(center, Cargo::HorseCarts, 2);
@@ -915,7 +944,6 @@ fn life(renderer: &mut Renderer, args: &Args) {
         ("life_hens", &(|i: usize, b: &crate::sim::building::Building| b.kind() == Kind::House && b.residents > 0 && hash2(i as u32, 0, 0x60) % 3 == 0) as &dyn Fn(usize, &crate::sim::building::Building) -> bool),
         ("life_dog", &|i: usize, b: &crate::sim::building::Building| b.kind() == Kind::House && b.residents > 0 && hash2(i as u32, 0, 0x60) % 5 == 1),
         ("life_crows", &|_, b: &crate::sim::building::Building| b.kind() == Kind::Farm),
-        ("life_gibbet", &|i: usize, b: &crate::sim::building::Building| b.kind() == Kind::GuardPost && hash2(i as u32, 0, 0x5D) % 2 == 0),
         ("life_well", &|_, b: &crate::sim::building::Building| b.kind() == Kind::Well),
         ("life_stocks", &|_, b: &crate::sim::building::Building| b.kind() == Kind::TownHall),
     ] {
@@ -1097,6 +1125,25 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
+    // The build menu's arms tab.
+    session.menu = Some(4);
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_arms");
+    session.menu = Some(5);
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_military");
+    session.menu = None;
+    // A hauler with a cart, clicked on: where from, where to.
+    session.game.set_stock(Cargo::Carts, 3);
+    for _ in 0..DAY_TICKS {
+        if session.game.npcs.iter().any(|n| n.cart > 0 && n.carry > 0) {
+            break;
+        }
+        session.game.tick();
+    }
+    if let Some(n) = session.game.npcs.iter().find(|n| n.cart > 0) {
+        (session.watched, session.cam.x, session.cam.y) = (Some(n.id), n.x, n.y);
+        snap(&mut session, Input { mx: 400, my: 200, ..Default::default() }, "carter");
+        (session.watched, session.cam.x, session.cam.y) = (None, c, c);
+    }
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
     session.people = false;
@@ -1187,6 +1234,7 @@ fn ui_shots(game: Game, args: &Args) {
         (Kind::Mine, 200, 50, "mine"),
         (Kind::CoalMine, 230, 120, "coal_mine"),
         (Kind::Warehouse, 100, 60, "warehouse"),
+        (Kind::Tavern, 260, 60, "tavern_yard"),
     ] {
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
@@ -1263,7 +1311,7 @@ fn gallery(args: &Args) {
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
     let mut renderer = Renderer::new();
-    // The market, stable, well, guard post and storage yard facing south and turned, and a
+    // The market, stable, well and storage yard facing south and turned, and a
     // dock with its pier out over a pond; and the logistics center.
     for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
         let (s, c) = degrees.to_radians().sin_cos();
@@ -1277,7 +1325,7 @@ fn gallery(args: &Args) {
             w.ground[y * w.size + x] = crate::world::G_WATER;
         }
     }
-    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::GuardPost, 350.5), (Kind::StorageYard, 392.5)] {
+    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::StorageYard, 392.5)] {
         for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
             if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {
@@ -1307,7 +1355,7 @@ fn gallery(args: &Args) {
     }
     // Something in store, for the storage yards' piles to show.
     let yards: Vec<u16> = (0..game.buildings.len() as u16).filter(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::StorageYard)).collect();
-    for (cargo, share) in [(Cargo::Wood, 0.75), (Cargo::Stone, 0.5), (Cargo::Coal, 0.33), (Cargo::Iron, 0.25)] {
+    for (cargo, share) in [(Cargo::Wood, 0.75), (Cargo::Stone, 0.5), (Cargo::Coal, 0.33), (Cargo::IronOre, 0.25)] {
         for &y in &yards {
             game.put(y, cargo, (Kind::StorageYard.store_room(cargo as usize) as f32 * share) as u32);
         }

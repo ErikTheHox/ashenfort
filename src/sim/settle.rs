@@ -96,8 +96,8 @@ impl Game {
                 Kind::Farm => farms += 1,
                 Kind::Hunter => hunters += 1,
                 Kind::Woodcutter => cutters += 1,
-                Kind::Warehouse => stores_coming += !b.built as u32,
-                Kind::StorageYard => yards_coming += !b.built as u32,
+                Kind::Warehouse | Kind::Storehouse => stores_coming += !b.built as u32,
+                Kind::StorageYard | Kind::SmallYard => yards_coming += !b.built as u32,
                 _ => {}
             }
         }
@@ -172,19 +172,47 @@ impl Game {
         let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
         let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
         let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market).map(at).collect();
-        // Woodcutters and mines far off get a storage yard beside them - one
-        // does for all that it brings within reach; anything else far off, a
-        // warehouse, as a yard holds only wood, stone, coal and iron.
-        let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine);
+        // Every mine gets a small yard close by, if no store is near it: its
+        // ore has a place to go at once.
+        let lonely_mines: Vec<(f32, f32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.kind().quarries().is_some())
+            .map(at)
+            .filter(|p| stores.iter().all(|s| (s.0 - p.0).hypot(s.1 - p.1) > MINE_YARD_REACH))
+            .collect();
+        if afford(Kind::SmallYard) && !waiting(Kind::SmallYard) && !lonely_mines.is_empty() && self.found_at(Kind::SmallYard, &lonely_mines, (24.0, 50.0)) {
+            return;
+        }
+        // Woodcutters and charcoal kilns far off get a small yard beside
+        // them - one does for all that it brings within reach; anything else
+        // far off, a storehouse.
+        let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
-        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (44.0, 90.0)) {
+        if afford(Kind::SmallYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::SmallYard, &remote_bulk, (30.0, 70.0)) {
             return;
         }
         let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market && !bulk(b)).map(at).filter(far_off).collect();
-        if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(&remote, &stores) {
+        if afford(Kind::Storehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(Kind::Storehouse, &remote, &stores) {
             return;
         }
-        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse(&producers, &stores) {
+        // A workplace out beyond the town gets a house beside it for its
+        // people, if there is none near.
+        let homes_at: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(at).collect();
+        let far_out: Vec<(f32, f32)> = self
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.kind().jobs() > 0 && !matches!(b.kind(), Kind::Farm | Kind::Market | Kind::Well | Kind::Graveyard | Kind::Logistics))
+            .map(at)
+            .filter(|p| (p.0 - centre.0).hypot(p.1 - centre.1) > town + REMOTE_HOME && homes_at.iter().all(|h| (h.0 - p.0).hypot(h.1 - p.1) > REMOTE_HOME_NEAR))
+            .collect();
+        // (Not held back by the town's own houses waiting to be built.)
+        if spare >= Kind::House.wood_cost() && !far_out.is_empty() && self.found_at(Kind::House, &far_out, (26.0, 110.0)) {
+            return;
+        }
+        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse(Kind::Warehouse, &producers, &stores) {
             return;
         }
         // A tavern for every two hundred people and a market for a village
@@ -227,15 +255,26 @@ impl Game {
                 return;
             }
         }
+        // With iron ore dug, a smelter by the iron mine - and a storage yard
+        // beside it at the same time, for its ore, coal and iron.
+        let iron_mines: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::IronMine).map(at).collect();
+        if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && !iron_mines.is_empty() && self.found_at(Kind::Smelter, &iron_mines, (40.0, 100.0)) {
+            if let Some(s) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Smelter).map(at) {
+                self.found_at(Kind::SmallYard, &[s], (24.0, 46.0));
+            }
+            return;
+        }
+        // While coal is short and the woodpile has wood to spare, a charcoal
+        // burner at the forest's edge.
+        let coal_short = self.coal < hearths as u32 * COAL_PER_HEARTH;
+        if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop && self.found_lodge(Kind::CharcoalBurner, centre, town) {
+            return;
+        }
         if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (48.0, 120.0)) {
             return;
         }
         // A logistics center, once there are carts and people enough to keep them busy.
         if afford(Kind::Logistics) && of(Kind::Logistics) == 0 && pop >= LOGISTICS_PEOPLE && self.carts + self.horse_carts > 0 && self.found_at(Kind::Logistics, &stores, (48.0, 120.0)) {
-            return;
-        }
-        // Guard posts where the roads come into town.
-        if afford(Kind::GuardPost) && of(Kind::GuardPost) < GUARD_POSTS && pop >= GUARD_POST_PEOPLE && self.found_post(centre, town + 30.0) {
             return;
         }
         // Garrisons are the player's to raise. Once there is one, the
@@ -316,52 +355,6 @@ impl Game {
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
     }
 
-    /// A guard post beside a road or a well-trodden path, where it crosses a
-    /// ring around the town - and not by another post.
-    fn found_post(&mut self, centre: (f32, f32), radius: f32) -> bool {
-        const STEPS: usize = 720;
-        let at = |k: usize| {
-            let a = k as f32 / STEPS as f32 * std::f32::consts::TAU;
-            (centre.0 + a.cos() * radius, centre.1 + a.sin() * radius)
-        };
-        let road = |(x, y): (f32, f32)| {
-            self.world.inside(x as i32, y as i32) && {
-                let i = self.world.idx(x as usize, y as usize);
-                is_road(self.world.ground[i], self.world.wear[i]) && !is_water(self.world.ground[i])
-            }
-        };
-        // The middle of each stretch of road on the ring.
-        let mut crossings = Vec::new();
-        let mut run: Option<usize> = None;
-        for k in 0..=STEPS {
-            match (road(at(k % STEPS)), run) {
-                (true, None) => run = Some(k),
-                (false, Some(start)) => {
-                    crossings.push(at((start + k) / 2 % STEPS));
-                    run = None;
-                }
-                _ => {}
-            }
-        }
-        let posts: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::GuardPost).map(|b| (b.pose.x, b.pose.y)).collect();
-        crossings.retain(|&(x, y)| posts.iter().all(|&(px, py)| (px - x).powi(2) + (py - y).powi(2) > 80.0 * 80.0));
-        // The busiest way in first.
-        crossings.sort_by_key(|&(x, y)| std::cmp::Reverse(self.traffic(x, y)));
-        for (x, y) in crossings {
-            // Beside the road, door to it.
-            let (rx, ry) = ((x - centre.0) / radius, (y - centre.1) / radius);
-            for side in [1.0, -1.0, 2.0, -2.0] {
-                let (px, py) = ((x - ry * side * 14.0).floor() + 0.5, (y + rx * side * 14.0).floor() + 0.5);
-                let len = ((x - px).powi(2) + (y - py).powi(2)).sqrt().max(0.1);
-                let pose = Pose { mirror: false, span: 0, kind: Kind::GuardPost, x: px, y: py, dx: (x - px) / len, dy: (y - py) / len };
-                if self.free_ground(&pose) {
-                    return self.place(pose).is_ok();
-                }
-            }
-        }
-        false
-    }
-
     /// A mine on a seam within a walk of the hall, if one can be found.
     fn found_mine(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let Some(ore) = kind.quarries() else { return false };
@@ -425,7 +418,7 @@ impl Game {
     /// A warehouse where it saves the most walking: by one of the given
     /// places goods come from (farms, lodges, mines, workshops), beside a
     /// well-used path, and well away from the stores there already are.
-    fn found_warehouse(&mut self, producers: &[(f32, f32)], stores: &[(f32, f32)]) -> bool {
+    fn found_warehouse(&mut self, kind: Kind, producers: &[(f32, f32)], stores: &[(f32, f32)]) -> bool {
         if producers.is_empty() {
             return false;
         }
@@ -436,7 +429,7 @@ impl Game {
             let r = self.rng.range(48.0, 110.0);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { mirror: false, span: 0, kind: Kind::Warehouse, x, y, dx, dy };
+            let pose = Pose { mirror: false, span: 0, kind, x, y, dx, dy };
             // On the same bank as what it serves.
             if self.over_water((ax, ay), (x, y)) {
                 continue;

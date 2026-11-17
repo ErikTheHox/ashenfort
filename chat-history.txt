@@ -1338,6 +1338,142 @@ Yes do that, pull the latest from git before starting, previous world generation
 2026-11-17 19:49 UTC
 commit and push update all logs and then merge
 
+2026-11-17 19:50 UTC
+pull latest and build it
+
+2026-11-17 20:44 UTC
+what is the text "Your people build only what you mark for 10 more hours
+
+2026-11-17 21:04 UTC
+Farmers need to be able to plant across roads, looks like a walked path right now completely blocks planting. some planting animation would be nice with one of the farmers just foloing lines planting. And we are a gonna need a sorurce of hay early in the game for the horses, either provided in townhall on createtion.
+
+2026-11-17 21:05 UTC
+Guard posts we can drop does not bring value or have any purpose
+
+2026-11-17 21:07 UTC
+Answered:
+  Roads: Grow past, road unsown (Recommended)
+  Sowing: Real rows, one sower (Recommended)
+  Hay: Hall stock + hall mows (Recommended)
+  Guard posts: Remove entirely (Recommended)
+
+2026-11-17 21:07 UTC
+Also allow horses to graze during spring and summer, no need for hay if gras in the pen
+
+2026-11-17 21:08 UTC
+The default "food" icon in the menu can be the bread instead
+
+2026-11-17 21:12 UTC
+Lets introduce a ironsmelter, if autobuilt it will be placed close to a ironmine and a storage for its resources nearby at the same time. icron ignots needs iron ore + coal. make a charcoal burnder, that produces coal from wood, should be a charcol hut, a square dirt camp ten in sweish called "Kål mina". and the burning will be a a large dirt circkle that takes 50 wood, and converts its to coal in 4 days. the single worker will collect wood him self and fill it. coal can be held on site for carts to pick up, site can hold one production syckle worth of coal
+
+2026-11-17 21:12 UTC
+iron ingnots will be what is used for anything that used irone ore before.
+
+2026-11-17 21:13 UTC
+Answered:
+  Smelting: 1 ore + 1 coal (Recommended)
+  Charcoal: 25 coal (Recommended)
+  Name: CHARCOAL BURNER
+  Auto-build: Coal short, forest near (Recommended)
+
+2026-11-17 21:14 UTC
+coal short, and the worksite does not hold down a work slot if not working in it
+
+2026-11-17 21:16 UTC
+Also move the wepon producers to there own bottom menu arms production.
+
+2026-11-17 21:20 UTC
+Remove the square houses, placment stays square. but add T shaped houses. when hovering type out food production done this year from the house farm. Have full house inventory. we want to know what type sof foad a house have. for futher Happy states and bonueses and house upgrades
+
+2026-11-17 21:21 UTC
+Make Town hall not stock material, in the start of the map, storage yards are placed ath the same time as the townhall connected to it
+
+2026-11-17 21:23 UTC
+Storage yards should be able to store any material that is none parisable food. make boxes to represent it. also make the yard have a fixed amout of "space" that can be filled with anything. different materials can have different space sising. make the yard have max 6 different resource types. i square per resource
+
+2026-11-17 21:24 UTC
+Make yards have no entrence when placed, it can be accessed freely, not patable over it , but 2 yards beside eachother should always be accessible accross another yard
+
+2026-11-17 21:26 UTC
+Make coal higher energy like 3x wood. for heating purposes. that will make shar coal burners better to produce it. then burning wood. the mine can produce more coal. as coal will be the prefered heating and production use.
+
+2026-11-17 21:27 UTC
+Why does my "weapong smith" have the text "Making barrels" same as my "arrowsmith"
+
+2026-11-17 21:30 UTC
+Answered:
+  Hall stock: Food + water only (Recommended)
+  Yard goods: All but perishable food (Recommended)
+  Yard space: 100 space, sized goods (Recommended)
+  Coal mine: Twice as much (Recommended)
+
+2026-11-17 21:31 UTC
+Make market stall a single building staffed by 1 person instead. no other thing around i. around the market stall place crates or barrels, to fill up a little bit more, 2 maket stalls beside each other should be a prefered building system. make them thight on clsoe to houses, even eating up the farm areas of houses.
+
+2026-11-17 21:35 UTC
+Make house farms be ble to spawn on ny side of the house. allow fences to be built between house farms and roads
+
+2026-11-17 21:36 UTC
+Make Tavers front area of benches be marked on the rendering as a green dotted area on the placment tool
+
+2026-11-17 21:38 UTC
+We want travelers horses to be visible on the backside of taverns when the arrive on them. als travelers will ride there horses not guide them. imigrants will still guide there horses
+
+2026-11-17 21:41 UTC
+When building remote fishing spots, or farms or work places. some house also can be placed down at the same time. Make a new smaller ware house, a third of the size also, that we can use on this more remove places. same for yards a third of the size or 2 boxes
+
+2026-11-17 21:42 UTC
+In storage boxes on the yars actually allow multiple materials, to make it easier on the game. but wood / stone / ore / coal will take up an entire spot
+
+2026-11-17 21:44 UTC
+make farms more dynamically build, just start with one house as now, the round silo can be placed more freely, the farm can have a slightly larger foot print than its building size to accomidate this, and also add a shed and som boxes/barrels atleast 1 water barrel on any farm. but we want it to have a more living fealing than jsut static layout
+
+2026-11-17 21:45 UTC
+what happend to the chamber of war and other war systems?
+
+2026-11-17 21:50 UTC
+Make the cloads move slighly faster
+
+2026-11-17 21:51 UTC
+Carts that re taken hom during the night should be parked outside the house in the road
+
+2026-11-17 21:52 UTC
+Town hall has a red square in the middle, Bug? remove it. Same for my taver but this square is on one corner of the building
+
+2026-11-17 21:54 UTC
+Ohh. The horse cart was probably dragged around by misstake, i see him shop wood now.
+
+2026-11-17 21:55 UTC
+Lets make the horse cart be returned to the Logistic center when done. make a square outside to let the horse+cart stary outside., give them an area. the hourse cart system is one of the nice we have so want to do that as much as possible for that building
+
+2026-11-17 21:56 UTC
+Also for debugging purposes or understanding to be able to click on npc with cart or hourse wit h cart and wee where they are going, and orging building
+
+2026-11-17 21:58 UTC
+Coal piles can be rouded black bals with shade on the north side, or shading betwen the balls
+
+2026-11-17 22:03 UTC
+Lets rework completely walls. they cant be square segments, they will need procedural generation, reserch and plan this in detail. new building method. click or drag out 2 points then allow to drag the center point with a marker, to create the bending, the wall palisades can be 4 npc wide make it walkable, make the wals walls, and impassible. if the wall is placed across a road a automatic guard house is placed there. plan this out, do tests for it. make sure it also can handle mountiain sides. som auto fill to the mountain or slight overlap into mountain area is wanted
+
+2026-11-17 22:08 UTC
+All mine sites, can have carts, available, if they the worker wants to move something they will use the horse cart with one of the mine horses, an extra can be avialable in the mines. When mines are build a small storage yard  quite close is wanted. if no storage yard is close then it can be promoted for auto construction as well, as this will help alot for the mine production as it will usually be far away.
+
+2026-11-17 22:16 UTC
+Actuall the Drain mills, they should stay drain mills forever, make the weatlands larger in sizes but few of them. also for the drain mills make them farmlads afterward high quality farmlands, they should be marked as such, trees should be shopped down or marked for shopping. make it so that npcs will have to till and build a small dike around the weatlands before the draining can comince, also that npcs needs to dig the water diks that now is currently auto generated. no diks/water paths on roads. Now when dried out and earth works around all of the wetlands, then this area can now only be sued by farms. The farms in general should cover larger areas, they are little to small now i feal.
+
+2026-11-17 22:21 UTC
+Answered:
+  Wall width: 16 px (Recommended)
+  No gate: Let them in the first version just climb the wall, they are skeletons and we will have other enemis that will break wals, moats should also just slow the skeletons, but walls should be realy slow to climb.
+  Earthworks: Drain mill's crew (Recommended)
+  Farm size: Twice (6000 px) (Recommended)
+
+2026-11-17 22:23 UTC
+Also plan up what buildings we can do more dynamic, it have trully hellped with the houses to give this world more life. se what buildings we can do multiple pars. black smiths might be able to walk around outsde between buildings to do work, or the forge visible where he hammers, things like this is things we want, slightly larger building is not an issue if it gives life to the world.
+
+2026-11-17 22:26 UTC
+Also aggresively merge branches when done. if they are merged and have nothing of value delete them. ALso create a CLAUDE.md file and skills for the pixellab. write down imprtant things
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

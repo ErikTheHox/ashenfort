@@ -88,7 +88,7 @@ pub struct Input {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[(&str, Tool)]); 5] = [
+const MENU: [(&str, &[(&str, Tool)]); 6] = [
     (
         "HOMES",
         &[
@@ -120,6 +120,8 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("C COAL", Tool::Build(Kind::CoalMine)),
             ("I IRON", Tool::Build(Kind::IronMine)),
             ("Y SMITHY", Tool::Build(Kind::Smithy)),
+            ("SMELTER", Tool::Build(Kind::Smelter)),
+            ("CHARCOAL", Tool::Build(Kind::CharcoalBurner)),
             ("8 HORSES", Tool::Build(Kind::Stable)),
         ],
     ),
@@ -128,6 +130,8 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
         &[
             ("G STORE", Tool::Build(Kind::Warehouse)),
             ("5 YARD", Tool::Build(Kind::StorageYard)),
+            ("STOREHOUSE", Tool::Build(Kind::Storehouse)),
+            ("SMALL YARD", Tool::Build(Kind::SmallYard)),
             ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
             ("Z BRIDGE", Tool::Build(Kind::Bridge)),
@@ -136,17 +140,21 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
         ],
     ),
     (
-        "MILITARY",
+        "ARMS",
         &[
             ("F4 WEAPONS", Tool::Build(Kind::Weaponsmith)),
             ("F5 ARROWS", Tool::Build(Kind::Arrowsmith)),
+            ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
             ("F6 ARMORY", Tool::Build(Kind::Armory)),
             ("F9 SUPPLY", Tool::Build(Kind::ArrowSupply)),
+        ],
+    ),
+    (
+        "MILITARY",
+        &[
             ("F7 BOWMEN", Tool::Build(Kind::Archery)),
             ("F8 SPEARMEN", Tool::Build(Kind::Barracks)),
             ("F12 SWORDSMEN", Tool::Build(Kind::Swordsmen)),
-            ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
-            ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
             ("WALL", Tool::Build(Kind::Wall)),
             ("MOAT", Tool::Build(Kind::Moat)),
             ("GATE", Tool::Build(Kind::Gate)),
@@ -158,7 +166,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
 /// The building whose picture each category's tab shows.
-const MENU_PICTURES: [Kind; 5] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::GuardPost];
+const MENU_PICTURES: [Kind; 6] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::Weaponsmith, Kind::Tower];
 
 /// A build menu label's key, if it has one, and its name: "H HOUSE",
 /// "F4 WEAPONS", "WALL".
@@ -831,26 +839,25 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'd', [60, 44, 30]), (b'w', [150, 104, 58]), (b'f', [150, 150, 150])],
     ),
+    // Iron ore: a dark lump with rusty veins.
+    (
+        [
+            "............",
+            "............",
+            "....oooo....",
+            "...oaaraoo..",
+            "..oaaaaraao.",
+            ".oaraaaaaaao",
+            ".oaaaaraaaao",
+            "oaaaaaaarbao",
+            "oaraaaaaaaco",
+            ".occcaaaccco",
+            "..oooooooooo",
+            "............",
+        ],
+        &[(b'a', [56, 50, 54]), (b'r', [176, 92, 48]), (b'b', [150, 150, 166]), (b'c', [30, 28, 32])],
+    ),
 ];
-
-/// A spear and shield, for the guard post.
-const SPEAR_ICON: Icon = (
-    [
-        "..........o.",
-        ".........olo",
-        "........olo.",
-        "..oooo.olo..",
-        ".orrrrowo...",
-        ".orryrwo....",
-        ".oryyywo....",
-        ".orrywrro...",
-        ".orrwrrro...",
-        "..owrrro....",
-        ".owooro.....",
-        "ow...o......",
-    ],
-    &[(b'r', [150, 44, 40]), (b'y', [220, 180, 80]), (b'w', [130, 96, 60]), (b'l', [200, 200, 210])],
-);
 
 /// A horse's head, for the horse farm.
 const HORSE_ICON: Icon = (
@@ -1175,13 +1182,13 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
             Kind::Well => format!("ENOUGH FOR {WELL_HOUSES} HOUSES - {} AT THE WATER'S EDGE", WELL_HOUSES * SOURCE_FACTOR as usize),
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
+            Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
     }
     let lines: &[&str] = match kind {
-        Kind::TownHall => &["STORES GOODS - THE VILLAGE EATS HERE", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
-        Kind::GuardPost => &["A GUARD STANDS HERE BY DAY", "PUT IT WHERE A ROAD COMES INTO TOWN"],
+        Kind::TownHall => &["STORES FOOD AND WATER - THE VILLAGE EATS HERE - TWO YARDS COME WITH IT", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MILK, MEAT AND HIDES - HONEY - YARN IN WINTER"],
@@ -1190,10 +1197,13 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Hunter => &["MAKES FOOD FROM GAME, MUSHROOMS AND BERRIES"],
         Kind::Dock => &["MAKES FISH - NOT IN WINTER, WHEN THE WATER IS FROZEN", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
-        Kind::CoalMine => &["MAKES COAL - A LUMP HEATS LIKE 2 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
-        Kind::IronMine => &["MAKES IRON - FOR THE SMITHY", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
-        Kind::StorageYard => &["STORES WOOD, STONE, COAL AND IRON IN THE OPEN", "QUICK AND CHEAP: BUILT BESIDE WOODCUTTERS AND MINES FAR FROM A STORE"],
+        Kind::Storehouse => &["A THIRD OF A WAREHOUSE: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR DOCKS, FORAGERS AND WORKSHOPS"],
+        Kind::SmallYard => &["TWO SQUARES OF A STORAGE YARD: FOR A MINE OR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS CLOSE BY EVERY MINE THAT HAS NO STORE NEAR"],
+        Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE WOODCUTTERS AND MINES FAR FROM A STORE"],
+        Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
@@ -1267,10 +1277,12 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
         Some(Kind::Stable) => &HORSE_ICON,
         Some(Kind::Graveyard) => &GRAVE_ICON,
-        Some(Kind::GuardPost) => &SPEAR_ICON,
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
-        Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
-        Some(Kind::StorageYard) => &ICONS[Cargo::Wood as usize],
+        Some(Kind::IronMine) => &ICONS[Cargo::IronOre as usize],
+        Some(Kind::Smelter) => &ICONS[Cargo::Iron as usize],
+        Some(Kind::CharcoalBurner) => &ICONS[Cargo::Coal as usize],
+        Some(Kind::StorageYard | Kind::SmallYard) => &ICONS[Cargo::Wood as usize],
+        Some(Kind::Storehouse) => &ICONS[Cargo::Barrels as usize],
         Some(Kind::Carpenter) => &ICONS[Cargo::Barrels as usize],
         Some(Kind::Logistics) => &ICONS[Cargo::HorseCarts as usize],
         Some(Kind::Weaponsmith | Kind::Barracks) => &ICONS[Cargo::Spears as usize],
@@ -1387,8 +1399,11 @@ pub struct Session {
     /// The building whose card is pinned at the right: a store (whose goods
     /// can be clicked to set what it gathers and sends away) or a house.
     pub pinned: Option<u16>,
+    /// A villager with a cart, clicked on: where they come from and are going
+    /// is shown (by the villager's id).
+    pub watched: Option<u32>,
     /// The build menu's open category, if any.
-    menu: Option<usize>,
+    pub menu: Option<usize>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
     /// twice as large; the menus and the top bar stay as they are.
     pub magnified: bool,
@@ -1488,6 +1503,7 @@ impl Session {
             people: false,
             war: false,
             pinned: None,
+            watched: None,
             menu: None,
             magnified: false,
             zoomed: Frame::new(1, 1),
@@ -1553,6 +1569,7 @@ impl Session {
                 }
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
+                Key::Cancel if self.tool == Tool::None && self.watched.is_some() => self.watched = None,
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
@@ -1783,10 +1800,17 @@ impl Session {
                 (self.war, self.pinned) = (!self.war, None);
             }
             Tool::None if input.left_pressed && !over_ui => {
+                // A villager with a cart or a horse cart, close under the
+                // click: where it comes from and goes is shown.
+                let near = |n: &&crate::sim::npc::Npc| (n.x - wx).hypot(n.y - wy);
+                let carter = self.game.npcs.iter().filter(|n| n.cart > 0).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| near(n) < 6.0).map(|n| n.id);
+                self.watched = carter;
                 let hit = self.game.building_at(wx, wy);
                 // A store or a house: its card pinned, or unpinned.
                 let carded = hit.filter(|&i| self.card(i, true).is_some());
-                if hit.is_some() && hit == self.game.hall {
+                if carter.is_some() {
+                    self.pinned = None;
+                } else if hit.is_some() && hit == self.game.hall {
                     self.people = !self.people;
                     self.pinned = hit.filter(|_| self.people);
                 } else if carded.is_some() {
@@ -1878,6 +1902,28 @@ impl Session {
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
+            // A watched carter: where it set out from, and a dotted line to
+            // where it is going, both buildings marked.
+            if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
+                let building = |i: u16| self.game.buildings.get(i as usize).and_then(|b| b.as_ref());
+                if let Some(b) = building(n.from) {
+                    self.draw_ghost(&b.pose, false, target);
+                }
+                if let Some(b) = building(n.dest) {
+                    self.draw_ghost(&b.pose, true, target);
+                    let (dx, dy) = b.door_px();
+                    let steps = ((dx - n.x).hypot(dy - n.y) / 3.0) as i32;
+                    for k in 0..steps {
+                        let t = k as f32 / steps.max(1) as f32;
+                        let (fx, fy) = self.cam.to_frame(target.w, target.h, n.x + (dx - n.x) * t, n.y + (dy - n.y) * t);
+                        target.blend(fx, fy, [120, 220, 120], 220);
+                    }
+                }
+                let (fx, fy) = self.cam.to_frame(target.w, target.h, n.x, n.y);
+                for (ox, oy) in [(-3, -3), (3, -3), (-3, 3), (3, 3)] {
+                    target.blend(fx + ox, fy + oy, [250, 220, 120], 230);
+                }
+            }
             // The rally flags and the spawn point; and a flag in hand.
             self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint).then_some((wx, wy)));
         }
@@ -1907,6 +1953,26 @@ impl Session {
             }
         }
 
+        // The watched carter's note, at the top left: what it carries, from
+        // where and to where.
+        if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
+            let name = |i: u16| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).map_or("NOWHERE".to_string(), |b| b.kind().name().to_string());
+            let mut lines = vec![if n.cart == 2 { "A HAULER WITH A HORSE CART".to_string() } else { "A HAULER WITH A HAND CART".to_string() }];
+            lines.push(if n.carry > 0 { format!("CARRYING {} {}", n.carry, n.cargo.name()) } else { "EMPTY".to_string() });
+            lines.push(format!("FROM {}", name(n.from)));
+            lines.push(format!("TO {}", name(n.dest)));
+            if n.drop != crate::sim::building::NONE && n.drop != n.dest {
+                lines.push(format!("THEN ON TO {}", name(n.drop)));
+            }
+            lines.push("ESC OR A CLICK ELSEWHERE LETS IT GO".to_string());
+            let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
+            let (x, y) = (4, TOP_BAR + 4);
+            art::note_box(ui, x, y, w, h);
+            for (k, line) in lines.iter().enumerate() {
+                text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, ink(if k == 0 { INK } else { DIM }));
+            }
+        }
         if let Some(card) = hover_card {
             let (w, h) = card.size();
             let x = (input.mx - w / 2).clamp(1, (fw as i32 - w - 1).max(1));
@@ -2024,9 +2090,13 @@ impl Session {
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
-            Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
+            Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
+            Kind::Smelter => format!("{workers} - {} ORE TO WORK ON{held}", b.input),
+            Kind::CharcoalBurner if b.kiln > 0 => format!("{workers} - THE KILN IS BURNING: {:.1} DAYS LEFT", b.kiln as f32 / DAY_TICKS as f32),
+            Kind::CharcoalBurner if b.stored > 0 => format!("{workers} - {} COAL WAITING TO BE FETCHED", b.stored),
+            Kind::CharcoalBurner => format!("{workers} - {} OF {KILN_WOOD} WOOD STACKED IN THE KILN", b.input),
             Kind::Carpenter => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Market if b.workers == 0 => "MARKET - NOBODY TO MIND THE STALLS".to_string(),
             Kind::Market => format!("{workers} - {} COIN TAKEN", g.coin),
@@ -2037,9 +2107,13 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
-            Kind::Bridge | Kind::GuardPost | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
+            Kind::Bridge | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
-            Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
+            // What it makes is whatever the garrisons are furthest short of now.
+            Kind::Weaponsmith | Kind::Arrowsmith => match g.armament(kind) {
+                Some(arms) => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", arms.name(), b.input),
+                None => format!("{workers} - NOTHING WANTED - {} WOOD TO WORK ON{held}", b.input),
+            },
             Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
@@ -2502,6 +2576,29 @@ impl Session {
                     // (A fire pit is round: it has no front.)
                     if !matches!(pose.kind, Kind::FirePit | Kind::Well | Kind::Bridge) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
+                    }
+                }
+            }
+        }
+        // A tavern's drinking yard before it, where the benches go: a green
+        // dotted area (red where the tavern cannot go).
+        if pose.kind == Kind::Tavern {
+            let (u0, u1, v0, v1) = (-27.5, 27.5, front + 0.5, front + 13.5);
+            let r = ((pose.radius() + 20.0) / z).ceil() as i32 + 1;
+            let dot = if ok { [110, 230, 110] } else { color };
+            for fy in cy - r..=cy + r {
+                for fx in cx - r..=cx + r {
+                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                    let (u, v) = pose.local(wx, wy);
+                    if u < u0 || u > u1 || v < v0 || v > v1 {
+                        continue;
+                    }
+                    let edge = z.max(1.0);
+                    let rim = u - u0 < edge || u1 - u < edge || v - v0 < edge || v1 - v < edge;
+                    if rim && (fx + fy).rem_euclid(3) == 0 {
+                        frame.blend(fx, fy, dot, 220);
+                    } else if !rim {
+                        frame.blend(fx, fy, dot, 35);
                     }
                 }
             }

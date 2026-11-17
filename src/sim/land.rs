@@ -177,7 +177,7 @@ impl Game {
                 let fields = self.farm_potential(b.pose.x, b.pose.y, Some(index)).feeds * YEAR_DAYS;
                 (fields as f32 * (100 + s.bonus) as f32 / 100.0).max(0.0)
             }
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => worked(MINE_TICKS as f32 / (self.mine_yield(b) * self.tool_pace)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => worked(MINE_TICKS as f32 / (self.mine_pace(b) * self.tool_pace)),
             Kind::Well => worked(WELL_TICKS as f32) * if b.water <= WELL_SOURCE { SOURCE_FACTOR as f32 } else { 1.0 },
             Kind::Dock => {
                 // Three seasons on open water: the salmon run at three times
@@ -203,6 +203,11 @@ impl Game {
     pub fn mine_yield(&self, b: &Building) -> f32 {
         let age = self.clock.day().saturating_sub(b.since) as f32 / (MINE_DECLINE_YEARS * YEAR_DAYS) as f32;
         (1.0 - 0.5 * age.min(1.0)) * if self.horsed(b) { HORSE_BOOST } else { 1.0 }
+    }
+
+    /// How fast a mine digs: its yield, and a coal mine twice over.
+    pub fn mine_pace(&self, b: &Building) -> f32 {
+        self.mine_yield(b) * if b.kind() == Kind::CoalMine { COAL_MINE_PACE } else { 1.0 }
     }
 
     /// The finished mines, oldest first.
