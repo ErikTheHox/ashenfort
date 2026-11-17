@@ -120,6 +120,8 @@ impl Pal {
             ground[G_DEEP as usize][lvl] = deep;
             // An old road: packed earth, as a worn road at its most.
             ground[G_ROAD as usize][lvl] = ramp(bare);
+            // A ditch: water running thin over a muddy bed.
+            ground[G_DITCH as usize][lvl] = mix(water, [150, 178, 190], 0.3);
         }
 
         // --- Trees ----------------------------------------------------------

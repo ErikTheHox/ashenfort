@@ -348,6 +348,16 @@ pub const WATER_REACH: f32 = 200.0;
 pub const WATER_DRY: i32 = 10;
 /// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
 pub const MILL_WATER: f32 = 30.0;
+/// A drain mill stands by the river at the edge of a marsh. Once built it
+/// digs DRAIN_DITCHES ditches out through the marsh toward the mill over
+/// DITCH_TICKS, then dries the marsh joined to it within DRAIN_REACH,
+/// farthest first and the mill's own ground last: DRAIN_NORMAL pixels take
+/// a year (a smaller marsh is done sooner, never under a season). Drained
+/// ground is lush grass for good; the mill then grinds as a windmill.
+pub const DRAIN_REACH: f32 = 220.0;
+pub const DRAIN_DITCHES: usize = 6;
+pub const DITCH_TICKS: u64 = 2 * DAY_TICKS as u64;
+pub const DRAIN_NORMAL: u64 = 20_000;
 
 /// Villagers build a wooden bridge over the river once they are this many,
 /// and another for every PEOPLE_PER_BRIDGE more, at least BRIDGE_SPACING

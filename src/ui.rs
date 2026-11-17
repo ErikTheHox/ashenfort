@@ -105,6 +105,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("U FORAGER", Tool::Build(Kind::Hunter)),
             ("O DOCK", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
+            ("DRAIN MILL", Tool::Build(Kind::DrainMill)),
             ("B BAKERY", Tool::Build(Kind::Bakery)),
             ("6 BREWERY", Tool::Build(Kind::Brewery)),
         ],
@@ -1133,6 +1134,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         Kind::Swordsmen => &["RECRUITS AND HOUSES UP TO 60 SWORDSMEN", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
         Kind::Wall => &["A PALISADE: CLICK WHERE IT STARTS, THEN WHERE EACH LENGTH ENDS - DRAG THAT CLICK TO BEND IT - RIGHT CLICK TO STOP", "THE DEAD MUST GO ROUND, OR BURN THEIR WAY THROUGH - 6 WOOD EVERY 24 PX"],
+        Kind::DrainMill => &["BY THE RIVER, AT A MARSH: DIGS DITCHES, THEN DRIES THE MARSH FOR GOOD - ABOUT A YEAR", "THE FAR EDGE DRIES FIRST, THE MILL'S GROUND LAST; THEN IT GRINDS AS A WINDMILL"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "NEAR A WALL IT FOLLOWS IT; A GAP IS LEFT BEFORE EACH GATE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["SET INTO A WALL: THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["THE GUARDS ON DUTY MAN IT: 4 BOWS ON TOP, SHOOTING HALF AS FAR AGAIN", "KEEPS 1200 ARROWS - 5 TIMES WHAT ITS ARCHERS CARRY - AND GATHERS THEM"],
@@ -1200,7 +1202,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
-        Some(Kind::Moat) => &ICONS[Cargo::Water as usize],
+        Some(Kind::Moat | Kind::DrainMill) => &ICONS[Cargo::Water as usize],
         Some(Kind::Tower) => &ICONS[Cargo::Bows as usize],
         Some(Kind::Archery) => &ICONS[Cargo::Bows as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
@@ -1867,6 +1869,15 @@ impl Session {
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("FIELD CAMP{held} - SUPPLIES FOR THE SOLDIERS STANDING HERE"),
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::DrainMill => match b.drain.as_deref() {
+                None => "DRAIN MILL - ABOUT TO START".to_string(),
+                Some(d) if d.dug < d.ditch.len() => format!("DRAIN MILL - DIGGING ITS DITCHES: {} OF {} PX", d.dug, d.ditch.len()),
+                Some(d) => {
+                    let gone = g.clock.tick.saturating_sub(d.from + DITCH_TICKS);
+                    let days = d.takes().saturating_sub(gone).div_ceil(DAY_TICKS as u64);
+                    format!("DRAIN MILL - {:.0}% OF THE MARSH DRY, ABOUT {days} DAYS TO GO", d.done() * 100.0)
+                }
+            },
             Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
         }
     }

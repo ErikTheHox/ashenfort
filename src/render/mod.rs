@@ -808,8 +808,9 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let z = cam.zoom as f32;
     let w = &game.world;
     for (i, b) in game.buildings.iter().enumerate() {
-        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Mill) else { continue };
-        if b.water <= crate::config::MILL_WATER {
+        let Some(b) = b.as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Mill | Kind::DrainMill)) else { continue };
+        // (A drain mill pumps by the wind: sails, though it stands by the water.)
+        if b.kind() == Kind::Mill && b.water <= crate::config::MILL_WATER {
             // A watermill: its wheel stands across the water's edge on the
             // side nearest the water, on an axle from the tower wall. From
             // above a wheel is a rectangle - its width along the axle, its

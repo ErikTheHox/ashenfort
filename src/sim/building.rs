@@ -58,6 +58,8 @@ pub enum Kind {
     WarStable,
     // A ditch of water before the walls.
     Moat,
+    // A windmill by the river that drains a marsh, then grinds.
+    DrainMill,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -81,7 +83,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 40;
+pub const KINDS: usize = 41;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -252,6 +254,7 @@ impl Kind {
             Kind::Warehouse => "WAREHOUSE",
             Kind::Tavern => "TAVERN",
             Kind::Mill => "MILL",
+            Kind::DrainMill => "DRAIN MILL",
             Kind::Bakery => "BAKERY",
             Kind::Market => "MARKET",
             Kind::Dock => "FISHING DOCK",
@@ -300,7 +303,7 @@ impl Kind {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
-            Kind::Mill => &MILL,
+            Kind::Mill | Kind::DrainMill => &MILL,
             Kind::Bakery => &BAKERY,
             Kind::Market => &MARKET,
             Kind::Dock => &DOCK,
@@ -375,7 +378,7 @@ impl Kind {
             Kind::Well => 1600,
             Kind::Woodcutter | Kind::Hunter => 2880,
             Kind::Tavern => 14400,
-            Kind::Warehouse | Kind::Mill => 12800,
+            Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower | Kind::ChamberOfWar => 9600,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 12800,
@@ -398,7 +401,7 @@ impl Kind {
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
-            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
+            Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
             Kind::Bridge => 50,
@@ -992,11 +995,11 @@ impl Pose {
                 }
             }
             // A round tower under a red cap tiled in rings, and the shed beside it.
-            (Kind::Mill, 0) => {
+            (Kind::Mill | Kind::DrainMill, 0) => {
                 let d = (pu * pu + pv * pv).sqrt();
                 if d < 1.5 { M_RIDGE } else { texture(roof(2, (pu * right + pv * front) / d), 2, d, pv.atan2(pu) * d, 0) }
             }
-            (Kind::Mill, _) => gable_v(1),
+            (Kind::Mill | Kind::DrainMill, _) => gable_v(1),
             // The bakehouse, and behind it the oven of coursed stone with its fire showing.
             (Kind::Bakery, 0) => gable_u(1),
             (Kind::Bakery, _) => {
@@ -1288,10 +1291,23 @@ impl Pose {
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
                 reason = Some("CANNOT BUILD ON WATER");
+            } else if self.kind == Kind::DrainMill && world.ground[i] == G_MARSH {
+                // (A drain mill may stand in the marsh it is to drain.)
             } else if !can_build(world.ground[i]) {
                 reason = Some("TOO WET TO BUILD HERE");
             }
         });
+        if self.kind == Kind::DrainMill && reason.is_none() {
+            let mut river = false;
+            self.pixels(3.0, |x, y, _, _| river |= world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)]));
+            let r = 40i32;
+            let marsh = (-r..=r).any(|dy| (-r..=r).any(|dx| dx * dx + dy * dy <= r * r && world.inside(self.x as i32 + dx, self.y as i32 + dy) && world.ground[world.idx((self.x as i32 + dx) as usize, (self.y as i32 + dy) as usize)] == G_MARSH));
+            if !river {
+                reason = Some("A DRAIN MILL MUST STAND BY THE RIVER");
+            } else if !marsh {
+                reason = Some("NO MARSH HERE TO DRAIN");
+            }
+        }
         let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);
         if dock && !is_water(world.ground[world.idx(tx as usize, ty as usize)]) {
             reason = Some("THE PIER MUST REACH OPEN WATER");
@@ -2020,6 +2036,8 @@ pub struct Building {
     /// comes to (never `Auto`).
     pub policy: [Flow; GOODS],
     pub flow: [Flow; GOODS],
+    /// A drain mill's work: the marsh it is drying and its ditches.
+    pub drain: Option<Box<super::drain::Drain>>,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Where a woodcutter's or forager's people have worked lately.

@@ -14,6 +14,7 @@ mod settle;
 pub mod sweep;
 pub mod dead;
 pub mod war;
+pub mod drain;
 mod wild;
 
 use crate::config::*;
@@ -149,6 +150,8 @@ pub struct Game {
     pub skeletons: Vec<dead::Skeleton>,
     pub raid_from: Option<(f32, f32)>,
     pub raids_sent: u32,
+    /// Marshes drained by drain mills, all told.
+    pub drained: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
     pub raids: bool,
@@ -332,6 +335,7 @@ impl Game {
             skeletons: Vec::new(),
             raid_from: None,
             raids_sent: 0,
+            drained: 0,
             next_skeleton: 0,
             raids: false,
             killed: 0,
@@ -479,6 +483,9 @@ impl Game {
         // The day turns at midnight, and with it everyone's age.
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
+        }
+        if tick % 20 == 13 {
+            self.drain_marshes();
         }
         if tick % LEVY_TICKS == 29 {
             self.recruit();
@@ -1279,6 +1286,7 @@ impl Game {
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
+            drain: None,
             seat_next: 0,
             levy: 0,
             levy_workers: false,

@@ -54,7 +54,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 bridge += 1;
             } else if is_water(g) {
                 water += 1;
-            } else if g == G_MARSH {
+            } else if g == G_MARSH || g == G_DITCH {
                 marsh += 1;
             } else if g == G_ROAD {
                 road += 1;

@@ -436,6 +436,40 @@ pub fn run(args: &Args) {
             renderer.war_map = false;
             println!("{} soldiers, {} lances, camp: {}", game.soldiers.len(), game.lances.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
         }
+        "drain" => {
+            // A river with marsh on its east bank and a drain mill on the
+            // bank: its ditches dug, the marsh half dry, and drained.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 440.5, y: 256.5, dx: -1.0, dy: 0.0 });
+            for y in 0..512usize {
+                for x in 160..184usize {
+                    game.world.ground[y * 512 + x] = crate::world::G_WATER;
+                }
+                // A ragged edge to the marsh.
+                let edge = 300 + ((y as f32 * 0.07).sin() * 18.0 + (y as f32 * 0.19).cos() * 7.0) as usize;
+                for x in 184..edge {
+                    if (150..360).contains(&y) {
+                        game.world.ground[y * 512 + x] = crate::world::G_MARSH;
+                    }
+                }
+            }
+            let m = game.place_built(Pose { mirror: false, span: 0, kind: Kind::DrainMill, x: 196.5, y: 256.5, dx: 1.0, dy: 0.0 }).unwrap_or(0);
+            let mut frame = Frame::new(240, 135);
+            let cam = Camera { x: 250.0, y: 256.0, zoom: 2 };
+            let shot = |game: &mut Game, renderer: &mut Renderer, frame: &mut Frame, ticks: u64, name: &str| {
+                for _ in 0..ticks {
+                    game.tick();
+                }
+                renderer.render(game, &cam, frame, 0.0);
+                save_png(frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            };
+            shot(&mut game, &mut renderer, &mut frame, DITCH_TICKS + 40, "drain_ditches");
+            let takes = game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).map_or(0, |d| d.takes());
+            shot(&mut game, &mut renderer, &mut frame, takes / 2, "drain_half");
+            shot(&mut game, &mut renderer, &mut frame, takes / 2 + 200, "drain_done");
+            println!("drain mill now a {}", game.buildings[m as usize].as_ref().map_or("?", |b| b.kind().name()));
+        }
         "flip" => {
             // Pairs placed plain and flipped (R/F): a horse farm, a brewery,
             // a war stable - each pair mirror images.

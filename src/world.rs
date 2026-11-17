@@ -18,19 +18,20 @@ pub const G_MARSH: u8 = 8; // very slow, and too wet to build on
 pub const G_WATER: u8 = 9;
 pub const G_DEEP: u8 = 10;
 pub const G_ROAD: u8 = 11; // an old road: packed for good, never grown over
-pub const GROUND_KINDS: usize = 12;
-pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road"];
+pub const G_DITCH: u8 = 12; // a drain mill's ditch: a thin stream, waded slowly, never built on
+pub const GROUND_KINDS: usize = 13;
+pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "marsh", "water", "deep", "road", "ditch"];
 
 /// How well crops do on this ground, 0..=100. Zero: nothing grows.
 #[inline]
 pub fn fertility(g: u8) -> u32 {
-    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
+    [100, 50, 75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0][g as usize]
 }
 
 /// Walking speed on this ground relative to grass.
 #[inline]
 pub fn pace(g: u8) -> f32 {
-    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE][g as usize]
+    [1.0, 1.0, 1.0, 0.85, 0.85, 0.85, 0.75, 0.9, 0.5, 0.3, 0.3, OLD_ROAD_PACE, 0.5][g as usize]
 }
 
 #[inline]
@@ -423,7 +424,7 @@ impl River {
 pub const RELIEF_CELL: usize = 16;
 
 /// How readily trees grow on each ground type.
-const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0];
+const TREE_FACTOR: [f32; GROUND_KINDS] = [1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0];
 
 #[inline]
 pub fn is_water(g: u8) -> bool {

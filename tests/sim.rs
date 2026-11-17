@@ -2175,3 +2175,47 @@ fn the_next_raid_is_foretold() {
     assert_eq!(later, game.first_raid() + RAIDS_EAST * RAID_DAYS);
     assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
 }
+
+/// A drain mill by the river digs ditches out through the marsh, then dries
+/// it - the far edge first, its own ground last - for good, and becomes a
+/// windmill. Away from the river it cannot be built.
+#[test]
+fn a_drain_mill_dries_its_marsh_for_good() {
+    let mut game = bare_game(58);
+    game.place_built(pose(Kind::TownHall, 420.0, 256.0, -1.0, 0.0)).unwrap();
+    // A river at x 190..210, marsh on its east bank.
+    for y in 0..512 {
+        for x in 190..210 {
+            game.world.ground[y * 512 + x] = G_WATER;
+        }
+        for x in 210..300 {
+            if (170..340).contains(&y) {
+                game.world.ground[y * 512 + x] = G_MARSH;
+            }
+        }
+    }
+    let marsh = |game: &Game| (0..512 * 512).filter(|&i| game.world.ground[i] == G_MARSH).count();
+    let before = marsh(&game);
+    assert!(game.check_place(&pose(Kind::DrainMill, 280.0, 250.0, 1.0, 0.0)).is_err(), "away from the river: refused");
+    let m = game.place_built(pose(Kind::DrainMill, 222.0, 250.0, 1.0, 0.0)).expect("on the bank, in the marsh");
+    // The ditches first.
+    run(&mut game, DITCH_TICKS as u32 + 40);
+    let ditches: Vec<usize> = (0..512 * 512).filter(|&i| game.world.ground[i] == G_DITCH).collect();
+    let far = |i: &usize| ((i % 512) as f32 - 222.0).hypot((i / 512) as f32 - 250.0);
+    assert!(ditches.iter().any(|i| far(i) > 60.0), "ditches dug well out into the marsh ({} px)", ditches.len());
+    // Partway: the far marsh dry, the near not yet.
+    let takes = game.buildings[m as usize].as_ref().unwrap().drain.as_ref().unwrap().takes() as u32;
+    run(&mut game, takes / 2);
+    let left: Vec<usize> = (0..512 * 512).filter(|&i| game.world.ground[i] == G_MARSH).collect();
+    assert!(left.len() < before * 3 / 4 && !left.is_empty(), "drying: {} of {before} left", left.len());
+    let nearest_dry = (0..512 * 512).filter(|&i| game.world.ground[i] == G_GRASS && (210..300).contains(&(i % 512)) && (170..340).contains(&(i / 512))).map(|i| far(&i)).fold(f32::MAX, f32::min);
+    assert!(left.iter().all(|i| far(i) <= nearest_dry + 1.5), "the far edge dries first");
+    // Done: dry for good, and a windmill.
+    run(&mut game, takes / 2 + 200);
+    assert_eq!(marsh(&game), 0, "all the marsh drained");
+    let b = game.buildings[m as usize].as_ref().unwrap();
+    assert_eq!(b.kind(), Kind::Mill, "a windmill now");
+    assert!(b.water > MILL_WATER, "with sails, not a wheel");
+    run(&mut game, DAY_TICKS);
+    assert_eq!(marsh(&game), 0, "and it stays dry");
+}
