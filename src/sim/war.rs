@@ -38,6 +38,36 @@ pub enum Duty {
     Refill,
 }
 
+/// How a garrison's soldiers meet the dead, as in the player's orders.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    /// Hold the ground: never move off it; fight what comes into reach.
+    Hold,
+    /// Go out against the dead within CLOSE_REACH, then come back.
+    Close,
+    /// Go out against the dead anywhere on the map.
+    World,
+}
+
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Hold => "HOLD",
+            Mode::Close => "CLOSE",
+            Mode::World => "WORLD",
+        }
+    }
+
+    /// The next one round, for the player's button.
+    pub fn next(self) -> Mode {
+        match self {
+            Mode::Hold => Mode::Close,
+            Mode::Close => Mode::World,
+            Mode::World => Mode::Hold,
+        }
+    }
+}
+
 /// A lance: up to LANCE_SIZE soldiers who form up at a garrison and go out
 /// together after the dead - a front line of spearmen and the bowmen in rows
 /// behind it.
@@ -52,6 +82,12 @@ pub struct Lance {
     /// The way to the dead, and the cell it leads to.
     field: Option<Field>,
     goal: (i32, i32),
+    /// The garrison its soldiers are from, and where the lance stands when
+    /// not fighting: the garrison's rally point (then it stays out), or its
+    /// door (then it goes back in when done).
+    pub garrison: u16,
+    pub home: (f32, f32),
+    pub stationed: bool,
 }
 
 /// An arrow in flight.
@@ -574,43 +610,75 @@ impl Game {
         }
     }
 
-    /// While any of the dead are within THREAT_RADIUS of the town hall, the
-    /// soldiers at their garrisons form lances: up to LANCE_FRONT spearmen
-    /// and the rest of LANCE_SIZE bowmen - three bows to a spear - each lance
-    /// mustering at the door of its first man's garrison.
-    fn form_lances(&mut self) {
-        let (cx, cy) = self.centre();
-        if !self.dead_near(cx, cy, THREAT_RADIUS) {
-            return;
+    /// Sets how a garrison's soldiers meet the dead.
+    pub(super) fn set_mode(&mut self, g: u16, mode: Mode) -> Result<(), &'static str> {
+        let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
+        b.mode = mode;
+        Ok(())
+    }
+
+    /// Sets where a garrison's soldiers stand: they march out to it and stay
+    /// there, on duty; with none, they go back in.
+    pub(super) fn set_rally(&mut self, g: u16, at: Option<(f32, f32)>) -> Result<(), &'static str> {
+        if let Some((x, y)) = at
+            && (!self.world.inside(x as i32, y as i32) || is_water(self.world.ground[self.world.idx(x as usize, y as usize)]))
+        {
+            return Err("SOLDIERS CANNOT STAND THERE");
         }
-        // (Those still coming in from drill join once they are indoors.)
-        let free = |front: bool| -> Vec<usize> {
-            (0..self.soldiers.len())
-                .filter(|&i| {
-                    let s = &self.soldiers[i];
-                    s.lance == NONE && s.arm.front() == front && !s.drilling && matches!(s.duty, Duty::Garrison | Duty::ToGarrison)
-                })
-                .collect()
+        let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
+        b.rally = at;
+        Ok(())
+    }
+
+    /// The nearest of the dead a garrison's soldiers standing at `home`
+    /// would go out against, by its mode: none when holding, those within
+    /// CLOSE_REACH when close, any when the world is theirs.
+    pub(super) fn quarry(&self, mode: Mode, home: (f32, f32)) -> Option<(f32, f32)> {
+        let reach = match mode {
+            Mode::Hold => return None,
+            Mode::Close => CLOSE_REACH,
+            Mode::World => f32::MAX,
         };
-        let (mut spears, mut bows) = (free(true), free(false));
-        while !spears.is_empty() || !bows.is_empty() {
-            let front: Vec<usize> = spears.drain(..spears.len().min(LANCE_FRONT)).collect();
-            let back: Vec<usize> = bows.drain(..bows.len().min(LANCE_SIZE - front.len())).collect();
-            let first = front.first().or(back.first()).copied().unwrap_or(0);
-            let muster = self.buildings.get(self.soldiers[first].garrison as usize).and_then(|b| b.as_ref()).map_or((cx, cy), |b| b.door_px());
-            let k = self.lances.len() as u16;
-            let mut members = Vec::new();
-            for &i in front.iter().chain(back.iter()) {
-                let s = &mut self.soldiers[i];
-                // Out of the door, if they were inside.
-                if s.duty == Duty::Garrison {
-                    (s.x, s.y) = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map_or(muster, |b| b.door_px());
-                }
-                (s.lance, s.duty, s.drilling) = (k, Duty::Line, false);
-                s.path.clear();
-                members.push(s.id);
+        self.skeletons.iter().map(|d| (d.x, d.y)).filter(|d| (d.0 - home.0).hypot(d.1 - home.1) < reach).min_by(|a, b| (a.0 - home.0).hypot(a.1 - home.1).total_cmp(&(b.0 - home.0).hypot(b.1 - home.1)))
+    }
+
+    /// Each garrison's soldiers indoors form lances at its door: always, if
+    /// it has a rally point - they march out to it and stay there - and else
+    /// when there are dead for them to go out against (`quarry`). A lance
+    /// is spearmen and swordsmen in front, bowmen behind, up to LANCE_SIZE.
+    fn form_lances(&mut self) {
+        for g in 0..self.buildings.len() {
+            let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
+            let (door, mode, rally) = (b.door_px(), b.mode, b.rally);
+            let (home, stationed) = (rally.unwrap_or(door), rally.is_some());
+            if !stationed && self.quarry(mode, home).is_none() {
+                continue;
             }
-            self.lances.push(Lance { members, anchor: muster, facing: (0.0, 1.0), mustering: Some(self.clock.tick), field: None, goal: (-1, -1) });
+            // (Those still coming in from drill join once they are indoors.)
+            let free = |front: bool| -> Vec<usize> {
+                (0..self.soldiers.len())
+                    .filter(|&i| {
+                        let s = &self.soldiers[i];
+                        s.garrison == g as u16 && s.lance == NONE && s.arm.front() == front && !s.drilling && s.duty == Duty::Garrison
+                    })
+                    .collect()
+            };
+            let (mut spears, mut bows) = (free(true), free(false));
+            while !spears.is_empty() || !bows.is_empty() {
+                let front: Vec<usize> = spears.drain(..spears.len().min(LANCE_FRONT)).collect();
+                let back: Vec<usize> = bows.drain(..bows.len().min(LANCE_SIZE - front.len())).collect();
+                let k = self.lances.len() as u16;
+                let mut members = Vec::new();
+                for &i in front.iter().chain(back.iter()) {
+                    let s = &mut self.soldiers[i];
+                    // Out of the door.
+                    (s.x, s.y) = door;
+                    (s.lance, s.duty, s.drilling) = (k, Duty::Line, false);
+                    s.path.clear();
+                    members.push(s.id);
+                }
+                self.lances.push(Lance { members, anchor: door, facing: (0.0, 1.0), mustering: Some(self.clock.tick), field: None, goal: (-1, -1), garrison: g as u16, home, stationed });
+            }
         }
     }
 
@@ -619,26 +687,48 @@ impl Game {
     /// halting when they are near - the front line close up, a lance of
     /// bowmen alone at a distance. With no dead left near the town, home.
     fn step_lances(&mut self) {
-        let (cx, cy) = self.centre();
         let mut k = 0;
         while k < self.lances.len() {
             let ids: std::collections::HashSet<u32> = self.soldiers.iter().map(|s| s.id).collect();
             self.lances[k].members.retain(|id| ids.contains(id));
-            let threat = self.dead_near(cx, cy, THREAT_RADIUS * 1.2);
-            if self.lances[k].members.is_empty() || !threat {
-                self.stand_down(k);
-                continue;
-            }
-            let lance = &self.lances[k];
-            let target = self.skeletons.iter().map(|d| (d.x, d.y)).min_by(|a, b| {
-                let da = (a.0 - lance.anchor.0).powi(2) + (a.1 - lance.anchor.1).powi(2);
-                let db = (b.0 - lance.anchor.0).powi(2) + (b.1 - lance.anchor.1).powi(2);
-                da.total_cmp(&db)
-            });
-            let Some(target) = target else {
+            // The garrison's orders: how to meet the dead, and where to stand.
+            let g = self.lances[k].garrison;
+            let orders = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| (b.mode, b.rally, b.door_px()));
+            let Some((mode, rally, door)) = orders.filter(|_| !self.lances[k].members.is_empty()) else {
                 self.stand_down(k);
                 continue;
             };
+            // Stationed with no rally point any more: back to the garrison.
+            if self.lances[k].stationed && rally.is_none() {
+                self.stand_down(k);
+                continue;
+            }
+            let home = rally.unwrap_or(door);
+            self.lances[k].home = home;
+            let target = self.quarry(mode, home).or_else(|| {
+                // Holding, or none in reach: the dead come to them, or not at all.
+                let lance = &self.lances[k];
+                self.skeletons.iter().map(|d| (d.x, d.y)).find(|d| (d.0 - lance.anchor.0).hypot(d.1 - lance.anchor.1) < BOW_RANGE)
+            });
+            let Some(target) = target else {
+                // Nothing to fight: home - to stand at the rally point, or in.
+                let anchor = self.lances[k].anchor;
+                let away = (anchor.0 - home.0).hypot(anchor.1 - home.1);
+                self.lances[k].mustering = None;
+                if away > 2.0 {
+                    let (dx, dy) = (home.0 - anchor.0, home.1 - anchor.1);
+                    self.lances[k].facing = (dx / away, dy / away);
+                    self.advance(k, home);
+                } else if !self.lances[k].stationed {
+                    self.stand_down(k);
+                    continue;
+                }
+                k += 1;
+                continue;
+            };
+            // Holding: they face the dead but do not move off their ground.
+            let holding = mode == Mode::Hold;
+            let lance = &self.lances[k];
             let (dx, dy) = (target.0 - lance.anchor.0, target.1 - lance.anchor.1);
             let d = dx.hypot(dy).max(0.01);
             if let Some(since) = lance.mustering {
@@ -657,7 +747,7 @@ impl Game {
             let spears = self.lances[k].members.iter().any(|id| self.soldiers.iter().any(|s| s.id == *id && s.arm.front()));
             let hold = if spears { SPEAR_REACH + 3.0 } else { BOW_RANGE * 0.7 };
             self.lances[k].facing = (dx / d, dy / d);
-            if d > hold {
+            if d > hold && !holding {
                 self.advance(k, target);
             }
             k += 1;

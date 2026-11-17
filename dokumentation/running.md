@@ -35,7 +35,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
 | Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size); with a building in hand, turn it |
 | `Ctrl` + mouse wheel | Zoom while a building is in hand |
-| `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods) |
+| `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
+| Click a chamber of war | The war panel: levies, orders, rally points, the spawn point; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | `T` | Mark the town hall (only until there is one) |
 | Build menu (bottom row) | Click a category, then a building |
@@ -97,7 +98,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 54 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
+`cargo test` runs 55 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -141,6 +142,7 @@ screen and quits. It proves the window path works on a given machine.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
 41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
 42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
+45. Soldiers stand at their rally point; holding they stay, close they go out within 500 px, world anywhere.
 44. Raids come from the east first, then the south or north, then any side.
 43. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).
 

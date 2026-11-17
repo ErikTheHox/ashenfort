@@ -11,7 +11,9 @@ use crate::sim::{Command, Game};
 
 /// The town screen: its width for clicks, and the line its work order starts on.
 const PEOPLE_W: i32 = 112;
-const ORDER_LINE: i32 = 4;
+const ORDER_LINE: i32 = 5;
+/// The town screen's line that opens the war panel.
+const WAR_LINE: i32 = 3;
 /// A store's panel: how many goods to a column, a column's width, and the
 /// lines above the goods.
 const STORE_ROWS: usize = 13;
@@ -25,6 +27,21 @@ pub enum Tool {
     None,
     Build(Kind),
     Bulldoze,
+    /// Placing a garrison's rally flag, or the spawn point, on the map.
+    Rally(u16),
+    SpawnPoint,
+}
+
+/// What a click on the war panel does.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum WarAct {
+    Spawn,
+    SpawnClear,
+    Levy(u16, i8),
+    Workers(u16),
+    Mode(u16),
+    Rally(u16),
+    RallyClear(u16),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -122,6 +139,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("WALL", Tool::Build(Kind::Wall)),
             ("GATE", Tool::Build(Kind::Gate)),
             ("TOWER", Tool::Build(Kind::Tower)),
+            ("WAR", Tool::Build(Kind::ChamberOfWar)),
         ],
     ),
 ];
@@ -1099,6 +1117,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Weaponsmith => &["A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
+        Kind::ChamberOfWar => &["COMMAND THE GARRISONS: LEVIES, ORDERS, RALLY POINTS", "CLICK IT TO OPEN THE WAR PANEL"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
@@ -1165,6 +1184,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Weaponsmith | Kind::Barracks) => &ICONS[Cargo::Spears as usize],
         Some(Kind::Arrowsmith | Kind::ArrowSupply) => &ICONS[Cargo::Arrows as usize],
         Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
+        Some(Kind::ChamberOfWar) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
@@ -1231,6 +1251,9 @@ pub struct Session {
     pub help: bool,
     /// Whether the list of who does what is showing.
     pub people: bool,
+    /// Whether the war panel is showing: the garrisons, their levies, orders
+    /// and rally points.
+    pub war: bool,
     /// The store whose goods are showing, to see and set what it gathers
     /// and what it sends away.
     pub store: Option<u16>,
@@ -1303,6 +1326,7 @@ impl Session {
             speed: 0,
             help: false,
             people: false,
+            war: false,
             store: None,
             menu: None,
             magnified: false,
@@ -1360,6 +1384,7 @@ impl Session {
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
                 Key::Cancel if self.tool == Tool::None && self.store.is_some() => self.store = None,
+                Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
                 Key::Cancel => self.tool = Tool::None,
                 Key::Help => self.help = !self.help,
@@ -1389,8 +1414,16 @@ impl Session {
         }
         let store_row = self.store_row(fw as i32, input.mx, input.my);
         let on_store = self.store_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_store;
+        let war_hit = self.war_hit(fw as i32, input.mx, input.my);
+        let on_war = self.war_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_store || on_war;
         if input.left_pressed {
+            if let Some(act) = war_hit {
+                self.war_act(act);
+            }
+            if on_people && (input.my - TOP_BAR - 3).div_euclid(7) == WAR_LINE {
+                (self.war, self.store) = (!self.war, None);
+            }
             if let (Some(store), Some((cargo, policy))) = (self.store, store_row) {
                 let next = [Flow::Pull, Flow::Empty, Flow::Keep, Flow::Auto][policy as usize];
                 if let Err(why) = self.game.apply(Command::Flow(store, cargo, next)) {
@@ -1497,6 +1530,20 @@ impl Session {
             }
             // A click on the town hall opens (or closes) the list of who does
             // what, and its goods; a click on any other store, its goods.
+            // A rally flag, or the spawn point, where the click is.
+            Tool::Rally(g) if input.left_pressed && !over_ui => {
+                if let Err(why) = self.game.apply(Command::Rally(g, Some((wx, wy)))) {
+                    self.say(why);
+                }
+                self.tool = Tool::None;
+            }
+            Tool::SpawnPoint if input.left_pressed && !over_ui => {
+                let _ = self.game.apply(Command::SpawnPoint(Some((wx, wy))));
+                self.tool = Tool::None;
+            }
+            Tool::None if input.left_pressed && !over_ui && self.game.building_at(wx, wy).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::ChamberOfWar)) => {
+                (self.war, self.store) = (!self.war, None);
+            }
             Tool::None if input.left_pressed && !over_ui => {
                 let hit = self.game.building_at(wx, wy);
                 let store = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store()));
@@ -1505,6 +1552,7 @@ impl Session {
                     self.store = hit.filter(|_| self.people);
                 } else if store.is_some() {
                     self.store = store.filter(|_| self.store != store);
+                    self.war = false;
                 }
             }
             _ => {}
@@ -1586,6 +1634,8 @@ impl Session {
             if let Some(b) = self.store.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
+            // The rally flags and the spawn point; and a flag in hand.
+            self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint).then_some((wx, wy)));
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
@@ -1615,6 +1665,7 @@ impl Session {
         self.message_time = (self.message_time - dt).max(0.0);
         self.draw_hud(frame, &rows, layouts, hover, speed_x);
         self.draw_store(frame, store_row.map(|(cargo, _)| cargo));
+        self.draw_war(frame, war_hit);
     }
 
     fn move_camera(&mut self, input: &Input, wheel: i32, dt: f32, fw: usize, fh: usize) {
@@ -1753,6 +1804,7 @@ impl Session {
             Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
+            Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
         }
     }
@@ -1901,6 +1953,7 @@ impl Session {
             (format!("PEOPLE {}", g.villagers()), INK),
             (format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed), DIM),
             (format!("CHILDREN {}", c.children), INK),
+            ("WAR - CLICK FOR THE WAR PANEL".to_string(), WARN),
             ("WORK ORDER - CLICK TO MOVE UP".to_string(), DIM),
         ];
         // The trades in the order they are filled: hands at work of the places there are.
@@ -1929,6 +1982,155 @@ impl Session {
         frame.rect_blend(0, TOP_BAR, w, lines.len() as i32 * 7 + 5, PANEL, 170);
         for (i, (line, color)) in lines.iter().enumerate() {
             text(frame, 4, TOP_BAR + 3 + i as i32 * 7, line, *color);
+        }
+    }
+
+    /// The war panel's lines: each a text, its colour, and the clickable
+    /// parts in it (first character, length, what a click does).
+    fn war_lines(&self) -> Vec<(String, [u8; 3], Vec<(usize, usize, WarAct)>)> {
+        use crate::sim::war::is_garrison;
+        let g = &self.game;
+        let mut lines = vec![(format!("WAR - {} SOLDIERS, {} WHO CAN BE SPARED", g.soldiers.len(), g.reserves()), INK, Vec::new())];
+        let spawn = match g.spawn_point {
+            Some((x, y)) => format!("SPAWN POINT AT {x:.0},{y:.0}"),
+            None => "NO SPAWN POINT".to_string(),
+        };
+        let mut line = format!("{spawn}  ");
+        let mut acts = vec![(line.len(), 3, WarAct::Spawn)];
+        line.push_str("SET  ");
+        if g.spawn_point.is_some() {
+            acts.push((line.len(), 5, WarAct::SpawnClear));
+            line.push_str("CLEAR");
+        }
+        lines.push((line, DIM, acts));
+        for (i, b) in g.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
+            let i = i as u16;
+            lines.push((format!("{} - {} OF {} RAISED", b.kind().name(), b.residents, b.levy), INK, Vec::new()));
+            let mut line = " ".to_string();
+            let mut acts = Vec::new();
+            let mut button = |line: &mut String, label: &str, act: WarAct| {
+                acts.push((line.len(), label.len(), act));
+                line.push_str(label);
+                line.push_str("  ");
+            };
+            button(&mut line, "-5", WarAct::Levy(i, -5));
+            button(&mut line, "+5", WarAct::Levy(i, 5));
+            button(&mut line, if b.levy_workers { "WORKERS TOO" } else { "SPARE ONLY" }, WarAct::Workers(i));
+            button(&mut line, b.mode.name(), WarAct::Mode(i));
+            button(&mut line, if b.rally.is_some() { "MOVE RALLY" } else { "SET RALLY" }, WarAct::Rally(i));
+            if b.rally.is_some() {
+                button(&mut line, "CALL IN", WarAct::RallyClear(i));
+            }
+            lines.push((line, DIM, acts));
+        }
+        if lines.len() == 2 {
+            lines.push(("NO GARRISON YET".to_string(), DIM, Vec::new()));
+        }
+        lines
+    }
+
+    /// Where the war panel is drawn: at the right, under the top bar.
+    fn war_panel(&self, fw: i32) -> Option<(i32, i32, i32, i32)> {
+        if !self.war {
+            return None;
+        }
+        let lines = self.war_lines();
+        let w = lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8;
+        Some((fw - w, TOP_BAR + 1, w, lines.len() as i32 * 7 + 5))
+    }
+
+    /// The clickable part of the war panel under the mouse, if any.
+    fn war_hit(&self, fw: i32, mx: i32, my: i32) -> Option<WarAct> {
+        let (x, y, w, h) = self.war_panel(fw)?;
+        if !(x..x + w).contains(&mx) || !(y..y + h).contains(&my) {
+            return None;
+        }
+        let (row, col) = ((my - y - 3).div_euclid(7), (mx - x - 3).div_euclid(4));
+        let lines = self.war_lines();
+        let (_, _, acts) = lines.get(row as usize)?;
+        acts.iter().find(|&&(at, len, _)| (at as i32..(at + len) as i32).contains(&col)).map(|&(.., act)| act)
+    }
+
+    /// What a click on the war panel does.
+    fn war_act(&mut self, act: WarAct) {
+        let garrison = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.levy, b.levy_workers, b.mode));
+        let result = match act {
+            WarAct::Spawn => {
+                self.tool = Tool::SpawnPoint;
+                Ok(())
+            }
+            WarAct::SpawnClear => self.game.apply(Command::SpawnPoint(None)),
+            WarAct::Levy(i, by) => match garrison(&self.game, i) {
+                Some((levy, workers, _)) => self.game.apply(Command::Levy(i, (levy as i32 + by as i32).clamp(0, GARRISON_SIZE as i32) as u8, workers)),
+                None => Ok(()),
+            },
+            WarAct::Workers(i) => match garrison(&self.game, i) {
+                Some((levy, workers, _)) => self.game.apply(Command::Levy(i, levy, !workers)),
+                None => Ok(()),
+            },
+            WarAct::Mode(i) => match garrison(&self.game, i) {
+                Some((.., mode)) => self.game.apply(Command::Mode(i, mode.next())),
+                None => Ok(()),
+            },
+            WarAct::Rally(i) => {
+                self.tool = Tool::Rally(i);
+                self.say("CLICK THE MAP WHERE THEY ARE TO STAND");
+                Ok(())
+            }
+            WarAct::RallyClear(i) => self.game.apply(Command::Rally(i, None)),
+        };
+        if let Err(why) = result {
+            self.say(why);
+        }
+    }
+
+    /// The war panel: the town's soldiers and those who can be spared, the
+    /// spawn point, and each garrison with its levy and orders - the parts
+    /// that can be clicked lit up under the mouse.
+    fn draw_war(&self, frame: &mut Frame, over: Option<WarAct>) {
+        let Some((x, y, w, h)) = self.war_panel(frame.w as i32) else { return };
+        frame.rect_blend(x, y, w, h, PANEL, 214);
+        for (row, (line, colour, acts)) in self.war_lines().iter().enumerate() {
+            let ly = y + 3 + row as i32 * 7;
+            text(frame, x + 3, ly, line, *colour);
+            for &(at, len, act) in acts {
+                let lit = over == Some(act);
+                let (bx, bw) = (x + 3 + at as i32 * 4 - 1, len as i32 * 4 + 1);
+                frame.rect_blend(bx, ly - 1, bw, 7, if lit { [200, 170, 110] } else { [110, 100, 86] }, if lit { 120 } else { 60 });
+                text(frame, x + 3 + at as i32 * 4, ly, &line[at..at + len], if lit { [255, 236, 190] } else { INK });
+            }
+        }
+    }
+
+    /// Rally flags - blue, on a pole - where garrisons' soldiers stand, the
+    /// spawn point as a larger white-and-blue banner, and a flag in hand at
+    /// the cursor while one is being placed.
+    fn draw_flags(&self, frame: &mut Frame, in_hand: Option<(f32, f32)>) {
+        let flag = |frame: &mut Frame, (x, y): (f32, f32), big: bool| {
+            let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
+            let tall = if big { 9 } else { 6 };
+            for dy in 0..tall {
+                frame.put(fx, fy - dy, [60, 46, 36]);
+            }
+            let (w, h) = if big { (5, 4) } else { (3, 3) };
+            for dy in 0..h {
+                for dx in 1..=w {
+                    let colour = if big && (dx + dy) % 2 == 0 { [236, 236, 240] } else { [60, 110, 220] };
+                    frame.put(fx + dx, fy - tall + 1 + dy, colour);
+                }
+            }
+        };
+        for b in self.game.buildings.iter().flatten() {
+            if let Some(at) = b.rally {
+                flag(frame, at, false);
+            }
+        }
+        if let Some(at) = self.game.spawn_point {
+            flag(frame, at, true);
+        }
+        if let Some(at) = in_hand {
+            flag(frame, at, self.tool == Tool::SpawnPoint);
         }
     }
 

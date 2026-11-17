@@ -1774,3 +1774,60 @@ fn raids_come_from_the_east_first() {
         }
     }
 }
+
+/// A garrison with a rally point sends its soldiers out to stand there in
+/// formation. Holding, they do not move off it for the dead; in Close mode
+/// they go out against the dead within 500 px, not further; in World mode
+/// against any.
+#[test]
+fn soldiers_stand_at_their_rally_point_and_keep_their_mode() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    use final_defense::sim::war::Mode;
+    let setup = || {
+        let mut game = Game::with_world(World::blank(2048), 47);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+        for y in [960.0, 990.0, 1060.0, 1090.0] {
+            game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+        }
+        let g = game.place_built(pose(Kind::Barracks, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+        game.add_settlers(16);
+        game.set_stock(Cargo::Food, 2_000);
+        for c in [Cargo::Spears, Cargo::Shields] {
+            game.put(g, c, 20);
+        }
+        game.coin = 2_000;
+        game.apply(Command::Levy(g, 6, true)).unwrap();
+        game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+        run(&mut game, DAY_TICKS / 2);
+        (game, g)
+    };
+    let anchor = |game: &Game| game.lances.first().map(|l| l.anchor);
+    let (mut game, g) = setup();
+    assert_eq!(game.soldiers.len(), 6);
+    let at = anchor(&game).expect("a lance stands at the rally point");
+    assert!((at.0 - 900.0).hypot(at.1 - 1024.0) < 4.0, "at the rally point: {at:?}");
+    let dead = |game: &mut Game, x: f32| {
+        game.skeletons.clear();
+        game.skeletons.push(Skeleton { id: 0, x, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 1024.0), striking: false });
+    };
+    // Holding: the dead 200 px off are faced, not gone out against.
+    game.apply(Command::Mode(g, Mode::Hold)).unwrap();
+    dead(&mut game, 1100.0);
+    run(&mut game, 300);
+    assert!((anchor(&game).unwrap().0 - 900.0).abs() < 4.0, "holding, they stay");
+    // Close: the dead 700 px off are let be; 300 px off, gone out against.
+    game.apply(Command::Mode(g, Mode::Close)).unwrap();
+    dead(&mut game, 1600.0);
+    run(&mut game, 300);
+    assert!((anchor(&game).unwrap().0 - 900.0).abs() < 4.0, "close: too far to go out");
+    dead(&mut game, 1200.0);
+    run(&mut game, 300);
+    assert!(anchor(&game).unwrap().0 > 950.0, "close: out against the dead within reach");
+    // World: anywhere.
+    let (mut game, g) = setup();
+    game.apply(Command::Mode(g, Mode::World)).unwrap();
+    dead(&mut game, 1700.0);
+    run(&mut game, 300);
+    assert!(anchor(&game).unwrap().0 > 950.0, "world: out against the dead anywhere");
+}

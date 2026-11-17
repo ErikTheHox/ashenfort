@@ -42,6 +42,20 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 - **A garrison is a store** of its soldiers' kit, armour, arrows and food (20 of each piece of
   kit, 40 of each food), which it gathers from the other stores: haulers bring it. Soldiers eat
   and arm from it first.
+- **Orders** (each garrison, set on the war panel):
+  - **Mode:** `HOLD` - never move off their ground, fight what comes into reach; `CLOSE` (the
+    default) - go out against the dead within 500 px of where they stand, then come back;
+    `WORLD` - go out against the dead anywhere on the map.
+  - **Rally point:** a flag the player puts on the map. The garrison's soldiers form up at its
+    door, march out to the flag and stay there in formation, on duty, for good - until the flag
+    is moved or they are called in. Without one they wait in the garrison and go out by their
+    mode, measured from it.
+  - **Spawn point:** set once from the war panel; every garrison built after takes it as its
+    rally point.
+- **War panel:** opened by clicking a chamber of war, or the "WAR" line on the town screen. It
+  shows the soldiers and those who can be spared, the spawn point, and each garrison: soldiers
+  raised of the levy, `-5` `+5`, whether the levy takes working folk, the mode, and the rally
+  point (set, move, call in). Setting a flag, the next click on the map places it.
 - **Dismissal:** only the player dismisses soldiers, by lowering the levy. Those at the garrison
   go first; they are villagers again, at the age they were, and come out of its door; their kit
   goes back into its store.

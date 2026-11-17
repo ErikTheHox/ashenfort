@@ -74,6 +74,12 @@ pub enum Command {
     /// How many soldiers a garrison is to hold, and whether it may take them
     /// from the working folk; fewer than it holds are dismissed.
     Levy(u16, u8, bool),
+    /// How a garrison's soldiers meet the dead.
+    Mode(u16, war::Mode),
+    /// Where a garrison's soldiers stand (None: at the garrison).
+    Rally(u16, Option<(f32, f32)>),
+    /// Where new garrisons send their soldiers to stand, by default.
+    SpawnPoint(Option<(f32, f32)>),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
 }
@@ -256,6 +262,8 @@ pub struct Game {
     pantry_spare: bool,
     next_party: u32,
     pub camps: Vec<Camp>,
+    /// Where new garrisons send their soldiers to stand, by default.
+    pub spawn_point: Option<(f32, f32)>,
     /// Horses walking to where they are to be kept.
     pub led: Vec<LedHorse>,
     /// Buildings finished this tick, for the cheer.
@@ -396,6 +404,7 @@ impl Game {
             pantry_spare: false,
             next_party: 1,
             camps: Vec::new(),
+            spawn_point: None,
             led: Vec::new(),
             cheers: Vec::new(),
             hauls: Vec::new(),
@@ -1036,6 +1045,12 @@ impl Game {
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
             Command::Levy(garrison, count, workers) => self.set_levy(garrison, count, workers),
+            Command::Mode(garrison, mode) => self.set_mode(garrison, mode),
+            Command::Rally(garrison, at) => self.set_rally(garrison, at),
+            Command::SpawnPoint(at) => {
+                self.spawn_point = at;
+                Ok(())
+            }
         }
     }
 
@@ -1128,6 +1143,8 @@ impl Game {
             seat_next: 0,
             levy: 0,
             levy_workers: false,
+            mode: war::Mode::Close,
+            rally: None,
             tied: 0,
             stalls: Vec::new(),
             raised: 0,
@@ -1256,6 +1273,12 @@ impl Game {
         if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
+        }
+        // A new garrison sends its soldiers to the spawn point, if one is set.
+        if war::is_garrison(kind)
+            && let Some(b) = self.buildings[idx as usize].as_mut()
+        {
+            b.rally = self.spawn_point;
         }
         // A market the villagers set up looks for room for its other stalls.
         if kind == Kind::Market && pose.span == 1 {

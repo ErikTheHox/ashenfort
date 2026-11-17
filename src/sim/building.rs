@@ -50,6 +50,8 @@ pub enum Kind {
     Wall,
     Gate,
     Tower,
+    // Where the player commands the garrisons.
+    ChamberOfWar,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -73,7 +75,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 36;
+pub const KINDS: usize = 37;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -205,6 +207,8 @@ const WEAPONSMITH: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 
 const ARROWSMITH: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(-16.5, -1.0, 5.5, 6.5)];
 // The armory: a strong stone house.
 const ARMORY: [Part; 1] = [rect(0.0, 0.0, 14.5, 10.5)];
+// A hall of stone with a tower of its own, where the war is planned.
+const CHAMBER_OF_WAR: [Part; 2] = [rect(0.0, 0.0, 12.5, 9.5), disc(-15.0, -4.0, 6.0)];
 // An arrow supply: a covered box of arrows, as big as a market stall.
 const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A garrison: the soldiers' long hall, and behind it the bowmen's range or
@@ -260,6 +264,7 @@ impl Kind {
             Kind::Wall => "WALL",
             Kind::Gate => "GATE",
             Kind::Tower => "TOWER",
+            Kind::ChamberOfWar => "CHAMBER OF WAR",
         }
     }
 
@@ -303,6 +308,7 @@ impl Kind {
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::Wall | Kind::Gate => &WALL,
             Kind::Tower => &TOWER,
+            Kind::ChamberOfWar => &CHAMBER_OF_WAR,
         }
     }
 
@@ -353,7 +359,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower | Kind::ChamberOfWar => 9600,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
@@ -373,7 +379,7 @@ impl Kind {
             Kind::Hunter | Kind::GuardPost => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
-            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
+            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => 50,
             Kind::Bridge => 50,
@@ -384,7 +390,7 @@ impl Kind {
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
         match self {
-            Kind::TownHouse | Kind::Armory => 20,
+            Kind::TownHouse | Kind::Armory | Kind::ChamberOfWar => 20,
             _ => 0,
         }
     }
@@ -1040,6 +1046,20 @@ impl Pose {
             // The armory: tiles within thick walls of coursed stone.
             (Kind::Armory, _) => {
                 if pu.abs() > 11.5 || pv.abs() > 7.5 { masonry } else { gable_u(2) }
+            }
+            // The chamber of war: a tiled hall within stone walls, a banner
+            // over the door; its tower of coursed stone, a banner on top.
+            (Kind::ChamberOfWar, 0) => {
+                if pu.abs() < 1.5 && pv > 6.5 {
+                    M_BANNER
+                } else if pu.abs() > 10.5 || pv.abs() > 7.5 {
+                    masonry
+                } else {
+                    gable_u(2)
+                }
+            }
+            (Kind::ChamberOfWar, _) => {
+                if pu * pu + pv * pv < 2.5 { M_BANNER } else { masonry }
             }
             // An arrow supply: a box of planks, a lid of shingles.
             (Kind::ArrowSupply, _) => {
@@ -1867,6 +1887,10 @@ pub struct Building {
     /// may take them from the working folk (else only those who can be spared).
     pub levy: u8,
     pub levy_workers: bool,
+    /// How the garrison's soldiers meet the dead (`war::Mode`), and where they
+    /// stand when not fighting: their rally point, or the garrison itself.
+    pub mode: super::war::Mode,
+    pub rally: Option<(f32, f32)>,
     /// Which of its seats is offered next to someone looking for one.
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it

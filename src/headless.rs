@@ -575,6 +575,15 @@ fn ui_shots(game: Game, args: &Args) {
         }
     }
     session.store = None;
+    // The war panel, with a spearmen's garrison levied and its rally flag out.
+    if let Some(g) = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { span: 0, kind: Kind::Barracks, x, y, dx: 0.0, dy: 1.0 }).ok()) {
+        let _ = session.game.apply(crate::sim::Command::Levy(g, 20, true));
+        let _ = session.game.apply(crate::sim::Command::Rally(g, Some((c + 60.0, c + 70.0))));
+        let _ = session.game.apply(crate::sim::Command::SpawnPoint(Some((c - 60.0, c + 70.0))));
+    }
+    session.war = true;
+    snap(&mut session, Input { mx: 250, my: 52, ..Default::default() }, "war_panel");
+    session.war = false;
     // Hovering a house, wherever one ended up.
     if let Some(house) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == Kind::House) {
         let (fx, fy) = session.cam.to_frame(320, 180, house.pose.x, house.pose.y);

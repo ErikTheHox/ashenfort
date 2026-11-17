@@ -12,6 +12,11 @@ At the new scale: the grown villagers, every building, and roads and bridges.
 
 Still at the old scale: trees, animals and the map generator. The map stays 16384 across, so it plays like a map half that size.
 
+
+## War: levies, orders and the war panel (2026-11-17)
+
+- **War panel** (`war_panel.png`): soldiers in total, and those who can be spared. Below that, the spawn point, then each garrison with its soldiers raised of the levy. Clickable parts: -5, +5, whether working folk may be taken, the mode (hold, close, world), the rally point, and call in.
+
 ## Every pose of a grown villager
 
 A row for each facing: south, east, north, west. The columns, left to right:
