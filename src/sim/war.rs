@@ -412,7 +412,6 @@ impl Game {
         self.coin = self.coin.saturating_sub(self.daily_pay());
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
-            let at = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
             // Stationed out at a rally point, they live on their field camp:
             // a meal and water a day, or they go hungry.
             let out = self.lances.get(s.lance as usize).filter(|l| l.stationed).map(|l| l.home);
@@ -441,9 +440,9 @@ impl Game {
                     return true;
                 }
             } else {
-                // From the garrison's own store; else, for now, the stores nearest.
+                // From the garrison's own store, which haulers keep stocked.
                 let g = s.garrison;
-                let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| MEALS.into_iter().find(|&c| self.take_near(c, 1, at) == 1));
+                let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1);
                 if let Some(c) = meal {
                     self.tally(c, 0, 1);
                     s.hunger = 0;
@@ -494,10 +493,12 @@ impl Game {
         if s.armour > 0 {
             return;
         }
-        let Some(at) = self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
+        if self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_none() {
+            return;
+        }
         let order = if s.arm.bow() { [(Cargo::Leather, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::Leather, 1)] };
         let g = s.garrison;
-        if let Some((c, worn)) = order.into_iter().find(|&(c, _)| self.take(g, c, 1) == 1 || self.take_near(c, 1, at) == 1) {
+        if let Some((c, worn)) = order.into_iter().find(|&(c, _)| self.take(g, c, 1) == 1) {
             self.tally(c, 0, 1);
             s.armour = worn;
         }
@@ -732,12 +733,8 @@ impl Game {
         if !s.arm.bow() || s.arrows as u32 >= ARROWS_CARRIED {
             return;
         }
-        let at = self.buildings.get(garrison as usize).and_then(|b| b.as_ref()).map_or((s.x, s.y), |b| (b.pose.x, b.pose.y));
-        // From the garrison's own store; else, for now, the stores nearest.
-        self.quiver_from(s, |game, c, n| {
-            let got = game.take(garrison, c, n);
-            got + game.take_near(c, n - got, at)
-        });
+        // From the garrison's own store.
+        self.quiver_from(s, |game, c, n| game.take(garrison, c, n));
     }
 
     /// Fills a quiver with sheaves taken by `take`: iron-headed arrows

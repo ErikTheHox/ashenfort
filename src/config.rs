@@ -348,6 +348,9 @@ pub const WATER_REACH: f32 = 200.0;
 pub const WATER_DRY: i32 = 10;
 /// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
 pub const MILL_WATER: f32 = 30.0;
+/// A house away from open water keeps up to HOUSE_WATER days of water,
+/// carried home from the stores by its people of an evening.
+pub const HOUSE_WATER: u32 = 4;
 /// A drain mill stands by the river at the edge of a marsh. Once built it
 /// digs DRAIN_DITCHES ditches out through the marsh toward the mill over
 /// DITCH_TICKS, then dries the marsh joined to it within DRAIN_REACH,

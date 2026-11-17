@@ -169,12 +169,16 @@ Every store - the town hall, warehouses, storage yards - holds its own goods (`B
 to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take everything, storage
 yards only wood, stone, coal, iron, hay and carts), and for food, meat, fish and ale more for the
 barrels it holds. The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
-over the stores; `Game::capacity` is the sum of their room. Every change goes through four helpers:
-`put` and `take` at one store, and `put_near` and `take_near` at the stores nearest a point, for
-what nobody carries - a site's timber and building materials, wood a farm clears or fences with, a
-house's daily water, kitchen gardens, pigs' feed, the hall's heating, fire pits' logs, ale at the
-tavern, tools wearing out. `set_stock` puts an amount into the hall, for tests and scenarios. A
-bulldozed store's goods are lost.
+over the stores; `Game::capacity` is the sum of their room. Every change to a store goes through
+`put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
+only for tools wearing out. A building that uses goods keeps a supply in its own `Building::goods`
+(`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
+sites), which `plan_hauls` tops up from the nearest store and haulers set down there; it is used
+with `Game::take_here` (a store's own stock, or that supply). Goods outside the stores - a
+supply, a market's stalls, a house's pantry and water, a load in hand - are not in the village's
+totals. Wood felled at a building lies in `Building::felled` until fetched like a mine's output. A
+house's water is carried home by its people (`needs_water`). `set_stock` puts an amount into the
+hall, for tests and scenarios. A bulldozed store's goods are lost.
 
 Villagers go to the nearest store that serves what they need (`nearest_store` with a `Need`): room
 for what they carry, the good a workshop or market wants, something to eat, or fuel. Mines, mills
@@ -197,7 +201,8 @@ A standing rule (2026-11-17): no position is set to somewhere the thing has not 
 `tests/sim.rs` `nobody_teleports` runs a village with a dock, a farm and a mine through two
 summer days and fails on any villager moving more than 6 px in a tick; `lances_put_down_the_dead`
 does the same for soldiers seen in the open, and `horse_farms_deliver_horses_to_mines` for horses
-on their way. Appearing at a building's door when coming out of it, and starting at the map's
+on their way; `goods_are_carried_to_where_they_are_used` that a fire pit and a site get nothing
+with nobody to carry. Appearing at a building's door when coming out of it, and starting at the map's
 edge, are the allowed exceptions.
 
 ## Talk and bubbles

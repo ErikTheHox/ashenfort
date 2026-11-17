@@ -466,6 +466,19 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         return;
     }
     let piles = [(Cargo::Wood, [126, 92, 58], [96, 70, 44]), (Cargo::Stone, [158, 154, 146], [108, 104, 100]), (Cargo::Coal, [44, 42, 46], [28, 26, 30]), (Cargo::Iron, [150, 92, 64], [110, 66, 48])];
+    // Felled wood lying at a building, waiting to be fetched (or for its
+    // builders): logs stacked beside the door, a row for every three.
+    for b in game.buildings.iter().flatten().filter(|b| b.felled > 0) {
+        let rows = (b.felled as u32).div_ceil(3).min(6) as i32;
+        let front = b.kind().front();
+        for row in 0..rows {
+            for col in 0..4 {
+                let (x, y) = b.pose.world(-6.0 - col as f32, front + 2.0 + row as f32);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, if col == 0 || col == 3 { [96, 70, 44] } else { [126, 92, 58] });
+            }
+        }
+    }
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::StorageYard) {
         for (k, &(cargo, top, side)) in piles.iter().enumerate() {
             let full = b.goods[cargo as usize] as f32 / b.room(cargo as usize).max(1) as f32;
@@ -483,10 +496,6 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
 }
 
-/// Villagers: a figure with hands and tools at full zoom (`figure`), a head
-/// and a body further out, a single pixel from afar. Anyone under the trees
-/// is hidden by the canopy.
-/// The dead: bare bone, a rusted blade swung at whatever they strike.
 /// The war map, over the picture: the world greyed toward a middle tone -
 /// so snow, summer green and night all come out alike - and over it our
 /// garrisons and towers as blue squares, our soldiers as blue dots and the
@@ -524,6 +533,10 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
 }
 
+/// Villagers: a figure with hands and tools at full zoom (`figure`), a head
+/// and a body further out, a single pixel from afar. Anyone under the trees
+/// is hidden by the canopy.
+/// The dead: bare bone, a rusted blade swung at whatever they strike.
 fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;

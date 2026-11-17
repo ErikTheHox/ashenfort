@@ -16,6 +16,7 @@ Still at the old scale: trees, animals and the map generator. The map stays 1638
 ## War: levies, orders and the war panel (2026-11-17)
 
 - **War stable** (`war_stable.png`): ten raiders at drill on their horses in the fenced riding ground behind the stable, two rows of six places, the hay rack at the back.
+- **Goods carried** (`carry.png`): a warehouse going up in a wood, the trees felled for its site stacked by its door for its builders; a fire pit lit from logs carried to it. Nothing is taken from the hall at a distance any more.
 - **Drain mill** (`drain_ditches.png`, `drain_half.png`, `drain_done.png`): a drain mill on a river bank at a marsh - its six ditches dug out through the marsh; half a year on, the far marsh dry and only the half-circle round the mill left; done, lush grass with the ditches left as streams, and the mill a windmill.
 - **War map** (`map_default.png`, `map_war.png`, `map_war_winter.png`, `map_war_night.png`): the same view zoomed out, plain and as the war map - garrisons as blue squares, the soldiers at their rally point blue, a raid party coming from the east red - in autumn, in winter snow and at night.
 - **War stats** (`war_panel.png`): the next raid's day and side, what is on the map, and the totals so far, at the top of the war panel.

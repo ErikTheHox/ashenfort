@@ -2045,6 +2045,9 @@ pub struct Building {
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
     pub yard: [u8; 6],
+    /// Wood lying at the building to be fetched: trees felled clearing its
+    /// site, its yard or its land. A site's builders use it first.
+    pub felled: u8,
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }

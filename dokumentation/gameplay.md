@@ -12,8 +12,15 @@ the pier, to their porch door, out of the way of a building being marked out; ch
 to the door when they are called in; soldiers walk out of the back of their garrison to drill and
 back in, and out to the fight; guards climb to their tower's corners; boats row out and back;
 horses walk from the horse farm to a mine, from the hall to a stable, and are led by travellers
-to the tavern's rail. Goods taken from the stores nearest - for building, fuel and feed - are the
-one thing still to be carried (planned).
+to the tavern's rail. Goods are carried too: nothing is used from a store far off. A building that
+uses something up keeps a little of it on hand, brought by haulers from the nearest store that has
+it, and uses only that - a fire pit's logs, a tavern's ale and hay, a brewery's barrels, a smith's
+iron and coal, a farm's pig feed and fence wood, hay and a little grain for horses wherever they
+stand, and a building site's wood and stone for its next stretch of work. Trees felled clearing a
+site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's builders use them
+first). A house away from open water has its water carried home by its people of an evening, as
+they carry fuel and food; a kitchen garden's food goes into its own house's pantry. The town hall
+and the garrisons use what is in their own store. Only tools wear out where they are kept.
 
 ## The land
 
@@ -272,7 +279,8 @@ goods, up to its room for each; a storage yard takes only wood, stone, coal and 
 what they gather to the nearest store with room for it, eat at the nearest store that has food
 (a store with none is no supper: they walk on to one that has, and go hungry only when no store
 has any), and fetch fuel and workshop sacks where there are some. What a full store cannot take is lost.
-Fires, building sites and the like draw on the stores nearest them. Pointing at a store shows
+Fires, building sites and the like use only what has been carried to them (see "Nothing
+teleports"). Pointing at a store shows
 what it holds, and what the village holds in all.
 
 ### What a store gathers and sends away
@@ -363,7 +371,8 @@ keeps up to two spare horses, grazing in its pen), else a logistics center, else
 hall. Each morning a
 mine short of its pair is sent a horse, from the nearest horse farm with more than its breeding
 pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
-where they are: a unit of hay each, or grain when there is no hay, from the stores nearest. A
+where they are: a unit of hay each, or grain when there is no hay, of what is kept where they
+stand (a store's own, or the hay and grain haulers bring to a mine, a horse farm or a farm). A
 mine's pair walks the horse gin while its miners are at work, round and round the pole, and the
 mine digs half again as fast - but only on a day both were fed; otherwise they rest in the
 mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the

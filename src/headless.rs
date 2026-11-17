@@ -470,6 +470,33 @@ pub fn run(args: &Args) {
             shot(&mut game, &mut renderer, &mut frame, takes / 2 + 200, "drain_done");
             println!("drain mill now a {}", game.buildings[m as usize].as_ref().map_or("?", |b| b.kind().name()));
         }
+        "carry" => {
+            // A site marked out in a wood: its felled trees lie by it in a
+            // pile; haulers carry wood to it and logs to a fire pit.
+            let mut world = World::blank(512);
+            for y in (90..180).step_by(4) {
+                for x in (280..380).step_by(4) {
+                    world.plant(x as f32, y as f32, 4.0);
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.5, y: 256.5, dx: 1.0, dy: 0.0 });
+            for y in [200.5, 230.5, 290.5, 320.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 140.5, y, dx: 1.0, dy: 0.0 });
+            }
+            game.add_settlers(14);
+            game.set_stock(Cargo::Food, 2000);
+            game.set_stock(Cargo::Wood, 200);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::FirePit, x: 300.5, y: 256.5, dx: -1.0, dy: 0.0 });
+            let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::Warehouse, x: 330.5, y: 140.5, dx: 0.0, dy: 1.0 });
+            for _ in 0..DAY_TICKS / 3 {
+                game.tick();
+            }
+            let mut frame = Frame::new(240, 135);
+            renderer.render(&game, &Camera { x: 290.0, y: 190.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("carry.png"), 6);
+        }
         "flip" => {
             // Pairs placed plain and flipped (R/F): a horse farm, a brewery,
             // a war stable - each pair mirror images.

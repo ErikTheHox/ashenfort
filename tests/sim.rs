@@ -622,9 +622,15 @@ fn farms_clear_forest_off_season() {
     game.place_built(pose(Kind::Farm, 256.0, 256.0, 1.0, 0.0)).unwrap();
     let trees = |game: &Game| (190..330).flat_map(|y| (295..345).map(move |x| (x, y))).filter(|&(x, y)| game.world.canopy[game.world.idx(x, y)] != 0).count();
     let (before, wood) = (trees(&game), game.wood);
-    run(&mut game, (YEAR_TICKS as f32 * 0.5) as u32);
+    // (The stock is the measure while the trees come in; houses burn
+    // wood all winter after.)
+    let mut most = wood;
+    for _ in 0..(YEAR_TICKS as f32 * 0.5) as u32 {
+        game.tick();
+        most = most.max(game.wood);
+    }
     assert!(trees(&game) * 2 < before, "most of the wood on the farm's land should be cleared ({} of {before} left)", trees(&game));
-    assert!(game.wood > wood, "the felled trees are wood for the village");
+    assert!(most > wood, "the felled trees are carried in, wood for the village ({wood} -> at most {most})");
 }
 
 /// Loose stones lying about are picked up by villagers with nothing better to
@@ -790,18 +796,26 @@ fn horses_eat_hay_then_grain() {
         }
         game.tick();
     };
-    game.set_stock(Cargo::Hay, 10);
+    // They eat what is kept at the mine, carried there.
+    let kept = |game: &Game, c: Cargo| game.buildings[mine as usize].as_ref().unwrap().goods[c as usize];
+    let keep = |game: &mut Game, c: Cargo, n: u32| game.buildings[mine as usize].as_mut().unwrap().goods[c as usize] = n;
+    keep(&mut game, Cargo::Hay, 10);
     next_day(&mut game);
     assert!(horsed(&game), "fed on hay, the pair walks the capstan");
-    assert_eq!(game.hay, 10 - HORSES_PER_MINE);
-    game.set_stock(Cargo::Hay, 0);
-    game.set_stock(Cargo::Grain, 10);
+    assert_eq!(kept(&game, Cargo::Hay), 10 - HORSES_PER_MINE);
+    keep(&mut game, Cargo::Hay, 0);
+    keep(&mut game, Cargo::Grain, 10);
     next_day(&mut game);
     assert!(horsed(&game), "with no hay, grain will do");
-    assert_eq!(game.grain, 10 - HORSES_PER_MINE);
-    game.set_stock(Cargo::Grain, 0);
+    assert_eq!(kept(&game, Cargo::Grain), 10 - HORSES_PER_MINE);
+    keep(&mut game, Cargo::Grain, 0);
     next_day(&mut game);
     assert!(!horsed(&game), "unfed, the horses do not work");
+    // Hay in store is carried out to the mine, not eaten from afar.
+    game.add_settlers(4);
+    game.set_stock(Cargo::Hay, 20);
+    run(&mut game, DAY_TICKS);
+    assert!(kept(&game, Cargo::Hay) > 0 && game.hay < 20, "hay carried to the mine: {} there, {} in store", kept(&game, Cargo::Hay), game.hay);
 }
 
 /// While the village has horses to feed, farms make hay: they mow the grass
@@ -2218,4 +2232,37 @@ fn a_drain_mill_dries_its_marsh_for_good() {
     assert!(b.water > MILL_WATER, "with sails, not a wheel");
     run(&mut game, DAY_TICKS);
     assert_eq!(marsh(&game), 0, "and it stays dry");
+}
+
+/// Goods are carried to where they are used, never taken from afar: a fire
+/// pit burns only the logs brought to it, and a site is built only from the
+/// wood carried to it.
+#[test]
+fn goods_are_carried_to_where_they_are_used() {
+    let setup = |people: u32| {
+        let mut game = bare_game(59);
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [200.0, 230.0, 290.0, 320.0] {
+            game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+        }
+        game.npcs.clear();
+        game.add_settlers(people);
+        game.set_stock(Cargo::Food, 2_000);
+        game.set_stock(Cargo::Wood, 200);
+        let pit = game.place_built(pose(Kind::FirePit, 330.0, 256.0, -1.0, 0.0)).unwrap();
+        let site = game.place(pose(Kind::Warehouse, 330.0, 150.0, 0.0, 1.0)).unwrap();
+        (game, pit, site)
+    };
+    // Nobody to carry: the pit stays dark, the site bare, though the hall is full of wood.
+    let (mut game, pit, site) = setup(0);
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.buildings[pit as usize].as_ref().unwrap().heat, 0, "no logs brought, no fire");
+    let progress = game.buildings[site as usize].as_ref().unwrap().progress;
+    assert!(game.buildings[site as usize].as_ref().unwrap().felled == 0 || progress == 0, "nobody builds");
+    // With people: the logs are carried out, the fire lit; the site goes up.
+    let (mut game, pit, site) = setup(10);
+    run(&mut game, 3 * DAY_TICKS);
+    let (pit, site) = (game.buildings[pit as usize].as_ref().unwrap(), game.buildings[site as usize].as_ref().unwrap());
+    assert!(pit.heat > 0 || pit.goods[Cargo::Wood as usize] > 0, "logs carried to the fire");
+    assert!(site.built || site.progress > 0, "the site built from wood carried to it");
 }
