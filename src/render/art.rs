@@ -222,7 +222,17 @@ impl Sprite {
 /// top left at (x, y): in as much detail as the frame's finer pixels hold.
 pub fn goods_icon(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
-    let s = &ICONS.get_or_init(|| GOODS.iter().map(|b| Sprite::load(b).fit(ICON_FINE)).collect())[cargo];
+    icon(frame, &ICONS.get_or_init(|| GOODS.iter().map(|b| Sprite::load(b).fit(ICON_FINE)).collect())[cargo], x, y);
+}
+
+/// The gold coins' icon, as `goods_icon` (gold is not carried, so it is not a
+/// `Cargo`; painted by hand, not PixelLab).
+pub fn gold_icon(frame: &mut Frame, x: i32, y: i32) {
+    static GOLD: OnceLock<Sprite> = OnceLock::new();
+    icon(frame, GOLD.get_or_init(|| Sprite::load(include_bytes!("../../assets/ui/goods/gold.png")).fit(ICON_FINE)), x, y);
+}
+
+fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32) {
     let side = ICON * frame.detail as i32;
     let (fx, fy) = (x * frame.detail as i32, y * frame.detail as i32);
     for v in 0..side {

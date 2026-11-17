@@ -802,19 +802,23 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 
 The top bar shows the people (how many, children, free beds, without work, homeless, on their
 way; pointing at the number lists grown-ups and children, who works and who does not, and the
-travellers) and every good in store as a small picture with a number, each on a chip rimmed with
-iron. Pointing at one shows a table: the good, how much is in store, and how that changed
+travellers), then the village's gold and every good in store as a small picture with a number,
+each on a chip rimmed with iron. Pointing at the gold gives the taxes a day. Pointing at one shows a table: the good, how much is in store, and how that changed
 yesterday - green up, red down; the food chip lists the whole larder. Placing a building shows
-no note: the ghost is green or red, and a refused site says why when clicked. The build menu shows each building as a picture of
-what it is for, with its key in the corner; pointing at one names it.
+no note: the ghost is green or red, and a refused site says why when clicked. The build menu is a row of
+categories along the bottom; clicking one opens a list rising from it, a row to each building:
+its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
+employs and what it makes, beside the list.
 
 `Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
 trades from the one filled first to the one filled last, each with its hands at work out of the
 places there are. Food comes first to begin with, then warmth, then the rest. A click on a trade
 moves it up one place; people then move to it from the trades below. The screen also shows who
-has no work and whether they are building, carrying or idle; yesterday's food and wood, in and out; and the
-outlook for the year - people gained and lost, how many days the food will last against the days
-to harvest, and whether the wood will cover winter.
+has no work and whether they are building, carrying or idle; yesterday's change in food and wood;
+and the outlook for the year - people gained less lost, how many days the food will last against
+the days to harvest, and the fuel against what winter needs. It is a table: names at the left,
+figures at the right, changes as one figure in green or red. It and the war panel can be dragged
+anywhere by any part that is not clicked.
 
 While a mine is being placed, the view is tinted green where a mine would have enough to dig and
 red where it would not.

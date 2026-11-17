@@ -160,6 +160,58 @@ const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
 /// The building whose picture each category's tab shows.
 const MENU_PICTURES: [Kind; 5] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::GuardPost];
 
+/// A build menu label's key, if it has one, and its name: "H HOUSE",
+/// "F4 WEAPONS", "WALL".
+fn key_and_name(label: &str) -> (&str, &str) {
+    match label.split_once(' ') {
+        Some((k, n)) if k.len() == 1 || (k.len() > 1 && k.starts_with('F') && k[1..].bytes().all(|b| b.is_ascii_digit())) => (k, n),
+        _ => ("", label),
+    }
+}
+
+/// The panels that can be dragged about.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Panel {
+    Town,
+    War,
+}
+
+/// A panel `w` x `h` wanted at `at`, kept on the screen and under the top bar.
+fn on_screen(at: (i32, i32), w: i32, h: i32, fw: i32, fh: i32) -> (i32, i32) {
+    (at.0.clamp(0, (fw - w).max(0)), at.1.clamp(TOP_BAR, (fh - h).max(TOP_BAR)))
+}
+
+/// A change as one figure: "+3" in green, "-2" in red, "0" dim.
+fn change(made: u32, used: u32) -> (String, [u8; 3]) {
+    let d = made as i64 - used as i64;
+    if d > 0 {
+        (format!("+{d}"), GOOD)
+    } else if d < 0 {
+        (d.to_string(), WARN)
+    } else {
+        ("0".to_string(), DIM)
+    }
+}
+
+/// A table on parchment: each row a label at the left and its figure set to
+/// the right edge (`right`), every other row with a figure faintly striped.
+/// Rows are `LINE` apart from `y`.
+fn draw_table(frame: &mut Frame, x: i32, y: i32, right: i32, rows: &[(String, [u8; 3], String, [u8; 3])]) {
+    for (i, (label, lc, value, vc)) in rows.iter().enumerate() {
+        let ly = y + i as i32 * LINE;
+        if !value.is_empty() && i % 2 == 0 {
+            frame.rect_blend(x - 2, ly - 2, right - x + 4, LINE, [120, 92, 62], 40);
+        }
+        text(frame, x, ly, label, ink(*lc));
+        text(frame, right - text_width(value), ly, value, ink(*vc));
+    }
+}
+
+/// The widest a table's rows need: label, a gap, figure.
+fn table_width(rows: &[(String, [u8; 3], String, [u8; 3])]) -> i32 {
+    rows.iter().map(|(l, _, v, _)| text_width(l) + if v.is_empty() { 0 } else { 3 * CHAR_W + text_width(v) }).max().unwrap_or(0)
+}
+
 /// What a button in the build menu does.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Button {
@@ -174,11 +226,9 @@ fn category(tool: Tool) -> Option<usize> {
 
 const BUTTON_W: i32 = 74;
 const BUTTON_H: i32 = 15;
-/// A building's button in the build menu: a square with its picture.
-const TILE: i32 = 24;
+/// A building's row in the build menu's list.
+const LIST_H: i32 = 16;
 const TOP_BAR: i32 = 36;
-/// Where the people panel's first line of text is drawn.
-const PEOPLE_TOP: i32 = TOP_BAR + 2 + PANEL_PAD;
 /// A 12 x 12 pixel picture of each kind of goods for the top bar, in `Cargo`
 /// order: rows of pixels (`.` for none, `o` for the dark outline) and the
 /// colour of every other letter used.
@@ -1347,8 +1397,13 @@ pub struct Session {
     drag: Option<(i32, i32)>,
     dragged: bool,
     right_was_down: bool,
-    /// Where the mouse is, in framebuffer pixels.
+    /// Where the mouse is, in UI pixels.
     mouse: (i32, i32),
+    /// Where the town screen and the war panel were dragged to (None: where
+    /// they open), and the one being dragged with where it was taken hold of.
+    town_at: Option<(i32, i32)>,
+    war_at: Option<(i32, i32)>,
+    moving: Option<(Panel, i32, i32)>,
     /// Deaths already reported: starved, frozen.
     seen: (u32, u32, u32),
 }
@@ -1378,6 +1433,26 @@ impl Layout {
         let (x, y) = self.button(i);
         (x..x + self.w).contains(&mx) && (y..y + self.h).contains(&my)
     }
+}
+
+/// The open category's buildings: a list rising from its tab (or, before
+/// there are tabs, from the middle of the bottom edge), wide enough for the
+/// longest name and its key.
+fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw: i32, fh: i32) -> Layout {
+    let w = items
+        .iter()
+        .map(|(label, _)| {
+            let (key, name) = key_and_name(label);
+            17 + text_width(name) + 2 * CHAR_W + text_width(key) + 10
+        })
+        .max()
+        .unwrap_or(0)
+        .max(BUTTON_W);
+    let (x, bottom) = match open {
+        Some(c) if tabs.y < fh => (tabs.button(c).0, tabs.y - 5),
+        _ => ((fw - w) / 2, fh - 2),
+    };
+    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(0, (fw - w).max(0)), y: bottom + 2 - items.len() as i32 * (LIST_H + 2) }
 }
 
 impl Session {
@@ -1410,6 +1485,9 @@ impl Session {
             dragged: false,
             right_was_down: false,
             mouse: (0, 0),
+            town_at: None,
+            war_at: None,
+            moving: None,
             seen: (0, 0, 0),
         }
     }
@@ -1482,15 +1560,28 @@ impl Session {
         // Clicks on the build menu and on the speed buttons.
         let rows = self.menu_rows();
         let tabs = Layout::new(rows[1].len(), fw as i32, fh as i32, (BUTTON_W, BUTTON_H));
-        let items = Layout::new(rows[0].len(), fw as i32, tabs.y, (TILE, TILE));
+        let items = list_layout(&rows[0], &tabs, self.menu, fw as i32, fh as i32);
         let layouts = [&items, &tabs];
         let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
         let menu_top = if rows[0].is_empty() { tabs.y } else { items.y };
         let speed_x = |k: i32| fw as i32 - 3 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1);
         let speed_hover = (0..=SPEEDS.len() as i32).find(|&k| (speed_x(k)..speed_x(k) + SPEED_W).contains(&input.mx) && (1..12).contains(&input.my));
         // The town screen's work order: a click moves a trade up a place.
-        let order_row = (input.my - PEOPLE_TOP).div_euclid(LINE) - ORDER_LINE;
-        let on_people = self.people && self.game.hall.is_some() && input.mx < PEOPLE_W && input.my >= TOP_BAR;
+        // A panel being dragged follows the mouse; letting go puts it down.
+        if !input.left_down {
+            self.moving = None;
+        }
+        if let Some((panel, ox, oy)) = self.moving {
+            let at = Some((input.mx - ox, input.my - oy));
+            match panel {
+                Panel::Town => self.town_at = at,
+                Panel::War => self.war_at = at,
+            }
+        }
+        let town = self.town_panel(fw as i32, fh as i32);
+        let on_people = town.as_ref().is_some_and(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let town_row = town.as_ref().map_or(-1, |&(_, y, ..)| (input.my - y - PANEL_PAD).div_euclid(LINE));
+        let order_row = town_row - ORDER_LINE;
         // A store's panel: a click on a good's line moves it on to the next setting.
         if self.pinned.is_some() && self.pinned_card(fw as i32).is_none() {
             self.pinned = None;
@@ -1502,15 +1593,23 @@ impl Session {
             let (w, h) = card.size();
             (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)
         });
-        let war_hit = self.war_hit(fw as i32, input.mx, input.my);
-        let on_war = self.war_panel(fw as i32).is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
+        let war_hit = self.war_hit(fw as i32, fh as i32, input.mx, input.my);
+        let war = self.war_panel(fw as i32, fh as i32);
+        let on_war = war.is_some_and(|(x, y, w, h)| (x - PANEL_PAD..x + w + PANEL_PAD).contains(&input.mx) && (y - PANEL_PAD..y + h + PANEL_PAD).contains(&input.my));
         let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war;
         if input.left_pressed {
             if let Some(act) = war_hit {
                 self.war_act(act);
             }
-            if on_people && (input.my - PEOPLE_TOP).div_euclid(LINE) == WAR_LINE {
+            let order_hit = on_people && order_row >= 0 && (order_row as usize) < self.game.order.len();
+            if on_people && town_row == WAR_LINE {
                 (self.war, self.pinned) = (!self.war, None);
+            }
+            // Anywhere on a panel that is not to be clicked takes hold of it.
+            if let (true, None, Some((x, y, ..))) = (on_war, war_hit, war) {
+                self.moving = Some((Panel::War, input.mx - x, input.my - y));
+            } else if let (true, false, Some((x, y, ..))) = (on_people && town_row != WAR_LINE, order_hit, town.as_ref()) {
+                self.moving = Some((Panel::Town, input.mx - x, input.my - y));
             }
             if let (Some(store), Some(cargo)) = (self.pinned, card_hit)
                 && let Some(policy) = self.game.buildings[store as usize].as_ref().filter(|b| b.kind().is_store()).map(|b| b.policy[cargo as usize])
@@ -2056,11 +2155,14 @@ impl Session {
         }
     }
 
-    /// The list of who does what, down the left side.
-    fn draw_people(&self, frame: &mut Frame) {
+    /// The town screen's rows: who does what, the work order, and how the
+    /// year looks.
+    fn town_rows(&self) -> Vec<(String, [u8; 3], String, [u8; 3])> {
         let g = &self.game;
         let c = g.census();
         let job = |kind: Kind| c.by_job[kind as usize];
+        let row = |l: &str, lc, v: String, vc| (l.to_string(), lc, v, vc);
+        let head = |l: &str, lc| (l.to_string(), lc, String::new(), INK);
         // Everything edible counts as food here.
         let flow = &g.flow_yesterday;
         let eaten = Cargo::EDIBLE.iter().fold([0, 0], |t, &c| [t[0] + flow[c as usize][0], t[1] + flow[c as usize][1]]);
@@ -2069,67 +2171,88 @@ impl Session {
         let (came, died) = g.this_year();
         let food_days = g.edible() / (g.npcs.len() as u32).max(1);
         let harvest_in = g.days_to_harvest();
-        let food_outlook = if harvest_in == 0 {
-            format!(" FOOD FOR {food_days} DAYS - HARVEST IS ON")
-        } else {
-            format!(" FOOD FOR {food_days} DAYS - HARVEST IN {harvest_in}")
-        };
         let (houses, _) = g.housing();
         // Fuel in logs' worth, and what the houses burn through a winter.
         let fuel = g.wood + g.coal * COAL_HEAT;
         let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3];
-        let lines = [
-            (format!("PEOPLE {}", g.villagers()), INK),
-            (format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed), DIM),
-            (format!("CHILDREN {}", c.children), INK),
-            ("WAR - CLICK FOR THE WAR PANEL".to_string(), WARN),
-            ("WORK ORDER - CLICK TO MOVE UP".to_string(), DIM),
+        // (The war line and the work order are clicked by their place: WAR_LINE, ORDER_LINE.)
+        let mut rows = vec![
+            row("PEOPLE", INK, g.villagers().to_string(), INK),
+            row(&format!("TRAVELLERS ({} STAYED)", g.stayed), DIM, g.guests().to_string(), DIM),
+            row("CHILDREN", INK, c.children.to_string(), INK),
+            head("WAR - CLICK FOR THE WAR PANEL", WARN),
+            head("WORK ORDER - CLICK TO MOVE UP", DIM),
         ];
         // The trades in the order they are filled: hands at work of the places there are.
-        let trades = g.order.iter().enumerate().map(|(i, &k)| {
+        rows.extend(g.order.iter().enumerate().map(|(i, &k)| {
             let (at, places) = (job(k), c.places[k as usize]);
-            (format!(" {} {} {at}/{places}", i + 1, k.name()), if places == 0 { DIM } else if at < places { WARN } else { GOOD })
-        });
-        let rest = [
-            (format!("AT THE MARKET {}", job(Kind::Market)), INK),
-            (format!("GUARDS {}", job(Kind::TownHall)), INK),
-            (format!("WITHOUT WORK {}", c.no_job), if c.no_job > 0 { WARN } else { INK }),
-            (format!(" BUILDING {}", c.building), DIM),
-            (format!(" CARRYING {}", c.carrying), DIM),
-            (format!(" IDLE {}", c.no_job - c.building - c.carrying), DIM),
-            ("YESTERDAY".to_string(), INK),
-            (format!(" FOOD +{} -{}", eaten[0], eaten[1]), if eaten[1] > eaten[0] { WARN } else { GOOD }),
-            (format!(" WOOD +{} -{}", wood[0], wood[1]), if wood[1] > wood[0] { WARN } else { GOOD }),
-            ("THIS YEAR".to_string(), INK),
-            (format!(" PEOPLE +{came} -{died}"), if died > came { WARN } else { GOOD }),
-            (food_outlook, if food_days < harvest_in { WARN } else { GOOD }),
-            (format!(" FUEL {fuel} - WINTER NEEDS {winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }),
-            ("TAB OR TOWN HALL: HIDE".to_string(), DIM),
-        ];
-        let lines: Vec<(String, [u8; 3])> = lines.into_iter().chain(trades).chain(rest).collect();
-        let w = (lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 2 * PANEL_PAD).max(PEOPLE_W);
-        art::panel_box(frame, 0, TOP_BAR + 2, w, lines.len() as i32 * LINE + 2 * PANEL_PAD - 3);
-        for (i, (line, color)) in lines.iter().enumerate() {
-            text(frame, PANEL_PAD, PEOPLE_TOP + i as i32 * LINE, line, ink(*color));
-        }
+            row(&format!(" {}. {}", i + 1, k.name()), INK, format!("{at}/{places}"), if places == 0 { DIM } else if at < places { WARN } else { GOOD })
+        }));
+        let (food, food_c) = change(eaten[0], eaten[1]);
+        let (logs, logs_c) = change(wood[0], wood[1]);
+        let (people, people_c) = change(came, died);
+        rows.extend([
+            row("AT THE MARKET", INK, job(Kind::Market).to_string(), INK),
+            row("GUARDS", INK, job(Kind::TownHall).to_string(), INK),
+            row("WITHOUT WORK", INK, c.no_job.to_string(), if c.no_job > 0 { WARN } else { INK }),
+            row(" BUILDING", DIM, c.building.to_string(), DIM),
+            row(" CARRYING", DIM, c.carrying.to_string(), DIM),
+            row(" IDLE", DIM, (c.no_job - c.building - c.carrying).to_string(), DIM),
+            head("YESTERDAY", INK),
+            row(" FOOD", INK, food, food_c),
+            row(" WOOD", INK, logs, logs_c),
+            head("THIS YEAR", INK),
+            row(" PEOPLE", INK, people, people_c),
+            row(" FOOD LASTS", INK, format!("{food_days} DAYS"), if food_days < harvest_in { WARN } else { GOOD }),
+            row(" HARVEST", INK, if harvest_in == 0 { "NOW".to_string() } else { format!("IN {harvest_in} DAYS") }, DIM),
+            row(" FUEL", INK, fuel.to_string(), if fuel < winter_fuel { WARN } else { GOOD }),
+            row(" WINTER NEEDS", INK, winter_fuel.to_string(), DIM),
+            head("TAB OR TOWN HALL: HIDE - DRAG TO MOVE", DIM),
+        ]);
+        rows
     }
 
-    /// The war panel's lines: each a text, its colour, and the clickable
-    /// parts in it (first character, length, what a click does).
-    fn war_lines(&self) -> Vec<(String, [u8; 3], Vec<(usize, usize, WarAct)>)> {
+    /// Where the town screen is, if it is open: its box, and its rows.
+    fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, Vec<(String, [u8; 3], String, [u8; 3])>)> {
+        if !self.people || self.game.hall.is_none() {
+            return None;
+        }
+        let rows = self.town_rows();
+        let w = (table_width(&rows) + 2 * PANEL_PAD).max(PEOPLE_W);
+        let h = rows.len() as i32 * LINE + 2 * PANEL_PAD - 3;
+        let (x, y) = on_screen(self.town_at.unwrap_or((0, TOP_BAR + 2)), w, h, fw, fh);
+        Some((x, y, w, h, rows))
+    }
+
+    /// The town screen: who does what, the work order, how the year looks.
+    fn draw_people(&self, frame: &mut Frame) {
+        let Some((x, y, w, h, rows)) = self.town_panel(frame.w as i32, frame.h as i32) else { return };
+        art::panel_box(frame, x, y, w, h);
+        draw_table(frame, x + PANEL_PAD, y + PANEL_PAD, x + w - PANEL_PAD, &rows);
+    }
+
+    /// The war panel's rows: each a label, its figure, a colour, and the
+    /// clickable parts of the label (first character, length, what a click does).
+    fn war_lines(&self) -> Vec<(String, String, [u8; 3], Vec<(usize, usize, WarAct)>)> {
         use crate::sim::war::is_garrison;
         let g = &self.game;
-        let mut lines = vec![(format!("WAR - {} SOLDIERS, {} WHO CAN BE SPARED", g.soldiers.len(), g.reserves()), INK, Vec::new())];
+        let row = |l: &str, v: String, c| (l.to_string(), v, c, Vec::new());
+        let mut lines = vec![
+            row("WAR - DRAG TO MOVE", String::new(), DIM),
+            row("SOLDIERS", g.soldiers.len().to_string(), INK),
+            row("WHO CAN BE SPARED", g.reserves().to_string(), INK),
+        ];
         // What is on the map, and what is coming.
         let day = g.clock.day();
         let coming = match g.next_raid() {
-            Some((d, side)) if d > day => format!("NEXT RAID DAY {d} (IN {} DAYS), FROM {side}", d - day),
-            Some((_, side)) => format!("A RAID IS DUE TODAY, FROM {side}"),
-            None => "NO RAIDS".to_string(),
+            Some((d, side)) if d > day => format!("DAY {d}, FROM {side} - IN {} DAYS", d - day),
+            Some((_, side)) => format!("TODAY, FROM {side}"),
+            None => "NONE".to_string(),
         };
-        lines.push((coming, if g.skeletons.is_empty() { DIM } else { WARN }, Vec::new()));
+        lines.push(row("NEXT RAID", coming, if g.skeletons.is_empty() { DIM } else { WARN }));
         let out = g.soldiers.iter().filter(|s| s.visible()).count();
-        lines.push((format!("ON THE MAP: {} OF THE DEAD - {out} OF OURS OUT, {} LANCES", g.skeletons.len(), g.lances.len()), DIM, Vec::new()));
+        lines.push(row("THE DEAD ON THE MAP", g.skeletons.len().to_string(), if g.skeletons.is_empty() { DIM } else { WARN }));
+        lines.push(row("OURS OUT - LANCES", format!("{out} - {}", g.lances.len()), DIM));
         use crate::sim::war::Arm;
         let arms: Vec<String> = [Arm::Spear, Arm::Sword, Arm::Bow, Arm::Raider, Arm::Cavalry, Arm::HorseArcher]
             .into_iter()
@@ -2138,29 +2261,32 @@ impl Session {
             .map(|(a, n)| format!("{n} {}", a.name()))
             .collect();
         if !arms.is_empty() {
-            lines.push((format!("UNDER ARMS: {}", arms.join(", ")), DIM, Vec::new()));
+            lines.push(row("UNDER ARMS", arms.join(", "), DIM));
         }
-        lines.push((format!("SO FAR: {} RAIDS - {} OF THE DEAD SLAIN, {} SOLDIERS FALLEN", g.raids_sent, g.slain, g.fallen), DIM, Vec::new()));
-        lines.push((format!("{} VILLAGERS KILLED, {} BUILDINGS BURNT", g.killed, g.burnt), DIM, Vec::new()));
+        lines.push(row("RAIDS SO FAR", g.raids_sent.to_string(), DIM));
+        lines.push(row("THE DEAD SLAIN", g.slain.to_string(), DIM));
+        lines.push(row("SOLDIERS FALLEN", g.fallen.to_string(), DIM));
+        lines.push(row("VILLAGERS KILLED", g.killed.to_string(), DIM));
+        lines.push(row("BUILDINGS BURNT", g.burnt.to_string(), DIM));
         let map = if self.renderer.war_map { "MAP: WAR (M)" } else { "MAP: DEFAULT (M)" };
-        lines.push((map.to_string(), INK, vec![(0, map.len(), WarAct::Map)]));
+        lines.push((map.to_string(), String::new(), INK, vec![(0, map.len(), WarAct::Map)]));
         let spawn = match g.spawn_point {
-            Some((x, y)) => format!("SPAWN POINT AT {x:.0},{y:.0}"),
-            None => "NO SPAWN POINT".to_string(),
+            Some((x, y)) => format!("{x:.0},{y:.0}"),
+            None => "NONE".to_string(),
         };
-        let mut line = format!("{spawn}  ");
+        let mut line = "SPAWN POINT  ".to_string();
         let mut acts = vec![(line.len(), 3, WarAct::Spawn)];
         line.push_str("SET  ");
         if g.spawn_point.is_some() {
             acts.push((line.len(), 5, WarAct::SpawnClear));
             line.push_str("CLEAR");
         }
-        lines.push((line, DIM, acts));
+        lines.push((line, spawn, DIM, acts));
         for (i, b) in g.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
             let i = i as u16;
             let name = if b.kind() == Kind::WarStable { format!("WAR STABLE ({})", b.troop.name()) } else { b.kind().name().to_string() };
-            lines.push((format!("{name} - {} OF {} RAISED", b.residents, b.levy), INK, Vec::new()));
+            lines.push(row(&name, format!("{} OF {} RAISED", b.residents, b.levy), INK));
             let mut line = " ".to_string();
             let mut acts = Vec::new();
             let mut button = |line: &mut String, label: &str, act: WarAct| {
@@ -2180,34 +2306,38 @@ impl Session {
             if b.rally.is_some() {
                 button(&mut line, "CALL IN", WarAct::RallyClear(i));
             }
-            lines.push((line, DIM, acts));
+            lines.push((line, String::new(), DIM, acts));
         }
         if !g.buildings.iter().flatten().any(|b| b.built && is_garrison(b.kind())) {
-            lines.push(("NO GARRISON YET".to_string(), DIM, Vec::new()));
+            lines.push(row("NO GARRISON YET", String::new(), DIM));
         }
         lines
     }
 
-    /// Where the war panel is drawn: at the right, under the top bar.
-    fn war_panel(&self, fw: i32) -> Option<(i32, i32, i32, i32)> {
+    /// Where the war panel's rows are drawn (inside its frame): at the right,
+    /// under the top bar, or where it was dragged.
+    fn war_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
         if !self.war {
             return None;
         }
         let lines = self.war_lines();
-        let w = lines.iter().map(|l| text_width(&l.0)).max().unwrap_or(0) + 8;
-        // (Inside its frame, which stays on the screen.)
-        Some((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD, w, lines.len() as i32 * LINE + 3))
+        let w = lines.iter().map(|(l, v, ..)| text_width(l) + if v.is_empty() { 0 } else { 3 * CHAR_W + text_width(v) }).max().unwrap_or(0) + 8;
+        let h = lines.len() as i32 * LINE + 3;
+        let (x, y) = self.war_at.unwrap_or((fw - w - PANEL_PAD, TOP_BAR + 2 + PANEL_PAD));
+        // (Its frame, PANEL_PAD round the rows, stays on the screen.)
+        let (x, y) = on_screen((x - PANEL_PAD, y - PANEL_PAD), w + 2 * PANEL_PAD, h + 2 * PANEL_PAD, fw, fh);
+        Some((x + PANEL_PAD, y + PANEL_PAD, w, h))
     }
 
     /// The clickable part of the war panel under the mouse, if any.
-    fn war_hit(&self, fw: i32, mx: i32, my: i32) -> Option<WarAct> {
-        let (x, y, w, h) = self.war_panel(fw)?;
+    fn war_hit(&self, fw: i32, fh: i32, mx: i32, my: i32) -> Option<WarAct> {
+        let (x, y, w, h) = self.war_panel(fw, fh)?;
         if !(x..x + w).contains(&mx) || !(y..y + h).contains(&my) {
             return None;
         }
         let (row, col) = ((my - y - 1).div_euclid(LINE), (mx - x - 3).div_euclid(CHAR_W));
         let lines = self.war_lines();
-        let (_, _, acts) = lines.get(row as usize)?;
+        let (.., acts) = lines.get(row as usize)?;
         acts.iter().find(|&&(at, len, _)| (at as i32..(at + len) as i32).contains(&col)).map(|&(.., act)| act)
     }
 
@@ -2259,13 +2389,17 @@ impl Session {
     /// spawn point, and each garrison with its levy and orders - the parts
     /// that can be clicked lit up under the mouse.
     fn draw_war(&self, frame: &mut Frame, over: Option<WarAct>) {
-        let Some((x, y, w, h)) = self.war_panel(frame.w as i32) else { return };
+        let Some((x, y, w, h)) = self.war_panel(frame.w as i32, frame.h as i32) else { return };
         let pad = PANEL_PAD - 3;
         art::panel_box(frame, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
-        for (row, (line, colour, acts)) in self.war_lines().iter().enumerate() {
+        for (row, (line, value, colour, acts)) in self.war_lines().iter().enumerate() {
             let ly = y + 2 + row as i32 * LINE;
+            if !value.is_empty() && row % 2 == 1 {
+                frame.rect_blend(x + 1, ly - 2, w - 2, LINE, [120, 92, 62], 40);
+            }
             let line = shown(line);
             text_as_is(frame, x + 3, ly, &line, ink(*colour));
+            text(frame, x + w - 3 - text_width(value), ly, value, ink(*colour));
             // What can be clicked: inked in a darker box, lit under the mouse.
             for &(at, len, act) in acts {
                 let lit = over == Some(act);
@@ -2448,10 +2582,6 @@ impl Session {
         if g.dry > 0 {
             put(frame, &mut x, 3, format!("NO WATER {}", g.dry), WARN);
         }
-        if g.coin > 0 {
-            let tax = if g.taxed > 0 { format!(" (+{} TAX)", g.taxed) } else { String::new() };
-            put(frame, &mut x, 3, format!("COIN {}{tax}", g.coin), [240, 208, 110]);
-        }
         if g.arriving() > 0 {
             put(frame, &mut x, 3, format!("COMING {}", g.arriving()), DIM);
         }
@@ -2469,6 +2599,27 @@ impl Session {
         // its good in a table; the food chip, the whole larder.
         let mut x = 3;
         let mut pointed: Option<Vec<Cargo>> = None;
+        let mut gold_pointed = false;
+        let chip_h = art::ICON + 2 * CHIP_PAD + 2;
+        // A chip for `label`, its icon drawn by `icon`; whether it is pointed at,
+        // or None if there is no room left for it.
+        let chip = |frame: &mut Frame, x: &mut i32, label: &str, colour: [u8; 3], icon: &dyn Fn(&mut Frame, i32, i32)| -> Option<bool> {
+            let w = chip_h + text_width(label) + CHIP_PAD;
+            if *x + w > right {
+                return None;
+            }
+            frame.rect(*x, 12, w, chip_h, [214, 188, 142]);
+            frame.outline(*x, 12, w, chip_h, [118, 112, 104]);
+            icon(frame, *x + 1 + CHIP_PAD, 13 + CHIP_PAD);
+            text(frame, *x + chip_h, 12 + (chip_h - CHAR_H) / 2, label, ink(colour));
+            let over = (*x..*x + w).contains(&self.mouse.0) && (12..12 + chip_h).contains(&self.mouse.1);
+            *x += w + 4;
+            Some(over)
+        };
+        // Gold first: the coin the village has.
+        if let Some(over) = chip(frame, &mut x, &g.coin.to_string(), INK, &|f, x, y| art::gold_icon(f, x, y)) {
+            gold_pointed = over;
+        }
         for (i, cargo) in Cargo::ALL.iter().enumerate() {
             let food = *cargo == Cargo::Food;
             if !food && Cargo::EDIBLE.contains(cargo) {
@@ -2478,22 +2629,14 @@ impl Session {
             if have == 0 && i > 1 {
                 continue;
             }
-            let label = have.to_string();
             // On a small parchment chip rimmed with iron, the icon CHIP_PAD in
             // from the rim, so it stands out from the board.
-            let h = art::ICON + 2 * CHIP_PAD + 2;
-            let w = h + text_width(&label) + CHIP_PAD;
-            if x + w > right {
-                break;
+            let colour = if have * 10 >= room * 9 { WARN } else { INK };
+            match chip(frame, &mut x, &have.to_string(), colour, &|f, x, y| draw_icon(f, i, x, y)) {
+                None => break,
+                Some(true) => pointed = Some(if food { Cargo::EDIBLE.to_vec() } else { vec![*cargo] }),
+                Some(false) => {}
             }
-            frame.rect(x, 12, w, h, [214, 188, 142]);
-            frame.outline(x, 12, w, h, [118, 112, 104]);
-            draw_icon(frame, i, x + 1 + CHIP_PAD, 13 + CHIP_PAD);
-            text(frame, x + h, 12 + (h - CHAR_H) / 2, &label, ink(if have * 10 >= room * 9 { WARN } else { INK }));
-            if (x..x + w).contains(&self.mouse.0) && (12..12 + h).contains(&self.mouse.1) {
-                pointed = Some(if food { Cargo::EDIBLE.to_vec() } else { vec![*cargo] });
-            }
-            x += w + 4;
         }
 
         // Right: pause and speed buttons, the date below.
@@ -2531,17 +2674,26 @@ impl Session {
             }
         } else if let Some(goods) = pointed {
             self.draw_goods_table(frame, &goods);
+        } else if gold_pointed {
+            let line = format!("GOLD {} - TAXES BRING {} A DAY, SOLDIERS AND GUARDS ARE PAID FROM IT", g.coin, g.taxed);
+            let w = text_width(&line) + 2 * NOTE_PAD;
+            let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
+            art::note_box(frame, tx, TOP_BAR + 3, w, CHAR_H + 2 * NOTE_PAD - 2);
+            text(frame, tx + NOTE_PAD, TOP_BAR + 3 + NOTE_PAD, &line, ink(INK));
         }
 
         if self.people && g.hall.is_some() {
             self.draw_people(frame);
         }
 
-        // Build menu: on a panel across the bottom, the open category's
-        // buildings above the row of categories.
-        let top = if rows[0].is_empty() { layouts[1].y } else { layouts[0].y } - 3;
-        art::button_box(frame, 0, top, fw, fh - top, art::Tone::Pressed);
-        art::beam(frame, 0, top, fw);
+        // Build menu: the categories on a panel across the bottom; the open
+        // one's buildings in a list rising from its tab, each with its
+        // picture, its name and its key.
+        if !rows[1].is_empty() {
+            let top = layouts[1].y - 3;
+            art::button_box(frame, 0, top, fw, fh - top, art::Tone::Pressed);
+            art::beam(frame, 0, top, fw);
+        }
         for (r, row) in rows.iter().enumerate() {
             for (i, (label, button)) in row.iter().enumerate() {
                 let (bx, by) = layouts[r].button(i);
@@ -2551,34 +2703,31 @@ impl Session {
                 };
                 let (w, h) = (layouts[r].w, layouts[r].h);
                 let tone = if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
-                // Buildings in iron-rimmed slots, categories on planks.
-                if r == 0 {
-                    art::slot_box(frame, bx, by, w, h, tone);
-                } else {
-                    art::button_box(frame, bx, by, w, h, tone);
-                }
-                let edge = [226, 172, 88];
+                art::button_box(frame, bx, by, w, h, tone);
+                let colour = if active { [250, 226, 170] } else { INK };
                 match *button {
-                    // A building: its picture, its key in the corner.
-                    // Dimmed while the woodpile cannot pay for it.
+                    // Dimmed while the stores cannot pay for it.
                     Button::Pick(tool) => {
                         let kind = match tool {
                             Tool::Build(kind) => Some(kind),
                             _ => None,
                         };
-                        draw_picture(frame, building_icon(kind), bx, by, 2);
+                        let (key, name) = key_and_name(label);
+                        draw_picture(frame, building_icon(kind), bx + 2, by + 2, 1);
+                        text(frame, bx + 17, by + (h - CHAR_H) / 2, name, colour);
+                        // (Clear of the plank's iron band.)
+                        text(frame, bx + w - 10 - text_width(key), by + (h - CHAR_H) / 2, key, DIM);
                         if active {
-                            frame.outline(bx, by, w, h, edge);
+                            frame.outline(bx, by, w, h, [226, 172, 88]);
                         }
                         if kind.is_some_and(|k| k.wood_cost() > g.wood || k.stone_cost() > g.stone) {
                             frame.rect_blend(bx + 1, by + 1, w - 2, h - 2, [0, 0, 0], 130);
                         }
-                        text_shadow(frame, bx + 2, by + 2, &label[..1], if active { [250, 226, 170] } else { INK });
                     }
                     // A category: a picture for it, and its name.
                     Button::Tab(c) => {
                         draw_picture(frame, building_icon(Some(MENU_PICTURES[c])), bx + 2, by + 2, 1);
-                        text(frame, bx + 17, by + (h - CHAR_H) / 2, label, if active { [250, 226, 170] } else { INK });
+                        text(frame, bx + 17, by + (h - CHAR_H) / 2, label, colour);
                     }
                 }
             }
@@ -2603,7 +2752,7 @@ impl Session {
                 Button::Pick(Tool::Build(kind)) => Some(kind),
                 _ => None,
             });
-            let mut lines: Vec<(String, [u8; 3])> = vec![(label[2..].to_string(), [250, 226, 170])];
+            let mut lines: Vec<(String, [u8; 3])> = vec![(key_and_name(label).1.to_string(), [250, 226, 170])];
             if let Some(kind) = kind {
                 let hours = kind.build_work() / (DAY_TICKS / 24);
                 let stone = if kind.stone_cost() > 0 { format!(" AND {} STONE", kind.stone_cost()) } else { String::new() };
@@ -2635,7 +2784,11 @@ impl Session {
             let lines: Vec<(String, [u8; 3])> = lines.into_iter().flat_map(|(l, c)| wrap(&l, fw - 16).into_iter().map(move |part| (part, c))).collect();
             let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
             let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
-            let (x, y) = ((fw - w) / 2, layout.y - 10 - h);
+            // To the right of the list (or its left, if there is no room),
+            // its foot level with the list's.
+            let foot = layout.y + rows[0].len() as i32 * (layout.h + 2) - 2;
+            let x = if layout.x + layout.w + 4 + w <= fw { layout.x + layout.w + 4 } else { (layout.x - 4 - w).max(0) };
+            let y = (foot - h).max(TOP_BAR + 1);
             art::note_box(frame, x, y, w, h);
             for (k, (line, colour)) in lines.iter().enumerate() {
                 text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, ink(*colour));
