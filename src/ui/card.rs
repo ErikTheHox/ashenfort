@@ -1,8 +1,9 @@
 //! A building's card: what a store holds and what it does with each good,
-//! what a house has in it - as icons with figures, fill bars, flow marks and
-//! a line of tags for its state. Pointing at a store or a house shows the
-//! card by the cursor; clicking pins it at the right, where a store's goods
-//! can be clicked to change what it does with them.
+//! what a house has in it, what a workshop has to work on and has made, what
+//! a site has to build with - as icons with figures, fill bars, flow marks
+//! and a line of tags for its state. Pointing at a building shows its card
+//! by the cursor; clicking pins it at the right, where a store's goods can
+//! be clicked to change what it does with them.
 
 use super::*;
 
@@ -105,11 +106,18 @@ fn draw_mark(frame: &mut Frame, x: i32, y: i32, flow: Flow, pinned: bool) {
 }
 
 impl Session {
-    /// The card of building `i`, if it has one: a store's or a house's.
+    /// The card of building `i`, if it has one: every building but the laid
+    /// ones (walls, gates, moats) and bridges.
     pub(super) fn card(&self, i: u16, pinned: bool) -> Option<Card> {
         let g = &self.game;
-        let b = g.buildings.get(i as usize)?.as_ref().filter(|b| b.built)?;
+        let b = g.buildings.get(i as usize)?.as_ref()?;
         let kind = b.kind();
+        if kind.laid() || kind == Kind::Bridge {
+            return None;
+        }
+        if !b.built {
+            return Some(self.site_card(b, i, pinned));
+        }
         let mut tags = Vec::new();
         if b.burning > 0 {
             tags.push(("ON FIRE".to_string(), WARN));
@@ -178,7 +186,105 @@ impl Session {
             let footer = if pinned { "CLICK AGAIN TO CLOSE" } else { "CLICK TO PIN" };
             return Some(Card { title: kind.name().to_string(), tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned });
         }
-        None
+        Some(self.work_card(b, i, tags, pinned))
+    }
+
+    /// A building site: how far along, and the wood and stone it has to
+    /// build with against what its next stretch takes.
+    fn site_card(&self, b: &Building, i: u16, pinned: bool) -> Card {
+        let kind = b.kind();
+        let work = kind.build_work().max(1);
+        let done = b.progress * 100 / work;
+        let mut tags = vec![(format!("BUILT {done}%"), INK)];
+        let builders = self.game.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Build && n.site == i).count();
+        // What it is short of, of what its next stretch takes.
+        let mut cells = Vec::new();
+        for (c, keep) in crate::sim::haul::supplies(b) {
+            let felled = if c == Cargo::Wood { b.felled as u32 } else { 0 };
+            // (The town hall builds from what it holds.)
+            let have = b.goods[c as usize] + felled + if self.game.hall == Some(i) { self.game.held_at(i, c) } else { 0 };
+            if have == 0 {
+                tags.push((format!("WAITING FOR {}", c.name()), WARN));
+            }
+            cells.push(Cell { cargo: c, have, room: keep, flow: None });
+        }
+        if builders > 0 {
+            tags.push((format!("{builders} BUILDING"), GOOD));
+        }
+        let left = |cost: u32| cost - b.progress.min(work) * cost / work;
+        let mut lines = vec![(format!("STILL TAKES {} WOOD{}", left(kind.wood_cost()), if kind.stone_cost() > 0 { format!(", {} STONE", left(kind.stone_cost())) } else { String::new() }), DIM)];
+        if b.felled > 0 {
+            lines.push((format!("{} WOOD FELLED ON THE SITE", b.felled), DIM));
+        }
+        let footer = if pinned { "CLICK AGAIN TO CLOSE" } else { "CLICK TO PIN" };
+        Card { title: format!("{} SITE", kind.name()), tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned }
+    }
+
+    /// Any other building at work: who works there, what it has to work on,
+    /// what it has made and waits to be fetched, the supply it keeps, what
+    /// is in its yard - and what holds it up.
+    fn work_card(&self, b: &Building, i: u16, mut tags: Vec<(String, [u8; 3])>, pinned: bool) -> Card {
+        let g = &self.game;
+        let kind = b.kind();
+        let mut cells = Vec::new();
+        let made_room = (MINE_SLOTS * SLOT_UNITS) as u32;
+        // A workshop: its sacks to work on, and what it has made.
+        if let Some((from, to, need, _, _)) = g.recipe_of(i) {
+            if need > 0 {
+                cells.push(Cell { cargo: from, have: b.input as u32, room: 0, flow: None });
+                if b.input < need && b.workers > 0 {
+                    tags.push((format!("SHORT OF {}", from.name()), WARN));
+                }
+            }
+            cells.push(Cell { cargo: to, have: b.made() as u32, room: made_room, flow: None });
+        }
+        // Its own output and its yard, waiting to be carried off.
+        for (c, n) in g.held(b) {
+            if !cells.iter().any(|cell: &Cell| cell.cargo == c) {
+                cells.push(Cell { cargo: c, have: n as u32, room: made_room, flow: None });
+            }
+        }
+        if cells.iter().any(|c| c.room > 0 && c.have >= c.room) {
+            tags.push(("FULL - WAITING FOR CARRIERS".to_string(), WARN));
+        }
+        // The supply it keeps on hand, carried to it.
+        for (c, keep) in crate::sim::haul::supplies(b) {
+            let have = b.goods[c as usize];
+            if have == 0 {
+                tags.push((format!("OUT OF {}", c.name()), WARN));
+            }
+            if let Some(cell) = cells.iter_mut().find(|cell| cell.cargo == c) {
+                cell.have += have;
+            } else {
+                cells.push(Cell { cargo: c, have, room: keep, flow: None });
+            }
+        }
+        // A market's stalls.
+        if kind == Kind::Market {
+            cells.extend(Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None }));
+        }
+        if kind.jobs() > 0 && b.workers == 0 {
+            tags.push(("NOBODY WORKS HERE".to_string(), WARN));
+        } else if kind.jobs() > 0 && g.has_work(i) {
+            tags.push((format!("AT WORK {}/{}", b.workers, kind.jobs()), GOOD));
+        } else if kind.jobs() > 0 {
+            tags.push(("IDLE".to_string(), DIM));
+        }
+        if b.horses > 0 {
+            let fed = if b.horsed { "FED" } else { "NOT FED" };
+            tags.push((format!("{} HORSES, {fed}", b.horses), if b.horsed { DIM } else { WARN }));
+        }
+        // Its line of text, after the name, and the figures below it.
+        let described = self.describe(b, Some(i));
+        let (title, rest) = described.split_once(" - ").unwrap_or((&described, ""));
+        let mut lines: Vec<(String, [u8; 3])> = rest.split(" - ").filter(|l| !l.is_empty()).map(|l| (l.to_string(), DIM)).collect();
+        lines.extend(self.details(b, Some(i)).into_iter().map(|l| (l, DIM)));
+        // (A long line is broken at its dashes, to keep the card narrow.)
+        let lines = lines.into_iter().flat_map(|(l, c)| super::wrap(&l, 260).into_iter().map(move |p| (p, c))).collect();
+        let footer = if pinned { "CLICK AGAIN TO CLOSE" } else { "CLICK TO PIN" };
+        // The title as the line has it (a watermill, a water source).
+        let title = title.split(' ').take_while(|w| !w.contains('/')).collect::<Vec<_>>().join(" ");
+        Card { title, tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned }
     }
 
     /// Where the pinned card is drawn: at the right, under the top bar.

@@ -382,7 +382,8 @@ did. The town hall's card opens with the town screen. `Esc` or a second click cl
 
 ### Building cards
 
-Pointing at a store or a house shows its card by the cursor; clicking pins it at the right.
+Pointing at a building shows its card by the cursor; clicking pins it at the right (walls,
+gates, moats and bridges keep their line of text).
 - **A store** (town hall, warehouse, storage yard, logistics center, armory, arrow supply, tower,
   garrisons, field camp): its name and what its line says (the hall's guards), tags for its state
   - "Room to spare", or "Nearly full: wood, stone" in amber, "On fire" - and its goods as icons,
@@ -394,7 +395,16 @@ Pointing at a store or a house shows its card by the cursor; clicking pins it at
   empty", "Nobody lives here" - the grown-ups and children against its beds, the pantry against
   its fill, and as icons its fuel (with a bar to its fill), its water carried home (if it is far
   from open water) and each food in its pantry.
-Every other building still shows its line of text.
+- **A building site**: "Built 40%", what holds it up in red ("Waiting for wood"), how many are
+  building, what it still takes, the wood felled on the site; its wood and stone on hand as icons
+  with bars to what its next stretch takes.
+- **Any other building**: tags - "At work 2/2" (green), "Idle", "Nobody works here", "Short of
+  wheat" (a workshop with hands but not enough to work on), "Full - waiting for carriers" (its
+  output or yard full), "Out of wood" or the like (a supply it keeps run out), horses fed or not -
+  then its line and its figures (made this year and last, a full crew's year), and as icons what it
+  has to work on, what it has made or what waits in its yard (with bars to the yard's room), the
+  supply carried to it (a fire pit's logs, a tavern's ale and hay, a smith's iron and coal, a
+  brewery's barrels, hay for horses), and a market's stalls.
 
 The settings give the haulers their loads:
 
