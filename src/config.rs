@@ -567,13 +567,9 @@ pub const IRON_SEARCH: f32 = 1600.0;
 /// only while the coin would pay them all for GUARD_FUNDED days. When the coin
 /// runs short, the last hired go back to ordinary work.
 /// Half the guards are on duty by day and half by night, changing over every
-/// day. By day they stand at the guard posts where the roads come into town and
-/// walk the streets; by night, with a lamp, they walk between the taverns, the
-/// fire pits and the posts. Villagers raise guard posts on the roads in, from
-/// GUARD_POST_PEOPLE people, up to GUARD_POSTS.
+/// day. By day they walk the streets; by night, with a lamp, they walk between the
+/// taverns and the fire pits.
 pub const GUARD_PER_PEOPLE: usize = 25;
-pub const GUARD_POST_PEOPLE: usize = 50;
-pub const GUARD_POSTS: usize = 4;
 /// Villagers raise a spearmen's and a bowmen's garrison from GARRISON_PEOPLE
 /// people, the workshops that arm them once a garrison wants kit, and an
 /// armory from ARMORY_PEOPLE. Walls, towers and arrow supplies are the

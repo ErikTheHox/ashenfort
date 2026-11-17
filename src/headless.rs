@@ -131,7 +131,7 @@ pub fn run(args: &Args) {
                     / homes.len().max(1) as f32;
                 println!("house spacing {near:.0}");
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} posts {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -160,7 +160,6 @@ pub fn run(args: &Args) {
                     game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stable).map(|b| if b.built { b.workers as usize * 10 + 1 } else { 0 }).sum::<usize>(),
                     game.horses,
                     game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or(0, |b| b.workers),
-                    count(Kind::GuardPost),
                     count(Kind::Well),
                     game.dry,
                     game.water,
@@ -788,9 +787,6 @@ fn life(renderer: &mut Renderer, args: &Args) {
         })
     };
     let center = put_up(Kind::Logistics, 150.5, 10.5, 0.0, -1.0);
-    for (x, y) in [(-200.5, 40.5), (-30.5, -210.5), (40.5, 215.5)] {
-        put_up(Kind::GuardPost, x, y, 1.0, 0.0);
-    }
     let yard = put_up(Kind::StorageYard, 330.5, 240.5, -1.0, 0.0);
     put_up(Kind::Woodcutter, 370.5, 272.5, -1.0, 0.0);
     game.put(center, Cargo::HorseCarts, 2);
@@ -915,7 +911,6 @@ fn life(renderer: &mut Renderer, args: &Args) {
         ("life_hens", &(|i: usize, b: &crate::sim::building::Building| b.kind() == Kind::House && b.residents > 0 && hash2(i as u32, 0, 0x60) % 3 == 0) as &dyn Fn(usize, &crate::sim::building::Building) -> bool),
         ("life_dog", &|i: usize, b: &crate::sim::building::Building| b.kind() == Kind::House && b.residents > 0 && hash2(i as u32, 0, 0x60) % 5 == 1),
         ("life_crows", &|_, b: &crate::sim::building::Building| b.kind() == Kind::Farm),
-        ("life_gibbet", &|i: usize, b: &crate::sim::building::Building| b.kind() == Kind::GuardPost && hash2(i as u32, 0, 0x5D) % 2 == 0),
         ("life_well", &|_, b: &crate::sim::building::Building| b.kind() == Kind::Well),
         ("life_stocks", &|_, b: &crate::sim::building::Building| b.kind() == Kind::TownHall),
     ] {
@@ -1263,7 +1258,7 @@ fn gallery(args: &Args) {
     }
     game.clock.tick = DAY_TICKS as u64 / 2;
     let mut renderer = Renderer::new();
-    // The market, stable, well, guard post and storage yard facing south and turned, and a
+    // The market, stable, well and storage yard facing south and turned, and a
     // dock with its pier out over a pond; and the logistics center.
     for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
         let (s, c) = degrees.to_radians().sin_cos();
@@ -1277,7 +1272,7 @@ fn gallery(args: &Args) {
             w.ground[y * w.size + x] = crate::world::G_WATER;
         }
     }
-    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::GuardPost, 350.5), (Kind::StorageYard, 392.5)] {
+    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::StorageYard, 392.5)] {
         for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
             if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {

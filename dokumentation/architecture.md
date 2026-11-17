@@ -26,7 +26,7 @@ a roof is textured by nudging that shade a step, in the building's
 own coordinates so the pattern turns with it: thatch in streaks down the slope, wood shingles in
 staggered rows, tiles in ribs, planks down the slope with the odd paler board, weathered patches on
 the faces turned from the light, soot round a house's chimney. Stonework (the town hall's walls, ovens, forges,
-shaft houses, wells, fire pits, guard posts) is laid in blocks with lines of mortar. Windows are a material of their own that glows at night, like doors.
+shaft houses, wells, fire pits) is laid in blocks with lines of mortar. Windows are a material of their own that glows at night, like doors.
 A building's yard things (`Pose::yard`: benches, barrels, crates, hay bales, a washing line, the
 tavern's tables, sacks, firewood, an anvil and troughs, ore carts and pit props, logs round a fire
 pit, a mine's horse gin and pen, a horse farm's pen - their fences are `C_FENCE`, walls to walkers) are stamped with it when it is finished and cleared with it. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
@@ -78,7 +78,7 @@ edge of the road. Ruts feed nothing back: walking and sowing go by `wear`.
 Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
 around the town hall is where people walk *between*: they eat at the nearest store, each
 neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
-neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: guard posts by day; taverns, fire pits and posts by night).
+neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: towers when there are any; else stores, markets and fire pits by day, taverns and fire pits by night).
 Travellers always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per way into the valley, or one per side on a map without one. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
 
 ## The land's height
@@ -438,8 +438,8 @@ Per frame:
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
-   full as the house's fuel, carts standing beside the stores that hold them, the stocks and the
-   gibbets, burned shells, bones and blood. Then horses, carts, sails, stalls, boats and flags.
+   full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
+   shells, bones and blood. Then horses, carts, sails, stalls, boats and flags.
    Carts and horses are drawn with `sprite`, which turns every screen pixel back into the
    thing's own terms, so they are solid at any angle; `trail` places a cart along the way its
    hauler has walked, so it follows the road round a bend. Snowmen before the people.

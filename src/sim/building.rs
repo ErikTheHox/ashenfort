@@ -33,7 +33,6 @@ pub enum Kind {
     Brewery,
     TownHouse,
     Stable,
-    GuardPost,
     StorageYard,
     Carpenter,
     Logistics,
@@ -86,7 +85,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 42;
+pub const KINDS: usize = 41;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -134,7 +133,6 @@ const FARM: [Part; 2] = [rect(0.0, 0.0, 14.5, 8.5), disc(20.0, -2.0, 7.0)];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 7.0)];
 const WELL: [Part; 1] = [disc(0.0, 0.0, 6.0)];
 // A round stone watchtower.
-const GUARD_POST: [Part; 1] = [disc(0.0, 0.0, 5.0)];
 // A stable; its fenced pen behind is one of its yard things.
 // Where a mine's horse gin stands, in its own coordinates (the pen before it,
 // 12 further toward the front), and a stable's pen: its middle, its radius
@@ -276,7 +274,6 @@ impl Kind {
             Kind::Bridge => "BRIDGE",
             Kind::Brewery => "BREWERY",
             Kind::Stable => "HORSE FARM",
-            Kind::GuardPost => "GUARD POST",
             Kind::StorageYard => "STORAGE YARD",
             Kind::Carpenter => "CARPENTER",
             Kind::Logistics => "LOGISTICS",
@@ -326,7 +323,6 @@ impl Kind {
             Kind::Bridge => &BRIDGE,
             Kind::Brewery => &BREWERY,
             Kind::Stable => &STABLE,
-            Kind::GuardPost => &GUARD_POST,
             Kind::StorageYard => &STORAGE_YARD,
             Kind::Carpenter => &CARPENTER,
             Kind::Logistics => &LOGISTICS,
@@ -387,7 +383,7 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::GuardPost | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard => 1280,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -413,7 +409,7 @@ impl Kind {
             Kind::Wall => 6,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             Kind::Gate => 15,
-            Kind::Hunter | Kind::GuardPost => 10,
+            Kind::Hunter => 10,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
@@ -1045,18 +1041,6 @@ impl Pose {
                     M_ASH
                 } else {
                     gable_u(3)
-                }
-            }
-            // A round tower of coursed stone with a banner on top, the parapet
-            // cut by eight embrasures.
-            (Kind::GuardPost, _) => {
-                let r2 = pu * pu + pv * pv;
-                if r2 < 2.5 {
-                    M_BANNER
-                } else if r2 > 9.0 && ((pv.atan2(pu) / std::f32::consts::TAU * 16.0).floor() as i32).rem_euclid(2) == 0 {
-                    M_ASH
-                } else {
-                    masonry
                 }
             }
             // The stable; and the barn, a plank roof with its ridge front to

@@ -1323,9 +1323,8 @@ impl Game {
 
     /// The night watch's beat: from one of the village's gathering places to
     /// another, standing a while at each.
-    /// By day: mostly standing at a guard post, now and then a walk to a
-    /// store or a market. By night: between the taverns, the fire pits and
-    /// the posts.
+    /// By day: a walk between the gathering places. By night: between the
+    /// taverns and the fire pits.
     fn rounds(&self, n: &Npc, hall: u16, night: bool) -> u16 {
         // With towers to man, the guards on duty man them, day and night.
         if !self.towers.is_empty() {
@@ -1338,8 +1337,6 @@ impl Game {
         }
         let list = if night && !self.night_beat.is_empty() {
             &self.night_beat
-        } else if !night && !self.posts.is_empty() && !roll.is_multiple_of(3) {
-            &self.posts
         } else {
             &self.haunts
         };

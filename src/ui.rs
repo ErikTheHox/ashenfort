@@ -146,7 +146,6 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
             ("F8 SPEARMEN", Tool::Build(Kind::Barracks)),
             ("F12 SWORDSMEN", Tool::Build(Kind::Swordsmen)),
             ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
-            ("9 GUARD POST", Tool::Build(Kind::GuardPost)),
             ("WALL", Tool::Build(Kind::Wall)),
             ("MOAT", Tool::Build(Kind::Moat)),
             ("GATE", Tool::Build(Kind::Gate)),
@@ -158,7 +157,7 @@ const MENU: [(&str, &[(&str, Tool)]); 5] = [
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
 /// The building whose picture each category's tab shows.
-const MENU_PICTURES: [Kind; 5] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::GuardPost];
+const MENU_PICTURES: [Kind; 5] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::Tower];
 
 /// A build menu label's key, if it has one, and its name: "H HOUSE",
 /// "F4 WEAPONS", "WALL".
@@ -833,25 +832,6 @@ const ICONS: [Icon; GOODS] = [
     ),
 ];
 
-/// A spear and shield, for the guard post.
-const SPEAR_ICON: Icon = (
-    [
-        "..........o.",
-        ".........olo",
-        "........olo.",
-        "..oooo.olo..",
-        ".orrrrowo...",
-        ".orryrwo....",
-        ".oryyywo....",
-        ".orrywrro...",
-        ".orrwrrro...",
-        "..owrrro....",
-        ".owooro.....",
-        "ow...o......",
-    ],
-    &[(b'r', [150, 44, 40]), (b'y', [220, 180, 80]), (b'w', [130, 96, 60]), (b'l', [200, 200, 210])],
-);
-
 /// A horse's head, for the horse farm.
 const HORSE_ICON: Icon = (
     [
@@ -1181,7 +1161,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
     }
     let lines: &[&str] = match kind {
         Kind::TownHall => &["STORES GOODS - THE VILLAGE EATS HERE", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
-        Kind::GuardPost => &["A GUARD STANDS HERE BY DAY", "PUT IT WHERE A ROAD COMES INTO TOWN"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MILK, MEAT AND HIDES - HONEY - YARN IN WINTER"],
@@ -1267,7 +1246,6 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
         Some(Kind::Stable) => &HORSE_ICON,
         Some(Kind::Graveyard) => &GRAVE_ICON,
-        Some(Kind::GuardPost) => &SPEAR_ICON,
         Some(Kind::CoalMine) => &ICONS[Cargo::Coal as usize],
         Some(Kind::IronMine) => &ICONS[Cargo::Iron as usize],
         Some(Kind::StorageYard) => &ICONS[Cargo::Wood as usize],
@@ -2037,7 +2015,7 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
-            Kind::Bridge | Kind::GuardPost | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
+            Kind::Bridge | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
             Kind::Weaponsmith | Kind::Arrowsmith => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", b.making.name(), b.input),
             Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),

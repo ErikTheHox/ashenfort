@@ -80,7 +80,6 @@ Not yet: sound, save and load.
 ## Milestone 3 — the threat
 
 - Demons in the trees hunting immigrants on their way in.
-- Guard posts that produce soldiers according to budget, equipped by the blacksmith.
 - Walls and gates drawn at any angle.
 - Raids.
 

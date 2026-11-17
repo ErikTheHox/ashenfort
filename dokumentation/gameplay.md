@@ -216,7 +216,6 @@ Each kind has its own outline so it can be recognised at a glance.
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves |
 | Fishing dock | `O` | Hut with a deck of planks behind it toward the water and a short pier out from the deck, its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water |
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
-| Guard post | `9` | Round stone watchtower, its parapet cut by embrasures, a banner on top | - | 10 | A guard stands here by day; walked past at night |
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes to a mine short of its pair, and stays there |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first |
 | Carpenter | `0` | Planked workshop with an open lean-to (a sawhorse with a log across it), barrels and a cart's frame before the door, boards stacked at the end | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 60). It finishes what is on its benches first |
@@ -714,9 +713,8 @@ None of this changes what anyone does.
 - **Animals:** hens pecking before a third of the houses by day; a dog at every fifth house, at the
   heels of its children at play or lying on the porch; a cat's eyes in the dark at every seventh;
   crows on the stubble in autumn and winter, lifting now and then to settle elsewhere, and wheeling
-  over gibbets, graves and bones.
+  over graves and bones.
 - **The stocks** stand before the town hall, someone in them on one day in three.
-- **A gibbet** stands by every other guard post: a post, an arm, and a cage with bones in it.
 - **People:** the homeless go in rags; whoever had ale that evening weaves on the way home.
 
 ## People
@@ -775,10 +773,10 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   first keeps the watch for nothing; every other is paid 1 coin a day, and guards are hired only
   while the coin would pay them all for 4 days. When it runs short, the last hired go back to
   ordinary work. Half are on duty by day and half by night, changing over daily: by day they
-  stand at the guard posts and now and then walk to a store or market; by night, each with a
-  lamp, they walk between the taverns (most of all), the fire pits and the posts. Off duty, the
-  night shift sleeps by day. Villagers raise a guard post where a road or a busy path comes into
-  town - up to four, from 50 people. Pointing at the town hall shows the guards and their pay.
+  walk between the stores, markets and fire pits; by night, each with a lamp, they walk between the taverns
+  (most of all) and the fire pits. With towers built, the guards on duty man them instead. Off
+  duty, the night shift sleeps by day. (The guard post was dropped on 2026-11-17: it did nothing
+  a guard on the streets does not.) Pointing at the town hall shows the guards and their pay.
 - **Taxes:** at midnight the grown villagers pay a coin for every 5 of them, before the guards
   and soldiers are paid. The top bar shows the coin, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a

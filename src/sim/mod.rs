@@ -307,9 +307,6 @@ pub struct Game {
     /// Where people gather and the night watch passes: fires, taverns,
     /// markets, bakeries, stores.
     pub(crate) haunts: Vec<u16>,
-    /// The guard posts, and where the guards walk by night: taverns, fire
-    /// pits and posts.
-    pub(crate) posts: Vec<u16>,
     /// The towers, which the guards on duty man.
     pub towers: Vec<u16>,
     pub(crate) night_beat: Vec<u16>,
@@ -452,7 +449,6 @@ impl Game {
             wells: Vec::new(),
             graveyards: Vec::new(),
             haunts: Vec::new(),
-            posts: Vec::new(),
             towers: Vec::new(),
             night_beat: Vec::new(),
             market: None,
@@ -553,7 +549,6 @@ impl Game {
         self.wells.clear();
         self.graveyards.clear();
         self.haunts.clear();
-        self.posts.clear();
         self.towers.clear();
         self.night_beat.clear();
         self.market = None;
@@ -580,16 +575,13 @@ impl Game {
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
-            if b.kind() == Kind::GuardPost {
-                self.posts.push(i as u16);
-            }
             if b.kind() == Kind::Tower {
                 self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
             match b.kind() {
                 Kind::Tavern => self.night_beat.extend([i as u16, i as u16]),
-                Kind::FirePit | Kind::GuardPost => self.night_beat.push(i as u16),
+                Kind::FirePit => self.night_beat.push(i as u16),
                 _ => {}
             }
             if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {

@@ -5,8 +5,9 @@ arrow supplies are **built only by the player**. The villagers raise everything 
 own when it is wanted:
 - a spearmen's and a bowmen's garrison from 60 people;
 - the weaponsmith's, the arrowsmith's and the leatherworker's once a garrison wants kit;
-- an armory and a swordsmen's garrison from 100 people;
-- guard posts on the roads in, from 50 people.
+- an armory and a swordsmen's garrison from 100 people.
+
+(Guard posts were dropped on 2026-11-17.)
 
 Status: design, agreed piece by piece in conversation on 2026-11-16. Built in the phases at the end.
 

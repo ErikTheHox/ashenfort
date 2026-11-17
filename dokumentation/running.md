@@ -49,7 +49,6 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `5` | Mark a storage yard |
 | `0` | Mark a carpenter's |
 | `F3` | Mark a logistics center |
-| `9` | Mark a guard post |
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
 | `X` | Remove a building or site |
