@@ -1502,11 +1502,8 @@ impl Session {
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
                 let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { free };
-                // A gate in hand fits itself into the wall under it.
-                let free = match self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()) {
-                    Some(b) if kind == Kind::Gate && b.kind() == Kind::Wall => Pose { kind: Kind::Gate, ..b.pose },
-                    _ => free,
-                };
+                // A gate in hand fits itself into the nearest wall, or across a road.
+                let free = if kind == Kind::Gate { self.game.fit_gate(free) } else { free };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {

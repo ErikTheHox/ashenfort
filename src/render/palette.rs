@@ -183,7 +183,7 @@ impl Pal {
         mat[M_GARDEN as usize] = [88, 70, 50];
         mat[M_STAKE as usize] = [112, 80, 50];
         mat[M_WALK as usize] = [150, 112, 70];
-        mat[M_GATE as usize] = [96, 66, 40];
+        mat[M_GATE as usize] = [128, 102, 72];
         mat[M_STAKE_LIT as usize] = [146, 108, 66];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };

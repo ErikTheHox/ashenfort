@@ -81,13 +81,14 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 |---|---|
 | `map` | The generated map at every zoom and in every season, and the old roads' two longest bridges close up |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
-| `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in_defence`): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and levies a sixth of the grown villagers |
+| `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and levies a sixth of the grown villagers |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
 | `ui` | The player's view: HUD, farm aura, hover notes, a store's goods panel |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
+| `walls` | A straight wall and a slanting one, each with a gate, villagers passing through; close up |
 | `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night |
 | `market` | A market the villagers set up between two rows of houses, full: its stalls set out where there was room |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
@@ -99,7 +100,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 56 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
+`cargo test` runs 58 integration tests (`tests/sim.rs`) and one on map generation (`tests/old_roads.rs`, about 30 s: four old roads, few and short bridges on two maps - 14 bridges over 680 px of water on the current generator):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -143,6 +144,8 @@ screen and quits. It proves the window path works on a given machine.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
 41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
 42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
+48. With the stand-in for the player on, a village nobody plays raises a garrison and its levy and puts down its first raid.
+47. A gate fits into the nearest wall piece, or across a road with the way running through.
 46. Soldiers at a rally point pitch a field camp at nightfall, are fed from it by the haulers, and it is struck when they are called in.
 45. Soldiers stand at their rally point; holding they stay, close they go out within 500 px, world anywhere.
 44. Raids come from the east first, then the south or north, then any side.

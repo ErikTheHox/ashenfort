@@ -264,6 +264,9 @@ pub struct Game {
     pub camps: Vec<Camp>,
     /// Where new garrisons send their soldiers to stand, by default.
     pub spawn_point: Option<(f32, f32)>,
+    /// For tests and headless scenarios with nobody playing: a stand-in for
+    /// the player raises garrisons and their levies (`stand_in_defence`).
+    pub stand_in: bool,
     /// Horses walking to where they are to be kept.
     pub led: Vec<LedHorse>,
     /// Buildings finished this tick, for the cheer.
@@ -405,6 +408,7 @@ impl Game {
             next_party: 1,
             camps: Vec::new(),
             spawn_point: None,
+            stand_in: false,
             led: Vec::new(),
             cheers: Vec::new(),
             hauls: Vec::new(),
@@ -476,6 +480,9 @@ impl Game {
         }
         if tick % LEVY_TICKS == 29 {
             self.recruit();
+        }
+        if self.stand_in && tick % 100 == 61 {
+            self.stand_in_defence();
         }
         if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
             self.raise_dead();

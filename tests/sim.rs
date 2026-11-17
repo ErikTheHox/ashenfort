@@ -1872,3 +1872,59 @@ fn stationed_soldiers_camp_and_are_supplied() {
     run(&mut game, DAY_TICKS + 10);
     assert!(camp(&game).is_none(), "called in, the camp is struck");
 }
+
+/// A gate held near a wall fits into the nearest piece; held over a road
+/// with no wall near, it stands across the road, the way running through.
+#[test]
+fn gates_snap_to_walls_and_roads() {
+    let mut game = bare_game(49);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    let pieces = game.wall_line((60.0, 200.0), (250.0, 200.0));
+    for p in &pieces {
+        game.place_built(*p).unwrap();
+    }
+    let near = game.fit_gate(pose(Kind::Gate, pieces[3].x + 5.0, pieces[3].y + 9.0, 1.0, 0.0));
+    assert_eq!((near.x, near.y, near.dx, near.dy), (pieces[3].x, pieces[3].y, pieces[3].dx, pieces[3].dy), "fitted into the wall piece near by");
+    // A road running north-south at x 400.
+    for y in 260..420 {
+        for x in 397..404 {
+            game.world.ground[y * 512 + x] = G_ROAD;
+        }
+    }
+    let across = game.fit_gate(pose(Kind::Gate, 408.0, 330.0, 1.0, 0.0));
+    assert!((across.x - 400.5).abs() < 2.0, "centred on the road: {}", across.x);
+    assert!(across.dy.abs() > 0.95, "facing along the road, so it runs through: {:?}", (across.dx, across.dy));
+}
+
+/// With the stand-in for the player on, a village nobody plays raises a
+/// garrison and its levy, and puts down its first raid.
+#[test]
+fn a_stand_in_defends_a_village_nobody_plays() {
+    let mut game = Game::with_world(World::blank(2048), 50);
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.autonomy = true;
+    game.stand_in = true;
+    game.raids = true;
+    game.add_settlers(70);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 2_000);
+    game.set_stock(Cargo::Stone, 200);
+    for c in [Cargo::Spears, Cargo::Shields, Cargo::Bows, Cargo::Arrows] {
+        game.set_stock(c, 40);
+    }
+    game.coin = 2_000;
+    // Until the stand-in has raised a dozen soldiers; then on to the morning
+    // of the first raid, and through that day.
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        if game.soldiers.len() >= 12 {
+            break;
+        }
+    }
+    assert!(game.soldiers.len() >= 12, "the stand-in should have raised soldiers ({})", game.soldiers.len());
+    game.clock.tick = game.first_raid() as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 2;
+    run(&mut game, 4);
+    assert!(game.raids_sent >= 1, "the first raid should have come");
+    run(&mut game, DAY_TICKS);
+    assert!(game.slain >= RAID_GROUP, "the soldiers should put the first raid down ({} slain, {} still about)", game.slain, game.skeletons.len());
+}

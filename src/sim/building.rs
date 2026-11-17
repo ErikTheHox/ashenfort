@@ -690,13 +690,20 @@ impl Pose {
             return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
         }
 
-        // A palisade: stakes along both faces, the walkway between; a gate's
-        // leaves across its middle.
+        // A palisade: stakes along both faces, the walkway between. A gate:
+        // a passage of trodden earth straight through, open on both sides,
+        // between two heavy posts, its leaves swung back against them.
         if matches!(self.kind, Kind::Wall | Kind::Gate) {
             let (along, across) = (u.round() as i32, v.abs());
-            return if self.kind == Kind::Gate && u.abs() < WALL_PIECE / 2.0 - 4.0 {
-                M_GATE
-            } else if across > WALL_DEPTH / 2.0 - 2.0 {
+            let opening = WALL_PIECE / 2.0 - 4.0;
+            if self.kind == Kind::Gate && u.abs() < opening {
+                // The leaves lie open along the posts, at both faces.
+                return if u.abs() > opening - 1.5 && across > WALL_DEPTH / 2.0 - 3.0 { M_FRAME } else { M_GATE };
+            }
+            if self.kind == Kind::Gate && u.abs() < opening + 2.0 {
+                return M_RIDGE;
+            }
+            return if across > WALL_DEPTH / 2.0 - 2.0 {
                 // Stakes, side by side, every other one catching the light.
                 if along.rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
             } else if along.rem_euclid(3) == 0 {
@@ -1287,6 +1294,19 @@ impl Pose {
                 world.canopy[i] = 0;
             }
         });
+        // A gate's way is worn in on both sides.
+        if self.kind == Kind::Gate {
+            for side in [-1.0f32, 1.0] {
+                for k in -3..=3 {
+                    for d in 0..6 {
+                        let (x, y) = self.world(k as f32, side * (WALL_DEPTH / 2.0 + 1.0 + d as f32));
+                        if world.inside(x as i32, y as i32) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
+                            world.add_wear(x as usize, y as usize, 150);
+                        }
+                    }
+                }
+            }
+        }
         let patch = if self.kind.is_home() || matches!(self.kind, Kind::Wall | Kind::Gate) { -1 } else { 4 };
         for dy in -patch..=patch {
             for dx in -patch..=patch {

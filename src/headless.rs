@@ -100,6 +100,8 @@ pub fn run(args: &Args) {
             println!("under trees: {:.1}% of the map; dense forest: {:.1}% of the map", trees as f32 / total, dense as f32 * 100.0 / (blocks * blocks) as f32);
         }
         "village" | "settle" => {
+            // Nobody plays: a stand-in raises the garrisons and their levies.
+            game.stand_in = true;
             if args.scenario == "village" {
                 build_village(&mut game, c, c);
             } else {
@@ -112,10 +114,6 @@ pub fn run(args: &Args) {
             for k in 1..=shots {
                 while game.clock.tick - Clock::new().tick < total * k / shots {
                     game.tick();
-                    // Nobody plays: a stand-in raises the garrisons and their levies.
-                    if args.scenario == "settle" && game.clock.tick % 100 == 61 {
-                        game.stand_in_defence();
-                    }
                 }
                 let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.built).count();
                 // How close the houses stand: the mean distance to the nearest other house.
@@ -194,6 +192,8 @@ pub fn run(args: &Args) {
             }
         }
         "look" => {
+            // Nobody plays: a stand-in raises the garrisons and their levies.
+            game.stand_in = true;
             // The village at chosen moments of the day and year.
             build_village(&mut game, c, c);
             for (day, frac, name) in [
@@ -405,6 +405,31 @@ pub fn run(args: &Args) {
             }
             save_png(&frame, &Path::new(&args.out).join("war_camp.png"), 6);
             println!("{} soldiers, {} lances, camp: {}", game.soldiers.len(), game.lances.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
+        }
+        "walls" => {
+            // A wall laid straight and one laid at a slant, each with a gate,
+            // villagers walking through; close up.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: -1.0 });
+            for (a, b) in [((60.0, 200.0), (250.0, 200.0)), ((280.0, 120.0), (460.0, 300.0))] {
+                let pieces = game.wall_line(a, b);
+                for p in &pieces {
+                    let _ = game.place_built(*p);
+                }
+                let mid = pieces[pieces.len() / 2];
+                let _ = game.place_built(Pose { kind: Kind::Gate, ..mid });
+            }
+            game.add_settlers(20);
+            game.set_stock(Cargo::Food, 1000);
+            for _ in 0..DAY_TICKS / 2 {
+                game.tick();
+            }
+            let mut frame = Frame::new(240, 135);
+            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0)] {
+                renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            }
         }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group
