@@ -7,7 +7,7 @@ mod light;
 pub mod palette;
 mod particles;
 
-use crate::config::{HORSES_PER_MINE, STABLE_KEEPS, WEAR_DIRT, WEAR_TRAMPLED};
+use crate::config::{HORSES_PER_MINE, WEAR_DIRT, WEAR_TRAMPLED};
 use crate::rng::{hash2, tile_noise};
 use crate::sim::building::Kind;
 use crate::sim::npc::{Cargo, State};
@@ -130,11 +130,14 @@ pub struct Renderer {
     noise: Vec<u8>,
     light: Vec<f32>,
     particles: particles::Particles,
+    /// For each mine, how far its horses have walked from the pen to the gin
+    /// (0 in the pen, 1 at the gin): they walk over, not jump.
+    gin: Vec<f32>,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new() }
+        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -145,7 +148,7 @@ impl Renderer {
         let pal = Pal::new(&game.clock);
         world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
         animals_pass(game, cam, self.time, frame);
-        horses_pass(game, cam, self.time, frame);
+        horses_pass(game, cam, self.time, dt, &mut self.gin, frame);
         camps_pass(game, cam, flicker, frame);
         carts_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
@@ -740,7 +743,7 @@ fn face_toward(dx: f32, dy: f32) -> Option<u8> {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee
     )
 }
 
@@ -868,12 +871,15 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         return;
     }
     let w = &game.world;
-    // The fishers out from each dock, in turn.
+    // Each dock's fishers, in order of who came first: each has a boat of their own.
     let mut crews: Vec<Vec<&crate::sim::npc::Npc>> = vec![Vec::new(); game.buildings.len()];
-    for n in game.npcs.iter().filter(|n| n.state == State::Work) {
+    for n in game.npcs.iter() {
         if let Some(crew) = crews.get_mut(n.job as usize) {
             crew.push(n);
         }
+    }
+    for crew in crews.iter_mut() {
+        crew.sort_by_key(|n| n.id);
     }
     // A boat nine pixels long along its heading, the fisher amidships if manned.
     let boat = |frame: &mut Frame, x: f32, y: f32, a: f32, manned: bool| {
@@ -914,22 +920,23 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)) && reached(x, y))
                 .collect()
         };
-        let mut spots = if b.fishing_at != (0.0, 0.0) { ring(b.fishing_at) } else { Vec::new() };
-        if spots.is_empty() {
-            spots = ring(tip);
-        }
-        if spots.is_empty() {
-            spots.push(tip);
-        }
-        let sail = b.sail_ticks().max(1) as f32;
         // Moored boats lie along the pier.
         let along = b.pose.dy.atan2(b.pose.dx);
         for k in 0..b.kind().jobs() as usize {
             let moor = b.pose.mooring(k);
-            let Some(n) = crews[i].get(k) else {
+            let Some(n) = crews[i].get(k).filter(|n| n.state == State::Work) else {
                 boat(frame, moor.0, moor.1, along, false);
                 continue;
             };
+            // Out to the water the boat set out for.
+            let mut spots = ring((n.tx, n.ty));
+            if spots.is_empty() {
+                spots = ring(tip);
+            }
+            if spots.is_empty() {
+                spots.push(tip);
+            }
+            let sail = (((n.tx - tip.0).hypot(n.ty - tip.1) / crate::config::BOAT_PACE) as u32).max(1) as f32;
             let (sx, sy) = spots[(k * 7 + i) % spots.len()];
             // How far out: rowing out, fishing there, or rowing back.
             let t = if n.timer > 0 { n.timer as f32 / sail } else { (n.work as f32 / sail).min(1.0) };
@@ -944,7 +951,7 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 
 /// Horses: the spare ones in their paddock, and one walking the capstan
 /// beside each horse-powered mine.
-fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>, frame: &mut Frame) {
     use crate::sim::building::{BALES, GIN, STABLE_PEN};
     use std::f32::consts::{PI, TAU};
     if cam.zoom > 2 {
@@ -977,29 +984,46 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         }
     }
     // Each mine's horses: walking the gin while its miners work and the
-    // pair is fed, else resting in the pen by the hay.
+    // pair is fed, else resting in the pen by the hay - and walking over
+    // between the two.
+    gin.resize(game.buildings.len(), 0.0);
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind().quarries().is_some()) else { continue };
         let (gu, gv) = GIN;
+        let at_work = working[i] && b.horsed;
+        gin[i] = (gin[i] + if at_work { dt } else { -dt } * 0.4).clamp(0.0, 1.0);
         for k in 0..(b.horses as usize).min(HORSES_PER_MINE as usize) {
-            if working[i] && b.horsed {
-                let a = time * 0.6 + i as f32 + k as f32 * PI;
-                let (x, y) = b.pose.world(gu + a.cos() * 5.0, gv + a.sin() * 5.0);
+            let a = time * 0.6 + i as f32 + k as f32 * PI;
+            let ring = (gu + a.cos() * 5.0, gv + a.sin() * 5.0);
+            let pen = (gu - 2.0 + k as f32 * 4.0, gv + 17.0);
+            if gin[i] >= 1.0 {
+                let (x, y) = b.pose.world(ring.0, ring.1);
                 horse(frame, x, y, heading(b, -a.sin(), a.cos()));
             } else {
-                let (x, y) = b.pose.world(gu - 2.0 + k as f32 * 4.0, gv + 17.0);
-                horse(frame, x, y, heading(b, 0.0, -1.0));
+                let t = gin[i];
+                let (u, v) = (pen.0 + (ring.0 - pen.0) * t, pen.1 + (ring.1 - pen.1) * t);
+                let (x, y) = b.pose.world(u, v);
+                let face = if t > 0.0 && t < 1.0 { heading(b, ring.0 - pen.0, ring.1 - pen.1) } else { heading(b, 0.0, -1.0) };
+                horse(frame, x, y, face);
             }
         }
     }
-    // Horses out with a horse cart are drawn with it: they are taken from
-    // the spare ones - those kept at logistics centers first, then the
-    // horse farms'. Spare horses at a logistics center stand at its rail,
-    // nose to the hay, four at most.
-    let mut out = game.carts_out[1];
+    // Horses on their way to where they are to be kept.
+    for h in &game.led {
+        let (tx, ty) = h.path.get(h.next).copied().unwrap_or((h.x + 1.0, h.y));
+        horse(frame, h.x, h.y, (ty - h.y).atan2(tx - h.x));
+    }
+    // A traveller's horse, led behind them.
+    for n in game.npcs.iter().filter(|n| n.horse == 1 && n.visible() && n.state != State::Home) {
+        let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
+        let d = (tx - n.x).hypot(ty - n.y).max(0.001);
+        let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
+        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux));
+    }
+    // Horses kept at a logistics center stand at its rail, nose to the hay,
+    // four at most (those out with a horse cart are drawn with it).
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
-        let here = (b.horses as u32).saturating_sub(out);
-        out = out.saturating_sub(b.horses as u32);
+        let here = b.horses as u32;
         let tied = here.min(crate::sim::building::RAIL_SPOTS.len() as u32);
         for &u in &crate::sim::building::RAIL_SPOTS[..tied as usize] {
             let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
@@ -1023,9 +1047,8 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     // to one of the hay bales and back, now and then.
     let stables: Vec<&crate::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable).collect();
     for (s, b) in stables.iter().enumerate() {
-        let lent = out.min((b.horses).saturating_sub(STABLE_KEEPS) as u32);
-        out -= lent;
-        let share = b.horses as u32 - lent;
+        // (Those away pulling horse carts are no longer counted here.)
+        let share = b.horses as u32;
         let (pu, pv) = STABLE_PEN;
         let spot = |pair: u32, step: i64| -> (f32, f32) {
             if step.rem_euclid(2) == 1 {

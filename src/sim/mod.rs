@@ -45,6 +45,18 @@ impl Default for Census {
     }
 }
 
+/// A horse on its way from one building to another - to a mine short of its
+/// pair, a logistics center with a horse cart, a horse farm - walking, and
+/// kept there once it arrives.
+#[derive(Clone, Debug)]
+pub struct LedHorse {
+    pub x: f32,
+    pub y: f32,
+    pub to: u16,
+    pub path: Vec<(f32, f32)>,
+    pub next: usize,
+}
+
 /// A camp on the road: where a group stopped for the night.
 #[derive(Clone, Copy, Debug)]
 pub struct Camp {
@@ -241,6 +253,8 @@ pub struct Game {
     pantry_spare: bool,
     next_party: u32,
     pub camps: Vec<Camp>,
+    /// Horses walking to where they are to be kept.
+    pub led: Vec<LedHorse>,
     /// Buildings finished this tick, for the cheer.
     pub(crate) cheers: Vec<u16>,
     /// Loads for the haulers to move (`Game::plan_hauls`).
@@ -379,6 +393,7 @@ impl Game {
             pantry_spare: false,
             next_party: 1,
             camps: Vec::new(),
+            led: Vec::new(),
             cheers: Vec::new(),
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
@@ -454,6 +469,7 @@ impl Game {
             self.raise_dead();
         }
         self.celebrate();
+        self.walk_horses();
         self.step_npcs();
         self.step_soldiers();
         self.step_dead();
@@ -656,27 +672,43 @@ impl Game {
     /// only while its herd is fed; fed horses beyond the pairs may draw the
     /// horse carts.
     fn feed_horses(&mut self) {
-        let has = |b: &Option<Building>, kind: fn(Kind) -> bool| b.as_ref().is_some_and(|b| b.built && kind(b.kind()));
-        let mines: Vec<usize> = (0..self.buildings.len()).filter(|&i| has(&self.buildings[i], |k| k.quarries().is_some())).collect();
-        for &m in &mines {
-            let Some(at) = self.buildings[m].as_ref().filter(|b| b.yard_clear && (b.horses as u32) < HORSES_PER_MINE).map(|b| (b.pose.x, b.pose.y)) else { continue };
-            let spare = |b: &Building| b.built && (if b.kind() == Kind::Stable { b.horses > STABLE_KEEPS } else { b.horses > 0 && !b.kind().quarries().is_some() });
-            let from = (0..self.buildings.len())
-                .filter(|&i| self.buildings[i].as_ref().is_some_and(spare))
-                .min_by(|&a, &b| {
+        // Where horses are wanted: a pair at every mine whose gin is cleared,
+        // and at a logistics center one for each horse cart it keeps.
+        let wanted: Vec<(usize, u32)> = (0..self.buildings.len())
+            .filter_map(|i| {
+                let b = self.buildings[i].as_ref().filter(|b| b.built)?;
+                let want = match b.kind() {
+                    k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE,
+                    Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
+                    _ => return None,
+                };
+                let have = b.horses as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
+                (have < want).then_some((i, want - have))
+            })
+            .collect();
+        for (to, short) in wanted {
+            for _ in 0..short {
+                let Some(at) = self.buildings[to].as_ref().map(|b| (b.pose.x, b.pose.y)) else { break };
+                // From the nearest horse farm with more than its pair, or a
+                // horse kept at a logistics center or the hall (not the one
+                // that wants it).
+                let spare = |i: usize, b: &Building| b.built && i != to && (if b.kind() == Kind::Stable { b.horses > STABLE_KEEPS } else { b.horses > 0 && matches!(b.kind(), Kind::TownHall | Kind::Logistics) });
+                let from = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| spare(i, b))).min_by(|&a, &b| {
                     let d = |i: usize| self.buildings[i].as_ref().map_or(f32::MAX, |b| (b.pose.x - at.0).hypot(b.pose.y - at.1));
                     d(a).total_cmp(&d(b))
                 });
-            if let Some(f) = from {
-                if let Some(b) = self.buildings[f].as_mut() {
+                let Some(f) = from else { break };
+                let Some(door) = self.buildings[f].as_mut().map(|b| {
                     b.horses -= 1;
-                }
-                if let Some(b) = self.buildings[m].as_mut() {
-                    b.horses += 1;
-                }
+                    b.door_px()
+                }) else {
+                    break;
+                };
+                self.send_horse(door, to as u16);
             }
         }
-        let (mut total, mut spare) = (0, 0);
+        // (Counting the horses on their way, and those drawing horse carts.)
+        let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1], 0);
         for i in 0..self.buildings.len() {
             let Some((at, kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| ((b.pose.x, b.pose.y), b.kind(), b.horses as u32)) else { continue };
             let hay = self.take_near(Cargo::Hay, horses, at);
@@ -699,21 +731,6 @@ impl Game {
         (self.horses, self.spare_horses) = (total, spare);
     }
 
-    /// The travellers at a tavern tonight came on horseback, one horse to
-    /// every two: tied at its rail with hay from the stores nearest, three at
-    /// most. With no hay to set out, no horse is tied there.
-    fn stable_travellers(&mut self) {
-        for i in 0..self.buildings.len() {
-            let Some(at) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::Tavern).map(|b| (b.pose.x, b.pose.y)) else { continue };
-            let guests = self.npcs.iter().filter(|n| n.guest && n.at == i as u16).count() as u32;
-            let horses = guests.div_ceil(2).min(crate::sim::building::TAVERN_HORSES.len() as u32);
-            let hay = self.take_near(Cargo::Hay, horses, at);
-            self.tally(Cargo::Hay, 0, hay);
-            if let Some(b) = self.buildings[i].as_mut() {
-                b.tied = hay as u8;
-            }
-        }
-    }
 
     /// Up to eight places for a market's other stalls: on open ground (no
     /// building, water, road or tree, clear of the other stalls) within 60 px,
@@ -767,7 +784,8 @@ impl Game {
     /// Horses wanted that are not yet there: a pair at every mine, and one
     /// for every horse cart, less the spare ones.
     pub fn horses_wanted(&self) -> u32 {
-        let at_mines: u32 = self.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some()).map(|b| HORSES_PER_MINE.saturating_sub(b.horses as u32)).sum();
+        let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u32;
+        let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter(|(_, b)| b.built && b.kind().quarries().is_some()).map(|(i, b)| HORSES_PER_MINE.saturating_sub(b.horses as u32 + coming(i))).sum();
         let carts = (self.horse_carts + self.carts_out[1]).saturating_sub(self.spare_horses);
         at_mines + carts
     }
@@ -781,9 +799,54 @@ impl Game {
                 d(self.buildings[a].as_ref().unwrap()).total_cmp(&d(self.buildings[b].as_ref().unwrap()))
             })
         });
-        if let Some(b) = pick.and_then(|i| self.buildings[i].as_mut()) {
-            b.horses = b.horses.saturating_add(1);
+        if let Some(to) = pick {
+            self.send_horse(at, to as u16);
             self.horses += 1;
+        }
+    }
+
+    /// Sets a horse walking from a point to a building, by the building's
+    /// way-field (straight, if it has none).
+    pub(crate) fn send_horse(&mut self, from: (f32, f32), to: u16) {
+        let Some(door) = self.buildings.get(to as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { return };
+        let mut path = Vec::new();
+        let seed = hash2(to as u32, self.clock.tick as u32, 0x48);
+        let routed = self.fields.get(to as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, door, false, seed, &mut path));
+        if !routed {
+            path = vec![door];
+        }
+        self.led.push(LedHorse { x: from.0, y: from.1, to, path, next: 0 });
+    }
+
+    /// The horses on their way walk on; one that arrives is kept there (or,
+    /// its building gone, sent on to another).
+    fn walk_horses(&mut self) {
+        let mut led = std::mem::take(&mut self.led);
+        let mut arrived = Vec::new();
+        led.retain_mut(|h| {
+            let Some(&(tx, ty)) = h.path.get(h.next) else {
+                arrived.push((h.to, (h.x, h.y)));
+                return false;
+            };
+            let (dx, dy) = (tx - h.x, ty - h.y);
+            let d = dx.hypot(dy);
+            if d <= NPC_SPEED {
+                (h.x, h.y) = (tx, ty);
+                h.next += 1;
+            } else {
+                (h.x, h.y) = (h.x + dx / d * NPC_SPEED, h.y + dy / d * NPC_SPEED);
+            }
+            true
+        });
+        self.led = led;
+        for (to, at) in arrived {
+            match self.buildings.get_mut(to as usize).and_then(|b| b.as_mut()) {
+                Some(b) => b.horses = b.horses.saturating_add(1),
+                None => {
+                    self.horses -= 1;
+                    self.stable_horse(at);
+                }
+            }
         }
     }
 
@@ -1102,9 +1165,23 @@ impl Game {
             if n.state == State::Home {
                 continue;
             }
+            // Anyone standing where it goes walks off it, to the nearest clear spot.
             let under = pose.contains(n.x, n.y, 1.5);
             if under {
-                (n.x, n.y) = door_px;
+                let off = (1..48).flat_map(|r| (0..16).map(move |k| (r, k))).map(|(r, k)| {
+                    let a = k as f32 / 16.0 * std::f32::consts::TAU;
+                    (n.x + a.cos() * r as f32, n.y + a.sin() * r as f32)
+                });
+                let world = &self.world;
+                let clear = |&(x, y): &(f32, f32)| {
+                    world.inside(x as i32, y as i32) && {
+                        let i = world.idx(x as usize, y as usize);
+                        world.cover[i] < C_BUILDING && !is_water(world.ground[i]) && !pose.contains(x, y, 2.0)
+                    }
+                };
+                let exit = off.into_iter().find(clear).unwrap_or(door_px);
+                (n.path, n.next, n.dest, n.at, n.state) = (vec![exit], 0, NONE, NONE, State::ToStore);
+                continue;
             }
             let mut from = (n.x, n.y);
             let blocked = n.path.iter().skip(n.next).any(|&to| {
@@ -1249,8 +1326,10 @@ impl Game {
             }
             if n.job == idx {
                 n.job = NONE;
-                // Nobody is left standing out on a pier that is gone.
-                if n.state == State::Work {
+                // Nobody is left out on a pier that is gone: whoever stands
+                // on water now is set ashore (the only way back there is).
+                let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
+                if n.state == State::Work && is_water(self.world.ground[i]) {
                     (n.x, n.y) = b.door_px();
                 }
             }
@@ -1773,7 +1852,6 @@ impl Game {
         }
         self.tend_herds(day);
         self.feed_horses();
-        self.stable_travellers();
         self.gather_settlers();
         self.grow_saplings();
         self.regrow_forest();
@@ -2025,15 +2103,15 @@ impl Game {
             // that is higher than where this villager works now.
             let trade = kind_at(&self.buildings, n.job);
             let below = if n.job == NONE { jobs.len() } else { trade.map_or(0, |k| rank[k as usize]) };
-            let found = if looking && grown { jobs[..below].iter().enumerate().find_map(|(r, list)| nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))) } else { None };
+            // (A fisher out in the boat finishes the trip first.)
+            let afloat = n.state == State::Work && trade == Some(Kind::Dock);
+            let found = if looking && grown && !afloat { jobs[..below].iter().enumerate().find_map(|(r, list)| nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))) } else { None };
             if let Some((r, k, j)) = found {
                 if let Some(Some(old)) = self.buildings.get_mut(n.job as usize) {
                     old.workers = old.workers.saturating_sub(1);
-                    // Whatever was being done there is dropped.
+                    // Whatever was being done there is dropped - where it was
+                    // being done: they walk on from there.
                     if matches!(n.state, State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage) {
-                        if n.state == State::Work {
-                            (n.x, n.y) = old.door_px();
-                        }
                         n.state = State::Wait;
                         n.timer = 0;
                         n.at = NONE;
@@ -2213,6 +2291,8 @@ impl Game {
                 n.party = party;
                 if let Some(to) = exit {
                     (n.guest, n.exit) = (true, to);
+                    // The first of travellers rides; they lead the horse in.
+                    n.horse = (k == 0) as u8;
                 } else if k >= size - children {
                     n.born = day - young;
                 }

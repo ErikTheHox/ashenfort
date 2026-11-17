@@ -366,10 +366,24 @@ impl Game {
         self.step_lances();
         let t = self.clock.day_frac();
         let (wake, evening, _) = self.clock.schedule();
-        let daytime = t >= wake && t < evening;
-        let mut drilled = vec![0usize; self.buildings.len()];
+        // No drill while the dead are near: those at drill run back in, to
+        // come out of the front door with the rest.
+        let (cx, cy) = self.centre();
+        let daytime = t >= wake && t < evening && !self.dead_near(cx, cy, THREAT_RADIUS);
+        // Each soldier's place at drill: by their order in their garrison, so
+        // it stays theirs while others come and go.
+        let mut order: Vec<(u16, u32, usize)> = self.soldiers.iter().enumerate().map(|(i, s)| (s.garrison, s.id, i)).collect();
+        order.sort_unstable();
+        let mut place = vec![0usize; self.soldiers.len()];
+        let mut first = 0;
+        for (k, w) in order.iter().enumerate() {
+            if order[first].0 != w.0 {
+                first = k;
+            }
+            place[w.2] = k - first;
+        }
         let mut soldiers = std::mem::take(&mut self.soldiers);
-        for s in soldiers.iter_mut() {
+        for (i, s) in soldiers.iter_mut().enumerate() {
             s.cool = s.cool.saturating_sub(1);
             s.fought = s.fought.saturating_add(1);
             match s.duty {
@@ -382,13 +396,24 @@ impl Game {
                 }
                 Duty::Garrison => {
                     let Some(Some(b)) = self.buildings.get(s.garrison as usize) else { continue };
-                    let k = drilled[s.garrison as usize];
-                    s.drilling = daytime && k < DRILL_PLACES;
-                    if s.drilling {
-                        drilled[s.garrison as usize] += 1;
+                    let k = place[i];
+                    let pose = b.pose;
+                    // The drill yard is behind: out by the back door, to one's
+                    // place; and back in the same way when drill is over.
+                    let back = pose.world(0.0, -b.kind().front() - 1.0);
+                    if daytime && k < DRILL_PLACES {
+                        if !s.drilling {
+                            (s.x, s.y, s.drilling) = (back.0, back.1, true);
+                        }
                         let (u, v) = (-14.0 + (k % 8) as f32 * 4.0, -15.0 - (k / 8) as f32 * 5.0);
-                        (s.x, s.y) = b.pose.world(u, v);
-                        s.look = b.pose.world(u, -40.0);
+                        self.step_to(s, pose.world(u, v));
+                        s.look = pose.world(u, -40.0);
+                    } else if s.drilling {
+                        if (back.0 - s.x).hypot(back.1 - s.y) < 1.0 {
+                            s.drilling = false;
+                        } else {
+                            self.step_to(s, back);
+                        }
                     }
                 }
                 Duty::Line => self.fight(s),
@@ -425,8 +450,14 @@ impl Game {
             for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
                 let corner = [(-4.0, -4.0), (4.0, -4.0), (-4.0, 4.0), (4.0, 4.0)][place];
                 let at = pose.world(corner.0, corner.1);
+                // Over to the corner, a step at a time.
                 let n = &mut self.npcs[i];
-                (n.x, n.y, n.tx, n.ty) = (at.0, at.1, at.0, at.1);
+                let d = (at.0 - n.x).hypot(at.1 - n.y);
+                let step = d.min(NPC_SPEED);
+                if d > 0.01 {
+                    (n.x, n.y) = (n.x + (at.0 - n.x) / d * step, n.y + (at.1 - n.y) / d * step);
+                }
+                (n.tx, n.ty) = at;
                 let Some(k) = self.nearest_dead(at.0, at.1, BOW_RANGE * TOWER_REACH) else { continue };
                 let target = (self.skeletons[k].x, self.skeletons[k].y);
                 self.npcs[i].look = target;
@@ -509,7 +540,15 @@ impl Game {
         if !self.dead_near(cx, cy, THREAT_RADIUS) {
             return;
         }
-        let free = |front: bool| -> Vec<usize> { (0..self.soldiers.len()).filter(|&i| self.soldiers[i].lance == NONE && self.soldiers[i].arm.front() == front && matches!(self.soldiers[i].duty, Duty::Garrison | Duty::ToGarrison)).collect() };
+        // (Those still coming in from drill join once they are indoors.)
+        let free = |front: bool| -> Vec<usize> {
+            (0..self.soldiers.len())
+                .filter(|&i| {
+                    let s = &self.soldiers[i];
+                    s.lance == NONE && s.arm.front() == front && !s.drilling && matches!(s.duty, Duty::Garrison | Duty::ToGarrison)
+                })
+                .collect()
+        };
         let (mut spears, mut bows) = (free(true), free(false));
         while !spears.is_empty() || !bows.is_empty() {
             let front: Vec<usize> = spears.drain(..spears.len().min(LANCE_FRONT)).collect();

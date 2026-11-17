@@ -5,6 +5,16 @@ Every number here lives in `src/config.rs`.
 You are a god, not a ruler. You mark where buildings should stand; the villagers build them, and
 found what they lack themselves. They choose their own crops, jobs and errands.
 
+## Nothing teleports
+
+The game is a simulation: everything that moves travels the way there, visibly. Villagers walk to
+the pier, to their porch door, out of the way of a building being marked out; children run home
+to the door when they are called in; soldiers walk out of the back of their garrison to drill and
+back in, and out to the fight; guards climb to their tower's corners; boats row out and back;
+horses walk from the horse farm to a mine, from the hall to a stable, and are led by travellers
+to the tavern's rail. Goods taken from the stores nearest - for building, fuel and feed - are the
+one thing still to be carried (planned).
+
 ## The land
 
 Forest is the land's default state: dense, closed forest covers more than half of the 16384×16384
@@ -77,10 +87,12 @@ less water), growing back by 15% of that a day except in winter. A dock fishes t
 200 pixels of the tip of its pier, always where there are most - its boats go out to that water -
 and lands nothing once those waters are fished out; docks close together share and empty the same water, so crowding
 them gains nothing. From late summer into early autumn the salmon run: every dock lands three
-times as much, and the water is not emptied. Fishers go out in boats on open water: each rows
-from its mooring at the pier out to the water being fished, a pixel a tick, catches nothing on
-the way, and rows back when the boat is full or the day is done - so water far out is fished
-more slowly. A boat with nobody out lies moored by the pier. Pointing at a dock shows the fish
+times as much, and the water is not emptied. Fishers go out in boats on open water: each walks
+out along the dock's deck and pier to their own boat, rows from its mooring out to the water the
+dock last fished, a pixel a tick, catches nothing on the way, rows back when the boat is full or
+the day is done, and walks back ashore - so water far out is fished more slowly. A boat keeps to
+the water it set out for until it is back. A boat with nobody out lies moored by the pier. A
+fisher out in the boat is not called to other work until back ashore. Pointing at a dock shows the fish
 left in its waters.
 
 Four old roads run from gates at the map's edges - one from each side - winding in wide sweeps

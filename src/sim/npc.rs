@@ -41,6 +41,8 @@ pub enum State {
     ToFetch,
     /// In camp for the night, on the road (`Npc::back` is what comes after).
     Camp,
+    /// Walking out along a dock's pier to the boat.
+    ToPier,
     /// Stopped to talk with someone met on the way (till `Npc::chat_until`,
     /// then `Npc::back`).
     Chat,
@@ -254,6 +256,8 @@ pub struct Npc {
     pub bundle: bool,
     /// What a hauler pulls: 0 nothing, 1 a cart, 2 a horse cart.
     pub cart: u8,
+    /// A traveller's horse: 0 none, 1 led along, 2 tied at the inn's rail.
+    pub horse: u8,
     pub exit: (f32, f32),
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
@@ -304,6 +308,7 @@ impl Npc {
             look: (x, y),
             bundle: false,
             cart: 0,
+            horse: 0,
             exit: (x, y),
             stroll: NONE,
             drop: NONE,
@@ -479,27 +484,55 @@ impl Game {
         true
     }
 
+    /// A traveller's horse tied at the inn is untied, to be led on.
+    fn untie(&mut self, n: &mut Npc) {
+        if n.horse == 2 {
+            n.horse = 1;
+            if let Some(Some(b)) = self.buildings.get_mut(n.at as usize) {
+                b.tied = b.tied.saturating_sub(1);
+            }
+        }
+    }
+
+    /// Which of its dock's boats is a fisher's: by their order among the
+    /// dock's fishers, so each keeps their own.
+    pub(super) fn boat_of(&self, n: &Npc) -> usize {
+        self.npcs.iter().filter(|o| o.job == n.job && o.id < n.id).count()
+    }
+
     /// Takes a cart from a store for the hauler: a horse cart while one of
     /// the spare horses fed today is free to draw it, else a hand cart.
     fn take_cart(&mut self, n: &mut Npc, store: u16) {
         if n.cart > 0 {
             return;
         }
-        let horse = self.carts_out[1] < self.spare_horses && self.held_at(store, Cargo::HorseCarts) > 0;
+        // A horse cart only where a horse is kept to draw it, fed today.
+        let horse = self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
         let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
         if self.take(store, cargo, 1) == 1 {
             n.cart = kind;
             self.carts_out[kind as usize - 1] += 1;
+            if let Some(Some(b)) = self.buildings.get_mut(store as usize).filter(|_| kind == 2) {
+                b.horses -= 1;
+            }
         }
     }
 
     /// Puts the hauler's cart into a store, if it has room for one.
     pub(super) fn return_cart(&mut self, n: &mut Npc, store: u16) {
         let cargo = if n.cart == 2 { Cargo::HorseCarts } else { Cargo::Carts };
-        if n.cart > 0 && self.put(store, cargo, 1) == 1 {
-            self.carts_out[n.cart as usize - 1] -= 1;
-            n.cart = 0;
+        // A horse cart goes back only where its horse can be kept.
+        let keeps = self.kind_of(store).is_some_and(|k| matches!(k, Kind::Logistics | Kind::TownHall));
+        if n.cart == 0 || (n.cart == 2 && !keeps) || self.put(store, cargo, 1) != 1 {
+            return;
         }
+        self.carts_out[n.cart as usize - 1] -= 1;
+        if n.cart == 2
+            && let Some(Some(b)) = self.buildings.get_mut(store as usize)
+        {
+            b.horses = b.horses.saturating_add(1);
+        }
+        n.cart = 0;
     }
 
     fn far_from_town(&self, n: &Npc) -> bool {
@@ -537,9 +570,14 @@ impl Game {
 
     /// Frees the villager's bed, job and errand.
     pub(super) fn release(&mut self, n: &Npc) {
-        // A cart left with nobody to pull it is lost.
+        // A cart left with nobody to pull it is lost - but a horse cart's
+        // horse goes home.
         if n.cart > 0 {
             self.carts_out[n.cart as usize - 1] -= 1;
+        }
+        if n.cart == 2 {
+            self.horses -= 1;
+            self.stable_horse((n.x, n.y));
         }
         if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
             b.builders = b.builders.saturating_sub(1);
@@ -601,37 +639,39 @@ impl Game {
                 }
             }
             State::Porch => {
-                self.drift(n, 0.4);
+                // Late: in for the night - stepping over to the door first.
+                let late = phase == Phase::Night && !watch && (now.t >= now.bed + o || now.t < now.wake + o);
+                if late && let Some(Some(home)) = self.buildings.get(n.home as usize) {
+                    (n.tx, n.ty) = home.door_px();
+                }
+                let at_door = self.drift(n, 0.4);
                 if my_turn {
                     if phase != Phase::Night || watch {
                         self.decide(n, phase, now.day);
-                    } else if now.t >= now.bed + o || now.t < now.wake + o {
-                        // Late: in for the night.
-                        if let Some(Some(home)) = self.buildings.get(n.home as usize) {
-                            (n.x, n.y) = home.door_px();
-                        }
+                    } else if late && at_door {
                         n.state = State::Home;
                     }
                 }
             }
             State::Play => {
                 // Children run about, never still for long, from first light
-                // until they are called in.
+                // until they are called in - and then run home to the door.
+                let called = now.t >= now.bed + o || now.t < now.wake + o;
+                if called && let Some(Some(home)) = self.buildings.get(n.home as usize) {
+                    (n.tx, n.ty) = home.door_px();
+                    if self.drift(n, 1.6) {
+                        n.state = State::Home;
+                    }
+                    return n.hunger < STARVE_DAYS && n.state != State::Gone;
+                }
                 // Re-aimed on arrival, and every so often on the way, so the
                 // gang moves as one as its meeting point wanders.
                 if self.drift(n, 1.6) || (now.tick + n.id as u64).is_multiple_of(30) {
                     self.pick_play_spot(n);
                 }
-                if my_turn {
-                    if now.t >= now.bed + o || now.t < now.wake + o {
-                        if let Some(Some(home)) = self.buildings.get(n.home as usize) {
-                            (n.x, n.y) = home.door_px();
-                        }
-                        n.state = State::Home;
-                    } else if (phase == Phase::Evening && n.fed_day != now.day) || (phase == Phase::Day && n.job != NONE) {
-                        // Supper - or a market stall to mind.
-                        self.decide(n, phase, now.day);
-                    }
+                if my_turn && ((phase == Phase::Evening && n.fed_day != now.day) || (phase == Phase::Day && n.job != NONE)) {
+                    // Supper - or a market stall to mind.
+                    self.decide(n, phase, now.day);
                 }
             }
             State::Wait => {
@@ -704,12 +744,20 @@ impl Game {
             let chance = if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] };
             if n.leave_day != 0 && self.rng.f32() < chance {
                 n.guest = false;
+                // Staying, they give their horse to the village's.
+                if n.horse > 0 {
+                    self.untie(n);
+                    n.horse = 0;
+                    self.stable_horse((n.x, n.y));
+                }
                 self.arrived += 1;
                 self.stayed += 1;
                 return self.decide(n, phase, day);
             }
-            // Decided: on the road again - by the market for provisions, if
-            // someone is minding a stall, and then the hall, which knows the way out.
+            // Decided: on the road again - the horse untied - by the market
+            // for provisions, if someone is minding a stall, and then the
+            // hall, which knows the way out.
+            self.untie(n);
             n.leave_day = 0;
             if let Some(market) = self.nearest_market(n).or(self.market).filter(|_| n.fed_day != day) {
                 if n.at != market && self.route_hub(n, market) {
@@ -744,6 +792,16 @@ impl Game {
             b.residents += 1;
             self.coin += TAVERN_NIGHT;
             n.state = State::Home;
+            // The horse is tied at the rail for the night, with hay set out
+            // from the stores nearest - if there is any, and room at the rail.
+            let (room, at) = ((b.tied as usize) < crate::sim::building::TAVERN_HORSES.len(), (b.pose.x, b.pose.y));
+            if n.horse == 1 && room && self.take_near(Cargo::Hay, 1, at) == 1 {
+                self.tally(Cargo::Hay, 0, 1);
+                n.horse = 2;
+                if let Some(Some(b)) = self.buildings.get_mut(inn as usize) {
+                    b.tied += 1;
+                }
+            }
             return;
         }
         if n.at == inn {
@@ -1659,6 +1717,10 @@ impl Game {
                 n.state = State::Chop;
                 n.timer = CHOP_TICKS;
             }
+            // At the boat: out on the water.
+            State::ToPier => {
+                (n.state, n.work, n.timer) = (State::Work, 0, 0);
+            }
             State::ToForage => {
                 n.state = State::Forage;
                 n.timer = FORAGE_TICKS;
@@ -1712,8 +1774,14 @@ impl Game {
             _ => {
                 n.state = State::Work;
                 match kind {
-                    // Out on the pier.
-                    Kind::Dock => (n.x, n.y) = pose.world(0.0, -16.0 - (n.id % 2 * 8) as f32),
+                    // Out along the pier to the boat.
+                    Kind::Dock => {
+                        let spot = pose.pier_spot(self.boat_of(n));
+                        if self.route_spot(n, n.job, spot) {
+                            n.state = State::ToPier;
+                        }
+                        return;
+                    }
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => {}
                     // In winter, in the barn at the spinning wheel.
                     Kind::Farm if self.clock.season() == WINTER => {}
@@ -1899,10 +1967,17 @@ impl Game {
 
     /// One tick of fishing from the pier.
     fn fish(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        // The row out to the water being fished, and back, takes this long.
-        let sail = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.sail_ticks());
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
+        // Setting out, the boat is aimed at the water the dock last fished (or
+        // off the pier's tip), and keeps to it till it is back.
+        if n.work == 0 && n.timer == 0 {
+            (n.tx, n.ty) = if b.fishing_at != (0.0, 0.0) { b.fishing_at } else { b.pose.world(0.0, -40.0) };
+        }
+        // The row out there, and back, takes this long.
+        let tip = b.pose.pier_tip();
+        let sail = ((n.tx - tip.0).hypot(n.ty - tip.1) / BOAT_PACE) as u32;
         if n.timer > 0 || phase != Phase::Day || n.carry >= CARRY_MAX || !self.has_work(n.job) {
-            // Rowing back - then ashore.
+            // Rowing back - then ashore, along the pier to the door.
             if n.timer == 0 && n.work > 0 {
                 n.timer = n.work.min(sail).max(1);
             }
@@ -1910,10 +1985,12 @@ impl Game {
             if n.timer > 0 {
                 return;
             }
-            if let Some(Some(b)) = self.buildings.get(n.job as usize) {
-                (n.x, n.y) = b.door_px();
-            }
             n.work = 0;
+            let dock = n.job;
+            if self.route_hub(n, dock) {
+                n.state = State::ToStore;
+                return;
+            }
             return self.rethink(n, phase, day);
         }
         n.work += 1;

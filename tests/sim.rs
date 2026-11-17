@@ -1029,9 +1029,28 @@ fn lances_put_down_the_dead() {
         let (x, y) = (420.0 + k as f32 * 6.0, 300.0);
         game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
     }
-    run(&mut game, 40);
-    assert!(!game.lances.is_empty(), "the soldiers should form up");
-    run(&mut game, DAY_TICKS / 4);
+    // Nobody jumps: soldiers seen on one tick are no more than a step from
+    // where they were the tick before (coming out of a building, they appear
+    // at its door).
+    let mut seen: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    let mut jumps = Vec::new();
+    let mut formed = false;
+    for _ in 0..DAY_TICKS / 4 + 40 {
+        game.tick();
+        formed |= !game.lances.is_empty();
+        let visible: Vec<_> = game.soldiers.iter().filter(|s| s.duty != final_defense::sim::war::Duty::Garrison || s.drilling).collect();
+        for s in &visible {
+            if let Some(&(x, y)) = seen.get(&s.id)
+                && (s.x - x).hypot(s.y - y) > 4.0
+                && jumps.len() < 8
+            {
+                jumps.push(format!("{} {:?} from ({x:.0},{y:.0}) to ({:.0},{:.0})", s.id, s.duty, s.x, s.y));
+            }
+        }
+        seen = visible.iter().map(|s| (s.id, (s.x, s.y))).collect();
+    }
+    assert!(formed, "the soldiers should form up");
+    assert!(jumps.is_empty(), "soldiers jumped: {jumps:#?}");
     assert!(game.skeletons.is_empty() && game.slain == 4, "the dead should be put down: {} left", game.skeletons.len());
     assert!(game.lances.is_empty(), "and the lances stood down");
 }
@@ -1127,7 +1146,8 @@ fn newcomers_come_in_groups() {
     assert!(groups.values().any(|g| g.0), "travellers should have come by");
     assert!(groups.values().filter(|g| g.0).all(|g| (2..=3).contains(&g.1) && g.2 == 0), "travellers go two or three together: {groups:?}");
     // The ten brought a wagon: its horse and the wagon stay.
-    assert_eq!((game.horses, game.horse_carts), (1, 1));
+    // (A traveller who stayed may have brought a horse too.)
+    assert!(game.horses >= 1 && game.horse_carts == 1, "{} horses, {} horse carts", game.horses, game.horse_carts);
 }
 
 /// A group still far from the village at bedtime makes camp, and walks on
@@ -1576,13 +1596,23 @@ fn horse_farms_deliver_horses_to_mines() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 2000);
     game.set_stock(Cargo::Hay, 300);
-    let (mut fewest, mut bred_before_clear) = (u8::MAX, false);
+    let (mut fewest, mut bred_before_clear, mut walked, mut longest) = (u8::MAX, false, false, 0.0f32);
+    let mut was: Vec<(f32, f32)> = Vec::new();
     for _ in 0..6 * DAY_TICKS {
         game.tick();
         let s = game.buildings[stable as usize].as_ref().unwrap();
         fewest = fewest.min(s.horses);
         bred_before_clear |= !s.yard_clear && s.made[0] > 0;
+        // A horse sent to the mine walks there, a step a tick.
+        walked |= game.led.iter().any(|h| h.to == mine);
+        if game.led.len() == was.len() {
+            for (h, &(x, y)) in game.led.iter().zip(&was) {
+                longest = longest.max((h.x - x).hypot(h.y - y));
+            }
+        }
+        was = game.led.iter().map(|h| (h.x, h.y)).collect();
     }
+    assert!(walked && longest <= NPC_SPEED + 0.01, "horses walk to the mine (longest step {longest})");
     let (s, m) = (game.buildings[stable as usize].as_ref().unwrap(), game.buildings[mine as usize].as_ref().unwrap());
     assert!(s.yard_clear && !bred_before_clear, "the pen is cleared before any breeding");
     assert_eq!(m.horses as u32, HORSES_PER_MINE, "the mine has its pair");
@@ -1642,4 +1672,58 @@ fn a_villagers_market_sets_out_its_stalls_between_the_houses() {
     }
     let headings: std::collections::BTreeSet<i32> = b.stalls.iter().map(|s| (s.2.to_degrees().rem_euclid(180.0) / 10.0) as i32).collect();
     assert!(headings.len() >= 2, "turned different ways: {:?}", b.stalls);
+}
+
+/// Nothing in the village teleports: from one tick to the next nobody -
+/// villager, child, fisher, farmer, miner - moves further than a quick step.
+/// (Someone going indoors, or coming out of a building, may appear at its
+/// door: that is a few pixels at most.)
+#[test]
+fn nobody_teleports() {
+    let mut world = World::blank(512);
+    for y in 360..440 {
+        for x in 60..460 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    for y in 60..140 {
+        for x in 360..460 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 35);
+    game.autonomy = false;
+    game.world.nodes = vec![(410.5, 100.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 256.0, 230.0, 0.0, 1.0)).unwrap();
+    for x in [140.0, 165.0, 190.0, 322.0, 347.0, 372.0] {
+        game.place_built(pose(Kind::House, x, 180.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::House, x, 290.0, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Dock, 256.0, 345.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Farm, 100.0, 230.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Mine, 410.5, 100.5, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::FirePit, 256.0, 290.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(14);
+    game.set_stock(Cargo::Food, 3000);
+    game.set_stock(Cargo::Wood, 400);
+    // Into the summer, so the farm reaps and the dock fishes.
+    while game.clock.season() == 0 {
+        game.tick();
+    }
+    let mut last: std::collections::HashMap<u32, (f32, f32, String)> = Default::default();
+    let mut jumps = Vec::new();
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        for n in &game.npcs {
+            let state = format!("{:?}", n.state);
+            if let Some(&(x, y, ref was)) = last.get(&n.id) {
+                let d = (n.x - x).hypot(n.y - y);
+                if d > 6.0 && jumps.len() < 12 {
+                    jumps.push(format!("{} {was}->{state} {d:.0} px from ({x:.0},{y:.0}) to ({:.0},{:.0})", n.id, n.x, n.y));
+                }
+            }
+            last.insert(n.id, (n.x, n.y, state));
+        }
+    }
+    assert!(jumps.is_empty(), "jumps: {jumps:#?}");
 }

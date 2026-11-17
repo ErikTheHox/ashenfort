@@ -679,8 +679,11 @@ impl Pose {
                 M_DOOR
             } else if self.wall_window(u, v) {
                 M_WINDOW
-            } else if (mine || matches!(self.kind, Kind::Dock | Kind::Stable)) && !in_body {
-                // A mine's storage yard is fenced with timber; a pier is timber.
+            } else if self.kind == Kind::Dock && !in_body {
+                // The deck and the pier are walked on: planks railed at the sides.
+                C_RAIL
+            } else if (mine || self.kind == Kind::Stable) && !in_body {
+                // A mine's storage yard is fenced with timber.
                 M_FRAME
             } else {
                 M_EDGE
@@ -1066,16 +1069,9 @@ impl Pose {
             // The fishers' hut; the deck, its planks laid along the shore;
             // and the pier, planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
-            (Kind::Dock, 1) => {
-                if (pv.round() as i32).rem_euclid(2) == 0 { M_BARREL } else { M_LOGS }
-            }
-            (Kind::Dock, _) => {
-                if (pv.round() as i32).rem_euclid(3) == 0 {
-                    M_BARREL
-                } else {
-                    M_LOGS
-                }
-            }
+            // The deck and the pier: planks, walked on like a bridge's, so the
+            // fishers go out along them to their boats.
+            (Kind::Dock, _) => C_BRIDGE,
             // A long shed: a plank roof crossed by beams.
             (Kind::Warehouse, _) => {
                 if (pu.round() as i32).rem_euclid(8) < 2 {
@@ -1687,6 +1683,12 @@ impl Pose {
             }
         }
         None
+    }
+
+    /// Where a dock's fisher stands on the pier, by their boat (`k`: which of
+    /// the dock's boats is theirs).
+    pub fn pier_spot(&self, k: usize) -> (f32, f32) {
+        self.world(0.0, -16.0 - (k % 2) as f32 * 5.0)
     }
 
     /// Where a dock's boats lie moored: alongside the pier, one either side.
