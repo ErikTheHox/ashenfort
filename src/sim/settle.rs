@@ -172,10 +172,10 @@ impl Game {
         let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
         let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
         let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market).map(at).collect();
-        // Woodcutters and mines far off get a storage yard beside them - one
-        // does for all that it brings within reach; anything else far off, a
-        // warehouse, as a yard holds only wood, stone, coal and iron.
-        let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine);
+        // Woodcutters, mines and charcoal kilns far off get a storage yard
+        // beside them - one does for all that it brings within reach;
+        // anything else far off, a warehouse.
+        let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
         if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (44.0, 90.0)) {
             return;
@@ -226,6 +226,21 @@ impl Game {
             if afford(kind) && of(kind) == 0 && pop >= people && self.found_mine(kind, centre) {
                 return;
             }
+        }
+        // With iron ore dug, a smelter by the iron mine - and a storage yard
+        // beside it at the same time, for its ore, coal and iron.
+        let iron_mines: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::IronMine).map(at).collect();
+        if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && !iron_mines.is_empty() && self.found_at(Kind::Smelter, &iron_mines, (40.0, 100.0)) {
+            if let Some(s) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Smelter).map(at) {
+                self.found_at(Kind::StorageYard, &[s], (28.0, 50.0));
+            }
+            return;
+        }
+        // While coal is short and the woodpile has wood to spare, a charcoal
+        // burner at the forest's edge.
+        let coal_short = self.coal < hearths as u32 * COAL_PER_HEARTH;
+        if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop && self.found_lodge(Kind::CharcoalBurner, centre, town) {
+            return;
         }
         if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (48.0, 120.0)) {
             return;

@@ -246,7 +246,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -407,6 +407,16 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// much iron in store, one for every PEOPLE_PER_SMITHY people - and open a
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
+/// A smelter makes an iron ingot from a unit of ore and one of coal every
+/// SMELT_TICKS of work.
+pub const SMELT_TICKS: u32 = 240;
+/// A charcoal kiln is filled with KILN_WOOD wood, felled and carried there by
+/// its burner, then burns on its own for KILN_DAYS and leaves KILN_COAL coal,
+/// which waits at the kiln for carts to fetch. While it burns or holds coal
+/// its burner is free for other work.
+pub const KILN_WOOD: u32 = 50;
+pub const KILN_COAL: u32 = 25;
+pub const KILN_DAYS: u32 = 4;
 
 // --- Arms ---------------------------------------------------------------------
 /// Every military building is the player's to place: the villagers never
@@ -563,6 +573,13 @@ pub const SMITHY_MIN_IRON: u32 = 10;
 pub const PEOPLE_PER_SMITHY: usize = 150;
 pub const COAL_MINE_PEOPLE: usize = 40;
 pub const IRON_MINE_PEOPLE: usize = 40;
+/// Villagers set up a charcoal burner at the forest's edge from
+/// CHARCOAL_PEOPLE people, while the stores hold less coal than COAL_PER_HEARTH
+/// for every hearth and there is wood to spare: one more for every
+/// PEOPLE_PER_CHARCOAL.
+pub const CHARCOAL_PEOPLE: usize = 20;
+pub const COAL_PER_HEARTH: u32 = 4;
+pub const PEOPLE_PER_CHARCOAL: usize = 80;
 /// Villagers open a mine on a node within MINE_SEARCH of the town hall -
 /// iron, which is scarce, within IRON_SEARCH.
 pub const MINE_SEARCH: f32 = 900.0;
@@ -618,35 +635,35 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 33;
+pub const GOODS: usize = 34;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour, swords, sheaves of wooden arrows. What is brought in
+/// armour, iron armour, swords, sheaves of wooden arrows, iron ore. What is brought in
 /// beyond that is lost. The town hall keeps only food (forage, fish,
 /// potatoes, grain, flour, bread, meat, milk, honey), barley, water, and the
 /// barrels the food is kept in: materials go to the yards and warehouses.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100];
 /// A storage yard holds anything but what spoils (food, meat, milk, bread,
 /// fish) and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
-/// Wood, stone, coal and ore each take whole squares of their own (as many
+/// Wood, stone, coal and iron ore each take whole squares of their own (as many
 /// as they fill); everything else shares the squares left. A unit takes the
 /// space YARD_SIZE gives it: a log, stone, hay or ore 4, light goods (honey,
 /// tools, yarn, arrows) 1, a cart 20, a horse cart 34, the rest 2 - so a
 /// square holds 25 wood or 50 coal, a yard 150 wood.
 pub const YARD_SQUARES: usize = 6;
 pub const YARD_SQUARE: u32 = 100;
-pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1];
+pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4];
 /// What one square of a yard holds of each good (0: not kept in a yard).
 pub const fn yard_room(cargo: usize) -> u32 {
     if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }
 }
 
 /// Goods that take whole squares of a yard to themselves: wood, stone,
-/// coal, iron (ore).
-pub const YARD_BULKY: [usize; 4] = [1, 2, 3, 4];
+/// coal, iron ore.
+pub const YARD_BULKY: [usize; 4] = [1, 2, 3, 33];
 
 /// How many of a yard's squares `n` of a good fill.
 pub const fn yard_squares(cargo: usize, n: u32) -> usize {

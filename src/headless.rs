@@ -1308,7 +1308,7 @@ fn gallery(args: &Args) {
     }
     // Something in store, for the storage yards' piles to show.
     let yards: Vec<u16> = (0..game.buildings.len() as u16).filter(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::StorageYard)).collect();
-    for (cargo, share) in [(Cargo::Wood, 0.75), (Cargo::Stone, 0.5), (Cargo::Coal, 0.33), (Cargo::Iron, 0.25)] {
+    for (cargo, share) in [(Cargo::Wood, 0.75), (Cargo::Stone, 0.5), (Cargo::Coal, 0.33), (Cargo::IronOre, 0.25)] {
         for &y in &yards {
             game.put(y, cargo, (Kind::StorageYard.store_room(cargo as usize) as f32 * share) as u32);
         }

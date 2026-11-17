@@ -2542,3 +2542,70 @@ fn fields_go_on_past_a_path() {
     assert_eq!(on_path, 0, "the path itself is not sown");
     assert_eq!(sowers, 1, "one farmer sows");
 }
+
+/// A smelter makes iron ingots from iron ore, a unit of coal for each, the
+/// coal carried to it; with no coal it makes none.
+#[test]
+fn a_smelter_makes_ingots_from_ore_and_coal() {
+    let mut game = bare_game(43);
+    let hall = game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let smelter = game.place_built(pose(Kind::Smelter, 300.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3000);
+    game.set_stock(Cargo::IronOre, 40);
+    game.set_stock(Cargo::Coal, 0);
+    let made = |game: &Game| game.buildings[smelter as usize].as_ref().unwrap().made[0];
+    run(&mut game, DAY_TICKS);
+    assert_eq!(made(&game), 0, "no coal, no iron");
+    game.set_stock(Cargo::Coal, 40);
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(made(&game) > 0, "with ore and coal the smelter makes ingots");
+    assert!(game.iron_ore < 40 && game.coal < 40, "from the ore and coal in store ({} ore, {} coal left)", game.iron_ore, game.coal);
+    let _ = hall;
+}
+
+/// A charcoal burner fells wood and stacks it in the kiln; full, the kiln
+/// burns for days on its own - the burner free for other work - and leaves
+/// coal for the carts.
+#[test]
+fn a_charcoal_kiln_burns_wood_into_coal() {
+    let mut world = World::blank(512);
+    for y in (60..200).step_by(4) {
+        for x in (300..460).step_by(4) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 44);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 150.0, 300.0, 1.0, 0.0)).unwrap();
+    for y in [200.0, 230.0, 380.0, 410.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let kiln = game.place_built(pose(Kind::CharcoalBurner, 330.0, 250.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3000);
+    let b = |game: &Game| {
+        let b = game.buildings[kiln as usize].as_ref().unwrap();
+        (b.input as u32, b.kiln, b.stored as u32, b.workers)
+    };
+    let mut lit = None;
+    for t in 0..8 * DAY_TICKS {
+        game.tick();
+        if lit.is_none() && b(&game).1 > 0 {
+            lit = Some(t);
+            assert_eq!(b(&game).0, KILN_WOOD, "lit once full");
+        }
+        if lit.is_some_and(|l| t == l + DAY_TICKS) {
+            assert_eq!(b(&game).3, 0, "while it burns, its burner is let go");
+        }
+        if b(&game).2 > 0 {
+            break;
+        }
+    }
+    let lit = lit.expect("the kiln should have been filled and lit");
+    assert_eq!(b(&game).2, KILN_COAL, "it leaves its coal");
+    assert!(game.clock.tick >= lit as u64 + (KILN_DAYS * DAY_TICKS) as u64 - 40, "after burning its days");
+}

@@ -230,6 +230,7 @@ impl Renderer {
         sails_pass(game, cam, self.time, frame);
         stalls_pass(game, cam, frame);
         yards_pass(game, cam, frame);
+        kilns_pass(game, cam, self.time, frame);
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
         snowmen_pass(game, cam, frame);
@@ -638,7 +639,8 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     if cam.zoom > 4 || pal.cloud < 0.02 || pal.daylight < 0.05 {
         return;
     }
-    let t = game.clock.tick as f32;
+    // (Half again as fast as they first drifted.)
+    let t = game.clock.tick as f32 * 1.5;
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom as f32;
     let edge = 250.0 - pal.cloud * 130.0;
@@ -726,6 +728,50 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                     let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
                     frame.put(fx, fy, colour);
                 }
+            }
+        }
+    }
+}
+
+/// A charcoal kiln, drawn over its bare earth: the wood stacked as high as
+/// it is filled; once lit, a dark mound of earth over it with embers
+/// breathing through; burned out, a heap of coal waiting for carts.
+fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    use crate::config::{KILN_COAL, KILN_WOOD};
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::CharcoalBurner) {
+        let (r, burning) = if b.kiln > 0 {
+            (8.5, true)
+        } else if b.stored > 0 {
+            (6.5 * (b.stored as f32 / KILN_COAL as f32).sqrt().max(0.4), false)
+        } else {
+            (8.5 * (b.input as f32 / KILN_WOOD as f32).sqrt(), false)
+        };
+        if r < 1.0 {
+            continue;
+        }
+        let ri = r.ceil() as i32;
+        for dv in -ri..=ri {
+            for du in -ri..=ri {
+                let (u, v) = (du as f32, dv as f32);
+                if u * u + v * v > r * r {
+                    continue;
+                }
+                let h = hash2((du + 16) as u32, (dv + 16) as u32, 77);
+                let colour: Rgb = if burning {
+                    // Embers glowing through the turf, now here, now there.
+                    let glow = (h % 23 == 0) && ((time * 1.5 + (h % 7) as f32).sin() > 0.3);
+                    if glow { [214, 96, 40] } else if h % 3 == 0 { [52, 44, 38] } else { [74, 62, 48] }
+                } else if b.stored > 0 {
+                    load_colour(Cargo::Coal, u, v)
+                } else {
+                    load_colour(Cargo::Wood, u, v + (h % 2) as f32)
+                };
+                let (x, y) = b.pose.world(u, v - 17.0);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, colour);
             }
         }
     }
@@ -1657,7 +1703,10 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         }
         Cargo::Stone => lump([150, 146, 138], [112, 108, 102]),
         Cargo::Coal => lump([46, 44, 48], [72, 70, 74]),
-        Cargo::Iron => lump([150, 92, 64], [110, 66, 48]),
+        Cargo::IronOre => lump([150, 92, 64], [110, 66, 48]),
+        Cargo::Iron => {
+            if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
+        }
         Cargo::Hay => lump([214, 178, 84], [176, 144, 66]),
         Cargo::Water | Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
         Cargo::Meat | Cargo::Fish => lump([150, 62, 52], [170, 184, 192]),

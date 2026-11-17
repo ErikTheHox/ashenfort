@@ -91,7 +91,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 19] = [
+pub const TRADES: [Kind; 21] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
@@ -103,6 +103,8 @@ pub const TRADES: [Kind; 19] = [
     Kind::Mill,
     Kind::Bakery,
     Kind::IronMine,
+    Kind::Smelter,
+    Kind::CharcoalBurner,
     Kind::Smithy,
     Kind::Carpenter,
     Kind::Mine,
@@ -210,6 +212,7 @@ pub struct Game {
     pub mail: u32,
     pub swords: u32,
     pub wood_arrows: u32,
+    pub iron_ore: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -397,6 +400,7 @@ impl Game {
             mail: 0,
             swords: 0,
             wood_arrows: 0,
+            iron_ore: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -486,6 +490,7 @@ impl Game {
             self.start_far_refresh();
         }
         if tick.is_multiple_of(20) {
+            self.tend_kilns();
             self.update_farms();
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop) && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
             self.plan_flows();
@@ -603,7 +608,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail, s.swords, s.wood_arrows][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail, s.swords, s.wood_arrows, s.iron_ore][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -641,6 +646,7 @@ impl Game {
             Cargo::Mail => &mut self.mail,
             Cargo::Swords => &mut self.swords,
             Cargo::WoodArrows => &mut self.wood_arrows,
+            Cargo::IronOre => &mut self.iron_ore,
         }
     }
 
@@ -1383,6 +1389,7 @@ impl Game {
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
             pantry_due: 0,
+            kiln: 0,
             drain: None,
             seat_next: 0,
             levy: 0,
@@ -2292,6 +2299,24 @@ impl Game {
         }
     }
 
+    /// The charcoal kilns, every 20 ticks: one stacked full of wood is lit
+    /// and burns for KILN_DAYS, then leaves KILN_COAL coal at the kiln.
+    fn tend_kilns(&mut self) {
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::CharcoalBurner) {
+            if b.kiln > 0 {
+                b.kiln = b.kiln.saturating_sub(20);
+                if b.kiln == 0 {
+                    (b.input, b.stored) = (0, KILN_COAL as u8);
+                    b.made[0] += KILN_COAL;
+                    self.flow[Cargo::Coal as usize][0] += KILN_COAL;
+                    self.flow[Cargo::Wood as usize][1] += KILN_WOOD;
+                }
+            } else if b.stored == 0 && b.input as u32 >= KILN_WOOD {
+                b.kiln = KILN_DAYS * DAY_TICKS;
+            }
+        }
+    }
+
     /// Every fire pit burns a log a day, two in autumn and winter. Without
     /// wood it goes dark.
     fn fuel_fires(&mut self, season: usize) {
@@ -2332,7 +2357,8 @@ impl Game {
     fn assign(&mut self) {
         // A farm done sowing or reaping lets its extra hands go: free to
         // fetch and carry, or to take other work.
-        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && b.kind() == Kind::Farm).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
+        // (And a charcoal kiln that is burning lets its burner go.)
+        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner)).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
         if over.iter().any(|&o| o > 0) {
             for n in self.npcs.iter_mut() {
                 if let Some(o) = over.get_mut(n.job as usize).filter(|o| **o > 0) {
@@ -2688,6 +2714,10 @@ impl Game {
 /// How many can work at a building just now: its jobs, and on a farm that is
 /// sowing or reaping, FARM_HELPERS more besides.
 fn places(b: &Building) -> u8 {
+    // A kiln burning, or full of coal, wants nobody: its burner is let go.
+    if b.kind() == Kind::CharcoalBurner && (b.kiln > 0 || b.stored > 0 || b.input as u32 >= KILN_WOOD) {
+        return 0;
+    }
     let busy = b.kind() == Kind::Farm && b.sweep.as_ref().is_some_and(|s| matches!(s.task, Task::Sow | Task::Harvest));
     b.kind().jobs() + if busy { FARM_HELPERS } else { 0 }
 }

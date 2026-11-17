@@ -62,6 +62,11 @@ pub enum Kind {
     Moat,
     // A windmill by the river that drains a marsh, then grinds.
     DrainMill,
+    /// Smelts iron ore with coal into iron ingots.
+    Smelter,
+    /// A hut by a charcoal kiln: a stack of wood, covered over and burned
+    /// slowly into coal.
+    CharcoalBurner,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -85,7 +90,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 41;
+pub const KINDS: usize = 43;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -209,6 +214,11 @@ const MARKET_LOOSE: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
 // A workshop with a square forge at its side.
 const SMITHY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0)];
+// A smelter: a workshop, and the round stone furnace at its side.
+const SMELTER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.5), disc(15.5, 0.0, 6.0)];
+// A charcoal burner's camp: a square tent, and behind it the kiln - a wide
+// circle of bare earth where the wood is stacked and burned.
+const CHARCOAL_BURNER: [Part; 2] = [rect(0.0, 0.0, 5.5, 5.5), disc(0.0, -17.0, 10.0)];
 // An open yard of trodden earth behind a rail fence, its gate in front.
 const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
@@ -275,6 +285,8 @@ impl Kind {
             Kind::Brewery => "BREWERY",
             Kind::Stable => "HORSE FARM",
             Kind::StorageYard => "STORAGE YARD",
+            Kind::Smelter => "SMELTER",
+            Kind::CharcoalBurner => "CHARCOAL BURNER",
             Kind::Carpenter => "CARPENTER",
             Kind::Logistics => "LOGISTICS",
             Kind::Weaponsmith => "WEAPONSMITH",
@@ -324,6 +336,8 @@ impl Kind {
             Kind::Brewery => &BREWERY,
             Kind::Stable => &STABLE,
             Kind::StorageYard => &STORAGE_YARD,
+            Kind::Smelter => &SMELTER,
+            Kind::CharcoalBurner => &CHARCOAL_BURNER,
             Kind::Carpenter => &CARPENTER,
             Kind::Logistics => &LOGISTICS,
             Kind::Weaponsmith => &WEAPONSMITH,
@@ -369,6 +383,8 @@ impl Kind {
             Kind::Tavern => Some((-12.0, -7.0)),
             Kind::Bakery => Some((0.0, -15.0)),
             Kind::Smithy => Some((17.0, 0.0)),
+            Kind::Smelter => Some((15.5, 0.0)),
+            Kind::CharcoalBurner => Some((0.0, -17.0)),
             Kind::Weaponsmith => Some((18.0, 0.0)),
             Kind::Brewery => Some((-6.0, -4.0)),
             Kind::FirePit => Some((0.0, 0.0)),
@@ -387,7 +403,8 @@ impl Kind {
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
-            Kind::Woodcutter | Kind::Hunter => 2880,
+            Kind::Woodcutter | Kind::Hunter | Kind::CharcoalBurner => 2880,
+            Kind::Smelter => 9600,
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
@@ -409,7 +426,8 @@ impl Kind {
             Kind::Wall => 6,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             Kind::Gate => 15,
-            Kind::Hunter => 10,
+            Kind::Hunter | Kind::CharcoalBurner => 10,
+            Kind::Smelter => 25,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
@@ -424,6 +442,7 @@ impl Kind {
     pub fn stone_cost(self) -> u32 {
         match self {
             Kind::TownHouse | Kind::Armory | Kind::ChamberOfWar => 20,
+            Kind::Smelter => 15,
             _ => 0,
         }
     }
@@ -458,8 +477,8 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
-            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
-            Kind::Well | Kind::Graveyard => 1,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
+            Kind::Well | Kind::Graveyard | Kind::CharcoalBurner => 1,
             _ => 0,
         }
     }
@@ -485,7 +504,7 @@ impl Kind {
         match self {
             Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine => Some(-8.0),
             Kind::Bakery | Kind::Brewery => Some(5.0),
-            Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
+            Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
             Kind::Carpenter => Some(8.0),
             _ => None,
         }
@@ -987,13 +1006,10 @@ impl Pose {
                     }
                 }
             }
-            // Thatch, two chimneys behind, and a red sign by the door. Bounds
-            // lie between pixel centres.
+            // Thatch, and two chimneys behind. Bounds lie between pixel centres.
             (Kind::Tavern, 0) => {
                 if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-7.5..-4.5).contains(&pv) {
                     M_CHIMNEY
-                } else if pu > 20.5 && pv > 3.5 {
-                    M_BANNER
                 } else {
                     gable_u(0)
                 }
@@ -1041,6 +1057,43 @@ impl Pose {
                     M_ASH
                 } else {
                     gable_u(3)
+                }
+            }
+            // The smelter: a sooted plank workshop, and the round furnace of
+            // coursed stone with the glow at its mouth.
+            (Kind::Smelter, 0) => {
+                if (pu.round() as i32).rem_euclid(5) < 2 {
+                    M_ASH
+                } else {
+                    gable_u(3)
+                }
+            }
+            (Kind::Smelter, _) => {
+                let r2 = pu * pu + pv * pv;
+                if r2 < 3.0 {
+                    M_EMBER
+                } else if r2 < 8.0 {
+                    M_ASH
+                } else {
+                    masonry
+                }
+            }
+            // The burner's tent: canvas over a ridge pole; and the kiln's
+            // bare, blackened earth (what is stacked on it is drawn over).
+            (Kind::CharcoalBurner, 0) => {
+                if pu.abs() < 0.5 {
+                    M_RIDGE
+                } else if pu * right > 0.0 {
+                    M_HIDE
+                } else {
+                    M_LOGS
+                }
+            }
+            (Kind::CharcoalBurner, _) => {
+                if pu * pu + pv * pv > 81.0 {
+                    M_SPOIL
+                } else {
+                    M_ASH
                 }
             }
             // The stable; and the barn, a plank roof with its ridge front to
@@ -1214,12 +1267,10 @@ impl Pose {
                 }
             }
             // A cross: the wing with the entrance, and the long hall across it,
-            // tiled within walls of coursed stone; the banner over the crossing,
-            // a chimney on the hall and its windows along the front.
+            // tiled within walls of coursed stone; a chimney on the hall and
+            // its windows along the front.
             (Kind::TownHall, 0) => {
-                if pu.abs() < 2.5 && pv.abs() < 2.5 {
-                    M_BANNER
-                } else if pu.abs() > 7.5 || pv.abs() > 17.5 {
+                if pu.abs() > 7.5 || pv.abs() > 17.5 {
                     masonry
                 } else {
                     gable_v(2)
@@ -2116,6 +2167,8 @@ pub struct Building {
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.
     pub pantry_due: u32,
+    /// A charcoal kiln: ticks left to burn (0: not burning).
+    pub kiln: u32,
     /// Where a woodcutter's or forager's people have worked lately.
     pub trail: Vec<(u16, u16)>,
     /// What a farm's animals, bees and winter spinning have given and nobody
