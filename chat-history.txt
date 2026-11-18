@@ -1552,3 +1552,4 @@ Soldiers in a garisson, shall never ever leav the garison unless dismissed by th
 2026-11-18 06:51 UTC  PR #36: Walls, phase 4: the walkway - stairs, companies up on the wall, out of reach of the dead below
 2026-11-18 07:54 UTC  PR #37: Token usage per agent; rules for agents side by side
 2026-11-18 08:02 UTC  PR #38: Chat history: session 531b34f1 up to date
+2026-11-18 08:23 UTC  PR #39: Camps, phase 1: companies make camp at night

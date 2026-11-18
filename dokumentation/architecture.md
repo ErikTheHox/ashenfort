@@ -178,8 +178,12 @@ through `strike_camp`: with tents or fires standing the camp is marked striking 
 waits. `keep_camps` lights the fires from the wood pile at night (`set_heat`, so the embers
 glow), and handles camps left behind (`leave_camp`: their stores' policies set to `Empty`, so
 haulers carry the goods off - `haul.rs` empties a camp store to the last unit - and taken
-down when empty or after `CAMP_LEFT_DAYS`). `Game::camping` turns it all off for tests of other
-things.
+down when empty or after `CAMP_LEFT_DAYS`). What grows round a camp that stays - its fence,
+watchtowers and clutter - is only drawn: `keep_camps` sets `Camp::fence`, `towers` and `clutter`
+by the days since it was pitched, and once it is left raises `rot` from 0 to 1 over
+`CAMP_ROT_DAYS`; `render::life::war_camp_pass` draws them round `Camp::centre` at `ring` (a gap
+toward `gap`), each piece gone once `rot` passes its own hash. Nothing of it is in the world's
+layers, so it stops nobody. `Game::camping` turns it all off for tests of other things.
 
 ## The valley
 

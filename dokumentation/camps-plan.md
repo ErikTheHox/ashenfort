@@ -1,6 +1,6 @@
 # Camps and towers (plan)
 
-Status: planned 2026-11-18; phase 1 (the camp) built 2026-11-18; phases 2 to 4 to come.
+Status: planned 2026-11-18; phases 1 (the camp) and 2 (a camp that stays) built 2026-11-18; phases 3 and 4 to come.
 
 The owner's ask (2026-11-18, verbatim in `chat-history.txt`): soldiers stay with their company
 till the player dismisses them, and at night the company makes a camp - tents round camp fires,
