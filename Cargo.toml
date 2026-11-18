@@ -9,6 +9,12 @@ macroquad = "0.4.16"
 rayon = "1"
 # Same major version macroquad already builds, so this adds no compile time.
 image = { version = "0.24", default-features = false, features = ["png"] }
+# Saves: the game's state written with serde as bincode, deflated (pure Rust, so the
+# Windows cross-build needs nothing more).
+serde = { version = "1", features = ["derive"] }
+serde-big-array = "0.5"
+bincode = "1.3"
+flate2 = "1"
 
 # The whole world is drawn on the CPU; unoptimised per-pixel loops are unusable.
 [profile.dev]

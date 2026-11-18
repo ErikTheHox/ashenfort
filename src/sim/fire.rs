@@ -14,7 +14,7 @@ use crate::world::*;
 
 /// A forest fire: where lightning struck, how far it has burned out from
 /// there, how far it will go, and when it burned out (0 while it burns).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Wildfire {
     pub x: f32,
     pub y: f32,

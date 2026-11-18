@@ -15,7 +15,7 @@ use crate::rng::hash2;
 use crate::time::{AUTUMN, SUMMER, WINTER};
 use crate::world::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum State {
     /// Indoors, not drawn.
     Home,
@@ -130,7 +130,7 @@ enum Need {
 }
 
 /// The goods of the village. The discriminant indexes the store capacities.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Cargo {
     Food,
     Wood,
@@ -254,6 +254,7 @@ pub(super) struct Now {
     deep_snow: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Npc {
     pub id: u32,
     pub x: f32,

@@ -21,7 +21,7 @@ use crate::world::*;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Task {
     Idle,
     Sow,
@@ -53,6 +53,7 @@ pub enum Step {
     Mown(bool),
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Sweep {
     pub task: Task,
     /// How far the farm's land reaches, and the barns of the farms that

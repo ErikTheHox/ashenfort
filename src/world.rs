@@ -227,13 +227,20 @@ pub fn progress(done: f32, what: &'static str) {
     }
 }
 
+/// A save keeps a world's small parts whole; of the four pixel layers only
+/// the chunks that differ from the map as made (`save.rs`).
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct World {
     /// The old roads' bridges, bank to bank, as laid.
     pub old_bridges: Vec<((f32, f32), (f32, f32))>,
     pub size: usize,
+    #[serde(skip)]
     pub ground: Vec<u8>,
+    #[serde(skip)]
     pub cover: Vec<u8>,
+    #[serde(skip)]
     pub wear: Vec<u8>,
+    #[serde(skip)]
     pub canopy: Vec<u8>,
     /// One flag per CHUNK x CHUNK block: true if any pixel in it may have wear.
     pub chunk_worn: Vec<bool>,
@@ -265,7 +272,15 @@ pub struct World {
     /// The heads of the fjords, where each ends in a point.
     pub fjord_heads: Vec<(f32, f32)>,
     /// The kind of map it was made as (empty for a blank one).
+    #[serde(skip)]
     pub kind: &'static str,
+    /// The seed it was made from (`generate_as`), so a save can make it again.
+    pub map_seed: u64,
+    /// Each chunk's hashes (`chunk_hashes`) as the map was made: a save
+    /// keeps only the chunks of each layer that differ from it. Empty if not
+    /// worked out.
+    #[serde(skip)]
+    pub made: Vec<[u64; 4]>,
 }
 
 /// No stream rises within START_DRY of the start, and water runs round it.
@@ -637,6 +652,55 @@ pub fn is_grass(w: &World, x: i32, y: i32) -> bool {
 
 impl World {
     /// A flat grass world, for tests.
+    /// The four pixel layers, in the order a save keeps them.
+    pub fn layers(&self) -> [&Vec<u8>; 4] {
+        [&self.ground, &self.cover, &self.wear, &self.canopy]
+    }
+
+    /// A hash of each CHUNK x CHUNK block's pixels in each of the four pixel
+    /// layers, row by row of blocks. Words are mixed in one at a time, each
+    /// step a one-to-one map, so a block changed in one word hashes anew.
+    pub fn chunk_hashes(&self) -> Vec<[u64; 4]> {
+        let n = self.size / CHUNK;
+        (0..n * n)
+            .into_par_iter()
+            .map(|c| {
+                let (x0, y0) = (c % n * CHUNK, c / n * CHUNK);
+                self.layers().map(|layer| {
+                    let mut h = 0xcbf2_9ce4_8422_2325u64;
+                    for y in y0..y0 + CHUNK {
+                        for w in layer[y * self.size + x0..][..CHUNK].chunks_exact(8) {
+                            h = (h ^ u64::from_le_bytes(w.try_into().unwrap())).wrapping_mul(0x0100_0000_01b3);
+                        }
+                    }
+                    h
+                })
+            })
+            .collect()
+    }
+
+    /// Chunk `c`'s pixels in one of the four pixel layers, row by row.
+    pub fn chunk_bytes(&self, c: usize, layer: usize) -> Vec<u8> {
+        let n = self.size / CHUNK;
+        let (x0, y0) = (c % n * CHUNK, c / n * CHUNK);
+        (y0..y0 + CHUNK).flat_map(|y| &self.layers()[layer][y * self.size + x0..][..CHUNK]).copied().collect()
+    }
+
+    /// Lays `chunk_bytes` back on chunk `c` of a layer.
+    pub fn put_chunk_bytes(&mut self, c: usize, layer: usize, bytes: &[u8]) {
+        let n = self.size / CHUNK;
+        let (x0, y0, size) = (c % n * CHUNK, c / n * CHUNK, self.size);
+        let layer = match layer {
+            0 => &mut self.ground,
+            1 => &mut self.cover,
+            2 => &mut self.wear,
+            _ => &mut self.canopy,
+        };
+        for (y, row) in (y0..y0 + CHUNK).zip(bytes.chunks_exact(CHUNK)) {
+            layer[y * size + x0..][..CHUNK].copy_from_slice(row);
+        }
+    }
+
     pub fn blank(size: usize) -> World {
         assert!(size.is_multiple_of(CHUNK));
         let n = size * size;
@@ -661,6 +725,8 @@ impl World {
             gates: Vec::new(),
             fjord_heads: Vec::new(),
             kind: "",
+            map_seed: 0,
+            made: Vec::new(),
         }
     }
 
@@ -678,6 +744,7 @@ impl World {
     pub fn generate_as(size: usize, seed: u64, kind: &MapKind) -> World {
         let mut w = World::blank(size);
         w.kind = kind.name;
+        w.map_seed = seed;
         let s = seed as u32 ^ (seed >> 32) as u32;
         let half = size as f32 / 2.0;
         w.seed = s;

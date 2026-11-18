@@ -1555,9 +1555,14 @@ fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw:
 impl Session {
     pub fn new(size: usize, seed: u64) -> Session {
         let centre = size as f32 / 2.0;
+        Session::with_game(Game::new(size, seed), Camera { x: centre, y: centre, zoom: 1 })
+    }
+
+    /// A session on a game made or loaded, the camera where given.
+    pub fn with_game(game: Game, cam: Camera) -> Session {
         Session {
-            game: Game::new(size, seed),
-            cam: Camera { x: centre, y: centre, zoom: 1 },
+            game,
+            cam,
             renderer: Renderer::new(),
             tool: Tool::None,
             paused: false,

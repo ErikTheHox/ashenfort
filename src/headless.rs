@@ -320,14 +320,23 @@ pub fn run(args: &Args) {
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
         "menus" => {
-            // The title menu (the mouse on NEW GAME) and the loading screen
-            // part way through making the world.
-            use crate::ui::menu::{draw_backdrop, draw_loading, title_menu, NEW_GAME};
+            // The title menu (the mouse on CONTINUE) with a save and an
+            // autosave from another version; the load list LOAD opens; the
+            // loading screen part way through making the world.
+            use crate::save::{Header, LAYOUT};
+            use crate::ui::menu::{draw_backdrop, draw_loading, load_menu, title_menu, CONTINUE};
             let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+            let saves = [
+                Some(Header { layout: LAYOUT.to_string(), label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2 }),
+                Some(Header { layout: "older".to_string(), label: "Y1 SPRING 2, 30 PEOPLE".to_string(), written: 1 }),
+            ];
             draw_backdrop(&mut frame);
             ui.clear();
-            title_menu().draw(&mut ui, Some(NEW_GAME));
+            title_menu(&saves, "").draw(&mut ui, Some(CONTINUE));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("title.png"), 1);
+            ui.clear();
+            load_menu(&saves).draw(&mut ui, Some(0));
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("load.png"), 1);
             ui.clear();
             draw_loading(&mut ui, 0.45, "SHAPING THE GROUND");
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("loading.png"), 1);

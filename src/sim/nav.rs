@@ -18,6 +18,7 @@ pub const DIRS: [(i32, i32); 8] = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1
 pub const DIR_GOAL: u8 = 8;
 pub const DIR_NONE: u8 = 255;
 
+#[derive(Default)]
 pub struct Nav {
     /// Cells per side.
     pub n: usize,
@@ -345,6 +346,7 @@ impl Nav {
 }
 
 /// For every cell in a window, the direction of the next step toward the goal.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Field {
     pub x0: usize,
     pub y0: usize,

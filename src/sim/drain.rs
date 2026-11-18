@@ -9,6 +9,7 @@ use super::building::Kind;
 use super::*;
 
 /// A drain mill's work.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Drain {
     /// The marsh still to dry, nearest the mill first: dried from the end.
     pub left: Vec<u32>,
