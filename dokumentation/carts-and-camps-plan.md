@@ -51,3 +51,8 @@ fit.
   the whole night), logs left lying (`Game::logs_lying`). A chosen spot is a `Camp` with nobody
   in it, not drawn, forgotten by day if the group got in. Tests:
   `a_group_in_the_forest_fells_trees_to_camp`, `a_group_at_dusk_camps_in_a_clearing_it_finds`.
+- Fix (2026-11-18): the owner saw a horse flying to a camp. The search kept the best spot seen
+  anywhere about the group, and at dark every member drifted straight to it, up to 360 px - a
+  rider glided over the forest. Now the search looks only along the group's road ahead and 40 px
+  either side, a member joins the camp only within 50 px (else camps where they are), and a rider
+  does not fell. The forest test checks nobody moves more than 80 px once stopped.

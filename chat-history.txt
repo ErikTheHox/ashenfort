@@ -1520,6 +1520,12 @@ Answered:
   Camp search: Up to an hour, on the way (Recommended)
   Felling: Fell the trees, logs left (Recommended)
 
+2026-11-18 14:22 UTC
+is it all merged?
+
+2026-11-18 19:50 UTC
+now lets look into a flying horse to a imigranr or traveler camp, it came for the city center ish.
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -1953,3 +1959,4 @@ Answered:
 2026-11-18 19:56 UTC  PR #87: Town life sounds: ambience, work and animals; the cheer only for the first of a kind
 2026-11-18 20:01 UTC  PR #88: Town buildings go to their quarter: industry together, food and barns by the farms and houses
 2026-11-18 20:06 UTC  PR #90: Town music: a day and a night tune
+2026-11-18 20:07 UTC  PR #89: Camps: no more flying horses

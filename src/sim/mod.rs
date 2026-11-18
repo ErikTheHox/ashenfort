@@ -72,12 +72,10 @@ pub struct Camp {
     pub y: f32,
     pub party: u32,
     pub people: u8,
-    /// Crown pixels still on its ground (counted every other pixel); the
-    /// wood felled there; and the last time (in steps of 20 ticks) its
-    /// group looked about for a better spot.
+    /// Crown pixels still on its ground (counted every other pixel), and the
+    /// wood felled there.
     pub trees: u32,
     pub logs: u8,
-    pub searched: u64,
 }
 
 pub enum Command {
