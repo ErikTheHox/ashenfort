@@ -252,44 +252,43 @@ pub struct World {
     pub gates: Vec<(f32, f32)>,
     /// The heads of the fjords, where each ends in a point.
     pub fjord_heads: Vec<(f32, f32)>,
+    /// The kind of map it was made as (empty for a blank one).
+    pub kind: &'static str,
 }
 
 /// No stream rises within START_DRY of the start, and water runs round it.
-/// A river is wherever RIVER_FLOW of rain runs through a square (a square's
-/// own rain is 1, up to 3 on the heights); its half width grows with the
-/// root of its flow, from RIVER_HW's least there to its most, and it wanders
-/// up to RIVER_WIGGLE either side of the course the water takes.
+/// A river is wherever its map kind's `river_flow` of rain runs through a
+/// square (a square's own rain is 1, up to 3 on the heights); its half width
+/// grows with the root of its flow, from RIVER_HW_LEAST there by
+/// RIVER_HW_GROW to the kind's `river_widest`, and it wanders up to the
+/// kind's `river_wiggle` either side of the course the water takes.
 const START_DRY: f32 = 450.0;
-const RIVER_FLOW: f32 = 4000.0;
-const RIVER_HW: (f32, f32) = (3.0, 13.0);
+const RIVER_HW_LEAST: f32 = 3.0;
 const RIVER_HW_GROW: f32 = 0.063;
-/// Above a river, its stream: from TRICKLE_FLOW of rain on, half as wide as
-/// STREAM_HW (least, most) as the flow grows to RIVER_FLOW - a trickle one
+/// Above a river, its stream: from TRICKLE_SHARE of a river's flow on, half
+/// as wide as STREAM_HW (least, most) as the flow grows to a river's - a trickle one
 /// or two pixels wide, then a brook. Only a stream that runs into a river
 /// (or becomes one) is drawn. A trickle up to TRICKLE_HW runs up to
 /// MOUNT_CREEP px up a mountainside; below the mountain (or from its source)
 /// the first FORD_LEN px of a stream no wider than FORD_HW either side can be
 /// waded; then it is water like any other.
-const TRICKLE_FLOW: f32 = 1600.0;
+const TRICKLE_SHARE: f32 = 0.4;
 const STREAM_HW: (f32, f32) = (0.8, 2.5);
 const TRICKLE_HW: f32 = 1.2;
 const MOUNT_CREEP: f32 = 80.0;
 const FORD_LEN: f32 = 150.0;
 const FORD_HW: f32 = 2.0;
 const CREEP_WALK: usize = 40;
-const RIVER_WIGGLE: f32 = 50.0;
-/// The land rises by TILT over TILT_SPAN in from the sea and the map's
-/// edges, so most of the water runs off rather than standing in hollows.
-const TILT: f32 = 0.12;
+/// The land rises by its map kind's `tilt` over TILT_SPAN in from the sea
+/// and the map's edges, so most of the water runs off rather than standing
+/// in hollows (less tilt: more lakes).
 const TILT_SPAN: f32 = 3500.0;
-/// A lake fills a hollow at least LAKE_DEPTH deep (in height) and
-/// LAKE_SQUARES relief squares across; deep water where it is LAKE_DEEP
+/// A lake fills a hollow as deep (in height) and as many relief squares
+/// across as its map kind's `lake` says; deep water where it is LAKE_DEEP
 /// deeper than that; its edge ragged by LAKE_RAGGED, with a sandy shore
 /// LAKE_SHORE wide. Marsh lies only within MARSH_REACH of a river's banks
 /// (or in a hollow too shallow for a lake), in a few wide wetlands where a
-/// slow noise (MARSH_SCALE across) runs above MARSH_WET.
-const LAKE_DEPTH: f32 = 0.008;
-const LAKE_SQUARES: usize = 40;
+/// slow noise (MARSH_SCALE across) runs above the kind's `marsh_wet`.
 const LAKE_DEEP: f32 = 0.02;
 const LAKE_RAGGED: f32 = 0.004;
 const LAKE_SHORE: f32 = 0.0015;
@@ -297,23 +296,20 @@ const LAKE_SHORE: f32 = 0.0015;
 const LAKE_HIGH: f32 = 0.45;
 const MARSH_REACH: f32 = 110.0;
 const MARSH_SCALE: f32 = 420.0;
-const MARSH_WET: f32 = 0.70;
 /// Land this steep (height per pixel) is bare rock.
 const ROCK_STEEP: f32 = 0.0016;
 
 /// Mountains anywhere: ranges rise where a slow, warped noise (UPLIFT_SCALE
-/// across) runs above UPLIFT_FROM, at full height from UPLIFT_FULL; their
-/// crests follow a ridged noise RANGE_SCALE across, a band RANGE_BAND either
-/// side of its middle, and lift the land by up to RANGE_LIFT, dipping to
+/// across) runs above the first of the map kind's `uplift`, at full height
+/// from the second; their crests follow a ridged noise RANGE_SCALE across, a
+/// band the kind's `crest_band` either side of its middle, and lift the land
+/// by up to RANGE_LIFT, dipping to
 /// saddles here and there (RANGE_SADDLE). None within
 /// START_CLEAR of the start (rising over the next half of that again), and
 /// none within PASS_CLEAR of an old road's line, fading in to PASS_FADE: the
 /// old roads come in through passes. Land above MOUNT_T is mountain.
 const UPLIFT_SCALE: f32 = 3200.0;
-const UPLIFT_FROM: f32 = 0.48;
-const UPLIFT_FULL: f32 = 0.62;
 const RANGE_SCALE: f32 = 1500.0;
-const RANGE_BAND: f32 = 0.07;
 const RANGE_LIFT: f32 = 0.75;
 /// Saddles across a range where a noise RANGE_SADDLE_SCALE across is below
 /// the first of RANGE_SADDLE, the range at full height from the second.
@@ -325,8 +321,8 @@ const PASS_FADE: f32 = 420.0;
 const MOUNT_T: f32 = 0.62;
 /// The fjord coast, on a map whose half is at least COAST_MIN: the sea along
 /// the south or the west edge, its shore COAST_OUT in from the edge and
-/// swinging COAST_SWING, a beach COAST_BEACH wide before it; FJORDS (least,
-/// most) fjords cut in from it, FJORD_LEN (least, most) long, FJORD_HALF
+/// swinging COAST_SWING, a beach COAST_BEACH wide before it; as many fjords
+/// as the map kind's `fjords` (least, most) cut in from it, FJORD_LEN (least, most) long, FJORD_HALF
 /// either side of their line at the mouth and narrowing to a point at the
 /// head, wandering FJORD_WANDER either way. None comes within FJORD_CLEAR of
 /// the start, or within FJORD_ROAD of an old road's line; one cut shorter
@@ -337,7 +333,6 @@ const COAST_MIN: f32 = 2600.0;
 const COAST_OUT: f32 = 380.0;
 const COAST_SWING: f32 = 160.0;
 const COAST_BEACH: f32 = 25.0;
-const FJORDS: (u32, u32) = (2, 4);
 const FJORD_LEN: (f32, f32) = (1500.0, 4000.0);
 const FJORD_HALF: f32 = 150.0;
 const FJORD_WANDER: f32 = 500.0;
@@ -351,6 +346,62 @@ const FJORD_STEP: f32 = 8.0;
 const EROSION_WAVE: f32 = 192.0;
 const EROSION_DEPTH: f32 = 0.06;
 const EROSION_STEEP: f32 = 0.0012;
+
+/// A kind of map: the same way of making the land with other knobs set
+/// (`MAP_KINDS`). A map's seed picks its kind (`MapKind::of`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapKind {
+    /// Its name, and the word `--map` knows it by.
+    pub name: &'static str,
+    pub key: &'static str,
+    /// The sea along the south or west edge with this many fjords (least,
+    /// most); none on a map inland.
+    pub fjords: Option<(u32, u32)>,
+    /// Mountain ranges rise where the uplift noise runs above the first,
+    /// standing full from the second (lower: more ranges); their crest band
+    /// is this wide; and on a map with a sea, the uplift is this much higher
+    /// toward the edge across from it.
+    pub uplift: (f32, f32),
+    pub crest_band: f32,
+    pub far_uplift: f32,
+    /// A hollow holds a lake when it is at least this deep and this many
+    /// relief squares across.
+    pub lake: (f32, usize),
+    /// Marsh where its noise runs above this (lower: more marsh).
+    pub marsh_wet: f32,
+    /// How much the land rises in from the edges and the sea (less: the
+    /// water stands in more hollows).
+    pub tilt: f32,
+    /// A river is wherever this much rain runs; at its widest it is this
+    /// half wide; it wanders this far either side.
+    pub river_flow: f32,
+    pub river_widest: f32,
+    pub river_wiggle: f32,
+}
+
+/// The kinds of map: a fjord coast with ranges inland; highlands, broken
+/// ranges everywhere with many small streams and lakes; lake land, low and
+/// wet with many lakes and few mountains; and river plains, broad rivers
+/// meandering to a fjord or two, the ranges standing on the far side.
+pub const MAP_KINDS: [MapKind; 4] = [
+    MapKind { name: "Fjord coast", key: "fjord", fjords: Some((2, 4)), uplift: (0.48, 0.62), crest_band: 0.07, far_uplift: 0.0, lake: (0.008, 40), marsh_wet: 0.70, tilt: 0.12, river_flow: 4000.0, river_widest: 13.0, river_wiggle: 50.0 },
+    MapKind { name: "Highlands", key: "highlands", fjords: None, uplift: (0.40, 0.52), crest_band: 0.085, far_uplift: 0.0, lake: (0.008, 24), marsh_wet: 0.74, tilt: 0.12, river_flow: 3000.0, river_widest: 11.0, river_wiggle: 45.0 },
+    MapKind { name: "Lake land", key: "lakes", fjords: None, uplift: (0.56, 0.68), crest_band: 0.07, far_uplift: 0.0, lake: (0.003, 12), marsh_wet: 0.66, tilt: 0.03, river_flow: 4000.0, river_widest: 12.0, river_wiggle: 50.0 },
+    MapKind { name: "River plains", key: "plains", fjords: Some((1, 2)), uplift: (0.58, 0.70), crest_band: 0.08, far_uplift: 0.16, lake: (0.012, 60), marsh_wet: 0.68, tilt: 0.12, river_flow: 6000.0, river_widest: 20.0, river_wiggle: 90.0 },
+];
+
+impl MapKind {
+    /// The kind of map a seed makes.
+    pub fn of(seed: u64) -> &'static MapKind {
+        let s = seed as u32 ^ (seed >> 32) as u32;
+        &MAP_KINDS[(hash2(s, 50, 0xAB) % MAP_KINDS.len() as u32) as usize]
+    }
+
+    /// The kind `--map` names: fjord, highlands, lakes or plains.
+    pub fn named(key: &str) -> Option<&'static MapKind> {
+        MAP_KINDS.iter().find(|k| k.key == key)
+    }
+}
 
 /// The fjord coast: the sea along one edge of the map and the fjords cut
 /// in from it. Worked out in the coast's own terms: how far in from the
@@ -369,11 +420,11 @@ struct Coast {
 }
 
 impl Coast {
-    fn new(size: usize, s: u32, west: bool, roads: &[((f32, f32), (f32, f32))]) -> Coast {
+    fn new(size: usize, s: u32, west: bool, fjords: (u32, u32), roads: &[((f32, f32), (f32, f32))]) -> Coast {
         let shore = (0..size).map(|i| COAST_OUT + (fbm(i as f32 / 1400.0, 0.5, 3, s ^ 0xF0) - 0.5) * 2.0 * COAST_SWING + (fbm(i as f32 / 260.0, 4.5, 2, s ^ 0xF1) - 0.5) * 120.0).collect();
         let cells = size / RELIEF_CELL;
         let mut coast = Coast { west, size: size as f32, shore, fjords: Vec::new(), near: Grid { n: cells, cell: RELIEF_CELL as f32, v: Vec::new() } };
-        let count = FJORDS.0 + hash2(s, 40, 0xF2) % (FJORDS.1 - FJORDS.0 + 1);
+        let count = fjords.0 + hash2(s, 40, 0xF2) % (fjords.1 - fjords.0 + 1);
         for k in 0..count {
             let r = |i: u32| hash01(s, 41 + k * 8 + i, 0xF3);
             // Spread along the coast, each heading in at a slant of its own.
@@ -597,6 +648,7 @@ impl World {
             nodes: Vec::new(),
             gates: Vec::new(),
             fjord_heads: Vec::new(),
+            kind: "",
         }
     }
 
@@ -607,7 +659,13 @@ impl World {
     /// be crossed by bridge. Mountain ranges rise where the land lifts them,
     /// anywhere but near the start and on the old roads' lines.
     pub fn generate(size: usize, seed: u64) -> World {
+        World::generate_as(size, seed, MapKind::of(seed))
+    }
+
+    /// A map of the given kind, whatever kind its seed would pick.
+    pub fn generate_as(size: usize, seed: u64, kind: &MapKind) -> World {
         let mut w = World::blank(size);
+        w.kind = kind.name;
         let s = seed as u32 ^ (seed >> 32) as u32;
         let half = size as f32 / 2.0;
         w.seed = s;
@@ -615,18 +673,18 @@ impl World {
         // On a map large enough the sea lies along the south or the west edge,
         // and the old roads come in from the other three.
         let west = hash01(s, 20, 0xF0) < 0.5;
-        let sea = (half >= COAST_MIN).then_some(west);
+        let sea = (half >= COAST_MIN && kind.fjords.is_some()).then_some(west);
         if let Some(west) = sea {
             w.gates = land_gates(size, s, west);
         }
         // The old roads' lines, from their gates to the start: the mountains
         // leave passes along them, and no lake or fjord lies on them.
         let roads: Vec<((f32, f32), (f32, f32))> = (0..w.roads()).map(|r| (w.gate(r), (half, half))).collect();
-        let coast = sea.map(|west| Coast::new(size, s, west, &roads));
+        let coast = sea.map(|west| Coast::new(size, s, west, kind.fjords.unwrap_or((0, 0)), &roads));
         // The lie of the land, first, on a coarse grid: how hilly, and how high.
         let cells = size / RELIEF_CELL;
         let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
-        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), &roads, coast.as_ref()));
+        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), &roads, coast.as_ref(), kind));
         // Worn by the weather into gullies and spurs.
         let height = erode(&height, s ^ 0xE0, EROSION_WAVE, EROSION_DEPTH, 3, (0.15, 0.45), EROSION_STEEP);
         // Where the rain runs: down to the sea or off the map, pooling in
@@ -646,12 +704,12 @@ impl World {
             .collect();
         let rain: Vec<f32> = (0..cells * cells).map(|c| if height.v[c] <= 0.0 || from_start(c) < START_DRY { 0.0 } else { 1.0 + 2.0 * smoothstep(0.3, 0.7, height.v[c]) }).collect();
         let drainage = drain(&lie, cells, &rain, |c| height.v[c] <= 0.0);
-        let lakes = lake_grid(&lie, &drainage, cells, half, &roads);
-        let courses = river_courses(&drainage, cells, s);
+        let lakes = lake_grid(&lie, &drainage, cells, half, &roads, kind);
+        let courses = river_courses(&drainage, cells, s, kind);
         // How far each square lies from a river's bank, for the marsh along them.
         let mut banks = Grid { n: cells, cell: RELIEF_CELL as f32, v: vec![1e6; cells * cells] };
-        let reach = ((RIVER_HW.1 + MARSH_REACH) / RELIEF_CELL as f32).ceil() as i32 + 1;
-        for &(x, y, hw) in courses.iter().flatten().filter(|p| p.2 >= RIVER_HW.0) {
+        let reach = ((kind.river_widest + MARSH_REACH) / RELIEF_CELL as f32).ceil() as i32 + 1;
+        for &(x, y, hw) in courses.iter().flatten().filter(|p| p.2 >= RIVER_HW_LEAST) {
             let (cx, cy) = ((x / RELIEF_CELL as f32) as i32, (y / RELIEF_CELL as f32) as i32);
             for qy in (cy - reach).max(0)..(cy + reach + 1).min(cells as i32) {
                 for qx in (cx - reach).max(0)..(cx + reach + 1).min(cells as i32) {
@@ -696,7 +754,7 @@ impl World {
                 // A lake fills a hollow to its brim, with a sandy shore; its
                 // edge is ragged.
                 let mut lake = lakes.at(fx, fy);
-                if lake > -LAKE_DEPTH * 0.999 {
+                if lake > -kind.lake.0 * 0.999 {
                     lake += (fbm(fx / 30.0, fy / 30.0, 2, s ^ 0x11) - 0.5) * LAKE_RAGGED + j * 0.02;
                 }
                 let bank = banks.at(fx, fy);
@@ -719,7 +777,7 @@ impl World {
                     // Marsh along the rivers, thickest by the banks, and in
                     // hollows too shallow to hold a lake.
                     let fen = fbm(fx / MARSH_SCALE, fy / MARSH_SCALE, 2, s ^ 0x13) + j + (wet - 0.5) * 0.08;
-                    if (bank < MARSH_REACH && fen + (1.0 - bank / MARSH_REACH) * 0.10 > MARSH_WET) || (lake > -LAKE_DEPTH * 0.6 && fen > MARSH_WET - 0.06) {
+                    if (bank < MARSH_REACH && fen + (1.0 - bank / MARSH_REACH) * 0.10 > kind.marsh_wet) || (lake > -kind.lake.0 * 0.6 && fen > kind.marsh_wet - 0.06) {
                         G_MARSH
                     } else if (hill > 0.665 && stone + j * 0.8 > 0.50) || stone > 0.725 || high + (stone - 0.5) * 0.8 + j > 0.5 || cliff + (stone - 0.5) + j > 1.0 {
                         // Rock stands in solid masses with clean edges. Here
@@ -1505,10 +1563,11 @@ impl World {
 /// lake's edge (below 0 off a lake). A lake fills a hollow the water pools
 /// in, deep and wide enough; none near the start, high in the mountains, or on the
 /// line an old road will take (they were laid on dry ground).
-fn lake_grid(lie: &[f32], d: &Drainage, n: usize, half: f32, roads: &[((f32, f32), (f32, f32))]) -> Grid {
+fn lake_grid(lie: &[f32], d: &Drainage, n: usize, half: f32, roads: &[((f32, f32), (f32, f32))], kind: &MapKind) -> Grid {
+    let (depth, squares) = kind.lake;
     let cell = RELIEF_CELL as f32;
     let centre = |c: usize| (((c % n) as f32 + 0.5) * cell, ((c / n) as f32 + 0.5) * cell);
-    let mut v: Vec<f32> = (0..n * n).map(|c| d.level[c] - lie[c] - LAKE_DEPTH).collect();
+    let mut v: Vec<f32> = (0..n * n).map(|c| d.level[c] - lie[c] - depth).collect();
     let allowed = |c: usize| {
         let (x, y) = centre(c);
         let off_road = |&(a, b): &((f32, f32), (f32, f32))| {
@@ -1539,9 +1598,9 @@ fn lake_grid(lie: &[f32], d: &Drainage, n: usize, half: f32, roads: &[((f32, f32
                 }
             }
         }
-        if hollow.len() < LAKE_SQUARES || !hollow.iter().all(|&c| allowed(c)) {
+        if hollow.len() < squares || !hollow.iter().all(|&c| allowed(c)) {
             for c in hollow {
-                v[c] = -LAKE_DEPTH;
+                v[c] = -depth;
             }
         }
     }
@@ -1550,11 +1609,12 @@ fn lake_grid(lie: &[f32], d: &Drainage, n: usize, half: f32, roads: &[((f32, f32
 
 /// The rivers' courses, each a line of points with the river's half width
 /// there: the way the water runs, smoothed, wandering a little from side to side.
-fn river_courses(d: &Drainage, n: usize, s: u32) -> Vec<Vec<(f32, f32, f32)>> {
+fn river_courses(d: &Drainage, n: usize, s: u32, kind: &MapKind) -> Vec<Vec<(f32, f32, f32)>> {
+    let (river, trickle) = (kind.river_flow, kind.river_flow * TRICKLE_SHARE);
     let cell = RELIEF_CELL as f32;
     // Every stream from a trickle up, but only those that reach a river: a
     // chain's last square is where it joins a larger one, or its mouth.
-    let mut chains: Vec<Vec<usize>> = rivers(d, n, TRICKLE_FLOW).into_iter().filter(|c| d.flow[*c.last().unwrap()] >= RIVER_FLOW).collect();
+    let mut chains: Vec<Vec<usize>> = rivers(d, n, trickle).into_iter().filter(|c| d.flow[*c.last().unwrap()] >= river).collect();
     // A stream rising below a mountain (within CREEP_WALK squares) starts up
     // its side: from the source, up the way the most water comes down, until
     // a little way onto the mountain (`lay_river` draws no more than
@@ -1589,7 +1649,7 @@ fn river_courses(d: &Drainage, n: usize, s: u32) -> Vec<Vec<(f32, f32, f32)>> {
     }
     // Long meanders, and smaller bends on them.
     let wiggle = |x: f32, y: f32| {
-        let off = |k: u32| (fbm(x / 400.0, y / 400.0, 2, s ^ k) - 0.5) * 2.0 * RIVER_WIGGLE + (fbm(x / 90.0, y / 90.0, 2, s ^ k ^ 0x40) - 0.5) * 0.5 * RIVER_WIGGLE;
+        let off = |k: u32| (fbm(x / 400.0, y / 400.0, 2, s ^ k) - 0.5) * 2.0 * kind.river_wiggle + (fbm(x / 90.0, y / 90.0, 2, s ^ k ^ 0x40) - 0.5) * 0.5 * kind.river_wiggle;
         (x + off(0xC1), y + off(0xC2))
     };
     chains
@@ -1600,10 +1660,10 @@ fn river_courses(d: &Drainage, n: usize, s: u32) -> Vec<Vec<(f32, f32, f32)>> {
             let width = |i: usize| {
                 let i = if i + 1 == chain.len() && chain.len() > 1 && join[chain[i]] { i - 1 } else { i };
                 let f = d.flow[chain[i]].sqrt();
-                if f >= RIVER_FLOW.sqrt() {
-                    (RIVER_HW.0 + RIVER_HW_GROW * (f - RIVER_FLOW.sqrt())).min(RIVER_HW.1)
+                if f >= river.sqrt() {
+                    (RIVER_HW_LEAST + RIVER_HW_GROW * (f - river.sqrt())).min(kind.river_widest)
                 } else {
-                    let t = (f - TRICKLE_FLOW.sqrt()) / (RIVER_FLOW.sqrt() - TRICKLE_FLOW.sqrt());
+                    let t = (f - trickle.sqrt()) / (river.sqrt() - trickle.sqrt());
                     STREAM_HW.0 + (STREAM_HW.1 - STREAM_HW.0) * t.clamp(0.0, 1.0)
                 }
             };
@@ -1629,7 +1689,7 @@ fn hilliness(x: f32, y: f32, s: u32) -> f32 {
 /// The height of the land at a point, about 0..1: low rolling hills on
 /// broad swells, a little higher at the start, rising gently toward the map's
 /// edges (where the water runs off), and the mountain ranges on that.
-fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>) -> f32 {
+fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind) -> f32 {
     let home = smoothstep(700.0, 150.0, (x - half).hypot(y - half));
     let broad = fbm(x / 2600.0, y / 2600.0, 3, s ^ 0xB3);
     let mut low = 0.16 * hill + 0.08 * broad + 0.04 * home;
@@ -1645,7 +1705,7 @@ fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32
         out = (if c.west { top.min(right).min(bottom) } else { left.min(top).min(right) }).max(0.0).min(-sea);
         low *= 0.2 + 0.8 * smoothstep(0.0, 400.0, -sea);
     }
-    low + RANGE_LIFT * range_lift(x, y, half, s, roads, coast) + TILT * smoothstep(0.0, TILT_SPAN, out)
+    low + RANGE_LIFT * range_lift(x, y, half, s, roads, coast, kind) + kind.tilt * smoothstep(0.0, TILT_SPAN, out)
 }
 
 /// How far a mountain range lifts the land at a point, 0..1. Ranges stand
@@ -1654,7 +1714,7 @@ fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32
 /// peaks, with peaks and spurs on it. The noise is warped so the ranges bend.
 /// Along a fjord's sides the land rises to mountains too. None near the
 /// start or on an old road's line.
-fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>) -> f32 {
+fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>, kind: &MapKind) -> f32 {
     let line = |&((ax, ay), (bx, by)): &((f32, f32), (f32, f32))| {
         let (dx, dy) = (bx - ax, by - ay);
         let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
@@ -1666,12 +1726,14 @@ fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32
     }
     let wx = x + (fbm(x / 1800.0, y / 1800.0, 2, s ^ 0xD1) - 0.5) * 1400.0;
     let wy = y + (fbm(x / 1800.0, y / 1800.0, 2, s ^ 0xD2) - 0.5) * 1400.0;
-    let uplift = smoothstep(UPLIFT_FROM, UPLIFT_FULL, fbm(wx / UPLIFT_SCALE, wy / UPLIFT_SCALE, 3, s ^ 0xD3));
+    // (On some maps the ranges stand mostly on the side across from the sea.)
+    let far = coast.map_or(0.0, |c| kind.far_uplift * smoothstep(0.3, 0.9, c.edge(x, y).0 / c.size));
+    let uplift = smoothstep(kind.uplift.0, kind.uplift.1, fbm(wx / UPLIFT_SCALE, wy / UPLIFT_SCALE, 3, s ^ 0xD3) + far);
     let flank = coast.map_or(0.0, |c| c.flank(x, y));
     if uplift <= 0.0 && flank <= 0.0 {
         return 0.0;
     }
-    let ridge = (uplift * smoothstep(RANGE_BAND, 0.0, (fbm(wx / RANGE_SCALE, wy / RANGE_SCALE, 4, s ^ 0xD4) - 0.5).abs())).max(flank);
+    let ridge = (uplift * smoothstep(kind.crest_band, 0.0, (fbm(wx / RANGE_SCALE, wy / RANGE_SCALE, 4, s ^ 0xD4) - 0.5).abs())).max(flank);
     let crests = 1.0 - (fbm(x / 300.0, y / 300.0, 4, s ^ 0xD5) * 2.0 - 1.0).abs();
     // Saddles: here and there along a range the crest dips below the
     // mountains, a pass across it, so no range closes into a ring.

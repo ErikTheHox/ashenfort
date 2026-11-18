@@ -4,6 +4,7 @@
 mod app;
 
 use final_defense::config::WORLD_SIZE;
+use final_defense::world::MapKind;
 use final_defense::headless;
 
 fn main() {
@@ -12,14 +13,25 @@ fn main() {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
 
     if flag("--help") {
-        println!("final-defense [--seed N] [--size PIXELS]   (no --seed: a new map every game)");
+        println!("final-defense [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains]   (no --seed: a new map every game)");
         println!("final-defense --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
     // A new map every game, unless one is asked for; the headless scenarios
     // keep to map 1 so their pictures can be compared.
     let fresh = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 % 1_000_000 + 2);
-    let seed = value("--seed").and_then(|v| v.parse().ok()).unwrap_or(if flag("--headless") { 1 } else { fresh });
+    let mut seed = value("--seed").and_then(|v| v.parse().ok()).unwrap_or(if flag("--headless") { 1 } else { fresh });
+    // A kind of map asked for: the first seed from there that makes one.
+    if let Some(key) = value("--map") {
+        let Some(kind) = MapKind::named(&key) else {
+            eprintln!("--map must be fjord, highlands, lakes or plains");
+            std::process::exit(2);
+        };
+        while MapKind::of(seed) != kind {
+            seed += 1;
+        }
+    }
+    println!("map: {} (seed {seed})", MapKind::of(seed).name);
     let size: usize = value("--size").and_then(|v| v.parse().ok()).unwrap_or(WORLD_SIZE);
     if !size.is_multiple_of(64) || !(256..=16384).contains(&size) {
         eprintln!("--size must be a multiple of 64 between 256 and 16384");

@@ -267,6 +267,12 @@ several versions of the generator.
   river's); 7 of 33 streams on an 8192 map start up a mountainside; 240 wadeable stretches on two
   8192 maps; old roads on seeds 1 and 2: 24 bridges over 340 px, the extra ones over thin
   streams. Generation 12.6-12.8 s.
+- Phase 4: map kinds. `MapKind` lives in `world.rs` with the other generator settings, not in
+  `config.rs` as planned. `--map` searches up from the seed for one of the kind, so a seed alone
+  says which map it is. Full maps: Fjord coast (seed 6) mountains 2.4 %, water 15.5 %, sea 2.3 %;
+  Highlands (seed 11) mountains 7.2 %, water 14.5 %; Lake land (seed 1) mountains 0.7 %, water
+  15.0 % in many more small lakes (its land tilts a quarter as much); River plains (seed 4)
+  mountains 2.3 %, sea 2.2 %, rivers up to 40 px wide. Generation 12.6-13.5 s.
 
 ### Sources (second round)
 

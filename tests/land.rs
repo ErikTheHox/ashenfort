@@ -25,13 +25,14 @@ fn reach(w: &World, open: impl Fn(usize) -> bool) -> Vec<bool> {
     seen
 }
 
-/// Every old road's gate can be walked to from the start (over its old
-/// bridges); and were all water crossed, the mountains would cut off
-/// under 5 % of the land - they break into ranges with passes.
+/// On every kind of map, every old road's gate can be walked to from the
+/// start (over its old bridges); and were all water crossed, the mountains
+/// would cut off under 5 % of the land - they break into ranges with passes.
 #[test]
 fn the_land_hangs_together() {
-    for seed in 1..=3 {
-        let w = World::generate(8192, seed);
+    for (seed, kind) in MAP_KINDS.iter().enumerate() {
+        let seed = seed as u64 + 1;
+        let w = World::generate_as(8192, seed, kind);
         let walk = reach(&w, |i| passable(w.ground[i]) || is_bridge(w.cover[i]));
         for road in 0..w.roads() {
             let (gx, gy) = w.gate(road);
@@ -47,18 +48,19 @@ fn the_land_hangs_together() {
         let all = (0..cells * cells).filter(|&c| land(w.idx((c % cells) * 4 + 2, (c / cells) * 4 + 2))).count();
         let cut_off = 1.0 - dry.iter().filter(|&&s| s).count() as f32 / all as f32;
         let mountain = w.ground.iter().filter(|&&g| g == G_MOUNTAIN).count() as f32 / w.ground.len() as f32;
-        eprintln!("seed {seed}: mountains {:.1}% of the map, {:.2}% of the land cut off by them", mountain * 100.0, cut_off * 100.0);
+        eprintln!("{} (seed {seed}): mountains {:.1}% of the map, {:.2}% of the land cut off by them", kind.name, mountain * 100.0, cut_off * 100.0);
         assert!(cut_off < 0.05, "seed {seed}: {:.1}% of the land is walled off by mountains", cut_off * 100.0);
         assert!(mountain < 0.10, "seed {seed}: mountains cover {:.1}% of the map", mountain * 100.0);
     }
 }
 
-/// The fjord coast: the sea along the south or west edge, its fjords ending
-/// in a point well away from the start, and the sea a small part of the map.
+/// The fjord coast (on the kinds of map with a sea): the sea along the south
+/// or west edge, its fjords ending in a point well away from the start, and
+/// the sea a small part of the map.
 #[test]
 fn the_fjords_end_away_from_the_start() {
-    for seed in 1..=3 {
-        let w = World::generate(8192, seed);
+    for (seed, kind) in MAP_KINDS.iter().filter(|k| k.fjords.is_some()).flat_map(|k| [(1, k), (2, k)]) {
+        let w = World::generate_as(8192, seed, kind);
         assert!(!w.fjord_heads.is_empty(), "seed {seed}: no fjord");
         let half = w.size as f32 / 2.0;
         let (mut sea, mut nearest) = (0usize, f32::MAX);
@@ -85,8 +87,8 @@ fn the_fjords_end_away_from_the_start() {
 fn streams_are_wadeable_only_at_their_thin_tops() {
     assert!(passable(G_DITCH) && pace(G_DITCH) > 0.0, "a shallow stream can be waded");
     let mut stretches = 0;
-    for seed in 1..=2 {
-        let w = World::generate(8192, seed);
+    for kind in MAP_KINDS.iter().filter(|k| k.fjords.is_none()) {
+        let (seed, w) = (1, World::generate_as(8192, 1, kind));
         let n = w.size;
         let mut seen = vec![false; n * n];
         for start in 0..n * n {

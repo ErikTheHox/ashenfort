@@ -49,6 +49,19 @@ differently.
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
+### Kinds of map
+
+Since 2026-11-18 there are four kinds of map, made the same way with other settings. The seed
+picks the kind (seeds 1 to 3 are lake land, 4 and 5 river plains, 6 and 7 fjord coast, 11
+highlands); `--map` asks for one. Their full maps:
+
+| Kind | Sea | Mountains | Water |
+|---|---|---|---|
+| Fjord coast | South or west, two to four fjords | Ranges inland and along the fjords, about 2.4% of the map | Lakes and rivers as usual |
+| Highlands | None | Broken ranges everywhere, about 7% | Many streams and fords, small lakes between the ranges |
+| Lake land | None | Hardly any, under 1% | The land lies flatter, so water stands in many more hollows: lakes large and small, more marsh |
+| River plains | South or west, one or two fjords | Ranges mostly on the side away from the sea | Fewer, broader rivers, meandering widely; fewer lakes |
+
 ### Mountains
 
 Since 2026-11-18 the start no longer lies in a walled-in valley: mountain ranges can rise anywhere
@@ -57,8 +70,8 @@ on the map.
 - **Where:** the ranges stand where the land is lifted, in patches across the map. Each winds
   along a crest line with peaks and spurs on it, and here and there dips to a saddle, a pass
   across it, so no range closes into a ring: walled off by mountains alone is under 0.1% of the
-  land. On the full maps of seeds 1 and 2 the mountains take 1.6% and 1.9% of the map (5 to 6% of
-  an 8192 map, the fjords' walls included).
+  land. How much of the map they take depends on its kind (*Kinds of map*): under 1% on lake
+  land, about 7% in the highlands.
 - **Never near the start** (none within 900 px, rising over the next 450), and **never on an
   old road's line:** the mountains leave a pass about 240 px wide for each road, so the old roads
   always lead from the start out to the map's edges.
@@ -73,12 +86,12 @@ on the map.
 
 ### The fjord coast
 
-On a map large enough (8192 and 16384 across) the sea lies along the south or the west edge
-(the map's own), since 2026-11-18:
+On a fjord coast or river plains map large enough (8192 and 16384 across) the sea lies along
+the south or the west edge (the map's own), since 2026-11-18:
 
 - **The coast:** the shore some 380 px in from the edge, swinging in long and short bays, with a
   beach before it. No old road comes from the sea's side: three come in from the other edges.
-- **Fjords:** two to four cut in from it, 1,500 to 4,000 px long, about 300 px wide at the mouth
+- **Fjords:** two to four cut in from it (one or two on river plains), 1,500 to 4,000 px long, about 300 px wide at the mouth
   and **narrowing to a point at the head**, wandering from side to side; a long one may branch.
   Deep sea down the middle, a shallow band at the edges, the narrow last stretch shallow all
   across. None comes within 1,200 px of the start, and none crosses an old road's line.
@@ -177,7 +190,7 @@ through water, and they bridge it as little as they can:
 - Where it must cross, it looks up to 90 px along both banks for the narrowest place, and an
   old wooden bridge, thirteen pixels wide, carries it straight across there.
 
-On the maps of seeds 1 and 2 that is 24 bridges over 340 px of water, the longest 28 px, many of
+On the fjord coast maps of seeds 1 and 2 that is 24 bridges over 340 px of water, the longest 28 px, many of
 them over thin streams (14 over 265 px in the valley with its bay, 2026-11-17); before these rules six roads made 63 bridges over
 5,177 px. Travellers come in by one road and leave by another,
 and newcomers arrive by them too, so the town's paths join them early.
