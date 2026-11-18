@@ -1749,3 +1749,4 @@ try to solve the 2 problems
 2026-11-18 13:14 UTC  PR #70: Ballistas and their bolts: the guards shoot giants down from afar
 2026-11-18 13:16 UTC  PR #71: Camps in clearings: an hour's search, felling to fit, logs left lying
 2026-11-18 14:09 UTC  PR #72: Ballistas staffed like towers; tower and ballista crews fed
+2026-11-18 14:19 UTC  PR #73: Headless: bench builds its town on ground; life sees the snowball fight
