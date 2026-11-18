@@ -23,10 +23,11 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
-| [world-types/](world-types/README.md) | Screenshots of the generated maps: atlases, mountain ranges, (to come) fjords, streams and the four map types |
+| [world-types/](world-types/README.md) | Screenshots of the generated maps: the four kinds of map, fjords, peaks, trickles and fords |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
+| [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 | [camps-plan.md](camps-plan.md) | Plan (2026-11-18): companies' camps at night, camps that grow and rot, horse pens, towers on walls with their own crews |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |

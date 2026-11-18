@@ -1343,6 +1343,22 @@ Answered:
 2026-11-18 08:19 UTC
 Key to note, that marshes, or wetlands should only form where it can be drained into a body of water
 
+2026-11-18 09:30 UTC
+We would like to have a more advanced resource managment system in the townHall. This is more a reserch task, how can we simple sliders make the tow limit production or focus on different taks.
+Like once the war production starts we will want to have a higher foucs on that, even make the citisen to build more building of that kind if the production/storage is to low.
+I want it not to be a hard limit say 10wood per citisen as a target, and once hit all stop in the woodcuter industry. i want a more soft normal distribution so some industries stop but still we have a few workling there.
+Also in this plan we should rework how people work in the industries. when no work is left for a industry, people should stop working there, so on mouse hover it states 0/2 we want this also displayed during the night, so only active workers count in the building(slots to hold the work can be a thing), we also want to make people move to houses closer to there work or people closer to the work take over, visualy identical.
+Production targets with quite a big normal distribution can be good, production targets based on citicent count(maybe a default floor number, like never <200 wood whatever settings is picked)
+Having the sliders work together adjusting one adjust the others, depending on production prediction, if this is possible. reserch and give me options how we can handle a system like this.
+Because now there is to few "none" working people in the city, the goal will be war production in the end and alot more will be locked into soldier roles in the end game.
+
+2026-11-18 09:51 UTC
+Answered:
+  System: B: linked sliders (Recommended)
+  Softness: Wide, one stays (Recommended)
+  Count: Present workers (Recommended)
+  Commute: Nearer worker takes over (Recommended)
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -1591,3 +1607,4 @@ lets work on the Finish the buildings-life plan.
 2026-11-18 09:14 UTC  PR #46: World gen phase 4: four kinds of map
 2026-11-18 09:28 UTC  PR #47: Chat history: GUARD stays the default; PR #45
 2026-11-18 09:45 UTC  PR #48: Buildings life, phase 2 rest: brewery, arrowsmith, mill, well, gravedigger
+2026-11-18 09:52 UTC  PR #49: Town plan: research, options and decisions
