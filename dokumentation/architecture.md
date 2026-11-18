@@ -291,7 +291,8 @@ already doing the right thing, nothing changes.
 
 **Layouts.** A kind with several layouts (`Kind::layouts`: the farm's six, `FARM_LAYOUTS`; the
 brewery's three vats, `BREWERY_3`; the arrowsmith's test lane, `ARROWSMITH_LANE`; the smithy's
-yard beyond the forge, `SMITHY_BEYOND`) keeps its choice in `Pose::span` (`Pose::layout`), and
+yard beyond the forge, `SMITHY_BEYOND`; the dock's smokehouse on the bank, `DOCK_SMOKE` - only a
+dock's deck and pier may stand on water, so where the smokehouse would, that layout is refused) keeps its choice in `Pose::span` (`Pose::layout`), and
 `Pose::parts` returns that layout's parts (main part first,
 so `material`'s `(kind, part)` match holds). `Pose::radius` is taken from the parts of its own
 layout, `Kind::radius` from the largest. `Game::fit_layout` chooses: of the layouts that pass

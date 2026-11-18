@@ -479,9 +479,10 @@ pub fn run(args: &Args) {
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
         "docks" => {
-            // A fishing dock on a pond in summer - nets drying before the hut,
-            // the year's catch on the racks, the boats out - and in winter,
-            // its boats lying upturned on the shore.
+            // A fishing dock with its smokehouse on a pond in summer - nets
+            // drying before the hut, the year's catch on the racks and in the
+            // smoke, the boats out - and in winter, its boats lying upturned
+            // on the shore.
             let mut world = World::blank(512);
             for y in 150..300usize {
                 for x in 180..340usize {
@@ -493,7 +494,8 @@ pub fn run(args: &Args) {
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: 1.0 });
             game.add_settlers(10);
             game.set_stock(Cargo::Food, 2_000);
-            let dock = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Dock, x: 260.5, y: 322.5, dx: 0.0, dy: 1.0 });
+            // (With its smokehouse: a span past its layouts keeps the second.)
+            let dock = game.place_built(Pose { mirror: false, span: 3, kind: Kind::Dock, x: 260.5, y: 322.5, dx: 0.0, dy: 1.0 });
             if let Err(e) = dock {
                 println!("  could not place a dock: {e}");
             }
@@ -505,6 +507,7 @@ pub fn run(args: &Args) {
             if let Some(b) = dock.ok().and_then(|d| game.buildings[d as usize].as_mut()) {
                 b.made[0] = b.made[0].max(120);
             }
+            renderer.warm_up(&game, &Camera { x: 260.0, y: 320.0, zoom: 1 }, &frame);
             renderer.render(&game, &Camera { x: 260.0, y: 320.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("dock_summer.png"), 6);
             game.clock.tick = (YEAR_TICKS as f32 * 0.85) as u64 + DAY_TICKS as u64 / 2;
