@@ -20,10 +20,10 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Leatherworker | Leather armour (2 hides) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
-| Bowmen's garrison | Recruits and houses up to 60 bowmen |
-| Spearmen's garrison | Recruits and houses up to 60 spearmen (spear and shield) |
-| Swordsmen's garrison | Recruits and houses up to 60 swordsmen (sword and shield) |
-| War stable | Trains one troop of riders at a time: up to 10 raiders (a bow and a sword), or up to 60 cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders, who ride out against the dead anywhere (`WORLD`); the troop can be changed on the war panel (`TROOP`) only while it holds no riders, and cavalry and horse archers start on `CLOSE`. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
+| Bowmen's garrison | Raises companies of bowmen and houses up to 60 |
+| Spearmen's garrison | Raises companies of spearmen (spear and shield) and houses up to 60 |
+| Swordsmen's garrison | Raises companies of swordsmen (sword and shield) and houses up to 60 |
+| War stable | Trains one troop of riders at a time: up to 10 raiders (a bow and a sword), or up to 60 cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders; the troop can be changed in its panel (`TROOP`) only while it has no company and no riders. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
 | Wooden wall | A palisade 16 px across (stakes on both faces, a walkway between) laid along a smooth curve: press where it starts and drag (or click) to where it ends, then drag its end markers or the one halfway along, which bends it through that point; Enter or a click on it builds it. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the palisade rising along it. The dead climb it at a crawl (6% of their pace) - so they rather go by a gatehouse near by, and strike that - but a town walled in with no gatehouse is still raided, over its walls. See [walls-plan.md](walls-plan.md) |
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
 | Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, the dead stop at it and strike it till it burns |
@@ -34,66 +34,106 @@ keep a stock in hand so a garrison can be refilled when it is needed.
 
 ## Soldiers
 
-- **Recruits** are adult villagers, raised only when the player orders it. Each garrison has a
-  levy: how many soldiers it is to hold (up to 60), and whether it may take them from the working
-  folk. It then enlists one every 120 ticks until it holds the levy:
-  - those who can be spared go first: grown villagers without work, never a hall guard;
-  - with the levy open to the working folk, then those in the trades last in the work order.
+Soldiers serve in **companies** (2026-11-18; the owner calls them garrisons or groups - in the
+game they are companies, the garrison being the building). A company is raised in one garrison
+building, lives there, and goes out and fights as one body. The idea of the feel is taken from
+other castle-building games; the rules are our own.
+
+- **Hiring a company:** in a garrison's own panel (click a spearmen's, bowmen's or swordsmen's
+  garrison or a war stable) set the company's size with `-` and `+`, five at a click, up to what
+  the garrison still has room for (it houses 60; a war stable 10 raiders, or 60 cavalry or horse
+  archers), and press `HIRE`. Several companies can be raised in one garrison while it has room.
+  Each is named by its number and arm: `1ST SPEARMEN`, `2ND BOWMEN`.
+- **Recruits** are grown villagers. Each garrison with a company short of recruits enlists one
+  every 120 ticks:
+  - those who can be spared go first: grown villagers without work, never a hall guard; then
+    those in the trades last in the work order;
   - each recruit takes their kit from the garrison's own store (spear and shield, sword and
     shield, or bow and a quiver of arrows), and only while the coin will pay every soldier for
-    four days. The recruit leaves their job and home, walks to the garrison and lives there.
+    four days; if they are short, the company fills as people and kit come free. The recruit
+    leaves their job and home, walks to the garrison for their arrows and armour, and from there
+    joins the company.
+  - A company that loses soldiers is not filled again by itself: the player rehires it (`REHIRE`
+    on the chamber of war), and it takes recruits till it is back to the size it was raised to.
 - **A garrison is a store** of its soldiers' kit, armour, arrows and food (20 of each piece of
   kit, 40 of each food), which it gathers from the other stores: haulers bring it. Soldiers eat
   and arm from it first.
-- **Orders** (each garrison, set on the war panel):
-  - **Mode:** `HOLD` - never move off their ground, fight what comes into reach; `CLOSE` (the
-    default) - go out against the dead within 500 px of where they stand, then come back;
-    `WORLD` - go out against the dead anywhere on the map.
-  - **Rally point:** a flag the player puts on the map. The garrison's soldiers form up at its
-    door, march out to the flag and stay there in formation, on duty, for good - until the flag
-    is moved or they are called in. Without one they wait in the garrison and go out by their
-    mode, measured from it.
-  - **Field camp:** soldiers standing at their rally point when night falls pitch a field camp
-    behind their line (one to a rally point): three tents and a fire. It is a store of food,
-    water and arrows (60 of each food, 60 water, 30 sheaves), which it gathers from the other
-    stores - carts and horse carts bring them. Soldiers stationed there live on it: a meal and
-    water a day, or they go hungry, and starve after four days. Bowmen refill their quivers
-    there. A camp with nobody stationed by it is struck at midnight.
+- **Where they are:** a company's soldiers live in their garrison. Called out, they meet at the
+  company's **post** - on hiring, the garrison's rally point, else the spawn point, else just out
+  before its door - and stand there formed up together until they get an order.
+  - **At home** (sent `HOME`), a company turns out against the dead that come within 500 px of
+    its garrison, and goes back in when they are gone.
+- **Orders** (click the company's soldiers, or its flag, for a small menu at the bottom left;
+  the chamber of war lists every company):
+  - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
+  - `GUARD` (a new company's order) - keep the ground round where it stands: go out against the
+    dead within 500 px of it, then back.
+  - `ATTACK` - out after the nearest of the dead anywhere on the map, then the next, until none
+    are left; then hold where it stands.
+  - `MOVE` - then click the map: it marches there and keeps its order there (an attack is called
+    off: it holds there).
+  - `HOME` - back into the garrison.
+  - `JOIN` - then click another company: that company's soldiers join this one, which keeps its
+    name, post and order and is raised to both sizes. Each soldier still lives in, and is armed
+    from, their own garrison.
+  - A company at home given `HOLD`, `GUARD` or `ATTACK` is called out to its garrison's rally
+    point first; an attack sets out once they have met there.
+- **The rally point** of a garrison is a flag the player puts on the map from its panel: where
+  its new companies meet, and where one at home is called out to.
+  - **Field camp:** a company standing out at its post when night falls pitches a field camp
+    behind its line (one to a post): three tents and a fire. It is a store of food, water, arrows
+    and hay (60 of each food, 60 water, 30 sheaves, 30 hay), which it gathers from the other
+    stores - carts and horse carts bring them. Soldiers out there live on it: a meal and water a
+    day, or they go hungry, and starve after four days; riders' horses eat its hay. Bowmen refill
+    their quivers there. A camp with no company standing by it is struck at midnight.
   - **Riders** (from a war stable) go twice a soldier's pace while their horse is fed: a bale of
-    hay, or grain, at midnight from the stable's store - or the field camp, when stationed out.
-    Unfed, the horse goes at a walk. Horse and rider take two more blows to fell; a cavalry
-    lance strikes for 3, a horse archer shoots as a bowman.
+    hay, or grain, at midnight from the stable's store - or the field camp, when out. Unfed, the
+    horse goes at a walk. Horse and rider take two more blows to fell; a cavalry lance strikes
+    for 3, a horse archer shoots as a bowman.
   - **Raiders and horse archers keep their distance:** they never ride into the dead. They halt
-    within bow shot and shoot; when the dead come within 45 px, the lance falls back away from
+    within bow shot and shoot; when the dead come within 45 px, the company falls back away from
     them. Raiders charge in with the sword (struck as a swordsman's) once none of them has an
     arrow left, or when there is no way back - water, a building or the edge of the map behind
     them - and keep at it till the dead are gone. Horse archers with an empty quiver ride for
     arrows instead.
-  - **Getting to their place:** a soldier whose way to their place in the lance is blocked
-    (their own garrison between them and the dead, often) finds a way round it.
-    A lance goes at the pace of its slowest. Dismissed, a rider's horse goes back into the
-    stable (led in, if they were out); a rider who falls loses the horse too.
-  - **Drill:** by day, while no dead are near and their orders do not send them out, soldiers
-    drill in their garrison's yard; riders six to a row, further apart.
+  - **Getting to their place:** soldiers coming out of their garrison walk to the company by the
+    way the villagers would go. A soldier whose way to their place is blocked - a house, its
+    garden, their own garrison, a wall - finds a way round it, near or far, even from a corner the
+    ways do not reach (a garden, a gap between two houses). A place in the formation that falls on
+    a building, a garden or water is taken up beside it, on open ground. Soldiers keep to the
+    ground the villagers' ways cross: not houses, their gardens, fences, walls or water - bridges
+    and gatehouses are open; one standing where a building has been put up steps off it. (Until
+    2026-11-18 soldiers could be stuck for good against a house or in its kitchen garden, and
+    could wade water.) A company marches by a way that reaches as far as it has to go (up to
+    2,400 px; beyond that it goes straight on till it is in reach). A company goes at the pace of
+    its slowest. Disbanded, a
+    rider's horse goes back into the stable; a rider who falls loses the horse too.
+  - **Drill:** by day, while no dead are near and their company is at home, soldiers drill in
+    their garrison's yard; riders six to a row, further apart.
   - **Spawn point:** set once from the war panel; every garrison built after takes it as its
     rally point.
-- **War panel:** opened by clicking a chamber of war, or the "WAR" line on the town screen. It
-  shows the soldiers and those who can be spared, the spawn point, and each garrison: soldiers
-  raised of the levy, `-5` `+5`, whether the levy takes working folk, the mode, and the rally
-  point (set, move, call in). Setting a flag, the next click on the map places it. A table,
-  figures at the right; drag it by any part that is not a button.
+- **War panel** (the chamber of war's list): opened by clicking a chamber of war, or the "WAR"
+  line on the town screen. It shows the soldiers and those who can be spared, the spawn point,
+  and every company, a row each, six to a page (`MORE` turns the page): its name, how many it
+  has of its size, and its order - or at home, or turned out. A click on a company's name takes
+  the view to it (or to its garrison, if it is at home) and picks it out, for its order menu;
+  `REHIRE` (on one short of its size) takes recruits till it is full again (`HIRING` while it
+  does); `DISBAND` asks, and a second click disbands it. The chamber is not needed to hire or to
+  give orders - only to find and keep the companies. A table, figures at the right; drag it by
+  any part that is not a button.
 - **War stats** at the top of the war panel: the next raid - its day, how many days off, and
   the side it comes from (the east, then the south or north, then any side) - or that one is
-  due today; what is on the map (the dead, our soldiers out, lances); the soldiers under arms by
-  kind; and so far: raids, the dead slain, soldiers fallen, villagers killed, buildings burnt.
+  due today; what is on the map (the dead, our soldiers out, companies out); the soldiers under
+  arms by kind; and so far, on two rows: raids and the dead slain; soldiers fallen, villagers
+  killed and buildings burnt.
 - **War map:** `M`, or `MAP` on the war panel, turns it on and off. The picture is greyed
   toward a narrow middle band - so summer green, snow and night all come out alike - and over
   it our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
   dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For
   following a fight zoomed out.
-- **Dismissal:** only the player dismisses soldiers, by lowering the levy. Those at the garrison
-  go first; they are villagers again, at the age they were, and come out of its door; their kit
-  goes back into its store.
+- **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
+  soldiers walk home and are let go there: villagers again, at the age they were, coming out of
+  the door; their kit goes back into its store.
 - **Upkeep:** soldiers eat like villagers and are paid 1 coin a day. With no coin, nobody enlists.
 - **Taxes pay for it:** at midnight the grown villagers pay a coin for every 5 of them. A town of
   100 grown people brings in 20 a day, enough to keep about that many soldiers.
@@ -102,13 +142,15 @@ keep a stock in hand so a garrison can be refilled when it is needed.
   - A spearman: a spear and a shield.
   - Armour if any is in store: bowmen prefer leather, spearmen and swordsmen iron. Iron
     protects more than leather.
-- **Lance:** soldiers fight in squads of up to 20, three bowmen to each front-line man.
-  - A lance forms up at its garrison before it sets out to hunt the dead.
+- **In formation:** a company's front line - spearmen, swordsmen, cavalry - stands in ranks of
+  10, 5 px apart; the bowmen in rows of 8 behind it.
+  - Called out, it musters before it sets out after the dead: till all are in their places, or
+    30 seconds.
   - In the field the front line of spears and shields holds; the bowmen stand behind it and
-    shoot over it.
+    shoot over it. It halts with its front at spear's reach of the dead, or, all bowmen, at 63 px.
   - Front-line men take up bows for tower and wall duty (later).
-- **Town guards** (the town hall's watch, 1 per 25 people) never join the garrisons or the
-  lances. They carry spears. Later they man the towers and walls and take up bows there.
+- **Town guards** (the town hall's watch, 1 per 25 people) never join the companies. They carry
+  spears. They man the towers and take up bows there.
 
 ## The dead
 
@@ -184,3 +226,8 @@ keep a stock in hand so a garrison can be refilled when it is needed.
      - Swordsmen stand in the front line with the spearmen.
      - They strike within 5 px for two blows every 1.4 seconds: closer in than a spear, but
        quicker.
+7. Companies (2026-11-18): the levies and the garrison-wide modes gave way to companies hired
+   in the garrison's own panel, called out to a post, ordered (hold, guard, attack, move, home,
+   join), and listed on the chamber of war with rehire and disband (see Soldiers above).
+   Soldiers no longer get stuck on houses: they keep to the ground the way-finding knows, find a
+   way round from anywhere, and a place in the formation on a building is taken up beside it.

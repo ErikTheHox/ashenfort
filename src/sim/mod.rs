@@ -75,16 +75,26 @@ pub enum Command {
     Bulldoze(f32, f32),
     /// Moves a trade one place up the work order.
     Promote(Kind),
-    /// How many soldiers a garrison is to hold, and whether it may take them
-    /// from the working folk; fewer than it holds are dismissed.
-    Levy(u16, u8, bool),
-    /// How a garrison's soldiers meet the dead.
-    Mode(u16, war::Mode),
-    /// Where a garrison's soldiers stand (None: at the garrison).
+    /// Raises a new company of so many in a garrison (`war::Company`).
+    Hire(u16, u8),
+    /// A company's order (by its id); one at home is called out to its
+    /// garrison's rally point first.
+    Order(u32, war::Order),
+    /// A company to a point on the map, to stand there under its order.
+    Move(u32, (f32, f32)),
+    /// A company back into its garrisons.
+    Home(u32),
+    /// The second company's soldiers join the first.
+    Join(u32, u32),
+    /// A company takes recruits again, up to the size it was raised to.
+    Rehire(u32),
+    /// A company is disbanded: its soldiers go home and are villagers again.
+    Disband(u32),
+    /// Where a garrison's new companies meet (None: the spawn point).
     Rally(u16, Option<(f32, f32)>),
-    /// Where new garrisons send their soldiers to stand, by default.
+    /// Where new garrisons' companies meet, by default.
     SpawnPoint(Option<(f32, f32)>),
-    /// The troop a war stable trains (only while it holds none).
+    /// The troop a war stable trains (only while it has no company).
     Troop(u16, war::Arm),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
@@ -160,8 +170,12 @@ pub struct Game {
     pub soldiers: Vec<war::Soldier>,
     /// How many have enlisted since the start.
     pub enlisted: u32,
-    /// The lances out against the dead, and the arrows in the air.
-    pub lances: Vec<war::Lance>,
+    /// The companies, in the order they were raised; the last id given,
+    /// and how many of each arm there have been (for their names). And the
+    /// arrows in the air.
+    pub companies: Vec<war::Company>,
+    pub next_company: u32,
+    pub numbers: [u16; 6],
     pub arrows_flying: Vec<war::Arrow>,
     /// What the taxes brought in last midnight.
     pub taxed: u32,
@@ -293,10 +307,10 @@ pub struct Game {
     pantry_spare: bool,
     next_party: u32,
     pub camps: Vec<Camp>,
-    /// Where new garrisons send their soldiers to stand, by default.
+    /// Where new garrisons' companies meet, by default.
     pub spawn_point: Option<(f32, f32)>,
     /// For tests and headless scenarios with nobody playing: a stand-in for
-    /// the player raises garrisons and their levies (`stand_in_defence`).
+    /// the player raises garrisons and hires companies (`stand_in_defence`).
     pub stand_in: bool,
     /// Horses walking to where they are to be kept.
     pub led: Vec<LedHorse>,
@@ -368,7 +382,9 @@ impl Game {
             npcs: Vec::new(),
             soldiers: Vec::new(),
             enlisted: 0,
-            lances: Vec::new(),
+            companies: Vec::new(),
+            next_company: 0,
+            numbers: [0; 6],
             arrows_flying: Vec::new(),
             slain: 0,
             hired: 0,
@@ -797,7 +813,7 @@ impl Game {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     // A war stable: a horse for every rider still to be raised.
-                    Kind::WarStable => b.levy.saturating_sub(b.residents) as u32,
+                    Kind::WarStable => self.to_raise(i as u16),
                     _ => return None,
                 };
                 let have = b.horses as u32 + b.cart_away as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
@@ -990,7 +1006,9 @@ impl Game {
         let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
         let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
         // War stables, by the troop each trains: room for riders, as a garrison's.
-        let ride = |arm: war::Arm| garrisons(Kind::WarStable).filter(|b| b.troop == arm).map(|b| (b.levy as u32).saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
+        let ride = |arm: war::Arm| {
+            (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::WarStable && b.troop == arm)).map(|i| self.to_raise(i).min(KIT_STOCK)).sum::<u32>()
+        };
         let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
@@ -1170,8 +1188,13 @@ impl Game {
                 Ok(())
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
-            Command::Levy(garrison, count, workers) => self.set_levy(garrison, count, workers),
-            Command::Mode(garrison, mode) => self.set_mode(garrison, mode),
+            Command::Hire(garrison, size) => self.hire(garrison, size).map(|_| ()),
+            Command::Order(company, order) => self.order_company(company, order),
+            Command::Move(company, at) => self.move_company(company, at),
+            Command::Home(company) => self.call_home(company),
+            Command::Join(into, from) => self.join_companies(into, from),
+            Command::Rehire(company) => self.rehire(company),
+            Command::Disband(company) => self.disband_company(company),
             Command::Rally(garrison, at) => self.set_rally(garrison, at),
             Command::Troop(stable, arm) => self.set_troop(stable, arm),
             Command::SpawnPoint(at) => {
@@ -1269,10 +1292,6 @@ impl Game {
             drain: None,
             line: piece,
             seat_next: 0,
-            levy: 0,
-            levy_workers: false,
-            // A war stable starts with raiders, who ride out against the dead anywhere.
-            mode: if pose.kind == Kind::WarStable { war::Mode::World } else { war::Mode::Close },
             rally: None,
             troop: war::Arm::Raider,
             tied: 0,
@@ -1491,7 +1510,7 @@ impl Game {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
         }
-        // A new garrison sends its soldiers to the spawn point, if one is set.
+        // A new garrison's companies meet at the spawn point, if one is set.
         if war::is_garrison(kind)
             && let Some(b) = self.buildings[idx as usize].as_mut()
         {
@@ -1562,7 +1581,7 @@ impl Game {
         }
         self.fields[idx as usize] = None;
         self.sites.retain(|&s| s != idx);
-        self.disband(idx);
+        self.garrison_gone(idx);
         match b.line.as_deref() {
             Some(p) => p.unstamp(&mut self.world),
             None => b.pose.unstamp(&mut self.world),

@@ -1,5 +1,5 @@
-//! The military: soldiers recruited into their garrisons, kept and drilled,
-//! and sent out in lances against the dead.
+//! The military: soldiers raised in companies in their garrisons, kept and
+//! drilled, and sent out by the player's orders against the dead.
 //!
 //! A soldier is no longer a villager: on enlisting they leave the villagers
 //! (their job and their bed) and are kept here, with a simpler life of
@@ -72,65 +72,121 @@ pub enum Duty {
     ToGarrison,
     /// At the garrison: inside, or drilling in its yard by day.
     Garrison,
-    /// In a lance, in their place in it.
+    /// Out with their company, in their place in it.
     Line,
     /// Out of arrows: off to the store `Soldier::store` for more.
     Refill,
 }
 
-/// How a garrison's soldiers meet the dead, as in the player's orders.
+/// A company's order, the player's: how it meets the dead.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mode {
-    /// Hold the ground: never move off it; fight what comes into reach.
+pub enum Order {
+    /// Stay where it stands, whatever comes; fight what comes into reach.
     Hold,
-    /// Go out against the dead within CLOSE_REACH, then come back.
-    Close,
-    /// Go out against the dead anywhere on the map.
-    World,
+    /// Keep the ground round its post: out against the dead within
+    /// GUARD_REACH of it, then back.
+    Guard,
+    /// Out after the nearest of the dead anywhere on the map, then the next;
+    /// when none are left, hold where it stands.
+    Attack,
 }
 
-impl Mode {
+impl Order {
     pub fn name(self) -> &'static str {
         match self {
-            Mode::Hold => "HOLD",
-            Mode::Close => "CLOSE",
-            Mode::World => "WORLD",
-        }
-    }
-
-    /// The next one round, for the player's button.
-    pub fn next(self) -> Mode {
-        match self {
-            Mode::Hold => Mode::Close,
-            Mode::Close => Mode::World,
-            Mode::World => Mode::Hold,
+            Order::Hold => "HOLD",
+            Order::Guard => "GUARD",
+            Order::Attack => "ATTACK",
         }
     }
 }
 
-/// A lance: up to LANCE_SIZE soldiers who form up at a garrison and go out
-/// together after the dead - a front line of spearmen and the bowmen in rows
-/// behind it.
-pub struct Lance {
-    /// Spearmen first, then bowmen; each one's place is their order here.
+/// A company: soldiers raised together in one garrison, who go out and
+/// fight together, formed up - the front line (spears, swords, lances) in
+/// ranks of COMPANY_RANK across the front, the bowmen in rows of eight
+/// behind. Its soldiers live in their garrisons; called out, they meet at
+/// its post and stand there round `anchor`, and move as one.
+pub struct Company {
+    pub id: u32,
+    /// Its number among the companies of its arm, for its name.
+    pub number: u16,
+    /// The garrison it was raised in: where its recruits come from.
+    pub home: u16,
+    pub arm: Arm,
+    /// How many it was raised to, and whether it is still taking recruits
+    /// (till it has them; again only when the player rehires).
+    pub size: u8,
+    pub filling: bool,
+    /// Travellers hired for a fight: never filled again, gone when they are.
+    pub hired: bool,
+    /// Its soldiers, the front line first; each one's place is their order
+    /// here. And how many of them stand in the front line.
     pub members: Vec<u32>,
-    /// The middle of the front line, and the way it faces.
+    pub front: usize,
+    pub order: Order,
+    /// Out, standing at its post (else at home in its garrisons, turning out
+    /// only against the dead that come near).
+    pub out: bool,
+    pub post: (f32, f32),
+    /// Out of doors, formed up: the middle of its front line and the way it
+    /// faces; forming up since this tick, before it sets out.
+    pub formed: bool,
     pub anchor: (f32, f32),
     pub facing: (f32, f32),
-    /// Forming up, since this tick; else out.
     pub mustering: Option<u64>,
-    /// The way to the dead, and the cell it leads to.
+    /// The way to where it is going, and the cell it leads to.
     field: Option<Field>,
     goal: (i32, i32),
-    /// The garrison its soldiers are from, and where the lance stands when
-    /// not fighting: the garrison's rally point (then it stays out), or its
-    /// door (then it goes back in when done).
-    pub garrison: u16,
-    pub home: (f32, f32),
-    pub stationed: bool,
     /// Raiders out of arrows, or with nowhere left to fall back: in with the sword.
     pub charging: bool,
 }
+
+impl Company {
+    fn new(id: u32, number: u16, home: u16, arm: Arm, size: u8, post: (f32, f32), hired: bool) -> Company {
+        Company {
+            id,
+            number,
+            home,
+            arm,
+            size,
+            filling: size > 0,
+            hired,
+            members: Vec::new(),
+            front: 0,
+            order: Order::Guard,
+            // A new company is called out to its post at once; hired swords
+            // wait in the garrison for the dead to come near.
+            out: !hired,
+            post,
+            formed: !hired,
+            anchor: post,
+            facing: (0.0, 1.0),
+            mustering: None,
+            field: None,
+            goal: (-1, -1),
+            charging: false,
+        }
+    }
+
+    /// "3RD SPEARMEN", or the hired swords.
+    pub fn name(&self) -> String {
+        if self.hired {
+            return "HIRED SWORDS".to_string();
+        }
+        let n = self.number;
+        let th = match (n % 100, n % 10) {
+            (11..=13, _) => "TH",
+            (_, 1) => "ST",
+            (_, 2) => "ND",
+            (_, 3) => "RD",
+            _ => "TH",
+        };
+        format!("{n}{th} {}", self.arm.name())
+    }
+}
+
+/// No company: a soldier going home to be let go.
+pub const NO_COMPANY: u32 = 0;
 
 /// An arrow in flight.
 pub struct Arrow {
@@ -162,9 +218,10 @@ pub struct Soldier {
     /// Drilling in the yard (and so drawn), turned toward `look`.
     pub drilling: bool,
     pub look: (f32, f32),
-    /// The lance they are in (an index into `Game::lances`), if any; ticks
-    /// till they can strike or shoot again, and since they last did.
-    pub lance: u16,
+    /// The company they are in (its id; NO_COMPANY when going home to be
+    /// let go); ticks till they can strike or shoot again, and since they
+    /// last did.
+    pub company: u32,
     pub cool: u16,
     pub fought: u16,
     /// The store they are fetching arrows from.
@@ -173,6 +230,8 @@ pub struct Soldier {
     pub armour: u8,
     /// A traveller hired for the fight, who walks on after it.
     pub merc: bool,
+    /// Just enlisted: on the way to the garrison for their arrows and armour.
+    pub recruit: bool,
     /// A rider's horse had its feed today (else it goes at a walk).
     pub horse_fed: bool,
     /// The day they were born and the day they will die, kept for when
@@ -182,7 +241,7 @@ pub struct Soldier {
 }
 
 impl Soldier {
-    fn new(id: u32, x: f32, y: f32, garrison: u16, arm: Arm) -> Soldier {
+    fn new(id: u32, x: f32, y: f32, garrison: u16, arm: Arm, company: u32) -> Soldier {
         let arrows = 0;
         Soldier {
             id,
@@ -199,12 +258,13 @@ impl Soldier {
             next: 0,
             drilling: false,
             look: (x, y + 1.0),
-            lance: NONE,
+            company,
             cool: 0,
             fought: u16::MAX,
             store: NONE,
             armour: 0,
             merc: false,
+            recruit: true,
             horse_fed: true,
             born: 0,
             dies: i32::MAX,
@@ -239,7 +299,7 @@ impl Soldier {
 }
 
 /// The kit each recruit is issued.
-fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
+pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
     match arm {
         // (And a quiver of arrows, of either kind: `Game::fill_quiver`.)
         Arm::Bow | Arm::HorseArcher => &[(Cargo::Bows, 1)],
@@ -261,7 +321,7 @@ pub fn stable_wants(troop: Arm, c: Cargo) -> bool {
 
 /// What a garrison's soldiers fight with: by its kind, or the troop a war
 /// stable trains.
-fn arm_of(b: &Building) -> Arm {
+pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
         Kind::Archery => Arm::Bow,
         Kind::Swordsmen => Arm::Sword,
@@ -276,20 +336,98 @@ pub fn is_garrison(kind: Kind) -> bool {
 }
 
 impl Game {
-    /// Every LEVY_TICKS each garrison short of the levy the player set it
+    /// The company with this id.
+    pub fn company(&self, id: u32) -> Option<&Company> {
+        self.companies.iter().find(|c| c.id == id)
+    }
+
+    fn company_at(&self, id: u32) -> Option<usize> {
+        self.companies.iter().position(|c| c.id == id)
+    }
+
+    /// Where a garrison's new companies meet: its rally point, else the
+    /// spawn point, else out in front of its door.
+    pub fn rally_of(&self, g: u16) -> Option<(f32, f32)> {
+        let b = self.buildings.get(g as usize)?.as_ref()?;
+        if let Some(at) = b.rally.or(self.spawn_point) {
+            return Some(at);
+        }
+        let out = b.pose.world(0.0, b.kind().front() + 20.0);
+        Some(if self.standable(out).is_ok() { out } else { b.door_px() })
+    }
+
+    /// Recruits a garrison's companies still wait for.
+    pub fn to_raise(&self, g: u16) -> u32 {
+        self.companies.iter().filter(|c| c.home == g && c.filling).map(|c| (c.size as usize).saturating_sub(c.members.len()) as u32).sum()
+    }
+
+    /// How many more a garrison has room to raise: as many as it houses,
+    /// less its soldiers and the recruits its companies still wait for.
+    pub fn room_in(&self, g: u16) -> u32 {
+        let Some(b) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).filter(|b| is_garrison(b.kind())) else { return 0 };
+        arm_of(b).most().saturating_sub(b.residents as u32 + self.to_raise(g))
+    }
+
+    /// Raises a company of `size` in garrison `g`. Its recruits come as the
+    /// villagers can be spared (`recruit`) and meet at the garrison's rally
+    /// point, to stand there on guard.
+    pub(super) fn hire(&mut self, g: u16, size: u8) -> Result<u32, &'static str> {
+        let b = self.buildings.get(g as usize).and_then(|b| b.as_ref()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
+        if !b.built {
+            return Err("THE GARRISON IS NOT BUILT YET");
+        }
+        let arm = arm_of(b);
+        let size = (size as u32).min(self.room_in(g));
+        if size == 0 {
+            return Err("THE GARRISON IS FULL");
+        }
+        let post = self.rally_of(g).ok_or("THAT IS NOT A GARRISON")?;
+        self.numbers[arm as usize] += 1;
+        self.next_company += 1;
+        let (id, number) = (self.next_company, self.numbers[arm as usize]);
+        self.companies.push(Company::new(id, number, g, arm, size as u8, post, false));
+        self.call_out_to(self.companies.len() - 1, post);
+        Ok(id)
+    }
+
+    /// Company `k`, at home, is called out to meet at `at`, facing away from
+    /// its garrison.
+    fn call_out_to(&mut self, k: usize, at: (f32, f32)) {
+        let door = self.buildings.get(self.companies[k].home as usize).and_then(|b| b.as_ref()).map_or(at, |b| b.door_px());
+        let (dx, dy) = (at.0 - door.0, at.1 - door.1);
+        let d = dx.hypot(dy);
+        let c = &mut self.companies[k];
+        if d > 1.0 {
+            c.facing = (dx / d, dy / d);
+        }
+        (c.formed, c.anchor, c.post, c.field) = (true, at, at, None);
+    }
+
+    /// Puts a soldier on company `k`'s roll: the front line first, then the
+    /// bowmen, each in the order they joined.
+    fn enrol(&mut self, k: usize, id: u32) {
+        self.companies[k].members.push(id);
+        let front = |game: &Game, id: u32| game.soldiers.iter().find(|s| s.id == id).is_some_and(|s| s.arm.front());
+        let mut members = std::mem::take(&mut self.companies[k].members);
+        members.sort_by_key(|&m| !front(self, m));
+        self.companies[k].members = members;
+    }
+
+    /// Every LEVY_TICKS each garrison with a company short of recruits
     /// enlists one grown villager, while its kit is in its own store and the
     /// coin will pay every soldier for GUARD_FUNDED days. Those who can be
-    /// spared go first - the jobless; with the levy open to the working
-    /// folk, then those in the trades last in the work order. The recruit
-    /// walks to the garrison, where the kit is.
+    /// spared go first - the jobless - then those in the trades last in the
+    /// work order. The recruit walks to the garrison, where the kit is.
     pub(super) fn recruit(&mut self) {
         let day = self.clock.day();
         for g in 0..self.buildings.len() {
             let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
-            let (arm, workers) = (arm_of(b), b.levy_workers);
-            if b.residents >= b.levy || b.residents as u32 >= arm.most() {
+            let arm = arm_of(b);
+            if b.residents as u32 >= arm.most() {
                 continue;
             }
+            // The first of its companies still short of recruits.
+            let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.filling && c.members.len() < c.size as usize) else { continue };
             let paid = (self.daily_pay() + SOLDIER_PAY) * GUARD_FUNDED;
             let quiver = !arm.bow() || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
             // A rider needs a horse, standing at the stable.
@@ -297,7 +435,7 @@ impl Game {
             if kit(arm).iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || !horse || self.coin < paid {
                 continue;
             }
-            let Some(i) = self.recruit_from(day, workers) else { continue };
+            let Some(i) = self.recruit_from(day) else { continue };
             for &(c, n) in kit(arm) {
                 let got = self.take(g as u16, c, n);
                 self.tally(c, 0, got);
@@ -309,7 +447,8 @@ impl Game {
             }
             let n = self.npcs.swap_remove(i);
             self.release(&n);
-            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm);
+            let company = self.companies[k].id;
+            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm, company);
             (s.born, s.dies) = (n.born, n.dies);
             self.route_soldier(&mut s, g as u16);
             if let Some(b) = self.buildings[g].as_mut() {
@@ -317,78 +456,68 @@ impl Game {
             }
             self.soldiers.push(s);
             self.enlisted += 1;
+            self.enrol(k, n.id);
+            let c = &mut self.companies[k];
+            if c.members.len() >= c.size as usize {
+                c.filling = false;
+            }
         }
     }
 
     /// The villager a garrison takes next, if any may go: one who can be
-    /// spared - without work - or, with `workers`, anyone grown, those in the
-    /// trades last in the work order first. Never a guard of the hall.
-    fn recruit_from(&self, day: u32, workers: bool) -> Option<usize> {
+    /// spared - without work - first, then anyone grown, those in the trades
+    /// last in the work order first. Never a guard of the hall.
+    fn recruit_from(&self, day: u32) -> Option<usize> {
         let grown = |n: &npc::Npc| !n.guest && n.adult(day) && !n.on_the_way() && self.hall != Some(n.job);
         let spare = |n: &npc::Npc| match self.kind_of(n.job) {
-            None => Some(usize::MAX),
-            Some(kind) if workers => Some(self.order.iter().position(|&k| k == kind).unwrap_or(0)),
-            Some(_) => None,
+            None => usize::MAX,
+            Some(kind) => self.order.iter().position(|&k| k == kind).unwrap_or(0),
         };
-        (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).filter_map(|i| spare(&self.npcs[i]).map(|s| (s, self.npcs[i].id, i))).max().map(|(.., i)| i)
+        (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).map(|i| (spare(&self.npcs[i]), self.npcs[i].id, i)).max().map(|(.., i)| i)
     }
 
-    /// Grown villagers who could be spared for a levy: those without work.
+    /// Grown villagers who could be spared for a company: those without work.
     pub fn reserves(&self) -> usize {
         let day = self.clock.day();
         self.npcs.iter().filter(|n| !n.guest && n.adult(day) && !n.on_the_way() && n.job == NONE).count()
     }
 
-    /// Sets how many soldiers a garrison is to hold, and whether the levy may
-    /// take working folk. Fewer than it holds are dismissed: those at the
-    /// garrison first, their kit back into its store; they are villagers
-    /// again, coming out of its door.
-    pub(super) fn set_levy(&mut self, g: u16, count: u8, workers: bool) -> Result<(), &'static str> {
-        let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
-        let arm = arm_of(b);
-        (b.levy, b.levy_workers) = (count.min(arm.most() as u8), workers);
-        let door = b.door_px();
-        let mut over = b.residents.saturating_sub(b.levy) as usize;
-        while over > 0 {
-            let pick = (0..self.soldiers.len()).filter(|&i| self.soldiers[i].garrison == g && self.soldiers[i].lance == NONE).max_by_key(|&i| (self.soldiers[i].duty == Duty::Garrison, self.soldiers[i].id));
-            let Some(i) = pick else { break };
-            let s = self.soldiers.swap_remove(i);
-            for &(c, n) in kit(arm) {
-                self.put(g, c, n);
-            }
-            self.discharge(&s);
-            let at = if s.visible() { (s.x, s.y) } else { door };
-            // A rider's horse goes back to the stable: led in from where
-            // they were, or unsaddled there.
-            if s.arm.mounted() {
-                if s.visible() {
-                    self.send_horse(at, g);
-                } else if let Some(b) = self.buildings[g as usize].as_mut() {
-                    b.horses += 1;
-                }
-            }
-            let mut n = npc::Npc::new(s.id, at.0, at.1, s.born, s.dies);
-            n.at = g;
-            self.npcs.push(n);
-            over -= 1;
+    /// A soldier at their garrison is let go: a villager again, at the age
+    /// they were, coming out of its door; their kit goes back into its
+    /// store, a rider's horse into the stable. A hired sword walks on.
+    fn dismiss(&mut self, i: usize) {
+        let s = self.soldiers.swap_remove(i);
+        self.discharge(&s);
+        let g = s.garrison;
+        let Some(door) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { return };
+        if s.merc {
+            return;
         }
-        Ok(())
+        for &(c, n) in kit(s.arm) {
+            self.put(g, c, n);
+        }
+        if s.arm.mounted()
+            && let Some(b) = self.buildings[g as usize].as_mut()
+        {
+            b.horses += 1;
+        }
+        let mut n = npc::Npc::new(s.id, door.0, door.1, s.born, s.dies);
+        n.at = g;
+        self.npcs.push(n);
     }
 
-    /// Sets the troop a war stable trains - only while it holds none, so
-    /// raiders, cavalry and horse archers each keep their own stable. Raiders
-    /// ride out against the dead anywhere; the others meet those near.
+    /// Sets the troop a war stable trains - only while it has no company,
+    /// so raiders, cavalry and horse archers each keep their own stable.
     pub(super) fn set_troop(&mut self, g: u16, arm: Arm) -> Result<(), &'static str> {
+        let companies = self.companies.iter().any(|c| c.home == g);
         let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| b.kind() == Kind::WarStable).ok_or("THAT IS NOT A WAR STABLE")?;
         if !arm.mounted() {
             return Err("A WAR STABLE TRAINS RIDERS");
         }
-        if b.residents > 0 {
-            return Err("DISMISS ITS RIDERS FIRST");
+        if b.residents > 0 || companies {
+            return Err("DISBAND ITS COMPANIES FIRST");
         }
         b.troop = arm;
-        b.mode = if arm == Arm::Raider { Mode::World } else { Mode::Close };
-        b.levy = b.levy.min(arm.most() as u8);
         Ok(())
     }
 
@@ -412,21 +541,21 @@ impl Game {
         self.coin = self.coin.saturating_sub(self.daily_pay());
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
-            // Stationed out at a rally point, they live on their field camp:
-            // a meal and water a day, or they go hungry.
-            let out = self.lances.get(s.lance as usize).filter(|l| l.stationed).map(|l| l.home);
+            // Out with their company at its post, they live on its field
+            // camp: a meal and water a day, or they go hungry.
+            let out = (s.duty != Duty::Garrison).then(|| self.company(s.company).filter(|c| c.formed && c.out).map(|c| c.post)).flatten();
             // A rider's horse: hay, or grain, from the camp out there or the
             // stable's store.
             if s.arm.mounted() {
-                let from = out.and_then(|home| self.camp_at(home)).unwrap_or(s.garrison);
+                let from = out.and_then(|post| self.camp_at(post)).unwrap_or(s.garrison);
                 let feed = [Cargo::Hay, Cargo::Grain].into_iter().find(|&c| self.take(from, c, 1) == 1);
                 if let Some(c) = feed {
                     self.tally(c, 0, 1);
                 }
                 s.horse_fed = feed.is_some();
             }
-            if let Some(home) = out {
-                let camp = self.camp_at(home);
+            if let Some(post) = out {
+                let camp = self.camp_at(post);
                 let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1));
                 let drink = camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1);
                 if let Some(m) = meal {
@@ -459,13 +588,13 @@ impl Game {
             false
         });
         self.soldiers = soldiers;
-        // A camp with nobody stationed by it is struck.
+        // A camp with no company standing by it is struck.
         let idle: Vec<(f32, f32)> = self
             .buildings
             .iter()
             .flatten()
             .filter(|b| b.built && b.kind() == Kind::FieldCamp)
-            .filter(|b| !self.lances.iter().any(|l| l.stationed && (l.home.0 - b.pose.x).hypot(l.home.1 - b.pose.y) < 60.0))
+            .filter(|b| !self.companies.iter().any(|c| c.formed && c.out && (c.post.0 - b.pose.x).hypot(c.post.1 - b.pose.y) < 60.0))
             .map(|b| (b.pose.x, b.pose.y))
             .collect();
         for (x, y) in idle {
@@ -507,10 +636,10 @@ impl Game {
 
     /// When the dead come and there are too few soldiers to meet them -
     /// fewer than COUNTER_SOLDIERS for each - travellers out and about in
-    /// the village are hired into the garrisons with room: bowmen while there
-    /// are fewer than three to each man in the front line, else spearmen or
-    /// swordsmen. They bring their
-    /// own weapons and leather armour, and cost MERCENARY_PAY a day.
+    /// the village are hired into the garrisons with room, as its hired
+    /// swords: bowmen while there are fewer than three to each man in the
+    /// front line, else spearmen or swordsmen. They bring their own weapons
+    /// and leather armour, and cost MERCENARY_PAY a day.
     fn hire_mercenaries(&mut self) {
         let wanted = self.skeletons.len() * COUNTER_SOLDIERS;
         while self.soldiers.len() < wanted && self.coin >= (self.daily_pay() + MERCENARY_PAY) * GUARD_FUNDED {
@@ -526,8 +655,16 @@ impl Game {
             };
             let n = self.npcs.swap_remove(i);
             self.release(&n);
-            let Some(arm) = self.buildings[g].as_ref().map(arm_of) else { return };
-            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm);
+            let Some((arm, door)) = self.buildings[g].as_ref().map(|b| (arm_of(b), b.door_px())) else { return };
+            let k = match self.companies.iter().position(|c| c.home == g as u16 && c.hired) {
+                Some(k) => k,
+                None => {
+                    self.next_company += 1;
+                    self.companies.push(Company::new(self.next_company, 0, g as u16, arm, 0, door, true));
+                    self.companies.len() - 1
+                }
+            };
+            let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm, self.companies[k].id);
             (s.merc, s.armour) = (true, 1);
             if s.arm == Arm::Bow {
                 (s.arrows, s.iron_arrows) = (ARROWS_CARRIED as u8, ARROWS_CARRIED as u8);
@@ -537,6 +674,7 @@ impl Game {
                 b.residents += 1;
             }
             self.soldiers.push(s);
+            self.enrol(k, n.id);
             self.hired += 1;
         }
     }
@@ -556,14 +694,35 @@ impl Game {
         self.discharge(s);
     }
 
-    /// Soldiers whose garrison has been pulled down go home: they leave.
-    pub(super) fn disband(&mut self, garrison: u16) {
+    /// Soldiers whose garrison has been pulled down go home: they leave. A
+    /// company raised there that still has soldiers from other garrisons
+    /// keeps going, from the first one's garrison; else it is gone.
+    pub(super) fn garrison_gone(&mut self, garrison: u16) {
         self.soldiers.retain(|s| s.garrison != garrison);
+        let mut k = 0;
+        while k < self.companies.len() {
+            if self.companies[k].home != garrison {
+                k += 1;
+                continue;
+            }
+            let soldiers = &self.soldiers;
+            let c = &mut self.companies[k];
+            c.members.retain(|id| soldiers.iter().any(|s| s.id == *id));
+            match c.members.first().and_then(|id| soldiers.iter().find(|s| s.id == *id)) {
+                Some(s) => {
+                    (c.home, c.filling) = (s.garrison, false);
+                    k += 1;
+                }
+                None => {
+                    self.companies.remove(k);
+                }
+            }
+        }
     }
 
-    /// One tick for the military: lances formed while the dead are near,
-    /// soldiers walking, drilling, standing in line and fighting, and the
-    /// arrows in the air.
+    /// One tick for the military: companies called out or turning out
+    /// against the dead, soldiers walking, drilling, standing in line and
+    /// fighting, and the arrows in the air.
     pub(super) fn step_soldiers(&mut self) {
         if self.clock.tick.is_multiple_of(20) {
             let (cx, cy) = self.centre();
@@ -577,7 +736,6 @@ impl Game {
                     self.discharge(&s);
                 }
             }
-            self.form_lances();
         }
         if self.clock.tick % RECRUIT_TICKS == 37 {
             self.armour_up();
@@ -585,7 +743,7 @@ impl Game {
         if self.clock.tick % 100 == 71 {
             self.pitch_camps();
         }
-        self.step_lances();
+        self.step_companies();
         let t = self.clock.day_frac();
         let (wake, evening, _) = self.clock.schedule();
         // No drill while the dead are near: those at drill run back in, to
@@ -604,6 +762,7 @@ impl Game {
             }
             place[w.2] = k - first;
         }
+        let mut leaving = Vec::new();
         let mut soldiers = std::mem::take(&mut self.soldiers);
         for (i, s) in soldiers.iter_mut().enumerate() {
             s.cool = s.cool.saturating_sub(1);
@@ -611,7 +770,7 @@ impl Game {
             match s.duty {
                 Duty::ToGarrison => {
                     if walk(s, s.speed()) {
-                        s.duty = Duty::Garrison;
+                        (s.duty, s.recruit) = (Duty::Garrison, false);
                         self.fill_quiver(s, s.garrison);
                         self.don_armour(s);
                     }
@@ -623,8 +782,14 @@ impl Game {
                     // The drill yard is behind: out by the back door, to one's
                     // place; and back in the same way when drill is over.
                     let back = pose.world(0.0, -b.kind().front() - 1.0);
-                    // (Nor while their orders send them out against the dead.)
-                    let called = !self.skeletons.is_empty() && self.quarry(b.mode, b.rally.unwrap_or(b.door_px())).is_some();
+                    // (Nor while their company is out, nor when they are to
+                    // be let go: in first, then out of the front door.)
+                    let company = self.company(s.company);
+                    if company.is_none() && !s.drilling {
+                        leaving.push(s.id);
+                        continue;
+                    }
+                    let called = company.is_none_or(|c| c.formed);
                     if daytime && k < DRILL_PLACES && !called {
                         if !s.drilling {
                             (s.x, s.y, s.drilling) = (back.0, back.1, true);
@@ -650,14 +815,21 @@ impl Game {
                     if (door.0 - s.x).hypot(door.1 - s.y) < 4.0 {
                         let store = s.store;
                         self.quiver_from(s, |game, c, n| game.take(store, c, n));
-                        s.duty = Duty::Line;
+                        (s.duty, s.next) = (Duty::Line, 0);
+                        s.path.clear();
                     } else {
-                        self.step_to(s, door);
+                        self.go_to(s, door);
                     }
                 }
             }
         }
         self.soldiers = soldiers;
+        // Those with no company, at their garrison, are let go.
+        for id in leaving {
+            if let Some(i) = self.soldiers.iter().position(|s| s.id == id) {
+                self.dismiss(i);
+            }
+        }
         self.man_towers();
         self.fly_arrows();
     }
@@ -761,22 +933,22 @@ impl Game {
         (0..self.buildings.len()).find(|&i| self.buildings[i].as_ref().is_some_and(|b| b.kind() == Kind::FieldCamp && (b.pose.x - home.0).hypot(b.pose.y - home.1) < 60.0)).map(|i| i as u16)
     }
 
-    /// After dark, soldiers standing at their rally point pitch a field
-    /// camp behind their line, if they have none - three tents, kept
-    /// supplied from the stores like any store (`haul::trades`).
+    /// After dark, a company standing out at its post pitches a field camp
+    /// behind its line, if it has none - three tents, kept supplied from
+    /// the stores like any store (`haul::trades`).
     fn pitch_camps(&mut self) {
         let t = self.clock.day_frac();
         let (_, evening, _) = self.clock.schedule();
         if t < evening {
             return;
         }
-        for k in 0..self.lances.len() {
-            let lance = &self.lances[k];
-            let at_home = (lance.anchor.0 - lance.home.0).hypot(lance.anchor.1 - lance.home.1) < 3.0;
-            if !lance.stationed || !at_home || lance.mustering.is_some() || self.camp_at(lance.home).is_some() {
+        for k in 0..self.companies.len() {
+            let c = &self.companies[k];
+            let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
+            if !c.formed || !c.out || c.members.is_empty() || !at_post || c.mustering.is_some() || self.camp_at(c.post).is_some() {
                 continue;
             }
-            let ((hx, hy), (fx, fy)) = (lance.home, lance.facing);
+            let ((hx, hy), (fx, fy)) = (c.post, c.facing);
             // Behind the line - or, if there is no room, to either side of it.
             for (back, side) in [(24.0, 0.0), (24.0, 14.0), (24.0, -14.0), (34.0, 0.0)] {
                 let (x, y) = ((hx - fx * back - fy * side).floor() + 0.5, (hy - fy * back + fx * side).floor() + 0.5);
@@ -787,192 +959,311 @@ impl Game {
         }
     }
 
-    /// Sets how a garrison's soldiers meet the dead.
-    pub(super) fn set_mode(&mut self, g: u16, mode: Mode) -> Result<(), &'static str> {
-        let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
-        b.mode = mode;
+    /// Can soldiers stand at this point - on the map, and not on water or in
+    /// a building?
+    pub(super) fn standable(&self, (x, y): (f32, f32)) -> Result<(), &'static str> {
+        let c = CELL as f32;
+        if !self.world.inside(x as i32, y as i32) || self.nav.cost_at((x / c).floor() as i32, (y / c).floor() as i32) == 0 {
+            return Err("SOLDIERS CANNOT STAND THERE");
+        }
         Ok(())
     }
 
-    /// Sets where a garrison's soldiers stand: they march out to it and stay
-    /// there, on duty; with none, they go back in.
+    /// Sets where a garrison's new companies meet (None: the spawn point, or
+    /// out before its door).
     pub(super) fn set_rally(&mut self, g: u16, at: Option<(f32, f32)>) -> Result<(), &'static str> {
-        if let Some((x, y)) = at
-            && (!self.world.inside(x as i32, y as i32) || is_water(self.world.ground[self.world.idx(x as usize, y as usize)]))
-        {
-            return Err("SOLDIERS CANNOT STAND THERE");
+        if let Some(p) = at {
+            self.standable(p)?;
         }
         let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
         b.rally = at;
         Ok(())
     }
 
-    /// The nearest of the dead a garrison's soldiers standing at `home`
-    /// would go out against, by its mode: none when holding, those within
-    /// CLOSE_REACH when close, any when the world is theirs.
-    pub(super) fn quarry(&self, mode: Mode, home: (f32, f32)) -> Option<(f32, f32)> {
-        let reach = match mode {
-            Mode::Hold => return None,
-            Mode::Close => CLOSE_REACH,
-            Mode::World => f32::MAX,
-        };
-        self.skeletons.iter().map(|d| (d.x, d.y)).filter(|d| (d.0 - home.0).hypot(d.1 - home.1) < reach).min_by(|a, b| (a.0 - home.0).hypot(a.1 - home.1).total_cmp(&(b.0 - home.0).hypot(b.1 - home.1)))
-    }
-
-    /// Each garrison's soldiers indoors form lances at its door: always, if
-    /// it has a rally point - they march out to it and stay there - and else
-    /// when there are dead for them to go out against (`quarry`). A lance
-    /// is spearmen and swordsmen in front, bowmen behind, up to LANCE_SIZE.
-    fn form_lances(&mut self) {
-        for g in 0..self.buildings.len() {
-            let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
-            let (door, mode, rally) = (b.door_px(), b.mode, b.rally);
-            let (home, stationed) = (rally.unwrap_or(door), rally.is_some());
-            if !stationed && self.quarry(mode, home).is_none() {
-                continue;
-            }
-            // (Those still coming in from drill join once they are indoors.)
-            let free = |front: bool| -> Vec<usize> {
-                (0..self.soldiers.len())
-                    .filter(|&i| {
-                        let s = &self.soldiers[i];
-                        s.garrison == g as u16 && s.lance == NONE && s.arm.front() == front && !s.drilling && s.duty == Duty::Garrison
-                    })
-                    .collect()
-            };
-            let (mut spears, mut bows) = (free(true), free(false));
-            while !spears.is_empty() || !bows.is_empty() {
-                let front: Vec<usize> = spears.drain(..spears.len().min(LANCE_FRONT)).collect();
-                let back: Vec<usize> = bows.drain(..bows.len().min(LANCE_SIZE - front.len())).collect();
-                let k = self.lances.len() as u16;
-                let mut members = Vec::new();
-                for &i in front.iter().chain(back.iter()) {
-                    let s = &mut self.soldiers[i];
-                    // Out of the door.
-                    (s.x, s.y) = door;
-                    (s.lance, s.duty, s.drilling) = (k, Duty::Line, false);
-                    s.path.clear();
-                    members.push(s.id);
-                }
-                self.lances.push(Lance { members, anchor: door, facing: (0.0, 1.0), mustering: Some(self.clock.tick), field: None, goal: (-1, -1), garrison: g as u16, home, stationed, charging: false });
-            }
+    /// Gives a company its order. One at home is called out first: its
+    /// soldiers meet at its garrison's rally point. One out of doors takes
+    /// it where it stands.
+    pub(super) fn order_company(&mut self, id: u32, order: Order) -> Result<(), &'static str> {
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        let rally = self.rally_of(self.companies[k].home);
+        let tick = self.clock.tick;
+        if self.companies[k].formed {
+            self.companies[k].post = self.companies[k].anchor;
+        } else {
+            self.call_out_to(k, rally.ok_or("ITS GARRISON IS GONE")?);
         }
+        let c = &mut self.companies[k];
+        (c.out, c.order, c.mustering) = (true, order, Some(tick));
+        Ok(())
     }
 
-    /// Moves every lance: mustering until all are in their places (or
-    /// MUSTER_TICKS have gone by), then out toward the nearest of the dead,
-    /// halting when they are near - the front line close up, a lance of
-    /// bowmen alone at a distance. With no dead left near the town, home.
-    fn step_lances(&mut self) {
+    /// Sends a company to `at`, to stand there under its order (an attack
+    /// called off: they hold there). From home, they meet there.
+    pub(super) fn move_company(&mut self, id: u32, at: (f32, f32)) -> Result<(), &'static str> {
+        self.standable(at)?;
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        if !self.companies[k].formed {
+            self.call_out_to(k, at);
+            self.companies[k].mustering = None;
+        }
+        let c = &mut self.companies[k];
+        if c.order == Order::Attack {
+            c.order = Order::Hold;
+        }
+        (c.out, c.post) = (true, at);
+        Ok(())
+    }
+
+    /// A company back into its garrisons. (There it turns out again only if
+    /// the dead come near.)
+    pub(super) fn call_home(&mut self, id: u32) -> Result<(), &'static str> {
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        self.companies[k].out = false;
+        if self.companies[k].formed {
+            self.stand_down(k);
+        }
+        Ok(())
+    }
+
+    /// The soldiers of company `from` join company `into`, which is raised to
+    /// both their sizes and keeps its name and orders. (Hired swords join
+    /// others, not others them.)
+    pub(super) fn join_companies(&mut self, into: u32, from: u32) -> Result<(), &'static str> {
+        let (a, b) = (self.company_at(into).ok_or("NO SUCH COMPANY")?, self.company_at(from).ok_or("NO SUCH COMPANY")?);
+        if a == b {
+            return Err("PICK ANOTHER COMPANY TO JOIN");
+        }
+        let (into, from) = if self.companies[a].hired && !self.companies[b].hired { (from, into) } else { (into, from) };
+        let gone = self.companies.remove(self.company_at(from).unwrap_or(b));
+        let k = self.company_at(into).ok_or("NO SUCH COMPANY")?;
+        for s in self.soldiers.iter_mut().filter(|s| s.company == from) {
+            s.company = into;
+        }
+        let c = &mut self.companies[k];
+        c.size = c.size.saturating_add(gone.size);
+        c.filling |= gone.filling;
+        let mut members = std::mem::take(&mut c.members);
+        members.extend(gone.members);
+        let front = |id: u32| self.soldiers.iter().find(|s| s.id == id).is_some_and(|s| s.arm.front());
+        members.sort_by_key(|&m| !front(m));
+        self.companies[k].members = members;
+        Ok(())
+    }
+
+    /// A company takes recruits again till it is back to the size it was raised to.
+    pub(super) fn rehire(&mut self, id: u32) -> Result<(), &'static str> {
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        let c = &mut self.companies[k];
+        if c.hired {
+            return Err("HIRED SWORDS ARE NOT REHIRED");
+        }
+        if c.members.len() >= c.size as usize {
+            return Err("IT IS AT FULL STRENGTH");
+        }
+        c.filling = true;
+        Ok(())
+    }
+
+    /// Disbands a company: its soldiers go home and are let go there -
+    /// villagers again, their kit back in the store.
+    pub(super) fn disband_company(&mut self, id: u32) -> Result<(), &'static str> {
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        self.companies.remove(k);
+        for s in self.soldiers.iter_mut().filter(|s| s.company == id) {
+            s.company = NO_COMPANY;
+        }
+        Ok(())
+    }
+
+    /// The nearest of the dead within `reach` of `from`.
+    pub(super) fn quarry(&self, reach: f32, from: (f32, f32)) -> Option<(f32, f32)> {
+        self.skeletons.iter().map(|d| (d.x, d.y)).filter(|d| (d.0 - from.0).hypot(d.1 - from.1) < reach).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
+    }
+
+    /// Moves every company. One at home turns out when the dead come within
+    /// GUARD_REACH of its garrison, and goes back in when they are gone. One
+    /// out of doors calls its soldiers out to it, musters till all are in
+    /// their places (or MUSTER_TICKS have gone by), and then by its order
+    /// goes out toward the nearest of the dead - halting when they are
+    /// near, the front line close up, bowmen alone at a distance - or keeps
+    /// to its post.
+    fn step_companies(&mut self) {
+        let index: std::collections::HashMap<u32, usize> = self.soldiers.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
         let mut k = 0;
-        while k < self.lances.len() {
-            let ids: std::collections::HashSet<u32> = self.soldiers.iter().map(|s| s.id).collect();
-            self.lances[k].members.retain(|id| ids.contains(id));
-            // The garrison's orders: how to meet the dead, and where to stand.
-            let g = self.lances[k].garrison;
-            let orders = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| (b.mode, b.rally, b.door_px()));
-            let Some((mode, rally, door)) = orders.filter(|_| !self.lances[k].members.is_empty()) else {
-                self.stand_down(k);
-                continue;
-            };
-            // Stationed with no rally point any more: back to the garrison.
-            if self.lances[k].stationed && rally.is_none() {
-                self.stand_down(k);
+        while k < self.companies.len() {
+            let c = &mut self.companies[k];
+            c.members.retain(|id| index.contains_key(id));
+            c.front = c.members.iter().filter(|id| self.soldiers[index[id]].arm.front()).count();
+            if c.members.is_empty() && c.hired {
+                self.companies.remove(k);
                 continue;
             }
-            let home = rally.unwrap_or(door);
-            self.lances[k].home = home;
-            let target = self.quarry(mode, home).or_else(|| {
-                // Holding, or none in reach: the dead come to them, or not at all.
-                let lance = &self.lances[k];
-                self.skeletons.iter().map(|d| (d.x, d.y)).find(|d| (d.0 - lance.anchor.0).hypot(d.1 - lance.anchor.1) < BOW_RANGE)
-            });
-            let Some(target) = target else {
-                // Nothing to fight: home - to stand at the rally point, or in.
-                self.lances[k].charging = false;
-                let anchor = self.lances[k].anchor;
-                let away = (anchor.0 - home.0).hypot(anchor.1 - home.1);
-                self.lances[k].mustering = None;
-                if away > 2.0 {
-                    let (dx, dy) = (home.0 - anchor.0, home.1 - anchor.1);
-                    self.lances[k].facing = (dx / away, dy / away);
-                    self.advance(k, home);
-                } else if !self.lances[k].stationed {
-                    self.stand_down(k);
+            let Some(door) = self.buildings.get(c.home as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else {
+                k += 1;
+                continue;
+            };
+            if c.members.is_empty() {
+                k += 1;
+                continue;
+            }
+            if !c.formed {
+                // At home: out against the dead that come near.
+                if let Some(d) = self.quarry(GUARD_REACH, door) {
+                    let c = &mut self.companies[k];
+                    let (dx, dy) = (d.0 - door.0, d.1 - door.1);
+                    let l = dx.hypot(dy).max(0.01);
+                    (c.formed, c.anchor, c.post, c.facing, c.field, c.charging) = (true, door, door, (dx / l, dy / l), None, false);
+                    c.mustering = Some(self.clock.tick);
+                } else {
+                    k += 1;
                     continue;
                 }
-                k += 1;
-                continue;
-            };
-            // Holding: they face the dead but do not move off their ground.
-            let holding = mode == Mode::Hold;
-            let lance = &self.lances[k];
-            let (dx, dy) = (target.0 - lance.anchor.0, target.1 - lance.anchor.1);
-            let d = dx.hypot(dy).max(0.01);
-            if let Some(since) = lance.mustering {
-                // Formed up, facing the dead, before setting out.
-                let formed = self.lances[k].members.iter().enumerate().all(|(place, id)| {
-                    let at = self.place_in(k, place);
-                    self.soldiers.iter().find(|s| s.id == *id).is_none_or(|s| (s.x - at.0).hypot(s.y - at.1) < 6.0)
-                });
-                self.lances[k].facing = (dx / d, dy / d);
-                if formed || self.clock.tick >= since + MUSTER_TICKS {
-                    self.lances[k].mustering = None;
-                }
-                k += 1;
-                continue;
             }
-            let members: Vec<&Soldier> = self.soldiers.iter().filter(|s| self.lances[k].members.contains(&s.id)).collect();
+            self.call_out(k, &index);
+            let c = &self.companies[k];
+            let (order, out, post, anchor) = (c.order, c.out, c.post, c.anchor);
+            let target = if !out {
+                self.quarry(GUARD_REACH, door)
+            } else {
+                match order {
+                    Order::Hold => None,
+                    Order::Guard => self.quarry(GUARD_REACH, post),
+                    Order::Attack => self.quarry(f32::MAX, anchor),
+                }
+            };
+            // None left to attack: they hold where they stand.
+            if out && order == Order::Attack && target.is_none() {
+                let c = &mut self.companies[k];
+                (c.order, c.post) = (Order::Hold, c.anchor);
+            }
+            // Holding, or none in reach: the dead come to them, or not at all.
+            let target = target.or_else(|| self.quarry(BOW_RANGE, anchor));
+            let members: Vec<&Soldier> = self.companies[k].members.iter().map(|id| &self.soldiers[index[id]]).collect();
+            // A company goes at the pace of its slowest.
+            let pace = members.iter().map(|s| s.speed()).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * COMPANY_PACE;
             let spears = members.iter().any(|s| s.arm.front());
             // Mounted bowmen alone keep their distance; raiders among them
             // charge once none has an arrow left.
             let riders = members.iter().all(|s| s.arm.mounted() && s.arm.bow());
             let raiders = members.iter().any(|s| s.arm == Arm::Raider);
-            if raiders && members.iter().filter(|s| s.arm == Arm::Raider).all(|s| s.arrows == 0) {
-                self.lances[k].charging = true;
+            let empty = members.iter().filter(|s| s.arm == Arm::Raider).all(|s| s.arrows == 0);
+            let Some(target) = target else {
+                // Nothing to fight: to its post - to stand there, or in.
+                let c = &mut self.companies[k];
+                (c.charging, c.mustering) = (false, None);
+                let post = c.post;
+                let away = (anchor.0 - post.0).hypot(anchor.1 - post.1);
+                if away > 2.0 {
+                    let (dx, dy) = (post.0 - anchor.0, post.1 - anchor.1);
+                    c.facing = (dx / away, dy / away);
+                    self.advance(k, post, pace);
+                } else if !out {
+                    self.stand_down(k);
+                }
+                k += 1;
+                continue;
+            };
+            // Holding: they face the dead but do not move off their ground.
+            let holding = out && self.companies[k].order == Order::Hold;
+            let (dx, dy) = (target.0 - anchor.0, target.1 - anchor.1);
+            let d = dx.hypot(dy).max(0.01);
+            if let Some(since) = self.companies[k].mustering {
+                // Formed up, facing the dead, before setting out.
+                let formed = self.companies[k].members.iter().enumerate().all(|(place, id)| {
+                    let at = self.place_in(k, place);
+                    let s = &self.soldiers[index[id]];
+                    s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 6.0
+                });
+                self.companies[k].facing = (dx / d, dy / d);
+                if formed || self.clock.tick >= since + MUSTER_TICKS {
+                    self.companies[k].mustering = None;
+                }
+                k += 1;
+                continue;
             }
-            let charging = self.lances[k].charging;
+            if raiders && empty {
+                self.companies[k].charging = true;
+            }
+            let charging = self.companies[k].charging;
             let hold = if spears || charging { SPEAR_REACH + 3.0 } else { BOW_RANGE * 0.7 };
-            self.lances[k].facing = (dx / d, dy / d);
+            self.companies[k].facing = (dx / d, dy / d);
             if holding {
             } else if riders && !charging && d < KEEP_OFF {
                 // Too close: fall back, away from them - unless there is no
                 // way back (water, a building, the edge), and then raiders charge.
-                let anchor = self.lances[k].anchor;
                 let back = (anchor.0 - dx / d * KEEP_OFF, anchor.1 - dy / d * KEEP_OFF);
                 let c = CELL as f32;
                 let open = |p: (f32, f32)| self.nav.cost_at((p.0 / c).floor() as i32, (p.1 / c).floor() as i32) > 0;
                 let mid = (anchor.0 - dx / d * KEEP_OFF / 2.0, anchor.1 - dy / d * KEEP_OFF / 2.0);
                 if open(back) && open(mid) {
-                    self.advance(k, back);
+                    self.advance(k, back, pace);
                 } else if raiders {
-                    self.lances[k].charging = true;
+                    self.companies[k].charging = true;
                 }
             } else if d > hold {
-                self.advance(k, target);
+                self.advance(k, target, pace);
             }
             k += 1;
         }
     }
 
-    /// One step of the lance's front toward `target`, by the lance's own
-    /// flow field, made afresh as the dead move.
-    fn advance(&mut self, k: usize, target: (f32, f32)) {
+    /// The soldiers of company `k` at their garrison come out of its door,
+    /// on a way to where the company stands; those walking home turn back.
+    /// (New recruits fetch their arrows and armour first.)
+    fn call_out(&mut self, k: usize, index: &std::collections::HashMap<u32, usize>) {
+        let anchor = self.companies[k].anchor;
+        for m in 0..self.companies[k].members.len() {
+            let i = index[&self.companies[k].members[m]];
+            let (duty, drilling, recruit, g, id) = {
+                let s = &self.soldiers[i];
+                (s.duty, s.drilling, s.recruit, s.garrison, s.id)
+            };
+            match duty {
+                Duty::Garrison if !drilling => {
+                    let Some(door) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { continue };
+                    let mut path = std::mem::take(&mut self.soldiers[i].path);
+                    let field = self.fields.get(g as usize).and_then(|f| f.as_ref());
+                    if !field.is_some_and(|f| self.nav.route(f, anchor, anchor, true, id, STRAY, &mut path)) {
+                        path.clear();
+                    }
+                    let s = &mut self.soldiers[i];
+                    (s.x, s.y, s.duty, s.path, s.next) = (door.0, door.1, Duty::Line, path, 0);
+                }
+                Duty::ToGarrison if !recruit => {
+                    let s = &mut self.soldiers[i];
+                    (s.duty, s.next) = (Duty::Line, 0);
+                    s.path.clear();
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// One step of the company's front toward `target`, by its own flow
+    /// field, made afresh as the dead move.
+    fn advance(&mut self, k: usize, target: (f32, f32), pace: f32) {
         let c = CELL as f32;
         let goal = ((target.0 / c) as i32, (target.1 / c) as i32);
-        let lance = &self.lances[k];
-        let stale = lance.field.is_none() || (goal.0 - lance.goal.0).abs() + (goal.1 - lance.goal.1).abs() > 4;
+        let company = &self.companies[k];
+        // (Far off, the dead must have moved further before it is made afresh.)
+        let (ax, ay) = company.anchor;
+        let away = ((target.0 - ax).hypot(target.1 - ay) / c) as i32;
+        let moved = (goal.0 - company.goal.0).abs() + (goal.1 - company.goal.1).abs();
+        let stale = company.field.is_none() || moved > (away / 8).max(4);
         if stale && (self.clock.tick + k as u64).is_multiple_of(10) {
             let n = self.nav.n;
             let g = (goal.0.clamp(0, n as i32 - 1) as usize, goal.1.clamp(0, n as i32 - 1) as usize);
-            let field = build_field(&self.nav.cost, n, g, Some(LANCE_FIELD_CELLS));
-            let lance = &mut self.lances[k];
-            (lance.field, lance.goal) = (Some(field), goal);
+            // Wide enough to reach the company, so it goes round what is in
+            // the way rather than through it.
+            let reach = (away as usize + 32).clamp(COMPANY_FIELD_CELLS, COMPANY_FIELD_MAX);
+            let field = build_field(&self.nav.cost, n, g, Some(reach));
+            let company = &mut self.companies[k];
+            (company.field, company.goal) = (Some(field), goal);
         }
-        let lance = &mut self.lances[k];
-        let (ax, ay) = lance.anchor;
+        let company = &mut self.companies[k];
+        let (ax, ay) = company.anchor;
         let (cx, cy) = ((ax / c).floor() as i32, (ay / c).floor() as i32);
-        let dir = lance.field.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
+        let dir = company.field.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
         let to = match dir {
             DIR_NONE | DIR_GOAL => target,
             d => {
@@ -981,78 +1272,101 @@ impl Game {
             }
         };
         let d = (to.0 - ax).hypot(to.1 - ay).max(0.01);
-        // A lance goes at the pace of its slowest.
-        let pace = self.soldiers.iter().filter(|s| lance.members.contains(&s.id)).map(Soldier::speed).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * LANCE_PACE;
-        let lance = &mut self.lances[k];
-        lance.anchor = (ax + (to.0 - ax) / d * pace, ay + (to.1 - ay) / d * pace);
+        let step = pace.min(d);
+        company.anchor = (ax + (to.0 - ax) / d * step, ay + (to.1 - ay) / d * step);
     }
 
-    /// Where the soldier in `place` stands in lance `k`: spearmen side by
-    /// side across the front, bowmen in rows of eight behind them.
-    fn place_in(&self, k: usize, place: usize) -> (f32, f32) {
-        let lance = &self.lances[k];
-        let front = lance.members.iter().filter(|id| self.soldiers.iter().any(|s| s.id == **id && s.arm.front())).count();
-        let (fx, fy) = lance.facing;
+    /// Where the soldier in `place` stands in company `k`: the front line in
+    /// ranks of COMPANY_RANK side by side across the front, bowmen in rows of
+    /// eight behind them.
+    pub fn place_in(&self, k: usize, place: usize) -> (f32, f32) {
+        let c = &self.companies[k];
+        let front = c.front.min(c.members.len());
+        let (fx, fy) = c.facing;
         let (sx, sy) = (-fy, fx);
         let (back, across) = if place < front {
-            (0.0, (place as f32 - (front as f32 - 1.0) / 2.0) * 5.0)
+            let (rank, file) = (place / COMPANY_RANK, place % COMPANY_RANK);
+            let in_rank = (front - rank * COMPANY_RANK).min(COMPANY_RANK);
+            (rank as f32 * 5.0, (file as f32 - (in_rank as f32 - 1.0) / 2.0) * 5.0)
         } else {
             let j = place - front;
-            let rows_from = if front > 0 { 8.0 } else { 0.0 };
-            let in_row = (lance.members.len() - front - j / 8 * 8).min(8);
+            let ranks = front.div_ceil(COMPANY_RANK);
+            let rows_from = if front > 0 { (ranks - 1) as f32 * 5.0 + 8.0 } else { 0.0 };
+            let in_row = (c.members.len() - front - j / 8 * 8).min(8);
             (rows_from + (j / 8) as f32 * 5.0, ((j % 8) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
         };
-        (lance.anchor.0 - fx * back + sx * across, lance.anchor.1 - fy * back + sy * across)
+        self.open_ground((c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
     }
 
-    /// The lance is done: its soldiers go back to their garrisons.
+    /// Can a soldier stand on this pixel? As the way-finding has it: open
+    /// ground, a road, a bridge, a gatehouse or a yard - not a building, its
+    /// garden, a wall, a fence or water.
+    pub(super) fn open_to_soldiers(&self, x: f32, y: f32) -> bool {
+        if !self.world.inside(x as i32, y as i32) {
+            return false;
+        }
+        let i = self.world.idx(x as usize, y as usize);
+        match self.world.cover[i] {
+            M_GATE | M_YARD => true,
+            C_FENCE => false,
+            c if c >= C_BUILDING => false,
+            c => is_bridge(c) || passable(self.world.ground[i]),
+        }
+    }
+
+    /// `at` if a soldier can stand there, else the middle of the nearest open
+    /// cell (within a few): a place in a formation that falls on a house,
+    /// a garden or water is taken up beside it.
+    fn open_ground(&self, at: (f32, f32)) -> (f32, f32) {
+        let c = CELL as f32;
+        let (cx, cy) = ((at.0 / c).floor() as i32, (at.1 / c).floor() as i32);
+        let middle = |x: i32, y: i32| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0);
+        let open = |x: i32, y: i32| self.nav.cost_at(x, y) > 0 && {
+            let m = middle(x, y);
+            self.open_to_soldiers(m.0, m.1)
+        };
+        if self.nav.cost_at(cx, cy) > 0 && self.open_to_soldiers(at.0, at.1) {
+            return at;
+        }
+        (1..=4)
+            .find_map(|r: i32| {
+                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
+                ring.filter(|&(dx, dy)| open(cx + dx, cy + dy)).map(|(dx, dy)| middle(cx + dx, cy + dy)).min_by(|a, b| (a.0 - at.0).hypot(a.1 - at.1).total_cmp(&(b.0 - at.0).hypot(b.1 - at.1)))
+            })
+            .unwrap_or(at)
+    }
+
+    /// Company `k` goes in: its soldiers out of doors go back to their garrisons.
     fn stand_down(&mut self, k: usize) {
-        let lance = self.lances.swap_remove(k);
-        let moved = self.lances.len() as u16;
+        let c = &mut self.companies[k];
+        (c.formed, c.mustering, c.charging, c.field) = (false, None, false, None);
+        let id = c.id;
         let mut soldiers = std::mem::take(&mut self.soldiers);
-        for s in soldiers.iter_mut() {
-            if lance.members.contains(&s.id) {
-                s.lance = NONE;
-                let g = s.garrison;
-                self.route_soldier(s, g);
-            } else if s.lance == moved {
-                // The last lance took the place of the one stood down.
-                s.lance = k as u16;
-            }
+        for s in soldiers.iter_mut().filter(|s| s.company == id && matches!(s.duty, Duty::Line | Duty::Refill)) {
+            let g = s.garrison;
+            self.route_soldier(s, g);
         }
         self.soldiers = soldiers;
     }
 
-    /// A soldier in a lance: to their place, and at the dead within reach -
-    /// a spearman striking, a bowman shooting; a bowman with an empty quiver
-    /// goes for arrows to the nearest store that has them.
+    /// A soldier out with their company: to their place, and at the dead
+    /// within reach - a spearman striking, a bowman shooting; a bowman with
+    /// an empty quiver goes for arrows to the nearest store that has them.
+    /// With their company gone in (or none), home.
     fn fight(&mut self, s: &mut Soldier) {
-        let Some(place) = self.lances.get(s.lance as usize).and_then(|l| l.members.iter().position(|&id| id == s.id)) else {
-            s.lance = NONE;
+        let found = self.company_at(s.company).filter(|&k| self.companies[k].formed).and_then(|k| self.companies[k].members.iter().position(|&id| id == s.id).map(|place| (k, place)));
+        let Some((k, place)) = found else {
             let g = s.garrison;
             return self.route_soldier(s, g);
         };
-        let at = self.place_in(s.lance as usize, place);
-        // Straight to their place - or, with something in the way (their own
-        // garrison, often), round it by a way found to it.
-        let far = (at.0 - s.x).hypot(at.1 - s.y) > 12.0;
-        if far && s.path.get(s.next).is_some() {
-            walk(s, s.speed());
-        } else {
-            let before = (at.0 - s.x).hypot(at.1 - s.y);
-            self.step_to(s, at);
-            // (Sliding along what is in the way gets them no nearer.)
-            let stuck = before - (at.0 - s.x).hypot(at.1 - s.y) < s.speed() * 0.3;
-            if far && stuck && (self.clock.tick + s.id as u64).is_multiple_of(5) {
-                self.detour(s, at);
-            }
-        }
-        let lance = &self.lances[s.lance as usize];
-        s.look = (s.x + lance.facing.0 * 10.0, s.y + lance.facing.1 * 10.0);
+        let at = self.place_in(k, place);
+        self.go_to(s, at);
+        let company = &self.companies[k];
+        s.look = (s.x + company.facing.0 * 10.0, s.y + company.facing.1 * 10.0);
         // Up on a wall, a bowman sees and shoots further.
         let on_wall = self.world.inside(s.x as i32, s.y as i32) && is_wall(self.world.cover[self.world.idx(s.x as usize, s.y as usize)]);
-        // A raider shoots while the lance keeps its distance, else draws the sword.
-        let sword = s.arm == Arm::Raider && (lance.charging || s.arrows == 0);
+        // A raider shoots while the company keeps its distance, else draws the sword.
+        let sword = s.arm == Arm::Raider && (company.charging || s.arrows == 0);
         let reach = match s.arm {
             Arm::Spear | Arm::Cavalry => SPEAR_REACH,
             Arm::Sword => SWORD_REACH,
@@ -1109,16 +1423,45 @@ impl Game {
         }
     }
 
+    /// A step toward `at`: along the way found to it while there is one,
+    /// else straight. Stuck - sliding along a house, their own garrison, a
+    /// wall - a way round is found (`detour`), near or far.
+    fn go_to(&self, s: &mut Soldier, at: (f32, f32)) {
+        let d = (at.0 - s.x).hypot(at.1 - s.y);
+        if d > 2.0 && s.path.get(s.next).is_some() {
+            walk(s, s.speed());
+            return;
+        }
+        (s.next, s.path) = (0, Vec::new());
+        self.step_to(s, at);
+        // (Sliding along what is in the way gets them no nearer.)
+        let stuck = d - (at.0 - s.x).hypot(at.1 - s.y) < s.speed() * 0.3;
+        if d > 1.5 && stuck && (self.clock.tick + s.id as u64).is_multiple_of(5) {
+            self.detour(s, at);
+        }
+    }
+
     /// A way for a soldier round what stands between them and `to`: the
-    /// cells of a flow field made to it, followed from where they stand.
+    /// cells of a flow field made to it, followed from where they stand - or,
+    /// standing where the field does not reach (in a garden, between two
+    /// houses), from the nearest cell it does.
     fn detour(&self, s: &mut Soldier, to: (f32, f32)) {
         let (c, n) = (CELL as f32, self.nav.n);
         let goal = ((to.0 / c).clamp(0.0, n as f32 - 1.0) as usize, (to.1 / c).clamp(0.0, n as f32 - 1.0) as usize);
-        let reach = (((to.0 - s.x).hypot(to.1 - s.y) / c) as usize + 8).min(LANCE_FIELD_CELLS);
+        let reach = (((to.0 - s.x).hypot(to.1 - s.y) / c) as usize + 16).min(COMPANY_FIELD_CELLS);
         let field = build_field(&self.nav.cost, n, goal, Some(reach));
         let (mut cx, mut cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
         s.path.clear();
         s.next = 0;
+        if field.dir_at(cx, cy) == DIR_NONE {
+            let near = (1..=4).find_map(|r: i32| {
+                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
+                ring.filter(|&(dx, dy)| field.dir_at(cx + dx, cy + dy) != DIR_NONE).min_by_key(|&(dx, dy)| dx * dx + dy * dy)
+            });
+            let Some((dx, dy)) = near else { return };
+            (cx, cy) = (cx + dx, cy + dy);
+            s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
+        }
         for _ in 0..4 * reach {
             let d = field.dir_at(cx, cy);
             if d == DIR_NONE || d == DIR_GOAL {
@@ -1153,7 +1496,7 @@ impl Game {
             .map(|(_, k)| k)
     }
 
-    /// A step toward `to` - straight, or along a wall in the way.
+    /// A step toward `to` - straight, or sliding along what is in the way.
     fn step_to(&self, s: &mut Soldier, to: (f32, f32)) {
         let (dx, dy) = (to.0 - s.x, to.1 - s.y);
         let d = dx.hypot(dy);
@@ -1162,12 +1505,12 @@ impl Game {
         }
         let step = s.speed().min(d);
         let (mx, my) = (dx / d * step, dy / d * step);
-        let free = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && {
-            // A wall is shut to soldiers on foot too: they go out and in by
-            // the gatehouses (and up only by the stairs to its walkway).
-            let c = self.world.cover[self.world.idx(x as usize, y as usize)];
-            !stands_up(c) || c == M_GATE
-        };
+        // Only onto ground they can stand on: a wall is shut to soldiers on
+        // foot too - they go out and in by the gatehouses - and so are
+        // houses, their gardens, fences and water. (One standing where they
+        // should not, a building put up over them, steps off it.)
+        let stranded = !self.open_to_soldiers(s.x, s.y);
+        let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || self.open_to_soldiers(x, y);
         for (ox, oy) in [(mx, my), (step * dx.signum(), 0.0), (0.0, step * dy.signum())] {
             if (ox != 0.0 || oy != 0.0) && free(s.x + ox, s.y + oy) {
                 (s.x, s.y) = (s.x + ox, s.y + oy);

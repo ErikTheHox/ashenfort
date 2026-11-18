@@ -483,25 +483,32 @@ pub const ARROWS_CARRIED: u32 = 60;
 /// people. A soldier is paid SOLDIER_PAY coin a day and eats from the
 /// stores; by day the first DRILL_PLACES of each garrison drill in its yard.
 pub const RECRUIT_TICKS: u64 = 1800;
-/// A garrison raises the levy the player set it, one recruit every
-/// LEVY_TICKS, while its kit is in its own store; it keeps GARRISON_KIT of
-/// each piece of kit and GARRISON_FOOD of each food for its soldiers.
+/// A garrison raises the companies the player hires in it, one recruit
+/// every LEVY_TICKS, while its kit is in its own store; it keeps
+/// GARRISON_KIT of each piece of kit and GARRISON_FOOD of each food for its
+/// soldiers. A company is hired HIRE_STEP at a time (the - and + buttons),
+/// HIRE_SIZE to begin with.
 pub const LEVY_TICKS: u64 = 120;
+pub const HIRE_STEP: u8 = 5;
+pub const HIRE_SIZE: u8 = 10;
 pub const GARRISON_KIT: u32 = 20;
 pub const GARRISON_FOOD: u32 = 40;
 /// The dead come from the east the first RAIDS_EAST times, then from the
 /// south or the north until RAIDS_SIDES, then from any side.
 pub const RAIDS_EAST: u32 = 2;
 pub const RAIDS_SIDES: u32 = 4;
-/// A garrison's soldiers in Close mode go out against the dead within
-/// CLOSE_REACH of where they stand (their rally point, or the garrison).
-pub const CLOSE_REACH: f32 = 500.0;
+/// A company on guard goes out against the dead within GUARD_REACH of its
+/// post; one at home turns out against those within GUARD_REACH of its
+/// garrison.
+pub const GUARD_REACH: f32 = 500.0;
 /// A field camp keeps CAMP_FOOD of each food, CAMP_WATER of water and
 /// CAMP_ARROWS sheaves of arrows for the soldiers stationed by it; it is
 /// struck a day after the last of them has gone.
 pub const CAMP_FOOD: u32 = 60;
 pub const CAMP_WATER: u32 = 60;
 pub const CAMP_ARROWS: u32 = 30;
+/// And CAMP_HAY of hay for the horses of riders stationed by it.
+pub const CAMP_HAY: u32 = 30;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
 /// them - what keeps the soldiers and the guards.
 pub const TAX_ADULTS: u32 = 5;
@@ -516,16 +523,16 @@ pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// GUARD_FUNDED days. They walk on once the dead are gone.
 pub const COUNTER_SOLDIERS: usize = 3;
 pub const MERCENARY_PAY: u32 = 3;
-/// While any of the dead are within THREAT_RADIUS of the town hall, the
-/// soldiers form lances of up to LANCE_SIZE: up to LANCE_FRONT spearmen and
-/// bowmen for the rest. A lance musters at a garrison's door for at most
-/// MUSTER_TICKS, then marches on the nearest of the dead at LANCE_PACE of a
-/// soldier's pace, by its own flow field (LANCE_FIELD_CELLS cells either way).
+/// While any of the dead are within THREAT_RADIUS of the town hall, nobody
+/// drills and travellers may be hired. A company stands with its front line
+/// in ranks of COMPANY_RANK, the bowmen in rows of eight behind; it musters
+/// for at most MUSTER_TICKS before it sets out, and marches at COMPANY_PACE
+/// of a soldier's pace, by its own flow field (COMPANY_FIELD_CELLS cells
+/// either way).
 pub const THREAT_RADIUS: f32 = 900.0;
-pub const LANCE_SIZE: usize = 20;
-pub const LANCE_FRONT: usize = 5;
+pub const COMPANY_RANK: usize = 10;
 pub const MUSTER_TICKS: u64 = 600;
-pub const LANCE_PACE: f32 = 0.8;
+pub const COMPANY_PACE: f32 = 0.8;
 /// A war stable trains one troop at a time: up to RAIDERS_SIZE raiders, or
 /// up to GARRISON_SIZE cavalry or horse archers. Each rider needs a horse,
 /// brought to the stable, and goes RIDE_PACE times a soldier's pace while
@@ -535,11 +542,14 @@ pub const RAIDERS_SIZE: u32 = 10;
 pub const RIDE_PACE: f32 = 2.0;
 pub const RIDER_WOUNDS: u8 = 2;
 pub const CHARGE_HIT: u8 = 3;
-/// Mounted bowmen keep the dead off: closer than KEEP_OFF, their lance falls
+/// Mounted bowmen keep the dead off: closer than KEEP_OFF, their company falls
 /// back. Raiders charge in with the sword once their arrows are gone, or
 /// when they cannot fall back.
 pub const KEEP_OFF: f32 = 45.0;
-pub const LANCE_FIELD_CELLS: usize = 200;
+pub const COMPANY_FIELD_CELLS: usize = 200;
+/// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
+/// cells either way (beyond, it goes straight on till it is in reach).
+pub const COMPANY_FIELD_MAX: usize = 600;
 /// A spearman strikes the dead within SPEAR_REACH for SPEAR_HIT blows every
 /// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every
 /// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where

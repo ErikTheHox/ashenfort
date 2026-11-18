@@ -15,9 +15,9 @@ impl Game {
     /// A stand-in for the player's defence, for the headless scenarios that
     /// leave everything to the villagers: as the villagers once did, raise a
     /// spearmen's and a bowmen's garrison by the stores from GARRISON_PEOPLE,
-    /// a swordsmen's from SWORDSMEN_PEOPLE, and set each a levy of a sixth of
-    /// the grown villagers, open to the working folk. The game itself never
-    /// does this: garrisons and levies are the player's.
+    /// a swordsmen's from SWORDSMEN_PEOPLE, and hire in each a company of a
+    /// sixth of the villagers, on guard where it meets. The game itself
+    /// never does this: garrisons and companies are the player's.
     pub fn stand_in_defence(&mut self) {
         let Some(hall) = self.hall.filter(|_| self.hall_built()) else { return };
         let Some(centre) = self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
@@ -33,10 +33,19 @@ impl Game {
                 return;
             }
         }
-        let levy = (pop / 6).min(GARRISON_SIZE as usize) as u8;
-        for g in 0..self.buildings.len() {
-            if self.buildings[g].as_ref().is_some_and(|b| super::war::is_garrison(b.kind()) && b.levy != levy) {
-                let _ = self.set_levy(g as u16, levy, true);
+        // A company in each garrison, of a sixth of the people (in fives),
+        // raised further as the village grows.
+        let size = ((pop / 6).min(GARRISON_SIZE as usize) / HIRE_STEP as usize * HIRE_STEP as usize) as u8;
+        for g in 0..self.buildings.len() as u16 {
+            if size == 0 || !self.buildings[g as usize].as_ref().is_some_and(|b| b.built && super::war::is_garrison(b.kind())) {
+                continue;
+            }
+            match self.companies.iter_mut().find(|c| c.home == g && !c.hired) {
+                None => {
+                    let _ = self.hire(g, size);
+                }
+                Some(c) if c.size < size => (c.size, c.filling) = (size, true),
+                _ => {}
             }
         }
     }

@@ -307,7 +307,7 @@ dock's fishers (`Game::boat_of`). The boats are drawn from these (`boats_pass`).
 
 A standing rule (2026-11-17): no position is set to somewhere the thing has not travelled to.
 `tests/sim.rs` `nobody_teleports` runs a village with a dock, a farm and a mine through two
-summer days and fails on any villager moving more than 6 px in a tick; `lances_put_down_the_dead`
+summer days and fails on any villager moving more than 6 px in a tick; `companies_put_down_the_dead`
 does the same for soldiers seen in the open, and `horse_farms_deliver_horses_to_mines` for horses
 on their way; `goods_are_carried_to_where_they_are_used` that a fire pit and a site get nothing
 with nobody to carry. Appearing at a building's door when coming out of it, and starting at the map's
@@ -467,6 +467,68 @@ behind, a place in one of two lines. A chore (`Play::chore`) sends the child to 
 forest edge, stubble, a well) and, on arrival, `do_chore` brings in its bit and marks
 `Npc::chore_day`; the child then heads home. Snowballs leave a snowman (`Game::snowmen`, cleared
 at the thaw). The renderer asks `playing` too, for the balls, kites and splashes.
+
+## The military: companies (`sim/war.rs`)
+
+Soldiers (`war::Soldier`, in `Game::soldiers`) are no longer villagers. Each belongs to a
+`war::Company` (`Soldier::company`, the company's id; `NO_COMPANY` for one going home to be let
+go) and to a garrison building (`Soldier::garrison`: where they live, eat and draw arrows and
+kit). `Game::companies` keeps the companies in the order they were raised; ids come from
+`Game::next_company`, names from a count per arm (`Game::numbers`).
+
+A company holds:
+- `home`, `arm`, `size` and `filling`: the garrison it was raised in, and whether it still takes
+  recruits. `Game::recruit` (every `LEVY_TICKS`) gives each garrison one recruit for its first
+  company that is filling and short; `filling` is cleared when it is full and set again only by
+  `Command::Rehire`. `Game::room_in` is what a garrison can still raise: what it houses
+  (`Arm::most`) less its soldiers and the recruits its companies wait for (`Game::to_raise`).
+- `members`, the front line first (`Game::enrol` keeps that order; `front` is recounted every
+  tick); a soldier's place in the formation is their index (`Game::place_in`: front ranks of
+  `COMPANY_RANK`, bowmen in rows of eight behind).
+- `order` (`Hold`, `Guard`, `Attack`), `out` and `post`: out, the company stands at its post
+  under its order; not out, it lives in its garrisons.
+- `formed`, `anchor`, `facing`, `mustering`, a flow field and `charging`: the formation out of
+  doors, as the old lances had it.
+
+`Game::step_companies` runs every tick. A company not formed checks for the dead within
+`GUARD_REACH` of its home door and turns out against them (anchor and post at the door). A formed
+one calls its members out (`call_out`: those at their garrison come out of its door on a way to
+the anchor routed by the garrison's hub field; veterans walking home turn back; new recruits
+first fetch their arrows and armour), picks its target by its order (none for `Hold`; the
+nearest within `GUARD_REACH` of the post for `Guard`; the nearest anywhere for `Attack`, which
+turns into `Hold` where it stands when none are left; and, whatever the order, the dead within
+bow range of the anchor are faced), musters, and advances the anchor by its flow field at the pace
+of its slowest - or, with nothing to fight, back to its post, and in if it is not out
+(`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
+
+The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Disband` and
+`Rally` (a garrison's rally point, `Building::rally`; `Game::rally_of` falls back to the spawn
+point and then to a point out before the door). An order to a company at home calls it out to
+its rally point (`call_out_to`, facing away from the garrison). `Disband` sets its soldiers'
+company to `NO_COMPANY`: those out walk home, and at the garrison (once in from drill) each is
+let go (`Game::dismiss`: a villager again at the door, the kit put back, a horse back in the
+stable). Travellers hired when the dead come (`hire_mercenaries`) form a garrison's hired swords,
+a company with `hired` set and no size, gone with its last soldier.
+
+Moving a soldier is `Game::go_to`: along their path while they have one (a way out of their
+door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
+step - a detour (`Game::detour`, every five ticks, near or far): a small flow field to the place,
+followed from their cell or, if the field does not reach it (a kitchen garden, a gap between two
+houses: cells the way-finding counts as shut), from the nearest cell it does. `step_to` lets a
+soldier only onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` -
+open ground, roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water -
+except that one stranded on a shut pixel may step off it. `Game::place_in` moves a place that
+falls on shut ground to the middle of the nearest open cell (`open_ground`). A company's own
+field (`advance`) reaches as far as it is going (`COMPANY_FIELD_CELLS` to `COMPANY_FIELD_MAX`
+cells either way) and is made afresh when the dead have moved an eighth of the way, or four cells.
+
+The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
+garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
+picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
+text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
+and hit-tested from the one layout. `Session::company_at` finds the company under a click by its
+soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the map.
+`Session::army_button` finds a button by its label, for tests that drive the panels.
 
 ## Renderer
 
