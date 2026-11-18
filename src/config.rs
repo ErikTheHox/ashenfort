@@ -266,7 +266,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -676,6 +676,24 @@ pub const GIANT_BLOW: f32 = 0.125;
 pub const GIANT_WOUNDS: u8 = 2;
 /// No one works on a site with one of the dead within this of it.
 pub const REPAIR_SAFE: f32 = FEAR_RADIUS;
+
+/// A ballista (`Kind::Ballista`): manned by two town guards, it looses a
+/// bolt at once at the nearest giant within BALLISTA_RANGE - twice a bow's -
+/// else at the nearest of the dead, and is wound again in BOLT_RELOAD ticks
+/// (twice that with one at it). A bolt does BOLT_HIT where it comes down
+/// within BOLT_REACH of one (a giant is broad).
+pub const BALLISTA_CREW: usize = 2;
+pub const BALLISTA_RANGE: f32 = 2.0 * BOW_RANGE;
+pub const BOLT_RELOAD: u16 = 160;
+pub const BOLT_HIT: u8 = 10;
+pub const BOLT_REACH: f32 = 6.0;
+pub const BOLT_SPEED: f32 = 8.0;
+pub const BOLT_SPREAD: f32 = 2.0;
+/// Bolts a ballista keeps.
+pub const BALLISTA_BOLTS: u32 = 12;
+/// Ticks for an arrowsmith to make a bolt (a unit of wood brought, one of
+/// iron from the stores).
+pub const BOLT_TICKS: u32 = 600;
 /// A building the dead set alight burns for BURN_TICKS, charring as it
 /// goes (a step every BURN_STEP ticks), and is gone. Stone does not burn:
 /// the town hall and the armory.
@@ -779,7 +797,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 35;
+pub const GOODS: usize = 36;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
@@ -788,8 +806,8 @@ pub const GOODS: usize = 35;
 /// beyond that is lost. The town hall keeps only food (forage, fish,
 /// potatoes, grain, flour, bread, meat, milk, honey), barley, water, and the
 /// barrels the food is kept in: materials go to the yards and warehouses.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80, 20];
 /// A storage yard holds anything but what spoils (food, meat, milk, bread,
 /// fish) and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
 /// Wood, stone, coal and iron ore each take whole squares of their own (as many
@@ -809,7 +827,7 @@ pub const REMOTE_HOME_NEAR: f32 = 120.0;
 /// A storehouse holds a third of what a warehouse does (rounded up).
 pub const STOREHOUSE_SHARE: u32 = 3;
 pub const YARD_SQUARE: u32 = 100;
-pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2];
+pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2];
 /// What one square of a yard holds of each good (0: not kept in a yard).
 pub const fn yard_room(cargo: usize) -> u32 {
     if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }
@@ -827,7 +845,7 @@ pub const fn yard_squares(cargo: usize, n: u32) -> usize {
 /// of arrows, spears, shields, leather armour, iron armour, swords, sheaves of
 /// wooden arrows. An arrow supply
 /// keeps only arrows, a few sheaves where the bowmen will want them.
-pub const ARMORY_STORE: [u32; 8] = [200, 600, 200, 200, 200, 200, 200, 600];
+pub const ARMORY_STORE: [u32; 9] = [200, 600, 200, 200, 200, 200, 200, 600, 100];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// Loose stones: how many pixels of them make a unit of stone, and how much
 /// one villager picks up before carrying it in.

@@ -210,6 +210,8 @@ pub struct Arrow {
     pub left: u16,
     /// Iron-headed, or of wood alone (and less likely to do harm).
     pub iron: bool,
+    /// A ballista's bolt: BOLT_HIT where it comes down within BOLT_REACH.
+    pub bolt: bool,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -367,6 +369,8 @@ pub fn holds(b: &Building) -> u32 {
 
 /// Where the four on a tower stand: at its corners.
 const TOWER_CORNERS: [(f32, f32); 4] = [(-4.0, -4.0), (4.0, -4.0), (-4.0, 4.0), (4.0, 4.0)];
+/// Where a ballista's crew stand: either side of the stock, behind the bow.
+const BALLISTA_PLACES: [(f32, f32); BALLISTA_CREW] = [(-3.0, -2.5), (3.0, -2.5)];
 
 impl Game {
     /// The company with this id.
@@ -907,9 +911,26 @@ impl Game {
                 continue;
             }
             let Some(b) = self.buildings[tower as usize].as_ref() else { continue };
-            let pose = b.pose;
+            let (pose, ballista) = (b.pose, b.kind() == Kind::Ballista);
             let mut up: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.on_tower(&self.npcs[i]) == Some(tower)).collect();
             up.sort_by_key(|&i| self.npcs[i].id);
+            if ballista {
+                // Its crew at their places, turned to its aim; the bolt it looses.
+                let aim = self.ballista_aim(tower);
+                for (place, &i) in up.iter().take(BALLISTA_CREW).enumerate() {
+                    let at = pose.world(BALLISTA_PLACES[place].0, BALLISTA_PLACES[place].1);
+                    let n = &mut self.npcs[i];
+                    let d = (at.0 - n.x).hypot(at.1 - n.y);
+                    if d > 0.01 {
+                        let step = d.min(NPC_SPEED);
+                        (n.x, n.y) = (n.x + (at.0 - n.x) / d * step, n.y + (at.1 - n.y) / d * step);
+                    }
+                    (n.tx, n.ty) = at;
+                    n.look = aim.unwrap_or((pose.x + pose.dx * 10.0, pose.y + pose.dy * 10.0));
+                }
+                self.loose_bolt(tower, up.len().min(BALLISTA_CREW));
+                continue;
+            }
             for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
                 let corner = TOWER_CORNERS[place];
                 let at = pose.world(corner.0, corner.1);
@@ -932,9 +953,49 @@ impl Game {
                 let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
                 let d = (ax - at.0).hypot(ay - at.1).max(0.01);
                 let left = (d / ARROW_SPEED).ceil() as u16;
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron });
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false });
             }
         }
+    }
+
+    /// What a ballista aims at: the nearest giant within BALLISTA_RANGE,
+    /// else the nearest of the dead.
+    pub fn ballista_aim(&self, b: u16) -> Option<(f32, f32)> {
+        let at = self.buildings.get(b as usize)?.as_ref().map(|b| (b.pose.x, b.pose.y))?;
+        let near = |giant: bool| {
+            self.skeletons
+                .iter()
+                .filter(|s| s.giant || !giant)
+                .map(|s| ((s.x - at.0).powi(2) + (s.y - at.1).powi(2), (s.x, s.y)))
+                .filter(|&(d, _)| d < BALLISTA_RANGE * BALLISTA_RANGE)
+                .min_by(|a, c| a.0.total_cmp(&c.0))
+                .map(|(_, p)| p)
+        };
+        near(true).or_else(|| near(false))
+    }
+
+    /// A ballista with `crew` at it: wound a step for each of them a tick;
+    /// wound, it looses a bolt from its store at its aim, and is wound again
+    /// in BOLT_RELOAD ticks with its whole crew.
+    fn loose_bolt(&mut self, b: u16, crew: usize) {
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
+        bd.winding = bd.winding.saturating_sub(crew as u16);
+        if crew == 0 || bd.winding > 0 {
+            return;
+        }
+        let Some(target) = self.ballista_aim(b) else { return };
+        if self.take(b, Cargo::Bolts, 1) == 0 {
+            return;
+        }
+        if let Some(Some(bd)) = self.buildings.get_mut(b as usize) {
+            bd.winding = BOLT_RELOAD * BALLISTA_CREW as u16;
+        }
+        self.tally(Cargo::Bolts, 0, 1);
+        let Some(at) = self.buildings[b as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
+        let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * BOLT_SPREAD;
+        let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
+        let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true });
     }
 
     /// A soldier of a tower's own crew, up on it (`drilling`: in sight): at
@@ -1743,7 +1804,7 @@ impl Game {
         let d = (ax - s.x).hypot(ay - s.y).max(0.01);
         let left = (d / ARROW_SPEED).ceil() as u16;
         let iron = s.iron_arrows > 0;
-        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron });
+        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false });
         s.arrows -= 1;
         s.iron_arrows -= iron as u8;
         (s.cool, s.fought) = (SHOOT_TICKS, 0);
@@ -1782,7 +1843,7 @@ impl Game {
     }
 
     /// Arrows fly on; where one comes down within ARROW_HIT of one of the
-    /// dead, it strikes.
+    /// dead, it strikes (a bolt within BOLT_REACH, for BOLT_HIT).
     fn fly_arrows(&mut self) {
         let mut arrows = std::mem::take(&mut self.arrows_flying);
         arrows.retain_mut(|a| {
@@ -1792,11 +1853,11 @@ impl Game {
                 return true;
             }
             // A wooden point as often glances off the bone as bites.
-            if let Some(k) = self.nearest_dead(a.x, a.y, ARROW_HIT)
+            if let Some(k) = self.nearest_dead(a.x, a.y, if a.bolt { BOLT_REACH } else { ARROW_HIT })
                 && (a.iron || self.rng.f32() < WOOD_ARROW_BITE)
             {
                 let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(1);
+                d.hp = d.hp.saturating_sub(if a.bolt { BOLT_HIT } else { 1 });
             }
             false
         });

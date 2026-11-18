@@ -187,6 +187,7 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
             ("MOAT", Tool::Build(Kind::Moat)),
             ("GATEHOUSE", Tool::Build(Kind::Gate)),
             ("TOWER", Tool::Build(Kind::Tower)),
+            ("BALLISTA", Tool::Build(Kind::Ballista)),
             ("WAR", Tool::Build(Kind::ChamberOfWar)),
             ("WAR STABLE", Tool::Build(Kind::WarStable)),
         ],
@@ -913,6 +914,24 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'b', [150, 96, 56]), (b'c', [96, 58, 32]), (b'd', [190, 140, 92]), (b't', [70, 50, 34])],
     ),
+    // Bolts: two heavy shafts, iron heads up, grey vanes.
+    (
+        [
+            "...oo...oo..",
+            "..oiio.oiio.",
+            "..oiio.oiio.",
+            "...ww...ww..",
+            "...ww...ww..",
+            "...ww...ww..",
+            "...ww...ww..",
+            "...ww...ww..",
+            "..vwwv.vwwv.",
+            "..vwwv.vwwv.",
+            "...vv...vv..",
+            "............",
+        ],
+        &[(b'i', [176, 178, 188]), (b'w', [136, 94, 52]), (b'v', [120, 120, 112])],
+    ),
 ];
 
 /// A horse's head, for the horse farm.
@@ -1284,6 +1303,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["MANNED BY ITS OWN CREW (STAFF TOWER), BOWMEN POSTED BY IT, OR THE GUARDS", "4 BOWS ON TOP, HALF AS FAR AGAIN - SET BY A WALL, IT GOES ONTO IT"],
+        Kind::Ballista => &["TWO GUARDS WORK IT: A BOLT AT THE NEAREST GIANT, ELSE AT THE NEAREST OF THE DEAD - TWICE A BOW'S REACH", "A BOLT STRIKES FOR 10 (A GIANT TAKES 40) - BOLTS FROM THE ARROWSMITH, CARRIED TO IT"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -1355,6 +1375,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
         Some(Kind::Moat | Kind::DrainMill) => &ICONS[Cargo::Water as usize],
         Some(Kind::Tower) => &ICONS[Cargo::Bows as usize],
+        Some(Kind::Ballista) => &ICONS[Cargo::Bolts as usize],
         Some(Kind::Archery) => &ICONS[Cargo::Bows as usize],
         kind => BUILDING_ICONS.iter().find(|(k, _)| *k == kind).map_or(&BUILDING_ICONS[0].1, |(_, icon)| icon),
     }
@@ -2378,6 +2399,7 @@ impl Session {
             },
             Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
+            Kind::Ballista => format!("BALLISTA - {} OF {BALLISTA_CREW} GUARDS AT IT{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(BALLISTA_CREW)),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),

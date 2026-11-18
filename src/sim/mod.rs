@@ -269,6 +269,7 @@ pub struct Game {
     pub mail: u32,
     pub swords: u32,
     pub wood_arrows: u32,
+    pub bolts: u32,
     pub iron_ore: u32,
     pub leather: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
@@ -485,6 +486,7 @@ impl Game {
             mail: 0,
             swords: 0,
             wood_arrows: 0,
+            bolts: 0,
             iron_ore: 0,
             leather: 0,
             carts_out: [0, 0],
@@ -674,11 +676,12 @@ impl Game {
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
             }
-            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower);
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
-            if b.kind() == Kind::Tower {
+            // (The guards man the ballistas as they do the towers.)
+            if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
                 self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
@@ -710,7 +713,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather_armour, s.mail, s.swords, s.wood_arrows, s.iron_ore, s.leather][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather_armour, s.mail, s.swords, s.wood_arrows, s.iron_ore, s.leather, s.bolts][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -748,6 +751,7 @@ impl Game {
             Cargo::Mail => &mut self.mail,
             Cargo::Swords => &mut self.swords,
             Cargo::WoodArrows => &mut self.wood_arrows,
+            Cargo::Bolts => &mut self.bolts,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -1075,7 +1079,7 @@ impl Game {
             .into_iter()
             .filter(|&(c, want)| {
                 let metal = match c {
-                    Cargo::Spears | Cargo::Arrows => self.iron > 0,
+                    Cargo::Spears | Cargo::Arrows | Cargo::Bolts => self.iron > 0,
                     Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
                     _ => true,
                 };
@@ -1108,7 +1112,9 @@ impl Game {
                 let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron, else wooden ones.
                 let arrows = if self.iron > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
-                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
+                // Bolts: a ballista's store full, and as many again in reserve.
+                let ballistas = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32;
+                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
             _ => Vec::new(),
@@ -1358,6 +1364,7 @@ impl Game {
             style,
             built: false,
             broken: false,
+            winding: 0,
             progress: 0,
             builders: 0,
             heat: 0,
@@ -1391,6 +1398,7 @@ impl Game {
             policy: std::array::from_fn(|c| match pose.kind {
                 Kind::Armory if Cargo::ARMS.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
+                Kind::Ballista if c == Cargo::Bolts as usize => Flow::Pull,
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],

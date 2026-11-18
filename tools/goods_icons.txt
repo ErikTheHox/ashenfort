@@ -33,3 +33,4 @@ swords|an iron sword, diagonal
 wood_arrows|a bundle of plain wooden arrows with sharpened wooden tips and no metal
 iron_ingots|a small stack of three grey iron ingot bars
 tanned_leather|a tied roll of tanned brown leather lying on its side, the spiral end showing
+bolts|one huge ballista bolt lying diagonally, very thick dark oak shaft, massive pointed iron head, three broad wooden fins at the tail, iron bands around the shaft
