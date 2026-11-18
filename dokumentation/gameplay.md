@@ -497,6 +497,7 @@ toward that rather than stopping dead at a fixed stock (the plan and what is sti
 | Wood | 4 per villager | 200 | woodcutters |
 | Stone | 1 per villager | 80 | stone mines |
 | Metal | half a coal, half an iron ore and half an ingot per villager | 30 of each | coal and iron mines, smelters |
+| War | what the garrisons want: a kit for every free place, arrows for every bowman, armour for every soldier without | - | weaponsmiths, arrowsmiths, leatherworkers |
 
 A good's target is never more than the stores have room for. How many of an industry's places are
 wanted falls smoothly with how much the town holds against its target, so a few keep working as
@@ -505,6 +506,25 @@ others stop:
 | Held against target | half or less | three quarters | the target | one and a quarter | one and a half or more |
 |---|---|---|---|---|---|
 | Places wanted | all | 84% | half | 16% | none - but one worker stays on until twice the target |
+
+**The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the top
+left (under the town screen when that is open).
+- **Shares:** a slider for each group - food, wood, stone, metal, war - sets its share of the
+  work; moving one moves the others, so the whole is always 100%. A group's aims are multiplied by
+  its share against an even one (a fifth): 40% doubles them, 10% halves them (never under a
+  quarter nor over three times, and never under the floor). The war group's aim is what the
+  garrisons want, so a larger share of war keeps the smiths at it longer.
+- **Ready-made plans:** Peace (food 30, wood 25, stone 20, metal 15, war 10), Growth (25, 30, 25,
+  15, 5) and At war (20, 15, 10, 20, 35). The town starts with a fifth each.
+- **For each group:** what the town holds against its aim and yesterday's change, then how many
+  work for it against the places wanted - or, short of hands, the places wanted and how many it
+  will get, in red.
+- **Short of hands:** when there are fewer free hands than the planned industries want, they are
+  shared out by the shares: each group gets up to its share, and what one cannot use goes to the
+  others by theirs. The free hands are the grown villagers with a home, less those the work order
+  keeps where the plan cannot draw them from (at a trade ahead of all the planned ones - the
+  farms, at first - on the watch, at a stall). The forecast shows a change of shares at once;
+  the town follows over the next hours.
 
 Those not wanted are let go, the one living furthest from the work first, and become free hands
 (hauling, building, felling) - and the first the garrisons recruit. Any other workplace (a mill,

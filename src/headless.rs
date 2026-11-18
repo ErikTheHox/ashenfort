@@ -1627,6 +1627,13 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
+    // The town plan under the hall's pinned card, even and at war.
+    session.pinned = session.game.hall;
+    snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");
+    let _ = session.game.apply(crate::sim::Command::Plan(crate::sim::plan::PRESETS[2].1));
+    snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan_war");
+    let _ = session.game.apply(crate::sim::Command::Plan(crate::sim::plan::EVEN));
+    session.pinned = None;
     // Where the wood is made, and the food.
     session.detail = Some(vec![Cargo::Wood]);
     snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_wood");
