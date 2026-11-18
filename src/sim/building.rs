@@ -11,7 +11,7 @@ use crate::world::*;
 /// "No building" in the u16 references villagers keep.
 pub const NONE: u16 = u16::MAX;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     TownHall,
     House,
@@ -90,7 +90,7 @@ pub enum Kind {
 /// What a store does with one kind of goods, besides taking what is handed
 /// in. `Auto` is the player's default: the store works out which of the
 /// other three it is from what stands around it (`Game::plan_flows`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Flow {
     Auto,
     /// Gather it here: haulers bring it from stores that keep or empty it.
@@ -1015,7 +1015,7 @@ impl Kind {
 }
 
 /// Where a building stands and which way its door faces. (dx, dy) is a unit vector.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Pose {
     pub kind: Kind,
     /// A bridge's half-length, fitted to the water it crosses (0: the
@@ -2841,6 +2841,7 @@ impl Pose {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Building {
     pub pose: Pose,
     pub door: (u16, u16),
@@ -2881,6 +2882,7 @@ pub struct Building {
     pub quench: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).
+    #[serde(with = "serde_big_array::BigArray")]
     pub goods: [u32; GOODS],
     /// The middle of the water a dock last fished, where its boats go out to.
     pub fishing_at: (f32, f32),
@@ -2909,7 +2911,9 @@ pub struct Building {
     pub seat_next: u8,
     /// A store's setting for each good, as the player left it, and what it
     /// comes to (never `Auto`).
+    #[serde(with = "serde_big_array::BigArray")]
     pub policy: [Flow; GOODS],
+    #[serde(with = "serde_big_array::BigArray")]
     pub flow: [Flow; GOODS],
     /// A drain mill's work: the marsh it is drying and its ditches.
     pub drain: Option<Box<super::drain::Drain>>,

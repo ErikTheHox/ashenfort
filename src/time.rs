@@ -17,7 +17,7 @@ pub fn season_pos(year_frac: f32) -> (usize, usize, f32) {
     (i, (i + 1) % 4, smoothstep(0.15, 0.85, s - s.floor()))
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Clock {
     pub tick: u64,
 }

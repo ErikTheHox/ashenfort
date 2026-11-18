@@ -14,7 +14,7 @@ use crate::config::*;
 use std::collections::HashMap;
 
 /// Loads to carry from a store to another store, or to a workshop.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Haul {
     pub from: u16,
     pub to: u16,

@@ -5,6 +5,7 @@
 
 use crate::render::font::{text, text_width, CHAR_H, LINE};
 use crate::render::{art, Frame};
+use crate::save::{Header, Slot};
 
 const PAD: i32 = 14;
 const PLANK_H: i32 = 15;
@@ -28,11 +29,12 @@ pub struct Menu {
 impl Menu {
     /// Where its panel stands in a frame `w` x `h`, and each button's place.
     fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), Vec<(i32, i32, i32, i32)>) {
-        let pw = WIDE.max(text_width(&self.note) + 12).max(text_width(&self.title)) + 2 * PAD;
+        let bw = self.items.iter().map(|(l, _)| text_width(l) + 36).fold(WIDE, i32::max);
+        let pw = bw.max(text_width(&self.note) + 12).max(text_width(&self.title)) + 2 * PAD;
         let ph = PAD * 2 + LINE * 2 + GAP + self.items.len() as i32 * (PLANK_H + GAP);
         let (px, py) = ((w - pw) / 2, (h - ph) / 2);
         let first = py + PAD + LINE * 2 + GAP;
-        let buttons = (0..self.items.len() as i32).map(|k| ((w - WIDE) / 2, first + k * (PLANK_H + GAP), WIDE, PLANK_H)).collect();
+        let buttons = (0..self.items.len() as i32).map(|k| ((w - bw) / 2, first + k * (PLANK_H + GAP), bw, PLANK_H)).collect();
         ((px, py, pw, ph), buttons)
     }
 
@@ -58,15 +60,46 @@ impl Menu {
 }
 
 /// The title menu's buttons, by place.
+pub const CONTINUE: usize = 0;
 pub const NEW_GAME: usize = 1;
+pub const LOAD: usize = 2;
 pub const QUIT: usize = 5;
 
-/// The title menu. (Continue, Load, Settings and Key bindings come with
-/// saving and the Esc menu.)
-pub fn title_menu() -> Menu {
-    let items = [("CONTINUE", false), ("NEW GAME", true), ("LOAD", false), ("SETTINGS", false), ("KEY BINDINGS", false), ("QUIT", true)];
-    Menu { title: "FINAL DEFENSE".to_string(), note: "THE END OF THE WORLD, AND A TOWN".to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect() }
+/// The title menu: CONTINUE and LOAD live when there is a save to load;
+/// `note` under the title (why a load failed), or the game's line.
+/// (Settings and Key bindings come with the Esc menu.)
+pub fn title_menu(saves: &[Option<Header>; 2], note: &str) -> Menu {
+    let any = saves.iter().flatten().any(Header::fits);
+    let items = [("CONTINUE", any), ("NEW GAME", true), ("LOAD", saves.iter().any(Option::is_some)), ("SETTINGS", false), ("KEY BINDINGS", false), ("QUIT", true)];
+    let note = if note.is_empty() { "THE END OF THE WORLD, AND A TOWN" } else { note };
+    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect() }
 }
+
+/// The save that CONTINUE loads: the newer of the two this build can load.
+pub fn newest(saves: &[Option<Header>; 2]) -> Option<Slot> {
+    let fits = |k: usize| saves[k].as_ref().filter(|h| h.fits()).map(|h| h.written);
+    match (fits(0), fits(1)) {
+        (Some(a), Some(b)) => Some(if b > a { Slot::Autosave } else { Slot::Save }),
+        (Some(_), None) => Some(Slot::Save),
+        (None, Some(_)) => Some(Slot::Autosave),
+        (None, None) => None,
+    }
+}
+
+/// The list LOAD opens: the save, the autosave (each with its day and
+/// people, or why it cannot be loaded), and BACK.
+pub fn load_menu(saves: &[Option<Header>; 2]) -> Menu {
+    let row = |name: &str, h: &Option<Header>| match h {
+        Some(h) if h.fits() => (format!("{name}: {}", h.label), true),
+        Some(_) => (format!("{name}: ANOTHER VERSION"), false),
+        None => (format!("{name}: NONE"), false),
+    };
+    let items = vec![row("SAVE", &saves[0]), row("AUTOSAVE", &saves[1]), ("BACK".to_string(), true)];
+    Menu { title: "LOAD".to_string(), note: "THE AUTOSAVE IS MADE EACH MIDNIGHT".to_string(), items }
+}
+
+/// The load list's BACK button.
+pub const BACK: usize = 2;
 
 /// The loading screen: what is being made and a bar as full as the work
 /// done (0 to 1), in the middle of the frame.

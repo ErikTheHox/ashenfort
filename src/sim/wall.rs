@@ -59,7 +59,7 @@ impl Curve {
 }
 
 /// A point along a wall: where, which way it runs, and how far along it is.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Sample {
     pub x: f32,
     pub y: f32,
@@ -393,6 +393,7 @@ pub fn section_of(s: f32, len: f32, n: usize) -> usize {
 /// material, how far along the section it lies, 0 to 255) - sorted by (y, x).
 /// Every pixel of a line belongs to one section or gatehouse, so a section
 /// burnt or pulled down leaves its neighbours whole.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Piece {
     pub line: u16,
     pub px: Vec<(u16, u16, u8, u8)>,
@@ -448,7 +449,7 @@ impl Piece {
 }
 
 /// How a line's end is held.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum End {
     /// Open: the dead may walk round it.
     Free,
@@ -462,6 +463,7 @@ pub enum End {
 /// tails into rock or water included), how long it is between its ends,
 /// which side faces the dead (+1: the samples' left), its ends, where its
 /// gatehouses stand along it, and its sections and gatehouses.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Line {
     pub kind: Kind,
     pub samples: Vec<Sample>,

@@ -9,13 +9,14 @@ use super::*;
 use crate::rng::hash01;
 
 /// Whom a skeleton is after.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Prey {
     None,
     Villager(u32),
     Soldier(u32),
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Skeleton {
     pub id: u32,
     pub x: f32,

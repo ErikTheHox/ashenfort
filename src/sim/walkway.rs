@@ -15,7 +15,7 @@ use crate::world::*;
 
 /// A soldier up on a wall: on which line, how far along it and across it
 /// (+ to the left of the way it runs), and whether they are on the move.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Up {
     pub line: u16,
     pub s: f32,
@@ -25,7 +25,7 @@ pub struct Up {
 
 /// A company's post on a wall: the line, how far along it, the stair it
 /// goes up by, and the stretch of standing walkway it may stand on.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WallPost {
     pub line: u16,
     pub s: f32,

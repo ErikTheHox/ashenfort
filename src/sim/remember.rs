@@ -10,7 +10,7 @@ use crate::world::*;
 
 /// Someone who has died, lying where they died - laid out at the door, if
 /// they died at home - till someone takes them to a graveyard.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Body {
     pub x: f32,
     pub y: f32,
@@ -29,7 +29,7 @@ enum Stage {
 
 /// Left on the ground where someone fell: the bones of one of the dead, or
 /// a villager's or a soldier's blood. Gone after REMAINS_DAYS.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Remains {
     pub x: f32,
     pub y: f32,

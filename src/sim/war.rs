@@ -13,7 +13,7 @@ use super::walkway::{Up, WallPost};
 use super::*;
 
 /// What a soldier fights with.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Arm {
     Bow,
     Spear,
@@ -68,7 +68,7 @@ impl Arm {
 }
 
 /// What a soldier is doing.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Duty {
     /// On the way to their garrison.
     ToGarrison,
@@ -83,7 +83,7 @@ pub enum Duty {
 }
 
 /// A company's order, the player's: how it meets the dead.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Order {
     /// Stay where it stands, whatever comes; fight what comes into reach.
     Hold,
@@ -110,6 +110,7 @@ impl Order {
 /// ranks of COMPANY_RANK across the front, the bowmen in rows of eight
 /// behind. Its soldiers live in their garrisons; called out, they meet at
 /// its post and stand there round `anchor`, and move as one.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Company {
     pub id: u32,
     /// Its number among the companies of its arm, for its name.
@@ -199,6 +200,7 @@ const CREW_STAYS: &str = "A TOWER'S CREW STAYS ON ITS TOWER";
 pub const NO_COMPANY: u32 = 0;
 
 /// An arrow in flight.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Arrow {
     pub x: f32,
     pub y: f32,
@@ -210,6 +212,7 @@ pub struct Arrow {
     pub iron: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Soldier {
     pub id: u32,
     pub x: f32,

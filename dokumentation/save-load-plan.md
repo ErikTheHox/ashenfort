@@ -1,6 +1,8 @@
 # Save and load, the menus and the loading screen (plan)
 
-Status: phase 1 (the loading screen and the title menu) done 2026-11-18; phases 2 and 3 next.
+Status: phase 1 (the loading screen and the title menu) and phase 2 (save and load: CONTINUE,
+LOAD, the autosave) done 2026-11-18; phase 3 (the Esc menu with SAVE, settings and key
+bindings) next. The autosave is made at midnight, as the day number changes, not at dawn.
 
 The owner's ask (2026-11-18): save and load; a menu opened in the game by Esc when Esc has nothing
 else to close, with settings and key bindings in it; and a loading screen while the game starts.

@@ -1,6 +1,6 @@
 //! Deterministic randomness: a small PRNG, an integer hash and value noise.
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Rng(u64);
 
 impl Rng {

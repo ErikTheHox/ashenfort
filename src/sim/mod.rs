@@ -55,7 +55,7 @@ impl Default for Census {
 /// A horse on its way from one building to another - to a mine short of its
 /// pair, a logistics center with a horse cart, a horse farm - walking, and
 /// kept there once it arrives.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LedHorse {
     pub x: f32,
     pub y: f32,
@@ -65,7 +65,7 @@ pub struct LedHorse {
 }
 
 /// A camp on the road: where a group stopped for the night.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Camp {
     pub x: f32,
     pub y: f32,
@@ -158,10 +158,14 @@ struct Refresh {
     jobs: usize,
 }
 
+/// The whole game, as a save keeps it (`save.rs`): the navigation grid and
+/// the flow fields being worked out are made again on loading.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Game {
     pub world: World,
     pub clock: Clock,
     pub rng: Rng,
+    #[serde(skip)]
     pub nav: Nav,
     /// Slots are reused after a building is removed; villagers refer to them by index.
     pub buildings: Vec<Option<Building>>,
@@ -291,7 +295,9 @@ pub struct Game {
     pub shoals: Vec<f32>,
     /// What came into the stores and what was used, per kind of goods: so far
     /// today, and over the whole of yesterday. Each is [in, out].
+    #[serde(with = "serde_big_array::BigArray")]
     pub flow: [[u32; 2]; GOODS],
+    #[serde(with = "serde_big_array::BigArray")]
     pub flow_yesterday: [[u32; 2]; GOODS],
     /// Young trees on their way up: position and the day they were planted.
     pub saplings: Vec<(u16, u16, i32)>,
@@ -356,6 +362,7 @@ pub struct Game {
     pub(crate) pickups: Vec<u16>,
     /// The stores' room for each good, as worked out by `take_stock` this
     /// tick: `capacity` adds up every building, too slow for the hot paths.
+    #[serde(with = "serde_big_array::BigArray")]
     rooms: [u32; GOODS],
     pub(crate) taverns: Vec<u16>,
     /// The wells, by their doors, for the children's buckets and the bucket lines.
@@ -372,7 +379,9 @@ pub struct Game {
     pub(crate) market: Option<u16>,
     next_id: u32,
     next_serial: u32,
+    #[serde(skip)]
     refresh: Option<Refresh>,
+    #[serde(skip)]
     far_refresh: Option<Refresh>,
     nav_dirty: bool,
     next_refresh: u64,
@@ -384,6 +393,8 @@ pub struct Game {
 impl Game {
     pub fn new(size: usize, seed: u64) -> Game {
         let mut game = Game::with_world(World::generate(size, seed), seed);
+        // (After `find_nodes`, which loading a save does again: `save::decode`.)
+        game.world.made = game.world.chunk_hashes();
         game.raids = true;
         game
     }

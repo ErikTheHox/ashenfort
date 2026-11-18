@@ -12,9 +12,15 @@ The Windows `.exe` lands in the cargo target directory under
 from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 
 The game opens on a title menu: NEW GAME makes a world behind a loading screen (about 13 s at
-the full size; the bar moves with the work and names the stage in hand), QUIT closes it.
-CONTINUE, LOAD, SETTINGS and KEY BINDINGS are greyed until they are built
-([save-load-plan.md](save-load-plan.md)).
+the full size; the bar moves with the work and names the stage in hand), CONTINUE loads the
+newer of the save and the autosave, LOAD lists both with their day and people, QUIT closes it.
+Loading a save takes about as long as a new game: the map is made again from its seed. SETTINGS
+and KEY BINDINGS are greyed until they are built ([save-load-plan.md](save-load-plan.md)).
+
+The game saves itself (`autosave.fd`) as each new day begins, at midnight: about 0.2 s and
+12 MB for a small village. Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
+`$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by a build whose
+saved types differ is listed as ANOTHER VERSION and cannot be loaded.
 
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
@@ -119,7 +125,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores, clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
-| `menus` | The title menu and the loading screen (`title.png`, `loading.png`; see `dokumentation/menus/`) |
+| `menus` | The title menu, the load list and the loading screen (`title.png`, `load.png`, `loading.png`; see `dokumentation/menus/`) |
 
 `final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
@@ -128,7 +134,10 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 115 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
+`cargo test` runs 115 integration tests (`tests/sim.rs`), 2 on saves (`tests/save.rs`, on a
+1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
+same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
+version is refused), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
