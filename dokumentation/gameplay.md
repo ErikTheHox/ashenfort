@@ -45,7 +45,7 @@ differently.
 | Polder | The richest (125, against lush 100) | Normal | Drained marsh: dark rich soil. Only a farm may be built on it |
 | Water | — | Impassable | Lakes and rivers: crossed only by bridge |
 | Mountain | - | Impassable | The crests and peaks of the ranges: nobody crosses them, nothing is built on them |
-| Sea | - | Impassable | Never freezes |
+| Sea | - | Impassable | Along the south or west edge and up its fjords; never freezes |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
@@ -57,7 +57,8 @@ on the map.
 - **Where:** the ranges stand where the land is lifted, in patches across the map. Each winds
   along a crest line with peaks and spurs on it, and here and there dips to a saddle, a pass
   across it, so no range closes into a ring: walled off by mountains alone is under 0.1% of the
-  land. On the maps of seeds 1 to 3 (8192 across) the mountains take 0.4% to 3.1% of the map.
+  land. On the full maps of seeds 1 and 2 the mountains take 1.6% and 1.9% of the map (5 to 6% of
+  an 8192 map, the fjords' walls included).
 - **Never near the start** (none within 900 px, rising over the next 450), and **never on an
   old road's line:** the mountains leave a pass about 240 px wide for each road, so the old roads
   always lead from the start out to the map's edges.
@@ -69,6 +70,22 @@ on the map.
   sunlit peaks all year and further down in winter; no trees above the treeline; shadows thrown
   across the land when the sun is low. Placing a building on them is refused: "CANNOT BUILD ON
   MOUNTAINS".
+
+### The fjord coast
+
+On a map large enough (8192 and 16384 across) the sea lies along the south or the west edge
+(the map's own), since 2026-11-18:
+
+- **The coast:** the shore some 380 px in from the edge, swinging in long and short bays, with a
+  beach before it. No old road comes from the sea's side: three come in from the other edges.
+- **Fjords:** two to four cut in from it, 1,500 to 4,000 px long, about 300 px wide at the mouth
+  and **narrowing to a point at the head**, wandering from side to side; a long one may branch.
+  Deep sea down the middle, a shallow band at the edges, the narrow last stretch shallow all
+  across. None comes within 1,200 px of the start, and none crosses an old road's line.
+- **Mountains along their sides:** the land rises to mountains on both sides, highest some 260 px
+  from the water with a strip of shore below, broken by saddles. Rivers run down into the fjords'
+  heads.
+- The sea takes about 2.5% of the full map (6% of an 8192 map).
 
 The dead come from deep in the forest on the side of this raid, as far out as there is a way in
 (up to the raid distance from the town hall). With a wall, gate or tower in hand, their way to
@@ -140,8 +157,8 @@ fisher out in the boat is not called to other work until back ashore. Pointing a
 left in its waters.
 
 Old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in to the
-edge of the starting glade: four, one from each side, each through the pass the mountains leave
-along its line.
+edge of the starting glade: one from each side but the sea's, each through the pass the
+mountains leave along its line.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
 them, and nothing is built or sown on them. An old road is six pixels across. Roads never run
 through water, and they bridge it as little as they can:
@@ -154,9 +171,9 @@ through water, and they bridge it as little as they can:
 - Where it must cross, it looks up to 90 px along both banks for the narrowest place, and an
   old wooden bridge, thirteen pixels wide, carries it straight across there.
 
-On the maps of seeds 1 and 2 that is 26 bridges over 579 px of water, the longest 31 px, now that
-every river runs out to a map edge across the roads (14 over 265 px in the valley with its bay,
-2026-11-17); before these rules six roads made 63 bridges over 5,177 px. Travellers come in by one road and leave by another,
+On the maps of seeds 1 and 2 that is 17 bridges over 350 px of water, the longest 26 px (14 over
+265 px in the valley with its bay, 2026-11-17); before these rules six roads made 63 bridges over
+5,177 px. Travellers come in by one road and leave by another,
 and newcomers arrive by them too, so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been

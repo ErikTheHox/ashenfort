@@ -250,6 +250,8 @@ pub struct World {
     /// The old roads' gates at the map's edge (empty: one road from each
     /// side, `World::gate`).
     pub gates: Vec<(f32, f32)>,
+    /// The heads of the fjords, where each ends in a point.
+    pub fjord_heads: Vec<(f32, f32)>,
 }
 
 /// No stream rises within START_DRY of the start, and water runs round it.
@@ -307,11 +309,229 @@ const START_CLEAR: f32 = 900.0;
 const PASS_CLEAR: f32 = 120.0;
 const PASS_FADE: f32 = 420.0;
 const MOUNT_T: f32 = 0.62;
+/// The fjord coast, on a map whose half is at least COAST_MIN: the sea along
+/// the south or the west edge, its shore COAST_OUT in from the edge and
+/// swinging COAST_SWING, a beach COAST_BEACH wide before it; FJORDS (least,
+/// most) fjords cut in from it, FJORD_LEN (least, most) long, FJORD_HALF
+/// either side of their line at the mouth and narrowing to a point at the
+/// head, wandering FJORD_WANDER either way. None comes within FJORD_CLEAR of
+/// the start, or within FJORD_ROAD of an old road's line; one cut shorter
+/// than FJORD_SHORTEST is left out. Along their sides the land rises to
+/// mountains, highest FJORD_FLANK out from the water. The fjords' lines are
+/// kept as points FJORD_STEP apart.
+const COAST_MIN: f32 = 2600.0;
+const COAST_OUT: f32 = 380.0;
+const COAST_SWING: f32 = 160.0;
+const COAST_BEACH: f32 = 25.0;
+const FJORDS: (u32, u32) = (2, 4);
+const FJORD_LEN: (f32, f32) = (1500.0, 4000.0);
+const FJORD_HALF: f32 = 150.0;
+const FJORD_WANDER: f32 = 500.0;
+const FJORD_CLEAR: f32 = 1200.0;
+const FJORD_ROAD: f32 = 350.0;
+const FJORD_SHORTEST: f32 = 600.0;
+const FJORD_FLANK: f32 = 260.0;
+const FJORD_STEP: f32 = 8.0;
 /// Gullies worn down the slopes: the largest this far apart and this deep,
 /// at full depth on slopes this steep (height per pixel) and up.
 const EROSION_WAVE: f32 = 192.0;
 const EROSION_DEPTH: f32 = 0.06;
 const EROSION_STEEP: f32 = 0.0012;
+
+/// The fjord coast: the sea along one edge of the map and the fjords cut
+/// in from it. Worked out in the coast's own terms: how far in from the
+/// sea's edge of the map (`a`) and how far along it (`b`).
+struct Coast {
+    /// The sea along the west edge (else the south).
+    west: bool,
+    size: f32,
+    /// How far in from the edge the shore lies, at each pixel along it.
+    shore: Vec<f32>,
+    /// The fjords' lines, mouth to head: points with the half width there.
+    fjords: Vec<Vec<(f32, f32, f32)>>,
+    /// At each relief square, how far it lies from a fjord's water (below 0
+    /// in it), up to FJORD_FLANK * 3.
+    near: Grid,
+}
+
+impl Coast {
+    fn new(size: usize, s: u32, west: bool, roads: &[((f32, f32), (f32, f32))]) -> Coast {
+        let shore = (0..size).map(|i| COAST_OUT + (fbm(i as f32 / 1400.0, 0.5, 3, s ^ 0xF0) - 0.5) * 2.0 * COAST_SWING + (fbm(i as f32 / 260.0, 4.5, 2, s ^ 0xF1) - 0.5) * 120.0).collect();
+        let cells = size / RELIEF_CELL;
+        let mut coast = Coast { west, size: size as f32, shore, fjords: Vec::new(), near: Grid { n: cells, cell: RELIEF_CELL as f32, v: Vec::new() } };
+        let count = FJORDS.0 + hash2(s, 40, 0xF2) % (FJORDS.1 - FJORDS.0 + 1);
+        for k in 0..count {
+            let r = |i: u32| hash01(s, 41 + k * 8 + i, 0xF3);
+            // Spread along the coast, each heading in at a slant of its own.
+            let b = size as f32 * (k as f32 + 0.2 + 0.6 * r(0)) / count as f32;
+            let slant = (r(1) - 0.5) * 0.8;
+            let len = FJORD_LEN.0 + (FJORD_LEN.1 - FJORD_LEN.0) * r(2);
+            let seed = s ^ (k + 1).wrapping_mul(0x9E37);
+            let main = coast.line((1.0, b), unit(1.0, slant), len, FJORD_HALF, roads, seed);
+            if main.len() as f32 * FJORD_STEP < FJORD_SHORTEST {
+                continue;
+            }
+            // A long fjord may have an arm, branching off at a slant to one side.
+            if main.len() as f32 * FJORD_STEP > 2000.0 {
+                let at = (main.len() as f32 * (0.35 + 0.25 * r(3))) as usize;
+                let (from, to) = (coast.edge(main[at - 1].0, main[at - 1].1), coast.edge(main[at + 1].0, main[at + 1].1));
+                let along = unit(to.0 - from.0, to.1 - from.1);
+                let turn = (0.7 + 0.7 * r(4)) * if r(5) < 0.5 { 1.0 } else { -1.0 };
+                let arm_len = (main.len() - at) as f32 * FJORD_STEP * (0.3 + 0.2 * r(6));
+                let start = coast.edge(main[at].0, main[at].1);
+                let arm = coast.line(start, unit(along.0 - along.1 * turn, along.1 + along.0 * turn), arm_len, main[at].2 * 0.8, roads, seed ^ 0x5A);
+                if arm.len() as f32 * FJORD_STEP >= FJORD_SHORTEST / 2.0 {
+                    coast.fjords.push(arm);
+                }
+            }
+            coast.fjords.push(main);
+        }
+        // How far each relief square lies from the fjords' water.
+        let reach = FJORD_FLANK * 3.0;
+        let mut v = vec![reach; cells * cells];
+        for &(x, y, hw) in coast.fjords.iter().flatten().step_by(2) {
+            let r = ((hw + reach) / RELIEF_CELL as f32).ceil() as i32;
+            let (cx, cy) = ((x / RELIEF_CELL as f32) as i32, (y / RELIEF_CELL as f32) as i32);
+            for qy in (cy - r).max(0)..(cy + r + 1).min(cells as i32) {
+                for qx in (cx - r).max(0)..(cx + r + 1).min(cells as i32) {
+                    let (px, py) = ((qx as f32 + 0.5) * RELIEF_CELL as f32, (qy as f32 + 0.5) * RELIEF_CELL as f32);
+                    let c = qy as usize * cells + qx as usize;
+                    v[c] = v[c].min((px - x).hypot(py - y) - hw);
+                }
+            }
+        }
+        coast.near.v = v;
+        coast
+    }
+
+    /// A point in the coast's terms: in from the sea's edge, and along it.
+    fn edge(&self, x: f32, y: f32) -> (f32, f32) {
+        if self.west { (x, y) } else { (self.size - y, x) }
+    }
+
+    /// The map point for (in from the sea's edge, along it).
+    fn world(&self, a: f32, b: f32) -> (f32, f32) {
+        if self.west { (a, b) } else { (b, self.size - a) }
+    }
+
+    /// A fjord's line from (a, b), heading in along `dir` (in the coast's
+    /// terms): points FJORD_STEP apart, wandering from side to side, up to
+    /// `len` long - shorter where it would come near the start or an old
+    /// road's line, or leave the map. Its half width narrows from about
+    /// `wide` at the start to nothing at the end: a point.
+    fn line(&self, (a0, b0): (f32, f32), dir: (f32, f32), len: f32, wide: f32, roads: &[((f32, f32), (f32, f32))], seed: u32) -> Vec<(f32, f32, f32)> {
+        let half = self.size / 2.0;
+        let mut points = Vec::new();
+        for i in 0..=(len / FJORD_STEP) as usize {
+            let t = i as f32 * FJORD_STEP;
+            let side = ((fbm(t / 900.0, 1.7, 2, seed) - 0.5) * 2.0 * FJORD_WANDER + (fbm(t / 220.0, 5.1, 2, seed ^ 0x77) - 0.5) * 120.0) * smoothstep(0.0, 600.0, t);
+            let (x, y) = self.world(a0 + dir.0 * t - dir.1 * side, b0 + dir.1 * t + dir.0 * side);
+            let off_road = roads.iter().all(|&((ax, ay), (bx, by))| {
+                let (dx, dy) = (bx - ax, by - ay);
+                let u = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
+                (x - ax - dx * u).hypot(y - ay - dy * u) > FJORD_ROAD + wide
+            });
+            if x < 0.0 || y < 0.0 || x >= self.size || y >= self.size || (x - half).hypot(y - half) < FJORD_CLEAR || !off_road {
+                break;
+            }
+            points.push((x, y, 0.0));
+        }
+        let last = points.len().saturating_sub(1).max(1) as f32;
+        for (i, p) in points.iter_mut().enumerate() {
+            let t = i as f32 / last;
+            p.2 = wide * (1.0 - t).powf(0.7) * (0.8 + 0.4 * fbm(i as f32 * FJORD_STEP / 500.0, 3.3, 2, seed ^ 0x55));
+        }
+        points
+    }
+
+    /// How far out into the open sea along the coast a point lies (below 0 on land).
+    fn strip(&self, x: f32, y: f32) -> f32 {
+        let (a, b) = self.edge(x, y);
+        self.shore[(b.max(0.0) as usize).min(self.shore.len() - 1)] - a
+    }
+
+    /// How far into the sea or a fjord a point lies (below 0 on land), by
+    /// the relief grid for the fjords.
+    fn depth(&self, x: f32, y: f32) -> f32 {
+        self.strip(x, y).max(-self.near.at(x, y))
+    }
+
+    /// How far the land rises to mountains along a fjord's side, 0..1:
+    /// nothing at the water, most FJORD_FLANK out, gone three times as far.
+    fn flank(&self, x: f32, y: f32) -> f32 {
+        let d = self.near.at(x, y);
+        smoothstep(0.0, FJORD_FLANK, d) * smoothstep(FJORD_FLANK * 3.0, FJORD_FLANK, d)
+    }
+
+    /// Lays the fjords' water: deep sea down the middle, a shallow band at
+    /// the edges, ragged; the narrowest last stretch shallow all across.
+    fn lay(&self, w: &mut World, s: u32) {
+        for line in &self.fjords {
+            for pair in line.windows(2) {
+                let ((ax, ay, aw), (bx, by, bw)) = (pair[0], pair[1]);
+                let steps = (FJORD_STEP / (aw.min(bw) / 3.0).max(1.0)).ceil() as usize;
+                for k in 0..steps {
+                    let t = k as f32 / steps as f32;
+                    let (cx, cy, hw) = (ax + (bx - ax) * t, ay + (by - ay) * t, aw + (bw - aw) * t);
+                    let r = (hw * 1.15).ceil() as i32;
+                    for oy in -r..=r {
+                        for ox in -r..=r {
+                            let (x, y) = (cx as i32 + ox, cy as i32 + oy);
+                            if !w.inside(x, y) {
+                                continue;
+                            }
+                            let d = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
+                            let i = w.idx(x as usize, y as usize);
+                            // (The ragged edge's noise only where the edge can be.)
+                            if d < hw * 0.85 - 10.0 {
+                                w.ground[i] = G_SEA;
+                                continue;
+                            } else if d >= hw * 1.15 {
+                                continue;
+                            }
+                            let edge = hw * (0.85 + 0.3 * fbm(x as f32 / 40.0, y as f32 / 40.0, 2, s ^ 0xF6));
+                            if d < edge - 10.0 {
+                                w.ground[i] = G_SEA;
+                            } else if d < edge && w.ground[i] != G_SEA {
+                                w.ground[i] = G_WATER;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A unit vector along (x, y).
+fn unit(x: f32, y: f32) -> (f32, f32) {
+    let l = x.hypot(y).max(1e-6);
+    (x / l, y / l)
+}
+
+/// The old roads' gates on a map with the sea along one edge: one on each
+/// of the other three edges, kept away from the sea's side of the map.
+fn land_gates(size: usize, s: u32, west: bool) -> Vec<(f32, f32)> {
+    let size = size as f32;
+    // (north, south, west, east), as World::gate numbers them.
+    (0..4u32)
+        .filter(|&e| e != if west { 2 } else { 1 })
+        .map(|e| {
+            let (lo, hi) = match (west, e) {
+                (true, 0 | 1) => (0.3, 0.85),
+                (false, 2 | 3) => (0.15, 0.7),
+                _ => (0.15, 0.85),
+            };
+            let along = size * (lo + (hi - lo) * hash01(s, e, 0x31));
+            match e {
+                0 => (along, 6.0),
+                1 => (along, size - 6.0),
+                2 => (6.0, along),
+                _ => (size - 6.0, along),
+            }
+        })
+        .collect()
+}
 
 /// Edge of the squares the land's height is kept for.
 pub const RELIEF_CELL: usize = 16;
@@ -362,6 +582,7 @@ impl World {
             natural_forest: false,
             nodes: Vec::new(),
             gates: Vec::new(),
+            fjord_heads: Vec::new(),
         }
     }
 
@@ -377,13 +598,21 @@ impl World {
         let half = size as f32 / 2.0;
         w.seed = s;
         w.natural_forest = true;
+        // On a map large enough the sea lies along the south or the west edge,
+        // and the old roads come in from the other three.
+        let west = hash01(s, 20, 0xF0) < 0.5;
+        let sea = (half >= COAST_MIN).then_some(west);
+        if let Some(west) = sea {
+            w.gates = land_gates(size, s, west);
+        }
         // The old roads' lines, from their gates to the start: the mountains
-        // leave passes along them, and no lake lies on them.
-        let roads: Vec<((f32, f32), (f32, f32))> = (0..OLD_ROADS).map(|r| (w.gate(r), (half, half))).collect();
+        // leave passes along them, and no lake or fjord lies on them.
+        let roads: Vec<((f32, f32), (f32, f32))> = (0..w.roads()).map(|r| (w.gate(r), (half, half))).collect();
+        let coast = sea.map(|west| Coast::new(size, s, west, &roads));
         // The lie of the land, first, on a coarse grid: how hilly, and how high.
         let cells = size / RELIEF_CELL;
         let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
-        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), &roads));
+        let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), &roads, coast.as_ref()));
         // Worn by the weather into gullies and spurs.
         let height = erode(&height, s ^ 0xE0, EROSION_WAVE, EROSION_DEPTH, 3, (0.15, 0.45), EROSION_STEEP);
         // Where the rain runs: down to the sea or off the map, pooling in
@@ -434,6 +663,17 @@ impl World {
                 let h = height.at(fx, fy);
                 // How far up a mountainside: 0 below it, 1 where mountain begins.
                 let high = smoothstep(MOUNT_T - 0.25, MOUNT_T, h);
+                // The open sea along the coast, a beach before it.
+                if let Some(c) = &coast {
+                    let sea = c.strip(fx, fy) + j * 200.0;
+                    if sea > 0.0 {
+                        *g = if sea > 40.0 { G_SEA } else { G_WATER };
+                        continue;
+                    } else if sea > -COAST_BEACH {
+                        *g = G_SAND;
+                        continue;
+                    }
+                }
                 // The mountains' peaks and spurs, ragged at the foot.
                 if h > MOUNT_T - 0.04 && h + (fbm(fx / 40.0, fy / 40.0, 2, s ^ 0xA6) - 0.5) * 0.12 > MOUNT_T {
                     *g = G_MOUNTAIN;
@@ -490,6 +730,11 @@ impl World {
                 };
             }
         });
+        // The fjords' water, cut in sharp to their heads.
+        if let Some(c) = &coast {
+            c.lay(&mut w, s);
+            w.fjord_heads = c.fjords.iter().filter_map(|l| l.last().map(|&(x, y, _)| (x, y))).collect();
+        }
         // The rivers, down their courses. No fords: crossed by bridge or not at all.
         for course in &courses {
             w.lay_river(course);
@@ -1308,20 +1553,32 @@ fn hilliness(x: f32, y: f32, s: u32) -> f32 {
 /// The height of the land at a point, about 0..1: low rolling hills on
 /// broad swells, a little higher at the start, rising gently toward the map's
 /// edges (where the water runs off), and the mountain ranges on that.
-fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))]) -> f32 {
+fn land_height(x: f32, y: f32, half: f32, s: u32, hill: f32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>) -> f32 {
     let home = smoothstep(700.0, 150.0, (x - half).hypot(y - half));
     let broad = fbm(x / 2600.0, y / 2600.0, 3, s ^ 0xB3);
-    let h = 0.16 * hill + 0.08 * broad + 0.04 * home + RANGE_LIFT * range_lift(x, y, half, s, roads);
-    let out = (x.min(y).min(2.0 * half - x).min(2.0 * half - y)).max(0.0);
-    h + TILT * smoothstep(0.0, TILT_SPAN, out)
+    let mut low = 0.16 * hill + 0.08 * broad + 0.04 * home;
+    let (left, top, right, bottom) = (x, y, 2.0 * half - x, 2.0 * half - y);
+    let mut out = left.min(top).min(right).min(bottom).max(0.0);
+    // By the sea the land sinks to the shore, and rises inland from it;
+    // below the sea it is below nothing.
+    if let Some(c) = coast {
+        let sea = c.depth(x, y);
+        if sea > 0.0 {
+            return -0.02 - 0.00003 * sea.min(3000.0);
+        }
+        out = (if c.west { top.min(right).min(bottom) } else { left.min(top).min(right) }).max(0.0).min(-sea);
+        low *= 0.2 + 0.8 * smoothstep(0.0, 400.0, -sea);
+    }
+    low + RANGE_LIFT * range_lift(x, y, half, s, roads, coast) + TILT * smoothstep(0.0, TILT_SPAN, out)
 }
 
 /// How far a mountain range lifts the land at a point, 0..1. Ranges stand
 /// where a slow uplift noise is high, in patches, so they break into massifs
 /// with low ground between; along each, a crest line where a ridged noise
 /// peaks, with peaks and spurs on it. The noise is warped so the ranges bend.
-/// None near the start or on an old road's line.
-fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32))]) -> f32 {
+/// Along a fjord's sides the land rises to mountains too. None near the
+/// start or on an old road's line.
+fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32))], coast: Option<&Coast>) -> f32 {
     let line = |&((ax, ay), (bx, by)): &((f32, f32), (f32, f32))| {
         let (dx, dy) = (bx - ax, by - ay);
         let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
@@ -1334,15 +1591,16 @@ fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32
     let wx = x + (fbm(x / 1800.0, y / 1800.0, 2, s ^ 0xD1) - 0.5) * 1400.0;
     let wy = y + (fbm(x / 1800.0, y / 1800.0, 2, s ^ 0xD2) - 0.5) * 1400.0;
     let uplift = smoothstep(UPLIFT_FROM, UPLIFT_FULL, fbm(wx / UPLIFT_SCALE, wy / UPLIFT_SCALE, 3, s ^ 0xD3));
-    if uplift <= 0.0 {
+    let flank = coast.map_or(0.0, |c| c.flank(x, y));
+    if uplift <= 0.0 && flank <= 0.0 {
         return 0.0;
     }
-    let ridge = smoothstep(RANGE_BAND, 0.0, (fbm(wx / RANGE_SCALE, wy / RANGE_SCALE, 4, s ^ 0xD4) - 0.5).abs());
+    let ridge = (uplift * smoothstep(RANGE_BAND, 0.0, (fbm(wx / RANGE_SCALE, wy / RANGE_SCALE, 4, s ^ 0xD4) - 0.5).abs())).max(flank);
     let crests = 1.0 - (fbm(x / 300.0, y / 300.0, 4, s ^ 0xD5) * 2.0 - 1.0).abs();
     // Saddles: here and there along a range the crest dips below the
     // mountains, a pass across it, so no range closes into a ring.
     let saddle = 0.45 + 0.55 * smoothstep(RANGE_SADDLE.0, RANGE_SADDLE.1, fbm(x / RANGE_SADDLE_SCALE, y / RANGE_SADDLE_SCALE, 2, s ^ 0xD6));
-    clear * uplift * ridge * (0.55 + 0.45 * crests) * saddle
+    clear * ridge * (0.55 + 0.45 * crests) * saddle
 }
 
 /// Chance of a tree at a point. Forest is the rule: where the noise is above

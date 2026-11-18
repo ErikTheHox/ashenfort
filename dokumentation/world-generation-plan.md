@@ -259,6 +259,10 @@ several versions of the generator.
   maps the mountains wall off at most 0.02 % of the land. Old roads on seeds 1 and 2: 26 bridges
   over 579 px of water (every river now runs out at a map edge). Screenshots in
   [world-types/](world-types/README.md).
+- Phase 2: the fjord coast. Seeds 1 and 2 (16384): the sea along the south edge, 2.6 % and 2.5 %
+  of the map; seed 4 along the west. On three 8192 maps 4 to 6 fjords (arms counted), the sea
+  5-6 % of the map, the nearest 1,580 px from the start. Old roads on seeds 1 and 2: 17 bridges
+  over 350 px. Generation 13.2-14.0 s.
 
 ### Sources (second round)
 

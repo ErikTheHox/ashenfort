@@ -120,6 +120,11 @@ pub fn run(args: &Args) {
             let (x, y) = (((top % cells) as f32 + 0.5) * crate::world::RELIEF_CELL as f32, ((top / cells) as f32 + 0.5) * crate::world::RELIEF_CELL as f32);
             shot(&game, &mut renderer, x, y, 1, "map_peak", &args.out);
             shot(&game, &mut renderer, x, y, 4, "map_peak_z4", &args.out);
+            // The heads of the first two fjords, where each ends in a point.
+            for (k, &(x, y)) in game.world.fjord_heads.clone().iter().take(2).enumerate() {
+                shot(&game, &mut renderer, x, y, 1, &format!("map_fjord_{k}"), &args.out);
+                shot(&game, &mut renderer, x, y, 4, &format!("map_fjord_{k}_z4"), &args.out);
+            }
             // How much of the land is what.
             let w = &game.world;
             let mut ground = [0usize; crate::world::GROUND_KINDS];

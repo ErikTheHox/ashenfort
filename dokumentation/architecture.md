@@ -79,7 +79,7 @@ Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from be
 around the town hall is where people walk *between*: they eat at the nearest store, each
 neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
 neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: towers when there are any; else stores, markets and fire pits by day, taverns and fire pits by night).
-Travellers always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per side. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
+Travellers always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per side, but none on the sea's. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
 
 ## The land's height
 
@@ -201,6 +201,22 @@ layers, so it stops nobody. `Game::camping` turns it all off for tests of other 
   `PASS_CLEAR` of each old road's straight line from its gate to the start (full from
   `PASS_FADE`), so every road has its pass. The road's course choice (`lay_old_roads`) counts a
   mountain pixel as far worse than any water.
+
+**The fjord coast** (`world::Coast`, on maps whose half is at least `COAST_MIN`) works in its
+own terms: how far in from the sea's map edge (`a`) and how far along it (`b`); the seed picks
+the south or west edge. `Coast::shore` is the shore's distance in, per pixel along. Each fjord
+is a line (`Coast::line`) of points `FJORD_STEP` apart from the edge inward at a slant, wandering
+by two octaves of noise faded in from the mouth, cut short where it would come within
+`FJORD_CLEAR` of the start or `FJORD_ROAD` (plus its width) of an old road's line; its half width
+narrows from `FJORD_HALF` to nothing, so it ends in a point. A long one may get an arm. `Coast::near`
+is a relief grid of each square's distance from the fjords' water (stamped from the points);
+`land_height` is below 0 where `Coast::depth` says sea, sinks the lowland toward the shore and
+tilts the land up from the sea, and `range_lift` takes `Coast::flank` (a bump peaking
+`FJORD_FLANK` out) as a crest line, with the same saddles. Per pixel, the open sea and its
+beach come from `Coast::strip`; after the pixel pass `Coast::lay` stamps the fjords' water, discs
+along each line, sea in the middle and a shallow band at the ragged edge. `World::gates` holds
+the three gates (`land_gates`) and `World::fjord_heads` the heads, for the tests and the `map`
+scenario's close-ups.
 
 `passable` (not water, not mountain) is what the cost grid, `open_px`, the dead's moves and
 placement go by. `Game::find_raid_from` searches out from the hall on the raid's side;

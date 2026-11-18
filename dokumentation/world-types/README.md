@@ -10,15 +10,27 @@ The atlases are written by `final-defense --headless --scenario map --seed N --o
 (mountain light grey, rock grey-brown, water blue, marsh dull green, old roads orange), darker
 under trees and lighter the higher the land.
 
-## Phase 1: mountains anywhere
+## Mountains anywhere and the fjord coast (phases 1 and 2)
 
-Seed 1 and seed 2. Ranges wind across the map in patches, with saddles; lakes lie in the troughs
-between them; the start in the middle is clear, and the four old roads come in from the edges
-through the passes left for them.
+Seeds 1 and 2: the sea along the south edge, fjords cut in from it between mountain walls, each
+ending in a point; a fork on seed 2. Ranges wind across the map in patches, with saddles; lakes
+lie in the troughs between them; the start in the middle is clear, and the three old roads come
+in from the land edges through the passes left for them.
 
 ![Seed 1](atlas_seed1.png)
 
 ![Seed 2](atlas_seed2.png)
+
+Seed 4: the sea along the west edge.
+
+![Seed 4](atlas_seed4.png)
+
+A fjord's head on seed 4, close up and from further out: it narrows to a point, a strip of
+shore below the mountain walls.
+
+![Fjord head](fjord_head.png)
+
+![Fjord, further out](fjord_z4.png)
 
 The highest peak of seed 2 at midsummer, and from further out:
 

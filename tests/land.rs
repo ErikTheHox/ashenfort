@@ -52,3 +52,28 @@ fn the_land_hangs_together() {
         assert!(mountain < 0.10, "seed {seed}: mountains cover {:.1}% of the map", mountain * 100.0);
     }
 }
+
+/// The fjord coast: the sea along the south or west edge, its fjords ending
+/// in a point well away from the start, and the sea a small part of the map.
+#[test]
+fn the_fjords_end_away_from_the_start() {
+    for seed in 1..=3 {
+        let w = World::generate(8192, seed);
+        assert!(!w.fjord_heads.is_empty(), "seed {seed}: no fjord");
+        let half = w.size as f32 / 2.0;
+        let (mut sea, mut nearest) = (0usize, f32::MAX);
+        for y in (0..w.size).step_by(2) {
+            for x in (0..w.size).step_by(2) {
+                if w.ground[w.idx(x, y)] == G_SEA {
+                    sea += 1;
+                    nearest = nearest.min((x as f32 - half).hypot(y as f32 - half));
+                }
+            }
+        }
+        let share = sea as f32 / ((w.size / 2) * (w.size / 2)) as f32;
+        eprintln!("seed {seed}: {} fjords, sea {:.1}% of the map, nearest {nearest:.0} px from the start", w.fjord_heads.len(), share * 100.0);
+        assert!(share < 0.15, "seed {seed}: the sea is {:.1}% of the map", share * 100.0);
+        assert!(nearest > 1000.0, "seed {seed}: the sea comes within {nearest:.0} px of the start");
+        assert_eq!(w.roads(), 3, "seed {seed}: no old road from the sea");
+    }
+}
