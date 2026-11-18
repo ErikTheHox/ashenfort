@@ -124,8 +124,9 @@ Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the t
 the game menu lists them all. Click one and press a key; an action that had that key takes the
 old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
-`SETTINGS` holds the pixel size, fullscreen, the autosave (on or off) and the sound effects'
-volume (a click steps it 0, 2, 4 ... 10; 0 is off). Both are kept in `settings.txt` beside the
+`SETTINGS` holds the pixel size, fullscreen, the autosave (on or off), the sound effects'
+volume and the ambience's (the town, forest and river beds, work and animals) - a click steps
+each 0, 2, 4 ... 10; 0 is off. Both are kept in `settings.txt` beside the
 saves, read at start and written on every change.
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
@@ -181,7 +182,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 133 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 134 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the

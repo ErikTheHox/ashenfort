@@ -3175,6 +3175,28 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
+/// The builders cheer only for the first building of its kind finished:
+/// two houses built one after the other, one cheer heard.
+#[test]
+fn a_cheer_only_for_the_first_of_a_kind() {
+    use final_defense::sim::noise::Noise;
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    for x in [200.0, 320.0] {
+        game.apply(Command::Place(pose(Kind::House, x, 340.0, 0.0, -1.0))).unwrap();
+    }
+    let mut cheers = 0;
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        cheers += game.sounds.drain(..).filter(|h| h.noise == Noise::Finished).count();
+    }
+    let houses = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House && b.built).count();
+    assert_eq!((houses, cheers), (2, 1), "both built, one cheer");
+}
+
 /// The ends of every wall laid, as clicked, are remembered for the wall
 /// tool to snap to - each once, however many walls meet there.
 #[test]
