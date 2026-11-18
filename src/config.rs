@@ -322,7 +322,7 @@ pub const START_BARRELS: u32 = 10;
 /// carts for one in CART_PEOPLE and horse carts for one in HORSE_CART_PEOPLE.
 pub const CARPENTER_PEOPLE: usize = 40;
 pub const CART_PEOPLE: u32 = 25;
-pub const HORSE_CART_PEOPLE: u32 = 60;
+pub const HORSE_CART_PEOPLE: u32 = 30;
 /// A hauler with a cart carries CART_LOADS times as much; with a horse cart
 /// HORSE_CART_LOADS times, at HORSE_CART_PACE. A horse cart needs one of
 /// the spare horses - those not at a mine's gin - fed that day.

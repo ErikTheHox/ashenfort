@@ -538,7 +538,7 @@ pub const CART_YARD_ROWS: [f32; 3] = [-8.0, 0.0, 8.0];
 pub const CART_YARD_U: f32 = 31.0;
 /// Where a logistics center's horses stand at the rail, along its front (u),
 /// and how far out (v, past the front).
-pub const RAIL_SPOTS: [f32; 4] = [-12.0, -7.0, 7.0, 12.0];
+pub const RAIL_SPOTS: [f32; 8] = [-15.5, -12.0, -8.5, -5.0, 5.0, 8.5, 12.0, 15.5];
 pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
@@ -855,7 +855,8 @@ impl Kind {
     pub fn jobs(self) -> u8 {
         match self {
             Kind::Farm => 4,
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
+            Kind::Logistics => 6,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery => 2,
             Kind::Well | Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
             Kind::DrainMill => DRAIN_CREW,
@@ -2511,11 +2512,11 @@ impl Pose {
             Kind::Logistics => {
                 // The hitching rail, on posts, with a gap at the door; and hay
                 // set out under it for the horses tied there.
-                for u in -14i32..=14 {
+                for u in -16i32..=16 {
                     if (-2..=2).contains(&u) {
                         continue;
                     }
-                    let post = u % 4 == 0 || u.abs() == 14 || u.abs() == 3;
+                    let post = u % 4 == 0 || u.abs() == 16 || u.abs() == 3;
                     put(u as f32, front + RAIL_OUT - 3.0, if post { M_LOGS } else { M_FRAME });
                 }
                 for &u in &RAIL_SPOTS {
