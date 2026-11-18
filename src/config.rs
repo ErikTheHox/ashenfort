@@ -667,6 +667,16 @@ pub const TOWER_ARCHERS: usize = 4;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.5;
 pub const WALL_REACH: f32 = 1.25;
+/// Stairs up to a wall's walkway (on its inside): STAIR_WIDTH along the
+/// wall, sticking out STAIR_DEPTH, one each side of a gatehouse, one near
+/// each end and none STAIR_EVERY from the next. A soldier climbs them at
+/// STAIR_PACE of their pace. On the walkway a company stands in files
+/// WALL_FILE apart along it, the front line on the outer half.
+pub const STAIR_WIDTH: f32 = 6.0;
+pub const STAIR_DEPTH: f32 = 6.0;
+pub const STAIR_EVERY: f32 = 160.0;
+pub const STAIR_PACE: f32 = 0.5;
+pub const WALL_FILE: f32 = 4.0;
 pub const GUARD_MAX: usize = 12;
 pub const GUARD_PAY: u32 = 1;
 pub const GUARD_FUNDED: u32 = 4;
