@@ -48,16 +48,18 @@ pub fn atlas(w: &World, path: &Path) {
     for cy in 0..n {
         for cx in 0..n {
             let mid = w.idx(cx * c + c / 2, cy * c + c / 2);
-            let mut g = w.ground[mid];
+            let (mut g, mut road) = (w.ground[mid], false);
             for y in cy * c..cy * c + c {
                 for x in cx * c..cx * c + c {
                     let h = w.ground[y * w.size + x];
-                    if is_water(h) || (h == G_DITCH && !is_water(g)) || (h == G_ROAD && passable(g)) {
+                    if is_water(h) || (h == G_DITCH && !is_water(g)) {
                         g = h;
                     }
+                    road |= is_road(h, w.wear[y * w.size + x]);
                 }
             }
-            let col: [f32; 3] = match g {
+            let road = road && passable(g);
+            let col: [f32; 3] = if road { [190.0, 130.0, 70.0] } else { match g {
                 G_MOUNTAIN => [150.0, 150.0, 160.0],
                 G_SEA | G_DEEP => [30.0, 60.0, 100.0],
                 G_WATER => [50.0, 95.0, 145.0],
@@ -65,12 +67,11 @@ pub fn atlas(w: &World, path: &Path) {
                 G_MARSH => [85.0, 105.0, 75.0],
                 G_ROCK | G_COAL | G_IRON | G_GRAVEL => [125.0, 115.0, 105.0],
                 G_SAND => [200.0, 190.0, 140.0],
-                G_ROAD => [190.0, 130.0, 70.0],
                 G_GRASS_DRY => [140.0, 140.0, 75.0],
                 G_DIRT => [130.0, 100.0, 70.0],
                 _ => [75.0, 125.0, 55.0],
-            };
-            let tree = if w.canopy[mid] != 0 && passable(g) && g != G_ROAD { 0.75 } else { 1.0 };
+            } };
+            let tree = if w.canopy[mid] != 0 && passable(g) && !road { 0.75 } else { 1.0 };
             let lit = tree * (0.75 + 0.6 * w.relief[cy * n + cx] as f32 / 255.0);
             f.px[cy * n + cx] = [(col[0] * lit).min(255.0) as u8, (col[1] * lit).min(255.0) as u8, (col[2] * lit).min(255.0) as u8, 255];
         }
@@ -1929,12 +1930,12 @@ fn ui_shots(game: Game, args: &Args) {
     // A house marked in the forest near the town: its outline over the trees.
     let hall = session.game.hall.and_then(|h| session.game.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y));
     if let Some((hx, hy)) = hall {
-        let spot = (0..64).map(|k| (hx + 60.0 + (k % 8) as f32 * 30.0, hy - 120.0 + (k / 8) as f32 * 30.0)).find(|&(x, y)| {
+        let house = |k: i32| Pose { mirror: false, span: 0, kind: Kind::House, x: (hx + 60.0 + (k % 8 * 30) as f32).floor() + 0.5, y: (hy - 120.0 + (k / 8 * 30) as f32).floor() + 0.5, dx: 0.0, dy: 1.0 };
+        let spot = (0..64).map(house).find(|p| {
             let w = &session.game.world;
-            w.canopy[w.idx(x as usize, y as usize)] != 0 && session.game.check_place(&Pose { mirror: false, span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: 0.0, dy: 1.0 }).is_ok()
+            w.canopy[w.idx(p.x as usize, p.y as usize)] != 0 && session.game.check_place(p).is_ok()
         });
-        if let Some((x, y)) = spot {
-            let pose = Pose { mirror: false, span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: 0.0, dy: 1.0 };
+        if let Some(pose) = spot {
             if session.game.place(pose).is_ok() {
                 let was = (session.cam.x, session.cam.y, session.cam.zoom);
                 (session.cam.x, session.cam.y, session.cam.zoom) = (pose.x, pose.y, 1);

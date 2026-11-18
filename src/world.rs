@@ -1149,8 +1149,10 @@ impl World {
         }
     }
 
-    /// Lays the old roads: from each gate, winding gently, in to the edge of
-    /// the starting glade, through the passes the mountains leave them. Where a
+    /// Lays the old roads: from each gate, winding gently, in to the middle of
+    /// the map, where they all cross, through the passes the mountains leave
+    /// them. They are worn paths like any other (`lay_road`): built over,
+    /// walked on, and grown over where nobody walks them. Where a
     /// road meets water an old wooden bridge carries it across; everywhere else
     /// the water is for the villagers to bridge.
     fn lay_old_roads(&mut self) {
@@ -1158,22 +1160,20 @@ impl World {
         let routes: Vec<Vec<(f32, f32)>> = (0..self.roads()).map(|road| vec![self.gate(road), (half, half)]).collect();
         for (road, legs) in routes.iter().enumerate() {
             // The road's course, point by point, for one way of winding: leg
-            // by leg, the last ending a little way out from the start, where
-            // the town will reach it.
+            // by leg, the last running on to the middle, where the roads cross.
             let course = |way: u32| -> Vec<(f32, f32)> {
                 let mut out = Vec::new();
                 for (k, pair) in legs.windows(2).enumerate() {
                     let (from, to) = (pair[0], pair[1]);
-                    let len = (to.0 - from.0).hypot(to.1 - from.1);
-                    let (ux, uy) = ((to.0 - from.0) / len, (to.1 - from.1) / len);
-                    let length = if k == legs.len() - 2 { len - 110.0 } else { len };
+                    let length = (to.0 - from.0).hypot(to.1 - from.1);
+                    let (ux, uy) = ((to.0 - from.0) / length, (to.1 - from.1) / length);
                     let winds = legs.len() == 2 || k != 1;
                     let steps = (length / 1.5) as usize;
                     out.extend((0..=steps).map(|s| {
                         let along = s as f32 / steps as f32 * length;
                         // Wide sweeps, with tighter bends on top. The sweeps settle
                         // over the first and last stretch so the road meets its gate,
-                        // its pass and the glade; the bends go on winding almost to the end.
+                        // its pass and the middle; the bends go on winding almost to the end.
                         let lane = road as f32 + way as f32 * 11.0 + k as f32 * 37.0;
                         let sweep = (fbm(along / 520.0, lane * 3.7, 3, self.seed ^ 0x32) - 0.5) * 2.0 * 400.0;
                         let bend = (fbm(along / 110.0, lane * 5.3, 2, self.seed ^ 0x33) - 0.5) * 2.0 * 70.0;
@@ -1399,15 +1399,13 @@ impl World {
         })
     }
 
-    /// One step of an old road: a round patch of packed earth six pixels across.
+    /// One step of an old road: a round patch six pixels across worn to the
+    /// full, the ground under it as it was - it fades like any path.
     fn lay_road(&mut self, (cx, cy): (f32, f32)) {
         for (ox, oy) in (-2i32..=3).flat_map(|ox| (-2i32..=3).map(move |oy| (ox, oy))).filter(|&(ox, oy)| (2 * ox - 1).pow(2) + (2 * oy - 1).pow(2) <= 36) {
             let (x, y) = (cx as i32 + ox, cy as i32 + oy);
-            if self.inside(x, y) {
-                let i = self.idx(x as usize, y as usize);
-                if passable(self.ground[i]) {
-                    self.ground[i] = G_ROAD;
-                }
+            if self.inside(x, y) && passable(self.ground[self.idx(x as usize, y as usize)]) {
+                self.add_wear(x as usize, y as usize, u8::MAX);
             }
         }
     }
@@ -1571,7 +1569,7 @@ impl World {
         let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
         // Above the treeline, high on the mountainsides, nothing grows.
         let treeline = 1.0 - smoothstep(MOUNT_T - 0.3, MOUNT_T - 0.13, self.height(x, y));
-        forest_density(x, y, self.size as f32 / 2.0, self.seed) * TREE_FACTOR[g as usize] * treeline
+        forest_density(x, y, self.seed) * TREE_FACTOR[g as usize] * treeline
     }
 
     /// Grows a tree of the given crown radius; its species follows the region.
@@ -1595,8 +1593,8 @@ impl World {
                     continue;
                 }
                 let i = self.idx(x as usize, y as usize);
-                // No crown hangs over water, a stream or an old road.
-                if is_water(self.ground[i]) || self.ground[i] == G_DITCH || self.ground[i] == G_ROAD {
+                // No crown hangs over water, a stream or a road.
+                if is_water(self.ground[i]) || self.ground[i] == G_DITCH || is_road(self.ground[i], self.wear[i]) {
                     continue;
                 }
                 // Lit from the north-west, dark rim on the far side.
@@ -1977,16 +1975,10 @@ fn range_lift(x: f32, y: f32, half: f32, s: u32, roads: &[((f32, f32), (f32, f32
 /// Chance of a tree at a point. Forest is the rule: where the noise is above
 /// its middle the canopy is closed, a narrow band below that is open woodland,
 /// and only the rest - and a small glade around the start - is open ground.
-fn forest_density(x: f32, y: f32, half: f32, seed: u32) -> f32 {
-    let d = ((x - half).powi(2) + (y - half).powi(2)).sqrt();
+fn forest_density(x: f32, y: f32, seed: u32) -> f32 {
     let f = fbm(x / 480.0, y / 480.0, 4, seed ^ 0xAA);
-    // Open within ~80 px of the start, thinning forest out to ~190: the first
-    // houses are built of the trees that stand where the town will be.
-    let glade = (1.0 - (d - 80.0) / 110.0).clamp(0.0, 1.0);
-    // Whatever the noise says, there are woods around the start: thickest
-    // some 350 px out, where the town's timber will come from.
-    let home_woods = (1.0 - (d - 350.0).abs() / 350.0).max(0.0);
-    let v = f - 0.36 - glade * 0.6 + home_woods * 0.22;
+    // (Nothing special about the middle: the player picks where to settle.)
+    let v = f - 0.36;
     // A few lone trees everywhere.
     let lone = if hash2(x as u32 / 24, y as u32 / 24, seed ^ 0xBB).is_multiple_of(7) { 0.035 } else { 0.004 };
     (v * 20.0).clamp(lone, 1.0)

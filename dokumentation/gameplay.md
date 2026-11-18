@@ -25,9 +25,10 @@ and the garrisons use what is in their own store. Only tools wear out where they
 ## The land
 
 Forest is the land's default state: dense, closed forest covers more than half of the 16384×16384
-pixel map, right up to the small glade where the game starts - small enough that the first
-houses are built of the trees standing where the town will be. Each kind of ground behaves
-differently.
+pixel map, with open land where it happens to fall - nothing special about the middle, where the
+old roads cross (since 2026-11-18 there is no glade there, nor a band of thicker forest round
+it): you pick where to settle, and the first houses are built of the trees standing where the
+town will be. Each kind of ground behaves differently.
 
 | Ground | Farming | Walking | Notes |
 |---|---|---|---|
@@ -111,11 +112,11 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
 - **Lie of the land:** rolling hills on broad swells, rising gently toward the map's edges, a
   little higher at the start; the mountain ranges on that. Slopes are shaded, faintly on the
   lowland and strongly high up.
-- **Rivers** are where the rain runs. It falls everywhere (more on the heights, none on the
-  starting glade) and runs downhill to the sea or off the map's edge. Wherever enough of it
+- **Rivers** are where the rain runs. It falls everywhere (more on the heights, none at the
+  middle of the map) and runs downhill to the sea or off the map's edge. Wherever enough of it
   gathers there is a river: streams rise in the mountains and hills, join, and grow wider
-  toward their mouths, wandering in meanders. Water runs round the start, so no river comes
-  through the starting glade. Fishing docks stand on rivers' banks, or on a lake's; the
+  toward their mouths, wandering in meanders. Water runs round the middle, so no river comes
+  through where the old roads cross. Fishing docks stand on rivers' banks, or on a lake's; the
   villagers found one only on water of at least 2,000 pixels in one body. No pond is smaller
   than a house: water in a patch under 400 pixels is marsh, and so is its sand shore.
 - **Streams** (since 2026-11-18): above each river runs its stream, from a trickle one or two
@@ -179,10 +180,12 @@ fisher out in the boat is not called to other work until back ashore. Pointing a
 left in its waters.
 
 Old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in to the
-edge of the starting glade: one from each side but the sea's, each through the pass the
-mountains leave along its line.
-They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
-them, and nothing is built or sown on them. An old road is six pixels across. Roads never run
+middle of the map, where they all cross: one from each side but the sea's, each through the pass
+the mountains leave along its line.
+They are worn paths, six pixels across, as worn as a path gets when the map is made (since
+2026-11-18; before, they were packed for good and nothing could be built on them): as quick to
+walk as any well-trodden road, built on and walked over like any ground, no tree on them while
+they are worn - and they fade back to grass, and in time to forest, where nobody walks them. Roads never run
 through water, and they bridge it as little as they can:
 - Of 24 ways each road could wind, it takes the one with least water to cross, and never one over
   a mountain. Each bridge counts
@@ -206,7 +209,7 @@ Cart wheels wear ruts into the ground: two thin lines either side of the way a c
 darker and wetter than the road. One cart leaves nothing to see; ruts show where carts keep
 coming, broken and deeper in some places than others, and fill in again within days once the
 carts stop. Carts keep closer to the line of their way than walkers do, so their wheels run in
-the same ruts. The old roads have two ruts for good. In snow the ruts are slush; after rain
+the same ruts. In snow the ruts are slush; after rain
 they hold puddles. Ruts are only to look at: they change nobody's way or pace.
 
 Trees grow back on land that is left alone, and foresters plant a sapling wherever they fell a

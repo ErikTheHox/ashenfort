@@ -1907,6 +1907,17 @@ Answered:
   Work lines: Only when clicked (Recommended)
   Riders: All horse-drawn (Recommended)
 
+2026-11-18 20:49 UTC
+When a house/anyConstruction is place in the forest soem overlay is needed to show where they are. this is done in any game wher eyou can place a house over trees it is so we know wher we can place constructions in the future and it actually worked! Lets make the nights shorter, move when people go the "night" mode 1h later.
+Lets rething the current "default roads" that leads to town. lets let the all cross in the middle, but they should not block costruction, they will behave as normal roads. and  the circle in the middle drop it, it was nice during testing, but i want to select my spawn i want to pick where i live and not some strange algorithm.
+
+2026-11-18 20:52 UTC
+Answered:
+  Old roads: Ordinary worn paths
+  Circle: Drop both (Recommended)
+  Night: Only the bedtime (Recommended)
+  Overlay: Always, until cleared (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
