@@ -72,6 +72,8 @@ pub enum Key {
     WarMap,
     /// Enter: builds the wall or moat drawn out.
     Confirm,
+    /// The debug view on or off: ranges of buildings and companies on guard.
+    Debug,
 }
 
 /// What the player did this frame.
@@ -1486,6 +1488,9 @@ pub struct Session {
     /// The company picked out (its id): its soldiers marked, its order menu
     /// at the bottom left.
     pub picked: Option<u32>,
+    /// The debug view: the reach of the building pointed at or pinned, and
+    /// of every company on guard.
+    pub debug: bool,
     /// The size of the next company to hire, in a garrison's panel.
     pub hire_size: u8,
     /// A company whose disbanding waits for a second click on the war panel,
@@ -1610,6 +1615,7 @@ impl Session {
             pinned: None,
             watched: None,
             picked: None,
+            debug: false,
             hire_size: HIRE_SIZE,
             disbanding: None,
             war_page: 0,
@@ -1703,6 +1709,7 @@ impl Session {
                     self.say(if self.snap { "HOUSES SNAP INTO ROWS" } else { "HOUSES GO WHERE YOU PUT THEM" });
                 }
                 Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
+                Key::Debug => self.debug = !self.debug,
                 Key::Flip(way) => {
                     if let Tool::Build(kind) = self.tool {
                         if kind.symmetric() {
@@ -2198,6 +2205,9 @@ impl Session {
             // The rally flags and the spawn point; and a flag in hand.
             self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
             self.draw_picked(target);
+            if self.debug {
+                self.draw_ranges(target, hovered);
+            }
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
@@ -2483,6 +2493,45 @@ impl Session {
     /// green for good, and a faint orange where another farm already reaches
     /// (faint, because neighbours can work such ground together). Forest is
     /// tinted thinly: good land, once the trees are cleared.
+    /// The debug view's rings: the main reach of the building pointed at and
+    /// of the one pinned, and the guard reach of every company on guard -
+    /// round its post when out, round its garrison when at home.
+    fn draw_ranges(&self, frame: &mut Frame, hovered: Option<u16>) {
+        for i in [hovered, self.pinned].into_iter().flatten() {
+            let Some(b) = self.game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
+            let reach = match b.kind() {
+                Kind::Farm => Some(self.game.farm_land(b.pose.x, b.pose.y, Some(i)).1 as f32),
+                Kind::Dock => Some(DOCK_REACH),
+                Kind::Market => Some(MARKET_REACH),
+                Kind::DrainMill => Some(DRAIN_REACH),
+                Kind::Tower => Some(BOW_RANGE * TOWER_REACH),
+                Kind::Ballista => Some(BALLISTA_RANGE),
+                k if crate::sim::war::is_garrison(k) => Some(GUARD_REACH),
+                k if k.is_store() => Some(STORE_REACH),
+                _ => None,
+            };
+            if let Some(r) = reach {
+                self.draw_ring(frame, (b.pose.x, b.pose.y), r, [120, 220, 250]);
+            }
+        }
+        for c in self.game.companies.iter().filter(|c| c.order == Order::Guard) {
+            let home = self.game.buildings.get(c.home as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y));
+            if let Some(at) = if c.out { Some(c.post) } else { home } {
+                self.draw_ring(frame, at, GUARD_REACH, [250, 120, 100]);
+            }
+        }
+    }
+
+    /// A ring of the given radius round a world point.
+    fn draw_ring(&self, frame: &mut Frame, (x, y): (f32, f32), r: f32, colour: [u8; 3]) {
+        let steps = ((r * 7.0 / self.cam.zoom as f32) as i32).max(24);
+        for k in 0..steps {
+            let a = k as f32 / steps as f32 * std::f32::consts::TAU;
+            let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x + a.cos() * r, y + a.sin() * r);
+            frame.blend(fx, fy, colour, 230);
+        }
+    }
+
     fn draw_aura(&self, x: f32, y: f32, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;

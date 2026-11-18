@@ -80,6 +80,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `Q` `E` | Turn the building being placed, to any angle |
 | `R` `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead, `R` one way and `F` the other |
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
+| `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT`. `Esc` closes it (or goes back from a page in it) |
 | `Space`, or the `II` button | Pause |
