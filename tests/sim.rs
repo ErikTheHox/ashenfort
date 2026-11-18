@@ -3184,7 +3184,7 @@ fn the_dead_climb_a_wall_slowly() {
 #[test]
 fn the_wheel_zooms_and_f_flips() {
     use final_defense::render::Frame;
-    use final_defense::settings::{Action, Settings};
+    use final_defense::settings::Settings;
     use final_defense::ui::{Input, Key, Session, Tool};
     let mut session = Session::new(64, 66);
     // (With no town hall, the hall is all there is to build.)
@@ -3196,7 +3196,7 @@ fn the_wheel_zooms_and_f_flips() {
     let (zoom, a0) = (session.cam.zoom, session.angle);
     session.frame(&Input { mx: 240, my: 130, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
     assert!(session.cam.zoom != zoom && session.angle == a0, "zoomed, not turned: zoom {} -> {}, angle {}", zoom, session.cam.zoom, session.angle);
-    let f = |s: &mut Session, w: &mut Frame, u: &mut Frame| s.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip(-1)], ..Default::default() }, 0.0, w, u);
+    let f = |s: &mut Session, w: &mut Frame, u: &mut Frame| s.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip], ..Default::default() }, 0.0, w, u);
     f(&mut session, &mut world, &mut ui);
     assert!(session.angle == a0 + std::f32::consts::FRAC_PI_2 && !session.mirror, "a house looks the same flipped: F turns it a quarter");
     session.pick(Tool::Build(Kind::Leatherworker));
@@ -3206,7 +3206,7 @@ fn the_wheel_zooms_and_f_flips() {
     f(&mut session, &mut world, &mut ui);
     assert!(session.mirror == before, "and back");
     let a0 = session.angle;
-    assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" && *a != Action::Game(Key::Flip(1))), "no R");
+    assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
     assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
 }

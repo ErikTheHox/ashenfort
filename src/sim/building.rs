@@ -1073,7 +1073,7 @@ pub struct Pose {
     pub y: f32,
     pub dx: f32,
     pub dy: f32,
-    /// Flipped side to side (R/F as it is placed): everything on its left
+    /// Flipped side to side (F as it is placed): everything on its left
     /// is on its right.
     pub mirror: bool,
 }

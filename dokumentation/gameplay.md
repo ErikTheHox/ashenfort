@@ -222,8 +222,9 @@ midday, none at night.
 
 ## Buildings
 
-You mark a site at any position and any angle: the mouse wheel turns the building in hand
-(Ctrl + wheel zooms), `Q`/`E` turn it smoothly, `R`/`F` flip it side to side (or, if it looks the same flipped, turn it a quarter), and pressing and dragging aims the door.
+You mark a site at any position and any angle: `Q`/`E` turn the building in hand smoothly
+(about a quarter turn a second; the mouse wheel only zooms), `F` flips it side to side (or, if it
+looks the same flipped, turns it a quarter), and pressing and dragging aims the door.
 Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
 the work stops. Trees felled to clear a site count toward its timber. Building takes time: a
 house is most of a day's work for three people, and the trades' buildings, stores and bridges

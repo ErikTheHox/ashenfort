@@ -67,7 +67,7 @@ pub enum Key {
     Snap,
     /// R and F: flips the building in hand side to side - or, if it looks
     /// the same flipped, turns it a quarter, one way or the other.
-    Flip(i8),
+    Flip,
     /// The war map on or off.
     WarMap,
     /// Enter: builds the wall or moat drawn out.
@@ -1755,7 +1755,7 @@ impl Session {
                 // F flips the building in hand side to side (for a wall or
                 // moat, which side faces the dead); one that looks the same
                 // flipped turns a quarter instead.
-                Key::Flip(_) => {
+                Key::Flip => {
                     if let Tool::Build(kind) = self.tool {
                         if kind.laid() || !kind.symmetric() {
                             self.mirror = !self.mirror;
@@ -3471,9 +3471,9 @@ impl Session {
                     Some(_) => "DRAG THE MARKERS - ENTER OR A CLICK ON IT BUILDS - F: ITS OUTSIDE",
                 }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
-                if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - SCROLL TO TURN - J: SNAP INTO ROWS" }
+                if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
             } else {
-                "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"
+                "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
         } else if g.grace_left() > 0 {
