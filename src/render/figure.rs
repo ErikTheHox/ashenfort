@@ -29,6 +29,12 @@ pub enum Act {
     Pump,
     /// A hand turning a handle round: a grindstone or a windlass.
     Crank,
+    /// A blade drawn back and forth: sawing, or a plane.
+    Saw,
+    /// A paddle stirred round: a vat or a tanning pit.
+    Stir,
+    /// Short strokes side to side: scraping a hide.
+    Scrape,
 }
 
 /// What a soldier carries: nothing, a spear with a shield on the left arm,
@@ -56,6 +62,9 @@ impl Act {
             Act::Mow => (MOW.len() as u32, 3.0),
             Act::Pump => (PUMP.len() as u32, 3.0),
             Act::Crank => (CRANK.len() as u32, 6.0),
+            Act::Saw => (SAW.len() as u32, 5.0),
+            Act::Stir => (STIR.len() as u32, 3.0),
+            Act::Scrape => (SCRAPE.len() as u32, 6.0),
         }
     }
 }
@@ -94,6 +103,9 @@ const SOW: [(i32, i32, i32); 3] = [(0, 1, 1), (1, 1, 2), (1, 0, 2)];
 const MOW: [(i32, i32, i32); 3] = [(1, 1, 3), (0, 1, 4), (-1, 1, 3)];
 const PUMP: [(i32, i32, i32); 2] = [(0, 1, 2), (0, 1, 1)];
 const CRANK: [(i32, i32, i32); 4] = [(1, 0, 1), (1, 1, 1), (0, 1, 1), (-1, 1, 1)];
+const SAW: [(i32, i32, i32); 2] = [(0, 1, 3), (0, 1, 1)];
+const STIR: [(i32, i32, i32); 4] = [(1, 1, 3), (0, 1, 3), (-1, 1, 3), (0, 1, 2)];
+const SCRAPE: [(i32, i32, i32); 2] = [(1, 1, 2), (-1, 1, 2)];
 
 const SKIN: Rgb = [204, 164, 124];
 const SHIELD: Rgb = [150, 44, 40];
@@ -132,6 +144,9 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
         Act::Mow => Some(MOW[f.step as usize % MOW.len()]),
         Act::Pump => Some(PUMP[f.step as usize % PUMP.len()]),
         Act::Crank => Some(CRANK[f.step as usize % CRANK.len()]),
+        Act::Saw => Some(SAW[f.step as usize % SAW.len()]),
+        Act::Stir => Some(STIR[f.step as usize % STIR.len()]),
+        Act::Scrape => Some(SCRAPE[f.step as usize % SCRAPE.len()]),
         _ => None,
     };
     // Walking empty-handed, the arms swing in turn: one hand forward and the
@@ -172,7 +187,8 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
                 // The hand, and the seed flying from it.
                 Act::Sow if tip => SEED,
                 Act::Sow => SKIN,
-                Act::Pump | Act::Crank => SHAFT,
+                Act::Pump | Act::Crank | Act::Stir => SHAFT,
+                Act::Saw | Act::Scrape => STEEL,
                 _ if tip => STEEL,
                 _ => SHAFT,
             };

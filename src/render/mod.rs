@@ -1053,6 +1053,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                         Labour::Hammer => Act::Hammer,
                         Labour::Pump => Act::Pump,
                         Labour::Grind => Act::Crank,
+                        Labour::Saw => Act::Saw,
+                        Labour::Stir => Act::Stir,
+                        Labour::Scrape => Act::Scrape,
                         Labour::Fetch | Labour::Quench => Act::Stand,
                     };
                     (act, Some(n.look))
@@ -1116,7 +1119,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
             // Sparks off the anvil as the hammer comes down, and off the grindstone.
-            if yard_work.is_some_and(|(l, at)| at && matches!(l, Labour::Hammer | Labour::Grind)) && step % 2 == 1 {
+            if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith)) && yard_work.is_some_and(|(l, at)| at && matches!(l, Labour::Hammer | Labour::Grind)) && step % 2 == 1 {
                 let (sx, sy) = cam.to_frame(frame.w, frame.h, n.look.0, n.look.1);
                 for k in 0..1 + hash2(n.id, (time * 8.0) as u32, 0x5A) % 3 {
                     let h = hash2(n.id, k + (time * 8.0) as u32, 0x5B);
