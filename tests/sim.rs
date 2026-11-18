@@ -3177,11 +3177,14 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
-/// With a building in hand the wheel only zooms; R and F turn it 15
-/// degrees a press, onto those steps.
+/// With a building in hand the wheel only zooms; F flips it (a
+/// leatherworker's is not the same flipped), a second F flips it back, and
+/// one that looks the same flipped (a house) turns a quarter instead; there
+/// is no R; and Q/E turn it at TURN_SPEED, about a quarter turn a second.
 #[test]
-fn the_wheel_zooms_and_r_turns() {
+fn the_wheel_zooms_and_f_flips() {
     use final_defense::render::Frame;
+    use final_defense::settings::{Action, Settings};
     use final_defense::ui::{Input, Key, Session, Tool};
     let mut session = Session::new(64, 66);
     // (With no town hall, the hall is all there is to build.)
@@ -3193,12 +3196,19 @@ fn the_wheel_zooms_and_r_turns() {
     let (zoom, a0) = (session.cam.zoom, session.angle);
     session.frame(&Input { mx: 240, my: 130, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
     assert!(session.cam.zoom != zoom && session.angle == a0, "zoomed, not turned: zoom {} -> {}, angle {}", zoom, session.cam.zoom, session.angle);
-    for _ in 0..2 {
-        session.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip(1)], ..Default::default() }, 0.0, &mut world, &mut ui);
-    }
-    assert!((session.angle - a0 - 2.0 * TURN_STEP).abs() < 1e-4, "two steps of 15 degrees: {}", session.angle);
-    session.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip(-1)], ..Default::default() }, 0.0, &mut world, &mut ui);
-    assert!((session.angle - a0 - TURN_STEP).abs() < 1e-4, "and one back");
+    let f = |s: &mut Session, w: &mut Frame, u: &mut Frame| s.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip(-1)], ..Default::default() }, 0.0, w, u);
+    f(&mut session, &mut world, &mut ui);
+    assert!(session.angle == a0 + std::f32::consts::FRAC_PI_2 && !session.mirror, "a house looks the same flipped: F turns it a quarter");
+    session.pick(Tool::Build(Kind::Leatherworker));
+    let (a1, before) = (session.angle, session.mirror);
+    f(&mut session, &mut world, &mut ui);
+    assert!(session.mirror != before && session.angle == a1, "F flips a leatherworker's, not turns it");
+    f(&mut session, &mut world, &mut ui);
+    assert!(session.mirror == before, "and back");
+    let a0 = session.angle;
+    assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" && *a != Action::Game(Key::Flip(1))), "no R");
+    session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
+    assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
 }
 
 /// The builders cheer only for the first building of its kind finished:
