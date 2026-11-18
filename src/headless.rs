@@ -1949,6 +1949,11 @@ fn ui_shots(game: Game, args: &Args) {
         let (mut f, mut u) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
         session.frame(&input, 0.0, &mut f, &mut u);
     };
+    // (A wall laid before, below it: its ends show as snap points.)
+    session.game.set_stock(Cargo::Wood, session.game.stock(Cargo::Wood).max(200));
+    if let Err(e) = session.game.apply(crate::sim::Command::PlaceLine(Kind::Wall, (cx + 20.0, cy + 75.0), None, (cx + 130.0, cy + 70.0), false)) {
+        println!("  could not lay the wall below: {e}");
+    }
     let (a, b, bend) = ((cx - 90.0, cy + 10.0), (cx + 90.0, cy + 30.0), (cx, cy - 35.0));
     drive(&mut session, a, true, true);
     drive(&mut session, b, false, true);

@@ -3127,6 +3127,22 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
+/// The ends of every wall laid, as clicked, are remembered for the wall
+/// tool to snap to - each once, however many walls meet there.
+#[test]
+fn wall_ends_are_remembered_for_snapping() {
+    let mut game = bare_game(12);
+    game.place_built(pose(Kind::TownHall, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.set_stock(Cargo::Wood, 500);
+    game.apply(Command::PlaceLine(Kind::Wall, (100.0, 200.0), None, (250.0, 200.0), false)).unwrap();
+    // (Each new length started at the last one's end, though that is still going up.)
+    game.apply(Command::PlaceLine(Kind::Wall, (250.0, 200.0), None, (400.0, 200.0), false)).unwrap();
+    game.apply(Command::PlaceLine(Kind::StoneWall, (400.0, 200.0), Some((440.0, 150.0)), (420.0, 90.0), false)).unwrap();
+    assert_eq!(game.wall_nodes, vec![(100.0, 200.0), (250.0, 200.0), (400.0, 200.0), (420.0, 90.0)], "both ends of each, a shared one once");
+    assert_eq!(game.wall_node_near((256.0, 205.0), WALL_NODE_SNAP), Some((250.0, 200.0)), "a click near one snaps to it");
+    assert_eq!(game.wall_node_near((200.0, 260.0), WALL_NODE_SNAP), None, "and none far from them");
+}
+
 /// A stone wall is not climbed: sealed into the rock at both ends, it keeps
 /// one of the dead out for good, where a wooden wall only slows it - though
 /// the dead still have a way to it, for a giant to club it down. It costs

@@ -1916,3 +1916,4 @@ try to solve the 2 problems
 2026-11-18 18:50 UTC  PR #82: Walls, phase 1: the wooden wall (earthwork)
 2026-11-18 19:02 UTC  PR #83: Walls, phase 2: the stone wall
 2026-11-18 19:08 UTC  PR #84: Food goes home from where it is made
+2026-11-18 19:12 UTC  PR #85: Walls, phase 3: snap to remembered wall ends

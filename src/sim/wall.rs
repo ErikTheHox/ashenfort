@@ -544,6 +544,13 @@ fn laid(c: u8) -> bool {
 }
 
 impl Game {
+    /// The remembered wall point (`Game::wall_nodes`) nearest `p`, if any lies
+    /// within `reach`.
+    pub fn wall_node_near(&self, p: P, reach: f32) -> Option<P> {
+        let d = |q: &P| (q.0 - p.0).hypot(q.1 - p.1);
+        self.wall_nodes.iter().copied().filter(|q| d(q) <= reach).min_by(|a, b| d(a).total_cmp(&d(b)))
+    }
+
     /// Works out a wall or moat from `a` to `b`, bent through `bend` (else
     /// straight): its ends joined to a line of its kind within WALL_SNAP, or
     /// carried into rock or water; its band; its gatehouses where roads cross
@@ -627,7 +634,7 @@ impl Game {
             plan.error = Some("TOO SHORT");
             return plan;
         }
-        let walled = |x: i32, y: i32| w.inside(x, y) && laid(w.cover[w.idx(x as usize, y as usize)]);
+        let walled = |x: i32, y: i32| w.inside(x, y) && { let c = w.cover[w.idx(x as usize, y as usize)]; laid(c) || c == M_TRENCH };
         // The centre line may not cross rock or water between its ends.
         for p in &samples {
             let (x, y) = (p.x.floor() as i32, p.y.floor() as i32);
@@ -709,7 +716,9 @@ impl Game {
             }
             let i = w.idx(x as usize, y as usize);
             let (g, c) = (w.ground[i], w.cover[i]);
-            if !passable(g) || laid(c) || c == M_GATE {
+            // (A wall still going up - its trench - is a wall already: a new
+            // length joins it there, as it would a finished one.)
+            if !passable(g) || laid(c) || c == M_GATE || c == M_TRENCH {
                 return;
             }
             if gaps.iter().any(|&g| (s - g).abs() < GATEHOUSE_LEN / 2.0 + 4.0) && kind == Kind::Moat {
