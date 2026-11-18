@@ -1,6 +1,6 @@
 # The town plan: soft production targets, focus sliders and work that ends (research, 2026-11-18)
 
-Status: **decided 2026-11-18**; phase 1 built (*Outcome* at the end): option B, a wide curve with
+Status: **decided 2026-11-18**; phases 1 and 2 built (*Outcome* at the end): option B, a wide curve with
 one worker kept on, present workers on the cards, the nearer worker takes over (*Decisions*,
 *Phases* at the end).
 
@@ -248,3 +248,11 @@ Option A, plus a **town plan panel** opened from the town hall:
   34 of 94 villagers free against 21 of 97 before; wood 450 against a target of about 376 (751
   before); food and stone about as before. Test: `woodcutters_ease_off_around_the_wood_target`.
   The 10,000-villager bench: 1.9 ms a tick, the same as main (2.1 ms).
+- Phase 2 (2026-11-18): the town plan panel under the hall's pinned card - a slider per group
+  (food, wood, stone, metal and now war), shares that always add up to 100 (`reshare`), the
+  presets Peace, Growth and At war (named so the three fit the panel), the forecast per group,
+  and the hands shared out by the shares when short (`share_out`). The war group's aim is the
+  garrisons' wants times its focus. The hands the plan can share leave out workers at unplanned
+  trades ahead of every planned trade, so the work order still decides between trades (found
+  when the work-order test failed). Bench 1.7 ms a tick. Tests:
+  `plan_shares_move_together_and_share_out_the_hands`, `raising_a_share_moves_workers_to_it`.

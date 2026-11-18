@@ -6,6 +6,17 @@ what makes headless screenshots and tests possible.
 
 The rules of the game are in [gameplay.md](gameplay.md); this file is about how the code does it.
 
+## The window's screens
+
+`app.rs` shows one of three screens (`Screen`): the title menu, the loading screen, or the game.
+NEW GAME makes the `Session` (the world, then the `Game`) on a thread of its own and hands it
+back over a channel; until it arrives the loading screen draws `world::PROGRESS`, a share of
+the work done and the stage's name, which `World::generate_as` and `Game::with_world` set as
+they go (`world::progress`). Each stage's share is its share of the time on a 16384 px map;
+the per-pixel ground loop, about 70% of it, moves the bar row by row. The menus are drawn by
+`ui/menu.rs` (`Menu`: a paper panel of plank buttons; `draw_loading`; `draw_backdrop`) into the
+UI layer, the same way as the game's panels.
+
 ## World
 
 A square pixel map (default 16384×16384) stored as four byte layers:
@@ -302,7 +313,23 @@ sorted by home-to-work distance - for every kind but the hall and the market.
 - `Game::at_work` counts those holding a job there whose state is about its work (to work, at
   work, felling, foraging, fetching and carrying, resting at it) while it has work: the cards and
   the hover line show that against its places.
-- `focus` is 1 for every group until the town plan panel (phase 2) sets it.
+- **Shares** (`Game::plan`, percent, adding up to 100, set by `Command::Plan`): `Game::focus`
+  is a group's share times `GROUPS` / 100 within `PLAN_FOCUS`; `target` multiplies the per-head
+  aim by it, and `arm_wants` (the smiths' wants, which `armament_but` ranks) multiplies the
+  garrisons' wants by the war group's. `plan::reshare` sets one share and gives the others what
+  is left in proportion (largest remainder); `PRESETS` are the ready-made plans.
+- **Sharing hands:** `plan_demand` gives each planned industry's places wanted (the want curve for
+  `AIMS`; a war workshop's places while it has not been idle a day) and each group's total;
+  `plan::share_out` fills those from `Game::free_hands` by the shares (water-filling: up to each
+  share, the rest to those still short, one at a time by the largest share when less than one
+  each is left). `plan_places` scales each industry's places to its group's share before handing
+  them to its buildings. `free_hands` keeps out workers at unplanned trades ranked ahead of every
+  planned trade in the work order, so promoting a trade still draws people to it.
+- **Forecast:** `Game::forecast` gives each group's `Outlook` (holds, target, yesterday's change
+  from `flow_yesterday`, working, wanted, got) from the shares as set now. The panel
+  (`Session::plan_panel` in `ui/army.rs`, drawn with the garrison panel's pieces) shows it while
+  the hall's card is pinned; `Look::Slider` is a piece whose click or drag gives the share at the
+  mouse (`ArmyAct::Share`), `ArmyAct::Preset` a ready-made plan.
 
 ## Villagers
 
