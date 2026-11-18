@@ -230,6 +230,7 @@ impl Renderer {
         carts_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);
+        piles_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
@@ -679,9 +680,84 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
 }
 
 /// Logs felled and lying at a building; a storage yard's crates.
+/// Stock you can see (`Pose::piles`): each pile's cells filled by what it
+/// counts, back row first, in the colour of what is in it - a store's in the
+/// colours of the goods it holds, by their shares.
+fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    use crate::sim::building::Count;
+    if cam.zoom > 2 {
+        return;
+    }
+    let winter = game.clock.season() == crate::time::WINTER;
+    let snowed = game.clock.snow() > 0.5;
+    // What the market stalls show: the foods the town holds most of.
+    let mut wares: Vec<(u32, Cargo)> = crate::sim::npc::MEALS.iter().map(|&c| (game.stock(c), c)).filter(|&(n, _)| n > 0).collect();
+    wares.sort_by(|a, b| b.0.cmp(&a.0));
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.pose.piles().is_empty()) {
+        let (bx, by) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
+        if bx < -60 || by < -60 || bx > frame.w as i32 + 60 || by > frame.h as i32 + 60 {
+            continue;
+        }
+        // (A store's goods by their shares, the most first.)
+        let mut held: Vec<(u32, Cargo)> = Cargo::ALL.iter().map(|&c| (b.goods[c as usize], c)).filter(|&(n, _)| n > 0).collect();
+        held.sort_by(|a, b| b.0.cmp(&a.0));
+        let total: u32 = held.iter().map(|&(n, _)| n).sum();
+        for p in b.pose.piles() {
+            let n = match p.count {
+                // (The racks bare in winter, the counter bare with no keeper.)
+                Count::Made if winter => 0,
+                Count::Wares if b.workers == 0 => 0,
+                Count::Wares => wares.len().min(p.cols as usize * p.rows as usize),
+                _ => b.pile_cells(p),
+            };
+            for k in 0..n {
+                let (u, v) = (p.at.0 + (k % p.cols as usize) as f32, p.at.1 + (k / p.cols as usize) as f32);
+                let cargo = if p.count == Count::Wares {
+                    wares[k].1
+                } else if p.count == Count::Fill {
+                    let mut share = ((k as u32 * 2 + 1) * total).div_ceil(n as u32 * 2);
+                    held.iter().find(|&&(h, _)| {
+                        let here = share <= h;
+                        share = share.saturating_sub(h);
+                        here
+                    }).map_or(p.cargo, |&(_, c)| c)
+                } else {
+                    p.cargo
+                };
+                let (x, y) = b.pose.yard_point((u, v));
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                // (Snow lying on the top of the pile.)
+                let snow_top = snowed && (k / p.cols as usize == 0 || k + p.cols as usize >= n);
+                frame.put(fx, fy, if snow_top { [228, 232, 236] } else { load_colour(cargo, u, v) });
+            }
+        }
+    }
+}
+
 fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
+    }
+    // A mine's track from the shaft door to the ore yard: two rails on
+    // sleepers.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some()) {
+        let [a, z] = crate::sim::building::MINE_TRACK;
+        let len = (z.0 - a.0).hypot(z.1 - a.1);
+        let (tu, tv) = ((z.0 - a.0) / len, (z.1 - a.1) / len);
+        for k in 0..=(len * 2.0) as i32 {
+            let s = k as f32 * 0.5;
+            let (u, v) = (a.0 + tu * s, a.1 + tv * s);
+            for side in [-1.0f32, 1.0] {
+                let (x, y) = b.pose.world(u - tv * side, v + tu * side);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, [78, 72, 66]);
+            }
+            if k % 4 == 0 {
+                let (x, y) = b.pose.world(u, v);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, [96, 70, 44]);
+            }
+        }
     }
     // Felled wood lying at a building, waiting to be fetched (or for its
     // builders): logs stacked beside the door, a row for every three.
@@ -1074,6 +1150,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                         Labour::Shoot => Act::Shoot,
                         Labour::Peel => Act::Peel,
                         Labour::Knead => Act::Knead,
+                        Labour::Pitch | Labour::Tip => Act::Pitch,
+                        Labour::Groom => Act::Scrape,
+                        Labour::Pick => Act::Chop,
                         Labour::Fetch | Labour::Quench | Labour::Inside => Act::Stand,
                     };
                     (act, Some(n.look))
@@ -1138,6 +1217,17 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
+            // A miner on the way to tip the ore cart pushes it ahead along the track.
+            if yard_work.is_some_and(|(l, at)| l == Labour::Tip && !at) {
+                let (dx, dy) = (n.tx - n.x, n.ty - n.y);
+                let d = dx.hypot(dy).max(0.01);
+                let ore = match trade {
+                    Some(Kind::CoalMine) => Cargo::Coal,
+                    Some(Kind::IronMine) => Cargo::Iron,
+                    _ => Cargo::Stone,
+                };
+                sprite(frame, cam, n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx), 5.0, |u, v| hand_cart(u, v, false, Some(ore)));
+            }
             // Sparks off the anvil as the hammer comes down, and off the grindstone.
             if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith)) && yard_work.is_some_and(|(l, at)| at && matches!(l, Labour::Hammer | Labour::Grind)) && step % 2 == 1 {
                 let (sx, sy) = cam.to_frame(frame.w, frame.h, n.look.0, n.look.1);
@@ -1458,6 +1548,32 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 .filter(|&(x, y)| (-6..=6).all(|d| wet(x + d as f32, y) && wet(x, y + d as f32)) && reached(x, y))
                 .collect()
         };
+        // In winter the boats lie upturned on the shore beside the hut,
+        // their keels up; the rest of the year nets hang drying on poles
+        // before it.
+        let land = |x: f32, y: f32| w.inside(x as i32, y as i32) && !is_water(w.ground[w.idx(x as usize, y as usize)]);
+        if game.clock.season() == crate::time::WINTER {
+            let heading = b.pose.dy.atan2(b.pose.dx);
+            for k in 0..b.kind().jobs() as usize {
+                let (x, y) = b.pose.world(if k % 2 == 0 { -13.0 } else { 13.0 }, 12.0 + (k / 2) as f32 * 4.0);
+                if land(x, y) {
+                    upturned(frame, cam, x, y, heading);
+                }
+            }
+            continue;
+        }
+        for (u, v) in (4..=10).flat_map(|u| (9..=11).map(move |v| (u, v))) {
+            let (x, y) = b.pose.world(u as f32, v as f32);
+            if !land(x, y) {
+                continue;
+            }
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            if u == 4 || u == 10 {
+                frame.put(fx, fy, [96, 70, 44]);
+            } else if (u + v) % 2 == 0 {
+                frame.put(fx, fy, [168, 158, 136]);
+            }
+        }
         // Moored boats lie along the pier.
         let along = b.pose.dy.atan2(b.pose.dx);
         for k in 0..b.kind().jobs() as usize {
@@ -1483,6 +1599,22 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let (x, y) = (moor.0 + (sx - moor.0) * t + if at { drift.sin() * 1.5 } else { 0.0 }, moor.1 + (sy - moor.1) * t + if at { (drift * 0.7).cos() } else { 0.0 });
             let heading = if at { 0.0 } else { (sy - moor.1).atan2(sx - moor.0) };
             boat(frame, x, y, heading, true);
+        }
+    }
+}
+
+/// A boat lying upturned on the shore: its tarred bottom up, the keel along
+/// its middle.
+fn upturned(frame: &mut Frame, cam: &Camera, x: f32, y: f32, a: f32) {
+    let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+    let (hx, hy) = (a.cos(), a.sin());
+    let (sx, sy) = (-hy, hx);
+    for k in -4i32..=4 {
+        let (bx, by) = (fx as f32 + hx * k as f32, fy as f32 + hy * k as f32);
+        frame.put(bx.round() as i32, by.round() as i32, [52, 44, 38]);
+        if k.abs() <= 3 {
+            frame.put((bx + sx).round() as i32, (by + sy).round() as i32, [78, 64, 50]);
+            frame.put((bx - sx).round() as i32, (by - sy).round() as i32, [70, 58, 46]);
         }
     }
 }

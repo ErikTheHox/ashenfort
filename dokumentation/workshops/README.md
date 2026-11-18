@@ -26,6 +26,15 @@ From the `workfloors` scenario, kept in stock:
   straw butt at its end.
 - `floors_smithy_beyond.png` - the smithy's other layout: the work yard beyond the forge, turned
   so the anvil faces the forge.
+- `dock_summer.png`, `dock_winter.png` - from the `docks` scenario: a dock in summer, its
+  smokehouse beside the hut smoking, nets drying on poles before the hut, its boats moored along
+  the pier; and in winter, the boats lying
+  upturned on the shore either side of the hut.
+- `floors_stable.png` - a horse farm: the pen behind the stable with a gate toward it (the gap
+  in the fence by the stable), a horse among the bales.
+- `mines.png` - from the `gallery` scenario: the three mines, each turned two ways, with the ore
+  yard at one side of the front before the tool shed, a track to it from the shaft door, the
+  spoil heap and the horse cart parked at the other side, the headframe, the gin and its pen.
 - `floors_bakery.png` - the bakery: the oven beside the bakehouse (no longer behind it), its floor
   with the firewood, the kneading table and the cooling rack, a baker at work.
 

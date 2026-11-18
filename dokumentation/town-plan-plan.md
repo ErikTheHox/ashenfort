@@ -247,3 +247,4 @@ Option A, plus a **town plan panel** opened from the town hall:
   (`carpentry_but`, `armament_but`) until phase 3. In the `ui` scenario's village after twelve days:
   34 of 94 villagers free against 21 of 97 before; wood 450 against a target of about 376 (751
   before); food and stone about as before. Test: `woodcutters_ease_off_around_the_wood_target`.
+  The 10,000-villager bench: 1.9 ms a tick, the same as main (2.1 ms).

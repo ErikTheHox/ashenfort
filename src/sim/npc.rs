@@ -490,7 +490,7 @@ const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 /// What is eaten, in the order it is eaten: what keeps least first - milk,
 /// then meat and fish, then bread, then whatever else is in store - wheat
 /// and flour as porridge - and honey when there is nothing else.
-pub(super) const MEALS: [Cargo; 9] = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
+pub const MEALS: [Cargo; 9] = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
 
 impl Game {
     pub(super) fn step_npcs(&mut self) {
@@ -2123,22 +2123,17 @@ impl Game {
         let (x, y) = if self.clear_walk((n.x, n.y), (x, y)) {
             (x, y)
         } else {
-            let earlier = spots[..si].iter().rev().map(|s| pose.yard_point(place(s)));
-            let route = pose.route().iter().rev().map(|&(u, v)| pose.world(u, v));
-            earlier.chain(route).find(|&p| self.clear_walk((n.x, n.y), p)).unwrap_or((x, y))
+            let earlier: Vec<(f32, f32)> = spots[..si].iter().map(|s| pose.yard_point(place(s))).collect();
+            pose.way_to((n.x, n.y), (x, y), &earlier, &|a, b| self.clear_walk(a, b))
         };
         (n.tx, n.ty) = (x, y);
         n.look = pose.yard_point(s.look);
         self.drift(n, 0.6);
     }
 
-    /// Can one walk straight from `a` to `b`, every pixel on the way open?
+    /// Can one walk straight from `a` to `b` (`World::clear_line`)?
     pub(super) fn clear_walk(&self, a: (f32, f32), b: (f32, f32)) -> bool {
-        let steps = ((b.0 - a.0).hypot(b.1 - a.1) * 2.0).ceil() as i32;
-        (1..=steps).all(|k| {
-            let t = k as f32 / steps as f32;
-            self.open_px(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
-        })
+        self.world.clear_line(a, b)
     }
 
     /// One tick down a mine: a unit brought up every so often - less often as
@@ -2159,9 +2154,8 @@ impl Game {
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
         let every = ((MINE_TICKS as f32 / (self.mine_pace(b) * self.tool_pace)) as u32).max(1);
-        if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
-            self.pick_field_spot(n);
-        }
+        // The miners go round: down the shaft, the ore cart to the yard, the pick.
+        self.walk_spots(n, MINE_ROUND);
         n.work += 1;
         if n.work.is_multiple_of(every)
             && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
@@ -2339,6 +2333,8 @@ impl Game {
         if self.clearing_yard(n) {
             return;
         }
+        // The breeders go round: hay to the pen, a horse groomed, water.
+        self.walk_spots(n, STABLE_ROUND);
         // The farm keeps count of the care given (in `stored`, by the 60
         // ticks), since nobody's day is long enough to raise a horse alone.
         n.work += 1;

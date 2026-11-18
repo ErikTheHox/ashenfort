@@ -346,6 +346,9 @@ pub struct Game {
     /// out what to pull and what to empty; `usize::MAX` to do it again.
     layout: (usize, usize),
     pub(crate) pickups: Vec<u16>,
+    /// The stores' room for each good, as worked out by `take_stock` this
+    /// tick: `capacity` adds up every building, too slow for the hot paths.
+    rooms: [u32; GOODS],
     pub(crate) taverns: Vec<u16>,
     /// The wells, by their doors, for the children's buckets and the bucket lines.
     pub(crate) wells: Vec<(f32, f32)>,
@@ -500,6 +503,7 @@ impl Game {
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
+            rooms: [0; GOODS],
             taverns: Vec::new(),
             wells: Vec::new(),
             graveyards: Vec::new(),
@@ -609,6 +613,13 @@ impl Game {
         self.night_beat.clear();
         self.market = None;
         let mut hands = 0;
+        // The stores' room, once a tick, and what of each good there is.
+        for c in 0..GOODS {
+            self.rooms[c] = self.capacity(Cargo::ALL[c]);
+        }
+        let have: Vec<u32> = Cargo::ALL.iter().map(|&c| self.stock(c)).collect();
+        // A full load to fetch, with room for it in the stores.
+        let fetch = |c: Cargo, amount: u8| amount >= SLOT_UNITS && have[c as usize] < self.rooms[c as usize];
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             if b.kind().uses_tools() {
@@ -645,7 +656,9 @@ impl Game {
             }
             // (A mine with its own horse cart carries its own.)
             let own_cart = b.kind().quarries().is_some() && (b.horses as u32 > HORSES_PER_MINE || b.cart_away);
-            if (b.stored >= SLOT_UNITS && !own_cart) || b.felled >= SLOT_UNITS || b.yard.iter().any(|&y| y >= SLOT_UNITS) {
+            // (Only a load a store has room for: one that cannot be taken
+            // anywhere waits off the list, or every errand would look at it.)
+            if (output_of(b).is_some_and(|c| fetch(c, b.stored)) && !own_cart) || fetch(Cargo::Wood, b.felled) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y)) {
                 self.pickups.push(i as u16);
             }
         }
@@ -1127,12 +1140,11 @@ impl Game {
     /// dug, a mill ground or a bakery baked, or whichever of a farm's milk, meat and hides
     /// there is most of - if there is a full load and a store has room for it.
     pub(crate) fn waiting(&self, b: &Building) -> Option<(Cargo, u8)> {
-        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4]), (Cargo::Hay, b.yard[5])];
         let own = output_of(b).map(|cargo| (cargo, b.stored));
         own.into_iter()
-            .chain(yard)
+            .chain(YARD_GOODS.into_iter().zip(b.yard))
             .chain([(Cargo::Wood, b.felled)])
-            .filter(|&(cargo, amount)| amount >= SLOT_UNITS && self.stock(cargo) < self.capacity(cargo))
+            .filter(|&(cargo, amount)| amount >= SLOT_UNITS && self.stock(cargo) < self.rooms[cargo as usize])
             .max_by_key(|&(_, amount)| amount)
     }
 
@@ -2717,10 +2729,12 @@ impl Game {
 
     /// What is waiting at a building to be fetched, for the player's eye.
     pub fn held(&self, b: &Building) -> Vec<(Cargo, u8)> {
-        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4]), (Cargo::Hay, b.yard[5])];
-        output_of(b).map(|cargo| (cargo, b.stored)).into_iter().chain(yard).filter(|&(_, amount)| amount > 0).collect()
+        output_of(b).map(|cargo| (cargo, b.stored)).into_iter().chain(YARD_GOODS.into_iter().zip(b.yard)).filter(|&(_, amount)| amount > 0).collect()
     }
 }
+
+/// What a farm's yard holds, in the order of `Building::yard`.
+const YARD_GOODS: [Cargo; 6] = [Cargo::Milk, Cargo::Meat, Cargo::Hides, Cargo::Honey, Cargo::Yarn, Cargo::Hay];
 
 /// How many can work at a building just now: its jobs, and on a farm that is
 /// sowing or reaping, FARM_HELPERS more besides - no more than the town plan

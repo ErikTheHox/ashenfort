@@ -82,7 +82,7 @@ impl Game {
         let wanted = ((per_head * self.focus[g] * self.pop as f32) as u32).max(PLAN_FLOOR[g]);
         match aim {
             Aim::Food => wanted,
-            Aim::Good(cargo) => wanted.min(self.capacity(cargo)),
+            Aim::Good(cargo) => wanted.min(self.rooms[cargo as usize]),
         }
     }
 
