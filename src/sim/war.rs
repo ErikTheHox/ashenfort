@@ -617,18 +617,18 @@ impl Game {
             // Out with their company at its post, they live on its camp's
             // kitchen tent: a meal and water a day, or they go hungry.
             let out = (s.duty != Duty::Garrison && self.company(s.company).is_some_and(|c| c.formed && c.out)).then_some(s.company);
-            // A rider's horse: hay, or grain, from the camp's horse pens or
-            // its kitchen tent out there, or the stable's store.
+            // A rider's horse: hay from the camp's horse pens or its kitchen
+            // tent out there, or the stable's store.
             if s.arm.mounted() {
                 let mut from: Vec<u16> = out.map_or(Vec::new(), |c| self.pens_of(c).into_iter().chain(self.kitchen_of(c)).collect());
                 if from.is_empty() {
                     from.push(s.garrison);
                 }
-                let feed = from.iter().find_map(|&b| [Cargo::Hay, Cargo::Grain].into_iter().find(|&c| self.take(b, c, 1) == 1));
-                if let Some(c) = feed {
-                    self.tally(c, 0, 1);
+                let fed = from.iter().any(|&b| self.take(b, Cargo::Hay, 1) == 1);
+                if fed {
+                    self.tally(Cargo::Hay, 0, 1);
                 }
-                s.horse_fed = feed.is_some();
+                s.horse_fed = fed;
             }
             if let Some(company) = out {
                 let camp = self.kitchen_of(company);

@@ -1133,6 +1133,15 @@ Answered:
 2026-11-18 19:56 UTC
 Lets change the interface, scroll will only zoom, no other button can use it. "R" rotates but for houese we want a sligth increase in angels for the buildings, there is little to few.
 
+2026-11-18 20:30 UTC
+take a look at the printscreens from the place "C:\Users\[user]\Pictures\Screenshots" for the last day is 3. this is how we want to structure and simplify the layout when clicking a buidling that exist or is under construction, just the info the player need no text that does not serve a direct purpose. pull the latest from git before starting
+
+2026-11-18 20:36 UTC
+Answered:
+  Card layout: As previewed (Recommended)
+  Hover: Hover: name + one line (Recommended)
+  Plan overlap: Yes, I take phase 4 (Recommended)
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
@@ -1832,6 +1841,12 @@ Answered:
   Descriptions: Icons, one line only where needed (Recommended)
   Order: As planned (Recommended)
 
+2026-11-18 20:24 UTC
+why does an iron mine needs wheat?
+
+2026-11-18 20:36 UTC
+Only Hay should be horse fead in the future, fix this for any building that has it!
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1899,6 +1914,16 @@ pull latest. We want a slight overhaul of the logistic. it should not be placed 
 2026-11-18 20:03 UTC
 Answered:
   Tab order: After Industry (Recommended)
+
+2026-11-18 20:18 UTC
+CLicking on a house it would be nice to see where they work with a thin green line like some game does, i think it is "kingdoms reborn". Also clickign on a worksite, have a star in its view box, this will prioritize its construction above all else(or other by star by click order).
+And any horse with cart, make the person sit on the horse instead of leading it.
+
+2026-11-18 20:28 UTC
+Answered:
+  Star: Free hands and haulers first (Recommended)
+  Work lines: Only when clicked (Recommended)
+  Riders: All horse-drawn (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -1995,3 +2020,7 @@ Answered:
 2026-11-18 20:13 UTC  PR #91: Build menu: a Storage tab - barns, yards, logistics, armory and arrow supply
 2026-11-18 20:14 UTC  PR #92: A bigger start and clearance; the plan for a leaner interface
 2026-11-18 20:23 UTC  PR #93: The wheel only zooms; R and F turn in 15 degree steps
+2026-11-18 20:38 UTC  PR #94: Plan: phase 4 (cards) taken
+2026-11-18 20:41 UTC  PR #95: Horses eat only hay
+2026-11-18 20:44 UTC  PR #96: Starred building sites; work lines from a pinned house; drivers ride their horses
+2026-11-18 20:57 UTC  PR #97: Building cards as the owner's screenshots: label and value rows, icons, no sentences

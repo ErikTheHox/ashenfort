@@ -15,7 +15,7 @@ horses walk from the horse farm to a mine, from the hall to a stable, and are le
 to the tavern's rail. Goods are carried too: nothing is used from a store far off. A building that
 uses something up keeps a little of it on hand, brought by haulers from the nearest store that has
 it, and uses only that - a fire pit's logs, a tavern's ale and hay, a brewery's barrels, a smith's
-iron and coal, a farm's pig feed and fence wood, hay and a little grain for horses wherever they
+iron and coal, a farm's pig feed and fence wood, hay for horses wherever they
 stand, and a building site's wood and stone for its next stretch of work. Trees felled clearing a
 site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's builders use them
 first). A house away from open water has its water carried home by its people of an evening, as
@@ -469,31 +469,32 @@ did. The town hall's card opens with the town screen. `Esc` or a second click cl
 
 ### Building cards
 
-Pointing at a building shows its card by the cursor; clicking pins it at the right (walls,
-gates, moats and bridges keep their line of text).
-- **A store** (town hall, warehouse, storage yard, logistics center, armory, arrow supply, tower,
-  garrisons, field camp): its name and what its line says (the hall's guards), tags for its state
-  - "Room to spare", or "Nearly full: wood, stone" in amber, "On fire" - and its goods as icons,
-  each with the amount, a bar for how full its room is (amber when nine tenths full), and a mark
-  for what the store does with it: a green arrow down (gathers), a red arrow up (sends away), a dot
-  (keeps, on the pinned card only). Under the cursor it shows what it holds, then what it gathers
-  and has none of; pinned, every good it can keep, to be set.
-- **A house**: tags - "Warm" or "Cold" (in the cold seasons with no fire), "No water", "Pantry
-  empty", "Nobody lives here" - the grown-ups and children against its beds, the pantry against
-  its fill, and as icons its fuel (with a bar to its fill), its water carried home (if it is far
-  from open water) and each food in its pantry.
-- **A building site**: "Built 40%", what holds it up in red ("Waiting for wood"), how many are
-  building, what it still takes, the wood felled on the site; its wood and stone on hand as icons
-  with bars to what its next stretch takes.
-- **Any other building**: tags - "At work 1/2" (green: those at work there just now, against its
-  places; since 2026-11-18 nobody counts at night or at supper, which shows "Off work 0/2"),
-  "Idle 0/2", "Not needed now 0/2" (the town plan let its people go), "Nobody works here", "Short of
-  wheat" (a workshop with hands but not enough to work on), "Full - waiting for carriers" (its
-  output or yard full), "Out of wood" or the like (a supply it keeps run out), horses fed or not -
-  then its line and its figures (made this year and last, a full crew's year), and as icons what it
-  has to work on, what it has made or what waits in its yard (with bars to the yard's room), the
-  supply carried to it (a fire pit's logs, a tavern's ale and hay, a smith's iron and coal, a
-  brewery's barrels, hay for horses), and a market's stalls.
+Laid out as the owner's reference screenshots (2026-11-18): the name centred over a rule, then
+rows of a label at the left and its value at the right, rules between sections, goods as icon and
+figure. A problem is one short red line; there are no hints, no descriptions and no last year's
+figures. Clicking a building pins its card at the right; pointing at one shows only its name, its
+first figure (workers, grown-ups, builders) and any problem. Walls, gates, moats and bridges keep
+their line of text.
+- **A store** (town hall, barn, storage yard, logistics center, armory, arrow supply, tower,
+  garrisons, field camp): "On fire", or "Nearly full: wood, stone" in red; then its goods as
+  icons, each with the amount, a bar for how full its room is (amber when nine tenths full), and a
+  mark for what the store does with it: a green arrow down (gathers), a red arrow up (sends away),
+  a dot (keeps, on the pinned card only). Pinned it lists every good it can keep, to be set by a
+  click; the good under the mouse is named under the grid with what the store does with it.
+- **A house**: grown-ups and children against its beds; "No food", "No water", "Cold" in red;
+  then its food, its water (if carried home) and its fuel as icons. Pinned, thin green lines run
+  from its door to where each of its people works (since 2026-11-18).
+- **A building site**: "Under construction", builders against how many it takes, how far built;
+  "Waiting for wood" in red; then **Needed**: its wood and stone on the site against what it still
+  takes ("4/10", red while short). Pinned, a star at its top right (since 2026-11-18): clicked,
+  the site is starred and its card shows "Priority 1", 2, ... in the order starred; clicked
+  again, the star goes. Free hands build the starred sites before any other, the first starred
+  first, and bring them what they lack before any other load (see below).
+- **Any other building**: workers against its places, and what it made this year (its good's name
+  and the figure); "Not needed now" (dim) or a problem in red - "Nobody works here", "Short of
+  wheat", "Full - waiting for carriers", "Out of wood", "Horses not fed", "On fire"; then
+  **Stock**: what it has to work on, what it made or what waits in its yard, the supply carried to
+  it, a market's stalls, a workshop's products (a click switches one off).
 
 The settings give the haulers their loads:
 
@@ -574,8 +575,12 @@ holds less stone than its target. In a village built by the headless `ui` scenar
 days 34 of 94 villagers are free (21 of 97 before), with wood at 450 against a target of about 376
 (751 before).
 
-Whoever has free hands takes the nearest urgent load into a workplace or a site that has run out
-before any building work; otherwise the nearest load, an urgent one counting as four times as near; at
+A starred site (its card's star) comes before everything: whoever has free hands builds the first
+starred site that has room for another builder and wood or stone to build with, else carries it
+the nearest load it waits for - then the next starred site - and a builder at an unstarred site
+leaves it while one calls; a starred site's wood and stone are kept full, always urgently. Its
+star goes once it stands. People at their jobs keep working. Otherwise, whoever has free hands
+takes the nearest urgent load into a workplace or a site that has run out before any building work; otherwise the nearest load, an urgent one counting as four times as near; at
 most four loads are set out at a time between two stores. Free hands are the villagers without a
 trade, the logistics center's haulers, and the crew of any workplace that has nothing to do - its production target met, its yard
 full, or nothing to work on - until the town plan lets them go. Such a crew carries out what its own workplace has made before it
@@ -596,7 +601,7 @@ delivered to (any store with room for carts).
 
 A hand cart is a planked bed four pixels square on two wheels, its shafts in the hauler's hands.
 A horse cart's bed is nine long and five wide on four wheels, its horse nine long before it, the
-driver leading. The load shows in the bed: logs, lumps of stone, coal or ore, sacks. Carts are
+driver riding it (since 2026-11-18; settlers' wagons the same). The load shows in the bed: logs, lumps of stone, coal or ore, sacks. Carts are
 drawn at any angle and follow the road round its bends. Carts in a store stand beside it, two
 hand carts on one side and a horse cart on the other, where there is room.
 
@@ -636,9 +641,8 @@ mine short of its pair is sent a horse, from the nearest horse farm with more th
 pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
 where they are. In spring and summer the horses at a horse farm, a mine or a farm's pasture
 graze their pen and need nothing else, while at least 30% of it is grass (unworn ground that
-grows, with nothing on it but stubble). Otherwise a unit of hay each, or grain when there is no
-hay, of what is kept where they stand (a store's own, or the hay and grain haulers bring to a
-mine, a horse farm or a farm). A
+grows, with nothing on it but stubble). Otherwise a unit of hay each - hay is their only feed - of what is kept where they stand (a
+store's own, or the hay haulers bring to a mine, a horse farm or a farm). A
 mine's pair walks the horse gin while its miners are at work, round and round the pole, and the
 mine digs half again as fast - but only on a day both were fed; otherwise they rest in the
 mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the

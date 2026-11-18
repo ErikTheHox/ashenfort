@@ -1650,8 +1650,31 @@ impl Game {
     /// The errand this villager should run: the one already taken on, or else
     /// the nearest site that needs hands, or else the nearest building with a
     /// load waiting that a store has room for. NONE if there is nothing to do.
+    /// What a starred site (`Game::starred`, the first starred first) asks
+    /// of a free hand: to build it, while it has room for another builder
+    /// and something to build with - else to bring it what it waits for,
+    /// the nearest load on its way there. The site, or the store to fetch
+    /// from and the haul.
+    fn star_errand(&self, n: &Npc) -> Option<(u16, Option<usize>)> {
+        let dist2 = |i: u16| self.buildings[i as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2));
+        for &s in &self.starred {
+            let Some(b) = self.buildings[s as usize].as_ref() else { continue };
+            if b.builders < b.kind().max_builders() && (b.trees || self.can_build(s)) && self.safe_to_build(s) {
+                return Some((s, None));
+            }
+            if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| h.to == s && h.loads > 0).min_by(|a, b| dist2(a.1.from).total_cmp(&dist2(b.1.from))) {
+                return Some((h.from, Some(k)));
+            }
+        }
+        None
+    }
+
     fn claim_errand(&mut self, n: &mut Npc) -> u16 {
-        if let Some(Some(b)) = self.buildings.get(n.site as usize)
+        // A starred site calls before anything - even away from another
+        // errand, unless that is a starred site already.
+        let star = self.star_errand(n);
+        if (star.is_none_or(|(s, _)| s == n.site) || self.starred.contains(&n.site))
+            && let Some(Some(b)) = self.buildings.get(n.site as usize)
             && ((!b.built && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
         {
             return n.site;
@@ -1662,16 +1685,20 @@ impl Game {
             n.drop = NONE;
         }
         let (mut best, mut best_d) = (NONE, f32::MAX);
+        let mut haul = None;
+        // (Nothing nearer can beat a starred site's call.)
+        if let Some((to, load)) = star {
+            (best, best_d, haul) = (to, -1.0, load);
+        }
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         // A crew with nothing to do carries out what its own workplace has
         // made before it looks for other work.
         let own = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).filter(|b| b.built);
-        if own.is_some_and(|b| self.waiting(b).map_or(0, |(_, amount)| amount / SLOT_UNITS) > b.builders) {
+        if best == NONE && own.is_some_and(|b| self.waiting(b).map_or(0, |(_, amount)| amount / SLOT_UNITS) > b.builders) {
             (best, best_d) = (n.job, 0.0);
         }
         // A workplace or a site that has run out of what it works with comes
         // before any building: the nearest urgent load into one.
-        let mut haul = None;
         if best == NONE {
             let into_work = |h: &Haul| h.urgent && h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| !b.kind().is_store() && !b.kind().is_home() && b.kind() != Kind::Market);
             let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b)));
@@ -3225,9 +3252,11 @@ impl Game {
             if self.rng.below(6) == 0 {
                 self.pick_site_spot(n);
             }
-            // Evening, the job calls, the site is out of wood or stone, or
-            // the dead are near it: `decide` gives up the site.
-            if phase != Phase::Day || self.has_work(n.job) || !self.can_build(n.site) || !self.safe_to_build(n.site) {
+            // Evening, the job calls, the site is out of wood or stone, the
+            // dead are near it, or a starred site calls (this one not
+            // starred): `decide` gives up the site.
+            let called = !self.starred.contains(&n.site) && self.star_errand(n).is_some();
+            if phase != Phase::Day || self.has_work(n.job) || !self.can_build(n.site) || !self.safe_to_build(n.site) || called {
                 self.decide(n, phase, day);
                 return;
             }

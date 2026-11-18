@@ -1826,6 +1826,12 @@ fn ui_shots(game: Game, args: &Args) {
             snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, name);
         }
     }
+    // A workplace's card, pinned (a site's is shot starred, below).
+    let workplace = |b: &crate::sim::building::Building| b.built && b.kind().jobs() > 0 && !b.kind().is_store() && !b.kind().is_home();
+    if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(workplace)) {
+        session.pinned = Some(i as u16);
+        snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, "pinned_work");
+    }
     session.pinned = None;
     // A spearmen's garrison: its panel, with its card at the right; a
     // company hired from it, met at its rally flag and picked out, with its
@@ -1915,10 +1921,16 @@ fn ui_shots(game: Game, args: &Args) {
         let (fx, fy) = session.cam.to_frame(480, 270, pose.x, pose.y);
         snap(&mut session, Input { mx: fx.clamp(0, 479), my: fy.clamp(0, 269), ..Default::default() }, name);
     }
-    // A building site, if one is going up.
-    if let Some(b) = session.game.buildings.iter().flatten().find(|b| !b.built && !b.kind().laid()) {
-        let (fx, fy) = session.cam.to_frame(480, 270, b.pose.x, b.pose.y);
+    // A building site, if one is going up - pointed at, then pinned and starred.
+    if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| !b.built && !b.kind().laid())) {
+        let pose = session.game.buildings[i].as_ref().map(|b| b.pose).unwrap();
+        let (fx, fy) = session.cam.to_frame(480, 270, pose.x, pose.y);
         snap(&mut session, Input { mx: fx.clamp(0, 479), my: fy.clamp(0, 269), ..Default::default() }, "hover_site");
+        session.pinned = Some(i as u16);
+        let _ = session.game.apply(crate::sim::Command::Star(i as u16));
+        snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pinned_site");
+        let _ = session.game.apply(crate::sim::Command::Star(i as u16));
+        session.pinned = None;
     }
     for (tool, mx, my, name) in [
         (Kind::Farm, 250, 70, "farm_aura"),

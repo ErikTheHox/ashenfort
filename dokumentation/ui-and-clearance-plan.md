@@ -75,6 +75,10 @@ town hall holds: about 17 days for 58) and water 180.
    line gone.
 4. **Notes and cards in pictures:** workers as figures, bars, icons; the year's figures and hints
    gone; houses.
+   *Built by session 52ae4a4a (2026-11-18), at the owner's ask, from his reference screenshots:
+   the clicked card as label and value rows, rules between sections, goods as icon and number,
+   no hints or year figures; the hover note only the name, its first figure and a problem
+   (`gameplay.md`, Building cards). Workers stay as figures "1/2" rather than little people.*
 5. **The build menu and the panels:** costs and jobs as icons, descriptions only where needed;
    the town screen, the war panel, help and messages shortened.
 
