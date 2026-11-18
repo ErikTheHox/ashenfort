@@ -41,7 +41,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 road += 1;
                 continue;
             }
-            if c == M_YARD {
+            if floor(c) {
                 yard += 1;
                 continue;
             }

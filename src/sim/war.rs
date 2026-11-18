@@ -1665,7 +1665,8 @@ impl Game {
         }
         let i = self.world.idx(x as usize, y as usize);
         match self.world.cover[i] {
-            M_GATE | M_YARD => true,
+            M_GATE => true,
+            c if floor(c) => true,
             C_FENCE => false,
             c if c >= C_BUILDING => false,
             c => is_bridge(c) || passable(self.world.ground[i]),

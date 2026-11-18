@@ -629,9 +629,11 @@ to its `Building::room` of each: its kind's `Kind::store_room` (warehouses take 
 only food, water and barrels), and for food, meat, fish and ale more for the barrels it holds. A
 storage yard's room depends on what it already holds: six squares of `YARD_SQUARE` space, wood,
 stone, coal and iron in whole squares of their own (`YARD_BULKY`), the rest sharing what is left,
-each unit taking `YARD_SIZE`. The yard's floor is `M_YARD`: stood on (`open_px`), and in the cost
-grid `COST_YARD` rather than blocked, so a path never crosses one but a walk can end in it; its
-door is its middle, reached from any side. The hall's two yards are placed with it
+each unit taking `YARD_SIZE`. The yard's floor is `M_YARD`, ringed by a low rail `M_RAIL` with a
+gate gap in front; both are `world::floor`: stood on (`open_px`), and in the cost grid `COST_YARD`
+rather than blocked, so a path never crosses one but a walk can end in it; its door is its
+middle, reached from any side. (The rail is stepped over: a ring of building pixels would block
+the 4 px cells along it and change ways round the hall's yards.) The hall's two yards are placed with it
 (`Game::found_hall_yards`), and goods it does not keep go to the nearest store that does
 (`Game::put_near`). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
 over the stores; `Game::capacity` is the sum of their room, adding up every building, so the hot
@@ -924,7 +926,10 @@ in UI pixels (`Input::mx`, `my`) and in the world's (`Input::world_mouse`).
 Per frame:
 
 1. **World** — for each framebuffer pixel: canopy, else cover, else ground by wear level, with
-   per-pixel grain and a tiling noise that makes snow, ripening and tone come in patches.
+   per-pixel grain and a tiling noise that makes snow, ripening and tone come in patches. A work
+   floor (`M_YARD`) is drawn as its ground at `WEAR_PACKED` (beneath a building the wear layer
+   holds warmth, not traffic), takes shadows and casts none; a yard's rail (`M_RAIL`) casts only
+   a one-pixel shadow, as a tree does.
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as

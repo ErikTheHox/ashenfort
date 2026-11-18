@@ -1529,6 +1529,15 @@ is it all merged?
 2026-11-18 19:50 UTC
 now lets look into a flying horse to a imigranr or traveler camp, it came for the city center ish.
 
+2026-11-18 20:11 UTC
+Storage yard looks like a uplifted area now. Make it just a wooden outline, make it "walked" like the paths. It is the same for tannery it looks up build the ground should just be walked betwen its wats. Also let homeless people build tent cities around the city, if a tent is not used in 24h aut remove it.
+Auto building dock, i mean make there deck follow the shore line / river line. some automatic building and procedural generation is needed. and rename it "fishery"  instead. During rain make the rivers / lake have the splash effect puddles have. We also want to limit how much the carpeteer produces, because a stock of carts/ hourse carts / barrels might not need to scale with popluation the same, barrels yes, but rith now it is insainly over produced.
+Answered:
+  Floors: Every work floor (Recommended)
+  Tents: Free tents, warm (Recommended)
+  Fishery: Deck on the shore, auto-turned (Recommended)
+  Carpenter: Grow with people, capped by use (Recommended)
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
