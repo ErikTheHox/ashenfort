@@ -1654,6 +1654,9 @@ install it youself
 2026-11-18 18:12 UTC
 but document what other bots need to install for ubuntu/wsl
 
+2026-11-18 18:21 UTC
+the color vats for the  tannerymake the collored vats barrels instead with colors only white and red and brown, 6 of them will do.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1777,3 +1780,4 @@ try to solve the 2 problems
 2026-11-18 17:23 UTC  PR #75: Music and sound: research and plan
 2026-11-18 18:09 UTC  PR #76: Sound effects: the sim's moments heard where they happen
 2026-11-18 18:12 UTC  PR #78: Docs: setting up an Ubuntu or WSL machine
+2026-11-18 18:21 UTC  PR #80: Tannery: six coloured barrels instead of the vats

@@ -573,17 +573,14 @@ const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.0)];
 // A leatherworker's: a workshop, and a frame where hides are stretched.
 // Before the frame, the work floor: two tanning pits and the scraping beam.
-// The tannery: a long plank shed; three great vats in a row on the work
-// floor - the lime vat first, then two of tan liquor; and across the shed a
-// frame of hides stretched to dry.
-const TANNERY: [Part; 6] = [
-    rect(0.0, 0.0, 10.5, 7.5),
-    disc(17.0, -9.5, 5.0),
-    disc(17.0, 1.0, 5.0),
-    disc(17.0, 11.5, 5.0),
-    rect(-15.5, 0.0, 4.5, 6.5),
-    rect(20.0, 1.0, 9.0, 16.5),
-];
+// The tannery: a long plank shed; on the work floor six barrels in three
+// pairs - lime water (white), then red and brown tan liquor
+// (`TANNERY_BARRELS`); and across the shed a frame of hides stretched to dry.
+const TANNERY: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(-15.5, 0.0, 4.5, 6.5), rect(20.0, 1.0, 9.0, 16.5)];
+/// The tannery's barrels on its work floor, in the floor's own terms, and
+/// what each holds: a pair of each, in the order the hides go through them.
+const TANNERY_BARRELS: [((f32, f32), u8); 6] =
+    [((-5.5, -10.5), M_LIME), ((-0.5, -10.5), M_LIME), ((-5.5, 0.0), M_BANNER), ((-0.5, 0.0), M_BANNER), ((-5.5, 10.5), M_RUST + 1), ((-0.5, 10.5), M_RUST + 1)];
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -877,7 +874,7 @@ impl Kind {
         match self {
             Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker | Kind::Mill | Kind::Bakery => Some(2),
             Kind::Brewery => Some(3),
-            Kind::Tannery => Some(5),
+            Kind::Tannery => Some(2),
             Kind::Arrowsmith => Some(1),
             _ => None,
         }
@@ -920,7 +917,7 @@ impl Kind {
             Kind::Bakery | Kind::Brewery => Some(5.0),
             Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
             Kind::Carpenter => Some(8.0),
-            // (On the side away from the vats: the way round to them stays clear.)
+            // (On the side away from the barrels: the way round to them stays clear.)
             Kind::Tannery => Some(-8.0),
             _ => None,
         }
@@ -1103,7 +1100,7 @@ impl Pose {
     pub fn route(&self) -> &'static [(f32, f32)] {
         match (self.kind, self.layout()) {
             (Kind::Arrowsmith, _) => &[(-12.0, 9.0)],
-            // Round the last vat to the tannery's floor.
+            // Round the last barrels to the tannery's floor.
             (Kind::Tannery, _) => &[(24.0, 21.0)],
             (Kind::Smithy, 1) => &[(24.0, 9.5)],
             // Out before the door, round the stable's side and behind it to
@@ -1935,27 +1932,26 @@ impl Pose {
             (Kind::Leatherworker, _) => {
                 if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_RUST }
             }
-            // The tannery: a plank shed; the great vats, wooden tubs lit on
-            // the side toward the light, the lime in the first pale, the tan
-            // liquor in the others dark; a frame of hides drying; the floor,
-            // with the scraping beam.
+            // The tannery: a plank shed; a frame of hides drying; the floor,
+            // with the scraping beam and the six barrels - staves lit on the
+            // side toward the light, open at the top on what each holds.
             (Kind::Tannery, 0) => gable_u(3),
-            (Kind::Tannery, 1..=3) => {
-                if pu * pu + pv * pv < 9.0 {
-                    if part == 1 { M_SPOIL } else { M_RUST + 1 }
-                } else if lit {
-                    M_BARREL + 1
-                } else {
-                    M_BARREL
-                }
-            }
-            (Kind::Tannery, 4) => {
+            (Kind::Tannery, 1) => {
                 if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_HIDE }
             }
-            (Kind::Tannery, _) => match (pu.round() as i32, pv.round() as i32) {
-                (5..=8, -5) => M_LOGS,
-                _ => M_YARD,
-            },
+            (Kind::Tannery, _) => {
+                let barrel = TANNERY_BARRELS.iter().find(|((bu, bv), _)| (pu - bu).powi(2) + (pv - bv).powi(2) < 6.25);
+                match barrel {
+                    Some(&((bu, bv), _)) if (pu - bu).powi(2) + (pv - bv).powi(2) >= 2.5 => {
+                        if ((pu - bu) * right + (pv - bv) * front) > 0.0 { M_BARREL + 1 } else { M_BARREL }
+                    }
+                    Some(&(_, inside)) => inside,
+                    None => match (pu.round() as i32, pv.round() as i32) {
+                        (5..=8, -5) => M_LOGS,
+                        _ => M_YARD,
+                    },
+                }
+            }
             // The bowmen's range: trodden earth, three straw targets at the back.
             (Kind::Archery, _) => {
                 let ring = ((pu - (pu / 12.0).round() * 12.0).powi(2) + (pv + 5.0).powi(2)).sqrt();

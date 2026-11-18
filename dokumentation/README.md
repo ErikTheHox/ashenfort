@@ -27,7 +27,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |
 | [art-todo.md](art-todo.md) | Images in the game that are stand-ins and still need generating with PixelLab - what each is, its command and how to check it, for whoever (or whatever AI) does it |
-| [hunting/](hunting/README.md) | Screenshots of the hunter's lodge beside the forager's hut, the tannery's vats at work, and the leatherworker's cutting table |
+| [hunting/](hunting/README.md) | Screenshots of the hunter's lodge beside the forager's hut, the tannery's barrels at work, and the leatherworker's cutting table |
 | [carts/](carts/README.md) | Screenshots of carts and horses: the logistics center's rail, a timber wagon |
 | [town-plan/](town-plan/README.md) | Screenshots of the town plan panel: even shares and at war |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
