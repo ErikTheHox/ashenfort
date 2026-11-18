@@ -119,6 +119,11 @@ impl Game {
         self.war_camps.iter().position(|c| c.company == id && id != NO_COMPANY)
     }
 
+    /// The horse pens of company `id`'s camp, pitched.
+    pub(super) fn pens_of(&self, id: u32) -> Vec<u16> {
+        self.camp_of(id).map_or(Vec::new(), |c| self.war_camps[c].built(Kind::HorsePen).collect())
+    }
+
     /// The kitchen tent of company `id`'s camp, pitched.
     pub(super) fn kitchen_of(&self, id: u32) -> Option<u16> {
         self.camp_of(id).and_then(|c| self.war_camps[c].built(Kind::FieldCamp).next())
@@ -158,16 +163,29 @@ impl Game {
     }
 
     /// In the evening, every company that may make camp and has none plans
-    /// one, for its soldiers to pitch.
+    /// one, for its soldiers to pitch. One that has grown past its camp's
+    /// tents strikes it, to pitch a bigger one.
     pub(super) fn plan_camps(&mut self) {
         if !self.camping || !self.camp_time() {
             return;
         }
         for k in 0..self.companies.len() {
-            if self.camp_of(self.companies[k].id).is_none() && self.may_camp(k)
-                && let Some(camp) = self.plan_camp(k)
-            {
-                self.war_camps.push(camp);
+            if !self.may_camp(k) {
+                continue;
+            }
+            let n = self.companies[k].members.len();
+            match self.camp_of(self.companies[k].id) {
+                Some(ci) => {
+                    let tents = self.war_camps[ci].pieces.iter().filter(|p| p.pose.kind == Kind::Tent).count();
+                    if tents * TENT_SLEEPS + watch_of(n) < n {
+                        self.strike_camp(k);
+                    }
+                }
+                None => {
+                    if let Some(camp) = self.plan_camp(k) {
+                        self.war_camps.push(camp);
+                    }
+                }
             }
         }
     }
@@ -178,6 +196,7 @@ impl Game {
     fn plan_camp(&self, k: usize) -> Option<Camp> {
         let c = &self.companies[k];
         let (post, n) = (c.post, c.members.len());
+        let riders = c.members.iter().filter(|&&id| self.soldiers.iter().any(|s| s.id == id && s.arm.mounted())).count();
         let back = (-c.facing.0, -c.facing.1);
         let side = (-back.1, back.0);
         let mut best: Option<(f32, (f32, f32), Vec<Pose>, Vec<((f32, f32), (f32, f32))>, f32)> = None;
@@ -186,7 +205,7 @@ impl Game {
             for (ca, sa) in [0, 1, 15, 2, 14].map(|i| ROUND[i]) {
                 let dir = (back.0 * ca + side.0 * sa, back.1 * ca + side.1 * sa);
                 let centre = ((post.0 + dir.0 * d).floor() + 0.5, (post.1 + dir.1 * d).floor() + 0.5);
-                let Some((poses, posts, trees, ring)) = self.lay_camp(centre, back, n) else { continue };
+                let Some((poses, posts, trees, ring)) = self.lay_camp(centre, back, n, riders) else { continue };
                 let score = trees as f32 * 4.0 + d;
                 if best.as_ref().is_none_or(|b| score < b.0) {
                     best = Some((score, centre, poses, posts, ring));
@@ -200,12 +219,13 @@ impl Game {
         Some(Camp { company: c.id, centre, day: self.clock.day(), ring, gap: (gx / gl, gy / gl), pieces, posts, striking: false, lit: u32::MAX, left: u32::MAX, fence: false, towers: false, clutter: 0, rot: 0.0 })
     }
 
-    /// A camp laid out round `centre` for `n` soldiers: the kitchen tent and
-    /// wood pile beyond it, away from the post, the fires in a row across, up to CAMP_RING
+    /// A camp laid out round `centre` for `n` soldiers, `riders` of them
+    /// mounted: the kitchen tent, wood pile and horse pens beyond it, away
+    /// from the post, the fires in a row across, up to CAMP_RING
     /// tents round each facing it; and the watch's posts. With how many tree
     /// pixels stand on and round it, and the radius of its fence; None if a
     /// piece cannot stand there.
-    fn lay_camp(&self, centre: (f32, f32), back: (f32, f32), n: usize) -> Option<(Vec<Pose>, Vec<((f32, f32), (f32, f32))>, u32, f32)> {
+    fn lay_camp(&self, centre: (f32, f32), back: (f32, f32), n: usize, riders: usize) -> Option<(Vec<Pose>, Vec<((f32, f32), (f32, f32))>, u32, f32)> {
         let w = &self.world;
         let side = (-back.1, back.0);
         let tents = n.div_ceil(TENT_SLEEPS);
@@ -222,6 +242,11 @@ impl Game {
         let rear = snap((centre.0 + back.0 * reach, centre.1 + back.1 * reach));
         poses.push(pose(Kind::FieldCamp, rear, (-back.0, -back.1)));
         poses.push(pose(Kind::WoodPile, (rear.0 + side.0 * 14.0, rear.1 + side.1 * 14.0), (-back.0, -back.1)));
+        // On its other side, a horse pen for every PEN_HORSES riders.
+        for i in 0..riders.div_ceil(PEN_HORSES) {
+            let along = 18.0 + i as f32 * 19.0;
+            poses.push(pose(Kind::HorsePen, (rear.0 - side.0 * along, rear.1 - side.1 * along), (-back.0, -back.1)));
+        }
         let fire_at: Vec<(f32, f32)> = (0..fires).map(|i| snap((centre.0 + side.0 * (i as f32 - (fires - 1) as f32 / 2.0) * CAMP_FIRES_APART, centre.1 + side.1 * (i as f32 - (fires - 1) as f32 / 2.0) * CAMP_FIRES_APART))).collect();
         for &f in &fire_at {
             poses.push(pose(Kind::CampFire, f, back));

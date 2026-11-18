@@ -511,7 +511,8 @@ pub const CAMP_HAY: u32 = 30;
 /// A company's camp (`sim::camp`): a tent for every TENT_SLEEPS soldiers,
 /// up to CAMP_RING round each camp fire, CAMP_RING_R from it and facing it,
 /// the fires CAMP_FIRES_APART apart; a kitchen tent (its store) and a wood
-/// pile keeping CAMP_WOOD wood, of which each fire burns one a night.
+/// pile keeping CAMP_WOOD wood (one hauler's load), of which each fire burns
+/// one a night.
 /// Pitched within CAMP_REACH of the company's post, behind its line, where
 /// the fewest trees stand. A soldier pitches a tent (or fells a tree on its
 /// ground) in PITCH_TICKS, and strikes one in UNPITCH_TICKS. Soldiers turn in
@@ -523,7 +524,7 @@ pub const TENT_SLEEPS: usize = 4;
 pub const CAMP_RING: usize = 6;
 pub const CAMP_RING_R: f32 = 14.0;
 pub const CAMP_FIRES_APART: f32 = 34.0;
-pub const CAMP_WOOD: u32 = 8;
+pub const CAMP_WOOD: u32 = CARRY_MAX as u32;
 pub const CAMP_REACH: f32 = 90.0;
 pub const PITCH_TICKS: u32 = 40;
 pub const UNPITCH_TICKS: u32 = 20;
@@ -533,6 +534,10 @@ pub const WATCH_RING_FROM: usize = 16;
 pub const WATCH_EVERY: usize = 8;
 pub const WATCH_LEAST: usize = 4;
 pub const WATCH_SMALL: usize = 2;
+/// A company with riders pitches a horse pen for every PEN_HORSES of them
+/// beside the kitchen tent, keeping PEN_HAY hay for their horses.
+pub const PEN_HORSES: usize = 12;
+pub const PEN_HAY: u32 = 40;
 /// A camp that stays grows, only for the look: a fence round it on its
 /// CAMP_FENCE_DAY (counted from 0, the day pitched), a little watchtower at
 /// each watch post on its CAMP_TOWER_DAY, and CAMP_CLUTTER_A_DAY crates and
