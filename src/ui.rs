@@ -1527,6 +1527,10 @@ pub struct Session {
     /// list's rows (where on the screen, which building).
     pub detail: Option<Vec<Cargo>>,
     top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
+    /// Whether the top bar's dry houses were under the mouse as last drawn,
+    /// and how many times they were clicked (each click shows the next).
+    top_dry: std::cell::Cell<bool>,
+    dry_shown: usize,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     message: String,
     message_time: f32,
@@ -1631,6 +1635,8 @@ impl Session {
             draft: None,
             detail: None,
             top_goods: Default::default(),
+            top_dry: Default::default(),
+            dry_shown: 0,
             detail_rows: Default::default(),
             message: String::new(),
             message_time: 0.0,
@@ -1784,6 +1790,13 @@ impl Session {
             let top = self.top_goods.borrow().clone();
             if let Some(goods) = top {
                 self.detail = if self.detail.as_ref() == Some(&goods) { None } else { Some(goods) };
+            } else if self.top_dry.get() {
+                // The houses gone dry, one after another, click by click.
+                let dry: Vec<(f32, f32)> = self.game.buildings.iter().flatten().filter(|b| b.dry && b.residents > 0).map(|b| (b.pose.x, b.pose.y)).collect();
+                if !dry.is_empty() {
+                    (self.cam.x, self.cam.y) = dry[self.dry_shown % dry.len()];
+                    self.dry_shown += 1;
+                }
             } else if let Some(i) = detail_row
                 && let Some(b) = self.game.buildings[i as usize].as_ref()
             {
@@ -1973,6 +1986,9 @@ impl Session {
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower => self.game.fit_tower(free),
+                    // A farm in hand is its barn alone: its silo and shed are
+                    // set where there is room once it is placed.
+                    Kind::Farm => free,
                     _ => self.game.fit_layout(free),
                 };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
@@ -1980,7 +1996,9 @@ impl Session {
                 } else {
                     free
                 };
-                ghost = vec![(pose, self.game.check_place(&pose).err())];
+                // (A farm goes where any of its layouts fits.)
+                let fitted = if kind == Kind::Farm { self.game.fit_layout(pose) } else { pose };
+                ghost = vec![(pose, self.game.check_place(&fitted).err())];
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
@@ -2930,7 +2948,14 @@ impl Session {
         for fy in cy - r..=cy + r {
             for fx in cx - r..=cx + r {
                 let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
-                if pose.contains(wx, wy, 0.0) {
+                // (A farm in hand shows its barn alone.)
+                let inside = if pose.kind == Kind::Farm {
+                    let (u, v) = pose.local(wx, wy);
+                    pose.parts()[0].holds(u, v, 0.0)
+                } else {
+                    pose.contains(wx, wy, 0.0)
+                };
+                if inside {
                     frame.blend(fx, fy, color, 120);
                 } else {
                     // A short stub out of the front shows where the door will be.
@@ -3135,7 +3160,7 @@ impl Session {
             people.push((TopPic::Pic(art::Pic::Homeless), g.homeless().to_string(), WARN, Tip::Lines(vec![format!("HOMELESS {} - THEY NEED HOUSES", g.homeless())])));
         }
         if g.dry > 0 {
-            people.push((TopPic::Good(Cargo::Water as usize), g.dry.to_string(), WARN, Tip::Lines(vec![format!("NO WATER: {} HOUSES WENT DRY THIS MORNING - BUILD A WELL", g.dry)])));
+            people.push((TopPic::Good(Cargo::Water as usize), g.dry.to_string(), WARN, Tip::Lines(vec![format!("NO WATER: {} HOUSES WENT DRY THIS MORNING - BUILD A WELL", g.dry), "CLICK TO SEE THEM, ONE BY ONE".to_string()])));
         }
         let (soldiers, bowmen) = g.under_arms();
         if soldiers > 0 {
@@ -3177,8 +3202,9 @@ impl Session {
 
         // The plaques at the left, the second stopping short of the clock.
         let mut tip: Option<(i32, &Tip)> = None;
+        let mut dry_hover = false;
         let mut x = 2;
-        for items in [&people, &goods] {
+        for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 6;
             // (Clear of the plank's iron bands at each end.)
             let mut w = 2 * 8;
@@ -3204,11 +3230,13 @@ impl Session {
                 text(frame, ix + art::TOP_ICON + 2, 2 + (PLAQUE_H - CHAR_H) / 2, label, *colour);
                 if (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1) {
                     tip = Some((ix, item_tip));
+                    dry_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::Water as usize);
                 }
                 ix += item_w(label);
             }
             x += w + 4;
         }
+        self.top_dry.set(dry_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,

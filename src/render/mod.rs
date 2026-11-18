@@ -1842,11 +1842,17 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             }
         }
     }
-    // A mine's own horse cart, or a woodcutter's timber wagon, parked at its
-    // side with its horse hitched, while it is home.
+    // A forester's hand cart, parked at the hut's side while it is home.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_hand_cart()) {
+        let (cx, cy) = b.pose.world(-12.0, b.kind().front() + 5.0);
+        let (ax, ay) = b.pose.world(-13.0, b.kind().front() + 5.0);
+        sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, |u, v| hand_cart(u, v, false, None));
+    }
+    // A mine's own horse cart, parked at its side with its horse hitched,
+    // while it is home.
     for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
-        let (u, v) = if b.kind() == Kind::Woodcutter { (-14.0, b.kind().front() + 6.0) } else { (12.0, b.kind().front() + 9.0) };
-        let side = if b.kind() == Kind::Woodcutter { -11.0 } else { 11.0 };
+        let (u, v) = (12.0, b.kind().front() + 9.0);
+        let side = 11.0;
         let (cx, cy) = b.pose.world(u, v);
         let (hx, hy) = b.pose.world(u + side, v);
         let along = (hy - cy).atan2(hx - cx);

@@ -1167,7 +1167,7 @@ pub const NODE_REACH: f32 = 24.0;
 pub const MINE_TICKS: u32 = 480;
 /// A coal mine digs this many times as fast as a stone or iron mine: coal is
 /// the village's fuel.
-pub const COAL_MINE_PACE: f32 = 2.0;
+pub const COAL_MINE_PACE: f32 = 3.0;
 pub const MINE_DECLINE_YEARS: u32 = 20;
 /// For the expected yearly output shown on a building: the share of a day a
 /// worker spends at the work itself, once walking, eating and rest are taken off.

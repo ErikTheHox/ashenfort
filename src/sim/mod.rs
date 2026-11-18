@@ -693,7 +693,8 @@ impl Game {
             if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {
                 self.market = Some(i as u16);
             }
-            // (A mine with its own horse cart carries its own.)
+            // (A mine with its own horse cart carries its own; a forester's
+            // stack is fetched too, besides its hand cart.)
             let own_cart = b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin || b.cart_away);
             // (Only a load a store has room for: one that cannot be taken
             // anywhere waits off the list, or every errand would look at it.)
@@ -879,8 +880,6 @@ impl Game {
                 let b = self.buildings[i].as_ref().filter(|b| b.built)?;
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
-                    // A woodcutter's hut: a horse for its timber wagon.
-                    Kind::Woodcutter => MINE_CART_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     // A war stable: a horse for every rider still to be raised.
                     Kind::WarStable => self.to_raise(i as u16),

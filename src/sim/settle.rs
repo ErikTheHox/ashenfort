@@ -832,6 +832,10 @@ impl Game {
             if span > longest - 6.0 || best.as_ref().is_some_and(|(most, _)| score >= *most) {
                 continue;
             }
+            // Not over a pond too small to fish: a way round it is short.
+            if !self.water_at_least((x as i32, y as i32), DOCK_WATER) {
+                continue;
+            }
             // Centred on the channel, a few pixels onto each bank, its door
             // on the bank the village can reach.
             let (mx, my) = (x + ux * (ahead - behind) / 2.0, y + uy * (ahead - behind) / 2.0);

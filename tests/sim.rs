@@ -1463,7 +1463,9 @@ fn a_cart_triples_a_load() {
     let yards = hall_yards(&game, hall);
     assert!(yards.iter().map(|&y| held(y, Cargo::Wood)).sum::<u32>() >= most, "the wood should have reached the hall's yards");
     let carts: u32 = game.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(|b| b.goods[Cargo::Carts as usize]).sum();
-    assert_eq!(carts + game.carts_out[0], 2, "no cart lost or made");
+    // (Not counting the forester's own hand cart, if it is out.)
+    let own = game.npcs.iter().filter(|n| n.cart == 1 && n.mine_cart != NONE).count() as u32;
+    assert_eq!(carts + game.carts_out[0] - own, 2, "no cart lost or made");
     assert!(game.world.ruts.iter().flatten().any(|c| c.iter().any(|&r| r > RUT_SHOW)), "the cart's wheels should wear ruts");
 }
 

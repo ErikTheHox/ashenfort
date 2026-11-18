@@ -1389,23 +1389,26 @@ impl Game {
         // An empty horse cart goes back to a logistics center with room for
         // it, its horse to the stable there: a logistics hauler's at the end
         // of the day, anyone else's as soon as its load is delivered.
-        // A mine's own cart goes back to the mine.
+        // A mine's own cart goes back to the mine, and a forester's hand cart
+        // to the hut.
         let cart_back = if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) {
             if n.mine_cart != NONE { Some(n.mine_cart) } else { self.cart_shed(n) }
+        } else if n.cart == 1 && n.mine_cart != NONE && n.carry == 0 && n.drop == NONE {
+            Some(n.mine_cart)
         } else {
             None
         };
         // A hunter brings the kills home to the lodge, where they are dressed:
         // the meat and the hides wait there for the haulers.
         let game_home = trade == Some(Kind::Hunter) && n.cargo == Cargo::Meat && n.carry > 0 && n.drop == NONE && !n.home_load && n.at != n.job;
-        // A woodcutter whose hut keeps a timber wagon stacks the logs there
-        // for it, while there is room in the stack.
+        // A forester stacks the logs at the hut for its hand cart, while
+        // there is room in the stack.
         let logs_home = trade == Some(Kind::Woodcutter)
             && n.cargo == Cargo::Wood
             && n.carry > 0
             && n.drop == NONE
             && n.at != n.job
-            && self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| (b.horses > 0 || b.cart_away) && b.stored < SLOTS_FULL);
+            && self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stored < SLOTS_FULL);
         let want = if let Some(shed) = cart_back {
             Want::Hub(shed, if n.mine_cart != NONE { State::ToWork } else { State::ToStore })
         } else if game_home || logs_home {
@@ -2065,9 +2068,9 @@ impl Game {
                         return self.decide(n, phase, day);
                     }
                 }
-                // Logs stacked at a woodcutter's hut for its wagon; once the
-                // wagon's load is there, the one who brought the last of it
-                // drives it off.
+                // Logs stacked at a forester's hut for its hand cart; once the
+                // cart's load is there, the one who brought the last of it
+                // pushes it off.
                 if n.dest == n.job
                     && n.carry > 0
                     && n.cargo == Cargo::Wood
@@ -2367,26 +2370,30 @@ impl Game {
         }
     }
 
-    /// A mine's own horse cart: by day, once MINE_CART_LOAD waits and its
-    /// cart horse is home and fed, the first of its miners loads the cart
-    /// and sets off with it (to the nearest store with room, `rethink`).
+    /// A mine's own horse cart, or a forester's hand cart: by day, once
+    /// MINE_CART_LOAD waits (and a mine's cart horse is home and fed), the
+    /// first of its crew loads the cart and sets off with it (to the nearest
+    /// store with room, `rethink`).
     fn drive_mine_cart(&mut self, n: &mut Npc, phase: Phase) -> bool {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
         let Some(cargo) = output_of(b) else { return false };
-        let ready = b.kind().own_cart().is_some_and(|gin| !b.cart_away && b.horsed && b.horses as u32 > gin && b.stored >= MINE_CART_LOAD);
+        let hand = b.kind().own_hand_cart();
+        let horse = b.kind().own_cart().is_some_and(|gin| b.horsed && b.horses as u32 > gin);
+        let ready = (hand || horse) && !b.cart_away && b.stored >= MINE_CART_LOAD;
         if phase != Phase::Day || !ready || n.cart != 0 || n.carry > 0 || self.boat_of(n) != 0 {
             return false;
         }
-        let load = b.stored.min((CARRY_MAX as u32 * HORSE_CART_LOADS).min(255) as u8);
+        let (cart, loads) = if hand { (1, CART_LOADS) } else { (2, HORSE_CART_LOADS) };
+        let load = b.stored.min((CARRY_MAX as u32 * loads).min(255) as u8);
         if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
             b.stored -= load;
-            b.horses -= 1;
+            b.horses -= (cart == 2) as u8;
             b.cart_away = true;
             let b = &*b;
             b.restamp(&mut self.world);
         }
-        self.carts_out[1] += 1;
-        (n.cart, n.mine_cart, n.cargo, n.carry, n.drop) = (2, n.job, cargo, load, NONE);
+        self.carts_out[cart as usize - 1] += 1;
+        (n.cart, n.mine_cart, n.cargo, n.carry, n.drop) = (cart, n.job, cargo, load, NONE);
         true
     }
 
@@ -2397,10 +2404,10 @@ impl Game {
             return;
         }
         if let Some(Some(b)) = self.buildings.get_mut(n.mine_cart as usize) {
-            b.horses = b.horses.saturating_add(1);
+            b.horses = b.horses.saturating_add((n.cart == 2) as u8);
             b.cart_away = false;
         }
-        self.carts_out[1] -= 1;
+        self.carts_out[n.cart.max(1) as usize - 1] -= 1;
         (n.cart, n.mine_cart) = (0, NONE);
     }
 
@@ -2920,6 +2927,10 @@ impl Game {
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && n.state == State::Chop && self.has_work(n.job);
         let wanted = if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
         if phase != Phase::Day || !wanted {
+            return self.rethink(n, phase, day);
+        }
+        // A forester at the hut with a cart's load stacked there pushes it off.
+        if cutter && n.at == n.job && n.carry == 0 && self.drive_mine_cart(n, phase) {
             return self.rethink(n, phase, day);
         }
         if !self.drift(n, 1.0) {

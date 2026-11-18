@@ -612,7 +612,7 @@ impl Kind {
             Kind::TownHouse => "TOWN HOUSE",
             Kind::Farm => "FARM",
             Kind::FirePit => "FIRE PIT",
-            Kind::Woodcutter => "WOODCUTTER",
+            Kind::Woodcutter => "FORESTER",
             Kind::Forager => "FORAGER",
             Kind::Hunter => "HUNTER'S LODGE",
             Kind::Tannery => "TANNERY",
@@ -889,14 +889,17 @@ impl Kind {
     }
 
     /// A workplace that keeps a horse cart of its own, and how many horses it
-    /// keeps besides the cart's: a mine its gin's pair; a woodcutter's hut
-    /// none (its timber wagon). None for the rest.
+    /// keeps besides the cart's: a mine its gin's pair. None for the rest.
     pub fn own_cart(self) -> Option<u32> {
         match self {
             k if k.quarries().is_some() => Some(crate::config::HORSES_PER_MINE),
-            Kind::Woodcutter => Some(0),
             _ => None,
         }
+    }
+
+    /// A workplace that keeps a hand cart of its own: a forester's hut.
+    pub fn own_hand_cart(self) -> bool {
+        self == Kind::Woodcutter
     }
 
     /// The ground a mine digs out, if this is a mine.
