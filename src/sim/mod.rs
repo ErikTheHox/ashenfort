@@ -1449,6 +1449,7 @@ impl Game {
             kiln: 0,
             drain: None,
             line: piece,
+            deck: Vec::new(),
             seat_next: 0,
             rally: None,
             troop: war::Arm::Raider,
@@ -1738,6 +1739,14 @@ impl Game {
         if kind == Kind::Bridge {
             self.rebuild_nav_around(&pose);
         }
+        // A fishery's deck is laid along the water's edge.
+        if kind == Kind::Dock {
+            let deck = pose.shore_deck(&self.world);
+            self.stamp_deck(&deck, true);
+            if let Some(b) = self.buildings[idx as usize].as_mut() {
+                b.deck = deck;
+            }
+        }
         self.sites.retain(|&s| s != idx);
         self.starred.retain(|&s| s != idx);
         for n in self.npcs.iter_mut() {
@@ -1807,6 +1816,7 @@ impl Game {
             Some(p) => p.unstamp(&mut self.world),
             None => b.pose.unstamp(&mut self.world),
         }
+        self.stamp_deck(&b.deck, false);
         self.rebuild_nav_around(&b.pose);
         for n in self.npcs.iter_mut() {
             let walking_there = n.dest == idx && !matches!(n.state, State::Home | State::Work | State::Loiter | State::Wait);
@@ -1957,6 +1967,26 @@ impl Game {
             h = (h ^ n.x.to_bits() as u64 ^ ((n.y.to_bits() as u64) << 32)).wrapping_mul(0x0100_0000_01B3);
         }
         h
+    }
+
+    /// Lays a fishery's deck on the water, or lifts it, and opens or closes
+    /// the way along it.
+    fn stamp_deck(&mut self, deck: &[(u16, u16, u8)], lay: bool) {
+        if deck.is_empty() {
+            return;
+        }
+        for &(x, y, cover) in deck {
+            let i = self.world.idx(x as usize, y as usize);
+            // (Lifted only where it still lies.)
+            if lay || self.world.cover[i] == cover {
+                self.world.cover[i] = if lay { cover } else { C_NONE };
+                self.world.touch(x as usize, y as usize);
+            }
+        }
+        let (x0, x1) = deck.iter().fold((u16::MAX, 0), |(a, b), p| (a.min(p.0), b.max(p.0)));
+        let (y0, y1) = deck.iter().fold((u16::MAX, 0), |(a, b), p| (a.min(p.1), b.max(p.1)));
+        self.nav.rebuild_rect(&self.world, x0 as i32 - 4, y0 as i32 - 4, x1 as i32 + 4, y1 as i32 + 4);
+        self.nav_dirty = true;
     }
 
     fn rebuild_nav_around(&mut self, pose: &Pose) {

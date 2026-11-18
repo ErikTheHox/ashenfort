@@ -2085,3 +2085,4 @@ Test it with only carts, test  it only with hourses with carts, test it only wit
 2026-11-18 21:55 UTC  PR #107: Groups near each other camp together
 2026-11-18 22:03 UTC  PR #108: Tent cities: the homeless pitch free tents beyond the town and sleep in them
 2026-11-18 22:04 UTC  PR #109: Logistics center: the jobless and homeless fill it, its haulers carry first
+2026-11-18 22:14 UTC  PR #110: Fishery: the deck follows the shore, and it turns itself to the water

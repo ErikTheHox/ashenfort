@@ -569,6 +569,9 @@ pub const CAMP_HAY: u32 = 30;
 /// each WATCH_EVERY soldiers (at least WATCH_LEAST) in a ring round it,
 /// facing out; in a smaller one, WATCH_SMALL by the fire.
 pub const TENT_SLEEPS: usize = 4;
+/// A fishery's deck reaches DECK_REACH pixels each way along the water's
+/// edge from where its pier meets the water.
+pub const DECK_REACH: u32 = 25;
 /// The homeless's tent cities (`sim::tents`): TENT_PEOPLE to a tent, laid
 /// out as a company's camp round its fire; a city goes on open ground with
 /// nothing of the town within TENT_CITY_CLEAR, from TENT_CITY_FROM out to

@@ -134,7 +134,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             (". FARM", Tool::Build(Kind::Farm)),
             ("U FORAGER", Tool::Build(Kind::Forager)),
             ("9 HUNTER", Tool::Build(Kind::Hunter)),
-            ("O DOCK", Tool::Build(Kind::Dock)),
+            ("O FISHERY", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
             ("DRAIN MILL", Tool::Build(Kind::DrainMill)),
             ("B BAKERY", Tool::Build(Kind::Bakery)),
@@ -1285,7 +1285,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
-        Kind::Storehouse => &["A THIRD OF A BARN: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR DOCKS, FORAGERS AND WORKSHOPS"],
+        Kind::Storehouse => &["A THIRD OF A BARN: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR FISHERIES, FORAGERS AND WORKSHOPS"],
         Kind::SmallYard => &["TWO SQUARES OF A STORAGE YARD: FOR A MINE OR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS CLOSE BY EVERY MINE THAT HAS NO STORE NEAR"],
         Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -1434,7 +1434,7 @@ const HELP: [&str; 22] = [
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
     "BOTTOM ROW                   BUILD MENU BY CATEGORY - OR THE KEYS:",
     "H V P K ,                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
-    ". U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
+    ". U O N B                    FARM, FORAGER, FISHERY, MILL, BAKERY",
     "L / C I Y                    FORESTER, STONE, COAL, IRON MINE, SMITHY",
     "G Z                          BARN, BRIDGE",
     "X                            REMOVE A BUILDING OR SITE",
@@ -2062,6 +2062,8 @@ impl Session {
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower => self.game.fit_tower(free),
+                    // A fishery turns its pier to the water.
+                    Kind::Dock => self.game.fit_dock(free),
                     // A farm in hand is its barn alone: its silo and shed are
                     // set where there is room once it is placed.
                     Kind::Farm => free,
