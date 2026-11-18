@@ -3118,3 +3118,81 @@ fn the_chamber_of_war_finds_rehires_and_disbands() {
     assert!(session.game.soldiers.is_empty(), "the soldiers let go");
     assert!(ids.iter().all(|id| session.game.npcs.iter().any(|n| n.id == *id)), "villagers again");
 }
+
+/// Soldiers are not lost among houses: a company in wide ranks marched
+/// through a crowded village to a point beyond it, then to a point in its
+/// midst and back out, has every soldier in their place each time, none
+/// standing on a building or in a kitchen garden.
+#[test]
+fn soldiers_are_not_lost_among_houses() {
+    use final_defense::sim::war::Duty;
+    let mut game = Game::with_world(World::blank(1024), 61);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 300.0, 300.0, 0.0, 1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Barracks, 200.0, 512.0, 1.0, 0.0)).unwrap();
+    let a = game.place_built(pose(Kind::Archery, 200.0, 600.0, 1.0, 0.0)).unwrap();
+    let mut houses = 0;
+    for row in 0..7 {
+        for col in 0..9 {
+            let (x, y) = (290.0 + col as f32 * 26.0 + (row % 2) as f32 * 12.0, 430.0 + row as f32 * 26.0);
+            houses += game.place_built(pose(Kind::House, x, y, 0.0, if row % 2 == 0 { 1.0 } else { -1.0 })).is_ok() as u32;
+        }
+    }
+    assert!(houses > 30, "a crowded village: {houses} houses");
+    game.add_settlers(70);
+    game.set_stock(Cargo::Food, 4_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 40);
+    }
+    game.put(a, Cargo::Bows, 30);
+    game.put(a, Cargo::Arrows, 60);
+    game.coin = 9_000;
+    game.apply(Command::Hire(g, 20)).unwrap();
+    game.apply(Command::Hire(a, 5)).unwrap();
+    run(&mut game, DAY_TICKS);
+    let (spears, bows) = (game.companies[0].id, game.companies[1].id);
+    game.apply(Command::Join(spears, bows)).unwrap();
+    let n = game.soldiers.len();
+    assert_eq!(n, 25, "a company two ranks deep, and bowmen");
+    let on_building = |game: &Game, x: f32, y: f32| {
+        let c = game.world.cover[game.world.idx(x as usize, y as usize)];
+        stands_up(c) || c == M_GARDEN
+    };
+    let lost = |game: &Game| -> Vec<String> {
+        let c = &game.companies[0];
+        let mut out = Vec::new();
+        for (p, id) in c.members.iter().enumerate() {
+            let Some(s) = game.soldiers.iter().find(|s| s.id == *id) else { continue };
+            let at = game.place_in(0, p);
+            let off = (s.x - at.0).hypot(s.y - at.1);
+            let on = on_building(game, s.x, s.y);
+            if s.duty != Duty::Line || off > 3.0 || on {
+                out.push(format!("{} {:?} at ({:.0},{:.0}), place ({:.0},{:.0}) {off:.0} px off{}", s.id, s.duty, s.x, s.y, at.0, at.1, if on { " ON A BUILDING" } else { "" }));
+            }
+        }
+        out
+    };
+    // (And nobody jumps on the way.)
+    let mut seen: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    let mut jumps = Vec::new();
+    for (to, name) in [((560.0, 520.0), "beyond the village"), ((395.0, 505.0), "in its midst"), ((250.0, 520.0), "back out")] {
+        game.apply(Command::Move(spears, to)).unwrap();
+        for _ in 0..2_400 {
+            game.tick();
+            for s in game.soldiers.iter().filter(|s| s.visible()) {
+                if let Some(&(x, y)) = seen.get(&s.id)
+                    && (s.x - x).hypot(s.y - y) > 4.0
+                {
+                    jumps.push(format!("{} from ({x:.0},{y:.0}) to ({:.0},{:.0})", s.id, s.x, s.y));
+                }
+            }
+            seen = game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.id, (s.x, s.y))).collect();
+        }
+        assert!(jumps.is_empty(), "{name}: soldiers jumped: {jumps:#?}");
+        let c = &game.companies[0];
+        assert!((c.anchor.0 - to.0).hypot(c.anchor.1 - to.1) < 3.0, "{name}: the company got there: {:?}", c.anchor);
+        let lost = lost(&game);
+        assert!(lost.is_empty(), "{name}: {} soldiers lost: {lost:#?}", lost.len());
+    }
+}
+

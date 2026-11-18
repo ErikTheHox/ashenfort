@@ -97,8 +97,16 @@ other castle-building games; the rules are our own.
     them - and keep at it till the dead are gone. Horse archers with an empty quiver ride for
     arrows instead.
   - **Getting to their place:** soldiers coming out of their garrison walk to the company by the
-    way the villagers would go; a soldier whose way to their place is blocked (often by their own
-    garrison) finds a way round it. A company goes at the pace of its slowest. Disbanded, a
+    way the villagers would go. A soldier whose way to their place is blocked - a house, its
+    garden, their own garrison, a wall - finds a way round it, near or far, even from a corner the
+    ways do not reach (a garden, a gap between two houses). A place in the formation that falls on
+    a building, a garden or water is taken up beside it, on open ground. Soldiers keep to the
+    ground the villagers' ways cross: not houses, their gardens, fences, walls or water - bridges
+    and gatehouses are open; one standing where a building has been put up steps off it. (Until
+    2026-11-18 soldiers could be stuck for good against a house or in its kitchen garden, and
+    could wade water.) A company marches by a way that reaches as far as it has to go (up to
+    2,400 px; beyond that it goes straight on till it is in reach). A company goes at the pace of
+    its slowest. Disbanded, a
     rider's horse goes back into the stable; a rider who falls loses the horse too.
   - **Drill:** by day, while no dead are near and their company is at home, soldiers drill in
     their garrison's yard; riders six to a row, further apart.
@@ -221,3 +229,5 @@ other castle-building games; the rules are our own.
 7. Companies (2026-11-18): the levies and the garrison-wide modes gave way to companies hired
    in the garrison's own panel, called out to a post, ordered (hold, guard, attack, move, home,
    join), and listed on the chamber of war with rehire and disband (see Soldiers above).
+   Soldiers no longer get stuck on houses: they keep to the ground the way-finding knows, find a
+   way round from anywhere, and a place in the formation on a building is taken up beside it.

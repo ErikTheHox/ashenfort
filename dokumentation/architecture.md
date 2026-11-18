@@ -495,6 +495,18 @@ let go (`Game::dismiss`: a villager again at the door, the kit put back, a horse
 stable). Travellers hired when the dead come (`hire_mercenaries`) form a garrison's hired swords,
 a company with `hired` set and no size, gone with its last soldier.
 
+Moving a soldier is `Game::go_to`: along their path while they have one (a way out of their
+door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
+step - a detour (`Game::detour`, every five ticks, near or far): a small flow field to the place,
+followed from their cell or, if the field does not reach it (a kitchen garden, a gap between two
+houses: cells the way-finding counts as shut), from the nearest cell it does. `step_to` lets a
+soldier only onto pixels `Game::open_to_soldiers` allows, which agrees with `nav::scan_cell` -
+open ground, roads, bridges, gatehouses, yards; not buildings, gardens, walls, fences or water -
+except that one stranded on a shut pixel may step off it. `Game::place_in` moves a place that
+falls on shut ground to the middle of the nearest open cell (`open_ground`). A company's own
+field (`advance`) reaches as far as it is going (`COMPANY_FIELD_CELLS` to `COMPANY_FIELD_MAX`
+cells either way) and is made afresh when the dead have moved an eighth of the way, or four cells.
+
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
 garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
 picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -

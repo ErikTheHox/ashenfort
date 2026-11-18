@@ -815,9 +815,10 @@ impl Game {
                     if (door.0 - s.x).hypot(door.1 - s.y) < 4.0 {
                         let store = s.store;
                         self.quiver_from(s, |game, c, n| game.take(store, c, n));
-                        s.duty = Duty::Line;
+                        (s.duty, s.next) = (Duty::Line, 0);
+                        s.path.clear();
                     } else {
-                        self.step_to(s, door);
+                        self.go_to(s, door);
                     }
                 }
             }
@@ -1244,11 +1245,18 @@ impl Game {
         let c = CELL as f32;
         let goal = ((target.0 / c) as i32, (target.1 / c) as i32);
         let company = &self.companies[k];
-        let stale = company.field.is_none() || (goal.0 - company.goal.0).abs() + (goal.1 - company.goal.1).abs() > 4;
+        // (Far off, the dead must have moved further before it is made afresh.)
+        let (ax, ay) = company.anchor;
+        let away = ((target.0 - ax).hypot(target.1 - ay) / c) as i32;
+        let moved = (goal.0 - company.goal.0).abs() + (goal.1 - company.goal.1).abs();
+        let stale = company.field.is_none() || moved > (away / 8).max(4);
         if stale && (self.clock.tick + k as u64).is_multiple_of(10) {
             let n = self.nav.n;
             let g = (goal.0.clamp(0, n as i32 - 1) as usize, goal.1.clamp(0, n as i32 - 1) as usize);
-            let field = build_field(&self.nav.cost, n, g, Some(COMPANY_FIELD_CELLS));
+            // Wide enough to reach the company, so it goes round what is in
+            // the way rather than through it.
+            let reach = (away as usize + 32).clamp(COMPANY_FIELD_CELLS, COMPANY_FIELD_MAX);
+            let field = build_field(&self.nav.cost, n, g, Some(reach));
             let company = &mut self.companies[k];
             (company.field, company.goal) = (Some(field), goal);
         }
@@ -1287,7 +1295,45 @@ impl Game {
             let in_row = (c.members.len() - front - j / 8 * 8).min(8);
             (rows_from + (j / 8) as f32 * 5.0, ((j % 8) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
         };
-        (c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across)
+        self.open_ground((c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
+    }
+
+    /// Can a soldier stand on this pixel? As the way-finding has it: open
+    /// ground, a road, a bridge, a gatehouse or a yard - not a building, its
+    /// garden, a wall, a fence or water.
+    pub(super) fn open_to_soldiers(&self, x: f32, y: f32) -> bool {
+        if !self.world.inside(x as i32, y as i32) {
+            return false;
+        }
+        let i = self.world.idx(x as usize, y as usize);
+        match self.world.cover[i] {
+            M_GATE | M_YARD => true,
+            C_FENCE => false,
+            c if c >= C_BUILDING => false,
+            c => is_bridge(c) || passable(self.world.ground[i]),
+        }
+    }
+
+    /// `at` if a soldier can stand there, else the middle of the nearest open
+    /// cell (within a few): a place in a formation that falls on a house,
+    /// a garden or water is taken up beside it.
+    fn open_ground(&self, at: (f32, f32)) -> (f32, f32) {
+        let c = CELL as f32;
+        let (cx, cy) = ((at.0 / c).floor() as i32, (at.1 / c).floor() as i32);
+        let middle = |x: i32, y: i32| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0);
+        let open = |x: i32, y: i32| self.nav.cost_at(x, y) > 0 && {
+            let m = middle(x, y);
+            self.open_to_soldiers(m.0, m.1)
+        };
+        if self.nav.cost_at(cx, cy) > 0 && self.open_to_soldiers(at.0, at.1) {
+            return at;
+        }
+        (1..=4)
+            .find_map(|r: i32| {
+                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
+                ring.filter(|&(dx, dy)| open(cx + dx, cy + dy)).map(|(dx, dy)| middle(cx + dx, cy + dy)).min_by(|a, b| (a.0 - at.0).hypot(a.1 - at.1).total_cmp(&(b.0 - at.0).hypot(b.1 - at.1)))
+            })
+            .unwrap_or(at)
     }
 
     /// Company `k` goes in: its soldiers out of doors go back to their garrisons.
@@ -1314,20 +1360,7 @@ impl Game {
             return self.route_soldier(s, g);
         };
         let at = self.place_in(k, place);
-        // Straight to their place - or, with something in the way (their own
-        // garrison, often), round it by a way found to it.
-        let far = (at.0 - s.x).hypot(at.1 - s.y) > 12.0;
-        if far && s.path.get(s.next).is_some() {
-            walk(s, s.speed());
-        } else {
-            let before = (at.0 - s.x).hypot(at.1 - s.y);
-            self.step_to(s, at);
-            // (Sliding along what is in the way gets them no nearer.)
-            let stuck = before - (at.0 - s.x).hypot(at.1 - s.y) < s.speed() * 0.3;
-            if far && stuck && (self.clock.tick + s.id as u64).is_multiple_of(5) {
-                self.detour(s, at);
-            }
-        }
+        self.go_to(s, at);
         let company = &self.companies[k];
         s.look = (s.x + company.facing.0 * 10.0, s.y + company.facing.1 * 10.0);
         // Up on a wall, a bowman sees and shoots further.
@@ -1390,16 +1423,45 @@ impl Game {
         }
     }
 
+    /// A step toward `at`: along the way found to it while there is one,
+    /// else straight. Stuck - sliding along a house, their own garrison, a
+    /// wall - a way round is found (`detour`), near or far.
+    fn go_to(&self, s: &mut Soldier, at: (f32, f32)) {
+        let d = (at.0 - s.x).hypot(at.1 - s.y);
+        if d > 2.0 && s.path.get(s.next).is_some() {
+            walk(s, s.speed());
+            return;
+        }
+        (s.next, s.path) = (0, Vec::new());
+        self.step_to(s, at);
+        // (Sliding along what is in the way gets them no nearer.)
+        let stuck = d - (at.0 - s.x).hypot(at.1 - s.y) < s.speed() * 0.3;
+        if d > 1.5 && stuck && (self.clock.tick + s.id as u64).is_multiple_of(5) {
+            self.detour(s, at);
+        }
+    }
+
     /// A way for a soldier round what stands between them and `to`: the
-    /// cells of a flow field made to it, followed from where they stand.
+    /// cells of a flow field made to it, followed from where they stand - or,
+    /// standing where the field does not reach (in a garden, between two
+    /// houses), from the nearest cell it does.
     fn detour(&self, s: &mut Soldier, to: (f32, f32)) {
         let (c, n) = (CELL as f32, self.nav.n);
         let goal = ((to.0 / c).clamp(0.0, n as f32 - 1.0) as usize, (to.1 / c).clamp(0.0, n as f32 - 1.0) as usize);
-        let reach = (((to.0 - s.x).hypot(to.1 - s.y) / c) as usize + 8).min(COMPANY_FIELD_CELLS);
+        let reach = (((to.0 - s.x).hypot(to.1 - s.y) / c) as usize + 16).min(COMPANY_FIELD_CELLS);
         let field = build_field(&self.nav.cost, n, goal, Some(reach));
         let (mut cx, mut cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
         s.path.clear();
         s.next = 0;
+        if field.dir_at(cx, cy) == DIR_NONE {
+            let near = (1..=4).find_map(|r: i32| {
+                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
+                ring.filter(|&(dx, dy)| field.dir_at(cx + dx, cy + dy) != DIR_NONE).min_by_key(|&(dx, dy)| dx * dx + dy * dy)
+            });
+            let Some((dx, dy)) = near else { return };
+            (cx, cy) = (cx + dx, cy + dy);
+            s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
+        }
         for _ in 0..4 * reach {
             let d = field.dir_at(cx, cy);
             if d == DIR_NONE || d == DIR_GOAL {
@@ -1434,7 +1496,7 @@ impl Game {
             .map(|(_, k)| k)
     }
 
-    /// A step toward `to` - straight, or along a wall in the way.
+    /// A step toward `to` - straight, or sliding along what is in the way.
     fn step_to(&self, s: &mut Soldier, to: (f32, f32)) {
         let (dx, dy) = (to.0 - s.x, to.1 - s.y);
         let d = dx.hypot(dy);
@@ -1443,12 +1505,12 @@ impl Game {
         }
         let step = s.speed().min(d);
         let (mx, my) = (dx / d * step, dy / d * step);
-        let free = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && {
-            // A wall is shut to soldiers on foot too: they go out and in by
-            // the gatehouses (and up only by the stairs to its walkway).
-            let c = self.world.cover[self.world.idx(x as usize, y as usize)];
-            !stands_up(c) || c == M_GATE
-        };
+        // Only onto ground they can stand on: a wall is shut to soldiers on
+        // foot too - they go out and in by the gatehouses - and so are
+        // houses, their gardens, fences and water. (One standing where they
+        // should not, a building put up over them, steps off it.)
+        let stranded = !self.open_to_soldiers(s.x, s.y);
+        let free = |x: f32, y: f32| stranded && self.world.inside(x as i32, y as i32) || self.open_to_soldiers(x, y);
         for (ox, oy) in [(mx, my), (step * dx.signum(), 0.0), (0.0, step * dy.signum())] {
             if (ox != 0.0 || oy != 0.0) && free(s.x + ox, s.y + oy) {
                 (s.x, s.y) = (s.x + ox, s.y + oy);
