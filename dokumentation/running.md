@@ -89,7 +89,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and hires in each a company of a sixth of the villagers, raised as the village grows |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
-| `ui` | The player's view: HUD, farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
+| `ui` | The player's view: HUD, the help, farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
