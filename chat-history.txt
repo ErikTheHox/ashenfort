@@ -1550,4 +1550,5 @@ Soldiers in a garisson, shall never ever leav the garison unless dismissed by th
 2026-11-18 04:35 UTC  PR #34: Army as companies: hire in garrisons, orders, chamber of war list, no more stuck soldiers
 2026-11-18 04:43 UTC  PR #35: Layouts: farms with a silo and a shed where there is room
 2026-11-18 06:51 UTC  PR #36: Walls, phase 4: the walkway - stairs, companies up on the wall, out of reach of the dead below
+2026-11-18 07:54 UTC  PR #37: Token usage per agent; rules for agents side by side
 2026-11-18 08:02 UTC  PR #38: Chat history: session 531b34f1 up to date

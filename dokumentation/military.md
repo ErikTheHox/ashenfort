@@ -103,14 +103,40 @@ other castle-building games; the rules are our own.
     point first; an attack sets out once they have met there.
 - **The rally point** of a garrison is a flag the player puts on the map from its panel: where
   its new companies meet, and where one at home is called out to.
-  - **Field camp:** a company standing out at its post when night falls pitches a field camp
-    behind its line (one to a post): three tents and a fire. It is a store of food, water, arrows
-    and hay (60 of each food, 60 water, 30 sheaves, 30 hay), which it gathers from the other
-    stores - carts and horse carts bring them. Soldiers out there live on it: a meal and water a
-    day, or they go hungry, and starve after four days; riders' horses eat its hay. Bowmen refill
-    their quivers there. A camp with no company standing by it is struck at midnight.
+  - **Camp** (`sim::camp`, [camps-plan.md](camps-plan.md)): soldiers never leave their company
+    on their own; out at its post, the company makes camp at night.
+    - **When:** from the evening (and through the night, for a company that gets there late), at
+      its post, with none of the dead within 500 px of it - on `ATTACK`, none on the map at all.
+    - **Where:** behind its line, 40 to 90 px back and up to 45 degrees to either side (on a wall,
+      on its inside). Of the places where it fits - off buildings, water, rock and old roads - the
+      one with the fewest trees on and round it wins, then the nearest: a clearing near by beats
+      the middle of a wood.
+    - **What:** a tent for every 4 soldiers, up to 6 round each camp fire, each facing its fire;
+      beyond the fires the kitchen tent, and the wood pile beside it.
+      - The **kitchen tent** is the camp's store: 60 of each food, 60 water, 30 sheaves of arrows,
+        30 hay, gathered from the other stores by carts and horse carts. Soldiers out there live
+        on it - a meal and water a day, or they go hungry, and starve after four days - and
+        riders' horses eat its hay. It is the only place a bowman out with the company refills
+        their quiver: they never walk off to a store elsewhere.
+      - The **wood pile** keeps 8 wood. Each fire burns one a night, lit when the soldiers turn in.
+    - **Pitching:** the soldiers pitch it themselves, piece by piece, the kitchen tent and wood
+      pile first: a soldier walks to a piece, fells the trees on its ground first (40 ticks a
+      tree), then pitches it (40 ticks), and carries the wood felled to the pile. No villager
+      builders come and it costs nothing. While the pile is short of a night's wood, the first two
+      of the roll fell trees near by and stack them on it.
+    - **Night:** soldiers keep a longer day than villagers: they turn in 0.06 of a day after the
+      villagers' evening, and are up 0.03 before their morning; and not before the camp is up.
+      Then all but the watch sleep in the tents, out of sight. The watch: in a company of more
+      than 16, one for each 8 soldiers (at least 4) in a ring round the camp, facing out; in a
+      smaller one, 2 by the fire. They are the last of the roll. When the dead come within 500
+      px of the camp the sleepers wake.
+    - **Striking:** a company does not move off its post while its tents stand. Moved, sent
+      `HOME`, ordered to `ATTACK` or going out against the dead, its soldiers first strike the
+      tents and put out the fires (20 ticks a piece). The kitchen tent and wood pile are left:
+      haulers carry off what is in them, and they are taken down once empty (or after two days,
+      what is left in them lost).
   - **Riders** (from a war stable) go twice a soldier's pace while their horse is fed: a bale of
-    hay, or grain, at midnight from the stable's store - or the field camp, when out. Unfed, the
+    hay, or grain, at midnight from the stable's store - or the kitchen tent, when out. Unfed, the
     horse goes at a walk. Horse and rider take two more blows to fell; a cavalry lance strikes
     for 3, a horse archer shoots as a bowman.
   - **Raiders and horse archers keep their distance:** they never ride into the dead. They halt
