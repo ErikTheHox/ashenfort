@@ -4612,3 +4612,93 @@ fn woodcutters_drive_their_logs_in_a_timber_wagon() {
     assert!(driven, "a woodcutter drove a wagon load of logs from the hut");
     assert!(game.flow_yesterday[Cargo::Wood as usize][0] > 0 || game.flow[Cargo::Wood as usize][0] > 0, "the logs reached a store");
 }
+
+/// A group on the road at dusk, deep in a forest with no clearing near:
+/// at dark it camps where the trees are fewest, its grown-ups fell those
+/// trees first, and in the morning the logs the fire did not take are
+/// left lying where it camped.
+#[test]
+fn a_group_in_the_forest_fells_trees_to_camp() {
+    let mut world = World::blank(1024);
+    for y in (0..1024).step_by(5) {
+        for x in (0..760).step_by(5) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 71);
+    game.autonomy = false;
+    let hall = game.place_built(pose(Kind::TownHall, 900.0, 512.0, -1.0, 0.0)).unwrap();
+    game.set_stock(Cargo::Bread, 1_000);
+    game.add_settlers(6);
+    let party = game.npcs[0].party;
+    // On the road to the hall, 700 px out.
+    for (k, n) in game.npcs.iter_mut().enumerate() {
+        let x0 = 200.0 + k as f32 * 3.0;
+        (n.x, n.y, n.tx, n.ty) = (x0, 512.0, x0, 512.0);
+        (n.state, n.party, n.home, n.at, n.dest) = (State::Arrive, party, NONE, NONE, hall);
+        n.path = (0..=170).map(|s| (x0 + s as f32 * 4.0, 512.0)).collect();
+        n.next = 0;
+    }
+    // In the hour of looking, a little before dark, on the first evening.
+    let (_, _, sleep) = game.clock.schedule();
+    game.clock.tick = DAY_TICKS as u64 + ((sleep - 0.01) * DAY_TICKS as f32) as u64;
+    let (mut camped, mut trees_at_first) = (false, 0);
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if let Some(c) = game.camps.iter().find(|c| c.people > 0) {
+            if !camped {
+                trees_at_first = c.trees;
+                camped = true;
+            }
+        }
+        if camped && game.camps.is_empty() {
+            break;
+        }
+    }
+    assert!(camped, "the group made camp");
+    assert!(trees_at_first > 0, "in the forest, trees stood on the camp's ground");
+    assert!(game.camps.is_empty(), "struck in the morning");
+    assert!(!game.logs_lying.is_empty(), "logs left lying where they felled the trees");
+}
+
+/// With a clearing near the road, a group at dusk finds it and camps there:
+/// nothing to fell, nothing left lying.
+#[test]
+fn a_group_at_dusk_camps_in_a_clearing_it_finds() {
+    let mut world = World::blank(1024);
+    for y in (0..1024).step_by(5) {
+        for x in (0..760).step_by(5) {
+            if (x as f32 - 330.0).hypot(y as f32 - 440.0) > 34.0 {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 73);
+    game.autonomy = false;
+    let hall = game.place_built(pose(Kind::TownHall, 900.0, 512.0, -1.0, 0.0)).unwrap();
+    game.set_stock(Cargo::Bread, 1_000);
+    game.add_settlers(6);
+    let party = game.npcs[0].party;
+    for (k, n) in game.npcs.iter_mut().enumerate() {
+        let x0 = 200.0 + k as f32 * 3.0;
+        (n.x, n.y, n.tx, n.ty) = (x0, 512.0, x0, 512.0);
+        (n.state, n.party, n.home, n.at, n.dest) = (State::Arrive, party, NONE, NONE, hall);
+        n.path = (0..=170).map(|s| (x0 + s as f32 * 4.0, 512.0)).collect();
+        n.next = 0;
+    }
+    let (_, _, sleep) = game.clock.schedule();
+    game.clock.tick = DAY_TICKS as u64 + ((sleep - 0.035) * DAY_TICKS as f32) as u64;
+    let mut at = None;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if let Some(c) = game.camps.iter().find(|c| c.people > 0) {
+            at.get_or_insert((c.x, c.y, c.trees));
+        }
+        if at.is_some() && game.camps.is_empty() {
+            break;
+        }
+    }
+    let (x, y, trees) = at.expect("the group made camp");
+    assert!((x - 330.0).hypot(y - 440.0) < 20.0 && trees == 0, "in the clearing: ({x:.0}, {y:.0}), {trees} trees");
+    assert!(game.logs_lying.is_empty(), "nothing felled, nothing left lying");
+}

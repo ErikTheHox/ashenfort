@@ -46,3 +46,8 @@ fit.
   hut (`output_of` is wood) while it has its horse, the wagon driven by the woodcutter who brings
   the tenth log. The hut's horse is kept out of the spare horses, or haulers would have taken it.
   Test: `woodcutters_drive_their_logs_in_a_timber_wagon`.
+- Phase 3: camps in clearings. The hour's search (`look_for_camp`), felling to fit
+  (`fell_for_camp`, stopping once nine tenths of the ground is clear - felling to bare ground took
+  the whole night), logs left lying (`Game::logs_lying`). A chosen spot is a `Camp` with nobody
+  in it, not drawn, forgotten by day if the group got in. Tests:
+  `a_group_in_the_forest_fells_trees_to_camp`, `a_group_at_dusk_camps_in_a_clearing_it_finds`.

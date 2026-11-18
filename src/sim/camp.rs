@@ -16,7 +16,7 @@ use crate::world::*;
 
 /// Sixteen ways round, for laying things out in a ring (no sin or cos in
 /// the sim).
-const ROUND: [(f32, f32); 16] = [
+pub(crate) const ROUND: [(f32, f32); 16] = [
     (1.0, 0.0),
     (0.923_879_5, 0.382_683_43),
     (0.707_106_77, 0.707_106_77),

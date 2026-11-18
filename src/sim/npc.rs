@@ -519,6 +519,10 @@ impl Game {
             deep_snow: self.clock.snow() > 0.5,
         };
         self.pantry_spare = self.edible() > self.npcs.len() as u32 * PANTRY_DAYS;
+        // By day, a spot chosen for a camp nobody came to is forgotten.
+        if now.t >= now.wake && now.t < now.sleep - CAMP_LOOK {
+            self.camps.retain(|c| c.people > 0);
+        }
         // (Each one's place among their workmates, while they can all be seen.)
         let mut staff: Vec<(u16, u32, usize)> = self.npcs.iter().enumerate().filter(|(_, n)| n.job != NONE).map(|(i, n)| (n.job, n.id, i)).collect();
         staff.sort_unstable();
@@ -649,12 +653,105 @@ impl Game {
         (n.x - x).hypot(n.y - y) > CAMP_FAR
     }
 
-    /// Stops for the night: at the group's camp if there is one near, else
-    /// a new one right here.
+    /// The group's camp, or the spot it has chosen for one, if near.
+    fn party_camp(&self, n: &Npc) -> Option<usize> {
+        self.camps.iter().position(|c| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < 2.0 * CAMP_LOOK_REACH + CAMP_NEAR)
+    }
+
+    /// Crown pixels on the ground a camp at (x, y) would take, counted every
+    /// other pixel.
+    fn trees_on(&self, x: f32, y: f32) -> u32 {
+        let r = CAMP_ROOM as i32;
+        let mut trees = 0;
+        for dy in (-r..=r).step_by(2) {
+            for dx in (-r..=r).step_by(2) {
+                let (px, py) = (x as i32 + dx, y as i32 + dy);
+                if dx * dx + dy * dy <= r * r && self.world.inside(px, py) && self.world.canopy[self.world.idx(px as usize, py as usize)] != 0 {
+                    trees += 1;
+                }
+            }
+        }
+        trees
+    }
+
+    /// In the hour before dark, a group looks about for a clearing to camp
+    /// in: round about where this one of it is, out to CAMP_LOOK_REACH, on open
+    /// ground they can walk straight to - once every 20 ticks for the group.
+    /// The clearest spot seen is kept; true once one with no tree is found.
+    fn look_for_camp(&mut self, n: &Npc) -> bool {
+        let step = self.clock.tick / 20;
+        let k = match self.party_camp(n) {
+            Some(k) => k,
+            None => {
+                let trees = self.trees_on(n.x, n.y);
+                self.camps.push(Camp { x: n.x, y: n.y, party: n.party, people: 0, trees, logs: 0, searched: 0 });
+                self.camps.len() - 1
+            }
+        };
+        if self.camps[k].trees == 0 || self.camps[k].people > 0 || self.camps[k].searched == step {
+            return self.camps[k].trees == 0;
+        }
+        self.camps[k].searched = step;
+        let turn = (hash2(n.party, step as u32, 0xCA) % 16) as usize;
+        let mut best = (self.camps[k].trees, self.camps[k].x, self.camps[k].y);
+        'look: for r in [24.0, 48.0, 72.0, 96.0, 120.0, CAMP_LOOK_REACH] {
+            for d in 0..8 {
+                let (ux, uy) = super::camp::ROUND[(turn + d * 2) % 16];
+                let (x, y) = (n.x + ux * r, n.y + uy * r);
+                if !self.open_px(x, y) || !self.clear_walk((n.x, n.y), (x, y)) {
+                    continue;
+                }
+                let trees = self.trees_on(x, y);
+                if trees < best.0 {
+                    best = (trees, x, y);
+                    if trees == 0 {
+                        break 'look;
+                    }
+                }
+            }
+        }
+        let c = &mut self.camps[k];
+        (c.trees, c.x, c.y) = best;
+        best.0 == 0
+    }
+
+    /// A grown-up at a camp with more than CAMP_TREES_LEFT of its ground under
+    /// trees fells the nearest: walks to it, and after CHOP_TICKS brings it
+    /// down. True while at it.
+    fn fell_for_camp(&mut self, n: &mut Npc) -> bool {
+        let Some(k) = self.party_camp(n).filter(|&k| self.camps[k].trees > CAMP_TREES_LEFT || (n.timer > 0 && self.camps[k].trees > 0)) else { return false };
+        let (cx, cy) = (self.camps[k].x, self.camps[k].y);
+        if n.timer == 0 {
+            // The nearest crown on the camp's ground.
+            let r = CAMP_ROOM as i32;
+            let w = &self.world;
+            let tree = (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (dx, dy))).filter(|&(dx, dy)| dx * dx + dy * dy <= r * r).map(|(dx, dy)| (cx as i32 + dx, cy as i32 + dy)).filter(|&(x, y)| w.inside(x, y) && w.canopy[w.idx(x as usize, y as usize)] != 0).min_by_key(|&(x, y)| (x as f32 - n.x).hypot(y as f32 - n.y) as i32);
+            let Some((x, y)) = tree else {
+                self.camps[k].trees = 0;
+                return false;
+            };
+            (n.tx, n.ty, n.timer) = (x as f32 + 0.5, y as f32 + 0.5, CHOP_TICKS);
+            return true;
+        }
+        if !self.drift(n, 1.0) {
+            return true;
+        }
+        n.timer -= 1;
+        if n.timer == 0 {
+            let wood = self.fell(n.tx, n.ty, false);
+            let trees = self.trees_on(cx, cy);
+            let c = &mut self.camps[k];
+            (c.logs, c.trees) = (c.logs.saturating_add(wood), trees);
+        }
+        true
+    }
+
+    /// Stops for the night: at the group's camp - or the spot chosen for it
+    /// - if there is one near, else a new one right here.
     fn make_camp(&mut self, n: &mut Npc) {
-        let near = |c: &Camp| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < CAMP_NEAR;
-        let k = self.camps.iter().position(near).unwrap_or_else(|| {
-            self.camps.push(Camp { x: n.x, y: n.y, party: n.party, people: 0 });
+        let k = self.party_camp(n).unwrap_or_else(|| {
+            let trees = self.trees_on(n.x, n.y);
+            self.camps.push(Camp { x: n.x, y: n.y, party: n.party, people: 0, trees, logs: 0, searched: 0 });
             self.camps.len() - 1
         });
         let camp = &mut self.camps[k];
@@ -662,16 +759,21 @@ impl Game {
         let a = camp.people as f32 * 2.4;
         (n.tx, n.ty) = (camp.x + a.cos() * 7.0, camp.y + a.sin() * 7.0);
         camp.people += 1;
-        (n.back, n.state) = (n.state, State::Camp);
+        (n.back, n.state, n.timer) = (n.state, State::Camp, 0);
     }
 
-    /// Morning: on along the road. The camp is struck when the last has left it.
+    /// Morning: on along the road. The camp is struck when the last has
+    /// left it; the logs felled for it that the fire did not take are left
+    /// lying there.
     fn break_camp(&mut self, n: &mut Npc) {
-        let near = |c: &Camp| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < CAMP_NEAR;
-        if let Some(k) = self.camps.iter().position(near) {
+        if let Some(k) = self.party_camp(n) {
             self.camps[k].people = self.camps[k].people.saturating_sub(1);
             if self.camps[k].people == 0 {
-                self.camps.swap_remove(k);
+                let c = self.camps.swap_remove(k);
+                if c.logs > CAMP_FIRE_LOGS {
+                    let day = self.clock.day();
+                    self.logs_lying.push(super::remember::Logs { x: c.x, y: c.y, day, count: c.logs - CAMP_FIRE_LOGS });
+                }
             }
         }
         n.state = n.back;
@@ -723,13 +825,19 @@ impl Game {
         // Nobody walks the roads by night: far from the village, they camp.
         // (By the sun, not their own hours, so a group stops as one.)
         let dark = now.t >= now.sleep || now.t < now.wake;
-        if dark && matches!(n.state, State::Arrive | State::Leave) && self.far_from_town(n) {
+        // In the hour before dark they look for a clearing, and stop at the
+        // first found; at dark, they camp at the clearest spot they saw.
+        let dusk = !dark && now.t >= now.sleep - CAMP_LOOK;
+        if matches!(n.state, State::Arrive | State::Leave) && self.far_from_town(n) && (dark || (dusk && my_turn && self.look_for_camp(n))) {
             self.make_camp(n);
         }
         match n.state {
             State::Camp => {
-                self.drift(n, 0.6);
-                if !dark {
+                // Trees on the camp's ground are felled by the grown-ups first.
+                if !(n.adult(now.day) && self.fell_for_camp(n)) {
+                    self.drift(n, 0.6);
+                }
+                if !(dark || dusk) {
                     self.break_camp(n);
                 }
             }

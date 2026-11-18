@@ -660,6 +660,16 @@ A walker in `State::Arrive` or `State::Leave` who is far from the hall after dar
 not by the villager's own staggered hours, so a group stops in the same tick - goes into
 `State::Camp`, joining the group's `Camp` in `Game::camps` or starting one, and remembers what
 to go back to (`Npc::back`). The path is kept, so in the morning they simply walk on.
+In the hour before dark (`CAMP_LOOK`), on their turn, members call `look_for_camp`: the group's
+`Camp` record (found by `party_camp`; `people` 0 while only a chosen spot, not drawn) keeps the
+clearest spot seen; once every 20 ticks for the group, 8 ways round (`camp::ROUND`, no sin or
+cos) at six distances out to `CAMP_LOOK_REACH`, open ground walkable in a straight line is scored
+by `trees_on` (crown pixels in `CAMP_ROOM`, every other pixel). The first with none makes the
+group camp at once; at dark they camp at the best spot. `fell_for_camp` sets grown-ups felling
+the nearest crown on the ground (`fell`, no sapling) while more than `CAMP_TREES_LEFT` stands,
+the wood counted in `Camp::logs`; `break_camp` leaves what the fire did not take as a
+`remember::Logs` in `Game::logs_lying` (drawn as a stack, pruned after `LOGS_DAYS`). A chosen
+spot nobody came to is forgotten by day.
 `Npc::on_the_way` covers both walking in and camped on the way in, for the head counts.
 
 ## Hauling (`sim/haul.rs`)

@@ -956,9 +956,16 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
     Both horses walk to where they are kept.
   - They do not wait for a bed: they build their own.
 - **Nobody walks the roads by night.** Newcomers and travellers alike - coming or going - who
-  are still more than 400 px from the town hall at bedtime make camp where they are: a fire and
-  a tent for every two, the wagon drawn up beside it. In the morning the camp is struck and
-  they walk on. No group sets out after dark.
+  are still more than 400 px from the town hall at bedtime make camp: a fire and a tent for every
+  two, the wagon drawn up beside it. In the morning the camp is struck and they walk on. No group
+  sets out after dark.
+- **A clearing to camp in** (since 2026-11-18): in the hour before dark such a group looks about
+  it, up to 150 px from where it is, for open ground with no tree on it 20 px round, that it can
+  walk straight to; the first found is its camp, and it stops there. At dark, with none found, it
+  camps where it saw the fewest trees, and its grown-ups fell trees there - each the nearest, a
+  felling's work apiece - until nine tenths of the ground is clear. Of the wood, two logs feed the
+  fire; the rest is left lying in a stack where they camped, greying, gone after 60 days. The
+  clearing stays.
 
 ## Knowing how things stand
 

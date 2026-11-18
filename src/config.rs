@@ -199,6 +199,20 @@ pub const WAGON_FOOD: u32 = 60;
 /// with those of their group within CAMP_NEAR, and goes on in the morning.
 pub const CAMP_FAR: f32 = 400.0;
 pub const CAMP_NEAR: f32 = 60.0;
+/// From CAMP_LOOK of the day (an hour) before dark, a group far from the
+/// town looks about it, up to CAMP_LOOK_REACH, for a clearing CAMP_ROOM across
+/// (from its middle) to camp in; the first with no tree is its camp. At dark,
+/// with none found, the spot with the fewest trees seen, and its grown-ups
+/// fell trees on it until no more than CAMP_TREES_LEFT of its ground (in
+/// pixels counted every other one, of about 310) is under them - room
+/// enough. Of the logs, CAMP_FIRE_LOGS feed the fire; the rest are left
+/// lying, rotting away in LOGS_DAYS.
+pub const CAMP_LOOK: f32 = 1.0 / 24.0;
+pub const CAMP_LOOK_REACH: f32 = 150.0;
+pub const CAMP_ROOM: f32 = 20.0;
+pub const CAMP_FIRE_LOGS: u8 = 2;
+pub const CAMP_TREES_LEFT: u32 = 30;
+pub const LOGS_DAYS: u32 = 60;
 
 // --- Old roads -------------------------------------------------------------------
 /// Roads laid long ago run from this many gates at the map's edges in toward
