@@ -225,7 +225,7 @@ other castle-building games; the rules are our own.
   then from the south or the north for two more, and only then from any side. So the first
   defences can be planned toward the east. In the valley they come in by its ways through the
   mountains: each raid by the way in that lies nearest its side, out in the forest beyond it.
-- The first group comes in mid-autumn of the first year, then one every 3 days; as the years pass, sometimes two
+- The first group comes in mid-autumn of the first year, the second 3 days later, then one every 2 days; as the years pass, sometimes two
   groups at once.
 - They walk slowly toward the town hall and turn on whatever they meet on the way:
   - One blow kills an ordinary villager.
@@ -257,7 +257,7 @@ other castle-building games; the rules are our own.
 3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
    (`sim::dead`):
    - **Raids:** groups of 4 come from one place 1500 px out from the town hall (nearer on a
-     small map), on the morning of mid-autumn in the first year (day 20) and every 3 days after.
+     small map), on the morning of mid-autumn in the first year (day 20), 3 days after that, and every 2 days after the second.
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a

@@ -1776,6 +1776,13 @@ but document what other bots need to install for ubuntu/wsl
 2026-11-18 18:21 UTC
 the color vats for the  tannerymake the collored vats barrels instead with colors only white and red and brown, 6 of them will do.
 
+2026-11-18 18:33 UTC
+Pull in the latest. we want to make the game more fast groing. lets increase the citisens that migrates in by 100%, make the enemy waves more often after the second wave
+
+2026-11-18 18:33 UTC
+Answered:
+  Raid pace: Every 2 days (Recommended)
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1902,3 +1909,4 @@ try to solve the 2 problems
 2026-11-18 18:12 UTC  PR #78: Docs: setting up an Ubuntu or WSL machine
 2026-11-18 18:21 UTC  PR #80: Tannery: six coloured barrels instead of the vats
 2026-11-18 18:21 UTC  PR #79: Horses never fly; companies moved by right click and drawn out in a line
+2026-11-18 18:35 UTC  PR #81: Faster growth: twice the newcomers, raids every 2 days after the second

@@ -2069,7 +2069,7 @@ fn raids_come_from_the_east_first() {
     let mut from = Vec::new();
     for k in 0..5 {
         // On to the morning of each raid.
-        game.clock.tick = (game.first_raid() + k * RAID_DAYS) as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 2;
+        game.clock.tick = game.raid_day(k) as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 2;
         run(&mut game, 4);
         assert_eq!(game.raids_sent, k + 1);
         from.push(game.raid_from.unwrap());
@@ -2477,6 +2477,8 @@ fn the_next_raid_is_foretold() {
     game.raids_sent = RAIDS_EAST;
     let (later, side) = game.next_raid().unwrap();
     assert_eq!(later, game.first_raid() + RAIDS_EAST * RAID_DAYS);
+    // After the second raid they come faster: every RAID_DAYS_LATER.
+    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1), game.raid_day(5) - game.raid_day(4)), (RAID_DAYS, RAID_DAYS, RAID_DAYS_LATER));
     assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
 }
 
