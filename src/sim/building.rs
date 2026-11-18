@@ -195,6 +195,12 @@ pub enum Labour {
     Stir,
     /// Scraping a hide on the beam.
     Scrape,
+    /// Winding a well's windlass.
+    Wind,
+    /// Fletching an arrow at the bench.
+    Whittle,
+    /// Indoors, out of sight (the miller at the stones).
+    Inside,
 }
 
 /// A work spot: where to stand and where to look, in the work yard's own
@@ -243,6 +249,23 @@ pub const CARPENTER_SPOTS: [Spot; 3] = [
     spot((-4.0, 1.0), (-4.0, 3.0), Labour::Saw),
     spot((1.0, 0.0), (3.0, 3.0), Labour::Hammer),
 ];
+/// The well keeper's: the windlass, then the bucket emptied into the barrel.
+pub const WELL_SPOTS: [Spot; 2] = [spot((0.0, 8.0), (0.0, 0.0), Labour::Wind), spot((5.0, 8.0), (6.0, 4.0), Labour::Fetch)];
+/// The miller's: a sack of grain from the bay, in at the door to the
+/// stones, and out with the flour to the bay.
+pub const MILL_SPOTS: [Spot; 3] = [spot((1.0, 1.5), (1.0, 3.0), Labour::Fetch), spot((16.0, 1.5), (16.0, -1.0), Labour::Inside), spot((-1.0, 1.5), (-1.0, 3.0), Labour::Fetch)];
+/// The brewer's: a barrel by the door and one from the store, then the vats
+/// stirred from their far side, and back down to the store.
+pub const BREWERY_SPOTS: [Spot; 6] = [
+    spot((-7.0, 11.0), (-9.0, 11.0), Labour::Fetch),
+    spot((6.5, 11.0), (8.0, 12.0), Labour::Fetch),
+    spot((5.5, 5.0), (-2.0, 5.0), Labour::Stir),
+    spot((6.5, -7.0), (-2.0, -7.0), Labour::Stir),
+    spot((5.5, 5.0), (-2.0, 5.0), Labour::Stir),
+    spot((6.5, 11.0), (8.0, 12.0), Labour::Fetch),
+];
+/// The arrowsmith's: shafts from the drying racks, fletched at the bench.
+pub const ARROW_SPOTS: [Spot; 3] = [spot((-1.0, -3.0), (-1.0, -6.0), Labour::Fetch), spot((-1.0, 1.0), (-3.0, 1.0), Labour::Whittle), spot((-1.0, 3.5), (-3.0, 3.5), Labour::Whittle)];
 /// The leatherworker's: a hide from the frame, the beam, the pits.
 pub const TANNER_SPOTS: [Spot; 4] = [
     spot((-2.0, -3.0), (-2.0, -6.0), Labour::Fetch),
@@ -266,7 +289,8 @@ pub const GATE_HALF: f32 = 4.5;
 // The stable, and its barn for the hay beside it.
 const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), rect(21.0, -3.0, 7.5, 10.5)];
 // A brewhouse with two round copper vats beside it.
-const BREWERY: [Part; 3] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0)];
+// The vats stand on a work floor, which reaches out before the brewhouse.
+const BREWERY: [Part; 4] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0), rect(21.0, 4.0, 9.5, 13.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
 const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 8.5, 30.0)];
 /// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST.
@@ -307,7 +331,8 @@ const TAVERN: [Part; 3] = [rect(0.0, 0.0, 26.5, 10.0), rect(-15.0, -16.0, 11.5, 
 // A round tower, and its sails: seen from above, a long bar across the back.
 // A round tower with a shed beside it; a windmill's sails, or a
 // watermill's wheel, are drawn turning at its other side.
-const MILL: [Part; 2] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0)];
+// Before the shed, the sack bay.
+const MILL: [Part; 3] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0), rect(-16.0, 11.0, 4.5, 2.5)];
 // A house with a round oven behind it.
 const BAKERY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), disc(0.0, -15.0, 7.0)];
 // A market stall: one, minded by one; the villagers set them up in pairs,
@@ -651,9 +676,23 @@ impl Kind {
     }
 
     /// Trades whose work goes faster with tools.
-    /// Whether its third part is a work floor (a smithy's yard and the like).
-    pub fn work_floor(self) -> bool {
-        matches!(self, Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker)
+    /// Which of its parts is a work floor (a smithy's yard and the like), if any.
+    pub fn floor_part(self) -> Option<usize> {
+        match self {
+            Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker | Kind::Mill => Some(2),
+            Kind::Brewery => Some(3),
+            Kind::Arrowsmith => Some(1),
+            _ => None,
+        }
+    }
+
+    /// The way round from the door to its work floor, where a straight walk
+    /// is blocked: points outside it, in its own terms, door end first.
+    pub fn route(self) -> &'static [(f32, f32)] {
+        match self {
+            Kind::Arrowsmith => &[(-12.0, 9.0)],
+            _ => &[],
+        }
     }
 
     pub fn uses_tools(self) -> bool {
@@ -859,13 +898,18 @@ impl Pose {
             Kind::Smelter => &SMELTER_SPOTS,
             Kind::Carpenter => &CARPENTER_SPOTS,
             Kind::Leatherworker => &TANNER_SPOTS,
+            Kind::Well => &WELL_SPOTS,
+            Kind::Mill => &MILL_SPOTS,
+            Kind::Brewery => &BREWERY_SPOTS,
+            Kind::Arrowsmith => &ARROW_SPOTS,
             _ => &[],
         }
     }
 
-    /// A point of the work yard (from its middle), in the world.
+    /// A point of the work yard (from its middle; with no floor, from the
+    /// building's middle), in the world.
     pub fn yard_point(&self, (u, v): (f32, f32)) -> (f32, f32) {
-        let y = self.parts()[2];
+        let y = self.parts()[self.kind.floor_part().unwrap_or(0)];
         self.world(y.u + u, y.v + v)
     }
 
@@ -1010,13 +1054,17 @@ impl Pose {
                 // No fence: a post at each corner, open all round.
                 let (hu, hv) = if self.kind == Kind::SmallYard { (7.0, 3.0) } else { (11.0, 7.0) };
                 if u.abs() > hu && v.abs() > hv { M_FRAME } else { M_YARD }
-            } else if self.kind.work_floor() && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) && !parts[1].holds(u, v, 0.0) {
+            } else if let Some(f) = self.kind.floor_part()
+                && parts[f].holds(u, v, 0.0)
+                && !parts.iter().enumerate().any(|(k, p)| k != f && p.holds(u, v, 0.0))
+            {
                 // The work yard: a low rail on its outer sides, open toward
                 // the door and toward the part it is before; a post at each
-                // far corner.
-                let (yu, yv) = (u - parts[2].u, v - parts[2].v);
-                let toward_door = yu * parts[2].u.signum();
-                if toward_door < -5.5 || yv < -4.5 {
+                // far corner. (The later floors, open all round.)
+                let (yu, yv) = (u - parts[f].u, v - parts[f].v);
+                let toward_door = yu * parts[f].u.signum();
+                let railed = matches!(self.kind, Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker);
+                if !railed || toward_door < -5.5 || yv < -4.5 {
                     M_YARD
                 } else if toward_door > 5.5 && yv > 4.5 {
                     M_LOGS
@@ -1271,6 +1319,8 @@ impl Pose {
                 let d = (pu * pu + pv * pv).sqrt();
                 if d < 1.5 { M_RIDGE } else { texture(roof(2, (pu * right + pv * front) / d), 2, d, pv.atan2(pu) * d, 0) }
             }
+            // The mill's sack bay.
+            (Kind::Mill, 2) => M_YARD,
             (Kind::Mill | Kind::DrainMill, _) => gable_v(1),
             // The bakehouse, and behind it the oven of coursed stone with its fire showing.
             (Kind::Bakery, 0) => gable_u(1),
@@ -1397,6 +1447,8 @@ impl Pose {
                     gable_u(3)
                 }
             }
+            // The vats' floor.
+            (Kind::Brewery, 3) => M_YARD,
             (Kind::Brewery, _) => {
                 if pu * pu + pv * pv < 2.5 {
                     M_ASH
@@ -1442,8 +1494,17 @@ impl Pose {
             }
             // The arrowsmith's under thatch; in the lean-to, shafts drying in racks.
             (Kind::Arrowsmith, 0) => gable_u(0),
+            // The lean-to: drying racks of shafts along its back, the
+            // fletching bench along its far side, trodden earth between.
             (Kind::Arrowsmith, _) => {
-                if (pu.round() as i32).rem_euclid(3) == 0 { M_FRAME } else if (pv.round() as i32).rem_euclid(2) == 0 { M_LOGS } else { M_BARREL }
+                let far = pu * parts[1].u.signum();
+                if pv < -4.5 {
+                    if (pu.round() as i32).rem_euclid(3) == 0 { M_FRAME } else if (pv.round() as i32).rem_euclid(2) == 0 { M_LOGS } else { M_BARREL }
+                } else if far > 2.5 && pv > -2.5 && pv < 5.5 {
+                    M_FRAME
+                } else {
+                    M_YARD
+                }
             }
             // The armory: tiles within thick walls of coursed stone.
             (Kind::Armory, _) => {

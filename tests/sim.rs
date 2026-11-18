@@ -3064,7 +3064,8 @@ fn a_miner_drives_the_mines_own_horse_cart() {
 /// every turn.
 #[test]
 fn work_yard_spots_and_legs_are_open() {
-    for kind in [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker] {
+    use final_defense::sim::building::Labour;
+    for kind in [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well] {
         for mirror in [false, true] {
             for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
                 let mut game = bare_game(5);
@@ -3088,11 +3089,34 @@ fn work_yard_spots_and_legs_are_open() {
                 let mut round: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.stand)).collect();
                 // (The second smith's round, the striker's place for the anvil's.)
                 let second: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.striker.unwrap_or(s.stand))).collect();
-                for (k, &at) in round.iter().chain(&second).enumerate() {
-                    assert!(open(at) && w.cover[w.idx(at.0 as usize, at.1 as usize)] == M_YARD, "{} spot {k} on the yard floor (mirror {mirror}, {dx},{dy})", kind.name());
+                let floor = kind.floor_part().is_some();
+                for (k, (&at, s)) in round.iter().chain(&second).zip(spots.iter().chain(spots)).enumerate() {
+                    let on_floor = w.cover[w.idx(at.0 as usize, at.1 as usize)] == M_YARD;
+                    assert!(open(at) && (on_floor || !floor || s.labour == Labour::Inside), "{} spot {k} on the yard floor (mirror {mirror}, {dx},{dy})", kind.name());
                 }
-                let door = b.door_px();
-                assert!(walk(door, round[0]) && walk(door, second[0]), "{}: from the door into the yard (mirror {mirror}, {dx},{dy})", kind.name());
+                // From the door to every spot: straight, or by the route
+                // points round the building (the last one in sight, each time).
+                // (As `walk_spots` goes: the latest earlier spot of the round
+                // in sight, else the last route point in sight.)
+                let route: Vec<(f32, f32)> = kind.route().iter().map(|&(u, v)| p.world(u, v)).collect();
+                let reach = |r: &[(f32, f32)], i: usize| {
+                    let mut at = b.door_px();
+                    for _ in 0..=r.len() + route.len() {
+                        if walk(at, r[i]) {
+                            return true;
+                        }
+                        match r[..i].iter().rev().chain(route.iter().rev()).find(|&&q| q != at && walk(at, q)) {
+                            Some(&q) => at = q,
+                            None => return false,
+                        }
+                    }
+                    false
+                };
+                for r in [&round, &second] {
+                    for i in 0..r.len() {
+                        assert!(reach(r, i), "{}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);
+                    }
+                }
                 for r in [&mut round, &mut second.clone()] {
                     r.push(r[0]);
                     for leg in r.windows(2) {

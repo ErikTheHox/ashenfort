@@ -2103,8 +2103,10 @@ impl Game {
         let round = ticks.max(WORK_ROUND_MIN);
         let second = self.boat_of(n) % 2 == 1;
         let t = (n.work + if second { round / 2 } else { 0 }) % round;
-        let s = spots[(t as usize * spots.len()) / round as usize];
-        let stand = if second { s.striker.unwrap_or(s.stand) } else { s.stand };
+        let si = (t as usize * spots.len()) / round as usize;
+        let s = spots[si];
+        let place = |s: &Spot| if second { s.striker.unwrap_or(s.stand) } else { s.stand };
+        let stand = place(&s);
         let (x, y) = pose.yard_point(stand);
         // (Turned at an odd angle, a spot may fall on the anvil's edge: the
         // open pixel beside it, then.)
@@ -2113,9 +2115,28 @@ impl Game {
             .map(|(dx, dy)| (x + dx, y + dy))
             .find(|&(x, y)| self.open_px(x, y))
             .unwrap_or((x, y));
+        // With the straight walk there blocked: by the round's earlier
+        // spots (each leg of it is open), the latest in sight; else by the
+        // route points round the building to its floor.
+        let (x, y) = if self.clear_walk((n.x, n.y), (x, y)) {
+            (x, y)
+        } else {
+            let earlier = spots[..si].iter().rev().map(|s| pose.yard_point(place(s)));
+            let route = pose.kind.route().iter().rev().map(|&(u, v)| pose.world(u, v));
+            earlier.chain(route).find(|&p| self.clear_walk((n.x, n.y), p)).unwrap_or((x, y))
+        };
         (n.tx, n.ty) = (x, y);
         n.look = pose.yard_point(s.look);
         self.drift(n, 0.6);
+    }
+
+    /// Can one walk straight from `a` to `b`, every pixel on the way open?
+    pub(super) fn clear_walk(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let steps = ((b.0 - a.0).hypot(b.1 - a.1) * 2.0).ceil() as i32;
+        (1..=steps).all(|k| {
+            let t = k as f32 / steps as f32;
+            self.open_px(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+        })
     }
 
     /// One tick down a mine: a unit brought up every so often - less often as
