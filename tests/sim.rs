@@ -1942,7 +1942,8 @@ fn horse_farms_deliver_horses_to_mines() {
     assert!(s.yard_clear && !bred_before_clear, "the pen is cleared before any breeding");
     assert_eq!(m.horses as u32 + m.cart_away as u32, HORSES_PER_MINE + MINE_CART_HORSES, "the mine has its pair, and its cart horse");
     assert!(fewest >= STABLE_KEEPS, "the farm keeps its breeding pair (fewest {fewest})");
-    assert_eq!(game.horses, s.horses as u32 + m.horses as u32 + m.cart_away as u32, "every horse is somewhere");
+    // (At home, at the mine, with its cart - or on the road between.)
+    assert_eq!(game.horses, s.horses as u32 + m.horses as u32 + m.cart_away as u32 + game.led.len() as u32, "every horse is somewhere");
 }
 
 /// Travellers resting at the tavern tie their horses at the rail behind it -
@@ -4934,4 +4935,46 @@ fn bakers_take_bread_home() {
         }
     }
     panic!("no baker took bread home: {carried:?}");
+}
+
+/// A building marked in the forest keeps its trees: its builders fell them
+/// first - clearance - the logs left on the site; nothing goes up till the
+/// site is clear; then it is built, no crown over it.
+#[test]
+fn a_site_in_the_forest_is_cleared_before_it_is_built() {
+    let mut world = World::blank(512);
+    for y in 300..360usize {
+        for x in 226..286usize {
+            world.canopy[y * 512 + x] = 1 + ((x / 5 + y / 5) % 9) as u8;
+        }
+    }
+    let mut game = Game::with_world(world, 67);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 180.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    let site = game.place(pose(Kind::House, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let canopy_on_site = |game: &Game| {
+        let mut n = 0;
+        game.buildings[site as usize].as_ref().unwrap().pose.pixels(0.0, |x, y, _, _| n += (game.world.canopy[game.world.idx(x as usize, y as usize)] != 0) as u32);
+        n
+    };
+    assert!(game.buildings[site as usize].as_ref().unwrap().trees && canopy_on_site(&game) > 0, "its trees still stand");
+    let mut cleared = false;
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        let b = game.buildings[site as usize].as_ref().unwrap();
+        if b.trees {
+            assert_eq!(b.progress, 0, "nothing goes up before the site is clear");
+        } else {
+            cleared = true;
+        }
+        if b.built {
+            break;
+        }
+    }
+    let b = game.buildings[site as usize].as_ref().unwrap();
+    assert!(cleared && b.built, "cleared and then built: trees {}, built {}, progress {}", b.trees, b.built, b.progress);
+    assert_eq!(canopy_on_site(&game), 0, "no crown over the house");
 }

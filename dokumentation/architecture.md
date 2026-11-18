@@ -202,6 +202,18 @@ walks each marsh patch (a flood fill over pixels, marked in the ground layer as 
 turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
+## Clearance
+
+A site keeps its trees when it is marked (`Pose::clear_ground` only wears the way in; a wall's
+`Piece::stamp` leaves the canopy). `Building::trees` says some still stand on it, worked out at
+placement by `Game::site_tree` (the canopy on the footprint and SITE_MARGIN round it; a wall's own
+pixels). Builders choose such a site as any other (`b.trees || can_build`); `build` sends them to
+`clear_site` (state `Chop`) while a tree stands: each walks to the nearest crown - across its own
+site's ground, which `building_at` lets it on - and after CHOP_TICKS fells it (`fell`), the wood
+going to `Building::felled` (or a town hall's yards). With no tree left, `trees` goes false and
+they build. Of an evening the site waits. `finish` clears whatever canopy is left over a building
+(one put up whole was never cleared). Builders clearing are not counted among `fellers`.
+
 ## Giants
 
 `Skeleton::giant` (`sim/dead.rs`): one of the dead, so whatever finds and hurts the dead finds

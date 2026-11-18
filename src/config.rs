@@ -152,15 +152,21 @@ pub const NPC_SPEED: f32 = 1.4;
 /// on a road worn as far as it goes. Faster paths draw more feet, which wears
 /// them further.
 pub const ROAD_PACE: f32 = 1.7;
-pub const START_SETTLERS: u32 = 32;
-pub const START_CHILDREN: u32 = 6;
-pub const START_FOOD: u32 = 800;
+pub const START_SETTLERS: u32 = 50;
+pub const START_CHILDREN: u32 = 8;
+/// (As much as the town hall holds: about 17 days for all of them.)
+pub const START_FOOD: u32 = 1000;
 /// Water the settlers bring, for the days before the first well is dug.
-pub const START_WATER: u32 = 120;
+pub const START_WATER: u32 = 180;
 /// Wood for ten houses.
 pub const START_WOOD: u32 = 200;
 /// Hay for the first horses, until there is a farm to mow.
 pub const START_HAY: u32 = 40;
+/// How far round a building's footprint its site's trees are felled first
+/// (clearance), so no crown hangs over it.
+pub const SITE_MARGIN: f32 = 2.0;
+/// A clearer fells a crown from within this of it.
+pub const CLEAR_REACH: f32 = 2.5;
 /// A villager mowing for hay carries this many units back.
 pub const HAY_CARRY: u8 = 5;
 /// A pen feeds its horses in spring and summer while at least this share of it is grass.

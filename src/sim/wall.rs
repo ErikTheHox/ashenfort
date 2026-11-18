@@ -438,7 +438,6 @@ impl Piece {
             let i = world.idx(x as usize, y as usize);
             world.cover[i] = if (along as u32) < up { m } else { M_TRENCH };
             world.wear[i] = 0;
-            world.canopy[i] = 0;
         }
         if let Some(&(x, y, ..)) = self.px.first() {
             world.touch(x as usize, y as usize);

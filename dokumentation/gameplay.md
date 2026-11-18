@@ -394,8 +394,11 @@ those and a few fell trees. A hall put up whole, as in the test scenarios, skips
 reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields
 (only the jobless: nobody leaves other work for a helper's place);
 when the work is done it lets them go again, to fetch and carry or take other work.
-Marking a site fells the trees close around it, which are its first timber. Builders go to a
-well or a forester's site before any other. A site out of the wood or stone its next step
+Marking a site leaves its trees standing: clearing them is work. Builders - whoever takes up
+the site, idle villagers among them - fell every tree on it and 2 px round it first, with axes,
+and the logs lie on the site as its first timber (a town hall's go into its yards); nothing goes
+up until it is clear, and of an evening the site waits. A building put up whole has its trees
+gone at once. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
 uses gets no builders: those on it leave at once for other work - most often carrying that
 wood there - and come back when it has arrived.
 

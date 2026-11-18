@@ -1,6 +1,7 @@
 # A bigger start, clearing sites, and a leaner interface (plan)
 
-Status: research 2026-11-18; waiting on the owner's choices (end of this file).
+Status: research 2026-11-18; the owner's choices in (end of this file). Phase 1 (the start and
+clearance) built 2026-11-18.
 
 The owner's ask (2026-11-18): start with 50 people; placing a building no longer cuts down its
 trees - clearing them is work someone has to do; look at how Banished, Timberborn and Kingdoms
@@ -63,8 +64,8 @@ Colours: green for a gain, red for a loss, the paper's ink for what is steady.
 
 ## The start
 
-`START_SETTLERS` and `START_CHILDREN` make 50 people (now 32 and 6). Their food and water at
-the start grow with them.
+`START_SETTLERS` 50 grown-ups and `START_CHILDREN` 8 (were 32 and 6). Food 1,000 (the most the
+town hall holds: about 17 days for 58) and water 180.
 
 ## Phases (one PR each)
 
@@ -77,6 +78,10 @@ the start grow with them.
 5. **The build menu and the panels:** costs and jobs as icons, descriptions only where needed;
    the town screen, the war panel, help and messages shortened.
 
-## For the owner to choose
+## The owner's answers (2026-11-18)
 
-See the questions asked on 2026-11-18 (answers below once given).
+- **The start:** 50 grown-ups, plus 8 children.
+- **Clearance:** builders and idle villagers (whoever takes up the site).
+- **Descriptions:** icons - cost, jobs, what it makes - and one short line only where a picture
+  cannot say it.
+- **Order:** as planned.
