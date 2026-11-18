@@ -1250,7 +1250,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::DrainMill => &["BY THE RIVER, AT A MARSH: ITS CREW THROWS UP A DIKE AND DIGS THE DITCHES, THEN THE MARSH DRIES - ABOUT A YEAR", "DRAINED, IT IS POLDER: THE RICHEST FARMLAND, FOR FARMS ALONE"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
-        Kind::Tower => &["THE GUARDS ON DUTY MAN IT: 4 BOWS ON TOP, SHOOTING HALF AS FAR AGAIN", "KEEPS 1200 ARROWS - 5 TIMES WHAT ITS ARCHERS CARRY - AND GATHERS THEM"],
+        Kind::Tower => &["MANNED BY ITS OWN CREW (STAFF TOWER), BOWMEN POSTED BY IT, OR THE GUARDS", "4 BOWS ON TOP, HALF AS FAR AGAIN - SET BY A WALL, IT GOES ONTO IT"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -1885,7 +1885,12 @@ impl Session {
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
-                let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { self.game.fit_layout(free) };
+                // A tower near a wall is set on it.
+                let free = match kind {
+                    Kind::Bridge => self.game.fit_bridge(free),
+                    Kind::Tower => self.game.fit_tower(free),
+                    _ => self.game.fit_layout(free),
+                };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
@@ -2305,6 +2310,8 @@ impl Session {
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
             Kind::Bridge | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
+            Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
+            Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
             // What it makes is whatever the garrisons are furthest short of now.
             Kind::Weaponsmith | Kind::Arrowsmith => match g.armament(kind) {

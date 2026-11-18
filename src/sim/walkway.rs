@@ -60,14 +60,14 @@ impl Game {
     }
 
     /// Is `(x, y)` on the standing wall of `line`: its built stakes, planks
-    /// and stairs, or one of its gatehouses, built?
+    /// and stairs, or one of its gatehouses or towers, built?
     pub(super) fn on_wall(&self, line: u16, x: f32, y: f32) -> bool {
         let w = &self.world;
         if !w.inside(x as i32, y as i32) {
             return false;
         }
         is_wall(w.cover[w.idx(x as usize, y as usize)])
-            || self.wall_line(line).is_some_and(|l| l.gates.iter().any(|&g| self.buildings[g as usize].as_ref().is_some_and(|b| b.built && b.pose.contains(x, y, 0.0))))
+            || self.wall_line(line).is_some_and(|l| l.gates.iter().chain(&l.towers).any(|&g| self.buildings[g as usize].as_ref().is_some_and(|b| b.built && b.pose.contains(x, y, 0.0))))
     }
 
     /// Can the walkway be walked at `s`?
@@ -87,7 +87,7 @@ impl Game {
 
     /// The stretch of standing walkway round `s`, from end to end or to a
     /// gap.
-    pub(super) fn stretch(&self, line: u16, s: f32) -> Option<(f32, f32)> {
+    pub fn stretch(&self, line: u16, s: f32) -> Option<(f32, f32)> {
         let l = self.wall_line(line)?;
         if !self.walkable(line, s) {
             return None;

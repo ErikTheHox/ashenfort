@@ -3860,3 +3860,89 @@ fn riders_camp_with_a_horse_pen() {
     assert!(camp.built(Kind::CampFire).all(|f| game.buildings[f as usize].as_ref().unwrap().heat > 0), "the fire lit with wood hauled out");
     assert!(game.soldiers.iter().all(|s| s.horse_fed), "the horses fed");
 }
+
+/// A tower staffed from its panel raises a crew of four bowmen of its own,
+/// who stand at its corners and shoot half as far again as from the ground;
+/// they take no orders but to be disbanded, and then are let go. A tower with
+/// no crew is manned by the bowmen of a company posted by it, not the guards.
+#[test]
+fn a_tower_has_its_own_crew() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    use final_defense::sim::war::Order;
+    let town = |seed: u64| {
+        let mut game = Game::with_world(World::blank(2048), seed);
+        game.autonomy = false;
+        game.camping = false;
+        game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+        game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+        for y in [960.0, 990.0, 1060.0, 1090.0] {
+            game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+        }
+        game.add_settlers(20);
+        game.set_stock(Cargo::Food, 2_000);
+        game.coin = 2_000;
+        game
+    };
+    let mut game = town(99);
+    let t = game.place_built(pose(Kind::Tower, 760.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.put(t, Cargo::Bows, 4);
+    game.put(t, Cargo::Arrows, 20);
+    game.apply(Command::Hire(t, 10)).unwrap();
+    assert_eq!(game.companies[0].size as usize, TOWER_ARCHERS, "a crew of four");
+    run(&mut game, DAY_TICKS / 2);
+    let tp = game.buildings[t as usize].as_ref().unwrap().pose;
+    assert_eq!(game.soldiers.len(), TOWER_ARCHERS, "the crew raised");
+    for s in &game.soldiers {
+        assert!(s.garrison == t && tp.contains(s.x, s.y, 0.0) && s.visible(), "soldier {} up on the tower: {:.0},{:.0}", s.id, s.x, s.y);
+    }
+    let c = game.companies[0].id;
+    assert!(game.apply(Command::Order(c, Order::Attack)).is_err(), "no orders for a tower's crew");
+    let arrows: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
+    for _ in 0..200 {
+        game.skeletons.clear();
+        game.skeletons.push(Skeleton { id: 0, x: 760.0 + BOW_RANGE * 1.3, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false });
+        game.tick();
+    }
+    let after: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
+    assert!(after < arrows, "the crew shoots past BOW_RANGE");
+    game.skeletons.clear();
+    game.apply(Command::Disband(c)).unwrap();
+    run(&mut game, 300);
+    assert!(game.soldiers.is_empty(), "disbanded, let go");
+    // No crew: the bowmen of a company posted by it man it.
+    let mut game = town(100);
+    let t = game.place_built(pose(Kind::Tower, 760.0, 1024.0, -1.0, 0.0)).unwrap();
+    let g = game.place_built(pose(Kind::Archery, 680.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.put(g, Cargo::Bows, 10);
+    game.put(g, Cargo::Arrows, 40);
+    game.apply(Command::Rally(g, Some((800.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 6)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let tp = game.buildings[t as usize].as_ref().unwrap().pose;
+    let up = game.soldiers.iter().filter(|s| tp.contains(s.x, s.y, 0.0)).count();
+    assert_eq!(up, TOWER_ARCHERS, "four of the bowmen posted by it up on the tower");
+    assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(t)), "no guard on it");
+}
+
+/// A tower set down by a wall goes onto it: over its middle, its door on
+/// the inside. The wall under it is cut away, the way through stays shut,
+/// and the walkway runs on through the tower.
+#[test]
+fn a_tower_stands_on_a_wall() {
+    let mut game = bare_game(101);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    let line = lay(&mut game, Kind::Wall, (60.0, 200.0), None, (452.0, 200.0));
+    let p = game.fit_tower(pose(Kind::Tower, 250.0, 212.0, 1.0, 0.0));
+    assert!((p.y - 200.5).abs() < 1.0 && p.dy > 0.9, "onto the wall, facing in: {:?}", (p.x, p.y, p.dx, p.dy));
+    let t = game.place_built(p).unwrap();
+    let b = game.buildings[t as usize].as_ref().unwrap();
+    assert!(b.door.1 > 210, "its door inside: {:?}", b.door);
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let under = l.sections.iter().flat_map(|&i| game.buildings[i as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter()).filter(|&&(x, y, ..)| b.pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)).count();
+    assert_eq!(under, 0, "the wall under it cut away");
+    assert!(game.lines[line as usize].as_ref().unwrap().towers.contains(&t), "the wall knows its tower");
+    game.nav.rebuild(&game.world);
+    assert!(!passage(&game, 60.0, 450.0), "still no way through");
+    let (lo, hi) = game.stretch(line, 20.0).unwrap();
+    assert!(lo < 1.0 && hi > 380.0, "the walkway runs on through the tower: {lo}..{hi}");
+}

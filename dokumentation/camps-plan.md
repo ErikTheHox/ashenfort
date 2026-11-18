@@ -1,6 +1,6 @@
 # Camps and towers (plan)
 
-Status: planned 2026-11-18; phases 1 (the camp), 2 (a camp that stays) and 3 (horse pens) built 2026-11-18; phase 4 to come.
+Status: planned 2026-11-18; all four phases built 2026-11-18 (the camp; a camp that stays; horse pens; towers on walls and their own crews).
 
 The owner's ask (2026-11-18, verbatim in `chat-history.txt`): soldiers stay with their company
 till the player dismisses them, and at night the company makes a camp - tents round camp fires,

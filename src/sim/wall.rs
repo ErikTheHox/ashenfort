@@ -471,6 +471,8 @@ pub struct Line {
     pub gate_s: Vec<f32>,
     pub sections: Vec<u16>,
     pub gates: Vec<u16>,
+    /// Towers set on it: the walkway runs through them.
+    pub towers: Vec<u16>,
     /// How far along each stair up to its walkway stands (on the inside).
     pub stairs: Vec<f32>,
 }
@@ -795,7 +797,7 @@ impl Game {
                 self.lines.len() - 1
             }
         } as u16;
-        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), stairs: plan.stairs };
+        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: plan.stairs };
         for (pose, door, px) in plan.sections {
             let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
             line.sections.push(idx);
@@ -825,15 +827,59 @@ impl Game {
     /// none goes), and the gatehouse is marked there as a site.
     pub fn cut_gate(&mut self, x: f32, y: f32) -> Result<u16, &'static str> {
         let (id, s, pose) = self.gate_at(x, y)?;
+        self.cut_wall(id, &pose);
+        let door = pose.world(0.0, -(WALL_WIDTH / 2.0 + 6.0));
+        let idx = self.place_with(pose, Some((door.0 as u16, door.1 as u16)), None)?;
+        if let Some(l) = self.lines[id as usize].as_mut() {
+            l.gates.push(idx);
+            l.gate_s.push(s);
+        }
+        Ok(idx)
+    }
+
+    /// The wall a tower at `pose` stands on, if it is one: a section of it
+    /// under the tower.
+    pub fn wall_under(&self, pose: &Pose) -> Option<u16> {
+        self.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind == Kind::Wall)).find_map(|(i, l)| {
+            l.as_ref()?.sections.iter().any(|&b| self.buildings[b as usize].as_ref().and_then(|b| b.line.as_ref()).is_some_and(|p| p.px.iter().any(|&(x, y, ..)| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)))).then_some(i as u16)
+        })
+    }
+
+    /// A tower in hand near a wall is set on it: over the wall's middle where
+    /// it is nearest, its door on the inside. (Elsewhere it stays as it is.)
+    pub fn fit_tower(&self, pose: Pose) -> Pose {
+        let reach = Kind::Tower.radius() + WALL_WIDTH / 2.0;
+        let mut best: Option<(f32, Pose)> = None;
+        for l in self.lines.iter().flatten().filter(|l| l.kind == Kind::Wall) {
+            for p in l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len) {
+                let d = (p.x - pose.x).hypot(p.y - pose.y);
+                if d < reach && best.as_ref().is_none_or(|b| d < b.0) {
+                    let (nx, ny) = p.normal();
+                    best = Some((d, Pose { x: p.x.floor() + 0.5, y: p.y.floor() + 0.5, dx: -nx * l.outside, dy: -ny * l.outside, ..pose }));
+                }
+            }
+        }
+        best.map_or(pose, |(_, p)| p)
+    }
+
+    /// Takes line `id`'s pixels under `pose` - and any stair reaching under
+    /// it - out of their sections, for a gatehouse or tower to stand there
+    /// (a section left with none goes).
+    pub(super) fn cut_wall(&mut self, id: u16, pose: &Pose) {
         let sections = self.lines[id as usize].as_ref().map_or(Vec::new(), |l| l.sections.clone());
         // A stair where it goes is taken out with the wall under it.
         let mut stair_px: std::collections::HashSet<(u16, u16)> = Default::default();
         if let Some(l) = self.lines[id as usize].as_mut() {
-            let near = |st: f32| (st - s).abs() < GATEHOUSE_LEN / 2.0 + STAIR_WIDTH / 2.0 + 1.0;
-            for &st in l.stairs.iter().filter(|&&st| near(st)) {
-                stair_px.extend(stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH).into_iter().map(|(x, y, _)| (x, y)));
+            let mut kept = Vec::new();
+            for &st in &l.stairs {
+                let px: Vec<(u16, u16)> = stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH).into_iter().map(|(x, y, _)| (x, y)).collect();
+                if px.iter().any(|&(x, y)| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 1.0)) {
+                    stair_px.extend(px);
+                } else {
+                    kept.push(st);
+                }
             }
-            l.stairs.retain(|&st| !near(st));
+            l.stairs = kept;
         }
         for i in sections {
             let Some(b) = self.buildings[i as usize].as_mut() else { continue };
@@ -855,13 +901,6 @@ impl Game {
                 let _ = self.bulldoze(at.0, at.1);
             }
         }
-        let door = pose.world(0.0, -(WALL_WIDTH / 2.0 + 6.0));
-        let idx = self.place_with(pose, Some((door.0 as u16, door.1 as u16)), None)?;
-        if let Some(l) = self.lines[id as usize].as_mut() {
-            l.gates.push(idx);
-            l.gate_s.push(s);
-        }
-        Ok(idx)
     }
 
     /// Where a gatehouse cut in at `(x, y)` would stand: on which wall, how far
