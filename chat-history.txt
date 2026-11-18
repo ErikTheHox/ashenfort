@@ -1374,6 +1374,9 @@ continue with the next phase
 2026-11-18 12:04 UTC
 continue with phase 3
 
+2026-11-18 12:28 UTC
+continue with phase 4
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -1696,3 +1699,4 @@ Answered:
 2026-11-18 12:13 UTC  PR #62: Save and load: CONTINUE, LOAD and the daily autosave
 2026-11-18 12:15 UTC  PR #63: Town plan, phase 3: what arms take, and more workplaces where short
 2026-11-18 12:27 UTC  PR #64: The game menu on Esc, settings and key bindings
+2026-11-18 12:35 UTC  PR #65: Town plan, phase 4: the nearer worker takes over

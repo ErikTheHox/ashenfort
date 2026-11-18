@@ -411,6 +411,86 @@ impl Game {
         out
     }
 
+    /// Once a day, at midnight, the nearer worker takes over: two of a trade
+    /// at different workplaces swap them when each walk gets SWAP_GAIN
+    /// shorter, and a free villager living COMMUTE_GAIN nearer a workplace
+    /// than its furthest worker takes that worker's place, who is then free.
+    /// No workplace gains or loses a hand. (Not the watch, nor a stall.)
+    pub(super) fn nearer_hands(&mut self) {
+        let day = self.clock.day();
+        let at = |b: u16| self.buildings.get(b as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y));
+        let walk = |home: u16, job: u16| match (at(home), at(job)) {
+            (Some(h), Some(j)) => (h.0 - j.0).hypot(h.1 - j.1),
+            _ => f32::MAX,
+        };
+        // (From the home's door, as a hire is judged: its middle is under its roof.)
+        let door = |b: u16| self.buildings.get(b as usize).and_then(|b| b.as_ref()).map(|b| (b.door.0 as f32, b.door.1 as f32));
+        let reaches = |job: u16, home: u16| door(home).is_some_and(|(x, y)| self.fields.get(job as usize).and_then(|f| f.as_ref()).is_some_and(|f| f.reaches(x, y)));
+        let trade = |job: u16| self.buildings.get(job as usize).and_then(|b| b.as_ref()).map(|b| b.kind()).filter(|k| !matches!(k, Kind::TownHall | Kind::Market));
+        let mut moves: Vec<(usize, u16)> = Vec::new();
+        let mut moved = vec![false; self.npcs.len()];
+        // Two of a trade, each nearer the other's work.
+        let mut by_trade: Vec<Vec<usize>> = vec![Vec::new(); KINDS];
+        for (k, n) in self.npcs.iter().enumerate() {
+            if let Some(kind) = trade(n.job).filter(|_| n.home != NONE && !n.guest) {
+                by_trade[kind as usize].push(k);
+            }
+        }
+        for list in &by_trade {
+            for (x, &a) in list.iter().enumerate() {
+                for &b in &list[x + 1..] {
+                    let (na, nb) = (&self.npcs[a], &self.npcs[b]);
+                    if moved[a] || moved[b] || na.job == nb.job {
+                        continue;
+                    }
+                    let shorter = |n: &Npc, to: u16| walk(n.home, to) + SWAP_GAIN < walk(n.home, n.job) && reaches(to, n.home);
+                    if shorter(na, nb.job) && shorter(nb, na.job) {
+                        moves.extend([(a, nb.job), (b, na.job)]);
+                        moved[a] = true;
+                        moved[b] = true;
+                    }
+                }
+            }
+        }
+        // A free villager near by takes the place of one from afar.
+        let mut free: Vec<usize> = (0..self.npcs.len()).filter(|&k| {
+            let n = &self.npcs[k];
+            n.job == NONE && n.home != NONE && !n.guest && n.adult(day)
+        }).collect();
+        // (Each workplace's furthest-living worker, in one look over everyone.)
+        let mut furthest: Vec<Option<(usize, f32)>> = vec![None; self.buildings.len()];
+        for (k, n) in self.npcs.iter().enumerate() {
+            if trade(n.job).is_some() && !moved[k] && n.home != NONE {
+                let d = walk(n.home, n.job);
+                let slot = &mut furthest[n.job as usize];
+                if slot.is_none_or(|(_, far)| d > far) {
+                    *slot = Some((k, d));
+                }
+            }
+        }
+        for (job, &slot) in furthest.iter().enumerate() {
+            let Some((far, far_walk)) = slot.filter(|&(_, d)| d > COMMUTE_GAIN) else { continue };
+            let job = job as u16;
+            let Some((f, near)) = free.iter().enumerate().map(|(f, &k)| (f, walk(self.npcs[k].home, job))).min_by(|a, b| a.1.total_cmp(&b.1)) else { break };
+            if near + COMMUTE_GAIN < far_walk && reaches(job, self.npcs[free[f]].home) {
+                moves.extend([(free[f], job), (far, NONE)]);
+                moved[far] = true;
+                free.swap_remove(f);
+            }
+        }
+        for (k, job) in moves {
+            let n = &mut self.npcs[k];
+            n.job = job;
+            // Whatever was being done is dropped, where it was being done.
+            if matches!(n.state, State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage) {
+                n.state = State::Wait;
+                n.timer = 0;
+                n.at = NONE;
+                n.path.clear();
+            }
+        }
+    }
+
     /// How many are at work at a building just now: of those holding a job
     /// there, the ones about its work while there is work to do - none at
     /// night, at supper, or while it waits for work.

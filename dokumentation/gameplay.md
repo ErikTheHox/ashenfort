@@ -535,6 +535,12 @@ smelter to work as well as the smiths. And an industry that holds under half its
 place filled gets another workplace from the villagers, while there are free hands and wood for
 it (*What the villagers do on their own*).
 
+**The nearer worker takes over** (since 2026-11-18): once a day, at midnight, two workers of the
+same trade at different workplaces swap them when each walk gets at least 8 px shorter; and a
+free villager living 60 px nearer a workplace than its furthest worker takes that worker's place,
+who is then free. No workplace gains or loses a hand by it; the watch and the stalls are left as
+they are. Nobody moves house.
+
 Those not wanted are let go, the one living furthest from the work first, and become free hands
 (hauling, building, felling) - and the first the garrisons recruit. Any other workplace (a mill,
 a bakery, a smithy and so on) lets its people go once it has had nothing to do for a whole day,

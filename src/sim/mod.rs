@@ -599,6 +599,7 @@ impl Game {
         // The day turns at midnight, and with it everyone's age.
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
+            self.nearer_hands();
         }
         if tick % 20 == 13 {
             self.drain_marshes();

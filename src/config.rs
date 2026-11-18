@@ -1010,6 +1010,12 @@ pub const PLAN_FLOOR: [u32; 5] = [100, 200, 80, 30, 0];
 pub const PLAN_FOCUS: (f32, f32) = (0.25, 3.0);
 pub const TARGET_SPREAD: f32 = 0.5;
 pub const TARGET_KEEP: f32 = 2.0;
+/// Once a day the nearer worker takes over: two of a trade swap workplaces
+/// when each walk gets at least SWAP_GAIN px shorter, and a free villager
+/// living COMMUTE_GAIN px nearer a workplace than its furthest worker takes
+/// that worker's place.
+pub const SWAP_GAIN: f32 = 8.0;
+pub const COMMUTE_GAIN: f32 = 60.0;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
 pub const PLANT_TICKS: u32 = 200;
