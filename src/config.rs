@@ -861,6 +861,13 @@ pub const STORE_FOOD_DAYS: u32 = 22;
 /// ... or when a farm, a lodge, a mine or a workshop stands further than this
 /// from any store: stores belong where the goods come from.
 pub const STORE_REACH: f32 = 240.0;
+/// Where villagers put a town building (`Game::found_in_town`): so many
+/// points for every pixel nearer the town hall (PULL_TOWN) and the nearest
+/// of its own kind (PULL_KIN), weighed with how busy the ground is (a
+/// well-used path counts a few thousand); no further than PULL_FAR counts.
+pub const PULL_TOWN: f32 = 10.0;
+pub const PULL_KIN: f32 = 20.0;
+pub const PULL_FAR: f32 = 400.0;
 /// A mine keeps what it digs (and an apiary its honey) in MINE_SLOTS storage
 /// slots of SLOT_UNITS each, until someone carries it to a store, one slot's
 /// worth at a time.

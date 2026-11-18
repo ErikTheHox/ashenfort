@@ -353,19 +353,19 @@ still a site (two, for houses). In order of urgency:
 | A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
 | Other people working more than 240 px from any store | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
 | A workplace (not a farm, market, well or graveyard) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
-| Too little room for the harvest | A barn by the workplaces, beside a path, on the same bank |
+| Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
-| 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px |
-| Grain in store | A mill by the stores (on the water if it can be), then a bakery by the stores; a pair for every 100 people |
+| 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
+| Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
 | 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px |
 | Iron ore in store and an iron mine | A smelter 40-100 px from the iron mine, and a storage yard beside it at the same time |
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |
-| Iron ingots in store | A smithy by the stores; one for every 150 people |
-| 60 people, and barley, honey or potatoes to brew | A brewery by the stores |
+| Iron ingots in store | A smithy with the industry; one for every 150 people |
+| 60 people, and barley, honey or potatoes to brew | A brewery by the farms, houses and food trades |
 | 80 people | A stone mine on a stone node |
-| 70 people and a mine | A horse farm by the stores |
-| 40 people | A carpenter's by the stores |
-| 120 people, and a cart | A logistics center by the stores |
+| 70 people and a mine | A horse farm with the industry |
+| 40 people | A carpenter's with the industry |
+| 120 people, and a cart | A logistics center with the industry |
 | 100 people, and 20 stone | Town houses instead of cottages |
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
@@ -381,6 +381,17 @@ logistics centers) keep their room, and a mill on the water stands where its whe
 
 Farms, foresters, hunters and foragers are founded outside the town - beyond how far its houses reach -
 so the ground between is left for the town to grow into.
+
+Town buildings go to their part of the town (since 2026-11-18). The industry keeps together - the
+smithy, carpenter, weaponsmith, arrowsmith, leatherworker, tannery, logistics center and horse
+farm, and the armory by them: the first of it goes just past the last houses on the side toward
+the foresters and mines its goods come from, and the rest beside it. The food trades
+and barns - mill, bakery, brewery - go by the farms, the houses and each other. Each pull is soft:
+a site counts for more the nearer it is to its own kind and to the town hall, weighed with how
+busy the ground is, so a very busy road can still win. What has a reason to be out stays out:
+lodges and mines, farms, docks and the graveyard; the yards and small barns by far-off work; the
+smelter by its iron mine. Villagers build storage yards only by far-off work, so in the town only
+the armory joins the industry.
 
 Nobody with free hands sits idle: while the stores have room for wood they fell the nearest
 trees - at most a quarter of the village at once, so the rest build, fetch and carry - with
