@@ -1559,6 +1559,17 @@ Answered:
   Fishery: Deck on the shore, auto-turned (Recommended)
   Carpenter: Grow with people, capped by use (Recommended)
 
+2026-11-18 22:21 UTC
+Make sur this os note done before working on it: Getting people into work places are to slow, something with the construction of new buildings are slow, there is an insine amount of wood, so that we over shoor by stupidity, we have like 100+ stone stone but still vuilding  only wood is not constructed as fast as i expect. Do we ahve a limit of max buildings to auto construct? if so is it dynamicaly adapted to population increase? right now 162 citisens 46 of them are not  wroking, i mean ay building places shuld theoreticaly be placed and constructed instantly, so my gues is auto construction si off. try to test this thesis. test as well you can, tyr differint town hall states.
+Weapons should also be move to the garison facilities as there is where they will be used upp first.
+
+2026-11-18 22:25 UTC
+Lets crate a test for "War stable" this is a key feature, and one of the first thing we want people to hire, a raiding party of 10. checj why it is not possible, why it is slow, tets it find how to make it fast, so it can hire atleat 5 by the end of summer! run simulation. run them ove and over!
+war horses are key, and reauried for rading. raiding horses is a must by end of summer raiding horess, they will handle the first waves by them self no question asked!!!
+
+(during the work)
+pull latest buidls
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC

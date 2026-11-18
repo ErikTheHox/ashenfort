@@ -1103,6 +1103,56 @@ fn a_fishery_turns_to_the_water_and_decks_the_shore() {
     assert!(deck.iter().all(|&(x, y, _)| w.cover[w.idx(x as usize, y as usize)] == C_NONE), "lifted with it");
 }
 
+/// A town with a war stable raising a party of raiders, its stores holding
+/// wood, iron and coal, left to the villagers.
+fn war_stable_town() -> (Game, u16) {
+    let mut game = bare_game(71);
+    game.autonomy = true;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.settlers_due = -1000.0;
+    let stable = game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.apply(Command::Hire(stable, RAIDERS_SIZE as u8)).unwrap();
+    for (c, n) in [(Cargo::Food, 3000), (Cargo::Wood, 3000), (Cargo::Iron, 80), (Cargo::Coal, 40)] {
+        game.set_stock(c, n);
+    }
+    (game, stable)
+}
+
+/// The war stable is the first garrison a town wants: with nothing else
+/// asked of them, the villagers found its weaponsmith and arrowsmith and a
+/// horse farm that breeds for it, its swords, bows and arrows are carried
+/// straight to it, and five raiders ride within the week. (Before
+/// 2026-11-19 none: no smith was founded for a war stable, horse farms bred
+/// only for mines and carts, and a smith whose iron had been carried to it
+/// counted none.)
+#[test]
+fn a_war_stable_raises_its_raiders_within_a_week() {
+    let (mut game, _) = war_stable_town();
+    run(&mut game, 7 * DAY_TICKS);
+    let built = |k: Kind| game.buildings.iter().flatten().any(|b| b.built && b.kind() == k);
+    assert!(built(Kind::Weaponsmith) && built(Kind::Arrowsmith) && built(Kind::Stable), "its smiths and a horse farm");
+    let raiders: Vec<_> = game.soldiers.iter().filter(|s| s.arm == final_defense::sim::war::Arm::Raider).collect();
+    assert!(raiders.len() >= 5, "{} raiders in a week", raiders.len());
+}
+
+/// A store's site that is finished with wood left over from building it
+/// counts that wood in the town's stock, and pulled down again takes no
+/// more than that with it. (Before 2026-11-19 the leftovers were never counted.)
+#[test]
+fn a_finished_store_counts_its_leftover_wood() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let before = game.wood;
+    let barn = game.place(pose(Kind::Storehouse, 256.0, 360.0, 0.0, -1.0)).unwrap();
+    game.buildings[barn as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = 8;
+    game.finish(barn);
+    assert_eq!(game.wood, before + 8, "the leftover wood is counted");
+    let held = |game: &Game| (0..game.buildings.len()).filter_map(|i| game.buildings[i].as_ref().filter(|b| b.kind().is_store() && (b.built || game.hall == Some(i as u16)))).map(|b| b.goods[Cargo::Wood as usize]).sum::<u32>();
+    assert_eq!(game.wood, held(&game));
+    game.bulldoze(256.0, 360.0).unwrap();
+    assert_eq!(game.wood, before, "pulled down, its wood goes with it and the count is where it was");
+}
+
 /// The carpenter's targets grow with the people but stop at what is used:
 /// barrels the first BARRELS_COUNTED in each main store, carts CARTS_LOOSE
 /// and one for each logistics hauler, horse carts only for a logistics

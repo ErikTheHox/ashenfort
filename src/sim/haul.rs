@@ -264,7 +264,8 @@ impl Game {
                         && match stores[s].1.flow[g] {
                             Flow::Empty => left[s] > 0,
                             Flow::Keep => left[s] >= load,
-                            _ => (empty || military) && left[s] >= 3 * load,
+                            // (A garrison's kit is drawn from a store holding a load.)
+                            _ => (empty || military) && left[s] >= if military && Cargo::ARMS.contains(&c) { load } else { 3 * load },
                         }
                 };
                 let Some(s) = (0..stores.len()).filter(gives).min_by(|&a, &b| apart(stores[a].1, tb).total_cmp(&apart(stores[b].1, tb))) else { continue };

@@ -199,6 +199,57 @@ pub fn run(args: &Args) {
             }
             println!("under trees: {:.1}% of the map; dense forest: {:.1}% of the map", trees as f32 / total, dense as f32 * 100.0 / (blocks * blocks) as f32);
         }
+        // The player's first war stable, raising a raiding party of
+        // RAIDERS_SIZE as soon as the opening grace days are over, in a
+        // town the villagers build themselves: how many riders by the end
+        // of summer, and what held them back, day by day.
+        "warstable" => {
+            let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+            let (mut stable, mut hired) = (None::<u16>, false);
+            let end = 2 * SEASON_DAYS;
+            let mut first = None;
+            while game.clock.day() < end {
+                game.tick();
+                let day = game.clock.day();
+                if stable.is_none() && game.grace_left() == 0 && game.hall.and_then(|h| game.buildings[h as usize].as_ref()).is_some_and(|b| b.built) {
+                    let centre = game.centre();
+                    if game.found_in_town(Kind::WarStable, centre, (48.0, 120.0)) {
+                        stable = game.sites.last().copied();
+                        println!("day {day:>2}: war stable marked out");
+                    }
+                }
+                if let Some(g) = stable.filter(|_| !hired)
+                    && game.buildings[g as usize].as_ref().is_some_and(|b| b.built)
+                {
+                    hired = game.apply(crate::sim::Command::Hire(g, RAIDERS_SIZE as u8)).is_ok();
+                    println!("day {day:>2}: war stable built, a party of {RAIDERS_SIZE} raiders hired: {hired}");
+                }
+                let riders = game.soldiers.iter().filter(|s| s.arm == crate::sim::war::Arm::Raider).count();
+                if riders >= 5 && first.is_none() {
+                    first = Some(day);
+                }
+                if game.clock.tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 2 {
+                    let count = |k: Kind| {
+                        let all = game.buildings.iter().flatten().filter(|b| b.kind() == k);
+                        let built = all.clone().filter(|b| b.built).count();
+                        format!("{}/{}", built, all.count())
+                    };
+                    let at = |c: Cargo| stable.and_then(|g| game.buildings[g as usize].as_ref()).map_or(0, |b| b.goods[c as usize]);
+                    let horses_at = stable.and_then(|g| game.buildings[g as usize].as_ref()).map_or(0, |b| b.horses);
+                    println!(
+                        "day {day:>2} pop {:>3} riders {riders:>2} | horses {} at stable {horses_at} farms {} | swords {} ({}) bows {} ({}) arrows {} ({}) | iron {} ore {} coal {} | iron mine {} smelter {} coal mine {} charcoal {} weaponsmith {} arrowsmith {} | coin {}",
+                        game.pop, game.horses, count(Kind::Stable), game.stock(Cargo::Swords), at(Cargo::Swords), game.stock(Cargo::Bows), at(Cargo::Bows), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), at(Cargo::Arrows) + at(Cargo::WoodArrows),
+                        game.iron, game.iron_ore, game.coal, count(Kind::IronMine), count(Kind::Smelter), count(Kind::CoalMine), count(Kind::CharcoalBurner), count(Kind::Weaponsmith), count(Kind::Arrowsmith), game.coin
+                    );
+                }
+            }
+            let riders = game.soldiers.iter().filter(|s| s.arm == crate::sim::war::Arm::Raider).count();
+            for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Weaponsmith) {
+                println!("weaponsmith: workers {} wanted {} making {:?} input {} iron {} coal {} made {:?}", b.workers, b.wanted, b.making, b.input, b.goods[Cargo::Iron as usize], b.goods[Cargo::Coal as usize], b.made);
+            }
+            println!("wood {} armament {:?} wants {:?}", game.wood, game.armament(Kind::Weaponsmith), game.arm_wants(Kind::Weaponsmith));
+            println!("end of summer: {riders} raiders (five by day {first:?})");
+        }
         "village" | "settle" => {
             // Nobody plays: a stand-in raises the garrisons and their levies.
             game.stand_in = true;

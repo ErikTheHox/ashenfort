@@ -266,8 +266,9 @@ impl Game {
         if afford(Kind::Bakery) && bakeries < mills && self.found_in_town(Kind::Bakery, centre, (48.0, 120.0)) {
             return;
         }
-        // A horse farm, once there is a mine for its horses to work.
-        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_in_town(Kind::Stable, centre, (80.0, 160.0)) {
+        // A horse farm, once there is a mine for its horses to work - or at
+        // once for a war stable's riders.
+        if afford(Kind::Stable) && of(Kind::Stable) == 0 && ((pop >= HORSE_PEOPLE && self.mines().count() > 0) || of(Kind::WarStable) > 0) && self.found_in_town(Kind::Stable, centre, (80.0, 160.0)) {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
@@ -292,8 +293,11 @@ impl Game {
         }
         // While coal is short and the woodpile has wood to spare, a charcoal
         // burner at the forest's edge.
+        // (And, while ore waits at the furnaces with no coal for them, one
+        // more for each smelter.)
         let coal_short = self.coal < hearths as u32 * COAL_PER_HEARTH;
-        if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop && self.found_lodge(Kind::CharcoalBurner, centre, town) {
+        let furnaces_wait = self.coal == 0 && self.iron_ore >= SMITHY_MIN_IRON && of(Kind::CharcoalBurner) <= of(Kind::Smelter);
+        if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && (of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop || furnaces_wait) && self.found_lodge(Kind::CharcoalBurner, centre, town) {
             return;
         }
         if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_in_town(Kind::Smithy, centre, (48.0, 120.0)) {
@@ -311,6 +315,15 @@ impl Game {
         for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
             let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.found_in_town(kind, centre, (48.0, 120.0)) {
+                return;
+            }
+        }
+        // A war stable raising riders gets its smiths at once - a raider
+        // needs a bow and a sword, cavalry a spear and a shield - so that
+        // they stand ready when the iron comes.
+        for kind in [Kind::Weaponsmith, Kind::Arrowsmith] {
+            let riders_want = of(Kind::WarStable) > 0 && of(kind) == 0 && self.arm_wants(kind).iter().any(|&(_, want)| want > 0);
+            if afford(kind) && stone(kind) && riders_want && self.found_in_town(kind, centre, (48.0, 120.0)) {
                 return;
             }
         }
