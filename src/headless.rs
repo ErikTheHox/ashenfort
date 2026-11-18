@@ -1509,8 +1509,14 @@ fn life(renderer: &mut Renderer, args: &Args) {
                     gangs.entry((gang, play)).or_default().push((n.x, n.y));
                 }
             }
-            // (Kites are few: one up is enough.)
-            let need = |p: crate::sim::npc::Play| if p.chore() || p == crate::sim::npc::Play::Kites { 1 } else { 3 };
+            // (Kites are few: one up is enough. A snowball fight needs two
+            // sides - in winter, with the raids, few children are out.)
+            let need = |p: crate::sim::npc::Play| match p {
+                crate::sim::npc::Play::Kites => 1,
+                crate::sim::npc::Play::Snowballs => 2,
+                p if p.chore() => 1,
+                _ => 3,
+            };
             if let Some(((_, play), kids)) = gangs.into_iter().filter(|(k, v)| v.len() >= need(k.1)).max_by_key(|(k, v)| (v.len(), k.0)) {
                 let (x, y) = (kids.iter().map(|k| k.0).sum::<f32>() / kids.len() as f32, kids.iter().map(|k| k.1).sum::<f32>() / kids.len() as f32);
                 let mut frame = Frame::new(100, 56);
@@ -1524,7 +1530,6 @@ fn life(renderer: &mut Renderer, args: &Args) {
         if !left.is_empty() {
             println!("  not seen: {left:?}");
         }
-        left
     };
     {
         use crate::sim::npc::Play::*;
@@ -1552,12 +1557,12 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     {
         use crate::sim::npc::Play::*;
-        // (Kites are few: watched for from the first windy autumn days on.)
-        let missed = catch(game, renderer, &[Puddles, Kites], 4);
+        // Autumn's games and chores, watched for together until winter
+        // comes - no longer, or the snow is gone before the snowballs are
+        // looked for.
         until(game, 17, 0.3);
-        let mut chores = vec![Kindling, Gleaning];
-        chores.extend(missed.into_iter().filter(|&p| p == Kites));
-        catch(game, renderer, &chores, 8);
+        let to_winter = (3 * SEASON_DAYS).saturating_sub(game.clock.day()).max(1);
+        catch(game, renderer, &[Puddles, Kites, Kindling, Gleaning], to_winter);
     }
     // Autumn noon: the clutter about the buildings, hens and dogs, crows on
     // the stubble.
@@ -1578,7 +1583,9 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     {
         use crate::sim::npc::Play::*;
-        until(game, 26, 0.3);
+        // As soon as the snow lies deep enough - before the winter's dead
+        // keep the children in hiding.
+        until(game, 3 * SEASON_DAYS + 1, 0.5);
         catch(game, renderer, &[Snowballs], 4);
     }
     // One of the dead after a raid, lying out by day, till taken away.
@@ -1614,12 +1621,25 @@ fn life(renderer: &mut Renderer, args: &Args) {
 
 /// A town of about ten thousand: measures how long ticks and frames take.
 fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
-    let c = game.world.size as f32 / 2.0;
+    let mid = game.world.size as f32 / 2.0;
+    // The town's middle: the hall on the nearest ground to the map's middle
+    // where it can stand (the middle itself may be a lake).
+    let hall_at = |game: &mut Game, (x, y): (f32, f32)| game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x, y, dx: 1.0, dy: 0.0 }).is_ok();
+    let mut rings = (0..80).flat_map(|ring| {
+        let (r, n) = (ring as f32 * 24.0, (ring * 6).max(1));
+        (0..n).map(move |k| {
+            let (s, co) = (k as f32 / n as f32 * std::f32::consts::TAU).sin_cos();
+            ((mid + co * r).floor() + 0.5, (mid + s * r).floor() + 0.5)
+        })
+    });
+    let Some((cx, cy)) = rings.find(|&at| hall_at(game, at)) else {
+        println!("no ground for a town hall within 1,900 px of the map's middle");
+        return;
+    };
     let place = |game: &mut Game, kind: Kind, angle: f32, radius: f32| {
         let (s, co) = angle.sin_cos();
-        game.place_built(Pose { mirror: false, span: 0, kind, x: c + co * radius, y: c + s * radius, dx: -co, dy: -s }).is_ok()
+        game.place_built(Pose { mirror: false, span: 0, kind, x: cx + co * radius, y: cy + s * radius, dx: -co, dy: -s }).is_ok()
     };
-    place(game, Kind::TownHall, 0.0, 0.0);
     let (mut houses, mut farms, mut pits) = (0, 0, 0);
     // Rings of houses, a fire pit every so often, farms beyond.
     let mut radius = 50.0;
@@ -1636,7 +1656,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
         radius += 21.0;
     }
     let mut farm_radius = radius + 90.0;
-    while farms < 250 && farm_radius < c - 100.0 {
+    while farms < 250 && farm_radius < mid - 100.0 {
         let count = (std::f32::consts::TAU * farm_radius / 150.0) as u32;
         for k in 0..count {
             farms += place(game, Kind::Farm, k as f32 / count as f32 * std::f32::consts::TAU, farm_radius) as u32;
@@ -1656,7 +1676,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     }
     game.set_stock(Cargo::Food, 1_000_000);
     game.set_stock(Cargo::Wood, 1_000_000);
-    println!("town: {houses} houses, {pits} fire pits, {farms} farms, {} villagers, radius {radius:.0} px", game.npcs.len());
+    println!("town at {cx:.0},{cy:.0}: {houses} houses, {pits} fire pits, {farms} farms, {} villagers, radius {radius:.0} px", game.npcs.len());
 
     // Paced like real play at the top speed, so background work has the same
     // time to finish as it would in the game.
@@ -1684,7 +1704,9 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     game.nav.refresh(&mut game.world);
     let rebuild = t.elapsed().as_secs_f64() * 1000.0;
     let t = Instant::now();
-    let field = crate::sim::nav::build_field(&game.nav.cost, game.nav.n, (game.nav.n / 2, game.nav.n / 2 + 4), None);
+    // (From the hall's door, which is open ground.)
+    let door = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or((cx, cy), |b| b.door_px());
+    let field = crate::sim::nav::build_field(&game.nav.cost, game.nav.n, (door.0 as usize / CELL, door.1 as usize / CELL), None);
     println!("cost refresh of {worn} worn chunks {rebuild:.1} ms, map-wide flow field {:.1} ms ({} cells)", t.elapsed().as_secs_f64() * 1000.0, field.dir.len());
 
     let mut states = std::collections::BTreeMap::new();
@@ -1704,7 +1726,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
 
     for zoom in ZOOMS {
         let mut frame = Frame::new(480, 270);
-        let cam = Camera { x: c, y: c, zoom };
+        let cam = Camera { x: cx, y: cy, zoom };
         renderer.warm_up(game, &cam, &frame);
         let t = Instant::now();
         for _ in 0..30 {
