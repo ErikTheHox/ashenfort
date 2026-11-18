@@ -3148,8 +3148,9 @@ fn smiths_walk_their_round_of_the_work_yard() {
         n.path.clear();
         smiths.push(n.id);
     }
+    // (As if work had just come in: a smithy idle a whole day would have let them go.)
     if let Some(b) = game.buildings[shop as usize].as_mut() {
-        (b.workers, b.input) = (2, 40);
+        (b.workers, b.input, b.idle_from, b.wanted) = (2, 40, u64::MAX, u8::MAX);
     }
     let made_before = game.buildings[shop as usize].as_ref().unwrap().made[0];
     let mut seen: std::collections::HashMap<u32, std::collections::HashSet<(i32, i32)>> = Default::default();
@@ -4086,4 +4087,47 @@ fn a_dock_smokehouse_stands_on_the_bank() {
     assert!(game.check_place(&smoky).is_err(), "no smokehouse in the water");
     let plain = game.fit_layout(pose(Kind::Dock, 256.5, 397.5, 0.0, 1.0));
     assert!(plain.layout() == 0 && game.check_place(&plain).is_ok(), "the plain dock there");
+}
+
+/// The town plan: woodcutters all work while the town is short of wood, all
+/// but one are let go above one and a half times the target, and the last
+/// once there is twice the target; those let go are free hands. A card
+/// counts only those at work just now: none at night.
+#[test]
+fn woodcutters_ease_off_around_the_wood_target() {
+    use final_defense::sim::plan::Aim;
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 330.0), (240.0, 345.0), (280.0, 345.0), (320.0, 330.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    let cutters = [game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 320.0, 170.0, 0.0, 1.0)).unwrap()];
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 0);
+    let staff = |g: &Game| cutters.iter().map(|&c| g.buildings[c as usize].as_ref().unwrap().workers as u32).sum::<u32>();
+    let jobless = |g: &Game| g.npcs.iter().filter(|n| n.adult(g.clock.day()) && !n.guest && n.job == NONE).count();
+    run(&mut game, DAY_TICKS);
+    assert_eq!(staff(&game), 4, "short of wood, every place is filled");
+
+    // At night they are all at home: the card counts nobody at work.
+    let (_, set) = game.clock.sun();
+    while game.clock.day_frac() < set + 0.1 {
+        game.tick();
+    }
+    assert_eq!(staff(&game), 4, "still their jobs at night");
+    assert!(cutters.iter().all(|&c| game.at_work(c) == 0), "nobody at work at night");
+
+    let target = game.target(Aim::Good(Cargo::Wood));
+    let free = jobless(&game);
+    game.set_stock(Cargo::Wood, target * 16 / 10);
+    run(&mut game, 200);
+    assert_eq!(staff(&game), 1, "over one and a half times the target, one woodcutter stays on");
+    assert_eq!(jobless(&game), free + 3, "the three let go are free hands");
+    game.set_stock(Cargo::Wood, target * 21 / 10);
+    run(&mut game, 200);
+    assert_eq!(staff(&game), 0, "twice the target: the last is let go too");
+    game.set_stock(Cargo::Wood, target / 2);
+    run(&mut game, DAY_TICKS);
+    assert_eq!(staff(&game), 4, "short again: every place filled again");
 }

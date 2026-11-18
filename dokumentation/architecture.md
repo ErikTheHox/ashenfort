@@ -283,6 +283,27 @@ for farms made it unnecessary, which is simpler and cheaper.)*
 When a building is placed, villagers whose remaining path crosses it stop and re-plan once the
 fields have been rebuilt around it.
 
+## The town plan (`sim/plan.rs`)
+
+`Game::plan_places` runs at the start of every `assign` pass (40 ticks) and sets each workplace's
+`Building::wanted`; `places` is the smaller of that and its own places (a farm's helpers, a kiln
+or drain mill with no work), and `assign` lets go of anyone over it - the furthest-living first,
+sorted by home-to-work distance - for every kind but the hall and the market.
+- **Planned industries** (`plan::aim`): woodcutters for wood, foragers and docks for food (the
+  town's edible total), stone, coal and iron mines, and smelters for ingots. `Game::target` is the
+  group's `PLAN_PER_HEAD` (food: `lean_days` + 6) times `Game::focus` times the people, at least
+  `PLAN_FLOOR`, and for a good at most the stores' room (`Game::rooms`, worked out once a tick). `plan::want` is
+  `1 - smoothstep(1 - TARGET_SPREAD, 1 + TARGET_SPREAD, held / target)`; the industry's places
+  times that, rounded, at least one while `short_of` (under `TARGET_KEEP` times the target), are
+  shared among its buildings in proportion to their places, the rest to the first. `has_work` for
+  these kinds is `short_of` (plus a mine's yard, a dock's frozen river, the stores' room).
+- **Any other workplace** wants all its places while `has_work`, and none once `idle_from` is a
+  day old; farms, kilns, drain mills, markets, logistics centers and the hall keep their own rules.
+- `Game::at_work` counts those holding a job there whose state is about its work (to work, at
+  work, felling, foraging, fetching and carrying, resting at it) while it has work: the cards and
+  the hover line show that against its places.
+- `focus` is 1 for every group until the town plan panel (phase 2) sets it.
+
 ## Villagers
 
 A small state machine per villager (`sim/npc.rs`), driven by three phases of the day that follow

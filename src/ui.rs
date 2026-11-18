@@ -2252,7 +2252,8 @@ impl Session {
             Kind::Well if b.water <= WELL_SOURCE => "WATER SOURCE",
             _ => kind.name(),
         };
-        let workers = format!("{name} {}/{}", b.workers, kind.jobs());
+        // (Those at work there just now, against its places.)
+        let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), kind.jobs());
         let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
         match kind {
             _ if b.burning > 0 => {

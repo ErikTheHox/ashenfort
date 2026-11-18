@@ -20,6 +20,7 @@ pub mod drain;
 pub mod wall;
 pub mod walkway;
 pub mod camp;
+pub mod plan;
 mod wild;
 
 use crate::config::*;
@@ -264,6 +265,9 @@ pub struct Game {
     /// The work order: trades from the one filled first to the one filled
     /// last. People move to a trade higher up when it has room.
     pub order: Vec<Kind>,
+    /// The town plan's focus on each group of goods (`plan::Group`): what
+    /// the town aims to hold per villager is multiplied by it.
+    pub focus: [f32; plan::GROUPS],
     /// How much faster farmers, woodcutters and miners work for their tools (1.0 = none).
     pub(crate) tool_pace: f32,
     /// How many tools are wanted: one for every farmer, woodcutter and miner.
@@ -455,6 +459,7 @@ impl Game {
             horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
+            focus: [1.0; plan::GROUPS],
             tool_pace: 1.0,
             tool_demand: 0,
             coin: 0,
@@ -1293,6 +1298,8 @@ impl Game {
             door,
             residents: 0,
             workers: 0,
+            wanted: u8::MAX,
+            idle_from: u64::MAX,
             serial: self.next_serial,
             style,
             built: false,
@@ -2353,19 +2360,37 @@ impl Game {
     /// higher up is taken before one lower down, and also draws people away
     /// from the trades below it.
     fn assign(&mut self) {
-        // A farm done sowing or reaping lets its extra hands go: free to
-        // fetch and carry, or to take other work.
-        // (And a charcoal kiln that is burning lets its burner go.)
-        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner | Kind::DrainMill)).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
+        // A workplace with more people than it wants lets the rest go, those
+        // living furthest away first: free to fetch and carry, or to take
+        // other work. A farm done sowing or reaping lets its extra hands go,
+        // a burning kiln its burner, and the town plan an industry's people
+        // once the town holds enough of what it makes.
+        self.plan_places();
+        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && !matches!(b.kind(), Kind::TownHall | Kind::Market)).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
         if over.iter().any(|&o| o > 0) {
-            for n in self.npcs.iter_mut() {
-                if let Some(o) = over.get_mut(n.job as usize).filter(|o| **o > 0) {
-                    *o -= 1;
-                    if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                        b.workers = b.workers.saturating_sub(1);
-                    }
-                    n.job = NONE;
+            let home_at = |n: &Npc| self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y));
+            let mut leaving: Vec<(u16, u32, usize)> = (0..self.npcs.len())
+                .filter(|&k| over.get(self.npcs[k].job as usize).is_some_and(|&o| o > 0))
+                .map(|k| {
+                    let n = &self.npcs[k];
+                    let far = match (home_at(n), self.buildings[n.job as usize].as_ref()) {
+                        (Some(h), Some(b)) => (h.0 - b.pose.x).hypot(h.1 - b.pose.y) as u32,
+                        _ => u32::MAX,
+                    };
+                    (n.job, u32::MAX - far, k)
+                })
+                .collect();
+            leaving.sort_unstable();
+            for (job, _, k) in leaving {
+                let o = &mut over[job as usize];
+                if *o == 0 {
+                    continue;
                 }
+                *o -= 1;
+                if let Some(Some(b)) = self.buildings.get_mut(job as usize) {
+                    b.workers = b.workers.saturating_sub(1);
+                }
+                self.npcs[k].job = NONE;
             }
         }
         let mut houses: Vec<u16> = Vec::new();
@@ -2712,8 +2737,13 @@ impl Game {
 const YARD_GOODS: [Cargo; 6] = [Cargo::Milk, Cargo::Meat, Cargo::Hides, Cargo::Honey, Cargo::Yarn, Cargo::Hay];
 
 /// How many can work at a building just now: its jobs, and on a farm that is
-/// sowing or reaping, FARM_HELPERS more besides.
+/// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
+/// wants filled.
 fn places(b: &Building) -> u8 {
+    open_places(b).min(b.wanted)
+}
+
+fn open_places(b: &Building) -> u8 {
     // A kiln burning, or full of coal, wants nobody: its burner is let go.
     if b.kind() == Kind::CharcoalBurner && (b.kiln > 0 || b.stored > 0 || b.input as u32 >= KILN_WOOD) {
         return 0;
