@@ -705,6 +705,9 @@ pub const GATEHOUSE_MERGE: f32 = 48.0;
 pub const TOWER_ARCHERS: usize = 4;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.5;
+/// A tower with no crew of its own is manned by bowmen of a company posted
+/// within TOWER_NEAR of it.
+pub const TOWER_NEAR: f32 = 60.0;
 pub const WALL_REACH: f32 = 1.25;
 /// Stairs up to a wall's walkway (on its inside): STAIR_WIDTH along the
 /// wall, sticking out STAIR_DEPTH, one each side of a gatehouse, one near

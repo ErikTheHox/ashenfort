@@ -192,6 +192,9 @@ impl Company {
     }
 }
 
+/// Why a tower's crew takes no orders but to be disbanded.
+const CREW_STAYS: &str = "A TOWER'S CREW STAYS ON ITS TOWER";
+
 /// No company: a soldier going home to be let go.
 pub const NO_COMPANY: u32 = 0;
 
@@ -341,7 +344,7 @@ pub fn stable_wants(troop: Arm, c: Cargo) -> bool {
 /// stable trains.
 pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
-        Kind::Archery => Arm::Bow,
+        Kind::Archery | Kind::Tower => Arm::Bow,
         Kind::Swordsmen => Arm::Sword,
         Kind::WarStable => b.troop,
         _ => Arm::Spear,
@@ -350,11 +353,30 @@ pub fn arm_of(b: &Building) -> Arm {
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable)
+    matches!(kind, Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::Tower)
 }
+
+/// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
+/// bowmen.
+pub fn holds(b: &Building) -> u32 {
+    if b.kind() == Kind::Tower { TOWER_ARCHERS as u32 } else { arm_of(b).most() }
+}
+
+/// Where the four on a tower stand: at its corners.
+const TOWER_CORNERS: [(f32, f32); 4] = [(-4.0, -4.0), (4.0, -4.0), (-4.0, 4.0), (4.0, 4.0)];
 
 impl Game {
     /// The company with this id.
+    /// Is company `id` a tower's own crew?
+    pub fn is_crew(&self, id: u32) -> bool {
+        self.company(id).and_then(|c| self.buildings.get(c.home as usize)?.as_ref()).is_some_and(|b| b.kind() == Kind::Tower)
+    }
+
+    /// Has tower `t` a crew of its own?
+    pub fn crewed(&self, t: u16) -> bool {
+        self.companies.iter().any(|c| c.home == t && !c.members.is_empty())
+    }
+
     pub fn company(&self, id: u32) -> Option<&Company> {
         self.companies.iter().find(|c| c.id == id)
     }
@@ -383,7 +405,7 @@ impl Game {
     /// less its soldiers and the recruits its companies still wait for.
     pub fn room_in(&self, g: u16) -> u32 {
         let Some(b) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).filter(|b| is_garrison(b.kind())) else { return 0 };
-        arm_of(b).most().saturating_sub(b.residents as u32 + self.to_raise(g))
+        holds(b).saturating_sub(b.residents as u32 + self.to_raise(g))
     }
 
     /// Raises a company of `size` in garrison `g`. Its recruits come as the
@@ -394,7 +416,7 @@ impl Game {
         if !b.built {
             return Err("THE GARRISON IS NOT BUILT YET");
         }
-        let arm = arm_of(b);
+        let (arm, tower) = (arm_of(b), b.kind() == Kind::Tower);
         let size = (size as u32).min(self.room_in(g));
         if size == 0 {
             return Err("THE GARRISON IS FULL");
@@ -404,7 +426,13 @@ impl Game {
         self.next_company += 1;
         let (id, number) = (self.next_company, self.numbers[arm as usize]);
         self.companies.push(Company::new(id, number, g, arm, size as u8, post, false));
-        self.call_out_to(self.companies.len() - 1, post);
+        let k = self.companies.len() - 1;
+        if tower {
+            // A tower's crew is never called out: it goes up its tower.
+            (self.companies[k].out, self.companies[k].formed) = (false, false);
+        } else {
+            self.call_out_to(k, post);
+        }
         Ok(id)
     }
 
@@ -441,7 +469,7 @@ impl Game {
         for g in 0..self.buildings.len() {
             let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
             let arm = arm_of(b);
-            if b.residents as u32 >= arm.most() {
+            if b.residents as u32 >= holds(b) {
                 continue;
             }
             // The first of its companies still short of recruits.
@@ -801,7 +829,7 @@ impl Game {
                 Duty::Garrison => {
                     let Some(Some(b)) = self.buildings.get(s.garrison as usize) else { continue };
                     let k = place[i];
-                    let pose = b.pose;
+                    let (pose, tower) = (b.pose, b.kind() == Kind::Tower);
                     // The drill yard is behind: out by the back door, to one's
                     // place; and back in the same way when drill is over.
                     let back = pose.world(0.0, -b.kind().front() - 1.0);
@@ -810,6 +838,10 @@ impl Game {
                     let company = self.company(s.company);
                     if company.is_none() && !s.drilling {
                         leaving.push(s.id);
+                        continue;
+                    }
+                    if tower && company.is_some() {
+                        self.man_tower(s, pose, k);
                         continue;
                     }
                     let called = company.is_none_or(|c| c.formed);
@@ -868,12 +900,15 @@ impl Game {
     fn man_towers(&mut self) {
         for t in 0..self.towers.len() {
             let tower = self.towers[t];
+            if self.manned_by_soldiers(tower) {
+                continue;
+            }
             let Some(b) = self.buildings[tower as usize].as_ref() else { continue };
             let pose = b.pose;
             let mut up: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.on_tower(&self.npcs[i]) == Some(tower)).collect();
             up.sort_by_key(|&i| self.npcs[i].id);
             for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
-                let corner = [(-4.0, -4.0), (4.0, -4.0), (-4.0, 4.0), (4.0, 4.0)][place];
+                let corner = TOWER_CORNERS[place];
                 let at = pose.world(corner.0, corner.1);
                 // Over to the corner, a step at a time.
                 let n = &mut self.npcs[i];
@@ -897,6 +932,56 @@ impl Game {
                 self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron });
             }
         }
+    }
+
+    /// A soldier of a tower's own crew, up on it (`drilling`: in sight): at
+    /// their corner, shooting at the dead within reach - half as far again
+    /// as from the ground - with arrows from the tower's store.
+    fn man_tower(&mut self, s: &mut Soldier, pose: Pose, place: usize) {
+        s.drilling = true;
+        let corner = TOWER_CORNERS[place % TOWER_CORNERS.len()];
+        stride(s, pose.world(corner.0, corner.1));
+        if s.arrows == 0 {
+            let g = s.garrison;
+            self.fill_quiver(s, g);
+        }
+        let Some(d) = self.nearest_dead(s.x, s.y, BOW_RANGE * TOWER_REACH) else { return };
+        let at = (self.skeletons[d].x, self.skeletons[d].y);
+        s.look = at;
+        if s.cool == 0 && s.arrows > 0 {
+            self.loose(s, at);
+        }
+    }
+
+    /// The tower a bowman of company `k`, in `place`, mans - its door and
+    /// their corner on it: the first TOWER_ARCHERS bowmen of a company
+    /// standing at its post within TOWER_NEAR of a tower with no crew of its
+    /// own.
+    fn tower_post(&self, s: &Soldier, k: usize, place: usize) -> Option<(u16, (f32, f32), (f32, f32))> {
+        let c = &self.companies[k];
+        let j = place.checked_sub(c.front)?;
+        let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
+        if s.arm != Arm::Bow || j >= TOWER_ARCHERS || !c.out || !at_post || c.wall.is_some() {
+            return None;
+        }
+        let t = self.towers.iter().copied().find(|&t| {
+            !self.crewed(t) && self.buildings[t as usize].as_ref().is_some_and(|b| b.built && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
+        })?;
+        let b = self.buildings[t as usize].as_ref()?;
+        let corner = TOWER_CORNERS[j];
+        Some((t, b.door_px(), b.pose.world(corner.0, corner.1)))
+    }
+
+    /// Is tower `t` manned by soldiers - its own crew, or the bowmen of a
+    /// company posted by it? (Then the town guards leave it to them.)
+    pub fn manned_by_soldiers(&self, t: u16) -> bool {
+        let Some(b) = self.buildings.get(t as usize).and_then(|b| b.as_ref()) else { return false };
+        self.crewed(t) || self.companies.iter().any(|c| c.formed && c.out && c.wall.is_none() && c.front < c.members.len() && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
+    }
+
+    /// Is this point up on a tower?
+    fn up_tower(&self, x: f32, y: f32) -> bool {
+        self.towers.iter().any(|&t| self.buildings[t as usize].as_ref().is_some_and(|b| b.pose.contains(x, y, 0.0)))
     }
 
     /// The tower a guard on duty is standing at, if any.
@@ -981,6 +1066,9 @@ impl Game {
     /// soldiers meet at its garrison's rally point. One out of doors takes
     /// it where it stands.
     pub(super) fn order_company(&mut self, id: u32, order: Order) -> Result<(), &'static str> {
+        if self.is_crew(id) {
+            return Err(CREW_STAYS);
+        }
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         let rally = self.rally_of(self.companies[k].home);
         let tick = self.clock.tick;
@@ -1001,6 +1089,9 @@ impl Game {
     /// Sends a company to `at`, to stand there under its order (an attack
     /// called off: they hold there). From home, they meet there.
     pub(super) fn move_company(&mut self, id: u32, at: (f32, f32)) -> Result<(), &'static str> {
+        if self.is_crew(id) {
+            return Err(CREW_STAYS);
+        }
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         // Onto a wall: up its stairs, to stand on the walkway (on foot only).
         let wall = match self.wall_at(at) {
@@ -1043,6 +1134,9 @@ impl Game {
     /// both their sizes and keeps its name and orders. (Hired swords join
     /// others, not others them.)
     pub(super) fn join_companies(&mut self, into: u32, from: u32) -> Result<(), &'static str> {
+        if self.is_crew(into) || self.is_crew(from) {
+            return Err(CREW_STAYS);
+        }
         let (a, b) = (self.company_at(into).ok_or("NO SUCH COMPANY")?, self.company_at(from).ok_or("NO SUCH COMPANY")?);
         if a == b {
             return Err("PICK ANOTHER COMPANY TO JOIN");
@@ -1110,6 +1204,12 @@ impl Game {
             c.front = c.members.iter().filter(|id| self.soldiers[index[id]].arm.front()).count();
             if c.members.is_empty() && c.hired {
                 self.companies.remove(k);
+                continue;
+            }
+            // (A tower's crew keeps to its tower: `step_soldiers`.)
+            let home = c.home;
+            if self.buildings.get(home as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Tower) {
+                k += 1;
                 continue;
             }
             let Some(door) = self.buildings.get(c.home as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else {
@@ -1413,6 +1513,18 @@ impl Game {
                 }
             }
             (None, None) => {
+                // Bowmen posted by a tower with no crew man it: in by its
+                // door, up to their corner.
+                if let Some((t, door, corner)) = self.tower_post(s, k, place) {
+                    // (From the door, a few steps across the ground before it.)
+                    let by = self.buildings[t as usize].as_ref().is_some_and(|b| b.pose.contains(s.x, s.y, 6.0)) && (s.x - door.0).hypot(s.y - door.1) < 7.0;
+                    if by || self.up_tower(s.x, s.y) {
+                        stride(s, corner);
+                    } else {
+                        self.go_to(s, door);
+                    }
+                    return;
+                }
                 let at = self.place_in(k, place);
                 self.go_to(s, at);
             }
@@ -1524,6 +1636,7 @@ impl Game {
             Arm::Spear | Arm::Cavalry => SPEAR_REACH,
             Arm::Sword => SWORD_REACH,
             Arm::Raider if sword => SWORD_REACH,
+            Arm::Bow | Arm::HorseArcher | Arm::Raider if self.up_tower(s.x, s.y) => BOW_RANGE * TOWER_REACH,
             Arm::Bow | Arm::HorseArcher | Arm::Raider if on_wall => BOW_RANGE * WALL_REACH,
             Arm::Bow | Arm::HorseArcher | Arm::Raider => BOW_RANGE,
         };
@@ -1554,18 +1667,7 @@ impl Game {
                 d.hp = d.hp.saturating_sub(CHARGE_HIT);
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
             }
-            Arm::Bow | Arm::HorseArcher | Arm::Raider if s.arrows > 0 => {
-                // Loosed at where they stand, a little off.
-                let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * ARROW_SPREAD;
-                let (ax, ay) = (tx + spread(&mut self.rng), ty + spread(&mut self.rng));
-                let d = (ax - s.x).hypot(ay - s.y).max(0.01);
-                let left = (d / ARROW_SPEED).ceil() as u16;
-                let iron = s.iron_arrows > 0;
-                self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron });
-                s.arrows -= 1;
-                s.iron_arrows -= iron as u8;
-                (s.cool, s.fought) = (SHOOT_TICKS, 0);
-            }
+            Arm::Bow | Arm::HorseArcher | Arm::Raider if s.arrows > 0 => self.loose(s, (tx, ty)),
             // (A raider with no arrows has drawn the sword, above.)
             Arm::Raider => {}
             // Out of arrows: more from their camp's kitchen tent, if it has
@@ -1627,6 +1729,20 @@ impl Game {
             (cx, cy) = (cx + dx, cy + dy);
             s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
         }
+    }
+
+    /// A soldier looses an arrow from their quiver at the dead at `at`
+    /// (it lands a little off).
+    fn loose(&mut self, s: &mut Soldier, (tx, ty): (f32, f32)) {
+        let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * ARROW_SPREAD;
+        let (ax, ay) = (tx + spread(&mut self.rng), ty + spread(&mut self.rng));
+        let d = (ax - s.x).hypot(ay - s.y).max(0.01);
+        let left = (d / ARROW_SPEED).ceil() as u16;
+        let iron = s.iron_arrows > 0;
+        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron });
+        s.arrows -= 1;
+        s.iron_arrows -= iron as u8;
+        (s.cool, s.fought) = (SHOOT_TICKS, 0);
     }
 
     /// The nearest of the dead within `r`.
