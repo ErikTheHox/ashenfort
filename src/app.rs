@@ -194,6 +194,10 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     settings.ambience = (settings.ambience / 2 + 1) % 6 * 2;
                     audio.set_volumes(settings);
                 }
+                (_, Some(MUSIC)) => {
+                    settings.music = (settings.music / 2 + 1) % 6 * 2;
+                    audio.set_volumes(settings);
+                }
                 _ => return Ask::Nothing,
             }
             changed(settings);
