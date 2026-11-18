@@ -114,3 +114,25 @@ bench before the next.
    30,000 at x8, if the first costs too much.
 3. **The order.** Recommended 1 -> 2 -> 3 -> 4: the cheap wins first, and the parallel step last
    because it is the biggest change and gains the most once the rest is lean.
+
+## Phase 1 built (2026-11-18)
+
+Measured at 10,400 villagers (bench, paced as x8): mean tick 6.8 -> 5.1 ms, median 5.7 -> 4.5,
+p99 17.6 -> 15.4, worst 640 -> 153 ms. About 1.3x, less than hoped: what is left is the
+villagers walking (wear underfoot) and the children's play, which phases 2 and 3 take on.
+- Per-tick figures (`edible`, the stores' room, the markets' food) counted once a tick;
+  `stock()` without building an array each call; a gang's meeting point once per spell; each
+  chunk's stones listed once.
+- A frame ticks for at most `TICK_BUDGET_MS` (8 ms).
+- In the window no tick waits for the fields (`never_wait`); the fields on a pool of their own.
+- At most 8 fields a round rebuilt only for wear; those whose ground changed always.
+- The worst ticks found: the farms' sweeps all beginning on one tick at midnight (now spread over
+  their own turns and run on every core), the cost refresh every 120 ticks (40-50 ms; next).
+
+## The owner's answers (2026-11-18)
+
+- **Determinism:** allow it in the game - outcomes the same on average, the off-screen lies
+  depending on the camera; headless tests count as "nothing on screen" and wait for fields, so
+  they stay exactly reproducible.
+- **Target:** 100,000 villagers at x8, 60 fps, on 16 cores.
+- **Order:** 1 quick fixes, 2 sleepers, 3 off screen, 4 all cores; each merged and measured.
