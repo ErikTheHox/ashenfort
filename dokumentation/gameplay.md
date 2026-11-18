@@ -908,7 +908,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   nearest store and gather at their fire pit - a third of them at the tavern. From there they
   may wander over to a neighbouring fire, tavern or market: it is these walks between
   neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
-  where they sit out the evening before going in.
+  where they sit out the evening before going in: some 4 hours after sunset, and never after
+  22:36 (since 2026-11-18 an hour later than before, for shorter nights; the sun keeps its hours).
 - **Their own hours:** nobody keeps exactly the common hours. Each villager's day is shifted,
   the same every day: about a third rise up to an hour before the rest, the others up to an hour
   and three quarters later. So a morning starts with a few early risers.
