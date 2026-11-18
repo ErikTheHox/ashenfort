@@ -1890,6 +1890,21 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
+    // The arms and the other goods: each a group in the top bar, pointed at
+    // (found by moving the mouse along the bar).
+    let (mut probe, mut probe_ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    let mut groups: Vec<(i32, Vec<Cargo>)> = Vec::new();
+    for mx in (100..400).step_by(3) {
+        session.frame(&Input { mx, my: 8, ..Default::default() }, 0.0, &mut probe, &mut probe_ui);
+        if let Some(goods) = session.top_goods.borrow().clone().filter(|g| g.len() > 1 && g[0] != Cargo::Food)
+            && !groups.iter().any(|(_, g)| *g == goods)
+        {
+            groups.push((mx, goods));
+        }
+    }
+    for ((mx, _), name) in groups.iter().zip(["top_arms", "top_goods"]) {
+        snap(&mut session, Input { mx: *mx, my: 8, ..Default::default() }, name);
+    }
     // The town plan under the hall's pinned card, even and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");

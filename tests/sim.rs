@@ -3530,6 +3530,18 @@ fn zooming_out_keeps_the_pixels() {
     assert_eq!((session.scale, session.cam.zoom, session.view()), (2, 2, 4.0));
 }
 
+/// The top bar: every good is in exactly one place - on its own (the
+/// basics), in the food, in the arms, or among the other goods.
+#[test]
+fn every_good_has_one_place_in_the_top_bar() {
+    use final_defense::ui::{TOP_ARMS, TOP_BASICS, TOP_OTHERS};
+    for c in Cargo::ALL {
+        let places = [TOP_BASICS.contains(&c), Cargo::EDIBLE.contains(&c), TOP_ARMS.contains(&c), TOP_OTHERS.contains(&c)].iter().filter(|&&p| p).count();
+        assert_eq!(places, 1, "{} is in {places} places", c.name());
+    }
+    assert!(Cargo::ARMS.iter().all(|c| TOP_ARMS.contains(c)), "the arms are the arms");
+}
+
 /// The builders cheer only for the first building of its kind finished:
 /// two houses built one after the other, one cheer heard.
 #[test]
