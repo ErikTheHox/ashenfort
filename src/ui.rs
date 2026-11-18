@@ -2292,6 +2292,11 @@ impl Session {
                     }
                 }
             }
+            // Sites still under the trees: outlined over the canopy, so one
+            // marked in the forest shows until it is cleared.
+            for b in self.game.buildings.iter().flatten().filter(|b| !b.built && b.trees) {
+                self.draw_outline(&b.pose, target);
+            }
             // A watched carter: where it set out from, and a dotted line to
             // where it is going, both buildings marked.
             if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
@@ -3047,6 +3052,34 @@ impl Session {
             if k % 3 == 0 {
                 let (fx, fy) = self.cam.to_frame(frame.w, frame.h, (cx * c + c / 2) as f32, (cy * c + c / 2) as f32);
                 frame.blend(fx, fy, [230, 60, 50], 220);
+            }
+        }
+    }
+
+    /// A building's footprint as a light dashed outline, faintly filled,
+    /// over whatever stands above it: a site still hidden under the trees.
+    fn draw_outline(&self, pose: &Pose, frame: &mut Frame) {
+        let (fw, fh) = (frame.w, frame.h);
+        let r = ((pose.radius() + 2.0) / self.cam.zoom as f32).ceil() as i32 + 1;
+        let (cx, cy) = self.cam.to_frame(fw, fh, pose.x, pose.y);
+        if cx + r < 0 || cy + r < 0 || cx - r >= fw as i32 || cy - r >= fh as i32 {
+            return;
+        }
+        let inside = |fx: i32, fy: i32| {
+            let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+            pose.contains(wx, wy, 0.0)
+        };
+        for fy in cy - r..=cy + r {
+            for fx in cx - r..=cx + r {
+                if !inside(fx, fy) {
+                    continue;
+                }
+                let edge = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| !inside(fx + dx, fy + dy));
+                if !edge {
+                    frame.blend(fx, fy, [240, 222, 170], 28);
+                } else if (fx + fy).rem_euclid(4) < 2 {
+                    frame.blend(fx, fy, [240, 222, 170], 220);
+                }
             }
         }
     }

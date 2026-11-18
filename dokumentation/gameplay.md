@@ -410,8 +410,9 @@ when the work is done it lets them go again, to fetch and carry or take other wo
 Marking a site leaves its trees standing: clearing them is work. Builders - whoever takes up
 the site, idle villagers among them - fell every tree on it and 2 px round it first, with axes,
 and the logs lie on the site as its first timber (a town hall's go into its yards); nothing goes
-up until it is clear, and of an evening the site waits. A building put up whole has its trees
-gone at once. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
+up until it is clear, and of an evening the site waits. Until it is clear, its outline shows over
+the trees - a light dashed line, faintly filled - so a site marked in the forest can be seen
+(since 2026-11-18). A building put up whole has its trees gone at once. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
 uses gets no builders: those on it leave at once for other work - most often carrying that
 wood there - and come back when it has arrived.
 

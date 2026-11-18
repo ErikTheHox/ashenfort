@@ -1926,6 +1926,24 @@ fn ui_shots(game: Game, args: &Args) {
         let _ = session.game.apply(crate::sim::Command::Star(i as u16));
         session.pinned = None;
     }
+    // A house marked in the forest near the town: its outline over the trees.
+    let hall = session.game.hall.and_then(|h| session.game.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y));
+    if let Some((hx, hy)) = hall {
+        let spot = (0..64).map(|k| (hx + 60.0 + (k % 8) as f32 * 30.0, hy - 120.0 + (k / 8) as f32 * 30.0)).find(|&(x, y)| {
+            let w = &session.game.world;
+            w.canopy[w.idx(x as usize, y as usize)] != 0 && session.game.check_place(&Pose { mirror: false, span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: 0.0, dy: 1.0 }).is_ok()
+        });
+        if let Some((x, y)) = spot {
+            let pose = Pose { mirror: false, span: 0, kind: Kind::House, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: 0.0, dy: 1.0 };
+            if session.game.place(pose).is_ok() {
+                let was = (session.cam.x, session.cam.y, session.cam.zoom);
+                (session.cam.x, session.cam.y, session.cam.zoom) = (pose.x, pose.y, 1);
+                snap(&mut session, Input { mx: 440, my: 40, ..Default::default() }, "site_in_forest");
+                let _ = session.game.bulldoze(pose.x, pose.y);
+                (session.cam.x, session.cam.y, session.cam.zoom) = was;
+            }
+        }
+    }
     for (tool, mx, my, name) in [
         (Kind::Farm, 250, 70, "farm_aura"),
         (Kind::Farm, 60, 120, "farm_aura_2"),
