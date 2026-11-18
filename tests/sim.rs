@@ -45,6 +45,12 @@ fn foot_traffic_wears_a_consolidated_path() {
     for y in [184.0, 208.0, 232.0, 256.0, 280.0, 304.0, 328.0] {
         game.place_built(pose(Kind::House, 400.0, y, -1.0, 0.0)).unwrap();
     }
+    // Only as many as the houses sleep: the homeless's tent cities would
+    // wear ways of their own.
+    let ((beds, grown), day) = (Kind::House.beds(), game.clock.day());
+    let (mut adults, mut young) = (0, 0);
+    game.npcs.retain(|n| if n.adult(day) { adults += 1; adults <= 7 * grown } else { young += 1; young <= 7 * (beds - grown) });
+    game.settlers_due = -1_000.0;
     run(&mut game, 5 * DAY_TICKS);
 
     let w = &game.world;
@@ -1036,6 +1042,36 @@ fn carpenter_makes_barrels_and_carts() {
     assert!(game.wood < 300, "from the wood in store");
 }
 
+/// The homeless pitch tents of their own round fires beyond the town's
+/// edge and sleep in them, two to a tent, still counted homeless; tents
+/// nobody slept in are taken down at noon, and a fire with its last tent.
+#[test]
+fn the_homeless_pitch_tents_and_strike_them_unused() {
+    let mut game = bare_game(23);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 1_000);
+    // (The hall's first settlers, and nobody else.)
+    game.settlers_due = -1_000.0;
+    let homeless = game.npcs.len();
+    // To an hour past midnight.
+    while game.clock.day() < 2 || game.clock.day_frac() < 0.04 {
+        game.tick();
+    }
+    let kinds = |game: &Game, kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let (tents, fires) = (kinds(&game, Kind::Tent), kinds(&game, Kind::CampFire));
+    let asleep = game.npcs.iter().filter(|n| n.state == State::Tent).count();
+    assert!(asleep == homeless && tents.len() == homeless.div_ceil(2), "{asleep} of {homeless} asleep in {} tents", tents.len());
+    assert!(fires.iter().all(|f| (f.0 - 256.0).hypot(f.1 - 256.0) >= TENT_CITY_CLEAR), "beyond the town's edge: {fires:?}");
+    assert!(tents.iter().all(|t| fires.iter().any(|f| ((t.0 - f.0).hypot(t.1 - f.1) - CAMP_RING_R).abs() < 1.5)), "round the fires: {tents:?} {fires:?}");
+    assert_eq!(game.homeless(), homeless, "still homeless, so houses are still built for them");
+    // Nobody left to sleep in them: by noon the day after next, all gone.
+    game.npcs.clear();
+    while game.clock.day() < 3 || game.clock.day_frac() < 0.55 {
+        game.tick();
+    }
+    assert!(kinds(&game, Kind::Tent).is_empty() && kinds(&game, Kind::CampFire).is_empty(), "tents and fires taken down");
+}
+
 /// The carpenter's targets grow with the people but stop at what is used:
 /// barrels the first BARRELS_COUNTED in each main store, carts CARTS_LOOSE
 /// and one for each logistics hauler, horse carts only for a logistics
@@ -1841,7 +1877,7 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
         let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
         let yard = game.place_built(pose(Kind::StorageYard, 420.0, 256.0, -1.0, 0.0)).unwrap();
         game.place_built(pose(Kind::Woodcutter, 460.0, 300.0, -1.0, 0.0)).unwrap();
-        // A woodcutter's pair, and the center's three.
+        // A woodcutter's pair, and the center's six.
         game.add_settlers(5);
         game.set_stock(Cargo::Food, 300);
         game.set_stock(Cargo::Hay, 50);
@@ -1866,8 +1902,86 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     };
     let (most, pulled) = run_with(2);
     assert!(pulled[2] && most > CARRY_MAX as u32 * CART_LOADS, "with fed horses, horse carts (most carried {most})");
+    // (A horse may come in with settlers later on, and draw a cart then:
+    // never one without a fed horse, as above.)
     let (_, pulled) = run_with(0);
-    assert!(!pulled[2] && pulled[1], "with no horses, hand carts only");
+    assert!(pulled[1], "with no horses, hand carts ({pulled:?})");
+}
+
+/// The logistics center takes in the villagers without work - the homeless
+/// among them, who before 2026-11-18 never took any work.
+#[test]
+fn the_jobless_and_homeless_fill_the_logistics_center() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 60.0, 200.0, 1.0, 0.0)).unwrap();
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    run(&mut game, DAY_TICKS / 2);
+    let haulers: Vec<_> = game.npcs.iter().filter(|n| n.job == center).collect();
+    assert_eq!(haulers.len(), Kind::Logistics.jobs() as usize, "every place taken");
+    assert!(haulers.iter().any(|n| n.home == NONE), "the homeless work there too");
+}
+
+/// The center's haulers bring wood in from a yard far out all day - on foot
+/// with no carts, by hand cart, by horse cart, or both - each load by what
+/// there is: a hand cart taken off by a hauler gone to other work is fetched
+/// back, and carts go home to the center at the end of the day.
+#[test]
+fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
+    let day_of = |carts: u32, horse_carts: u32| {
+        let mut game = Game::with_world(World::blank(768), 32);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 200.5, 384.5, 1.0, 0.0)).unwrap();
+        for y in [250.5, 280.5, 310.5, 460.5, 490.5, 520.5] {
+            game.place_built(pose(Kind::House, 140.5, y, 1.0, 0.0)).unwrap();
+        }
+        let center = game.place_built(pose(Kind::Logistics, 330.5, 480.5, 0.0, -1.0)).unwrap();
+        let yard = game.place_built(pose(Kind::StorageYard, 600.5, 384.5, -1.0, 0.0)).unwrap();
+        game.place_built(pose(Kind::Woodcutter, 640.5, 430.5, -1.0, 0.0)).unwrap();
+        game.npcs.clear();
+        game.add_settlers(10);
+        game.set_stock(Cargo::Food, 2_000);
+        for c in [Cargo::Wood, Cargo::Carts, Cargo::HorseCarts] {
+            game.set_stock(c, 0);
+        }
+        game.set_stock(Cargo::Hay, 100);
+        game.put(center, Cargo::Carts, carts);
+        game.put(center, Cargo::HorseCarts, horse_carts);
+        game.buildings[center as usize].as_mut().unwrap().horses = if horse_carts > 0 { 8 } else { 0 };
+        // From the second morning (the horses are fed each morning), the yard
+        // kept full and what reaches the town used at once.
+        run(&mut game, DAY_TICKS + DAY_TICKS / 4);
+        let (mut loads, mut carrying, mut brought) = ([0u32; 3], vec![0u8; game.npcs.len()], 0);
+        for t in 0..DAY_TICKS / 2 {
+            if t % 20 == 0 {
+                let left = game.buildings[yard as usize].as_ref().unwrap().goods[Cargo::Wood as usize];
+                brought += game.stock(Cargo::Wood) - left;
+                game.set_stock(Cargo::Wood, 0);
+                game.put(yard, Cargo::Wood, 400);
+            }
+            game.tick();
+            for (k, n) in game.npcs.iter().enumerate().take(carrying.len()) {
+                if n.job == center && n.carry > 0 && carrying[k] == 0 {
+                    loads[n.cart.min(2) as usize] += 1;
+                }
+                carrying[k] = n.carry;
+            }
+        }
+        assert_eq!(game.buildings[center as usize].as_ref().unwrap().workers, Kind::Logistics.jobs(), "the center full");
+        (loads, brought)
+    };
+    let (on_foot, walked) = day_of(0, 0);
+    assert!(on_foot[0] >= 15 && on_foot[1] + on_foot[2] == 0, "no carts: on foot ({on_foot:?})");
+    let (carts, by_cart) = day_of(6, 0);
+    assert!(carts[1] >= 9 * carts[0] && carts[2] == 0, "hand carts nearly always ({carts:?})");
+    let (horses, by_horse) = day_of(0, 6);
+    assert!(horses[2] >= 9 * horses[0] && horses[1] == 0, "horse carts nearly always ({horses:?})");
+    let (both, _) = day_of(3, 3);
+    assert!(both[1] > 0 && both[2] > 0, "with both, both kinds of cart ({both:?})");
+    assert!(walked < by_cart && by_cart < by_horse, "carts bring more in: {walked}, {by_cart}, {by_horse}");
 }
 
 /// A felled tree goes whole: the axe lands near the edge of the crown, but
