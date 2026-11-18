@@ -201,16 +201,21 @@ them (`scan_cell`'s `climb`).
 
 ## Ballistas and bolts
 
-`Kind::Ballista` is one of `Game::towers`, so the guards on duty spread over ballistas as over
-towers (`npc.rs` `rounds`). `man_towers` sets a ballista's first BALLISTA_CREW guards at their
-places beside the stock (`BALLISTA_PLACES`), turned to its aim (`ballista_aim`: the nearest giant
-within BALLISTA_RANGE, else the nearest of the dead), and `loose_bolt` winds it a step for each
-of them a tick (`Building::winding`); wound, with a bolt in its store, it looses one - an `Arrow`
+`Kind::Ballista` is a garrison holding BALLISTA_CREW and one of `Game::towers`, but the guards
+leave it alone (`npc.rs` `rounds` takes only towers). Soldiers work it, as they man a tower:
+its own crew (`crew_post`: hired like a tower's, never called out; recruited with no kit or
+quiver; they eat from its store, which keeps two days' meals, as a tower's does for its crew)
+stand at their places beside the stock (`BALLISTA_PLACES`, `work_ballista`), and a
+company posted within TOWER_NEAR of one with no crew sends its first two bowmen - or front-line
+men, with no bowmen - there (`tower_post`); at it they neither shoot nor strike (`fight`
+returns), turned to its aim (`ballista_aim`: the nearest giant within BALLISTA_RANGE, else the
+nearest of the dead). `man_towers` counts the soldiers standing at it (`ballista_at`) and
+`loose_bolt` winds it a step for each of them a tick (`Building::winding`); wound, with a bolt in its store, it looses one - an `Arrow`
 with `bolt` set, which `fly_arrows` lands for BOLT_HIT within BOLT_REACH. Its store keeps
 BALLISTA_BOLTS of `Cargo::Bolts`, pulled by default; the arrowsmith makes them (`arm_wants`:
 twice what the built ballistas hold) from a unit of wood brought and one of iron from the stores.
-`render::ballistas_pass` draws the machine turned to `ballista_aim`; the crew are drawn winding
-(`Act::Crank`) while it has an aim.
+`render::ballistas_pass` draws the machine turned to `ballista_aim`; soldiers at it are drawn
+winding (`Act::Crank`, no bow) while it has an aim.
 
 ## Walls as lines
 

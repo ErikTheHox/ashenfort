@@ -1627,6 +1627,9 @@ Answered:
 2026-11-18 12:38 UTC
 no npc will repair if the enemy is close to the repair site
 
+2026-11-18 14:03 UTC
+lets make is so that it can be staffed like the archer towers, and archeres/soldiers can take up work in the balista tower. guards will never take up duty.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1745,3 +1748,4 @@ try to solve the 2 problems
 2026-11-18 13:09 UTC  PR #69: Kites only over a meadow, and only a few at once
 2026-11-18 13:14 UTC  PR #70: Ballistas and their bolts: the guards shoot giants down from afar
 2026-11-18 13:16 UTC  PR #71: Camps in clearings: an hour's search, felling to fit, logs left lying
+2026-11-18 14:09 UTC  PR #72: Ballistas staffed like towers; tower and ballista crews fed

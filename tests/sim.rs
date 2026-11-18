@@ -4515,12 +4515,12 @@ fn workers_living_by_each_others_work_swap() {
     assert!(walked(&game) < before, "the whole walked less: {before} -> {}", walked(&game));
 }
 
-/// A ballista with bolts in store and a town guard at it (a small town has
-/// one on duty; one works it at half pace): the first harm to a giant
-/// walking in is a bolt's, struck beyond a tower bow's reach, and the giant
-/// is brought down. With no bolts it never shoots.
+/// A ballista staffed with its own crew of two, bolts in its store: the
+/// first harm to a giant walking in is a bolt's, struck beyond a tower
+/// bow's reach, and the giant is brought down. With no bolts it never
+/// shoots. The town guards never take it up.
 #[test]
-fn a_manned_ballista_brings_down_a_giant_from_afar() {
+fn a_staffed_ballista_brings_down_a_giant_from_afar() {
     use final_defense::sim::dead::{Prey, Skeleton};
     for bolts in [BALLISTA_BOLTS, 0] {
         let mut game = bare_game(61);
@@ -4531,17 +4531,22 @@ fn a_manned_ballista_brings_down_a_giant_from_afar() {
         let b = game.place_built(pose(Kind::Ballista, 256.0, 260.0, 0.0, 1.0)).unwrap();
         game.add_settlers(20);
         game.set_stock(Cargo::Food, 1_000);
+        game.coin = 1_000;
         game.buildings[b as usize].as_mut().unwrap().goods[Cargo::Bolts as usize] = bolts;
         game.bolts = bolts;
-        let manned = (0..DAY_TICKS).any(|_| {
+        game.apply(Command::Hire(b, 2)).unwrap();
+        let guards_off = |game: &Game| game.npcs.iter().all(|n| game.on_tower(n) != Some(b));
+        let crewed = (0..DAY_TICKS).any(|_| {
             game.tick();
-            game.npcs.iter().any(|n| game.on_tower(n) == Some(b))
+            assert!(guards_off(&game), "no guard takes up a ballista");
+            game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
         });
-        assert!(manned, "a guard should man the ballista");
+        assert!(crewed, "its crew of two should come to it");
         game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 260.0 + BALLISTA_RANGE - 4.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, giant: true });
         let mut first_hit = None;
         for _ in 0..DAY_TICKS / 3 {
             game.tick();
+            assert!(guards_off(&game), "no guard takes up a ballista");
             let Some(g) = game.skeletons.first() else { break };
             if g.hp < GIANT_HP && first_hit.is_none() {
                 first_hit = Some(((g.y - 260.0).abs(), GIANT_HP - g.hp));
@@ -4556,6 +4561,41 @@ fn a_manned_ballista_brings_down_a_giant_from_afar() {
         assert!(game.skeletons.is_empty() && game.slain == 1, "and brought down");
         assert!(game.bolts < bolts, "with bolts from its store");
     }
+}
+
+/// A company posted by a ballista with no crew of its own works it - two of
+/// its men, spearmen when it has no bowmen - and brings a giant down.
+#[test]
+fn a_company_posted_by_a_ballista_works_it() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = bare_game(63);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+    }
+    let b = game.place_built(pose(Kind::Ballista, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    let barracks = game.place_built(pose(Kind::Barracks, 120.0, 300.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.coin = 1_000;
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(barracks, c, 10);
+    }
+    game.buildings[b as usize].as_mut().unwrap().goods[Cargo::Bolts as usize] = BALLISTA_BOLTS;
+    game.bolts = BALLISTA_BOLTS;
+    game.apply(Command::Hire(barracks, 5)).unwrap();
+    run(&mut game, DAY_TICKS);
+    let company = game.companies.last().unwrap().id;
+    game.apply(Command::Move(company, (256.0, 245.0))).unwrap();
+    let working = (0..DAY_TICKS / 2).any(|_| {
+        game.tick();
+        game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
+    });
+    assert!(working, "two of the spearmen should work the ballista");
+    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 260.0 + BALLISTA_RANGE - 4.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, giant: true });
+    run(&mut game, DAY_TICKS / 3);
+    assert!(game.skeletons.is_empty() && game.slain == 1, "the giant should be brought down");
+    assert!(game.bolts < BALLISTA_BOLTS, "with the ballista's bolts");
 }
 
 /// An arrowsmith with a ballista to keep makes bolts - wood carried to it,
@@ -4611,6 +4651,29 @@ fn woodcutters_drive_their_logs_in_a_timber_wagon() {
     }
     assert!(driven, "a woodcutter drove a wagon load of logs from the hut");
     assert!(game.flow_yesterday[Cargo::Wood as usize][0] > 0 || game.flow[Cargo::Wood as usize][0] > 0, "the logs reached a store");
+}
+
+/// A tower's and a ballista's own crews eat from their store, which the
+/// haulers keep in meals: a week on, neither crew has starved.
+#[test]
+fn tower_and_ballista_crews_are_fed() {
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+    }
+    let t = game.place_built(pose(Kind::Tower, 200.0, 300.0, 0.0, 1.0)).unwrap();
+    let b = game.place_built(pose(Kind::Ballista, 320.0, 300.0, 0.0, 1.0)).unwrap();
+    game.put(t, Cargo::Bows, 4);
+    game.put(t, Cargo::Arrows, 20);
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.coin = 5_000;
+    game.apply(Command::Hire(t, 4)).unwrap();
+    game.apply(Command::Hire(b, 2)).unwrap();
+    run(&mut game, 7 * DAY_TICKS);
+    let crew = |g: u16| game.soldiers.iter().filter(|s| s.garrison == g).count();
+    assert_eq!((crew(t), crew(b), game.starved), (TOWER_ARCHERS, BALLISTA_CREW, 0), "both crews whole, none starved");
 }
 
 /// A group on the road at dusk, deep in a forest with no clearing near:

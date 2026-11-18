@@ -972,14 +972,16 @@ pub fn run(args: &Args) {
             }
             snap(&game, "giants_repair", (256.0, 255.0));
             println!("smashed {}, broken sections left {}", game.smashed, game.buildings.iter().flatten().filter(|b| b.broken).count());
-            // A ballista behind the wall, with bolts and a guard at it, and
-            // another giant coming: a bolt in flight, and the giant's bones.
+            // A ballista behind the wall, with bolts and its own crew of two,
+            // and another giant coming: the crew winding it, and the giant's bones.
             if let Ok(b) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Ballista, x: 256.5, y: 290.5, dx: 0.0, dy: -1.0 }) {
                 game.buildings[b as usize].as_mut().unwrap().goods[Cargo::Bolts as usize] = BALLISTA_BOLTS;
                 game.bolts += BALLISTA_BOLTS;
+                game.coin = 2000;
+                let _ = game.apply(crate::sim::Command::Hire(b, 2));
                 for _ in 0..DAY_TICKS {
                     game.tick();
-                    if game.npcs.iter().any(|n| game.on_tower(n) == Some(b)) {
+                    if game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW {
                         break;
                     }
                 }
