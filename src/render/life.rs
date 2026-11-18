@@ -290,7 +290,7 @@ fn crow(frame: &mut Frame, fx: i32, fy: i32, flap: bool, lift: i32) {
 
 /// Which houses (by their place in `Game::buildings`) keep hens - a third -
 /// and which a dog - a fifth.
-pub fn house_animals(i: usize) -> (bool, bool) {
+fn house_animals(i: usize) -> (bool, bool) {
     let h = hash2(i as u32, 0, 0x60);
     (h % 3 == 0, h % 5 == 1)
 }

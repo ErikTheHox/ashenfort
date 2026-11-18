@@ -1863,6 +1863,18 @@ Only Hay should be horse fead in the future, fix this for any building that has 
 Remove the "R" key it is not needed "F" is nice to flit a building. but slow the "Q" and "E" rotation down, right now it a speed run feature. Slightly to many hammer noises. Animal noises does not fit, when thre realy is no aniamls. bird sounds can stay they fit when the forests are around to a large scale less forest less bir, but right now the bird noises are to strong half them in strenght no question.
 Some town music is wanted, just medival tunes anythin baisc backround ish. The hammer sounds are quite good during constructions, but decrease teh speed and repetitivness, now it sounds like crazy specially during spawn seqquence.
 
+2026-11-18 21:37 UTC
+nice. think on sounds for buildings that can be intreting. but key next feature is 
+
+When we zoom out, i want us to go to single pixel mode, zoomed in default multi pixel based on zoom. but when we zoom out i want to keep as much pixels as possible!
+When imigrants/travelers are within 20min of travel time to each other they will join up there camps for the night, the one clsoest to the edge will to the join.
+The animal noises during the night needs to be lower, no do sounds, we dont have dogs right now, smae for chickens.
+Flip should flip the building on a axis, 90deg from the entrence!
+
+Answered:
+  Flip axis: Front to back (Recommended)
+  Zoom pixels: Yes, 1 pixel, speed it up (Recommended)
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -2062,3 +2074,4 @@ The chopping of trees still looks somewhat bad, maybe wee need a map of all tree
 2026-11-18 21:16 UTC  PR #102: Carpenter: targets grow with the people but stop at what is used
 2026-11-18 21:24 UTC  PR #103: Drain mills get no house or barn beside them
 2026-11-18 21:28 UTC  PR #104: Performance plan: 100,000 villagers on 16+ cores
+2026-11-18 21:44 UTC  PR #105: Night sounds: no hens or dogs, quieter at night
