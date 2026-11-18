@@ -2084,7 +2084,7 @@ fn gallery(args: &Args) {
         }
     }
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
-        println!("  could not place FISHING DOCK: {e}");
+        println!("  could not place FISHERY: {e}");
     }
     // A farm, a warehouse, the tavern and the workshops (the carpenter last), facing south and turned.
     let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5), (Kind::Carpenter, 1030.5)];
