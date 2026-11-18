@@ -843,6 +843,20 @@ pub fn run(args: &Args) {
                 game.tick();
             }
             shot(&game, "warcamp_morning", &mut frame);
+            // Its fifth day: fenced, its watchtowers up, clutter about.
+            let day0 = game.war_camps.first().map_or(0, |c| c.day);
+            while game.clock.day() < day0 + CAMP_TOWER_DAY || game.clock.day_frac() < 0.5 {
+                game.tick();
+            }
+            shot(&game, "warcamp_day5", &mut frame);
+            // Moved off, the camp left behind, half rotted away.
+            if let Some(c) = game.companies.first().map(|c| c.id) {
+                let _ = game.apply(crate::sim::Command::Move(c, (1000.0, 1250.0)));
+            }
+            for _ in 0..DAY_TICKS * CAMP_ROT_DAYS / 2 {
+                game.tick();
+            }
+            shot(&game, "warcamp_left", &mut frame);
             if let Some(c) = game.war_camps.first() {
                 println!("  {} soldiers; camp of {} pieces, {} standing, {} watch posts", game.soldiers.len(), c.pieces.len(), c.pieces.iter().filter(|p| p.built.is_some()).count(), c.posts.len());
             }

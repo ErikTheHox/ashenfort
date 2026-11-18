@@ -10,5 +10,9 @@ of 20 posted at the edge of a wood, east of its barracks.
   in a ring round the camp, facing out.
 - `warcamp_morning.png` - in the morning the company is back in its line; the camp stands behind
   it, in the patch cleared from the wood.
+- `warcamp_day5.png` - on its fifth day: a fence of stakes round it with a gap toward the line,
+  a little watchtower at each of the four watch posts, crates and barrels among the tents.
+- `warcamp_left.png` - three days after the company moved off: the tents struck, the kitchen
+  tent and wood pile emptied and taken down, the fence, watchtowers and clutter half rotted.
 
 See [military.md](../military.md) (Camp) and [camps-plan.md](../camps-plan.md).

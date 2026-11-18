@@ -434,7 +434,7 @@ pub fn camp_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                 let (dx, dy) = (a.cos(), a.sin());
                 let (x, y) = (cx + dx * r, cy + dy * r);
                 // (A gap toward the post.)
-                if dx * c.gap.0 + dy * c.gap.1 > 0.97 || gone(hash2(x as u32, y as u32, seed)) {
+                if dx * c.gap.0 + dy * c.gap.1 > 0.85 || gone(hash2(x as u32, y as u32, seed)) {
                     continue;
                 }
                 put(x, y, if k % 4 < 2 { [112, 80, 50] } else { [146, 108, 66] });
