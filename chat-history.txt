@@ -1327,6 +1327,22 @@ pull in latest version of the game
 2026-11-18 08:01 UTC
 and then read the CLAUDE faile for instructions
 
+2026-11-18 08:04 UTC
+You shall revamp the map creation the mountain generator looks quite good, but the world is quite stale and not varied right now. i like the swedish word "fjord" for the water, we want it to end in a slightly more pointier way. and should be able to spawn from south or west. the current world mountains are surounding the center location we can skip this.
+We want the mountains to be able to form everywhere in the world, rivers should be calculated on the height map for the mountain map, to give them a natural feal. rivers can be smaller and become "passable" by foot, when they are thinner than now, these sections should be short, and can witha 1-2p pixel also crawl slightly up a mountain side.
+ALso add to the CLAUDE file that an agent when finished with a task shall merge it into the main branch and then delete the branch when it is no longer needed, so we always work on clean states.
+Do reserch for the map generation, how it can be improved. Having the boxed in camp we can skip. Multiple versions of the map generator can also be possible to have a more varied feal.
+
+2026-11-18 08:19 UTC
+Answered:
+  Wading: Thin top stretch only (Recommended)
+  Who wades: Everyone, slowly (Recommended)
+  Map types: Fjord coast, Highlands, Lake land, River plains
+  Sea: Only some types (Recommended)
+
+2026-11-18 08:19 UTC
+Key to note, that marshes, or wetlands should only form where it can be drained into a body of water
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC

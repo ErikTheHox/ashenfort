@@ -1,4 +1,9 @@
-# World generation: research and plan (2026-11-17)
+# World generation: research and plan
+
+The second round (2026-11-18, the valley dropped) is at the end: *Second round: no valley, fjords,
+streams, map types*. The first round (2026-11-17) follows.
+
+## First round (2026-11-17)
 
 Status: **built 2026-11-17** on branch `world-gen-plan`, phases 0-4, with the four decisions
 below taken as recommended. The owner also said the old world-generation rules could be dropped,
@@ -12,7 +17,8 @@ height map during creation. A smaller ocean: it is not really part of the game, 
 ## What we have now
 
 `World::generate` (`src/world.rs`) paints every pixel from independent rules, with no shared
-height behind them. The overview in [valley/overview.png](valley/overview.png) shows the result:
+height behind them. The overview in `valley/overview.png` (removed with the valley on 2026-11-18;
+in git history) showed the result:
 
 | Feature | How it is made today | Why it looks off |
 |---|---|---|
@@ -134,7 +140,7 @@ hill-shading on all land, not just on mountains.
 - Generation time: **not measured yet**. Phase 0 measures it, and the new map should not add more
   than about a second on the 16384 map.
 
-### Phases (one PR each, screenshots of seeds 1 and 2 in `dokumentation/valley/` each time)
+### Phases (one PR each, screenshots of seeds 1 and 2 in `dokumentation/valley/` each time, since removed)
 
 | Phase | What | Visible result |
 |---|---|---|
@@ -202,3 +208,63 @@ map and setting up the game:
 
 Not done: rivers still show a short straight run here and there where the 16-px grid shows
 through; a finer relief grid (8 px) would help both that and the erosion detail.
+
+## Second round: no valley, fjords, streams, map types (2026-11-18)
+
+Goal (owner, 2026-11-18): the world is stale and samey. Drop the boxed-in valley; mountains can
+form anywhere; the sea as fjords from the south or west, ending in a point; rivers from the
+height map, thinner, wadeable on short thin stretches, running 1-2 px wide a little way up
+mountain sides; marsh only where it can drain into a body of water; and more variety, with
+several versions of the generator.
+
+### Research
+
+- **Fjords:** there is no game-ready procedural fjord algorithm. The physical model (glacial
+  erosion, Cordonnier et al. 2023) needs an ice-flow solver over geological time and is far too
+  heavy; its authors note no procedural method targets glacial features. The practical route is to
+  carve U-shaped troughs along chosen lines below sea level, then fill pits and set the sea:
+  long, narrow, steep-sided inlets that taper to a head.
+- **Mountains anywhere:** ridged noise (`1 - |noise|`) gives crest lines; domain warping (noise
+  that moves the input point, low-frequency offsets) bends ranges so they are not grid-like, at
+  several times the cost of the base noise, so it runs on the 16 px grid only. A slow mask decides
+  where ranges stand. Stream-power style erosion gives ridges and drainage fast; our erosion filter
+  already covers the look.
+- **Map types:** Factorio's map generator offers presets that are parameter sets over one
+  pipeline: water scale and coverage are separate knobs, and cliffs and water are coupled through
+  elevation (its "water" slider is really the elevation frequency). So one pipeline with a table
+  of map types gives real variety without separate generators.
+
+### Decisions (owner, 2026-11-18)
+
+1. Wading: the thin top stretch of a stream only, capped at about 150 px; big rivers never.
+2. Who wades: everyone, slowly, the dead included.
+3. Map types: all four - Fjord coast, Highlands, Lake land, River plains; the seed picks one,
+   `--map` forces one.
+4. Sea: only on Fjord coast and River plains.
+5. Marsh only where it can drain into a body of water.
+
+### Phases (one PR each)
+
+| Phase | What |
+|---|---|
+| 1 | The valley out; mountain ranges anywhere (uplift mask, ridged crests, saddles), clear round the start and along the old roads' lines; four old roads from the edges; marsh only where it touches water; `tests/land.rs` |
+| 2 | Fjord coast from the south or west: fjords tapering to a point, mountains along their sides |
+| 3 | Streams: thinner, trickles up mountain sides, wadeable thin stretches (`G_DITCH`) |
+| 4 | Map types: Fjord coast, Highlands, Lake land, River plains; `--map`; an atlas per type |
+
+### Outcome
+
+- Phase 1: generation 13.3 s on the 16384 map (17.2 s with the valley); seed 1: mountains 2.1 %,
+  water 10.1 %, marsh 2.4 %; seed 2: mountains 2.8 %, water 9.6 %, marsh 2.9 %. On three 8192
+  maps the mountains wall off at most 0.02 % of the land. Old roads on seeds 1 and 2: 26 bridges
+  over 579 px of water (every river now runs out at a map edge). Screenshots in
+  [world-types/](world-types/README.md).
+
+### Sources (second round)
+
+- Cordonnier et al. 2023, [Forming terrains by glacial erosion](https://history.siggraph.org/learning/forming-terrains-by-glacial-erosion-by-cordonnier-jouvet-peytavie-braun-cani-et-al/)
+- mewo2, [Generating fantasy maps](https://mewo2.com/notes/terrain)
+- Galin et al., [terrain generation lecture notes: ridged noise and warping](https://perso.liris.cnrs.fr/egalin/M2/Landscapes/2-generation.pdf)
+- [Procedural eroded terrain: theory, techniques and field notes](https://getbutterfly.com/procedural-eroded-terrain-in-three-js-theory-techniques-field-notes/)
+- Factorio Wiki, [Map generator](https://wiki.factorio.com/Map_generator); forum,
+  [the water slider is elevation frequency](https://forums.factorio.com/viewtopic.php?p=626002)

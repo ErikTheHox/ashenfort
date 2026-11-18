@@ -79,7 +79,7 @@ Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from be
 around the town hall is where people walk *between*: they eat at the nearest store, each
 neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
 neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: towers when there are any; else stores, markets and fire pits by day, taverns and fire pits by night).
-Travellers always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per way into the valley, or one per side on a map without one. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
+Travellers always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per side. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
 
 ## The land's height
 
@@ -87,20 +87,19 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
 (`terrain::Grid`, read smoothly between squares' middles), and reads everything else from it:
 
 1. `hilliness` (warped noise) and `land_height`: hills on broad swells, rising by `TILT` over
-   `TILT_SPAN` in from the sea and the map's edges, the valley's massif (`Valley::massif`) on
-   top; negative in the sea.
+   `TILT_SPAN` in from the map's edges, and the mountain ranges on top (`range_lift`, below).
 2. `terrain::erode`, an erosion filter after runevision's *Fast and Gorgeous Erosion Filter*:
    per octave, stripes running down the slope, blended from a 4x4 neighbourhood of randomly
    placed points, brought back to full strength, weighted by how steep the land is; each octave
-   half the size and following the slope the last one left. Then the crest band
-   (`crest_height`) is laid over it, so it stands above `MOUNT_T` whatever the erosion did.
+   half the size and following the slope the last one left.
 3. `terrain::drain`: Priority-Flood (Barnes et al.) from the sea squares and the grid's edge,
    lowest first, with a tiny rise across filled hollows; each square drains into the one it was
    reached from, and rain is added up from the last reached to the first. The drainage runs on
    the height plus a rise round the start (`START_DRY`) and a little noise, so water runs round
    the start and wanders. `Drainage::level` is the brim of each hollow.
 4. `lake_grid`: hollows deeper than `LAKE_DEPTH` over at least `LAKE_SQUARES` squares, wholly
-   clear of the start, the ways in and the old roads' lines (a breadth-first fill per hollow).
+   clear of the start and the old roads' lines and below `LAKE_HIGH` (a breadth-first fill per
+   hollow).
 5. `terrain::rivers` and `river_courses`: squares with at least `RIVER_FLOW` running through;
    a chain from each source runs on while it is the larger stream at each join, so every square
    is in one chain and joins are on both. Each chain is smoothed (`terrain::smooth`, Catmull-Rom
@@ -108,9 +107,11 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
    still meet; its half width grows with the root of the flow. `World::lay_river` stamps it after
    the per-pixel pass, never over mountain or sea.
 
-Per pixel: the range's crest, sea, beach, peaks above `MOUNT_T`, scree; then lakes (the lake
-grid plus ragged noise), then ground from height, steepness (`ROCK_STEEP`), distance to a river's
-bank (a grid stamped from the courses) and moisture. `World::relief` is the height, which the
+Per pixel: peaks above `MOUNT_T` (with a ragged foot); then lakes (the lake grid plus ragged
+noise), then ground from height, steepness (`ROCK_STEEP`), distance to a river's bank (a grid
+stamped from the courses) and moisture. After the rivers are stamped, `keep_drainable_marsh`
+walks each marsh patch (a flood fill over pixels, marked in the ground layer as it goes) and
+turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
 ## Walls as lines
@@ -157,26 +158,25 @@ by `come_down` before their duty is stepped; `fall_off` puts one on the ground w
 under them is no longer wall. The dead pick and strike a soldier up only while `climbing` (on a
 wall pixel themselves); bowmen up shoot at `BOW_RANGE * WALL_REACH`.
 
-## The valley
+## Mountain ranges
 
-`world::Valley` (only on maps whose half is at least `VALLEY_MIN`) works in its own terms: how far
-a point lies toward the sea (`a`) and across (`b`), the sea toward one map edge picked by the
-seed. The shore is worked out once per step across (`Valley::coast`); `Valley::sea_depth` turns
-it into a bay, the coast running away beyond `BAY_HEAD` across at `BAY_TURN` and swinging on
-two scales of noise. The range is a spine of six points (cut corners) from a headland in the sea
-round the back to `COAST_GAP` short of the shore. `Valley::crest_at` gives the distance to the
-spine after warping the point by two octaves of noise - held still near the spine's ends and
-passes, so the ways in stay where `Valley::ways` says - and how far along it.
-`Valley::ridge` is the crest band: a half width that varies along it and narrows to nothing at
-the two passes, with a ragged foot. `Valley::massif` is the broad range round it: `MASSIF_HALF`
-out, ridged noise for peaks and spurs, cut to a saddle `MASSIF_SADDLE` either side of each pass
-and sinking away toward the open end.
-`World::ways_in` (middle, way out) and
-`World::gates` are kept; the old roads run leg by leg from their gate through their way in, not
-winding in a pass. `passable` (not water, not mountain) is what the cost grid, `open_px`, the
-dead's `walled` and placement go by. `Game::find_raid_from` puts the dead `RAID_OUT` beyond one
-way in; `Game::raid_start` is that point for the UI's route (`Session::draw_dead_route`, the
-hall's map-wide field traced from it).
+`range_lift` (in `world.rs`) is how far the ranges lift the land at a point, 0..1, times
+`RANGE_LIFT` in `land_height`:
+- **uplift:** a slow noise (`UPLIFT_SCALE`), warped by two octaves of noise 1,400 px either way,
+  through a smoothstep from `UPLIFT_FROM` to `UPLIFT_FULL`, so ranges stand in patches;
+- **ridge:** where a second warped noise (`RANGE_SCALE`) is within `RANGE_BAND` of its middle, a
+  crest line along that noise's contour;
+- **crests:** ridged noise 300 px across for peaks and spurs;
+- **saddles:** a third noise (`RANGE_SADDLE_SCALE`) that lowers the crest to under half where it
+  is below `RANGE_SADDLE`, cutting passes so no range closes into a ring;
+- **clear ground:** zero within `START_CLEAR` of the start (full from 1.5 times that), and within
+  `PASS_CLEAR` of each old road's straight line from its gate to the start (full from
+  `PASS_FADE`), so every road has its pass. The road's course choice (`lay_old_roads`) counts a
+  mountain pixel as far worse than any water.
+
+`passable` (not water, not mountain) is what the cost grid, `open_px`, the dead's moves and
+placement go by. `Game::find_raid_from` searches out from the hall on the raid's side;
+`Game::raid_start` is that point for the UI's route (`Session::draw_dead_route`).
 
 ## Navigation
 

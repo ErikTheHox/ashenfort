@@ -23,7 +23,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
-| [valley/](valley/README.md) | Screenshots of the valley: the range, the sea, the rivers, the ways in, the dead's route |
+| [world-types/](world-types/README.md) | Screenshots of the generated maps: atlases, mountain ranges, (to come) fjords, streams and the four map types |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
@@ -56,5 +56,5 @@ src/render/            compositor, palettes, light, smoke, weather, font
 src/render/life.rs     clutter, animals and grit, only to look at
 tests/sim.rs           the integration tests
 tests/old_roads.rs     the old roads on generated maps
-tests/valley.rs        the valley's three ways in
+tests/land.rs          the land: roads reach the edges, mountains wall off little
 ```
