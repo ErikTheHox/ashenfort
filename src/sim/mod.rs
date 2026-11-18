@@ -993,14 +993,19 @@ impl Game {
     }
 
     /// Sets a horse walking from a point to a building, by the building's
-    /// way-field (straight, if it has none).
+    /// way-field; beyond its reach, by way of the town hall on the hall's
+    /// map-wide field. With no way at all it is there at once - never across
+    /// mountains or water.
     pub(crate) fn send_horse(&mut self, from: (f32, f32), to: u16) {
         let Some(door) = self.buildings.get(to as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { return };
         let mut path = Vec::new();
         let seed = hash2(to as u32, self.clock.tick as u32, 0x48);
         let routed = self.fields.get(to as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, door, false, seed, STRAY, &mut path));
         if !routed {
-            path = vec![door];
+            let hall = self.hall.and_then(|h| self.buildings.get(h as usize)).and_then(|b| b.as_ref()).map(|b| b.door_px());
+            let (mut there, mut back) = (Vec::new(), Vec::new());
+            let by_hall = hall.zip(self.far.as_ref()).is_some_and(|(hall, far)| self.nav.route(far, from, hall, false, seed, STRAY, &mut there) && self.nav.route(far, door, door, true, seed, STRAY, &mut back));
+            path = if by_hall { there.into_iter().chain(back).collect() } else { Vec::new() };
         }
         self.led.push(LedHorse { x: from.0, y: from.1, to, path, next: 0 });
     }
