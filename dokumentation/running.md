@@ -100,7 +100,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
-| `warcamp` | A company of 24 posted at the edge of a wood: pitching its camp at dusk (`warcamp_pitching`), asleep round the fire at night with the watch in a ring (`warcamp_night`), back in its line in the morning with the camp behind it (`warcamp_morning`) |
+| `warcamp` | A company of 24 posted at the edge of a wood: pitching its camp at dusk (`warcamp_pitching`), asleep round the fire at night with the watch in a ring (`warcamp_night`), back in its line in the morning with the camp behind it (`warcamp_morning`); on its fifth day, fenced, with watchtowers and clutter (`warcamp_day5`); left behind, half rotted away (`warcamp_left`) |
 | `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; a spearmen's and a bowmen's company sent up on the straight one, on the stair (`walls_stairs`) and stood along the walkway (`walls_walkway`); the straight one by night |
 | `war` | Two garrisons' companies hired and met at a rally flag: the soldiers in formation by day, their camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
@@ -115,7 +115,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 101 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: four old roads, few and short bridges on two maps - 26 bridges over 579 px of water on the current generator) and `tests/land.rs` (about 10 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land, and they cover under 10% of the map):
+`cargo test` runs 102 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: four old roads, few and short bridges on two maps - 26 bridges over 579 px of water on the current generator) and `tests/land.rs` (about 10 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land, and they cover under 10% of the map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -210,6 +210,7 @@ screen and quits. It proves the window path works on a given machine.
 91. A camp is struck before the company moves: the tents are down before its anchor leaves the post, and it gets where it was sent; with the dead 300 px off no camp is made.
 92. Bowmen out of arrows never walk off to an arrow supply near by: they refill only at their camp's kitchen tent.
 93. A company posted on a wall camps on the wall's inside, every piece of it.
+94. A camp that stays grows a fence on its third day, watchtowers on its fifth and crates and barrels two a day up to twelve; left behind, it is half rotted halfway through six days and then gone.
 
 ## Measured performance
 

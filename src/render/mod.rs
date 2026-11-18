@@ -226,6 +226,7 @@ impl Renderer {
         animals_pass(game, cam, self.time, frame);
         horses_pass(game, cam, self.time, dt, &mut self.gin, frame);
         camps_pass(game, cam, flicker, frame);
+        life::war_camp_pass(game, cam, frame);
         carts_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);

@@ -2119,7 +2119,8 @@ fn stationed_soldiers_camp_and_are_supplied() {
     assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
     game.apply(Command::Home(game.companies[0].id)).unwrap();
     run(&mut game, DAY_TICKS * CAMP_LEFT_DAYS + 10);
-    assert!(camp(&game).is_none() && game.war_camps.is_empty(), "sent home, the camp is struck, its kitchen tent emptied and taken down");
+    let standing = game.war_camps.iter().any(|k| k.pieces.iter().any(|p| p.built.is_some()));
+    assert!(camp(&game).is_none() && !standing, "sent home, the camp is struck, its kitchen tent emptied and taken down");
 }
 
 /// With the stand-in for the player on, a village nobody plays raises a
@@ -3788,4 +3789,32 @@ fn on_a_wall_the_camp_is_on_the_inside() {
         let out = (pc.pose.x - p.0) * fx + (pc.pose.y - p.1) * fy;
         assert!(out < -WALL_WIDTH, "{:?} on the inside: {out:.0}", pc.pose.kind);
     }
+}
+
+/// A camp that stays grows: a fence on its third day, watchtowers on its
+/// fifth, and crates and barrels a couple a day, up to a dozen. Left behind,
+/// all that rots away over some days, and the camp is gone.
+#[test]
+fn a_camp_that_stays_grows_and_rots_when_left() {
+    let (mut game, c) = posted_company(97, |_| {});
+    to_midnight(&mut game);
+    let (day0, centre) = (game.war_camps[0].day, game.war_camps[0].centre);
+    let until = |game: &mut Game, day: u32| {
+        while game.clock.day() < day {
+            game.tick();
+        }
+        run(game, 200);
+        let k = &game.war_camps[0];
+        (k.fence, k.towers, k.clutter as u32)
+    };
+    assert_eq!(until(&mut game, day0 + CAMP_FENCE_DAY), (true, false, CAMP_FENCE_DAY * CAMP_CLUTTER_A_DAY), "a fence on its third day");
+    assert_eq!(until(&mut game, day0 + CAMP_TOWER_DAY), (true, true, CAMP_TOWER_DAY * CAMP_CLUTTER_A_DAY), "watchtowers on its fifth");
+    assert_eq!(until(&mut game, day0 + 9).2, CAMP_CLUTTER_MOST, "clutter up to its most");
+    game.apply(Command::Move(c, (900.0, 1400.0))).unwrap();
+    let old = |game: &Game| game.war_camps.iter().find(|k| k.centre == centre).map(|k| k.rot);
+    run(&mut game, DAY_TICKS * CAMP_ROT_DAYS / 2);
+    let half = old(&game).expect("still there, rotting");
+    assert!(half > 0.3 && half < 0.7, "half rotted halfway: {half}");
+    run(&mut game, DAY_TICKS * CAMP_ROT_DAYS / 2 + DAY_TICKS);
+    assert_eq!(old(&game), None, "rotted away and gone");
 }

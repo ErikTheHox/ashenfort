@@ -533,6 +533,16 @@ pub const WATCH_RING_FROM: usize = 16;
 pub const WATCH_EVERY: usize = 8;
 pub const WATCH_LEAST: usize = 4;
 pub const WATCH_SMALL: usize = 2;
+/// A camp that stays grows, only for the look: a fence round it on its
+/// CAMP_FENCE_DAY (counted from 0, the day pitched), a little watchtower at
+/// each watch post on its CAMP_TOWER_DAY, and CAMP_CLUTTER_A_DAY crates and
+/// barrels a day, up to CAMP_CLUTTER_MOST. Left behind, they rot away over
+/// CAMP_ROT_DAYS.
+pub const CAMP_FENCE_DAY: u32 = 2;
+pub const CAMP_TOWER_DAY: u32 = 4;
+pub const CAMP_CLUTTER_A_DAY: u32 = 2;
+pub const CAMP_CLUTTER_MOST: u32 = 12;
+pub const CAMP_ROT_DAYS: u32 = 6;
 /// A camp left behind: its kitchen tent and wood pile are emptied by the
 /// haulers, and taken down when empty or after CAMP_LEFT_DAYS.
 pub const CAMP_LEFT_DAYS: u32 = 2;

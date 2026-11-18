@@ -135,6 +135,11 @@ other castle-building games; the rules are our own.
       tents and put out the fires (20 ticks a piece). The kitchen tent and wood pile are left:
       haulers carry off what is in them, and they are taken down once empty (or after two days,
       what is left in them lost).
+    - **A camp that stays grows**, only for the look (nobody is stopped by it): on its third day
+      a fence of stakes round it, with a gap toward the company's post; on its fifth a little
+      watchtower of four posts and a platform at each watch post, where the watch stands at
+      night; and two crates or barrels a day among the tents, up to 12. Left behind, these rot
+      away over 6 days, each piece in its own time, and then the camp is gone.
   - **Riders** (from a war stable) go twice a soldier's pace while their horse is fed: a bale of
     hay, or grain, at midnight from the stable's store - or the kitchen tent, when out. Unfed, the
     horse goes at a walk. Horse and rider take two more blows to fell; a cavalry lance strikes
