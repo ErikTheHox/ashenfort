@@ -13,4 +13,13 @@ rain, with up to two workers at each workshop.
   carpenter (middle: the sawhorse with its log, a bench and a cart's frame before the lean-to) and
   a leatherworker (right: two tanning pits and the scraping beam before the frame of hides).
 
+From the `workfloors` scenario, kept in stock:
+
+- `floors_brewery.png` - the brewery, its floor round the two vats reaching out before the
+  brewhouse, the brewers at the vats.
+- `floors_arrowsmith.png` - the arrowsmith's lean-to: drying racks along its back, the fletching
+  bench along its far side, an arrowsmith whittling.
+- `floors_mill.png` - the mill's sack bay before its shed, a miller at it; the other is indoors.
+- `floors_well.png` - the well keepers at the windlass and the barrel.
+
 Built in phases 1 and 2 of `dokumentation/buildings-life-plan.md` (2026-11-18).

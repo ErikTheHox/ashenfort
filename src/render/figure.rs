@@ -35,6 +35,10 @@ pub enum Act {
     Stir,
     /// Short strokes side to side: scraping a hide.
     Scrape,
+    /// A spade driven down and a spadeful lifted: digging.
+    Dig,
+    /// A knife drawn in short strokes toward the body: fletching.
+    Whittle,
 }
 
 /// What a soldier carries: nothing, a spear with a shield on the left arm,
@@ -65,6 +69,8 @@ impl Act {
             Act::Saw => (SAW.len() as u32, 5.0),
             Act::Stir => (STIR.len() as u32, 3.0),
             Act::Scrape => (SCRAPE.len() as u32, 6.0),
+            Act::Dig => (DIG.len() as u32, 3.0),
+            Act::Whittle => (WHITTLE.len() as u32, 5.0),
         }
     }
 }
@@ -106,6 +112,8 @@ const CRANK: [(i32, i32, i32); 4] = [(1, 0, 1), (1, 1, 1), (0, 1, 1), (-1, 1, 1)
 const SAW: [(i32, i32, i32); 2] = [(0, 1, 3), (0, 1, 1)];
 const STIR: [(i32, i32, i32); 4] = [(1, 1, 3), (0, 1, 3), (-1, 1, 3), (0, 1, 2)];
 const SCRAPE: [(i32, i32, i32); 2] = [(1, 1, 2), (-1, 1, 2)];
+const DIG: [(i32, i32, i32); 3] = [(0, 1, 3), (0, 1, 2), (1, 0, 3)];
+const WHITTLE: [(i32, i32, i32); 2] = [(0, 1, 2), (0, 1, 1)];
 
 const SKIN: Rgb = [204, 164, 124];
 const SHIELD: Rgb = [150, 44, 40];
@@ -147,6 +155,8 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
         Act::Saw => Some(SAW[f.step as usize % SAW.len()]),
         Act::Stir => Some(STIR[f.step as usize % STIR.len()]),
         Act::Scrape => Some(SCRAPE[f.step as usize % SCRAPE.len()]),
+        Act::Dig => Some(DIG[f.step as usize % DIG.len()]),
+        Act::Whittle => Some(WHITTLE[f.step as usize % WHITTLE.len()]),
         _ => None,
     };
     // Walking empty-handed, the arms swing in turn: one hand forward and the

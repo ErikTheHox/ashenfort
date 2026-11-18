@@ -478,6 +478,75 @@ pub fn run(args: &Args) {
             let _ = hall;
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
+        "workfloors" => {
+            // The later work floors at work: the brewery's vats, the
+            // arrowsmith's lean-to and bench, the mill's sack bay (the miller
+            // going in at the door) and the well's windlass.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 120.5, dx: 0.0, dy: 1.0 });
+            for (k, x) in [150.5, 180.5, 330.5, 360.5].into_iter().enumerate() {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 70.5 + (k % 2) as f32 * 4.0, dx: 0.0, dy: 1.0 });
+            }
+            // (A bowmen's garrison, so that arrows are wanted.)
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x: 430.5, y: 200.5, dx: 0.0, dy: 1.0 });
+            let shops = [
+                Pose { mirror: false, span: 0, kind: Kind::Brewery, x: 150.5, y: 260.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Arrowsmith, x: 300.5, y: 260.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Mill, x: 150.5, y: 380.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Well, x: 300.5, y: 380.5, dx: 0.0, dy: 1.0 },
+            ];
+            let mut placed = Vec::new();
+            for p in shops {
+                match game.place_built(p) {
+                    Ok(i) => placed.push(i),
+                    Err(e) => println!("  could not place {}: {e}", p.kind.name()),
+                }
+            }
+            game.add_settlers(30);
+            game.set_stock(Cargo::Food, 2_000);
+            for &i in &placed {
+                if let Some(b) = game.buildings[i as usize].as_mut() {
+                    b.input = 20;
+                    for c in [Cargo::Barley, Cargo::Barrels, Cargo::Wood, Cargo::Iron, Cargo::Grain] {
+                        b.goods[c as usize] = 20;
+                    }
+                }
+            }
+            while game.clock.tick < DAY_TICKS as u64 * 3 / 2 {
+                game.tick();
+            }
+            for &i in &placed {
+                let (door, jobs) = game.buildings[i as usize].as_ref().map(|b| (b.door_px(), b.kind().jobs())).unwrap();
+                for k in 0..jobs {
+                    if let Some(n) = game.npcs.iter_mut().find(|n| !placed.contains(&n.job) && n.adult(0) && !n.guest) {
+                        (n.job, n.at, n.state, n.x, n.y, n.tx, n.ty) = (i, i, State::Work, door.0 + k as f32, door.1, door.0 + k as f32, door.1);
+                        n.path.clear();
+                        n.work = 0;
+                    }
+                }
+                if let Some(b) = game.buildings[i as usize].as_mut() {
+                    b.workers = jobs as u8;
+                }
+            }
+            let mut frame = Frame::new(160, 90);
+            for k in 0..3 {
+                // (Kept in work: what each takes in, topped up.)
+                for _ in 0..60 {
+                    for &i in &placed {
+                        if let Some(b) = game.buildings[i as usize].as_mut() {
+                            b.input = b.input.max(10);
+                            b.goods[Cargo::Barrels as usize] = b.goods[Cargo::Barrels as usize].max(10);
+                        }
+                    }
+                    game.tick();
+                }
+                for (name, at) in [("brewery", (140.0, 265.0)), ("arrowsmith", (312.0, 262.0)), ("mill", (160.0, 385.0)), ("well", (300.0, 382.0))] {
+                    renderer.render(&game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, k as f32 * 0.7);
+                    save_png(&frame, &Path::new(&args.out).join(format!("floors_{name}_{k}.png")), 6);
+                }
+            }
+        }
         "workshops" => {
             // The workshops with work yards at work - smithy, weaponsmith,
             // smelter, carpenter, leatherworker - the workers on their rounds;

@@ -975,7 +975,12 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let z = cam.zoom;
     let day = game.clock.day();
     for n in &game.npcs {
-        if !n.visible() || !w.inside(n.x as i32, n.y as i32) {
+        // (A miller at the stones is indoors.)
+        let indoors = n.state == State::Work
+            && (n.tx - n.x).abs() < 0.6
+            && (n.ty - n.y).abs() < 0.6
+            && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.pose.spot_at(n.tx, n.ty)).is_some_and(|s| s.labour == Labour::Inside);
+        if indoors || !n.visible() || !w.inside(n.x as i32, n.y as i32) {
             continue;
         }
         // A fisher at work is out in a boat, drawn with the boats (close enough to see one).
@@ -1034,9 +1039,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             // At a work yard: which spot they are making for, and whether
             // they are there.
             let yard_work = (n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref())).flatten().and_then(|b| {
-                let p = b.pose;
-                let near = |(x, y): (f32, f32)| (x - n.tx).abs() < 0.6 && (y - n.ty).abs() < 0.6;
-                let s = p.work_spots().iter().find(|s| near(p.yard_point(s.stand)) || s.striker.is_some_and(|k| near(p.yard_point(k))))?;
+                let s = b.pose.spot_at(n.tx, n.ty)?;
                 Some((s.labour, (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6))
             });
             let digging = (trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0)
@@ -1045,7 +1048,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
                 (Act::Walk, Some(p))
             } else if digging {
-                (Act::Chop, Some(n.look))
+                (Act::Dig, Some(n.look))
             } else if chopping {
                 (Act::Chop, None)
             } else if let Some(h) = field.filter(|s| s.task == Task::Sow && s.sowers.contains(&n.id)).map(|s| s.heading) {
@@ -1066,7 +1069,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                         Labour::Saw => Act::Saw,
                         Labour::Stir => Act::Stir,
                         Labour::Scrape => Act::Scrape,
-                        Labour::Fetch | Labour::Quench => Act::Stand,
+                        Labour::Wind => Act::Crank,
+                        Labour::Whittle => Act::Whittle,
+                        Labour::Fetch | Labour::Quench | Labour::Inside => Act::Stand,
                     };
                     (act, Some(n.look))
                 }
