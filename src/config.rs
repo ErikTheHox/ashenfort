@@ -113,6 +113,9 @@ pub const COST_YARD: u32 = 160;
 /// moat at MOAT_WADE_PACE; on their way a cell of wall or moat costs them
 /// COST_CLIMB, so they rather go by a gatehouse near by.
 pub const COST_CLIMB: u32 = 240;
+/// A cell shut by a stone wall costs the dead COST_STONE: they go by any
+/// other way, and come to the wall only where there is none, for a giant.
+pub const COST_STONE: u32 = 254;
 pub const WALL_CLIMB_PACE: f32 = 0.06;
 pub const MOAT_WADE_PACE: f32 = 0.3;
 pub const COST_GRASS: u32 = 20;
@@ -184,8 +187,9 @@ pub const STARVE_DAYS: u8 = 4;
 /// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
 /// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
 pub const IMMIGRATION_TICKS: u64 = 600;
-pub const IMMIGRANTS_PER_DAY: f32 = 6.0;
-pub const IMMIGRANTS_WAITING: f32 = 24.0;
+/// (Doubled 2026-11-18, for a town that grows faster.)
+pub const IMMIGRANTS_PER_DAY: f32 = 12.0;
+pub const IMMIGRANTS_WAITING: f32 = 48.0;
 pub const GROUP_MIN: u32 = 4;
 pub const GROUPS_PER_DAY: u8 = 1;
 pub const WAGON_GROUP: u32 = 6;
@@ -634,12 +638,15 @@ pub const ARROW_HIT: f32 = 3.0;
 // --- The dead -------------------------------------------------------------------
 /// The dead come in groups of RAID_GROUP skeletons from one place
 /// RAID_DISTANCE from the town hall, deep in the forest: the first group on
-/// the morning of mid-autumn in the first year the hall stands, then one
-/// every RAID_DAYS - two, now and then, as the years go by (a quarter of the
-/// time in the second year, half in the third...).
+/// the morning of mid-autumn in the first year the hall stands, the second
+/// RAID_DAYS later, and after the second one every RAID_DAYS_LATER (RAIDS_SLOW
+/// come at the slower pace) - two, now and then, as the years go by (a
+/// quarter of the time in the second year, half in the third...).
 pub const RAID_GROUP: u32 = 4;
 pub const RAID_DISTANCE: f32 = 1500.0;
 pub const RAID_DAYS: u32 = 3;
+pub const RAIDS_SLOW: u32 = 2;
+pub const RAID_DAYS_LATER: u32 = 2;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
@@ -762,6 +769,9 @@ pub const WALL_SECTION: f32 = 32.0;
 pub const WALL_GROUND_SNAP: i32 = 24;
 pub const WALL_OVERLAP: f32 = 6.0;
 pub const WALL_SNAP: f32 = 12.0;
+/// In wall mode the cursor snaps to a remembered end of a wall within
+/// WALL_NODE_SNAP (or four screen pixels, zoomed out).
+pub const WALL_NODE_SNAP: f32 = 12.0;
 pub const WALL_MIN_LEN: f32 = 24.0;
 pub const WALL_MAX_LEN: f32 = 640.0;
 pub const WALL_MIN_RADIUS: f32 = 12.0;

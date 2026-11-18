@@ -2117,7 +2117,7 @@ fn raids_come_from_the_east_first() {
     let mut from = Vec::new();
     for k in 0..5 {
         // On to the morning of each raid.
-        game.clock.tick = (game.first_raid() + k * RAID_DAYS) as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 2;
+        game.clock.tick = game.raid_day(k) as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - 2;
         run(&mut game, 4);
         assert_eq!(game.raids_sent, k + 1);
         from.push(game.raid_from.unwrap());
@@ -2525,6 +2525,8 @@ fn the_next_raid_is_foretold() {
     game.raids_sent = RAIDS_EAST;
     let (later, side) = game.next_raid().unwrap();
     assert_eq!(later, game.first_raid() + RAIDS_EAST * RAID_DAYS);
+    // After the second raid they come faster: every RAID_DAYS_LATER.
+    assert_eq!((game.raid_day(1) - game.raid_day(0), game.raid_day(2) - game.raid_day(1), game.raid_day(5) - game.raid_day(4)), (RAID_DAYS, RAID_DAYS, RAID_DAYS_LATER));
     assert!(side == "THE SOUTH" || side == "THE NORTH", "then the south or the north: {side}");
 }
 
@@ -3173,6 +3175,54 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
+/// The ends of every wall laid, as clicked, are remembered for the wall
+/// tool to snap to - each once, however many walls meet there.
+#[test]
+fn wall_ends_are_remembered_for_snapping() {
+    let mut game = bare_game(12);
+    game.place_built(pose(Kind::TownHall, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.set_stock(Cargo::Wood, 500);
+    game.apply(Command::PlaceLine(Kind::Wall, (100.0, 200.0), None, (250.0, 200.0), false)).unwrap();
+    // (Each new length started at the last one's end, though that is still going up.)
+    game.apply(Command::PlaceLine(Kind::Wall, (250.0, 200.0), None, (400.0, 200.0), false)).unwrap();
+    game.apply(Command::PlaceLine(Kind::StoneWall, (400.0, 200.0), Some((440.0, 150.0)), (420.0, 90.0), false)).unwrap();
+    assert_eq!(game.wall_nodes, vec![(100.0, 200.0), (250.0, 200.0), (400.0, 200.0), (420.0, 90.0)], "both ends of each, a shared one once");
+    assert_eq!(game.wall_node_near((256.0, 205.0), WALL_NODE_SNAP), Some((250.0, 200.0)), "a click near one snaps to it");
+    assert_eq!(game.wall_node_near((200.0, 260.0), WALL_NODE_SNAP), None, "and none far from them");
+}
+
+/// A stone wall is not climbed: sealed into the rock at both ends, it keeps
+/// one of the dead out for good, where a wooden wall only slows it - though
+/// the dead still have a way to it, for a giant to club it down. It costs
+/// stone, not wood.
+#[test]
+fn the_dead_do_not_climb_a_stone_wall() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    assert_eq!((Kind::StoneWall.stone_cost(), Kind::StoneWall.wood_cost()), (20, 0));
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in (0..60).chain(452..512) {
+            world.ground[y * 512 + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 64);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 360.0, 0.0, -1.0)).unwrap();
+    let line = lay(&mut game, Kind::StoneWall, (70.0, 160.0), None, (442.0, 160.0));
+    assert_eq!(game.lines[line as usize].as_ref().unwrap().ends, [final_defense::sim::wall::End::Ground; 2], "sealed at both ends");
+    run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
+    assert!(game.dead_far.as_ref().unwrap().reaches(256.0, 80.0), "the dead still have a way to it, for a giant");
+    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 100.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 100.0), striking: false, giant: false });
+    let mut deepest = 0.0f32;
+    for _ in 0..3000 {
+        game.tick();
+        if let Some(s) = game.skeletons.first() {
+            deepest = deepest.max(s.y);
+        }
+    }
+    assert!(deepest < 152.5 + 1.0, "stopped at the stone face, never on or over it (got to y {deepest:.1})");
+}
+
 /// A workshop's product switched off on its card is not made there: a
 /// carpenter told not to make barrels makes something else, or nothing.
 #[test]
@@ -3749,7 +3799,9 @@ fn soldiers_take_the_stairs_onto_the_wall() {
         let u = s.up.unwrap_or_else(|| panic!("soldier {} up on the wall ({:.0},{:.0})", s.id, s.x, s.y));
         assert!(u.line == line && u.d.abs() < half - WALL_FACE && (u.s - 150.0).abs() < 30.0, "on the walkway round the post: {u:?}");
         assert!(is_wall(game.world.cover[game.world.idx(s.x as usize, s.y as usize)]), "standing on the wall");
-        assert_eq!(u.d * outside > 0.0, s.arm.front(), "{:?}: the front line on the outer half, bowmen the inner", s.arm);
+        // (The walkway lies behind the fence, the bank's slope beyond: the
+        // front line in its outer two rows, the bowmen in its inner two.)
+        assert_eq!(u.d * outside > -2.0, s.arm.front(), "{:?}: the front line on the outer rows, bowmen the inner", s.arm);
     }
 }
 
@@ -3766,7 +3818,7 @@ fn up_on_the_wall_out_of_reach() {
     assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| !u.moving)), "all up and in place");
     let l = game.lines[line as usize].as_ref().unwrap();
     let outside = l.outside;
-    let spear = game.soldiers.iter().find(|s| s.arm.front() && s.up.is_some_and(|u| u.d * outside > 4.0)).unwrap();
+    let spear = game.soldiers.iter().find(|s| s.arm.front() && s.up.is_some_and(|u| u.d * outside > 0.5)).unwrap();
     let u = spear.up.unwrap();
     // Just off the outer face, on the ground, by the spearman.
     let at = [8.2f32, 8.4, 8.6]
@@ -3774,7 +3826,8 @@ fn up_on_the_wall_out_of_reach() {
         .map(|&d| l.point(u.s, outside * d))
         .find(|p| !is_wall(game.world.cover[game.world.idx(p.0 as usize, p.1 as usize)]))
         .unwrap();
-    assert!((at.0 - spear.x).hypot(at.1 - spear.y) <= STRIKE_REACH, "within a blow of the spearman");
+    // (Behind the fence, the bank's slope between them: further off than a blow.)
+    assert!((at.0 - spear.x).hypot(at.1 - spear.y) < 12.0, "just below the spearman");
     let hold = |game: &mut Game, at: (f32, f32), wait: bool| {
         game.skeletons.clear();
         game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: if wait { u16::MAX } else { 0 }, prey: Prey::None, reached: false, aim: u16::MAX, look: at, striking: false, giant: false });
@@ -4898,4 +4951,35 @@ fn the_sim_notes_what_there_is_to_hear() {
         game.tick();
     }
     assert!(game.sounds.len() <= 512, "unheard, only the latest kept: {}", game.sounds.len());
+}
+
+/// Of an evening a baker leaving the bakery with bread there, while the
+/// home pantry has room and the stores food to spare, carries a load of it
+/// home - walking, not set down there - and it goes into the pantry.
+#[test]
+fn bakers_take_bread_home() {
+    let mut game = bare_game(66);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let bakery = game.place_built(pose(Kind::Bakery, 256.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Flour, 200);
+    let mut carried = None;
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        if let Some(n) = game.npcs.iter().find(|n| n.job == bakery && n.home_load && n.cargo == Cargo::Bread && n.carry > 0) {
+            carried.get_or_insert((n.id, n.home));
+        }
+        if let Some((id, home)) = carried
+            && game.buildings[home as usize].as_ref().unwrap().goods[Cargo::Bread as usize] > 0
+        {
+            let n = game.npcs.iter().find(|n| n.id == id).unwrap();
+            assert_eq!(n.carry, 0, "set down at home");
+            return;
+        }
+    }
+    panic!("no baker took bread home: {carried:?}");
 }

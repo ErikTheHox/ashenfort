@@ -1042,7 +1042,11 @@ pub fn run(args: &Args) {
             for g in gate {
                 game.finish(g);
             }
-            lay(&mut game, (280.0, 120.0), None, (450.0, 260.0), true);
+            // (The slanting one of stone.)
+            let plan = game.plan_line(Kind::StoneWall, (280.0, 120.0), None, (450.0, 260.0), false);
+            if let Err(e) = game.place_line(plan, true) {
+                println!("  could not lay a stone wall: {e}");
+            }
             // A tower set on the first wall east of its gatehouse, staffed
             // with a crew of its own.
             let tower = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: 215.5, y: 205.5, dx: 0.0, dy: 1.0 });
@@ -1945,6 +1949,11 @@ fn ui_shots(game: Game, args: &Args) {
         let (mut f, mut u) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
         session.frame(&input, 0.0, &mut f, &mut u);
     };
+    // (A wall laid before, below it: its ends show as snap points.)
+    session.game.set_stock(Cargo::Wood, session.game.stock(Cargo::Wood).max(200));
+    if let Err(e) = session.game.apply(crate::sim::Command::PlaceLine(Kind::Wall, (cx + 20.0, cy + 75.0), None, (cx + 130.0, cy + 70.0), false)) {
+        println!("  could not lay the wall below: {e}");
+    }
     let (a, b, bend) = ((cx - 90.0, cy + 10.0), (cx + 90.0, cy + 30.0), (cx, cy - 35.0));
     drive(&mut session, a, true, true);
     drive(&mut session, b, false, true);

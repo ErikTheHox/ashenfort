@@ -1102,6 +1102,19 @@ actually stop hiring is not an issue
 2026-11-18 18:06 UTC
 right click to move, dont have a button for it, have a "disband" button instead. dont have a home button.
 
+2026-11-18 18:25 UTC
+The walls the first walls can be called "wooden walls" these are climbable cost like half a house per section, then there is some longer build time, they are earth works, thats why they are climbable. leave some space on the front where the "climbing" can happen like a forth of the wall. Then let them cast shadows. Solders should be able to go up there specially spearmen and swords men. horsed soldiers cant. make some fence towad the enemy. then we want a stone wall this one is not climbable, but should cost like 20 stones per section. Then each node the user places needs to be remembered, as i want ta ability to later go back and snap click to it so in wall mode make those points snappable. the wall can be clicked multiple times to create multiple lines each section should be bendable by the middle point like now. the gate worked well for that i tested. The towers can prtrude more on all sides. the fence or corners can be thicker make theq 3 corners have like squares filling them out even more outside the rest of the tower, also do the same in the middle of the edages add a boc this will be the "wall" fealing.
+
+2026-11-18 18:26 UTC
+Also the tooltip thing needs to go from the wall.
+
+2026-11-18 18:34 UTC
+Answered:
+  Wooden wall: Yes, as described (Recommended)
+  Stone wall: Only giants break it (Recommended)
+  Snap points: Every end and joint (Recommended)
+  Phases: Yes, in this order (Recommended)
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
@@ -1763,6 +1776,16 @@ but document what other bots need to install for ubuntu/wsl
 2026-11-18 18:21 UTC
 the color vats for the  tannerymake the collored vats barrels instead with colors only white and red and brown, 6 of them will do.
 
+2026-11-18 18:33 UTC
+Pull in the latest. we want to make the game more fast groing. lets increase the citisens that migrates in by 100%, make the enemy waves more often after the second wave
+
+2026-11-18 18:33 UTC
+Answered:
+  Raid pace: Every 2 days (Recommended)
+
+2026-11-18 19:05 UTC
+Lets also make it so if a npc is going from a food producer, where he works and on its way home and there is food, he brings food back home.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1906,3 +1929,9 @@ Answered:
 2026-11-18 18:12 UTC  PR #78: Docs: setting up an Ubuntu or WSL machine
 2026-11-18 18:21 UTC  PR #80: Tannery: six coloured barrels instead of the vats
 2026-11-18 18:21 UTC  PR #79: Horses never fly; companies moved by right click and drawn out in a line
+2026-11-18 18:35 UTC  PR #81: Faster growth: twice the newcomers, raids every 2 days after the second
+2026-11-18 18:50 UTC  PR #82: Walls, phase 1: the wooden wall (earthwork)
+2026-11-18 19:02 UTC  PR #83: Walls, phase 2: the stone wall
+2026-11-18 19:08 UTC  PR #84: Food goes home from where it is made
+2026-11-18 19:12 UTC  PR #85: Walls, phase 3: snap to remembered wall ends
+2026-11-18 19:25 UTC  PR #86: Walls, phase 4: towers stand proud, with bastions
