@@ -80,4 +80,5 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
 
 ## Art
 
-UI art and goods icons are made with PixelLab: see `.claude/skills/pixellab/SKILL.md`.
+UI art and goods icons are made with PixelLab: see `.claude/skills/pixellab/SKILL.md`. Images
+still to be generated (stand-ins in the game today) are listed in `dokumentation/art-todo.md`.
