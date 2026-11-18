@@ -192,13 +192,18 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                 ui.clear();
                 let (done, what) = final_defense::world::PROGRESS.lock().map_or((0.0, ""), |p| *p);
                 draw_loading(&mut ui, done, what);
-                if let Ok(mut session) = rx.try_recv() {
-                    if selftest.is_some() {
-                        let c = size as f32 / 2.0;
-                        build_village(&mut session.game, c, c);
-                        session.speed = SPEEDS.len() - 1;
+                match rx.try_recv() {
+                    Ok(mut session) => {
+                        if selftest.is_some() {
+                            let c = size as f32 / 2.0;
+                            build_village(&mut session.game, c, c);
+                            session.speed = SPEEDS.len() - 1;
+                        }
+                        next = Some(Screen::Playing(Box::new(session)));
                     }
-                    next = Some(Screen::Playing(Box::new(session)));
+                    // Making the world failed: back to the title rather than waiting forever.
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => next = Some(Screen::Title),
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {}
                 }
             }
             Screen::Playing(session) => {
