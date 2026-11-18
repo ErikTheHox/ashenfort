@@ -1985,3 +1985,4 @@ Answered:
 2026-11-18 20:07 UTC  PR #89: Camps: no more flying horses
 2026-11-18 20:13 UTC  PR #91: Build menu: a Storage tab - barns, yards, logistics, armory and arrow supply
 2026-11-18 20:14 UTC  PR #92: A bigger start and clearance; the plan for a leaner interface
+2026-11-18 20:23 UTC  PR #93: The wheel only zooms; R and F turn in 15 degree steps
