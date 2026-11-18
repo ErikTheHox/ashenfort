@@ -118,7 +118,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 105 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
+`cargo test` runs 106 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -217,6 +217,7 @@ screen and quits. It proves the window path works on a given machine.
 95. Riders camp with a horse pen beside the kitchen tent; haulers bring it hay and the camp's firewood (no trees near), the fire is lit and the horses are fed.
 96. A tower has its own crew: staffed, four bowmen raised for it stand at its corners and shoot past `BOW_RANGE`; they take no orders and, disbanded, are let go. A tower with no crew is manned by four bowmen of a company posted by it, and no guard goes up.
 97. A tower set down by a wall goes onto it, facing in with its door inside; no wall section keeps a pixel under it, the way through stays shut, and the walkway runs on through it.
+98. Piles show the stock: a mill's bay its grain and flour sacks, no more than it has room for; a half-full warehouse half its crates; and every pile lies on its building, in every layout, mirrored or not, at every turn.
 
 ## Measured performance
 

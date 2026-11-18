@@ -1608,3 +1608,4 @@ lets work on the Finish the buildings-life plan.
 2026-11-18 09:28 UTC  PR #47: Chat history: GUARD stays the default; PR #45
 2026-11-18 09:45 UTC  PR #48: Buildings life, phase 2 rest: brewery, arrowsmith, mill, well, gravedigger
 2026-11-18 09:52 UTC  PR #49: Town plan: research, options and decisions
+2026-11-18 09:57 UTC  PR #50: Buildings life, phase 3: layouts for smithy, brewery, arrowsmith; the bakery's side oven; tanning pits
