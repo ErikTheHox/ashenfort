@@ -1,11 +1,41 @@
 # Running
 
+## Setting up a machine (Ubuntu or WSL)
+
+What an agent, or a new machine, needs before it can build, test and work on the game. Install
+with `NEEDRESTART_MODE=a`: without it Ubuntu's needrestart can sit waiting for an answer after
+an install, and a command run by an agent hangs.
+
+| What | For | Install |
+|---|---|---|
+| Rust (stable) | everything | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh -s -- -y`; `cargo` is then in `~/.cargo/bin` (add it to `PATH` if a shell does not have it) |
+| A C toolchain and pkg-config | building (some crates compile C) | `sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config` |
+| ALSA headers | building on Linux: the sound (`kira` over `cpal`) | `sudo NEEDRESTART_MODE=a apt-get install -y libasound2-dev` |
+| Python 3 (and Pillow) | `token-usage.py` before every commit and the art and sound tools; Pillow only for `tools/halve.py` | `sudo NEEDRESTART_MODE=a apt-get install -y python3 python3-pil` |
+| git and the GitHub CLI | branches, PRs, merges | `sudo NEEDRESTART_MODE=a apt-get install -y git gh`, then `gh auth login` |
+| ffmpeg | making sounds (`tools/elevenlabs.py`), looking at them | `sudo NEEDRESTART_MODE=a apt-get install -y ffmpeg` |
+| Xvfb, xdotool, ImageMagick | running the real window on a machine with no display (`--selftest`, menus clicked through) | `sudo NEEDRESTART_MODE=a apt-get install -y xvfb xdotool imagemagick` |
+
+All at once:
+
+```
+sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2-dev python3 python3-pil git gh ffmpeg xvfb xdotool imagemagick
+```
+
+- **Keys** (only for making art and sound): `PIXELLAB_SECRET` and `ELEVENLABS_API_KEY`, each an
+  `export` line in `~/.bashrc`, added by the owner. Never print them. An agent's shell may have
+  been started before a key was added: load it with
+  `eval "$(grep '^export ELEVENLABS_API_KEY=' ~/.bashrc)"`.
+- **The Windows build** (`cargo xwin`) is set up on the owner's machine only; it needs none of
+  the Linux packages above.
+- Check a machine: `cargo build --release && cargo test --release` should pass.
+
 ## Build and play
 
 | Where | Command |
 |---|---|
 | Windows (the real target) | `cargo xwin build --release --target x86_64-pc-windows-msvc`, then run the `.exe` |
-| WSL window (development) | `cargo run --release` |
+| WSL window (development) | `cargo run --release` (Linux builds need `libasound2-dev` for the sound) |
 
 The Windows `.exe` lands in the cargo target directory under
 `x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
@@ -94,8 +124,13 @@ Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the t
 the game menu lists them all. Click one and press a key; an action that had that key takes the
 old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
-`SETTINGS` holds the pixel size, fullscreen and the autosave (on or off). Both are kept in
-`settings.txt` beside the saves, read at start and written on every change.
+`SETTINGS` holds the pixel size, fullscreen, the autosave (on or off) and the sound effects'
+volume (a click steps it 0, 2, 4 ... 10; 0 is off). Both are kept in `settings.txt` beside the
+saves, read at start and written on every change.
+
+Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
+smashed or catching fire, a building finished - heard where they happen on screen, quieter
+zoomed out, panned to their side; a raid's horn everywhere.
 
 Start by marking the town hall; a well is marked with it, against its wall. Thirty-two settlers and six children arrive, and build them. From then on they found
 what they need themselves; anything you mark is built first. Point at a building to see who
@@ -146,7 +181,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 127 integration tests (`tests/sim.rs`), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 128 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -263,6 +298,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 108. An arrowsmith with a ballista to keep makes bolts, and the haulers carry them to the ballista.
 109. A spearmen's company posted by a ballista with no crew sends two of its men to work it, and the giant that comes is brought down with its bolts.
 110. A tower's and a ballista's own crews eat from their stores, which the haulers keep in meals: a week on, both crews are whole and none has starved.
+111. The sim notes what there is to hear: in a fight with the dead, bows loosed, arrows striking and the dead falling; unheard, only the latest are kept.
 
 ## Measured performance
 

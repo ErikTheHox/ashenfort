@@ -4815,3 +4815,39 @@ fn a_group_at_dusk_camps_in_a_clearing_it_finds() {
     assert!((x - 330.0).hypot(y - 440.0) < 20.0 && trees == 0, "in the clearing: ({x:.0}, {y:.0}), {trees} trees");
     assert!(game.logs_lying.is_empty(), "nothing felled, nothing left lying");
 }
+
+/// The sim notes what there is to hear (`Game::sounds`): a raid's horn,
+/// heard everywhere; bows loosed and arrows striking where the fight is; the
+/// dead falling. With no window to empty it, only the latest are kept.
+#[test]
+fn the_sim_notes_what_there_is_to_hear() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    use final_defense::sim::noise::Noise;
+    let mut game = bare_game(65);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let archery = game.place_built(pose(Kind::Archery, 340.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.put(archery, Cargo::Bows, 10);
+    game.put(archery, Cargo::Arrows, 40);
+    game.coin = 1_000;
+    game.apply(Command::Hire(archery, 6)).unwrap();
+    run(&mut game, DAY_TICKS);
+    game.sounds.clear();
+    for k in 0..3 {
+        let (x, y) = (400.0 + k as f32 * 8.0, 300.0);
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, giant: false });
+    }
+    let mut heard = std::collections::HashSet::new();
+    for _ in 0..DAY_TICKS / 4 {
+        game.tick();
+        heard.extend(game.sounds.drain(..).map(|h| h.noise));
+    }
+    for n in [Noise::Bow, Noise::ArrowHit, Noise::Bones] {
+        assert!(heard.contains(&n), "{n:?} should be heard: {heard:?}");
+    }
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+    }
+    assert!(game.sounds.len() <= 512, "unheard, only the latest kept: {}", game.sounds.len());
+}

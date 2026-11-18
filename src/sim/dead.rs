@@ -8,6 +8,7 @@ use super::building::{Kind, NONE};
 use super::nav::{DIR_GOAL, DIR_NONE, DIRS};
 use super::npc::State;
 use super::*;
+use super::noise::Noise;
 use crate::rng::hash01;
 
 /// Whom a skeleton is after.
@@ -57,6 +58,7 @@ impl Game {
         let Some((x, y)) = self.find_raid_from() else { return };
         self.raid_from = Some((x, y));
         self.raids_sent += 1;
+        self.hear_all(Noise::Horn);
         let years = (day - self.founded) / YEAR_DAYS;
         let groups = 1 + (hash01(self.raids_sent, years, 0xDEAD) < years as f32 * 0.25) as u32;
         for k in 0..RAID_GROUP * groups {
@@ -217,6 +219,7 @@ impl Game {
         }
         let before = skeletons.len();
         for s in skeletons.iter().filter(|s| s.hp == 0) {
+            self.hear(if s.giant { Noise::GiantFalls } else { Noise::Bones }, s.x, s.y);
             self.leave_remains(s.x, s.y, true);
             // (A giant's bones lie in a great heap.)
             if s.giant {
@@ -328,6 +331,9 @@ impl Game {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
         let work = bd.kind().build_work();
         bd.progress = bd.progress.saturating_sub(((work as f32 * GIANT_BLOW) as u32).max(1));
+        let (at, laid, down) = ((bd.pose.x, bd.pose.y), bd.kind().laid(), bd.progress == 0);
+        self.hear(if down { if laid { Noise::WallFalls } else { Noise::Smash } } else { Noise::Club }, at.0, at.1);
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
         if !bd.kind().laid() {
             if bd.progress == 0 {
                 let pose = bd.pose;
@@ -462,12 +468,21 @@ impl Game {
     /// A blow: a villager falls to it, a soldier is wounded (by a giant
     /// GIANT_WOUNDS times) and falls to their toughness.
     fn strike(&mut self, prey: Prey, giant: bool) {
+        let at = match prey {
+            Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id).map(|n| (n.x, n.y)),
+            Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id).map(|m| (m.x, m.y)),
+            Prey::None => None,
+        };
+        if let Some((x, y)) = at {
+            self.hear(if giant { Noise::Club } else { Noise::Blade }, x, y);
+        }
         match prey {
             Prey::Villager(id) => {
                 if let Some(n) = self.npcs.iter_mut().find(|n| n.id == id && n.state != State::Gone) {
                     n.state = State::Gone;
                     self.killed += 1;
                     let (x, y) = (n.x, n.y);
+                    self.hear(Noise::Falls, x, y);
                     self.leave_remains(x, y, false);
                     self.lay_out(x, y);
                 }
@@ -477,6 +492,7 @@ impl Game {
                 self.soldiers[k].wounds = self.soldiers[k].wounds.saturating_add(if giant { GIANT_WOUNDS } else { 1 });
                 if self.soldiers[k].wounds >= self.soldiers[k].toughness() {
                     let m = self.soldiers.swap_remove(k);
+                    self.hear(Noise::Falls, m.x, m.y);
                     self.discharge_fallen(&m);
                 }
             }
@@ -490,6 +506,8 @@ impl Game {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
         if bd.burning == 0 && bd.built && burns(bd.kind()) {
             bd.burning = 1;
+            let (x, y) = (bd.pose.x, bd.pose.y);
+            self.hear(Noise::Alight, x, y);
         }
     }
 
