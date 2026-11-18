@@ -1885,7 +1885,12 @@ impl Session {
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
-                let free = if kind == Kind::Bridge { self.game.fit_bridge(free) } else { self.game.fit_layout(free) };
+                // A tower near a wall is set on it.
+                let free = match kind {
+                    Kind::Bridge => self.game.fit_bridge(free),
+                    Kind::Tower => self.game.fit_tower(free),
+                    _ => self.game.fit_layout(free),
+                };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {

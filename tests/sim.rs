@@ -3923,3 +3923,26 @@ fn a_tower_has_its_own_crew() {
     assert_eq!(up, TOWER_ARCHERS, "four of the bowmen posted by it up on the tower");
     assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(t)), "no guard on it");
 }
+
+/// A tower set down by a wall goes onto it: over its middle, its door on
+/// the inside. The wall under it is cut away, the way through stays shut,
+/// and the walkway runs on through the tower.
+#[test]
+fn a_tower_stands_on_a_wall() {
+    let mut game = bare_game(101);
+    game.place_built(pose(Kind::TownHall, 256.0, 450.0, 0.0, -1.0)).unwrap();
+    let line = lay(&mut game, Kind::Wall, (60.0, 200.0), None, (452.0, 200.0));
+    let p = game.fit_tower(pose(Kind::Tower, 250.0, 212.0, 1.0, 0.0));
+    assert!((p.y - 200.5).abs() < 1.0 && p.dy > 0.9, "onto the wall, facing in: {:?}", (p.x, p.y, p.dx, p.dy));
+    let t = game.place_built(p).unwrap();
+    let b = game.buildings[t as usize].as_ref().unwrap();
+    assert!(b.door.1 > 210, "its door inside: {:?}", b.door);
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let under = l.sections.iter().flat_map(|&i| game.buildings[i as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter()).filter(|&&(x, y, ..)| b.pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)).count();
+    assert_eq!(under, 0, "the wall under it cut away");
+    assert!(game.lines[line as usize].as_ref().unwrap().towers.contains(&t), "the wall knows its tower");
+    game.nav.rebuild(&game.world);
+    assert!(!passage(&game, 60.0, 450.0), "still no way through");
+    let (lo, hi) = game.stretch(line, 20.0).unwrap();
+    assert!(lo < 1.0 && hi > 380.0, "the walkway runs on through the tower: {lo}..{hi}");
+}
