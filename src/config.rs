@@ -769,6 +769,9 @@ pub const WALL_SECTION: f32 = 32.0;
 pub const WALL_GROUND_SNAP: i32 = 24;
 pub const WALL_OVERLAP: f32 = 6.0;
 pub const WALL_SNAP: f32 = 12.0;
+/// In wall mode the cursor snaps to a remembered end of a wall within
+/// WALL_NODE_SNAP (or four screen pixels, zoomed out).
+pub const WALL_NODE_SNAP: f32 = 12.0;
 pub const WALL_MIN_LEN: f32 = 24.0;
 pub const WALL_MAX_LEN: f32 = 640.0;
 pub const WALL_MIN_RADIUS: f32 = 12.0;

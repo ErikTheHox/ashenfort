@@ -1934,6 +1934,8 @@ impl Session {
                     .filter(|&l| self.game.lines[l as usize].as_ref().is_some_and(|l| l.kind.wall_line()));
                 let grab = 4.0 * self.cam.zoom.max(1) as f32;
                 let confirm = input.keys.contains(&Key::Confirm);
+                // The cursor snaps to a remembered end of a wall near it.
+                let (px, py) = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab)).unwrap_or((wx, wy));
                 if let Some(l) = on_wall {
                     line_plan = self.game.plan_moat_along(l);
                     if input.left_pressed && !over_ui {
@@ -1949,7 +1951,7 @@ impl Session {
                         None => {
                             let moved = (wx - d.a.0).hypot(wy - d.a.1) > 6.0;
                             if (d.held && !input.left_down && moved) || (input.left_pressed && !over_ui && !d.held) {
-                                d.b = Some((wx, wy));
+                                d.b = Some((px, py));
                             }
                             if !input.left_down {
                                 d.held = false;
@@ -1963,14 +1965,14 @@ impl Session {
                                 place = d.grabbed.is_none();
                             }
                             match d.grabbed.filter(|_| input.left_down) {
-                                Some(0) => d.a = (wx, wy),
-                                Some(1) => d.b = Some((wx, wy)),
+                                Some(0) => d.a = (px, py),
+                                Some(1) => d.b = Some((px, py)),
                                 Some(_) => d.handle = Some((wx, wy)),
                                 None => d.grabbed = None,
                             }
                         }
                     }
-                    let to = d.b.unwrap_or((wx, wy));
+                    let to = d.b.unwrap_or((px, py));
                     let plan = self.game.plan_line(kind, d.a, d.handle, to, self.mirror);
                     if (place || confirm) && d.b.is_some() {
                         match self.game.apply(Command::PlaceLine(kind, d.a, d.handle, to, self.mirror)) {
@@ -1985,7 +1987,7 @@ impl Session {
                     }
                     line_plan = Some(plan);
                 } else if input.left_pressed && !over_ui {
-                    self.draft = Some(Draft { a: (wx, wy), b: None, handle: None, grabbed: None, held: true });
+                    self.draft = Some(Draft { a: (px, py), b: None, handle: None, grabbed: None, held: true });
                 }
             }
             // A gatehouse is cut into a wall where it is clicked.
@@ -2179,6 +2181,23 @@ impl Session {
                 // Why it cannot be built, if it cannot (no tooltip otherwise).
                 if let Some(why) = plan.error {
                     note = Some((why.to_string(), WARN));
+                }
+            }
+            // In wall mode, the remembered ends of walls, to snap to: a small
+            // square on each, the one the cursor snaps to filled.
+            if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Moat)) {
+                let grab = 4.0 * self.cam.zoom.max(1) as f32;
+                let snapped = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab));
+                for &p in &self.game.wall_nodes {
+                    let (fx, fy) = self.cam.to_frame(target.w, target.h, p.0, p.1);
+                    let full = snapped == Some(p);
+                    for dy in -1i32..=1 {
+                        for dx in -1i32..=1 {
+                            if full || dx != 0 || dy != 0 {
+                                target.blend(fx + dx, fy + dy, [150, 220, 250], 230);
+                            }
+                        }
+                    }
                 }
             }
             // The markers of a wall being drawn out: its ends, and the one

@@ -347,6 +347,9 @@ pub struct Game {
     pub camps: Vec<Camp>,
     /// Where new garrisons' companies meet, by default.
     pub spawn_point: Option<(f32, f32)>,
+    /// The points walls and moats were laid from and to, as clicked: the
+    /// wall tool snaps to them (`Game::wall_node_near`).
+    pub wall_nodes: Vec<(f32, f32)>,
     /// For tests and headless scenarios with nobody playing: a stand-in for
     /// the player raises garrisons and hires companies (`stand_in_defence`).
     pub stand_in: bool,
@@ -533,6 +536,7 @@ impl Game {
             next_party: 1,
             camps: Vec::new(),
             spawn_point: None,
+            wall_nodes: Vec::new(),
             stand_in: false,
             led: Vec::new(),
             snowmen: Vec::new(),
@@ -1249,7 +1253,14 @@ impl Game {
         match cmd {
             Command::PlaceLine(kind, a, bend, b, flip) => {
                 let plan = self.plan_line(kind, a, bend, b, flip);
-                self.place_line(plan, false).map(|_| ())
+                self.place_line(plan, false)?;
+                // Its ends, as clicked, remembered for the wall tool to snap to.
+                for p in [a, b] {
+                    if self.wall_node_near(p, 1.0).is_none() {
+                        self.wall_nodes.push(p);
+                    }
+                }
+                Ok(())
             }
             Command::MoatAlong(line) => {
                 let plan = self.plan_moat_along(line).ok_or("DIG A MOAT ALONG A WALL")?;
