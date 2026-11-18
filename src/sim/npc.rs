@@ -1500,11 +1500,13 @@ impl Game {
                 }
             }
             Phase::Evening => {
-                // Fuel or food for the house goes home. Else to a store with
+                // Fuel or food for the house goes home - and from a workplace
+                // that makes food, a load of it, or what was gathered, while
+                // the pantry has room (`food_home`). Else to a store with
                 // what was gathered; for supper, home if the pantry has food,
                 // else to the market near by if it has, else to a store; and
                 // then, if the house wants fuel or food, to a store for it.
-                if n.home_load && n.carry > 0 {
+                if (n.home_load && n.carry > 0) || self.food_home(n, day) {
                     Want::Home
                 } else if n.carry > 0 && n.drop != NONE {
                     Want::Hub(n.drop, State::ToStore)
@@ -1760,10 +1762,52 @@ impl Game {
     /// room for? A grown-up, fed, with nothing in hand, while the pantry has
     /// room for half its fill and the stores have food to spare.
     fn pantry_room(&self, n: &Npc, day: u32) -> Option<u32> {
+        let (room, fill) = self.pantry_space(n, day)?;
+        (n.carry == 0 && n.fed_day == day && room * 2 >= fill).then_some(room)
+    }
+
+    /// The room in a grown-up's home pantry, and its fill, while the stores
+    /// have food to spare (in a lean time nobody takes food home).
+    fn pantry_space(&self, n: &Npc, day: u32) -> Option<(u32, u32)> {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return None };
         let fill = PANTRY_DAYS * home.kind().beds().0 as u32;
         let room = fill.saturating_sub(self.pantry(n.home) + home.pantry_due);
-        (n.adult(day) && n.carry == 0 && !n.guest && n.fed_day == day && home.kind().is_home() && room * 2 >= fill && self.pantry_spare).then_some(room)
+        (n.adult(day) && !n.guest && home.kind().is_home() && room > 0 && self.pantry_spare).then_some((room, fill))
+    }
+
+    /// Of an evening, food from where it is made goes home: a gatherer's
+    /// catch (a forager's, a fisher's) instead of to a store; or, leaving a
+    /// workplace that keeps food it made - a bakery's bread, a mill's flour,
+    /// a lodge's meat, a farm's milk and honey - a load of it, taken from
+    /// there. Only while the pantry has room; carried home like any load.
+    fn food_home(&mut self, n: &mut Npc, day: u32) -> bool {
+        if n.home_load || n.drop != NONE {
+            return false;
+        }
+        let Some((room, _)) = self.pantry_space(n, day) else { return false };
+        let gathered = n.carry > 0 && MEALS.contains(&n.cargo) && matches!(self.kind_of(n.job), Some(Kind::Forager | Kind::Dock));
+        if !gathered {
+            if n.carry > 0 || n.at != n.job || n.job == NONE {
+                return false;
+            }
+            let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return false };
+            // (What it made is where `made` keeps it - a farm's crop in its yard.)
+            let own = output_of(b).filter(|c| MEALS.contains(c) && b.made() > 0).map(|c| (c, None));
+            let yard = super::YARD_GOODS.iter().enumerate().find(|&(k, c)| MEALS.contains(c) && b.yard[k] > 0).map(|(k, &c)| (c, Some(k)));
+            let Some((cargo, slot)) = own.or(yard) else { return false };
+            let have = slot.map_or(b.made(), |k| b.yard[k]) as u32;
+            let load = have.min(room).min(CARRY_MAX as u32);
+            match slot {
+                Some(k) => b.yard[k] -= load as u8,
+                None => *b.made_mut() -= load as u8,
+            }
+            (n.cargo, n.carry) = (cargo, load as u8);
+        }
+        n.home_load = true;
+        if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
+            home.pantry_due += n.carry as u32;
+        }
+        true
     }
 
     /// The nearest market within MARKET_REACH of the villager's home (or of
