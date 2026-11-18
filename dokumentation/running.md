@@ -106,6 +106,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it, and a tower set on it with its own crew; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; a spearmen's and a bowmen's company sent up on the straight one, on the stair (`walls_stairs`) and stood along the walkway (`walls_walkway`); the straight one by night |
 | `war` | Two garrisons' companies hired and met at a rally flag: the soldiers in formation by day, their camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
+| `docks` | A fishing dock on a pond: in summer nets drying before the hut, the catch on its racks, the boats moored or out (`dock_summer.png`); in winter the boats upturned on the shore (`dock_winter.png`) (`dokumentation/workshops/`) |
 | `workfloors` | The later work floors and layouts at work, kept in stock: the brewery's floor round its vats (two, and three: `brewery3`), the arrowsmith's lean-to with racks and bench (and with a test lane: `lane`), the mill's sack bay (the miller in and out of the door), the well's windlass, the smithy's yard beyond its forge (`smithy_beyond`), the bakery's oven at its side with its floor: `floors_<kind>_0.png` to `_2.png` (`dokumentation/workshops/`) |
 | `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker - two workers at each going round: `smiths_0.png` to `smiths_3.png` and `workshops_0.png` to `workshops_3.png`, a few seconds apart (`dokumentation/workshops/`) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
@@ -217,7 +218,7 @@ screen and quits. It proves the window path works on a given machine.
 95. Riders camp with a horse pen beside the kitchen tent; haulers bring it hay and the camp's firewood (no trees near), the fire is lit and the horses are fed.
 96. A tower has its own crew: staffed, four bowmen raised for it stand at its corners and shoot past `BOW_RANGE`; they take no orders and, disbanded, are let go. A tower with no crew is manned by four bowmen of a company posted by it, and no guard goes up.
 97. A tower set down by a wall goes onto it, facing in with its door inside; no wall section keeps a pixel under it, the way through stays shut, and the walkway runs on through it.
-98. Piles show the stock: a mill's bay its grain and flour sacks, no more than it has room for; a half-full warehouse half its crates; and every pile lies on its building, in every layout, mirrored or not, at every turn.
+98. Piles show the stock: a mill's bay its grain and flour sacks, no more than it has room for; a half-full warehouse half its crates; and every pile (mill, bakery, brewery, smiths, smelter, well, stores, dock, logistics center, market) lies on its building, in every layout, mirrored or not, at every turn.
 
 ## Measured performance
 

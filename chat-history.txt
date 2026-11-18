@@ -1556,6 +1556,13 @@ Guard is what i think is the best as default. what is next
 2026-11-18 09:39 UTC
 lets work on the Finish the buildings-life plan.
 
+2026-11-18 10:27 UTC
+continue with Phase 2
+
+2026-11-18 10:27 UTC
+Answered:
+  Which phase: Item 2 of the list (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -1609,3 +1616,4 @@ lets work on the Finish the buildings-life plan.
 2026-11-18 09:45 UTC  PR #48: Buildings life, phase 2 rest: brewery, arrowsmith, mill, well, gravedigger
 2026-11-18 09:52 UTC  PR #49: Town plan: research, options and decisions
 2026-11-18 09:57 UTC  PR #50: Buildings life, phase 3: layouts for smithy, brewery, arrowsmith; the bakery's side oven; tanning pits
+2026-11-18 10:03 UTC  PR #51: Buildings life, phase 4: stock you can see
