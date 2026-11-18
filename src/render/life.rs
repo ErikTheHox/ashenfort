@@ -407,7 +407,7 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
 /// the look: a fence of stakes round it with a gap toward the post, a little
 /// watchtower at each watch post, crates and barrels among the tents - and,
 /// once it is left, each piece of it rotting away in its own time.
-pub fn camp_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+pub fn war_camp_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }

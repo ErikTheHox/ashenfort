@@ -67,7 +67,7 @@ pub struct Camp {
     /// The day it was left behind (u32::MAX while its company keeps it).
     pub left: u32,
     /// What has grown up round it while it stood (only for the look, drawn
-    /// by `render::life::camp_pass`): a fence from its third day, a little
+    /// by `render::life::war_camp_pass`): a fence from its third day, a little
     /// watchtower at each watch post from its fifth, and crates and barrels
     /// collecting, a couple a day. And how far that has rotted away since it
     /// was left: 0 whole, 1 gone.

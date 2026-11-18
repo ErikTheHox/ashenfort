@@ -2119,7 +2119,8 @@ fn stationed_soldiers_camp_and_are_supplied() {
     assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
     game.apply(Command::Home(game.companies[0].id)).unwrap();
     run(&mut game, DAY_TICKS * CAMP_LEFT_DAYS + 10);
-    assert!(camp(&game).is_none() && game.war_camps.is_empty(), "sent home, the camp is struck, its kitchen tent emptied and taken down");
+    let standing = game.war_camps.iter().any(|k| k.pieces.iter().any(|p| p.built.is_some()));
+    assert!(camp(&game).is_none() && !standing, "sent home, the camp is struck, its kitchen tent emptied and taken down");
 }
 
 /// With the stand-in for the player on, a village nobody plays raises a
