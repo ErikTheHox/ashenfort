@@ -319,6 +319,20 @@ pub fn run(args: &Args) {
         "life" => life(&mut renderer, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
+        "menus" => {
+            // The title menu (the mouse on NEW GAME) and the loading screen
+            // part way through making the world.
+            use crate::ui::menu::{draw_backdrop, draw_loading, title_menu, NEW_GAME};
+            let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+            draw_backdrop(&mut frame);
+            ui.clear();
+            title_menu().draw(&mut ui, Some(NEW_GAME));
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("title.png"), 1);
+            ui.clear();
+            draw_loading(&mut ui, 0.45, "SHAPING THE GROUND");
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("loading.png"), 1);
+            return;
+        }
         "gallery" => gallery(args),
         "farms" => {
             // Three farms side by side, sharing the land between them, at the

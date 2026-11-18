@@ -1575,6 +1575,24 @@ Answered:
 2026-11-18 10:52 UTC
 horse farm next and smokehouse, and start the mines as well
 
+2026-11-18 11:15 UTC
+merge it all and delete brances pull latest version
+
+2026-11-18 11:17 UTC
+skip the other brances
+
+2026-11-18 11:18 UTC
+what is next
+
+2026-11-18 11:40 UTC
+go ahead with save and load, we want a menu to open in game on esc if no screen closes from esc. settings can also go there and key bindings. When on it create a Loading screen for the game during the start of the game exe file
+
+2026-11-18 11:40 UTC
+Answered:
+  Saves: just do 1 save and one autosave
+  Old saves: Refused (Recommended)
+  Start-up: Title menu first (Recommended)
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1654,6 +1672,7 @@ Answered:
 2026-11-18 10:33 UTC  PR #52: Buildings life: the dock's nets and winter boats; the last piles
 2026-11-18 11:01 UTC  PR #53: Buildings life: the horse farm's pen gate and the breeders' round
 2026-11-18 11:05 UTC  PR #54: Buildings life: a dock's smokehouse
+2026-11-18 11:12 UTC  PR #55: Buildings life: mines with the ore yard at the front and miners pushing the ore cart
 2026-11-18 11:14 UTC  PR #56: Fix a slow tick: errands looked at every unfetchable load
 2026-11-18 11:25 UTC  PR #57: Town plan, phase 1: soft targets, workers let go, present workers on the cards
 2026-11-18 11:41 UTC  PR #58: Hunting and leather: the hunter's lodge, the tannery, leather armour from leather

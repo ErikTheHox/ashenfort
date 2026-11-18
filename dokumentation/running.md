@@ -11,6 +11,11 @@ The Windows `.exe` lands in the cargo target directory under
 `x86_64-pc-windows-msvc/release/final-defense.exe`. Copy it to `dist/` (git-ignored) to start it
 from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 
+The game opens on a title menu: NEW GAME makes a world behind a loading screen (about 13 s at
+the full size; the bar moves with the work and names the stage in hand), QUIT closes it.
+CONTINUE, LOAD, SETTINGS and KEY BINDINGS are greyed until they are built
+([save-load-plan.md](save-load-plan.md)).
+
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
@@ -114,9 +119,12 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores, clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
+| `menus` | The title menu and the loading screen (`title.png`, `loading.png`; see `dokumentation/menus/`) |
 
-`final-defense --selftest FILE.png` opens the window, runs for 240 frames, saves what is on
-screen and quits. It proves the window path works on a given machine.
+`final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
+(skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
+quits. It proves the window path works on a given machine. On the Linux VM, which has no
+display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 

@@ -3,6 +3,7 @@
 
 mod army;
 mod card;
+pub mod menu;
 use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
 use crate::render::{art, Camera, Frame, Renderer};
