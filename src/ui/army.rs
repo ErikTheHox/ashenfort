@@ -326,7 +326,7 @@ impl Session {
     /// The garrison panel and the order menu as they stand on a `fw` x `fh`
     /// screen (the menu's foot just above the build menu's tabs).
     pub(super) fn army_panels(&self, fw: i32, fh: i32) -> Vec<ArmyPanel> {
-        let tabs = Layout::new(self.menu_rows()[1].len(), fw, fh, (BUTTON_W, BUTTON_H));
+        let tabs = Layout::tabs(&self.menu_rows()[1], fw, fh);
         [self.garrison_panel(), self.order_menu(tabs.y - 5), self.plan_panel(fw, fh)].into_iter().flatten().collect()
     }
 

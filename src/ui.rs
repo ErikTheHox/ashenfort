@@ -116,7 +116,7 @@ struct Draft {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[(&str, Tool)]); 6] = [
+const MENU: [(&str, &[(&str, Tool)]); 7] = [
     (
         "HOMES",
         &[
@@ -156,14 +156,21 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
         ],
     ),
     (
-        "TOWN",
+        "STORAGE",
         &[
             ("G BARN", Tool::Build(Kind::Warehouse)),
-            ("5 YARD", Tool::Build(Kind::StorageYard)),
             ("SMALL BARN", Tool::Build(Kind::Storehouse)),
+            ("5 YARD", Tool::Build(Kind::StorageYard)),
             ("SMALL YARD", Tool::Build(Kind::SmallYard)),
-            ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
+            ("F6 ARMORY", Tool::Build(Kind::Armory)),
+            ("F9 ARROW SUPPLY", Tool::Build(Kind::ArrowSupply)),
+        ],
+    ),
+    (
+        "TOWN",
+        &[
+            ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("Z BRIDGE", Tool::Build(Kind::Bridge)),
             ("GRAVEYARD", Tool::Build(Kind::Graveyard)),
             ("X CLEAR", Tool::Bulldoze),
@@ -175,8 +182,6 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
             ("F4 WEAPONS", Tool::Build(Kind::Weaponsmith)),
             ("F5 ARROWS", Tool::Build(Kind::Arrowsmith)),
             ("F10 LEATHER", Tool::Build(Kind::Leatherworker)),
-            ("F6 ARMORY", Tool::Build(Kind::Armory)),
-            ("F9 SUPPLY", Tool::Build(Kind::ArrowSupply)),
         ],
     ),
     (
@@ -198,7 +203,7 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
 /// The building whose picture each category's tab shows.
-const MENU_PICTURES: [Kind; 6] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::Weaponsmith, Kind::Tower];
+const MENU_PICTURES: [Kind; 7] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::Bridge, Kind::Weaponsmith, Kind::Tower];
 
 /// A build menu label's key, if it has one, and its name: "H HOUSE",
 /// "F4 WEAPONS", "WALL".
@@ -1564,22 +1569,47 @@ struct Layout {
     per_row: i32,
     x: i32,
     y: i32,
+    /// One row of buttons each as wide as given here (else all `w` wide).
+    widths: Vec<i32>,
 }
 
 impl Layout {
     fn new(count: usize, fw: i32, bottom: i32, (w, h): (i32, i32)) -> Layout {
         let per_row = ((fw - 4) / (w + 2)).clamp(1, count.max(1) as i32);
         let rows = (count as i32 + per_row - 1) / per_row;
-        Layout { w, h, per_row, x: (fw - (per_row * (w + 2) - 2)) / 2, y: bottom - rows * (h + 2) }
+        Layout { w, h, per_row, x: (fw - (per_row * (w + 2) - 2)) / 2, y: bottom - rows * (h + 2), widths: Vec::new() }
+    }
+
+    /// The build menu's categories, on one row: all of a width while they
+    /// fit so, else each as wide as its picture and name need (wrapped, as
+    /// a last resort, if even that is too wide for the screen).
+    fn tabs(tabs: &[(&str, Button)], fw: i32, bottom: i32) -> Layout {
+        let even = Layout::new(tabs.len(), fw, bottom, (BUTTON_W, BUTTON_H));
+        if even.per_row as usize >= tabs.len() {
+            return even;
+        }
+        let widths: Vec<i32> = tabs.iter().map(|(label, _)| (17 + text_width(label) + 10).min(BUTTON_W)).collect();
+        let total = widths.iter().sum::<i32>() + 2 * (tabs.len() as i32 - 1);
+        if total > fw - 4 {
+            return even;
+        }
+        Layout { w: BUTTON_W, h: BUTTON_H, per_row: tabs.len() as i32, x: (fw - total) / 2, y: bottom - (BUTTON_H + 2), widths }
+    }
+
+    fn width(&self, i: usize) -> i32 {
+        self.widths.get(i).copied().unwrap_or(self.w)
     }
 
     fn button(&self, i: usize) -> (i32, i32) {
+        if !self.widths.is_empty() {
+            return (self.x + self.widths[..i].iter().sum::<i32>() + 2 * i as i32, self.y);
+        }
         (self.x + (i as i32 % self.per_row) * (self.w + 2), self.y + (i as i32 / self.per_row) * (self.h + 2))
     }
 
     fn hit(&self, i: usize, mx: i32, my: i32) -> bool {
         let (x, y) = self.button(i);
-        (x..x + self.w).contains(&mx) && (y..y + self.h).contains(&my)
+        (x..x + self.width(i)).contains(&mx) && (y..y + self.h).contains(&my)
     }
 }
 
@@ -1601,7 +1631,7 @@ fn list_layout(items: &[(&str, Button)], keys: &[(Key, String)], tabs: &Layout, 
         Some(c) if tabs.y < fh => (tabs.button(c).0, tabs.y - 5),
         _ => ((fw - w) / 2, fh - 2),
     };
-    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(0, (fw - w).max(0)), y: bottom + 2 - items.len() as i32 * (LIST_H + 2) }
+    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(0, (fw - w).max(0)), y: bottom + 2 - items.len() as i32 * (LIST_H + 2), widths: Vec::new() }
 }
 
 impl Session {
@@ -1737,7 +1767,7 @@ impl Session {
 
         // Clicks on the build menu and on the speed buttons.
         let rows = self.menu_rows();
-        let tabs = Layout::new(rows[1].len(), fw as i32, fh as i32, (BUTTON_W, BUTTON_H));
+        let tabs = Layout::tabs(&rows[1], fw as i32, fh as i32);
         let items = list_layout(&rows[0], &self.keys, &tabs, self.menu, fw as i32, fh as i32);
         let layouts = [&items, &tabs];
         let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
@@ -3344,7 +3374,7 @@ impl Session {
                     Button::Pick(tool) => self.tool == tool,
                     Button::Tab(c) => self.menu == Some(c),
                 };
-                let (w, h) = (layouts[r].w, layouts[r].h);
+                let (w, h) = (layouts[r].width(i), layouts[r].h);
                 let tone = if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
                 art::button_box(frame, bx, by, w, h, tone);
                 let colour = if active { [250, 226, 170] } else { INK };
