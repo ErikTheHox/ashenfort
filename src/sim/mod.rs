@@ -375,7 +375,9 @@ impl Game {
 
     pub fn with_world(world: World, seed: u64) -> Game {
         let mut world = world;
+        crate::world::progress(0.95, "FINDING THE ORE");
         world.find_nodes();
+        crate::world::progress(0.96, "MAPPING THE WAYS");
         let nav = Nav::new(&world);
         let mut game = Game {
             world,

@@ -6,6 +6,17 @@ what makes headless screenshots and tests possible.
 
 The rules of the game are in [gameplay.md](gameplay.md); this file is about how the code does it.
 
+## The window's screens
+
+`app.rs` shows one of three screens (`Screen`): the title menu, the loading screen, or the game.
+NEW GAME makes the `Session` (the world, then the `Game`) on a thread of its own and hands it
+back over a channel; until it arrives the loading screen draws `world::PROGRESS`, a share of
+the work done and the stage's name, which `World::generate_as` and `Game::with_world` set as
+they go (`world::progress`). Each stage's share is its share of the time on a 16384 px map;
+the per-pixel ground loop, about 70% of it, moves the bar row by row. The menus are drawn by
+`ui/menu.rs` (`Menu`: a paper panel of plank buttons; `draw_loading`; `draw_backdrop`) into the
+UI layer, the same way as the game's panels.
+
 ## World
 
 A square pixel map (default 16384×16384) stored as four byte layers:

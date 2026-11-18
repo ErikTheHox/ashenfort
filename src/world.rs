@@ -215,6 +215,18 @@ pub fn is_field(c: u8) -> bool {
 // species (1-3, 4-6) and conifers (7-9).
 pub const CANOPY_KINDS: usize = 10;
 
+/// How far making the world has got, for the loading screen: a share of the
+/// work done (0 to 1) and what is being made now. Set as `World::generate_as`
+/// and `Game::with_world` go; read by the window while it waits.
+pub static PROGRESS: std::sync::Mutex<(f32, &str)> = std::sync::Mutex::new((0.0, ""));
+
+/// Notes how far making the world has got (`PROGRESS`).
+pub fn progress(done: f32, what: &'static str) {
+    if let Ok(mut p) = PROGRESS.lock() {
+        *p = (done, what);
+    }
+}
+
 pub struct World {
     /// The old roads' bridges, bank to bank, as laid.
     pub old_bridges: Vec<((f32, f32), (f32, f32))>,
@@ -681,12 +693,16 @@ impl World {
         // leave passes along them, and no lake or fjord lies on them.
         let roads: Vec<((f32, f32), (f32, f32))> = (0..w.roads()).map(|r| (w.gate(r), (half, half))).collect();
         let coast = sea.map(|west| Coast::new(size, s, west, kind.fjords.unwrap_or((0, 0)), &roads));
+        // Each stage's share of the bar is its share of the time on a 16384 px map.
+        progress(0.0, "LAYING OUT THE LAND");
         // The lie of the land, first, on a coarse grid: how hilly, and how high.
         let cells = size / RELIEF_CELL;
         let hills = Grid::build(cells, RELIEF_CELL, |x, y| hilliness(x, y, s));
         let height = Grid::build(cells, RELIEF_CELL, |x, y| land_height(x, y, half, s, hills.at(x, y), &roads, coast.as_ref(), kind));
+        progress(0.01, "WEARING THE HILLS");
         // Worn by the weather into gullies and spurs.
         let height = erode(&height, s ^ 0xE0, EROSION_WAVE, EROSION_DEPTH, 3, (0.15, 0.45), EROSION_STEEP);
+        progress(0.015, "RUNNING THE RIVERS");
         // Where the rain runs: down to the sea or off the map, pooling in
         // hollows on the way. Water runs round the start (it stands as if on
         // a rise), and no stream rises there; more rain falls on the heights.
@@ -719,12 +735,19 @@ impl World {
                 }
             }
         }
+        progress(0.025, "SHAPING THE GROUND");
         // How steep the land is, in height per pixel.
         let steep = Grid::build(cells, RELIEF_CELL, |x, y| {
             let e = RELIEF_CELL as f32;
             (height.at(x + e, y) - height.at(x - e, y)).hypot(height.at(x, y + e) - height.at(x, y - e)) / (2.0 * e)
         });
+        // Most of the making is here: the loading screen's bar moves with the rows.
+        let rows_done = std::sync::atomic::AtomicUsize::new(0);
         w.ground.par_chunks_mut(size).enumerate().for_each(|(y, row)| {
+            let n = rows_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n % 256 == 0 {
+                progress(0.025 + 0.695 * n as f32 / size as f32, "SHAPING THE GROUND");
+            }
             for (x, g) in row.iter_mut().enumerate() {
                 let (fx, fy) = (x as f32, y as f32);
                 // 1 at the start, 0 from 700 px out: the start is kept dry and gentle.
@@ -802,6 +825,7 @@ impl World {
                 };
             }
         });
+        progress(0.72, "FILLING THE FJORDS AND RIVERS");
         // The fjords' water, cut in sharp to their heads.
         if let Some(c) = &coast {
             c.lay(&mut w, s);
@@ -824,8 +848,10 @@ impl World {
 
         // The renderer shades the slopes and lays the snow by the same height.
         w.relief = height.v.iter().map(|&h| (h.clamp(0.0, 1.0) * 255.0) as u8).collect();
+        progress(0.79, "LAYING THE OLD ROADS");
         w.lay_old_roads();
 
+        progress(0.8, "GROWING THE FORESTS");
         // Trees on a jittered grid; later trees overlap earlier ones.
         const STEP: usize = 5;
         for gy in 0..size / STEP {
