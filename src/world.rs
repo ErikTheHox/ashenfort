@@ -167,7 +167,10 @@ pub const M_MOAT: u8 = 109;
 /// A storage yard's trodden floor: open all round, stood on to fetch and
 /// stack, but dear to walk across, so nobody takes a way through it.
 pub const M_YARD: u8 = 110;
-pub const MATERIALS: usize = 111;
+/// A tannery's dye pits: lime white, red, ochre, brown and indigo.
+pub const M_DYE: u8 = 111;
+pub const DYES: u8 = 5;
+pub const MATERIALS: usize = 116;
 
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]

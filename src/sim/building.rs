@@ -1935,26 +1935,20 @@ impl Pose {
             (Kind::Leatherworker, _) => {
                 if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_RUST }
             }
-            // The tannery: a plank shed; the great vats, wooden tubs lit on
-            // the side toward the light, the lime in the first pale, the tan
-            // liquor in the others dark; a frame of hides drying; the floor,
-            // with the scraping beam.
+            // The tannery: a plank shed; a frame of hides drying; and the
+            // work floor, a honeycomb of round clay pits, each a dye of its
+            // own - lime white, red, ochre, brown, indigo.
             (Kind::Tannery, 0) => gable_u(3),
             (Kind::Tannery, 1..=3) => {
-                if pu * pu + pv * pv < 9.0 {
-                    if part == 1 { M_SPOIL } else { M_RUST + 1 }
-                } else if lit {
-                    M_BARREL + 1
-                } else {
-                    M_BARREL
-                }
+                let centre = [(17.0, -9.5), (17.0, 1.0), (17.0, 11.5)][part - 1];
+                tan_pit(pu + centre.0, pv + centre.1, lit, self.x as u32 ^ self.y as u32)
             }
             (Kind::Tannery, 4) => {
                 if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_HIDE }
             }
             (Kind::Tannery, _) => match (pu.round() as i32, pv.round() as i32) {
                 (5..=8, -5) => M_LOGS,
-                _ => M_YARD,
+                _ => tan_pit(pu + 20.0, pv + 1.0, lit, self.x as u32 ^ self.y as u32),
             },
             // The bowmen's range: trodden earth, three straw targets at the back.
             (Kind::Archery, _) => {
@@ -3073,5 +3067,24 @@ impl Building {
             Some(p) => p.stamp(world, 1.0),
             None => self.pose.stamp(world, self.style, 1.0, self.slots()),
         }
+    }
+}
+
+/// A pixel of a tannery's work floor, in the building's own coordinates: a
+/// honeycomb of round pits 6 px apart, every other row half a pit along,
+/// each with a clay rim (lit toward the light) and its own dye; clay floor
+/// between them.
+fn tan_pit(u: f32, v: f32, lit: bool, seed: u32) -> u8 {
+    let col = ((u - 14.0) / 6.0).round();
+    let shift = if (col as i32).rem_euclid(2) == 1 { 3.0 } else { 0.0 };
+    let row = ((v + 13.0 - shift) / 6.0).round();
+    let (cu, cv) = (14.0 + col * 6.0, -13.0 + shift + row * 6.0);
+    let d2 = (u + 0.5 - cu).powi(2) + (v + 0.5 - cv).powi(2);
+    if d2 < 4.5 {
+        M_DYE + (hash2(col as i32 as u32, row as i32 as u32, seed) % DYES as u32) as u8
+    } else if d2 < 8.5 {
+        if lit { M_VAT } else { M_RUST + 1 }
+    } else {
+        M_RUST
     }
 }
