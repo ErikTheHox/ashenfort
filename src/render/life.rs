@@ -237,6 +237,19 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             }
         });
     }
+    // Logs left lying where a group felled trees to camp: a stack, a row of
+    // three for every three, greying as they rot.
+    for (k, l) in game.logs_lying.iter().enumerate() {
+        let Some((fx, fy)) = seen(cam, frame, l.x, l.y, 8) else { continue };
+        let rot = (day - l.day) as f32 / crate::config::LOGS_DAYS as f32;
+        let tint = |c: [u8; 3]| super::palette::mix(c, [96, 92, 84], rot.min(1.0) * 0.7);
+        for row in 0..(l.count as u32).div_ceil(3).min(4) as i32 {
+            for col in 0..4 {
+                let c = if col == 0 || col == 3 { [96, 70, 44] } else { [126, 92, 58] };
+                frame.put(fx + col - 2 + (k as i32 & 1), fy + row - 1, tint(c));
+            }
+        }
+    }
     // Bones of the dead, cut down; blood where the living fell, redder on snow.
     for (k, r) in game.remains.iter().enumerate() {
         let Some((fx, fy)) = seen(cam, frame, r.x, r.y, 6) else { continue };

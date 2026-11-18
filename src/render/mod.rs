@@ -2168,7 +2168,8 @@ fn camps_pass(game: &Game, cam: &Camera, flicker: u32, frame: &mut Frame) {
         return;
     }
     let z = cam.zoom;
-    for (i, c) in game.camps.iter().enumerate() {
+    // (A spot only chosen, nobody there yet, shows nothing.)
+    for (i, c) in game.camps.iter().enumerate().filter(|(_, c)| c.people > 0) {
         let (fx, fy) = cam.to_frame(frame.w, frame.h, c.x, c.y);
         if fx < -30 || fy < -30 || fx > frame.w as i32 + 30 || fy > frame.h as i32 + 30 {
             continue;

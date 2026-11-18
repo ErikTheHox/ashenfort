@@ -37,6 +37,15 @@ pub struct Remains {
     pub bones: bool,
 }
 
+/// Logs left lying where a group on the road felled trees to camp.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Logs {
+    pub x: f32,
+    pub y: f32,
+    pub day: u32,
+    pub count: u8,
+}
+
 impl Game {
     /// Someone has died here.
     pub(super) fn lay_out(&mut self, x: f32, y: f32) {
@@ -54,6 +63,7 @@ impl Game {
     pub(super) fn remember(&mut self) {
         let day = self.clock.day();
         self.remains.retain(|r| day - r.day < REMAINS_DAYS);
+        self.logs_lying.retain(|l| day - l.day < LOGS_DAYS);
         self.ruins.retain(|r| day - r.1 < RUIN_DAYS);
         for k in 0..self.graves.len() {
             let (pose, plot, dug) = self.graves[k];
