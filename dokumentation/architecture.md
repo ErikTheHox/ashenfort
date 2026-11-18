@@ -299,17 +299,25 @@ calls it for everything placed (not a wall's sections), the build tool calls it 
 and `found_farm` before its free-ground test, so all three agree.
 
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
-footprint part, a work yard before the forge, furnace, lean-to or frame (`Kind::work_floor`): its floor is `M_YARD` (walkable by those who
+footprint part, a work yard before the forge, furnace, lean-to or frame; a brewery has a fourth,
+the floor round its vats; a mill its sack bay; an arrowsmith's lean-to is its floor
+(`Kind::floor_part` names the part): its floor is `M_YARD` (walkable by those who
 work there, `COST_YARD` to cross, nothing else may stand on it), its things (anvil, trough, coal,
 rack, grindstone) are blocking pixels drawn in `material` at `(kind, 2)`, and its rim a low rail
 open toward the door. `Pose::work_spots` lists the spots of a round (`FORGE_SPOTS`,
-`ARMS_SPOTS`, `SMELTER_SPOTS`, `CARPENTER_SPOTS`, `TANNER_SPOTS`): where to stand and look, in the yard's own terms, and a `Labour`; `Pose::yard_point`
+`ARMS_SPOTS`, `SMELTER_SPOTS`, `CARPENTER_SPOTS`, `TANNER_SPOTS`, `BREWERY_SPOTS`,
+`ARROW_SPOTS`, `MILL_SPOTS`, and `WELL_SPOTS` round a well, which has no floor): where to stand
+and look, in the yard's own terms, and a `Labour`; `Pose::yard_point`
 turns one into the world, mirror and turn included. In `process` (`walk_spots`) a worker heads for
 the spot `n.work` points at - one round per batch, never quicker than `WORK_ROUND_MIN` - and
-drifts there at 0.6 px a tick; the second worker (`Npc::rank` 1) is half a round behind and at
+drifts there at 0.6 px a tick - and when the straight walk there is blocked (`clear_walk`), to
+the latest earlier spot of the round in sight (each leg of the round is open), else to the last
+of the kind's route points in sight (`Kind::route`, the way round the building to a floor beside
+it); the second worker (`Npc::rank` 1) is half a round behind and at
 the anvil takes the striker's place. The walking is for the eye: the work counts every tick
 wherever they are. The renderer finds the spot from the target and shows `Labour` as an act
-(`Hammer`, `Pump`, `Crank`, `Saw`, `Stir`, `Scrape`), with sparks at the smiths' anvil and grindstone. `Npc::rank`, a villager's
+(`Hammer`, `Pump`, `Crank`, `Saw`, `Stir`, `Scrape`, `Whittle`; `Labour::Inside` is the miller
+at the stones, not drawn), with sparks at the smiths' anvil and grindstone. `Npc::rank`, a villager's
 place among their workmates by id, is set at the start of each tick (while `self.npcs` can still
 be seen; during the update of each villager it is taken out), and is what `boat_of` returns.
 
