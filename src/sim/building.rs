@@ -710,6 +710,19 @@ impl Pose {
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 
+    /// Where its smoke rises, in the world, if it has a fire: turned and
+    /// mirrored with it, and on a cottage, over its own chimney (which side
+    /// that is goes by its shape).
+    pub fn chimney_point(&self) -> Option<(f32, f32)> {
+        let (u, v) = self.kind.chimney()?;
+        if self.kind == Kind::House {
+            let (shape, flip) = self.house_shape();
+            let stack = if shape == 2 { -6.0 } else { 5.0 };
+            return Some(self.world(if flip { -stack } else { stack }, -7.0));
+        }
+        Some(self.world(u, v))
+    }
+
     #[inline]
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
         let (u, v) = self.local(px, py);

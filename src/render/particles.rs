@@ -95,11 +95,12 @@ impl Particles {
                 }
                 continue;
             }
-            // Where the smoke rises, in local (u, v) coordinates, and puffs per second.
-            let Some((u, v)) = b.kind().chimney() else { continue };
+            // Where the smoke rises - turned and mirrored with the building,
+            // on a cottage's own chimney - and puffs per second.
+            let Some((x, y)) = p.chimney_point() else { continue };
             let rate = match b.kind() {
                 Kind::FirePit if b.heat > 0 => 9.0,
-                Kind::TownHall | Kind::Tavern | Kind::Bakery | Kind::Smithy | Kind::Smelter => 3.0,
+                Kind::TownHall | Kind::Tavern | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Brewery => 3.0,
                 // A burning kiln smoulders, thick and steady, for days.
                 Kind::CharcoalBurner if b.kiln > 0 => 7.0,
                 k if k.is_home() && b.heat > 0 => 2.6,
@@ -107,7 +108,6 @@ impl Particles {
                 _ => continue,
             };
             if self.puffs.len() < MAX_SMOKE && self.rng.f32() < rate * dt / z {
-                let (x, y) = (p.x - u * p.dy + v * p.dx, p.y + u * p.dx + v * p.dy);
                 self.puffs.push(Puff {
                     x,
                     y,
