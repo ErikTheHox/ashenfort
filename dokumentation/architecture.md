@@ -202,6 +202,18 @@ walks each marsh patch (a flood fill over pixels, marked in the ground layer as 
 turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
+## Clearance
+
+A site keeps its trees when it is marked (`Pose::clear_ground` only wears the way in; a wall's
+`Piece::stamp` leaves the canopy). `Building::trees` says some still stand on it, worked out at
+placement by `Game::site_tree` (the canopy on the footprint and SITE_MARGIN round it; a wall's own
+pixels). Builders choose such a site as any other (`b.trees || can_build`); `build` sends them to
+`clear_site` (state `Chop`) while a tree stands: each walks to the nearest crown - across its own
+site's ground, which `building_at` lets it on - and after CHOP_TICKS fells it (`fell`), the wood
+going to `Building::felled` (or a town hall's yards). With no tree left, `trees` goes false and
+they build. Of an evening the site waits. `finish` clears whatever canopy is left over a building
+(one put up whole was never cleared). Builders clearing are not counted among `fellers`.
+
 ## Giants
 
 `Skeleton::giant` (`sim/dead.rs`): one of the dead, so whatever finds and hurts the dead finds
@@ -702,12 +714,16 @@ A walker in `State::Arrive` or `State::Leave` who is far from the hall after dar
 not by the villager's own staggered hours, so a group stops in the same tick - goes into
 `State::Camp`, joining the group's `Camp` in `Game::camps` or starting one, and remembers what
 to go back to (`Npc::back`). The path is kept, so in the morning they simply walk on.
-In the hour before dark (`CAMP_LOOK`), on their turn, members call `look_for_camp`: the group's
-`Camp` record (found by `party_camp`; `people` 0 while only a chosen spot, not drawn) keeps the
-clearest spot seen; once every 20 ticks for the group, 8 ways round (`camp::ROUND`, no sin or
-cos) at six distances out to `CAMP_LOOK_REACH`, open ground walkable in a straight line is scored
-by `trees_on` (crown pixels in `CAMP_ROOM`, every other pixel). The first with none makes the
-group camp at once; at dark they camp at the best spot. `fell_for_camp` sets grown-ups felling
+In the hour before dark (`CAMP_LOOK`), on their turn, members call `look_for_camp`: along their
+own path ahead (every third point, out to `CAMP_LOOK_REACH`), on the road and 20 and `CAMP_ASIDE`
+px either side, walkable straight from the road, a spot is scored by `trees_on` (crown pixels in
+`CAMP_ROOM`, every other pixel); the first with none becomes the group's `Camp` (`people` 0, not
+drawn till someone is in it), and each stops on coming within `CAMP_STOP` of it. At dark
+`make_camp` joins the group's camp within `CAMP_STOP` (`party_camp`), else starts one where they
+are, at the spot with fewest trees within `CAMP_ASIDE` (`camp::ROUND`, no sin or cos) - so
+nobody drifts far to a camp (2026-11-18: the first version kept the best spot seen anywhere
+within 150 px of the search, behind or aside, and members drifted up to 360 px to it in a straight
+line, a rider gliding over the forest). `fell_for_camp` sets grown-ups on foot (not a rider) felling
 the nearest crown on the ground (`fell`, no sapling) while more than `CAMP_TREES_LEFT` stands,
 the wood counted in `Camp::logs`; `break_camp` leaves what the fire did not take as a
 `remember::Logs` in `Game::logs_lying` (drawn as a stack, pruned after `LOGS_DAYS`). A chosen

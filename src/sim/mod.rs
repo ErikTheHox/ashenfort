@@ -72,12 +72,10 @@ pub struct Camp {
     pub y: f32,
     pub party: u32,
     pub people: u8,
-    /// Crown pixels still on its ground (counted every other pixel); the
-    /// wood felled there; and the last time (in steps of 20 ticks) its
-    /// group looked about for a better spot.
+    /// Crown pixels still on its ground (counted every other pixel), and the
+    /// wood felled there.
     pub trees: u32,
     pub logs: u8,
-    pub searched: u64,
 }
 
 pub enum Command {
@@ -596,7 +594,8 @@ impl Game {
         if tick.is_multiple_of(20) {
             self.tend_kilns();
             self.update_farms();
-            self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop) && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
+            // (Not builders clearing a site: that is building.)
+            self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
             self.plan_flows();
             self.plan_hauls();
         }
@@ -1367,11 +1366,10 @@ impl Game {
             self.cut_wall(line, &pose);
         }
         let style = (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8;
-        // The trees that stood on the site are the first of its timber.
-        let timber = match &piece {
-            Some(p) => p.clear(&mut self.world),
-            None => pose.clear_ground(&mut self.world, door),
-        } / CANOPY_PER_WOOD;
+        // Its trees stand: felled first, by its builders (`site_tree`).
+        if piece.is_none() {
+            pose.clear_ground(&mut self.world, door);
+        }
         // (A mill's wheel turns only in a river or stream, not a lake.)
         let water = if pose.kind == Kind::Mill && !self.world.river_near(pose.x, pose.y, MILL_WATER) { WATER_SEARCH } else { self.water_distance(pose.x, pose.y, WATER_SEARCH) };
         match &piece {
@@ -1389,6 +1387,7 @@ impl Game {
             style,
             built: false,
             broken: false,
+            trees: false,
             winding: 0,
             progress: 0,
             builders: 0,
@@ -1521,19 +1520,33 @@ impl Game {
                 self.npcs[k].dies = self.npcs[k].born + LIFE_DAYS.1 as i32;
             }
         }
-        // The trees that stood on the site are the first of its timber: they
-        // lie on it for its builders (a town hall keeps them in store), and
-        // what they do not need is carried off.
-        let timber = if self.keeps_stock(idx as u16) {
-            self.put_near(idx as u16, Cargo::Wood, timber)
-        } else if let Some(b) = self.buildings[idx].as_mut() {
-            b.felled = timber.min(u8::MAX as u32) as u8;
-            b.felled as u32
-        } else {
-            0
-        };
-        self.tally(Cargo::Wood, timber, 0);
+        let trees = self.site_tree(idx as u16, (pose.x, pose.y)).is_some();
+        if let Some(b) = self.buildings[idx].as_mut() {
+            b.trees = trees;
+        }
         Ok(idx as u16)
+    }
+
+    /// The nearest point to `from` of a tree still standing on site `i` (its
+    /// footprint and SITE_MARGIN round it; a wall's own pixels), if any.
+    pub(crate) fn site_tree(&self, i: u16, from: (f32, f32)) -> Option<(f32, f32)> {
+        let b = self.buildings.get(i as usize)?.as_ref()?;
+        let w = &self.world;
+        let mut best: Option<(f32, (f32, f32))> = None;
+        let mut look = |x: i32, y: i32| {
+            if w.inside(x, y) && w.canopy[w.idx(x as usize, y as usize)] != 0 {
+                let p = (x as f32 + 0.5, y as f32 + 0.5);
+                let d = (p.0 - from.0).powi(2) + (p.1 - from.1).powi(2);
+                if best.is_none_or(|(bd, _)| d < bd) {
+                    best = Some((d, p));
+                }
+            }
+        };
+        match b.line.as_deref() {
+            Some(p) => p.px.iter().for_each(|&(x, y, ..)| look(x as i32, y as i32)),
+            None => b.pose.pixels(SITE_MARGIN, |x, y, _, _| look(x, y)),
+        }
+        best.map(|(_, p)| p)
     }
 
     /// A cottage with its garden on whichever side - behind it, or to its
@@ -1656,6 +1669,15 @@ impl Game {
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
         b.built = true;
         b.broken = false;
+        // (Whatever canopy is left over it goes: one put up whole was never cleared.)
+        b.trees = false;
+        match b.line.as_deref() {
+            Some(p) => {
+                p.clear(&mut self.world);
+            }
+            None => b.pose.clear_canopy(&mut self.world),
+        }
+        let Some(b) = self.buildings[idx as usize].as_mut() else { return };
         b.progress = b.kind().build_work();
         b.builders = 0;
         b.since = self.clock.day();

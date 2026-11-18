@@ -152,15 +152,21 @@ pub const NPC_SPEED: f32 = 1.4;
 /// on a road worn as far as it goes. Faster paths draw more feet, which wears
 /// them further.
 pub const ROAD_PACE: f32 = 1.7;
-pub const START_SETTLERS: u32 = 32;
-pub const START_CHILDREN: u32 = 6;
-pub const START_FOOD: u32 = 800;
+pub const START_SETTLERS: u32 = 50;
+pub const START_CHILDREN: u32 = 8;
+/// (As much as the town hall holds: about 17 days for all of them.)
+pub const START_FOOD: u32 = 1000;
 /// Water the settlers bring, for the days before the first well is dug.
-pub const START_WATER: u32 = 120;
+pub const START_WATER: u32 = 180;
 /// Wood for ten houses.
 pub const START_WOOD: u32 = 200;
 /// Hay for the first horses, until there is a farm to mow.
 pub const START_HAY: u32 = 40;
+/// How far round a building's footprint its site's trees are felled first
+/// (clearance), so no crown hangs over it.
+pub const SITE_MARGIN: f32 = 2.0;
+/// A clearer fells a crown from within this of it.
+pub const CLEAR_REACH: f32 = 2.5;
 /// A villager mowing for hay carries this many units back.
 pub const HAY_CARRY: u8 = 5;
 /// A pen feeds its horses in spring and summer while at least this share of it is grass.
@@ -200,19 +206,22 @@ pub const FARM_HORSES: u8 = 2;
 pub const WAGON_FOOD: u32 = 60;
 /// Nobody walks the roads by night: whoever is still more than CAMP_FAR from
 /// the town hall at bedtime makes camp - a fire, and a tent for every two -
-/// with those of their group within CAMP_NEAR, and goes on in the morning.
+/// with those of their group within CAMP_STOP, and goes on in the morning.
 pub const CAMP_FAR: f32 = 400.0;
-pub const CAMP_NEAR: f32 = 60.0;
 /// From CAMP_LOOK of the day (an hour) before dark, a group far from the
-/// town looks about it, up to CAMP_LOOK_REACH, for a clearing CAMP_ROOM across
-/// (from its middle) to camp in; the first with no tree is its camp. At dark,
-/// with none found, the spot with the fewest trees seen, and its grown-ups
+/// town looks along its road ahead, up to CAMP_LOOK_REACH, and up to
+/// CAMP_ASIDE either side of it, for a clearing CAMP_ROOM across (from its
+/// middle) to camp in; the first with no tree is its camp, where each stops
+/// on coming within CAMP_STOP of it. At dark, with none found, they camp
+/// where they are - the spot with fewest trees within CAMP_ASIDE - and its grown-ups
 /// fell trees on it until no more than CAMP_TREES_LEFT of its ground (in
 /// pixels counted every other one, of about 310) is under them - room
 /// enough. Of the logs, CAMP_FIRE_LOGS feed the fire; the rest are left
 /// lying, rotting away in LOGS_DAYS.
 pub const CAMP_LOOK: f32 = 1.0 / 24.0;
 pub const CAMP_LOOK_REACH: f32 = 150.0;
+pub const CAMP_ASIDE: f32 = 40.0;
+pub const CAMP_STOP: f32 = 50.0;
 pub const CAMP_ROOM: f32 = 20.0;
 pub const CAMP_FIRE_LOGS: u8 = 2;
 pub const CAMP_TREES_LEFT: u32 = 30;

@@ -132,7 +132,7 @@ Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed d
 smashed or catching fire, a building finished - heard where they happen on screen, quieter
 zoomed out, panned to their side; a raid's horn everywhere.
 
-Start by marking the town hall; a well is marked with it, against its wall. Thirty-two settlers and six children arrive, and build them. From then on they found
+Start by marking the town hall; a well is marked with it, against its wall. Fifty settlers and eight children arrive, with 1,000 food and 180 water, and build them. From then on they found
 what they need themselves; anything you mark is built first. Point at a building to see who
 lives or works there.
 
@@ -151,7 +151,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and hires in each a company of a sixth of the villagers, raised as the village grows |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
-| `ui` | The player's view: HUD, the help, farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
+| `ui` | The player's view: HUD, the help, the build menu's storage, arms and military tabs (`menu_storage`, `menu_arms`, `menu_military`), farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `farmyards` | Eight farms at different angles by a wood and two houses, each with its silo and shed set where there was room, and the water barrel, crates and barrels by the shed: `farmyards_north.png`, `farmyards_south.png` (`dokumentation/farmyards/`) |
@@ -181,7 +181,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 134 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 135 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -301,6 +301,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 111. The sim notes what there is to hear: in a fight with the dead, bows loosed, arrows striking and the dead falling; unheard, only the latest are kept.
 112. A baker leaving the bakery of an evening, with bread there and room in the home pantry, carries a load home, and it goes into the pantry.
 113. Villagers put town buildings where they belong: a carpenter and an armory by the smithy, the first smithy just past the houses toward the forester, a bakery and a barn by the houses and farm - never by a far-off lumber yard.
+114. A house marked in a patch of forest keeps its trees: its builders fell them first, nothing goes up till the site is clear, then it is built with no crown over it.
 
 ## Measured performance
 

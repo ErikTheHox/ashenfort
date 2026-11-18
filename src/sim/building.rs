@@ -2206,16 +2206,10 @@ impl Pose {
     /// and a patch of bare earth marks the door (a house starts on clean
     /// ground). Returns how many pixels of canopy came down, which is wood for
     /// the village.
-    pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) -> u32 {
-        // The trees close around it come down too, and are its first timber.
-        let mut felled = 0;
-        self.pixels(6.0, |x, y, _, _| {
-            if world.inside(x, y) {
-                let i = world.idx(x as usize, y as usize);
-                felled += (world.canopy[i] != 0) as u32;
-                world.canopy[i] = 0;
-            }
-        });
+    /// Wears the way in to a new site. (Its trees stand till they are
+    /// felled: `Game::site_tree`; any left when it is finished go then,
+    /// `clear_canopy`.)
+    pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) {
         // A gate's way is worn in on both sides.
         if self.kind == Kind::Gate {
             for side in [-1.0f32, 1.0] {
@@ -2238,7 +2232,17 @@ impl Pose {
                 }
             }
         }
-        felled
+    }
+
+    /// The canopy over it and SITE_MARGIN round it, gone: for a building put
+    /// up whole, or finished with a crown still over it.
+    pub fn clear_canopy(&self, world: &mut World) {
+        self.pixels(SITE_MARGIN, |x, y, _, _| {
+            if world.inside(x, y) {
+                let i = world.idx(x as usize, y as usize);
+                world.canopy[i] = 0;
+            }
+        });
     }
 
     /// Writes the building into the world. `progress` (0..=1) is how much of it
@@ -2946,6 +2950,9 @@ pub struct Building {
     /// A wall's section or a gatehouse a giant knocked down: a site again,
     /// raised before any other (`Game::batter`).
     pub broken: bool,
+    /// A site with trees still standing on it: they are felled first -
+    /// clearance - and lie on it as its first timber (`Game::site_tree`).
+    pub trees: bool,
     /// A ballista's windlass: crew-ticks of winding till it can loose again.
     pub winding: u16,
     pub quench: u32,
