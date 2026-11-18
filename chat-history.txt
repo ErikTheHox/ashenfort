@@ -1556,6 +1556,28 @@ Guard is what i think is the best as default. what is next
 2026-11-18 09:39 UTC
 lets work on the Finish the buildings-life plan.
 
+== Session 34d41504 (2026-11-18) ==
+
+2026-11-18 10:26 UTC
+list games i have in my repositories
+
+2026-11-18 10:28 UTC
+pull the final-defense
+
+2026-11-18 10:33 UTC
+We would like to add hunting, probably a new building. check how the gatherer work, can it do animals. but it should be a long range work. some simulation of animals will be needed, for the hunter to hunt, not many animals. it is better the hunter huns "small game" that does not need simulations. THe thing is we want a new source of meath and lether hide in the early game. a building to process hide to lether, would be nice to gie a production step. the tanner or what a such a lether worker is named i dont know, but large vats might be wanted to display for the building and processing the leather.
+
+2026-11-18 10:46 UTC
+Answered:
+  Hunter: New lodge; forager gathers only (Recommended)
+  Kill: Meat each kill, hide every 2nd (Recommended)
+  Tannery: 3 hide + 1 wood -> 3 leather. the leatherworker makes armour from 2 leather instead of 2 hides. Its tanning pits move to the tannery, and the leatherworket gets a cutting and sweing bench instead.
+  Founding: Villagers found both (Recommended)
+
+2026-11-18 10:55 UTC
+Answered:
+  Toolchain: Install both (Recommended) - Rust and a C compiler on this VM, so it can build and test
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

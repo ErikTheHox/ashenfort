@@ -1003,8 +1003,12 @@ pub const SAPLINGS_PER_MILLION: usize = 200;
 pub const GAME_REGION: usize = 128;
 pub const GAME_MAX: f32 = 4.0;
 pub const GAME_REGROWTH: f32 = 0.5;
-/// Food from one kill.
-pub const GAME_FOOD: u8 = 5;
+/// A hunter's kill is small game - hares, birds, foxes: GAME_MEAT meat each,
+/// and one kill in HIDE_ODDS gives a hide worth keeping.
+pub const GAME_MEAT: u8 = 3;
+pub const HIDE_ODDS: u32 = 2;
+/// A lodge's hunters stop while this much meat waits there to be fetched.
+pub const LODGE_YARD: u8 = 36;
 /// The woods also give mushrooms, berries and roots: at most FORAGE_MAX
 /// gatherings per region where it is all trees, growing back by
 /// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.

@@ -1050,9 +1050,11 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
             State::Build | State::ToBuild => (hair, [128 + tint, 104 + tint, 70]),
             State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage => match trade {
-                // Straw hats in the fields, red for the axe, green for the bow, grey dust for the mines.
+                // Straw hats in the fields, red for the axe, green for the
+                // forager, buckskin for the bow, grey dust for the mines.
                 Some(Kind::Woodcutter) => (hair, [132 + tint, 62 + tint, 50]),
-                Some(Kind::Hunter) => (hair, [62 + tint, 92 + tint, 58]),
+                Some(Kind::Forager) => (hair, [62 + tint, 92 + tint, 58]),
+                Some(Kind::Hunter) => (hair, [112 + tint, 84 + tint, 54]),
                 Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
                 // Floury aprons, a fisher's blue, a stall-keeper's red.
                 Some(Kind::Mill | Kind::Bakery) => (hair, [214 + tint, 208 + tint, 196]),

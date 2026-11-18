@@ -49,7 +49,7 @@ src/sim/mod.rs         game state, tick, placing buildings, births, deaths, fuel
 src/sim/building.rs    building kinds, footprints, staged construction, heat
 src/sim/npc.rs         villagers: daily routine, jobs, walking, building
 src/sim/sweep.rs       work spreading out from a building: sowing, reaping, quarrying
-src/sim/wild.rs        forest regrowth, game, finding trees and hunting grounds
+src/sim/wild.rs        forest regrowth, game and forage, finding trees, hunting and gathering grounds
 src/sim/land.rs        what a spot promises a farm, a hunter, a mine
 src/sim/settle.rs      what villagers found on their own
 src/sim/war.rs         the military: soldiers, garrisons, the dead, fighting

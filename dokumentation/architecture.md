@@ -268,7 +268,7 @@ A cost grid of 4×4-pixel cells. A cell is blocked when 7 or more of its 16 pixe
 Every shared destination — the town hall, each fire pit, each workplace — has a **flow field**:
 for each cell, the direction of the next step toward it (one Dijkstra with a bucket queue).
 Fields cover a window around their building: 144 cells for farms, pits and mines, 384 for the
-town hall and for woodcutters' and hunters' huts, whose people range far. The town hall has a
+town hall and for woodcutters', foragers' and hunters' huts, whose people range far. The town hall has a
 second field covering the whole map, for newcomers walking in; it is large (4 million cells,
 about half a second to build), so it runs on its own slow schedule. All fields are built on
 background threads from a snapshot of the cost grid and installed at a fixed later tick, which
@@ -342,9 +342,14 @@ sweep with a different action. A sweep keeps to the farm's own land: the pixels 
 than any other farm's (`land::owns`), so farms side by side split the ground between them and no
 pixel is flooded twice. With neighbours within 72 px a farm's land reaches further, 72 × √(1 +
 neighbours) up to 144 (`Game::farm_land`); the neighbours and the reach are taken anew whenever a
-sweep begins. Woodcutters and hunters go out into the wild
-(`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game is counted per
-128-pixel square of forest, and the hunter heads for the nearest square that has any.
+sweep begins. Woodcutters, foragers and hunters go out into the wild
+(`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game and forage are
+counted per 128-pixel square of forest (`Game::game`, `Game::forage`), and a forager or hunter
+heads for the nearest square that has any of its own (`find_forage`, `hunting` picks which), then
+roams to the best of the squares around (`roam`). A hunter's kills ride in its pack as meat
+(`Cargo::Meat`) and its hides as `Npc::reaped`; `decide` sends a hunter with meat home to the
+lodge (`game_home`), where `arrive` sets both down in its yard (`Building::yard`, meat and hides,
+as at a farm) for haulers to fetch (`Game::waiting`).
 
 Workshops (`npc::recipe`: mill, bakery) turn one good into another. Their workers carry both
 ways: a sack of input from a store into `Building::input`, a batch per so many ticks into

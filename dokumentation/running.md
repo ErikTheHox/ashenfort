@@ -50,6 +50,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Build menu (bottom row) | Click a category, then a building |
 | `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |
 | `.` `U` `O` `N` `B` | Mark a farm, forager, fishing dock, mill, bakery |
+| `9` | Mark a hunter's lodge |
 | `L` `/` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
 | `6` | Mark a brewery |
 | `7` | Mark a town house |
@@ -125,7 +126,7 @@ screen and quits. It proves the window path works on a given machine.
 3. The land is read correctly for the farm aura: soil, a neighbouring farm, rock.
 4. Routes go around buildings; a newcomer reaches the town hall.
 5. Villagers build what is marked, and found a house and a farm on their own.
-6. Woodcutters, foragers and miners bring in their goods; a mine needs rock in reach; a warehouse adds storage.
+6. Woodcutters, hunters and miners bring in their goods - the hunters meat and hides, by way of their lodge; a mine needs rock in reach; a warehouse adds storage.
 7. Households have children; houses hold at most two adults; children do not work.
 8. On poor land a farm fences a pasture by itself, pays for it in wood, and stocks it.
 9. A patch of forest cut bare grows back by itself.

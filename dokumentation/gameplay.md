@@ -280,7 +280,8 @@ Each kind has its own outline so it can be recognised at a glance.
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast Its keeper winds the windlass and empties the bucket into the barrel beside it. Full water barrels stand beside it. |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
 | Woodcutter | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 2 | 0 | Fells trees, as far away as it takes, and replants |
-| Forager | `U` | Thatched round hut and a tent of hides, a rack of hides drying | 2 | 10 | Roams the woods for game, mushrooms and berries |
+| Forager | `U` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods for mushrooms, berries and roots (food); not in winter, when there is nothing to gather |
+| Hunter's lodge | `9` | A log cabin under shingles, a frame of hides stretched to dry beside it, and by the door a rack of meat smoking over a low fire | 2 | 10 | Its hunters range far out after small game, all year: 3 meat a kill, and a hide from about every other kill. They carry their kills home to the lodge, where the meat and hides wait for the haulers, and stop while 36 meat waits there |
 | Stone mine | `/` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node |
 | Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs coal at a coal node, twice as fast as a stone or iron mine digs |
 | Iron mine | `I` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs iron ore at an iron node, for the smelter |
@@ -322,7 +323,7 @@ Children keep to their porch in a downpour, as after dark.
 Pointing at a building opens a card: who lives or works there and how it fares, and below,
 what it has made this year and last and about how much it would make in a year with a full crew
 (farms by their fields; mines, wells, docks and workshops by their rates, a workshop's if it
-never lacks what it works on). A store's card gives the room it adds and what the village holds. Pointing at a woodcutter or forager also marks the
+never lacks what it works on). A store's card gives the room it adds and what the village holds. Pointing at a woodcutter, forager or hunter's lodge also marks the
 places its people have worked lately.
 
 ### What the villagers do on their own
@@ -337,9 +338,9 @@ still a site (two, for houses). In order of urgency:
 | Need | Response |
 |---|---|
 | Wood running short | A woodcutter at the forest's edge (costs nothing, always allowed) |
-| Food will not last to the harvest | A forager's hut where there is game |
+| Food will not last to the harvest | A hunter's lodge where there is game, or a forager's hut - whichever there are fewer of, the lodge first; in winter only the lodge |
 | 20 people (and every 20 more) | A fishing dock on a bank within 700 px, its pier straight out into the water |
-| More people than farms, docks and foragers can feed | A farm where the soil is good, else a forager's hut |
+| More people than farms, docks, lodges and foragers can feed | A farm where the soil is good, else a hunter's lodge or a forager's hut |
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | A mine with no store within 90 px | A small yard 24-50 px from it |
 | A woodcutter, mine or charcoal kiln more than 240 px from any store | A small yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
@@ -370,7 +371,7 @@ fifteen degrees), then moved in toward it until two pixels separate them - only 
 before the door must stay clear. Buildings with large yards (horse farms, taverns, markets,
 logistics centers) keep their room, and a mill on the water stands where its wheel can turn.
 
-Farms, woodcutters and foragers are founded outside the town - beyond how far its houses reach -
+Farms, woodcutters, hunters and foragers are founded outside the town - beyond how far its houses reach -
 so the ground between is left for the town to grow into.
 
 Nobody with free hands sits idle: while the stores have room for wood they fell the nearest
@@ -698,7 +699,7 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 | Daylight | 65% of the day | 90% | 65% | 40% |
 | Work hours | Medium | Long, but nobody works before 05:00 or after 18:00 | Medium | Short |
 | Fields | Sowing | Growing, first reaping | Reaping; clearing forest if short of land | Clearing forest if short of land; standing crops die |
-| Woods | Forage | Forage | Forage | Game only |
+| Woods | Forage and game | Forage and game | Forage and game | Game only: foragers rest, hunters hunt |
 | Births | Most | Some | Few | Rare |
 | Newcomers | Normal | Normal | Normal | Few |
 | Fuel per lived-in house | — | — | One log's worth a day | Two a day |
@@ -780,7 +781,7 @@ None of this changes what anyone does.
   before stables, farms, the logistics center and the tavern; chips and shavings at woodcutters',
   carpenters' and building sites; ash round the fire pits; soot at the smithy; coal dust at a coal
   mine, spoil at the others; flour at mills and bakeries; scraps at the market; guts at the docks;
-  blood at the forager's.
+  blood at the hunter's lodge.
 - **Woodpiles:** a house's woodbox is as full as its store of fuel, so it fills in late summer and
   empties through the winter.
 - **Animals:** hens pecking before a third of the houses by day; a dog at every fifth house, at the
@@ -947,8 +948,15 @@ its people come home. At night every door shows a lamp, and light spills from it
 baker's oven burns through the night, and the watch carry their lamps, the light brightest on
 them and trailing off behind.
 
-Woodcutters and foragers rest when the village has plenty. Game and forage live in the forest,
-are used up and come back; where the forest is cut down they are gone. A forager gathers
-mushrooms, berries and roots (3 food) and hunts (5) at every spot, and heads mostly for where
-there is most to gather, which grows back fastest - twice as fast in autumn, the mushroom season;
-in winter there is only game. What villagers carry shows: logs, a basket, meat, fish, stone.
+Woodcutters, hunters and foragers rest when the village has plenty. Game and forage live in the
+forest, are used up and come back; where the forest is cut down they are gone. Game is small game
+- hares, birds, foxes - counted per 128 px square of forest (at most 4 where it is all trees,
+back by half an animal a day), never single animals walking about. A forager gathers mushrooms,
+berries and roots (3 food) at every spot, and heads for where there is most to gather, which grows
+back fastest - twice as fast in autumn, the mushroom season; in winter there is nothing to gather.
+A hunter from a lodge takes an animal at every spot that has one - 3 meat, and about every other
+kill a hide - and heads for where there is most game, out as far as the lodge's reach (the same as
+a woodcutter's); near the village the game is soon gone, so hunters range ever further. With a
+pack of 12 meat, or at the end of the day, a hunter carries the kills home to the lodge. Idle
+hands that go foraging when food is short only gather; hunting is the hunters' trade. What
+villagers carry shows: logs, a basket, meat, fish, stone.

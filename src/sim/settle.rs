@@ -8,6 +8,7 @@ use super::nav::DIRS;
 use super::npc::State;
 use super::Game;
 use crate::config::*;
+use crate::time::WINTER;
 use crate::world::*;
 
 impl Game {
@@ -103,7 +104,7 @@ impl Game {
                 }
                 Kind::FirePit => hearths += 1,
                 Kind::Farm => farms += 1,
-                Kind::Hunter => hunters += 1,
+                Kind::Forager | Kind::Hunter => hunters += 1,
                 Kind::Woodcutter => cutters += 1,
                 Kind::Warehouse | Kind::Storehouse => stores_coming += !b.built as u32,
                 Kind::StorageYard | Kind::SmallYard => yards_coming += !b.built as u32,
@@ -144,9 +145,19 @@ impl Game {
         if afford(Kind::Graveyard) && !self.bodies.is_empty() && !room_to_bury && self.found_graveyard(centre, town) {
             return;
         }
-        // Then food. When the stores will not last to the harvest, a forager's
-        // hut: the woods feed people now, a new field only next year.
-        if afford(Kind::Hunter) && self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && self.found_lodge(Kind::Hunter, centre, town) {
+        // Then food. When the stores will not last to the harvest, the woods
+        // feed people now, a new field only next year: a hunter's lodge where
+        // there is game, or a forager's hut - whichever there are fewer of,
+        // the lodge first; in winter, when there is nothing to gather, only
+        // the lodge.
+        let wild: &[Kind] = if self.clock.season() == WINTER {
+            &[Kind::Hunter]
+        } else if of(Kind::Hunter) <= of(Kind::Forager) {
+            &[Kind::Hunter, Kind::Forager]
+        } else {
+            &[Kind::Forager, Kind::Hunter]
+        };
+        if self.edible() < pop as u32 * self.lean_days() / 2 && hunters * 16 < pop && wild.iter().any(|&kind| afford(kind) && self.found_lodge(kind, centre, town)) {
             return;
         }
         // Food from the water: a fishing dock for every so many people,
@@ -155,11 +166,11 @@ impl Game {
         if afford(Kind::Dock) && docks * PEOPLE_PER_DOCK < pop && self.found_dock(centre) {
             return;
         }
-        // Otherwise a farm where the soil is good, else a forager where the forest is.
+        // Otherwise a farm where the soil is good, else a lodge or a forager where the forest is.
         if afford(Kind::Farm)
             // A dock counts for half: the water freezes in winter.
             && pop > farms * PEOPLE_PER_FARM + hunters * PEOPLE_PER_HUNTER + docks * PEOPLE_PER_DOCK / 2
-            && (self.found_farm(centre, town, 0.45) || self.found_lodge(Kind::Hunter, centre, town) || self.found_farm(centre, town, 0.2))
+            && (self.found_farm(centre, town, 0.45) || wild.iter().any(|&kind| afford(kind) && self.found_lodge(kind, centre, town)) || self.found_farm(centre, town, 0.2))
         {
             return;
         }
@@ -692,7 +703,7 @@ impl Game {
                 let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
                 let pose = Pose { mirror: false, span: 0, kind, x, y, dx, dy };
-                // A hunter's hut is no use where the game has been hunted out.
+                // A hunter's lodge is no use where the game has been hunted out.
                 if !self.free_ground(&pose) || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
                     continue;
                 }

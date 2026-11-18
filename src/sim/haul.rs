@@ -102,7 +102,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::CoalMine => (&[Hay], &[Coal]),
         Kind::IronMine => (&[Hay], &[IronOre]),
         Kind::Woodcutter => (&[], &[Wood]),
-        Kind::Hunter => (&[], &[Food]),
+        Kind::Forager => (&[], &[Food]),
+        Kind::Hunter => (&[], &[Meat, Hides]),
         Kind::Dock => (&[], &[Fish]),
         Kind::Well => (&[], &[Water]),
         // Hemp is spun at the farm in winter.
