@@ -25,9 +25,10 @@ and the garrisons use what is in their own store. Only tools wear out where they
 ## The land
 
 Forest is the land's default state: dense, closed forest covers more than half of the 16384×16384
-pixel map, right up to the small glade where the game starts - small enough that the first
-houses are built of the trees standing where the town will be. Each kind of ground behaves
-differently.
+pixel map, with open land where it happens to fall - nothing special about the middle, where the
+old roads cross (since 2026-11-18 there is no glade there, nor a band of thicker forest round
+it): you pick where to settle, and the first houses are built of the trees standing where the
+town will be. Each kind of ground behaves differently.
 
 | Ground | Farming | Walking | Notes |
 |---|---|---|---|
@@ -111,11 +112,11 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
 - **Lie of the land:** rolling hills on broad swells, rising gently toward the map's edges, a
   little higher at the start; the mountain ranges on that. Slopes are shaded, faintly on the
   lowland and strongly high up.
-- **Rivers** are where the rain runs. It falls everywhere (more on the heights, none on the
-  starting glade) and runs downhill to the sea or off the map's edge. Wherever enough of it
+- **Rivers** are where the rain runs. It falls everywhere (more on the heights, none at the
+  middle of the map) and runs downhill to the sea or off the map's edge. Wherever enough of it
   gathers there is a river: streams rise in the mountains and hills, join, and grow wider
-  toward their mouths, wandering in meanders. Water runs round the start, so no river comes
-  through the starting glade. Fishing docks stand on rivers' banks, or on a lake's; the
+  toward their mouths, wandering in meanders. Water runs round the middle, so no river comes
+  through where the old roads cross. Fishing docks stand on rivers' banks, or on a lake's; the
   villagers found one only on water of at least 2,000 pixels in one body. No pond is smaller
   than a house: water in a patch under 400 pixels is marsh, and so is its sand shore.
 - **Streams** (since 2026-11-18): above each river runs its stream, from a trickle one or two
@@ -179,10 +180,12 @@ fisher out in the boat is not called to other work until back ashore. Pointing a
 left in its waters.
 
 Old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in to the
-edge of the starting glade: one from each side but the sea's, each through the pass the
-mountains leave along its line.
-They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
-them, and nothing is built or sown on them. An old road is six pixels across. Roads never run
+middle of the map, where they all cross: one from each side but the sea's, each through the pass
+the mountains leave along its line.
+They are worn paths, six pixels across, as worn as a path gets when the map is made (since
+2026-11-18; before, they were packed for good and nothing could be built on them): as quick to
+walk as any well-trodden road, built on and walked over like any ground, no tree on them while
+they are worn - and they fade back to grass, and in time to forest, where nobody walks them. Roads never run
 through water, and they bridge it as little as they can:
 - Of 24 ways each road could wind, it takes the one with least water to cross, and never one over
   a mountain. Each bridge counts
@@ -206,7 +209,7 @@ Cart wheels wear ruts into the ground: two thin lines either side of the way a c
 darker and wetter than the road. One cart leaves nothing to see; ruts show where carts keep
 coming, broken and deeper in some places than others, and fill in again within days once the
 carts stop. Carts keep closer to the line of their way than walkers do, so their wheels run in
-the same ruts. The old roads have two ruts for good. In snow the ruts are slush; after rain
+the same ruts. In snow the ruts are slush; after rain
 they hold puddles. Ruts are only to look at: they change nobody's way or pace.
 
 Trees grow back on land that is left alone, and foresters plant a sapling wherever they fell a
@@ -261,7 +264,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes to a mine short of its pair, and stays there Its pen has a gate toward the stable. The breeders go round: hay from the stack before the stable, round the stable's side and in by the gate to fork it onto a bale, a horse groomed, and back out for water at the trough. |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first Its vats stand on a work floor that reaches out before the brewhouse: the brewers fetch barrels from the store by it and stir the vats from their far side. Two vats, or three in a row on a longer floor where there is room. Its barrel store shows the empty barrels waiting and the full ones brewed. |
-| Carpenter | `0` | Planked workshop with an open lean-to of planks, barrels before the door, boards stacked at the end; before the lean-to a railed work floor with a log on the sawhorse, a bench and a cart's frame being built. The carpenters go round it: sawing at the sawhorse, planing at the bench, hammering at the cart | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of (barrels for the first 20 in every store and 4 for each brewery; a cart for every 25 people, a horse cart for every 30 - 60 before 2026-11-18). It finishes what is on its benches first |
+| Carpenter | `0` | Planked workshop with an open lean-to of planks, barrels before the door, boards stacked at the end; before the lean-to a railed work floor with a log on the sawhorse, a bench and a cart's frame being built. The carpenters go round it: sawing at the sawhorse, planing at the bench, hammering at the cart | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of, barrels first on a tie. Each grows with the people but stops at what is used (since 2026-11-18): a barrel for every 3 people, no more than 20 for each main store - the town hall, storehouses and warehouses, where barrels add room for food - and 4 for each brewery; a cart for every 25 people, no more than 4 and one for each logistics hauler (6 a center); a horse cart for every 30, no more than a logistics center's rail holds (8 a center). Before, every barn, garrison and kitchen tent wanted 20 barrels (about 300 at 130 people), and carts grew without end. It finishes what is on its benches first |
 | Weaponsmith | `F4` | Shingled workshop with a forge of coursed stone at its side, and a railed work yard before the forge as the smithy's, with a grindstone and a stand for mail; the smiths go round it as the smithy's do, with a turn at the grindstone | 2 | 30 | A spear from 1 wood and 1 iron, a shield from 2 wood, iron armour from 2 iron and 1 coal - whichever the spearmen's garrisons are furthest short of (a kit for every free place, up to 20 a garrison). Villagers raise one once a spearmen's garrison wants kit |
 | Arrowsmith | `F5` | Thatched workshop with a lean-to of drying racks | 2 | 30 | A bow from 2 wood, a sheaf of 20 arrows from 1 wood and 1 iron - or, with no iron in store, 20 wooden arrows, fire-hardened, from 1 wood (half their hits glance off) - or a ballista bolt from 1 wood and 1 iron - whichever is furthest short (a kit for every free place in the bowmen's garrisons, up to 20 a garrison, 60 arrows for each bowman, and twice the bolts the ballistas hold). Villagers raise one once a bowmen's garrison wants kit The lean-to is a floor: drying racks of shafts along its back, the fletching bench along its far side, where the arrowsmiths sit whittling. Where there is room, a test lane out before the lean-to with a straw butt at its end, where a new bow is tried. |
 | Armory | `F6` | Tiled stone house with thick walls | - | 30 + 20 stone | Stores arms and armour only, plenty of them (200 of each, 600 sheaves of arrows), and gathers them from the other stores. Villagers raise one from 100 people, once there is a garrison |
@@ -355,8 +358,8 @@ still a site (two, for houses). In order of urgency:
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | A mine with no store within 90 px | A small yard 24-50 px from it |
 | A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
-| Other people working more than 240 px from any store | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
-| A workplace (not a farm, market, well or graveyard) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
+| Other people working more than 240 px from any store (not at a drain mill: its crew is there for a while only, since 2026-11-18) | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
+| A workplace (not a farm, market, well, graveyard or drain mill) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
 | Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
@@ -411,8 +414,9 @@ when the work is done it lets them go again, to fetch and carry or take other wo
 Marking a site leaves its trees standing: clearing them is work. Builders - whoever takes up
 the site, idle villagers among them - fell every tree on it and 2 px round it first, with axes,
 and the logs lie on the site as its first timber (a town hall's go into its yards); nothing goes
-up until it is clear, and of an evening the site waits. A building put up whole has its trees
-gone at once. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
+up until it is clear, and of an evening the site waits. Until it is clear, its outline shows over
+the trees - a light dashed line, faintly filled - so a site marked in the forest can be seen
+(since 2026-11-18). A building put up whole has its trees gone at once. Builders go to a well or a forester's site before any other. A site out of the wood or stone its next step
 uses gets no builders: those on it leave at once for other work - most often carrying that
 wood there - and come back when it has arrived.
 
@@ -826,6 +830,8 @@ game has the same weather on the same day, as it has the same wind.
 - **Rain** falls in streaks slanting with the wind, drops splash, and the day is greyer.
 - **Wet ground** is darker, thatch too, and puddles stand in the ruts and the low spots of the
   roads, rippling while it rains. The ground dries over a third of a day once the rain stops.
+- **Rain on the water** (since 2026-11-18): rivers, lakes and the sea ripple as the puddles do,
+  more the harder it rains (close up only).
 - **Thunderstorms** come with more than half of the summer showers, one in five in spring and
   one in ten in autumn:
   lightning flashes now and then, a jagged bolt and a flash that lights the land, day or night.
@@ -911,7 +917,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   nearest store and gather at their fire pit - a third of them at the tavern. From there they
   may wander over to a neighbouring fire, tavern or market: it is these walks between
   neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
-  where they sit out the evening before going in.
+  where they sit out the evening before going in: some 4 hours after sunset, and never after
+  22:36 (since 2026-11-18 an hour later than before, for shorter nights; the sun keeps its hours).
 - **Their own hours:** nobody keeps exactly the common hours. Each villager's day is shifted,
   the same every day: about a third rise up to an hour before the rest, the others up to an hour
   and three quarters later. So a morning starts with a few early risers.

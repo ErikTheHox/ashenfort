@@ -39,15 +39,16 @@ pub const SPEEDS: [u32; 4] = [1, 2, 4, 8];
 
 // --- Daily schedule (fractions of a day) --------------------------------------
 // Work follows the light: people rise just before sunrise, stop work a while
-// before sunset to eat and gather, and go home some time after dark.
+// before sunset to eat and gather, and go home some time after dark (since
+// 2026-11-18 an hour later than before: shorter nights).
 pub const WAKE_BEFORE_SUNRISE: f32 = 0.01;
 pub const EVENING_BEFORE_SUNSET: f32 = 0.09;
-pub const SLEEP_AFTER_SUNSET: f32 = 0.13;
+pub const SLEEP_AFTER_SUNSET: f32 = 0.13 + 1.0 / 24.0;
 /// However long the summer day, nobody rises before this, works past this,
 /// or stays up past this.
 pub const WORK_EARLIEST: f32 = 0.20;
 pub const WORK_LATEST: f32 = 0.75;
-pub const SLEEP_LATEST: f32 = 0.90;
+pub const SLEEP_LATEST: f32 = 0.90 + 1.0 / 24.0;
 /// How long people sit on their porches before going in for the night.
 pub const PORCH_TIME: f32 = 0.09;
 /// Each villager keeps their own hours, spread over this much of the day:
@@ -346,9 +347,14 @@ pub const BARRELS_COUNTED: u32 = 20;
 pub const BARREL_ROOM: u32 = 10;
 pub const START_BARRELS: u32 = 10;
 /// Villagers found a carpenter's once they are CARPENTER_PEOPLE; it makes
-/// carts for one in CART_PEOPLE and horse carts for one in HORSE_CART_PEOPLE.
+/// barrels for one in BARREL_PEOPLE (no more than BARRELS_COUNTED for each
+/// main store, and four for each brewery), carts for one in CART_PEOPLE (no
+/// more than CARTS_LOOSE and one for each logistics hauler) and horse carts
+/// for one in HORSE_CART_PEOPLE (no more than a logistics center's rail holds).
 pub const CARPENTER_PEOPLE: usize = 40;
+pub const BARREL_PEOPLE: u32 = 3;
 pub const CART_PEOPLE: u32 = 25;
+pub const CARTS_LOOSE: u32 = 4;
 pub const HORSE_CART_PEOPLE: u32 = 30;
 /// A hauler with a cart carries CART_LOADS times as much; with a horse cart
 /// HORSE_CART_LOADS times, at HORSE_CART_PACE. A horse cart needs one of

@@ -1029,10 +1029,30 @@ fn carpenter_makes_barrels_and_carts() {
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Barrels, 0);
+    game.tick();
     assert_eq!(game.carpentry(), Some(Cargo::Barrels), "nothing is wanted more than barrels for the empty store");
     run(&mut game, 4 * DAY_TICKS);
     assert!(game.barrels > 0 && game.carts > 0, "barrels {} and carts {} should have been made", game.barrels, game.carts);
     assert!(game.wood < 300, "from the wood in store");
+}
+
+/// The carpenter's targets grow with the people but stop at what is used:
+/// barrels the first BARRELS_COUNTED in each main store, carts CARTS_LOOSE
+/// and one for each logistics hauler, horse carts only for a logistics
+/// center's rail. (Before 2026-11-18 every barn and garrison wanted 20
+/// barrels, and 300 people 12 carts and 10 horse carts.)
+#[test]
+fn carpenter_stops_at_what_is_used() {
+    let mut game = bare_game(19);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(300);
+    game.tick();
+    game.set_stock(Cargo::Barrels, BARRELS_COUNTED);
+    game.set_stock(Cargo::Carts, CARTS_LOOSE);
+    assert_eq!(game.carpentry(), None, "300 people, one main store: {} barrels and {} carts are all that are used", game.barrels, game.carts);
+    game.place_built(pose(Kind::Logistics, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.tick();
+    assert_eq!(game.carpentry(), Some(Cargo::HorseCarts), "a logistics center's rail wants its horse carts most");
 }
 
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
@@ -2929,6 +2949,42 @@ fn a_far_mine_gets_a_small_yard_and_a_house() {
     assert!(near(Kind::House, REMOTE_HOME_NEAR), "a house beside the far mine");
 }
 
+/// A drain mill far out is secondary - its crew is there for a while only -
+/// so it gets neither a house nor a barn beside it.
+#[test]
+fn a_far_drain_mill_gets_no_house_or_barn() {
+    let mut world = World::blank(1024);
+    // A stream at x 814..824 (too little water for a fishing dock, which
+    // would get houses of its own), marsh on its west bank.
+    for y in 430..600 {
+        if (480..550).contains(&y) {
+            for x in 814..824 {
+                world.ground[y * 1024 + x] = G_WATER;
+            }
+        }
+        for x in 724..814 {
+            world.ground[y * 1024 + x] = G_MARSH;
+        }
+    }
+    let mut game = Game::with_world(world, 46);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
+    for y in [420.0, 450.0, 580.0, 610.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mill = game.place_built(pose(Kind::DrainMill, 802.0, 515.0, -1.0, 0.0)).expect("on the bank, in the marsh");
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 600);
+    game.autonomy = true;
+    run(&mut game, 4 * DAY_TICKS);
+    let (mx, my) = { let m = game.buildings[mill as usize].as_ref().unwrap(); (m.pose.x, m.pose.y) };
+    assert!(game.npcs.iter().any(|n| n.job == mill), "the mill has its crew");
+    let near = |k: Kind| game.buildings.iter().flatten().any(|b| b.kind() == k && (b.pose.x - mx).hypot(b.pose.y - my) < 250.0);
+    assert!(!near(Kind::House), "no house by the drain mill");
+    assert!(!near(Kind::Storehouse), "no barn by the drain mill");
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
@@ -3333,6 +3389,7 @@ fn a_product_switched_off_is_not_made() {
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Barrels, 0);
+    game.tick();
     assert_eq!(game.recipe_of(carpenter).map(|r| r.1), Some(Cargo::Barrels), "barrels are wanted most");
     game.apply(Command::Product(carpenter, Cargo::Barrels, false)).unwrap();
     let to = game.recipe_of(carpenter).map(|r| r.1);

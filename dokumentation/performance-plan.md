@@ -1,0 +1,116 @@
+# Performance: 100,000 villagers on 16+ cores (plan)
+
+Status: research 2026-11-18, measured on the owner's WSL machine (24 hardware threads). Nothing
+built yet; the owner's choices go at the end of this file.
+
+The owner's ask (2026-11-18): how many cores is the game made for? It should run on a 16+ core
+machine, get as much out of the villagers as it can - 100,000 is the goal. Render what the
+player sees; what he does not see he does not know: villagers off screen may be updated less
+often as long as they keep their speed. "Any lie that is not directly visible is encouraged",
+off screen or zoomed out.
+
+## Where it stands
+
+**Cores.** The simulation's tick runs on **one core**. Only these use the others (rayon):
+the flow fields (built in the background), the world pass of the renderer, the nav cost refresh
+and making the map. So a 16-core machine today runs the villagers no faster than a 4-core one.
+
+**Measured** with `--headless --scenario bench` (a ready-made town, paced as speed x8), the
+town's size scaled with a temporary switch:
+
+| Villagers | Tick, mean | Median | p99 | Worst |
+|---|---|---|---|---|
+| 10,390 | 6.8 ms | 5.7 ms | 17.6 ms | 640 ms |
+| 30,530 | 21.0 ms | 19.0 ms | 62 ms | 915 ms |
+
+The cost grows in step with the villagers (about 0.65 µs a villager a tick), so **100,000 would
+take about 70 ms a tick**. Speed x1 is 20 ticks a second (1.4 s of work every second: too slow
+even at x1); speed x8 is 160 (11 s every second). Drawing a frame takes 9-12 ms at any zoom.
+
+**The target.** 100,000 villagers at x8 and 60 frames a second leaves about 6.5 ms of a frame
+for 2.7 ticks, after the drawing: about **2.5 ms a tick - 26 times faster than today**.
+
+**Where the time goes** (a profile of 3,000 ticks at 10,390 villagers, all threads):
+
+- The tick, on the main thread: a third of all CPU time. Of the tick, **85% is the villagers'
+  own step**:
+  - walking, 31% - half of it laying wear where they step;
+  - children picking where to play, 31% - each pick checks lines of sight;
+  - deciding what to do next, 26% - and of that, 41% is `edible()`, which adds up every
+    building's food for each villager who decides, and 34% is looking for loose stones.
+- The flow fields, in the background: **45% of all CPU time**. Up to 96 fields every 120 ticks
+  (each town building's), and the map-wide field (16.7 million cells, 2.2 s on one core) every
+  1,800 ticks.
+- **Freezes.** Fields are installed at a fixed tick so the game stays deterministic; if they are
+  not done by then, the tick waits for them. That is the 0.6-0.9 s worst ticks above.
+- **The frame loop** runs up to 40 ticks a frame however long they take: at 100,000 villagers a
+  frame would take seconds instead of the game slowing down.
+- Making a 16,384 px map takes about 35-40 s at the start.
+
+## The lies (what the player cannot see)
+
+Allowed by the owner. Each keeps the outcome - goods made, roads worn, arrivals - the same on
+average; only how finely it is worked out changes.
+
+1. **Off screen, villagers step less often but further.** Every 4-8 ticks, that many steps at
+   once along their path: same speed, same arrival within a few ticks. A band round the screen
+   keeps the full rate, so nobody jumps at its edge; anyone coming into view switches back.
+2. **Zoomed out, "visible" means screen pixels.** At 1:8 a walking villager crosses a screen
+   pixel every ~11 ticks, so even on screen they step every 8; at 1:16 and out, every 16.
+3. **Sleepers sleep.** A villager asleep, working inside, or sitting at a fire has nothing to
+   do until a known tick: parked on a timer and not looked at until then. At night nearly
+   everyone is parked.
+4. **Footsteps in batches.** Wear is laid every few steps, that many steps' worth at once: the
+   same roads form.
+5. **Children off screen do not pick play spots** or run their games: they stand with their
+   gang and move only when seen.
+6. **Work rounds off screen are timers**: a smith walking between anvil and forge, a miner's
+   round, a stall-keeper - the same output at the same pace, no walking worked out.
+7. **Chats and loitering off screen** are not paired or placed.
+8. **Roads pull traffic a little later.** Fields whose ground changed (a building placed) are
+   rebuilt at once; those that only changed by wear, every few minutes instead of every
+   6 seconds. The map-wide field is worked out on a coarse grid far from the town.
+9. **Drawing**: the renderer already draws only what is on screen; it will also cull villagers
+   before any other work, and when zoomed far out draw them as dots without their animation.
+
+**Not lied about**: anything on screen (with the band round it), the figures in the top bar and
+the cards, and outcomes over time.
+
+This changes the rule "nothing teleports" (`CLAUDE.md`) to "nothing visibly teleports".
+
+## The phases (one PR each)
+
+1. **Quick wins, no change to behaviour.** Figures worked out once a tick, not per villager
+   (`edible`, what the markets hold, each good's room); a spatial grid for nearest-thing
+   searches (stones, stores, markets, houses and work in `assign`, play spots); the frame loop
+   ticks only as long as the frame has time, so the game slows rather than stutters; field
+   installs never wait (tests keep waiting, so they stay deterministic); fields rebuilt only when
+   their ground changed, the map-wide one coarse. *Expected about 2-3x on the tick, and the
+   freezes gone.*
+2. **Sleepers** (lie 3). *Most of the night's work gone, a good share of the day's.*
+3. **Off screen and zoomed out** (lies 1, 2, 4-7, 9). *Expected 4-8x on the villagers when
+   zoomed in.*
+4. **All cores.** Each villager's tick split in two: a read-only part run on all cores at once
+   (moving along the path, following fields, choosing a spot, the checks before deciding),
+   giving an intent; then a short part in villager order on one core applying what touches
+   shared things (taking goods, claiming a job or an errand, placing). The result is the same
+   whatever the number of cores. Footsteps and other world writes are gathered per thread and
+   applied in order. The villagers' data split into what every tick touches and the rest, and
+   paths kept inline instead of a heap allocation each. *Expected 6-10x on 16 cores.*
+5. **Measure at 100,000**: the bench takes a town size; a test that fails if a tick at 30,000
+   gets slower than its budget.
+
+Together these should reach the 26x needed, with room to spare; each phase is measured with the
+bench before the next.
+
+## Questions for the owner
+
+1. **Determinism.** Today the same seed and orders give the same world. Phase 4 keeps that for
+   the villagers whatever the core count. Phases 1-3 make the field installs depend on timing,
+   and the off-screen lies on where the camera is - outcomes the same on average, not bit for
+   bit. Recommended: allow that in the game, keep tests deterministic (headless runs count as
+   "nothing on screen", fields wait).
+2. **The target.** Recommended: 100,000 at x8, 60 fps, on 16 cores - or 100,000 at x1-x2 and
+   30,000 at x8, if the first costs too much.
+3. **The order.** Recommended 1 -> 2 -> 3 -> 4: the cheap wins first, and the parallel step last
+   because it is the biggest change and gains the most once the rest is lean.

@@ -447,6 +447,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 }) {
                     // Surf breaking on the shore.
                     palette::mix(pal.ground[g as usize][0], [214, 224, 230], 0.6)
+                } else if is_water(g) && scene.ruts && pal.rain > 0.0 && (hash2(x as u32, y as u32, flicker) & 63) < (4.0 * pal.rain).ceil() as u32 {
+                    // Rain rippling the water, as it does the puddles: the
+                    // harder it rains, the more.
+                    palette::mix(pal.ground[g as usize][lvl as usize], [220, 228, 234], 0.5)
                 } else {
                     pal.ground[g as usize][lvl as usize]
                 }

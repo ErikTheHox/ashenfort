@@ -36,6 +36,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 | [camps-plan.md](camps-plan.md) | Plan (2026-11-18): companies' camps at night, camps that grow and rot, horse pens, towers on walls with their own crews |
 | [ui-and-clearance-plan.md](ui-and-clearance-plan.md) | Plan (2026-11-18): start with 50, clearing sites as work, and a leaner interface - pictures and colours in place of text |
+| [performance-plan.md](performance-plan.md) | Research and plan (2026-11-18): 100,000 villagers on 16+ cores - measured costs, lies off screen and zoomed out, a parallel villager step |
 | [audio-plan.md](audio-plan.md) | Research and plan (2026-11-18): music and sound effects generated with AI (ElevenLabs), played with kira |
 | [giants-plan.md](giants-plan.md) | Plan (2026-11-18): giants that break walls, ballistas and their bolts, repairs |
 | [save-load-plan.md](save-load-plan.md) | Plan (2026-11-18): save and load (one save, one autosave), the Esc menu with settings and key bindings, the title menu and the loading screen |

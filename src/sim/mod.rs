@@ -1054,9 +1054,13 @@ impl Game {
         }
     }
 
-    /// What a carpenter's should make next, if anything: of barrels (for the
-    /// first BARRELS_COUNTED in every store that keeps food, and a few for each brewery),
-    /// carts and horse carts (for the people), whichever falls furthest short.
+    /// What a carpenter's should make next, if anything: of barrels, carts and
+    /// horse carts, whichever falls furthest short. Each grows with the people,
+    /// but no further than they are used: barrels the first BARRELS_COUNTED in
+    /// each main store - the hall, storehouses and warehouses, not a barn, a
+    /// garrison or a kitchen tent - and four for each brewery; carts one for
+    /// each logistics hauler and CARTS_LOOSE more; horse carts as many as the
+    /// logistics centers' rails hold horses.
     pub fn carpentry(&self) -> Option<Cargo> {
         self.carpentry_but(0)
     }
@@ -1064,14 +1068,17 @@ impl Game {
     /// As `carpentry`, leaving out the goods switched off (`Building::off`).
     pub fn carpentry_but(&self, off: u64) -> Option<Cargo> {
         let breweries = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Brewery).count() as u32;
-        let larders = self.store_list().iter().filter(|&&s| self.buildings[s as usize].as_ref().is_some_and(|b| b.kind().store_room(Cargo::Food as usize) > 0)).count() as u32;
+        let built = |kinds: &[Kind]| self.buildings.iter().flatten().filter(|b| b.built && kinds.contains(&b.kind())).count() as u32;
+        let (stores, centers) = (built(&[Kind::TownHall, Kind::Storehouse, Kind::Warehouse]), built(&[Kind::Logistics]));
         let pop = self.pop as u32;
         [
-            (Cargo::Barrels, self.barrels, larders * BARRELS_COUNTED + breweries * 4),
-            (Cargo::Carts, self.carts + self.carts_out[0], pop / CART_PEOPLE),
-            (Cargo::HorseCarts, self.horse_carts + self.carts_out[1], pop / HORSE_CART_PEOPLE),
+            (Cargo::Barrels, self.barrels, (pop / BARREL_PEOPLE).min(stores * BARRELS_COUNTED) + breweries * 4),
+            (Cargo::Carts, self.carts + self.carts_out[0], (pop / CART_PEOPLE).min(CARTS_LOOSE + centers * Kind::Logistics.jobs() as u32)),
+            (Cargo::HorseCarts, self.horse_carts + self.carts_out[1], (pop / HORSE_CART_PEOPLE).min(centers * RAIL_SPOTS.len() as u32)),
         ]
         .into_iter()
+        // (Backwards, so that barrels win a tie: `max_by` keeps the last.)
+        .rev()
         .filter(|&(c, have, want)| have < want && self.stock(c) < self.capacity(c) && off & (1 << c as u64) == 0)
         .max_by(|a, b| (1.0 - a.1 as f32 / a.2 as f32).total_cmp(&(1.0 - b.1 as f32 / b.2 as f32)))
         .map(|(c, ..)| c)

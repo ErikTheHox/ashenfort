@@ -212,7 +212,9 @@ impl Game {
         if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (30.0, 70.0)) {
             return;
         }
-        let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market && !bulk(b)).map(at).filter(far_off).collect();
+        // (A drain mill's crew is there for a while only: it gets neither a
+        // barn nor a house beside it.)
+        let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && !matches!(b.kind(), Kind::Market | Kind::DrainMill) && !bulk(b)).map(at).filter(far_off).collect();
         if afford(Kind::Storehouse) && stores_coming == 0 && !remote.is_empty() && self.found_warehouse(Kind::Storehouse, &remote, &stores) {
             return;
         }
@@ -223,7 +225,7 @@ impl Game {
             .buildings
             .iter()
             .flatten()
-            .filter(|b| b.kind().jobs() > 0 && !matches!(b.kind(), Kind::Farm | Kind::Market | Kind::Well | Kind::Graveyard | Kind::Logistics))
+            .filter(|b| b.kind().jobs() > 0 && !matches!(b.kind(), Kind::Farm | Kind::Market | Kind::Well | Kind::Graveyard | Kind::Logistics | Kind::DrainMill))
             .map(at)
             .filter(|p| (p.0 - centre.0).hypot(p.1 - centre.1) > town + REMOTE_HOME && homes_at.iter().all(|h| (h.0 - p.0).hypot(h.1 - p.1) > REMOTE_HOME_NEAR))
             .collect();
