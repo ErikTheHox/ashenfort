@@ -2948,3 +2948,105 @@ fn the_dead_climb_a_wall_slowly() {
     let walk = (WALL_WIDTH / SKELETON_SPEED) as u32;
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
+
+/// The army's interface, driven as a player would: a click on a spearmen's
+/// garrison opens its panel; `-` and `+` set the size five at a time, never
+/// under five nor over what it houses; `HIRE` raises the company and picks
+/// it out. A click on one of its soldiers picks it out; `HOLD` holds it;
+/// `MOVE` and a click on the map send it there; `JOIN` and a click on
+/// another company's soldier brings that company's soldiers into it.
+#[test]
+fn companies_are_hired_and_ordered_from_their_panels() {
+    use final_defense::render::Frame;
+    use final_defense::sim::war::{Duty, Order};
+    use final_defense::ui::{Input, Session};
+    let mut session = Session::new(64, 64);
+    session.game = bare_game(64);
+    let game = &mut session.game;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(40);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 40);
+    }
+    game.coin = 3_000;
+    (session.cam.x, session.cam.y, session.cam.zoom) = (256.0, 340.0, 1);
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    let mut click = |s: &mut Session, (x, y): (i32, i32)| {
+        s.frame(&Input { mx: x, my: y, left_pressed: true, left_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: x, my: y, ..Default::default() }, 0.0, &mut world, &mut ui);
+    };
+    let on_map = |s: &Session, x: f32, y: f32| s.cam.to_frame(w, h, x, y);
+    let button = |s: &Session, label: &str| s.army_button(w as i32, h as i32, label).unwrap_or_else(|| panic!("no {label} button"));
+    let soldier_of = |s: &Session, c: u32| s.game.soldiers.iter().find(|x| x.company == c && x.duty == Duty::Line).map(|x| (x.x, x.y)).unwrap();
+    let run_to = |s: &mut Session, ticks: u32| {
+        for _ in 0..ticks {
+            s.game.tick();
+        }
+    };
+    // The garrison's panel.
+    let at = on_map(&session, 256.0, 400.0);
+    click(&mut session, at);
+    assert_eq!(session.pinned, Some(g), "the garrison's panel is open");
+    assert_eq!(session.hire_size, HIRE_SIZE);
+    let (less, more) = (button(&session, "-"), button(&session, "+"));
+    click(&mut session, more);
+    click(&mut session, more);
+    assert_eq!(session.hire_size, HIRE_SIZE + 2 * HIRE_STEP, "five more a click");
+    for _ in 0..10 {
+        click(&mut session, less);
+    }
+    assert_eq!(session.hire_size, HIRE_STEP, "never under five");
+    for _ in 0..20 {
+        click(&mut session, more);
+    }
+    assert_eq!(session.hire_size as u32, GARRISON_SIZE, "nor over what it houses");
+    for _ in 0..10 {
+        click(&mut session, less);
+    }
+    assert_eq!(session.hire_size, 10);
+    let hire = button(&session, "HIRE");
+    click(&mut session, hire);
+    assert_eq!(session.game.companies.len(), 1, "hired");
+    let first = session.game.companies[0].id;
+    assert_eq!((session.game.companies[0].size, session.picked), (10, Some(first)), "of ten, and picked out");
+    // A second company of five, then the first picked again by a click on a soldier.
+    click(&mut session, less);
+    click(&mut session, hire);
+    let second = session.game.companies[1].id;
+    run_to(&mut session, DAY_TICKS / 2);
+    assert_eq!(session.game.soldiers.len(), 15, "both filled");
+    // (The panel closed, the view on the companies.)
+    session.pinned = None;
+    (session.cam.x, session.cam.y) = session.game.companies[0].anchor;
+    let s = soldier_of(&session, first);
+    let at = on_map(&session, s.0, s.1);
+    click(&mut session, at);
+    assert_eq!(session.picked, Some(first), "a click on a soldier picks out the company");
+    // Hold.
+    let hold = button(&session, "HOLD");
+    click(&mut session, hold);
+    assert_eq!(session.game.company(first).unwrap().order, Order::Hold);
+    // Move, to a point on the map.
+    let mv = button(&session, "MOVE");
+    click(&mut session, mv);
+    let to = on_map(&session, 300.0, 330.0);
+    click(&mut session, to);
+    let post = session.game.company(first).unwrap().post;
+    assert!((post.0 - 300.0).abs() < 1.5 && (post.1 - 330.0).abs() < 1.5, "sent where the map was clicked: {post:?}");
+    run_to(&mut session, 400);
+    // Join: the second company's soldiers into the first.
+    let join = button(&session, "JOIN");
+    click(&mut session, join);
+    let s = soldier_of(&session, second);
+    let at = on_map(&session, s.0, s.1);
+    click(&mut session, at);
+    assert_eq!(session.game.companies.len(), 1, "joined into one");
+    let c = session.game.company(first).unwrap();
+    assert_eq!((c.members.len(), c.size), (15, 15), "of both");
+}

@@ -408,8 +408,8 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("market_loose.png"), 6);
         }
         "war" => {
-            // A garrison levied and sent out to its rally flag: the soldiers in
-            // formation by day, and their field camp by night.
+            // Two garrisons' companies hired and met at a rally flag, then
+            // joined: the soldiers in formation by day, their field camp by night.
             let mut game = Game::with_world(World::blank(1024), args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 400.5, y: 512.5, dx: 0.0, dy: 1.0 });
@@ -440,6 +440,15 @@ pub fn run(args: &Args) {
             }
             let mut frame = Frame::new(240, 135);
             let cam = Camera { x: 600.0, y: 520.0, zoom: 1 };
+            // Once raised, the bowmen join the spearmen: one company at the
+            // flag, the spearmen in front and the bowmen behind.
+            for _ in 0..DAY_TICKS / 3 {
+                game.tick();
+            }
+            let ids: Vec<u32> = game.companies.iter().filter(|c| c.home == barracks || c.home == archery).map(|c| c.id).collect();
+            if let [spears, bows] = ids[..] {
+                let _ = game.apply(crate::sim::Command::Join(spears, bows));
+            }
             while game.clock.day_frac() < 0.55 || game.clock.day() < 1 {
                 game.tick();
             }
@@ -1193,11 +1202,31 @@ fn ui_shots(game: Game, args: &Args) {
         }
     }
     session.pinned = None;
-    // The war panel, with a spearmen's garrison levied and its rally flag out.
-    if let Some(g) = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x, y, dx: 0.0, dy: 1.0 }).ok()) {
+    // A spearmen's garrison: its panel, with its card at the right; a
+    // company hired from it, met at its rally flag and picked out, with its
+    // order menu; and the war panel listing it.
+    let barracks = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x, y, dx: 0.0, dy: 1.0 }).ok());
+    if let Some(g) = barracks {
+        for cargo in [Cargo::Spears, Cargo::Shields] {
+            session.game.put(g, cargo, 20);
+        }
+        session.game.coin += 500;
         let _ = session.game.apply(crate::sim::Command::Rally(g, Some((c + 60.0, c + 70.0))));
-        let _ = session.game.apply(crate::sim::Command::Hire(g, 20));
         let _ = session.game.apply(crate::sim::Command::SpawnPoint(Some((c - 60.0, c + 70.0))));
+        session.pinned = Some(g);
+        snap(&mut session, Input { mx: 150, my: 74, ..Default::default() }, "garrison_panel");
+        session.hire_size = 15;
+        let _ = session.game.apply(crate::sim::Command::Hire(g, 15));
+        for _ in 0..DAY_TICKS / 4 {
+            session.game.tick();
+        }
+        snap(&mut session, Input { mx: 60, my: 160, ..Default::default() }, "garrison_hired");
+        session.pinned = None;
+        if let Some(co) = session.game.companies.first() {
+            (session.picked, session.cam.x, session.cam.y) = (Some(co.id), co.anchor.0, co.anchor.1 + 20.0);
+            snap(&mut session, Input { mx: 30, my: 215, ..Default::default() }, "company_orders");
+        }
+        (session.picked, session.cam.x, session.cam.y) = (None, c, c);
     }
     session.war = true;
     snap(&mut session, Input { mx: 250, my: 52, ..Default::default() }, "war_panel");

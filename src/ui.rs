@@ -1,6 +1,7 @@
 //! The player's side of the game: camera, build tools and the HUD. Knows nothing
 //! about windows; it is fed an `Input` each frame and draws into a `Frame`.
 
+mod army;
 mod card;
 use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
@@ -29,6 +30,10 @@ pub enum Tool {
     /// Placing a garrison's rally flag, or the spawn point, on the map.
     Rally(u16),
     SpawnPoint,
+    /// Where a company is to go, or the company that is to join it (the
+    /// company's id).
+    Move(u32),
+    Join(u32),
 }
 
 /// What a click on the war panel does.
@@ -47,16 +52,6 @@ enum WarAct {
     Disband(u32),
 }
 
-/// Where a company is, in a few words.
-fn company_state(c: &crate::sim::war::Company) -> String {
-    let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
-    match (c.formed, c.out) {
-        (false, _) => "AT HOME".to_string(),
-        (true, false) => "TURNED OUT".to_string(),
-        (true, true) if at_post => format!("{} - AT ITS POST", c.order.name()),
-        (true, true) => format!("{} - ON THE MARCH", c.order.name()),
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Key {
@@ -1431,6 +1426,11 @@ pub struct Session {
     /// A villager with a cart, clicked on: where they come from and are going
     /// is shown (by the villager's id).
     pub watched: Option<u32>,
+    /// The company picked out (its id): its soldiers marked, its order menu
+    /// at the bottom left.
+    pub picked: Option<u32>,
+    /// The size of the next company to hire, in a garrison's panel.
+    pub hire_size: u8,
     /// The build menu's open category, if any.
     pub menu: Option<usize>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
@@ -1530,6 +1530,8 @@ impl Session {
             war: false,
             pinned: None,
             watched: None,
+            picked: None,
+            hire_size: HIRE_SIZE,
             menu: None,
             magnified: false,
             zoomed: Frame::new(1, 1),
@@ -1595,6 +1597,7 @@ impl Session {
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
                 Key::Cancel if self.tool == Tool::None && self.watched.is_some() => self.watched = None,
+                Key::Cancel if self.tool == Tool::None && self.picked.is_some() => self.picked = None,
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
@@ -1660,12 +1663,22 @@ impl Session {
             (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)
         });
         let war_hit = self.war_hit(fw as i32, fh as i32, input.mx, input.my);
+        // A garrison's panel, and the picked company's order menu above the build menu.
+        if self.picked.is_some_and(|c| self.game.company(c).is_none()) {
+            self.picked = None;
+        }
+        let army_panels = self.army_panels(fw as i32, fh as i32);
+        let on_army = army_panels.iter().any(|p| p.contains(input.mx, input.my));
+        let army_hit = army_panels.iter().find_map(|p| p.hit(input.mx, input.my));
         let war = self.war_panel(fw as i32, fh as i32);
         let on_war = war.is_some_and(|(x, y, w, h)| (x - PANEL_PAD..x + w + PANEL_PAD).contains(&input.mx) && (y - PANEL_PAD..y + h + PANEL_PAD).contains(&input.my));
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war;
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_army;
         if input.left_pressed {
             if let Some(act) = war_hit {
                 self.war_act(act);
+            }
+            if let Some(act) = army_hit {
+                self.army_act(act);
             }
             let order_hit = on_people && order_row >= 0 && (order_row as usize) < self.game.order.len();
             if on_people && town_row == WAR_LINE {
@@ -1689,8 +1702,14 @@ impl Session {
                 let _ = self.game.apply(Command::Promote(kind));
             }
             match hover.map(|(r, i)| rows[r][i].1) {
-                Some(Button::Pick(tool)) => self.pick(tool),
-                Some(Button::Tab(c)) => self.menu = if self.menu == Some(c) { None } else { Some(c) },
+                Some(Button::Pick(tool)) => {
+                    self.pick(tool);
+                    self.picked = None;
+                }
+                Some(Button::Tab(c)) => {
+                    self.menu = if self.menu == Some(c) { None } else { Some(c) };
+                    self.picked = None;
+                }
                 None => {}
             }
             match speed_hover {
@@ -1865,7 +1884,31 @@ impl Session {
             Tool::None if input.left_pressed && !over_ui && self.game.building_at(wx, wy).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::ChamberOfWar)) => {
                 (self.war, self.pinned) = (!self.war, None);
             }
+            // A company: where it is to go, or the one that is to join it.
+            Tool::Move(c) if input.left_pressed && !over_ui => {
+                if let Err(why) = self.game.apply(Command::Move(c, (wx, wy))) {
+                    self.say(why);
+                }
+                self.tool = Tool::None;
+            }
+            Tool::Join(c) if input.left_pressed && !over_ui => {
+                match self.company_at(wx, wy) {
+                    Some(other) => {
+                        if let Err(why) = self.game.apply(Command::Join(c, other)) {
+                            self.say(why);
+                        }
+                    }
+                    None => self.say("NO COMPANY THERE"),
+                }
+                self.tool = Tool::None;
+            }
+            // A company's soldiers or its flag: picked out, for its orders.
+            Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {
+                self.picked = self.company_at(wx, wy);
+                (self.menu, self.watched) = (None, None);
+            }
             Tool::None if input.left_pressed && !over_ui => {
+                self.picked = None;
                 // A villager with a cart or a horse cart, close under the
                 // click: where it comes from and goes is shown.
                 let near = |n: &&crate::sim::npc::Npc| (n.x - wx).hypot(n.y - wy);
@@ -2032,7 +2075,8 @@ impl Session {
                 }
             }
             // The rally flags and the spawn point; and a flag in hand.
-            self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint).then_some((wx, wy)));
+            self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
+            self.draw_picked(target);
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
@@ -2093,6 +2137,9 @@ impl Session {
             self.draw_card(ui, card, *x, *y, card_hit);
         }
         self.draw_war(ui, war_hit);
+        for p in &army_panels {
+            p.draw(ui, army_hit);
+        }
     }
 
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
@@ -2510,7 +2557,7 @@ impl Session {
             lines.push((line, String::new(), DIM, acts));
         }
         for c in &g.companies {
-            let state = company_state(c);
+            let state = army::company_state(c);
             lines.push(row(&c.name(), format!("{}/{} - {state}", c.members.len(), c.size), INK));
             let mut line = " ".to_string();
             let mut acts = Vec::new();
@@ -2618,11 +2665,13 @@ impl Session {
         }
     }
 
-    /// Rally flags - blue, on a pole - where garrisons' soldiers stand, the
-    /// spawn point as a larger white-and-blue banner, and a flag in hand at
-    /// the cursor while one is being placed.
+    /// Flags on poles: each company's out at its post - red, the picked
+    /// one's gold - the rally point of the garrison whose panel is open
+    /// (blue), the spawn point as a larger white-and-blue banner, and a flag
+    /// in hand at the cursor while one is being placed.
     fn draw_flags(&self, frame: &mut Frame, in_hand: Option<(f32, f32)>) {
-        let flag = |frame: &mut Frame, (x, y): (f32, f32), big: bool| {
+        const BLUE: [u8; 3] = [60, 110, 220];
+        let flag = |frame: &mut Frame, (x, y): (f32, f32), big: bool, cloth: [u8; 3]| {
             let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
             let tall = if big { 9 } else { 6 };
             for dy in 0..tall {
@@ -2631,21 +2680,27 @@ impl Session {
             let (w, h) = if big { (5, 4) } else { (3, 3) };
             for dy in 0..h {
                 for dx in 1..=w {
-                    let colour = if big && (dx + dy) % 2 == 0 { [236, 236, 240] } else { [60, 110, 220] };
+                    let colour = if big && (dx + dy) % 2 == 0 { [236, 236, 240] } else { cloth };
                     frame.put(fx + dx, fy - tall + 1 + dy, colour);
                 }
             }
         };
-        for b in self.game.buildings.iter().flatten() {
-            if let Some(at) = b.rally {
-                flag(frame, at, false);
-            }
+        for c in self.game.companies.iter().filter(|c| c.formed && c.out) {
+            flag(frame, c.post, false, if self.picked == Some(c.id) { [240, 196, 70] } else { [196, 48, 40] });
+        }
+        let open = match self.tool {
+            Tool::Rally(g) => Some(g),
+            _ => self.pinned,
+        };
+        if let Some(at) = open.and_then(|g| self.game.buildings.get(g as usize)?.as_ref()?.rally) {
+            flag(frame, at, false, BLUE);
         }
         if let Some(at) = self.game.spawn_point {
-            flag(frame, at, true);
+            flag(frame, at, true, BLUE);
         }
         if let Some(at) = in_hand {
-            flag(frame, at, self.tool == Tool::SpawnPoint);
+            let cloth = if matches!(self.tool, Tool::Move(_)) { [240, 196, 70] } else { BLUE };
+            flag(frame, at, self.tool == Tool::SpawnPoint, cloth);
         }
     }
 

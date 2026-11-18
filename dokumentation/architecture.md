@@ -495,6 +495,14 @@ let go (`Game::dismiss`: a villager again at the door, the kit put back, a horse
 stable). Travellers hired when the dead come (`hire_mercenaries`) form a garrison's hired swords,
 a company with `hired` set and no size, gone with its last soldier.
 
+The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
+garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
+picked company's order menu (`order_menu`, `Session::picked`), each an `ArmyPanel` of pieces -
+text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
+and hit-tested from the one layout. `Session::company_at` finds the company under a click by its
+soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the map.
+`Session::army_button` finds a button by its label, for tests that drive the panels.
+
 ## Renderer
 
 The world's framebuffer is the window divided by the pixel size (`PIXEL_SCALES`, F2; default 4:

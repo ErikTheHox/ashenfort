@@ -867,6 +867,12 @@ the days to harvest, and the fuel against what winter needs. It is a table: name
 figures at the right, changes as one figure in green or red. It and the war panel can be dragged
 anywhere by any part that is not clicked.
 
+A click on a garrison or a war stable opens its panel at the top left, beside its store's card:
+there companies are hired (`-` `+` for the size, five at a click, then `HIRE`) and its rally
+point set. A click on a company's soldiers, or on its red flag at its post, picks the company
+out - a light point over each soldier, the flag gold - and opens its order menu at the bottom
+left (see [military](military.md)).
+
 While a mine is being placed, the view is tinted green where a mine would have enough to dig and
 red where it would not.
 
