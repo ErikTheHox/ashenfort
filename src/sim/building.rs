@@ -3070,21 +3070,38 @@ impl Building {
     }
 }
 
-/// A pixel of a tannery's work floor, in the building's own coordinates: a
-/// honeycomb of round pits 6 px apart, every other row half a pit along,
-/// each with a clay rim (lit toward the light) and its own dye; clay floor
-/// between them.
+/// A pixel of a tannery's work floor, in the building's own coordinates:
+/// along the shed's side a honeycomb of round pits 6.5 px apart in two
+/// staggered columns, each with a clay rim (lit toward the light) and a dye
+/// of its own; beyond them the walkway the tanners go round on, and the end
+/// toward the door left open, trodden floor like the ground between pits.
 fn tan_pit(u: f32, v: f32, lit: bool, seed: u32) -> u8 {
-    let col = ((u - 14.0) / 6.0).round();
-    let shift = if (col as i32).rem_euclid(2) == 1 { 3.0 } else { 0.0 };
-    let row = ((v + 13.0 - shift) / 6.0).round();
-    let (cu, cv) = (14.0 + col * 6.0, -13.0 + shift + row * 6.0);
-    let d2 = (u + 0.5 - cu).powi(2) + (v + 0.5 - cv).powi(2);
-    if d2 < 4.5 {
+    // Past the walkway, a smaller column against the floor's far edge.
+    if u > 24.9 {
+        let row = ((v + 11.0) / 5.0).round();
+        let cv = -11.0 + row * 5.0;
+        let d2 = if cv > 10.0 { f32::MAX } else { (u + 0.5 - 27.5).powi(2) + (v + 0.5 - cv).powi(2) };
+        return if d2 < 3.2 {
+            M_DYE + (hash2(2, row as i32 as u32, seed) % DYES as u32) as u8
+        } else if d2 < 6.0 {
+            if lit { M_VAT } else { M_RUST + 1 }
+        } else {
+            M_YARD
+        };
+    }
+    if u > 21.8 {
+        return M_YARD;
+    }
+    let col = ((u - 12.0) / 6.5).round().clamp(0.0, 1.0);
+    let shift = if col == 1.0 { 3.25 } else { 0.0 };
+    let row = ((v + 12.5 - shift) / 6.5).round();
+    let (cu, cv) = (12.0 + col * 6.5, -12.5 + shift + row * 6.5);
+    let d2 = if cv > 10.0 { f32::MAX } else { (u + 0.5 - cu).powi(2) + (v + 0.5 - cv).powi(2) };
+    if d2 < 6.0 {
         M_DYE + (hash2(col as i32 as u32, row as i32 as u32, seed) % DYES as u32) as u8
-    } else if d2 < 8.5 {
+    } else if d2 < 10.5 {
         if lit { M_VAT } else { M_RUST + 1 }
     } else {
-        M_RUST
+        M_YARD
     }
 }
