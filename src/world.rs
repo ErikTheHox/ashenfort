@@ -1710,6 +1710,23 @@ impl World {
 
     /// Wear left by one footstep: the two-by-two pixels under the foot, and a
     /// little on the ring of pixels round them.
+    /// `times` footsteps at once, as one (a step standing for several, off screen).
+    pub fn footstep_times(&mut self, x: i32, y: i32, times: u8) {
+        if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
+            return;
+        }
+        let (x, y) = (x as usize - 1, y as usize - 1);
+        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            self.add_wear(x + dx, y + dy, WEAR_STEP.saturating_mul(times));
+        }
+        for k in 0..2 {
+            self.add_wear(x - 1, y + k, WEAR_SPILL.saturating_mul(times));
+            self.add_wear(x + 2, y + k, WEAR_SPILL.saturating_mul(times));
+            self.add_wear(x + k, y - 1, WEAR_SPILL.saturating_mul(times));
+            self.add_wear(x + k, y + 2, WEAR_SPILL.saturating_mul(times));
+        }
+    }
+
     pub fn footstep(&mut self, x: i32, y: i32) {
         if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
             return;

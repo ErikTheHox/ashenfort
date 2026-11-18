@@ -3157,9 +3157,14 @@ fn a_far_drain_mill_gets_no_house_or_barn() {
     game.set_stock(Cargo::Food, 5_000);
     game.set_stock(Cargo::Wood, 600);
     game.autonomy = true;
-    run(&mut game, 4 * DAY_TICKS);
+    // (Its crew comes and goes, as a far workplace's does: it had one at some point.)
+    let mut crewed = false;
+    for _ in 0..4 * DAY_TICKS / 100 {
+        run(&mut game, 100);
+        crewed |= game.npcs.iter().any(|n| n.job == mill);
+    }
     let (mx, my) = { let m = game.buildings[mill as usize].as_ref().unwrap(); (m.pose.x, m.pose.y) };
-    assert!(game.npcs.iter().any(|n| n.job == mill), "the mill has its crew");
+    assert!(crewed, "the mill had its crew");
     let near = |k: Kind| game.buildings.iter().flatten().any(|b| b.kind() == k && (b.pose.x - mx).hypot(b.pose.y - my) < 250.0);
     assert!(!near(Kind::House), "no house by the drain mill");
     assert!(!near(Kind::Storehouse), "no barn by the drain mill");

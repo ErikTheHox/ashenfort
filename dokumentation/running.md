@@ -314,14 +314,19 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 
 ## Measured performance
 
-Development machine (24 threads), `--scenario bench`, 10,290 villagers on the 8192×8192 map,
-paced at speed ×8:
+Development machine (24 threads), `--scenario bench` on the 16,384 px map, paced at speed ×8,
+daytime (2,400 ticks), 2026-11-19 (`dokumentation/performance-plan.md`). The bench runs as the
+window does: no tick waits for the fields, and with the screen on the town's middle at 1:1 the
+villagers off it are stepped every 8th tick. `FD_HOUSES=n` sets the town's size (2,000 houses,
+about 10,000 people, by default); `FD_LOD=0` steps everyone every tick.
+
+| Villagers | Tick, mean (median) | With `FD_LOD=0` | Before the plan |
+|---|---|---|---|
+| 10,400 | 1.8 ms (1.4) | 3.2 ms (2.8) | 6.8 ms (5.7) |
+| 30,900 | 4.1 ms (3.6) | 8.4 ms (8.1) | 21.0 ms (19.0) |
 
 | | |
 |---|---|
-| Simulation tick | mean 1.05 ms, 99th percentile 4.2 ms, worst 65 ms (once, at set-up) |
-| Needed at ×8 and 60 fps | 2.7 ticks per frame |
-| Frame at 480×270 | 5–7 ms depending on zoom (smoke is the largest part) |
-| Frame at each wheel step, 1080p (2026-11-18, the Linux VM's 4 threads) | 4 ms at 480×270 (in), 9 ms at 960×540, 32 / 30 / 27 / 36 ms at 1920×1080, 1:1 to 1:8 (the ground pass is most of it, on all cores) |
-| Map generation | about 2 s |
-| Map-wide flow field | about 450 ms, on a background thread, every 30 s of game time |
+| Needed at ×8 and 60 fps | 2.7 ticks per frame, after drawing it (9-12 ms at 480×270) |
+| Map generation | about 35-40 s |
+| Map-wide flow field | about 2.2 s, on the fields' own threads, every 1,800 ticks |

@@ -413,6 +413,15 @@ meeting point once a spell (`Game::gang_spots`); each chunk's loose stones are l
 kept up to date (`World::stone_lists`). Farms look at their calendar at their own turn
 (`FARM_CALENDAR_SPREAD`) and their sweeps begin on every core at once.
 
+**What cannot be seen is worked out less** (`performance-plan.md`). In the window the game
+knows the part of the map on screen (`Game::view`, a `View` with a margin). A villager only
+walking, playing, idling, at home or chatting who is off it is stepped every `LOD_OFF_SCREEN`
+ticks - zoomed out from 1:4, on screen too, every 2 to 8 - and that step stands for the ticks
+between (`Npc::lod`): it walks that far along its path, drifts that far, counts its timers and
+turns through them; its footsteps fall every 2 px at twice the wear. Anyone at work is stepped
+every tick. A villager asleep, chatting or waiting dozes (`Npc::doze`): passed over until the
+tick it wakes, or until something changes its state. Off in tests (`Game::lod` false).
+
 Houses have no field. The walk home from a hub is that hub's field traced from the house door
 and reversed; the walk from a hut out to a tree or a hunting ground is the hut's field traced
 from that spot and reversed. So every trip a villager makes is a short trace through an existing

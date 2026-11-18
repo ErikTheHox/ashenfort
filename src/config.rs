@@ -1257,3 +1257,8 @@ pub const TICK_BUDGET_MS: f32 = 8.0;
 /// A farm looks at its calendar every FARM_CALENDAR_SPREAD rounds of 20 ticks, at its own turn,
 /// so a new day's sweeps are spread out rather than all begun in one tick.
 pub const FARM_CALENDAR_SPREAD: u64 = 4;
+
+/// Off screen a villager only walking or idling is stepped every LOD_OFF_SCREEN ticks, that many
+/// ticks' worth at once; LOD_MARGIN world pixels round the screen count as on it.
+pub const LOD_OFF_SCREEN: u64 = 8;
+pub const LOD_MARGIN: f32 = 48.0;

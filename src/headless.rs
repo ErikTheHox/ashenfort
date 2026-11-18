@@ -1756,7 +1756,9 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     let (mut houses, mut farms, mut pits) = (0, 0, 0);
     // Rings of houses, a fire pit every so often, farms beyond.
     let mut radius = 50.0;
-    while houses < 2000 && radius < 900.0 {
+    // (FD_HOUSES sets the town's size: 2,000 houses, about 10,000 people, by default.)
+    let want: u32 = std::env::var("FD_HOUSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
+    while houses < want && radius < 4000.0 {
         let count = (std::f32::consts::TAU * radius / 22.0) as u32;
         for k in 0..count {
             let angle = k as f32 / count as f32 * std::f32::consts::TAU + radius * 0.37;
@@ -1793,8 +1795,12 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
 
     // Paced like real play at the top speed, so background work has the same
     // time to finish as it would in the game.
-    // (And, as in the window, a tick never waits for the background fields.)
+    // (And, as in the window, a tick never waits for the background fields;
+    // and with the screen on the town's middle at 1:1, those off it are
+    // stepped as the window steps them.)
     game.never_wait = true;
+    game.lod = std::env::var("FD_LOD").map_or(true, |v| v != "0");
+    game.view = Some(crate::sim::View::of(cx, cy, 480.0, 270.0, 1));
     let total = if args.ticks == 0 { DAY_TICKS as u64 } else { args.ticks };
     let pace = std::time::Duration::from_secs_f64(1.0 / (TICKS_PER_SEC * SPEEDS[SPEEDS.len() - 1]) as f64);
     let mut times: Vec<f64> = Vec::with_capacity(total as usize);

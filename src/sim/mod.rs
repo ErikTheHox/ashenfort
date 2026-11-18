@@ -407,6 +407,15 @@ pub struct Game {
     /// they come out the same every time.
     #[serde(skip)]
     pub never_wait: bool,
+    /// In the window: the part of the map on screen, and whether villagers
+    /// out of it are stepped less often (`Game::lod_period`). Off in tests.
+    #[serde(skip)]
+    pub view: Option<View>,
+    #[serde(skip)]
+    pub lod: bool,
+    /// The markets, listed once a tick.
+    #[serde(skip)]
+    pub(crate) markets: Vec<u16>,
     /// Each children's gang's meeting point for its spell (`pick_play_spot`).
     #[serde(skip)]
     pub(crate) gang_spots: std::collections::HashMap<(u32, u64), (f32, f32)>,
@@ -587,6 +596,9 @@ impl Game {
             market_food: 0,
             gang_spots: Default::default(),
             never_wait: false,
+            view: None,
+            lod: false,
+            markets: Vec::new(),
             taverns: Vec::new(),
             wells: Vec::new(),
             graveyards: Vec::new(),
@@ -706,6 +718,7 @@ impl Game {
         self.towers.clear();
         self.night_beat.clear();
         self.market = None;
+        self.markets.clear();
         let mut hands = 0;
         // The stores' room, once a tick, and what of each good there is.
         // (In one pass over the buildings, not one per good.)
@@ -713,7 +726,8 @@ impl Game {
         self.market_food = 0;
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref() else { continue };
-            if (b.built && self.hall != Some(i as u16)) || self.hall == Some(i as u16) {
+            // (Only a store has room: the rest are passed over at once.)
+            if b.kind().is_store() && ((b.built && self.hall != Some(i as u16)) || self.hall == Some(i as u16)) {
                 for c in 0..GOODS {
                     self.rooms[c] += b.room(c);
                 }
@@ -761,6 +775,9 @@ impl Game {
                 Kind::Tavern => self.night_beat.extend([i as u16, i as u16]),
                 Kind::FirePit => self.night_beat.push(i as u16),
                 _ => {}
+            }
+            if b.kind() == Kind::Market {
+                self.markets.push(i as u16);
             }
             if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {
                 self.market = Some(i as u16);
@@ -3079,6 +3096,27 @@ fn nearest(list: &[u16], buildings: &[Option<Building>], fields: &[Option<Field>
         }
     }
     best
+}
+
+/// The part of the map the player sees, with a margin round it, and every
+/// how many ticks villagers on it are stepped (more, zoomed far out).
+#[derive(Clone, Copy, Debug)]
+pub struct View {
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+    pub period: u64,
+}
+
+impl View {
+    /// The view of a camera at (cx, cy) showing `w` x `h` world pixels:
+    /// with a margin of LOD_MARGIN, and stepped every tick up to 1:2, every
+    /// other at 1:4, every 4th at 1:8, every 8th from 1:16 out.
+    pub fn of(cx: f32, cy: f32, w: f32, h: f32, zoom: i32) -> View {
+        let (hw, hh) = (w / 2.0 + LOD_MARGIN, h / 2.0 + LOD_MARGIN);
+        View { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh, period: (zoom.max(1) as u64 / 2).clamp(1, LOD_OFF_SCREEN) }
+    }
 }
 
 /// The threads the flow fields are worked out on, in the background: a pool
