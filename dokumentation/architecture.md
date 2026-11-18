@@ -637,7 +637,14 @@ the 4 px cells along it and change ways round the hall's yards.) The hall's two 
 (`Game::found_hall_yards`), and goods it does not keep go to the nearest store that does
 (`Game::put_near`). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
 over the stores; `Game::capacity` is the sum of their room, adding up every building, so the hot
-paths use `Game::rooms`, worked out once a tick by `take_stock`. `take_stock` also lists the
+paths use `Game::rooms`, worked out once a tick by `take_stock`. A store's site holds only what
+it is built of and is not counted; `finish` counts what is left of that once it stands, and
+`bulldoze` takes from the counters only what a built store (or the hall) held - before
+2026-11-19 the leftovers were never counted and taking them out ran the wood counter below nought
+(`tests/sim.rs`: `a_finished_store_counts_its_leftover_wood`). Arms and armour made go first to
+the nearest garrison gathering them with room (`nearest_store`), and a garrison draws its kit
+from any store holding a load (`plan_hauls`). `horses_wanted` counts a war stable's riders still to
+raise; `feed_horses` serves war stables first. `take_stock` also lists the
 pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for.
 A load with nowhere to go stays off the list - a full town's every house with logs from its
 clearing, on the list, made each errand look at thousands of them (2026-11-18: a 10,000-villager

@@ -50,8 +50,11 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::FirePit => vec![(Wood, 6)],
         Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
         Kind::Brewery => vec![(Barrels, 4)],
-        Kind::Weaponsmith => vec![(Iron, 6), (Coal, 3)],
-        Kind::Arrowsmith => vec![(Iron, 6)],
+        // (Coal for the forge once there is iron to forge, so the furnaces
+        // are not left without; iron for arrowheads only while it makes them.)
+        Kind::Weaponsmith if b.goods[Iron as usize] >= 2 => vec![(Iron, 6), (Coal, 3)],
+        Kind::Weaponsmith => vec![(Iron, 6)],
+        Kind::Arrowsmith if matches!(b.making, Arrows | Bolts) => vec![(Iron, 6)],
         Kind::Smelter => vec![(Coal, 6)],
         Kind::Tannery => vec![(Wood, 3)],
         Kind::Stable => horses(b.horses as u32),

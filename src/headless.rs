@@ -236,6 +236,9 @@ pub fn run(args: &Args) {
                     };
                     let at = |c: Cargo| stable.and_then(|g| game.buildings[g as usize].as_ref()).map_or(0, |b| b.goods[c as usize]);
                     let horses_at = stable.and_then(|g| game.buildings[g as usize].as_ref()).map_or(0, |b| b.horses);
+                    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Stable) {
+                        println!("   horse farm: workers {} wanted {} horses {} horsed {} yard clear {} stored {} hay {} | horses wanted {}", b.workers, b.wanted, b.horses, b.horsed, b.yard_clear, b.stored, b.goods[Cargo::Hay as usize], game.horses_wanted());
+                    }
                     println!(
                         "day {day:>2} pop {:>3} riders {riders:>2} | horses {} at stable {horses_at} farms {} | swords {} ({}) bows {} ({}) arrows {} ({}) | iron {} ore {} coal {} | iron mine {} smelter {} coal mine {} charcoal {} weaponsmith {} arrowsmith {} | coin {}",
                         game.pop, game.horses, count(Kind::Stable), game.stock(Cargo::Swords), at(Cargo::Swords), game.stock(Cargo::Bows), at(Cargo::Bows), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), at(Cargo::Arrows) + at(Cargo::WoodArrows),
@@ -247,6 +250,12 @@ pub fn run(args: &Args) {
             for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Weaponsmith) {
                 println!("weaponsmith: workers {} wanted {} making {:?} input {} iron {} coal {} made {:?}", b.workers, b.wanted, b.making, b.input, b.goods[Cargo::Iron as usize], b.goods[Cargo::Coal as usize], b.made);
             }
+            for b in game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Smelter | Kind::CharcoalBurner)) {
+                println!("{}: workers {} wanted {} input {} kiln {} stored {} ore {} coal {} made {:?}", b.kind().name(), b.workers, b.wanted, b.input, b.kiln, b.stored, b.goods[Cargo::IronOre as usize], b.goods[Cargo::Coal as usize], b.made);
+            }
+            let day = game.clock.day();
+            let adults = game.npcs.iter().filter(|n| !n.guest && n.adult(day)).count();
+            println!("adults {adults} homeless {} jobless {} | horses wanted {}", game.homeless(), game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE).count(), game.horses_wanted());
             println!("wood {} armament {:?} wants {:?}", game.wood, game.armament(Kind::Weaponsmith), game.arm_wants(Kind::Weaponsmith));
             println!("end of summer: {riders} raiders (five by day {first:?})");
         }

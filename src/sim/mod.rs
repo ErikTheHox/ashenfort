@@ -927,6 +927,9 @@ impl Game {
                 (have < want).then_some((i, want - have))
             })
             .collect();
+        // A war stable's riders are mounted first.
+        let mut wanted = wanted;
+        wanted.sort_by_key(|&(i, _)| self.buildings[i].as_ref().is_none_or(|b| b.kind() != Kind::WarStable));
         for (to, short) in wanted {
             for _ in 0..short {
                 let Some(at) = self.buildings[to].as_ref().map(|b| (b.pose.x, b.pose.y)) else { break };
