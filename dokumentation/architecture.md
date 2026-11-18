@@ -399,8 +399,19 @@ Fields cover a window around their building: 144 cells for farms, pits and mines
 town hall and for woodcutters', foragers' and hunters' huts, whose people range far. The town hall has a
 second field covering the whole map, for newcomers walking in; it is large (4 million cells,
 about half a second to build), so it runs on its own slow schedule. All fields are built on
-background threads from a snapshot of the cost grid and installed at a fixed later tick, which
-keeps the simulation deterministic.
+background threads - a pool of their own (half the cores), so a long job never holds up the
+tick's or the frame's own parallel work - from a snapshot of the cost grid. In tests and headless
+runs they are installed at a fixed later tick, waiting if need be, which keeps the simulation
+deterministic; in the window (`Game::never_wait`) whatever has finished is installed and the rest
+on a later tick, so a tick never stalls. A round rebuilds every field whose ground changed (a
+building placed), and at most `HUB_FIELDS_IN_TURN` others in turn for the roads worn since.
+
+**Frame budget.** A frame ticks the game only for `TICK_BUDGET_MS`; when more ticks are owed the
+game runs slower instead of the frame rate dropping. **Per-tick figures**: the stores' room for
+each good and the markets' food are counted once a tick (`take_stock`); a children's gang's
+meeting point once a spell (`Game::gang_spots`); each chunk's loose stones are listed once and
+kept up to date (`World::stone_lists`). Farms look at their calendar at their own turn
+(`FARM_CALENDAR_SPREAD`) and their sweeps begin on every core at once.
 
 Houses have no field. The walk home from a hub is that hub's field traced from the house door
 and reversed; the walk from a hut out to a tree or a hunting ground is the hut's field traced

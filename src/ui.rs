@@ -2186,8 +2186,15 @@ impl Session {
         // Simulation.
         if !self.paused {
             self.ticks_owed += dt * TICKS_PER_SEC as f32 * SPEEDS[self.speed] as f32;
+            // As many ticks as are owed - but only as long as the frame has
+            // time for them (TICK_BUDGET_MS): past that the game runs slower
+            // rather than the picture stuttering.
             let n = (self.ticks_owed as u32).min(40);
-            for _ in 0..n {
+            let start = std::time::Instant::now();
+            for k in 0..n {
+                if k > 0 && start.elapsed().as_secs_f32() * 1000.0 > TICK_BUDGET_MS {
+                    break;
+                }
                 self.game.tick();
             }
             // If the machine cannot keep up, slow the game rather than fall behind.
