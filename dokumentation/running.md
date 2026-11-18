@@ -181,7 +181,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 128 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 131 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -299,6 +299,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 109. A spearmen's company posted by a ballista with no crew sends two of its men to work it, and the giant that comes is brought down with its bolts.
 110. A tower's and a ballista's own crews eat from their stores, which the haulers keep in meals: a week on, both crews are whole and none has starved.
 111. The sim notes what there is to hear: in a fight with the dead, bows loosed, arrows striking and the dead falling; unheard, only the latest are kept.
+112. A baker leaving the bakery of an evening, with bread there and room in the home pantry, carries a load home, and it goes into the pantry.
 
 ## Measured performance
 

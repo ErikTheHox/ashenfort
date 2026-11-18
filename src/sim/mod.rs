@@ -2838,7 +2838,7 @@ impl Game {
 }
 
 /// What a farm's yard holds, in the order of `Building::yard`.
-const YARD_GOODS: [Cargo; 6] = [Cargo::Milk, Cargo::Meat, Cargo::Hides, Cargo::Honey, Cargo::Yarn, Cargo::Hay];
+pub(crate) const YARD_GOODS: [Cargo; 6] = [Cargo::Milk, Cargo::Meat, Cargo::Hides, Cargo::Honey, Cargo::Yarn, Cargo::Hay];
 
 /// How many can work at a building just now: its jobs, and on a farm that is
 /// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
