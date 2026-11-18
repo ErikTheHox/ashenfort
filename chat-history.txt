@@ -2077,3 +2077,4 @@ The chopping of trees still looks somewhat bad, maybe wee need a map of all tree
 2026-11-18 21:44 UTC  PR #105: Night sounds: no hens or dogs, quieter at night
 2026-11-18 21:48 UTC  PR #106: F flips a building front to back
 2026-11-18 21:55 UTC  PR #107: Groups near each other camp together
+2026-11-18 22:03 UTC  PR #108: Tent cities: the homeless pitch free tents beyond the town and sleep in them
