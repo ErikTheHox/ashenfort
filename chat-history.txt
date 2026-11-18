@@ -1726,3 +1726,4 @@ Answered:
 2026-11-18 12:27 UTC  PR #64: The game menu on Esc, settings and key bindings
 2026-11-18 12:35 UTC  PR #65: Town plan, phase 4: the nearer worker takes over
 2026-11-18 12:50 UTC  PR #66: Carts, phase 1: a bigger logistics center
+2026-11-18 12:58 UTC  PR #67: Giants: wall-breakers among the dead; broken walls raised again
