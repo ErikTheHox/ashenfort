@@ -446,17 +446,20 @@ impl Game {
                 continue;
             }
             // Pier straight out from the shore: the way with the most water
-            // along it, door turned to the land.
+            // along it, door turned to the land - onto water wide enough to fish.
             let mut ways: Vec<(usize, f32, f32)> = DIRS
                 .iter()
                 .map(|&(dx, dy)| {
                     let len = ((dx * dx + dy * dy) as f32).sqrt();
                     let (ux, uy) = (dx as f32 / len, dy as f32 / len);
-                    let wet = (4..22).filter(|&r| {
-                        let (px, py) = ((x + ux * r as f32) as i32, (y + uy * r as f32) as i32);
+                    let at = |r: i32| ((x + ux * r as f32) as i32, (y + uy * r as f32) as i32);
+                    let wet = |&r: &i32| {
+                        let (px, py) = at(r);
                         self.world.inside(px, py) && is_water(self.world.ground[self.world.idx(px as usize, py as usize)])
-                    });
-                    (wet.count(), ux, uy)
+                    };
+                    let count = (4..22).filter(wet).count();
+                    let wide = (4..22).find(wet).is_some_and(|r| self.water_at_least(at(r), DOCK_WATER));
+                    (if wide { count } else { 0 }, ux, uy)
                 })
                 .collect();
             ways.sort_by_key(|w| std::cmp::Reverse(w.0));
@@ -464,6 +467,25 @@ impl Game {
                 let pose = Pose { mirror: false, span: 0, kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
                 if wet > 0 && self.free_ground(&pose) {
                     return self.place(pose).is_ok();
+                }
+            }
+        }
+        false
+    }
+
+    /// Is the water at a pixel one body of at least `least` pixels?
+    fn water_at_least(&self, (x, y): (i32, i32), least: usize) -> bool {
+        let w = &self.world;
+        let n = w.size as i32;
+        let mut seen = std::collections::HashSet::from([(x, y)]);
+        let mut stack = vec![(x, y)];
+        while let Some((x, y)) = stack.pop() {
+            for (px, py) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                if px >= 0 && py >= 0 && px < n && py < n && is_water(w.ground[w.idx(px as usize, py as usize)]) && seen.insert((px, py)) {
+                    if seen.len() >= least {
+                        return true;
+                    }
+                    stack.push((px, py));
                 }
             }
         }

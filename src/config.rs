@@ -378,6 +378,8 @@ pub const DOCK_REACH: f32 = 200.0;
 /// A fishing boat rows out from the pier and back at BOAT_PACE pixels a tick.
 pub const BOAT_PACE: f32 = 1.0;
 pub const DOCK_SPACING: f32 = 150.0;
+/// A fishing dock is founded only on water of at least this many pixels in one body.
+pub const DOCK_WATER: usize = 2000;
 pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
 pub const SALMON_CATCH: u8 = 3;
 pub const PEOPLE_PER_DOCK: usize = 20;

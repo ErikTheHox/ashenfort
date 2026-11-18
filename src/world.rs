@@ -322,6 +322,8 @@ const TILT_SPAN: f32 = 3500.0;
 const LAKE_DEEP: f32 = 0.02;
 const LAKE_RAGGED: f32 = 0.004;
 const LAKE_SHORE: f32 = 0.0015;
+/// Water in a patch smaller than this many pixels - about a house - is marsh.
+const SMALL_LAKE: usize = 400;
 /// No lake stands this high: up in the mountains a hollow stays dry.
 const LAKE_HIGH: f32 = 0.45;
 const MARSH_REACH: f32 = 110.0;
@@ -905,6 +907,7 @@ impl World {
         for course in &courses {
             w.lay_river(course);
         }
+        w.drop_small_lakes();
         w.keep_drainable_marsh();
 
         // Whatever the noise gave, there is always coal and iron near the start:
@@ -936,6 +939,78 @@ impl World {
         }
         w.scatter_stones(s);
         w
+    }
+
+    /// No pond smaller than a house: a patch of water under SMALL_LAKE pixels
+    /// is marsh instead, and so is the sand shore round it once it borders
+    /// no water.
+    fn drop_small_lakes(&mut self) {
+        let n = self.size;
+        let mut seen = vec![0u64; (n * n).div_ceil(64)];
+        let mut mark = |i: usize| {
+            let fresh = seen[i / 64] & (1 << (i % 64)) == 0;
+            seen[i / 64] |= 1 << (i % 64);
+            fresh
+        };
+        let around = |i: usize| {
+            let (x, y) = (i % n, i / n);
+            [(x > 0).then(|| i - 1), (x + 1 < n).then(|| i + 1), (y > 0).then(|| i - n), (y + 1 < n).then(|| i + n)].into_iter().flatten()
+        };
+        let (mut stack, mut patch, mut shore) = (Vec::new(), Vec::new(), Vec::new());
+        for start in 0..n * n {
+            if !is_water(self.ground[start]) || !mark(start) {
+                continue;
+            }
+            stack.push(start);
+            patch.clear();
+            let mut count = 0;
+            while let Some(i) = stack.pop() {
+                count += 1;
+                if count < SMALL_LAKE {
+                    patch.push(i);
+                }
+                for j in around(i) {
+                    if is_water(self.ground[j]) && mark(j) {
+                        stack.push(j);
+                    }
+                }
+            }
+            if count < SMALL_LAKE {
+                for &i in &patch {
+                    self.ground[i] = G_MARSH;
+                    shore.extend(around(i).filter(|&j| self.ground[j] == G_SAND));
+                }
+            }
+        }
+        // The shore left behind: each stretch of sand that borders no water now.
+        let mut sand = Vec::new();
+        for start in shore {
+            if self.ground[start] != G_SAND {
+                continue;
+            }
+            sand.clear();
+            sand.push(start);
+            self.ground[start] = G_MARSH;
+            let (mut k, mut wet) = (0, false);
+            while k < sand.len() && sand.len() < SMALL_LAKE * 4 {
+                let i = sand[k];
+                k += 1;
+                for j in around(i) {
+                    if self.ground[j] == G_SAND {
+                        self.ground[j] = G_MARSH;
+                        sand.push(j);
+                    } else if is_water(self.ground[j]) {
+                        wet = true;
+                    }
+                }
+            }
+            // A beach that runs on to open water, or a long one, stays sand.
+            if wet || k < sand.len() {
+                for &i in &sand {
+                    self.ground[i] = G_SAND;
+                }
+            }
+        }
     }
 
     /// Marsh only where it can be drained: a patch of marsh that touches no

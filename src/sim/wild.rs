@@ -31,6 +31,9 @@ const RAYS: [(f32, f32); 16] = [
     (0.924, -0.383),
 ];
 
+/// How far round a felled crown the canopy is tidied (`Game::tidy_canopy`).
+const TIDY_REACH: i32 = 8;
+
 impl Game {
     fn region_of(&self, x: f32, y: f32) -> usize {
         let per_row = self.world.size / GAME_REGION;
@@ -481,7 +484,9 @@ impl Game {
             }
         }
         if cleared > 0 {
+            cleared += self.tidy_canopy(cx, cy, reach);
             // A crown can lie across chunks: each of them walks quicker now.
+            let r = r + TIDY_REACH;
             let top = self.world.size as i32 - 1;
             for (px, py) in [(cx - r, cy - r), (cx + r, cy - r), (cx - r, cy + r), (cx + r, cy + r)] {
                 self.world.touch(px.clamp(0, top) as usize, py.clamp(0, top) as usize);
@@ -494,6 +499,74 @@ impl Game {
             self.plant_sapling(cx, cy);
         }
         ((cleared * WOOD_PER_TREE as u32 + TREE_PIXELS / 2) / TREE_PIXELS).clamp(1, WOOD_CARRY as u32) as u8
+    }
+
+    /// After a felling, the crowns round the hole as if grown that way: scraps
+    /// of crown under SCRAP pixels left standing about it come down (not
+    /// saplings), and the new edge is shaded as a crown's edge is - lit
+    /// where it faces north-west, a dark rim where it faces south-east.
+    /// Returns the pixels taken down.
+    fn tidy_canopy(&mut self, cx: i32, cy: i32, reach: f32) -> u32 {
+        const SCRAP: usize = 6;
+        let r = reach.ceil() as i32 + TIDY_REACH;
+        let leafy = |w: &World, x: i32, y: i32| w.inside(x, y) && w.canopy[w.idx(x as usize, y as usize)] != 0;
+        let mut taken = 0;
+        let mut seen = std::collections::HashSet::new();
+        for y in cy - r..=cy + r {
+            for x in cx - r..=cx + r {
+                if !leafy(&self.world, x, y) || !seen.insert((x, y)) {
+                    continue;
+                }
+                // The scrap, unless it runs on out of the square or past SCRAP.
+                let mut part = vec![(x, y)];
+                let (mut k, mut big) = (0, false);
+                while k < part.len() && !big {
+                    let (px, py) = part[k];
+                    k += 1;
+                    for (qx, qy) in [(px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)] {
+                        if leafy(&self.world, qx, qy) && seen.insert((qx, qy)) {
+                            part.push((qx, qy));
+                            big |= part.len() >= SCRAP || (qx - cx).abs() > r || (qy - cy).abs() > r;
+                        }
+                    }
+                }
+                let sapling = |&(px, py): &(i32, i32)| self.saplings.iter().any(|s| (s.0 as i32, s.1 as i32) == (px, py));
+                if big || part.iter().any(sapling) {
+                    continue;
+                }
+                for &(px, py) in &part {
+                    let i = self.world.idx(px as usize, py as usize);
+                    self.world.canopy[i] = 0;
+                    taken += 1;
+                }
+            }
+        }
+        // The new edge, round the hole.
+        let edge = reach + 1.5;
+        for y in cy - r..=cy + r {
+            for x in cx - r..=cx + r {
+                let (dx, dy) = ((x - cx) as f32, (y - cy) as f32);
+                if dx * dx + dy * dy > edge * edge || !leafy(&self.world, x, y) {
+                    continue;
+                }
+                // Which way the open ground lies from here.
+                let (mut ox, mut oy) = (0, 0);
+                for (qx, qy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                    if !leafy(&self.world, x + qx, y + qy) {
+                        (ox, oy) = (ox + qx, oy + qy);
+                    }
+                }
+                if (ox, oy) == (0, 0) {
+                    continue;
+                }
+                let lit = (-ox - oy) as f32 / ((ox * ox + oy * oy) as f32).sqrt() / 1.414;
+                let shade = if lit > 0.28 { 0 } else if lit < 0.05 { 2 } else { 1 };
+                let i = self.world.idx(x as usize, y as usize);
+                let base = (self.world.canopy[i] - 1) / 3 * 3 + 1;
+                self.world.canopy[i] = base + shade;
+            }
+        }
+        taken
     }
 
     /// Is there a tree here to fell? With `any`, whatever stands; without,

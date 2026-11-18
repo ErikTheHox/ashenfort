@@ -115,7 +115,9 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
   starting glade) and runs downhill to the sea or off the map's edge. Wherever enough of it
   gathers there is a river: streams rise in the mountains and hills, join, and grow wider
   toward their mouths, wandering in meanders. Water runs round the start, so no river comes
-  through the starting glade. Fishing docks stand on rivers' banks, or on a lake's.
+  through the starting glade. Fishing docks stand on rivers' banks, or on a lake's; the
+  villagers found one only on water of at least 2,000 pixels in one body. No pond is smaller
+  than a house: water in a patch under 400 pixels is marsh, and so is its sand shore.
 - **Streams** (since 2026-11-18): above each river runs its stream, from a trickle one or two
   pixels wide to a brook four or five wide, widening into the river. A stream rising below a
   mountain starts up its side: up to 80 px of white water running down between the rock
@@ -208,6 +210,8 @@ they hold puddles. Ruts are only to look at: they change nobody's way or pace.
 
 Trees grow back on land that is left alone, and woodcutters plant a sapling wherever they fell a
 tree. A sapling takes two years to become a full-grown tree; young trees are not cut.
+Felling tidies the crowns round the hole: scraps of crown under 6 pixels left standing come down
+too (saplings stay), and the new edge is shaded as a crown's edge is.
 
 The land rises and falls: slopes are shaded faintly, lit from the north-west, and snow settles
 on the heights first and lies there longest. Every roof face is shaded by the way it faces a light in the north-west. Buildings and trees
