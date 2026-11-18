@@ -14,6 +14,8 @@ pub(super) struct Cell {
     pub have: u32,
     pub room: u32,
     pub flow: Option<Flow>,
+    /// A workshop's product the player can switch off (true: switched off).
+    pub off: Option<bool>,
 }
 
 /// A card, laid out: its width and height, the title, the tags under it,
@@ -127,7 +129,7 @@ impl Session {
             let mut cells: Vec<Cell> = Cargo::ALL
                 .iter()
                 .filter(|&&c| b.room(c as usize) > 0 && (pinned || b.goods[c as usize] > 0 || b.flow[c as usize] == Flow::Pull))
-                .map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: b.room(c as usize), flow: Some(b.flow[c as usize]) })
+                .map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: b.room(c as usize), flow: Some(b.flow[c as usize]), off: None })
                 .collect();
             // Under the cursor, what it holds first, then what it gathers and has none of.
             if !pinned {
@@ -185,11 +187,11 @@ impl Session {
                 lines.push((format!("KITCHEN GARDEN: {} FOOD THIS YEAR, {} LAST YEAR", b.made[0], b.made[1]), DIM));
             }
             // Fuel (as wood), water carried home if it is far, and the pantry's food.
-            let mut cells = vec![Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None }];
+            let mut cells = vec![Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None }];
             if b.water > WELL_REACH {
-                cells.push(Cell { cargo: Cargo::Water, have: b.goods[Cargo::Water as usize], room: HOUSE_WATER, flow: None });
+                cells.push(Cell { cargo: Cargo::Water, have: b.goods[Cargo::Water as usize], room: HOUSE_WATER, flow: None, off: None });
             }
-            cells.extend(Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None }));
+            cells.extend(Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None }));
             let footer = if pinned { "CLICK AGAIN TO CLOSE" } else { "CLICK TO PIN" };
             return Some(Card { title: kind.name().to_string(), tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned });
         }
@@ -213,7 +215,7 @@ impl Session {
             if have == 0 {
                 tags.push((format!("WAITING FOR {}", c.name()), WARN));
             }
-            cells.push(Cell { cargo: c, have, room: keep, flow: None });
+            cells.push(Cell { cargo: c, have, room: keep, flow: None, off: None });
         }
         if builders > 0 {
             tags.push((format!("{builders} BUILDING"), GOOD));
@@ -238,17 +240,26 @@ impl Session {
         // A workshop: its sacks to work on, and what it has made.
         if let Some((from, to, need, _, _)) = g.recipe_of(i) {
             if need > 0 {
-                cells.push(Cell { cargo: from, have: b.input as u32, room: 0, flow: None });
+                cells.push(Cell { cargo: from, have: b.input as u32, room: 0, flow: None, off: None });
                 if b.input < need && b.workers > 0 {
                     tags.push((format!("SHORT OF {}", from.name()), WARN));
                 }
             }
-            cells.push(Cell { cargo: to, have: b.made() as u32, room: made_room, flow: None });
+            cells.push(Cell { cargo: to, have: b.made() as u32, room: made_room, flow: None, off: None });
+        }
+        // A workshop that makes several things: each of them, which the
+        // player can switch off (and on again) by clicking it.
+        for &c in products(kind) {
+            let off = b.off & (1 << c as u64) != 0;
+            match cells.iter_mut().find(|cell: &&mut Cell| cell.cargo == c) {
+                Some(cell) => cell.off = Some(off),
+                None => cells.push(Cell { cargo: c, have: 0, room: 0, flow: None, off: Some(off) }),
+            }
         }
         // Its own output and its yard, waiting to be carried off.
         for (c, n) in g.held(b) {
             if !cells.iter().any(|cell: &Cell| cell.cargo == c) {
-                cells.push(Cell { cargo: c, have: n as u32, room: made_room, flow: None });
+                cells.push(Cell { cargo: c, have: n as u32, room: made_room, flow: None, off: None });
             }
         }
         if cells.iter().any(|c| c.room > 0 && c.have >= c.room) {
@@ -263,12 +274,12 @@ impl Session {
             if let Some(cell) = cells.iter_mut().find(|cell| cell.cargo == c) {
                 cell.have += have;
             } else {
-                cells.push(Cell { cargo: c, have, room: keep, flow: None });
+                cells.push(Cell { cargo: c, have, room: keep, flow: None, off: None });
             }
         }
         // A market's stalls.
         if kind == Kind::Market {
-            cells.extend(Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None }));
+            cells.extend(Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None }));
         }
         if kind.jobs() > 0 && b.workers == 0 {
             tags.push(("NOBODY WORKS HERE".to_string(), WARN));
@@ -345,6 +356,14 @@ impl Session {
             if let Some(flow) = cell.flow {
                 draw_mark(frame, cx + art::ICON - 6, cy + art::ICON - 6, flow, card.pinned);
             }
+            // A product switched off: greyed, crossed out.
+            if cell.off == Some(true) {
+                frame.rect_blend(cx, cy, art::ICON, art::ICON, [40, 30, 24], 150);
+                for k in 0..art::ICON {
+                    frame.put(cx + k, cy + k, [200, 60, 50]);
+                    frame.put(cx + art::ICON - 1 - k, cy + k, [200, 60, 50]);
+                }
+            }
         }
         py += card.rows() * CELL_H;
         // The closing line: what the good under the mouse is and does, else the hint.
@@ -356,6 +375,8 @@ impl Session {
                         let how = if b.policy[cell.cargo as usize] == Flow::Auto { " (AUTO)" } else { " (SET)" };
                         format!("{} {}{room} - {}{how}", cell.cargo.name(), cell.have, flow_word(flow))
                     }
+                    _ if cell.off == Some(true) => format!("{} - NOT MADE HERE: CLICK TO MAKE IT AGAIN", cell.cargo.name()),
+                    _ if cell.off == Some(false) && card.pinned => format!("{} {}{room} - CLICK TO STOP MAKING IT HERE", cell.cargo.name(), cell.have),
                     _ => format!("{} {}{room}", cell.cargo.name(), cell.have),
                 }
             }
@@ -364,5 +385,16 @@ impl Session {
         if !close.is_empty() {
             text(frame, px, py + 2, &close, ink(DIM));
         }
+    }
+}
+
+/// What a workshop that makes several things can make, each of which can be
+/// switched off on its card.
+pub(super) fn products(kind: Kind) -> &'static [Cargo] {
+    match kind {
+        Kind::Carpenter => &[Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts],
+        Kind::Weaponsmith => &[Cargo::Spears, Cargo::Shields, Cargo::Swords, Cargo::Mail],
+        Kind::Arrowsmith => &[Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows],
+        _ => &[],
     }
 }

@@ -411,6 +411,11 @@ impl Npc {
 }
 
 /// What a workshop has made and not yet sent off.
+/// The goods a workshop is not to make (`Building::off`).
+fn off_of(g: &Game, job: u16) -> u64 {
+    g.buildings.get(job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.off)
+}
+
 fn b_stored(game: &Game, job: u16) -> u8 {
     game.buildings.get(job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.stored)
 }
@@ -934,7 +939,7 @@ impl Game {
             // on whatever is wanted most.
             Kind::Carpenter => {
                 let b = self.buildings[job as usize].as_ref()?;
-                let to = if b.stored > 0 { b.making } else { self.carpentry()? };
+                let to = if b.stored > 0 { b.making } else { self.carpentry_but(b.off)? };
                 Some(match to {
                     Cargo::Carts => (Cargo::Wood, Cargo::Carts, 3, 1, CART_TICKS),
                     Cargo::HorseCarts => (Cargo::Wood, Cargo::HorseCarts, 5, 1, HORSE_CART_TICKS),
@@ -946,7 +951,7 @@ impl Game {
             // when a batch is done.
             kind @ (Kind::Weaponsmith | Kind::Arrowsmith) => {
                 let b = self.buildings[job as usize].as_ref()?;
-                let to = if b.stored > 0 { b.making } else { self.armament(kind)? };
+                let to = if b.stored > 0 { b.making } else { self.armament_but(kind, b.off)? };
                 Some(match to {
                     Cargo::Spears => (Cargo::Wood, Cargo::Spears, 1, 1, SPEAR_TICKS),
                     Cargo::Shields => (Cargo::Wood, Cargo::Shields, 2, 1, SHIELD_TICKS),
@@ -1013,8 +1018,8 @@ impl Game {
             // A brewery needs a barrel, brought to it, for every batch.
             Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
-            Kind::Carpenter => b.stored > 0 || (self.carpentry().is_some() && self.can_process(b, self.recipe_of(job))),
-            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => b.stored > 0 || (self.armament(b.kind()).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Carpenter => b.stored > 0 || (self.carpentry_but(b.off).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => b.stored > 0 || (self.armament_but(b.kind(), b.off).is_some() && self.can_process(b, self.recipe_of(job))),
             // More horses while mines want their pairs or horse carts their
             // horses - and while the herd is fed.
             // (First, its pen is to be cleared.)
@@ -1994,8 +1999,8 @@ impl Game {
         let made = self.recipe_of(n.job);
         // A carpenter's, a weaponsmith's or an arrowsmith's stops once nothing more is wanted.
         let unwanted = match self.kind_of(n.job) {
-            Some(Kind::Carpenter) => self.carpentry().is_none(),
-            Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker)) => b_stored(self, n.job) == 0 && self.armament(kind).is_none(),
+            Some(Kind::Carpenter) => self.carpentry_but(off_of(self, n.job)).is_none(),
+            Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker)) => b_stored(self, n.job) == 0 && self.armament_but(kind, off_of(self, n.job)).is_none(),
             _ => false,
         };
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {

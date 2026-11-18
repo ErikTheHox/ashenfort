@@ -1436,6 +1436,12 @@ pub struct Session {
     anchor: Option<(f32, f32)>,
     /// A wall or moat being drawn out (`Draft`).
     draft: Option<Draft>,
+    /// The goods whose makers are listed (the top bar's goods, clicked), and,
+    /// as last drawn, the goods under the mouse in the top bar and the
+    /// list's rows (where on the screen, which building).
+    pub detail: Option<Vec<Cargo>>,
+    top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
+    detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     message: String,
     message_time: f32,
     ticks_owed: f32,
@@ -1489,7 +1495,8 @@ fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw:
         .iter()
         .map(|(label, _)| {
             let (key, name) = key_and_name(label);
-            17 + text_width(name) + 2 * CHAR_W + text_width(key) + 10
+            // (Room for how many stand: "SMITHY (2)".)
+            17 + text_width(name) + text_width(" (99)") + 2 * CHAR_W + text_width(key) + 10
         })
         .max()
         .unwrap_or(0)
@@ -1524,6 +1531,9 @@ impl Session {
             mirror: false,
             anchor: None,
             draft: None,
+            detail: None,
+            top_goods: Default::default(),
+            detail_rows: Default::default(),
             message: String::new(),
             message_time: 0.0,
             ticks_owed: 0.0,
@@ -1585,6 +1595,7 @@ impl Session {
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
                 Key::Cancel if self.draft.is_some() => self.draft = None,
+                Key::Cancel if self.detail.is_some() => self.detail = None,
                 // (Taken up by the wall tool, below.)
                 Key::Confirm => {}
                 Key::Cancel => self.tool = Tool::None,
@@ -1648,8 +1659,21 @@ impl Session {
         let war_hit = self.war_hit(fw as i32, fh as i32, input.mx, input.my);
         let war = self.war_panel(fw as i32, fh as i32);
         let on_war = war.is_some_and(|(x, y, w, h)| (x - PANEL_PAD..x + w + PANEL_PAD).contains(&input.mx) && (y - PANEL_PAD..y + h + PANEL_PAD).contains(&input.my));
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war;
+        // The list of where a good is made: a row under the mouse, if any.
+        let detail_row = self.detail_rows.borrow().iter().find(|&&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my)).map(|r| r.4);
+        let on_detail = self.detail.is_some() && self.detail_rows.borrow().iter().any(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y - LINE..y + h + LINE).contains(&input.my));
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_detail;
         if input.left_pressed {
+            // A good in the top bar clicked: where it is made, listed (or the
+            // list put away); a row of the list clicked: that building shown.
+            let top = self.top_goods.borrow().clone();
+            if let Some(goods) = top {
+                self.detail = if self.detail.as_ref() == Some(&goods) { None } else { Some(goods) };
+            } else if let Some(i) = detail_row
+                && let Some(b) = self.game.buildings[i as usize].as_ref()
+            {
+                (self.cam.x, self.cam.y) = (b.pose.x, b.pose.y);
+            }
             if let Some(act) = war_hit {
                 self.war_act(act);
             }
@@ -1662,6 +1686,13 @@ impl Session {
                 self.moving = Some((Panel::War, input.mx - x, input.my - y));
             } else if let (true, false, Some((x, y, ..))) = (on_people && town_row != WAR_LINE, order_hit, town.as_ref()) {
                 self.moving = Some((Panel::Town, input.mx - x, input.my - y));
+            }
+            // A workshop's product clicked: switched off, or on again.
+            if let (Some(shop), Some(cargo)) = (self.pinned, card_hit)
+                && let Some(b) = self.game.buildings[shop as usize].as_ref().filter(|b| card::products(b.kind()).contains(&cargo))
+            {
+                let on = b.off & (1 << cargo as u64) != 0;
+                let _ = self.game.apply(Command::Product(shop, cargo, on));
             }
             if let (Some(store), Some(cargo)) = (self.pinned, card_hit)
                 && let Some(policy) = self.game.buildings[store as usize].as_ref().filter(|b| b.kind().is_store()).map(|b| b.policy[cargo as usize])
@@ -2079,6 +2110,10 @@ impl Session {
             self.draw_card(ui, card, *x, *y, card_hit);
         }
         self.draw_war(ui, war_hit);
+        if self.detail.is_none() {
+            self.detail_rows.borrow_mut().clear();
+        }
+        self.draw_detail(ui);
     }
 
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
@@ -2745,7 +2780,9 @@ impl Session {
         // (Room on the right too for the frame, thicker than the pad.)
         let w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 } + 2 * NOTE_PAD + 3;
         let row_h = art::ICON + 2;
-        let h = LINE + rows.len() as i32 * row_h + 2 * NOTE_PAD - 2;
+        let hint = "CLICK: WHERE IT IS MADE";
+        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3);
+        let h = LINE + rows.len() as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
         let fw = frame.w as i32;
         let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
         let ty = TOP_BAR + 3;
@@ -2764,6 +2801,69 @@ impl Session {
             text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, ink(colour));
             text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), ink(DIM));
         }
+        text(frame, x0, y0 + LINE + rows.len() as i32 * row_h, hint, ink(DIM));
+    }
+
+    /// The buildings that make these goods, those that made most this year
+    /// first: a panel at the left; a row clicked shows that building.
+    fn draw_detail(&self, frame: &mut Frame) {
+        let Some(goods) = self.detail.as_ref() else { return };
+        let g = &self.game;
+        // (The kitchen gardens together, as one row; nothing that made none.)
+        let mut gardens = (0u32, 0u32);
+        let mut rows: Vec<(u16, String, u32)> = g
+            .buildings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| {
+                let b = b.as_ref().filter(|b| b.built)?;
+                let makes = makes(g, b);
+                if !makes.iter().any(|c| goods.contains(c)) {
+                    return None;
+                }
+                if b.kind().is_home() {
+                    gardens = (gardens.0 + 1, gardens.1 + b.made[0]);
+                    return None;
+                }
+                (b.made[0] > 0).then(|| (i as u16, b.kind().name().to_string(), b.made[0]))
+            })
+            .collect();
+        if gardens.1 > 0 {
+            rows.push((crate::sim::building::NONE, format!("KITCHEN GARDENS OF {} HOUSES", gardens.0), gardens.1));
+        }
+        rows.sort_by_key(|r| std::cmp::Reverse(r.2));
+        let total: u32 = rows.iter().map(|r| r.2).sum();
+        let title = if goods.len() > 1 { "FOOD".to_string() } else { goods[0].name().to_string() };
+        let head = format!("WHERE THE {title} IS MADE - {total} THIS YEAR");
+        let shown: Vec<&(u16, String, u32)> = rows.iter().take(14).collect();
+        let lines: Vec<String> = shown.iter().map(|(i, name, made)| {
+            let Some(b) = g.buildings.get(*i as usize).and_then(|b| b.as_ref()) else { return format!("{name} - {made}") };
+            let (cx, cy) = g.centre();
+            let (dx, dy) = (b.pose.x - cx, b.pose.y - cy);
+            let d = dx.hypot(dy);
+            let way = if d < 60.0 { "IN THE MIDDLE".to_string() } else {
+                let ns = if dy < -d * 0.38 { "NORTH" } else if dy > d * 0.38 { "SOUTH" } else { "" };
+                let ew = if dx > d * 0.38 { "EAST" } else if dx < -d * 0.38 { "WEST" } else { "" };
+                let dash = if !ns.is_empty() && !ew.is_empty() { "-" } else { "" };
+                format!("{:.0} PX {ns}{dash}{ew}", d)
+            };
+            format!("{name} - {made} - {way}")
+        }).collect();
+        let w = lines.iter().map(|l| text_width(l)).chain([text_width(&head), text_width("ESC CLOSES - CLICK A ROW TO SEE IT")]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
+        let h = (lines.len() as i32 + 2 + rows.is_empty() as i32) * LINE + 2 * NOTE_PAD;
+        let (x, y) = (4, TOP_BAR + 4);
+        art::note_box(frame, x, y, w, h);
+        text(frame, x + NOTE_PAD, y + NOTE_PAD, &head, ink(INK));
+        let mut hits = Vec::new();
+        for (k, line) in lines.iter().enumerate() {
+            let ly = y + NOTE_PAD + LINE * (k as i32 + 1);
+            let over = (x..x + w).contains(&self.mouse.0) && (ly..ly + LINE).contains(&self.mouse.1);
+            text(frame, x + NOTE_PAD, ly, line, ink(if over { GOOD } else { DIM }));
+            hits.push((x, ly, w, LINE, shown[k].0));
+        }
+        let foot = if rows.is_empty() { "NOTHING MAKES IT YET - ESC CLOSES" } else { "ESC CLOSES - CLICK A ROW TO SEE IT" };
+        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * (lines.len() as i32 + 1), foot, ink(DIM));
+        *self.detail_rows.borrow_mut() = hits;
     }
 
     fn draw_hud(&self, frame: &mut Frame, rows: &[Vec<(&str, Button)>; 2], layouts: [&Layout; 2], hover: Option<(usize, usize)>, speed_hover: Option<i32>) {
@@ -2877,6 +2977,10 @@ impl Session {
             }
             x += w + 4;
         }
+        *self.top_goods.borrow_mut() = match tip {
+            Some((_, Tip::Goods(goods))) => Some(goods.clone()),
+            _ => None,
+        };
         match tip {
             Some((_, Tip::Goods(goods))) => self.draw_goods_table(frame, goods),
             Some((ix, Tip::Lines(lines))) => {
@@ -2924,6 +3028,11 @@ impl Session {
                         let (key, name) = key_and_name(label);
                         draw_picture(frame, building_icon(kind), bx + 2, by + 2, 1);
                         text(frame, bx + 17, by + (h - CHAR_H) / 2, name, colour);
+                        // How many of it stand (built or going up), after its name.
+                        let standing = kind.map_or(0, |k| g.buildings.iter().flatten().filter(|b| b.kind() == k).count());
+                        if standing > 0 {
+                            text(frame, bx + 17 + text_width(name), by + (h - CHAR_H) / 2, &format!(" ({standing})"), DIM);
+                        }
                         // (Clear of the plank's iron band.)
                         text(frame, bx + w - 10 - text_width(key), by + (h - CHAR_H) / 2, key, DIM);
                         if active {
@@ -3037,4 +3146,28 @@ impl Session {
             }
         }
     }
+}
+
+/// What a building makes, for the list of where a good is made: its own
+/// output, a farm's crops and herd, a house's garden, a woodcutter's wood.
+fn makes(g: &Game, b: &crate::sim::building::Building) -> Vec<Cargo> {
+    let mut v: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().collect();
+    match b.kind() {
+        Kind::Woodcutter => v.push(Cargo::Wood),
+        Kind::Hunter => v.push(Cargo::Food),
+        Kind::Dock => v.push(Cargo::Fish),
+        Kind::House => v.push(Cargo::Food),
+        Kind::Farm => {
+            if let Some(s) = b.sweep.as_ref() {
+                if s.crop >= crate::world::CATTLE {
+                    v.extend([Cargo::Milk, Cargo::Meat, Cargo::Hides]);
+                } else {
+                    v.push(crate::sim::npc::crop_cargo(s.crop));
+                }
+            }
+        }
+        _ => {}
+    }
+    let _ = g;
+    v
 }

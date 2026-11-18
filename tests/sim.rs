@@ -2829,3 +2829,27 @@ fn the_dead_climb_a_wall_slowly() {
     let walk = (WALL_WIDTH / SKELETON_SPEED) as u32;
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
+
+/// A workshop's product switched off on its card is not made there: a
+/// carpenter told not to make barrels makes something else, or nothing.
+#[test]
+fn a_product_switched_off_is_not_made() {
+    let mut game = bare_game(65);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 210.0, 300.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let carpenter = game.place_built(pose(Kind::Carpenter, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Barrels, 0);
+    assert_eq!(game.recipe_of(carpenter).map(|r| r.1), Some(Cargo::Barrels), "barrels are wanted most");
+    game.apply(Command::Product(carpenter, Cargo::Barrels, false)).unwrap();
+    let to = game.recipe_of(carpenter).map(|r| r.1);
+    assert!(to != Some(Cargo::Barrels), "switched off, it makes something else, or nothing: {to:?}");
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.barrels, 0, "no barrels made");
+    game.apply(Command::Product(carpenter, Cargo::Barrels, true)).unwrap();
+    assert_eq!(game.recipe_of(carpenter).map(|r| r.1), Some(Cargo::Barrels), "and on again");
+}
