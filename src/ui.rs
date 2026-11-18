@@ -185,7 +185,8 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
             ("F7 BOWMEN", Tool::Build(Kind::Archery)),
             ("F8 SPEARMEN", Tool::Build(Kind::Barracks)),
             ("F12 SWORDSMEN", Tool::Build(Kind::Swordsmen)),
-            ("WALL", Tool::Build(Kind::Wall)),
+            ("WOODEN WALL", Tool::Build(Kind::Wall)),
+            ("STONE WALL", Tool::Build(Kind::StoneWall)),
             ("MOAT", Tool::Build(Kind::Moat)),
             ("GATEHOUSE", Tool::Build(Kind::Gate)),
             ("TOWER", Tool::Build(Kind::Tower)),
@@ -1300,7 +1301,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
         Kind::Barracks => &["RAISES COMPANIES OF SPEARMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
         Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
-        Kind::Wall => &["A PALISADE: PRESS WHERE IT STARTS, DRAG TO WHERE IT ENDS, DRAG ITS MIDDLE MARKER TO BEND IT - ENTER BUILDS", "ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - A GATEHOUSE WHERE A ROAD CROSSES - 6 WOOD A SECTION"],
+        Kind::Wall => &["AN EARTHWORK WITH A PALISADE: PRESS WHERE IT STARTS, DRAG TO WHERE IT ENDS, DRAG ITS MIDDLE MARKER TO BEND IT - ENTER BUILDS", "THE DEAD CLIMB ITS SLOPE - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 10 WOOD A SECTION"],
+        Kind::StoneWall => &["LAID AS A WOODEN WALL: THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN", "ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::DrainMill => &["BY THE RIVER, AT A MARSH: ITS CREW THROWS UP A DIKE AND DIGS THE DITCHES, THEN THE MARSH DRIES - ABOUT A YEAR", "DRAINED, IT IS POLDER: THE RICHEST FARMLAND, FOR FARMS ALONE"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
@@ -1375,6 +1377,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Tannery) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
+        Some(Kind::StoneWall) => &ICONS[Cargo::Stone as usize],
         Some(Kind::Moat | Kind::DrainMill) => &ICONS[Cargo::Water as usize],
         Some(Kind::Tower) => &ICONS[Cargo::Bows as usize],
         Some(Kind::Ballista) => &ICONS[Cargo::Bolts as usize],
@@ -1923,12 +1926,12 @@ impl Session {
             // marker. Enter, or a click on it away from the markers, builds
             // it; a right click or Esc drops it. Started on a wall, a moat is
             // dug along the whole of that wall at one click.
-            Tool::Build(kind @ (Kind::Wall | Kind::Moat)) => {
+            Tool::Build(kind @ (Kind::Wall | Kind::StoneWall | Kind::Moat)) => {
                 let on_wall = (kind == Kind::Moat && self.draft.is_none())
                     .then(|| self.game.building_at(wx, wy))
                     .flatten()
                     .and_then(|i| self.game.line_of(i))
-                    .filter(|&l| self.game.lines[l as usize].as_ref().is_some_and(|l| l.kind == Kind::Wall));
+                    .filter(|&l| self.game.lines[l as usize].as_ref().is_some_and(|l| l.kind.wall_line()));
                 let grab = 4.0 * self.cam.zoom.max(1) as f32;
                 let confirm = input.keys.contains(&Key::Confirm);
                 if let Some(l) = on_wall {
@@ -2110,7 +2113,7 @@ impl Session {
         if !matches!(self.tool, Tool::Build(_)) {
             self.anchor = None;
         }
-        if !matches!(self.tool, Tool::Build(Kind::Wall | Kind::Moat)) {
+        if !matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Moat)) {
             self.draft = None;
         }
 
@@ -2151,7 +2154,7 @@ impl Session {
                 &mut *world
             };
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
-            if matches!(self.tool, Tool::Build(Kind::Wall | Kind::Gate | Kind::Tower)) {
+            if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Tower)) {
                 self.draw_dead_route(target);
             }
             for (pose, problem) in ghost.iter().skip(1) {
@@ -2173,13 +2176,10 @@ impl Session {
                 for (pose, _) in &plan.gates {
                     self.draw_ghost(pose, ok, target);
                 }
-                // What it costs, or why it cannot be built.
-                let wood = plan.sections.len() as u32 * plan.kind.wood_cost() + plan.gates.len() as u32 * Kind::Gate.wood_cost();
-                let gates = if plan.gates.is_empty() { String::new() } else { format!(" - {} GATEHOUSE{}", plan.gates.len(), if plan.gates.len() > 1 { "S" } else { "" }) };
-                note = Some(match plan.error {
-                    Some(why) => (why.to_string(), WARN),
-                    None => (format!("{} {:.0} PX - {} SECTIONS{gates} - {wood} WOOD", plan.kind.name(), plan.len, plan.sections.len()), if wood > self.game.wood { WARN } else { INK }),
-                });
+                // Why it cannot be built, if it cannot (no tooltip otherwise).
+                if let Some(why) = plan.error {
+                    note = Some((why.to_string(), WARN));
+                }
             }
             // The markers of a wall being drawn out: its ends, and the one
             // halfway that bends it.
@@ -2467,7 +2467,7 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
-            Kind::Bridge | Kind::Wall | Kind::Gate | Kind::Moat => kind.name().to_string(),
+            Kind::Bridge | Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
@@ -3423,7 +3423,7 @@ impl Session {
                 text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, ink(*colour));
             }
         } else if matches!(self.tool, Tool::Build(_)) {
-            let hint = if matches!(self.tool, Tool::Build(Kind::Wall | Kind::Moat)) {
+            let hint = if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Moat)) {
                 match self.draft {
                     None => "PRESS WHERE IT STARTS - A MOAT: OR CLICK A WALL",
                     Some(d) if d.b.is_none() => "DRAG, OR CLICK, WHERE IT ENDS",

@@ -1042,7 +1042,11 @@ pub fn run(args: &Args) {
             for g in gate {
                 game.finish(g);
             }
-            lay(&mut game, (280.0, 120.0), None, (450.0, 260.0), true);
+            // (The slanting one of stone.)
+            let plan = game.plan_line(Kind::StoneWall, (280.0, 120.0), None, (450.0, 260.0), false);
+            if let Err(e) = game.place_line(plan, true) {
+                println!("  could not lay a stone wall: {e}");
+            }
             // A tower set on the first wall east of its gatehouse, staffed
             // with a crew of its own.
             let tower = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: 215.5, y: 205.5, dx: 0.0, dy: 1.0 });

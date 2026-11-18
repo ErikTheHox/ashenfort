@@ -113,6 +113,9 @@ pub const COST_YARD: u32 = 160;
 /// moat at MOAT_WADE_PACE; on their way a cell of wall or moat costs them
 /// COST_CLIMB, so they rather go by a gatehouse near by.
 pub const COST_CLIMB: u32 = 240;
+/// A cell shut by a stone wall costs the dead COST_STONE: they go by any
+/// other way, and come to the wall only where there is none, for a giant.
+pub const COST_STONE: u32 = 254;
 pub const WALL_CLIMB_PACE: f32 = 0.06;
 pub const MOAT_WADE_PACE: f32 = 0.3;
 pub const COST_GRASS: u32 = 20;

@@ -6,7 +6,6 @@
 //! put up there by being moved onto a wall; it holds there whatever its
 //! order, the front line on the outer half, bowmen on the inner.
 
-use super::building::Kind;
 use super::wall::{Line, at_s};
 use super::war::Soldier;
 use super::Game;
@@ -56,7 +55,7 @@ impl Line {
 
 impl Game {
     fn wall_line(&self, line: u16) -> Option<&Line> {
-        self.lines.get(line as usize)?.as_ref().filter(|l| l.kind == Kind::Wall)
+        self.lines.get(line as usize)?.as_ref().filter(|l| l.kind.wall_line())
     }
 
     /// Is `(x, y)` on the standing wall of `line`: its built stakes, planks
@@ -132,7 +131,7 @@ impl Game {
     pub fn wall_at(&self, (x, y): (f32, f32)) -> Option<(u16, f32)> {
         let (xi, yi) = (x as i32, y as i32);
         for (i, l) in self.lines.iter().enumerate() {
-            let Some(l) = l.as_ref().filter(|l| l.kind == Kind::Wall) else { continue };
+            let Some(l) = l.as_ref().filter(|l| l.kind.wall_line()) else { continue };
             let on = l.sections.iter().any(|&b| {
                 self.buildings[b as usize].as_ref().and_then(|b| b.line.as_ref()).is_some_and(|p| (-2..=2).any(|dy| (-2..=2).any(|dx| p.holds(xi + dx, yi + dy))))
             });

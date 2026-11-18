@@ -1551,7 +1551,8 @@ impl Game {
     /// the inner (four deep for a company of only the one or the other) -
     /// kept to the post's stretch of standing walkway.
     pub fn wall_place(&self, k: usize, place: usize) -> (f32, f32) {
-        const ROWS: [f32; 4] = [4.5, 1.5, -1.5, -4.5];
+        // (On the walkway: behind the fence, the bank's slope beyond it.)
+        const ROWS: [f32; 4] = [1.0, -1.0, -3.0, -5.0];
         let c = &self.companies[k];
         let Some(w) = c.wall else { return (0.0, 0.0) };
         let outside = self.lines.get(w.line as usize).and_then(|l| l.as_ref()).map_or(1.0, |l| l.outside);
