@@ -1,6 +1,6 @@
 # The town plan: soft production targets, focus sliders and work that ends (research, 2026-11-18)
 
-Status: **decided 2026-11-18**; phases 1 and 2 built (*Outcome* at the end): option B, a wide curve with
+Status: **decided 2026-11-18**; phases 1 to 3 built (*Outcome* at the end): option B, a wide curve with
 one worker kept on, present workers on the cards, the nearer worker takes over (*Decisions*,
 *Phases* at the end).
 
@@ -256,3 +256,9 @@ Option A, plus a **town plan panel** opened from the town hall:
   trades ahead of every planned trade, so the work order still decides between trades (found
   when the work-order test failed). Bench 1.7 ms a tick. Tests:
   `plan_shares_move_together_and_share_out_the_hands`, `raising_a_share_moves_workers_to_it`.
+- Phase 3 (2026-11-18): the arms still wanted raise the aims for wood, iron, coal and iron ore
+  (`war_inputs`, worked out once a plan pass into `Game::plan_extra`), and the villagers found
+  another workplace for an industry under half its aim with every place filled (`plan_short`, a
+  rule in `settle` after the garrisons' first smiths), while there are jobless villagers to work
+  it. Bench 1.9 ms a tick. Tests: `a_war_focus_raises_the_aims_for_what_arms_take`,
+  `villagers_found_another_workshop_the_plan_is_short_of`.

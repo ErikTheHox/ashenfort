@@ -173,7 +173,8 @@ impl Game {
     pub fn target(&self, aim: Aim) -> u32 {
         let g = aim.group() as usize;
         let per_head = if aim == Aim::Food { (self.lean_days() + 6) as f32 } else { PLAN_PER_HEAD[g] };
-        let wanted = ((per_head * self.focus(aim.group()) * self.pop as f32) as u32).max(PLAN_FLOOR[g]);
+        let k = AIMS.iter().position(|&a| a == aim).unwrap_or(0);
+        let wanted = ((per_head * self.focus(aim.group()) * self.pop as f32) as u32).max(PLAN_FLOOR[g]) + self.plan_extra[k];
         match aim {
             Aim::Food => wanted,
             Aim::Good(cargo) => wanted.min(self.rooms[cargo as usize]),
@@ -201,6 +202,7 @@ impl Game {
     /// planned.
     pub(super) fn plan_places(&mut self) {
         let tick = self.clock.tick;
+        self.plan_extra = self.war_inputs();
         // Any other workplace: all its places while it has work, none once it
         // has had nothing to do for a whole day.
         for i in 0..self.buildings.len() {
@@ -279,6 +281,81 @@ impl Game {
         self.buildings[i].as_ref().map_or(0, |b| b.kind().jobs() as u32)
     }
 
+    /// What the arms the garrisons still want would take, for each planned
+    /// good (`AIMS`): their wood, iron and coal - and the ore and coal to
+    /// smelt that iron.
+    fn war_inputs(&self) -> [u32; AIMS.len()] {
+        let (mut wood, mut iron, mut coal) = (0, 0, 0);
+        for smith in [Kind::Weaponsmith, Kind::Arrowsmith] {
+            for (c, want) in self.arm_wants(smith) {
+                let short = want.saturating_sub(self.arm_held(c));
+                let (w, i, k) = match c {
+                    Cargo::Spears | Cargo::Arrows => (1, 1, 0),
+                    Cargo::Shields | Cargo::Bows => (2, 0, 0),
+                    Cargo::Mail | Cargo::Swords => (0, 2, 1),
+                    Cargo::WoodArrows => (1, 0, 0),
+                    _ => (0, 0, 0),
+                };
+                (wood, iron, coal) = (wood + short * w, iron + short * i, coal + short * k);
+            }
+        }
+        let at = |good: Cargo| AIMS.iter().position(|&a| a == Aim::Good(good)).unwrap();
+        let mut extra = [0; AIMS.len()];
+        extra[at(Cargo::Wood)] = wood;
+        extra[at(Cargo::Iron)] = iron;
+        // (An ingot takes a unit of ore and one of coal.)
+        extra[at(Cargo::IronOre)] = iron;
+        extra[at(Cargo::Coal)] = coal + iron;
+        extra
+    }
+
+    /// How much the stores hold of an arm: arrows counted together, of
+    /// whichever kind.
+    pub fn arm_held(&self, c: Cargo) -> u32 {
+        if Cargo::QUIVER.contains(&c) { self.arrows + self.wood_arrows } else { self.stock(c) }
+    }
+
+    /// The kinds of workplace the town plan would have the villagers found
+    /// another of: an industry whose town holds under half its aim, with
+    /// every place in its makers filled and none still a site - for food a
+    /// hunter's lodge or a forager's hut (docks freeze, so do not count);
+    /// for coal a mine, else a charcoal burner (a burning kiln lets its
+    /// burner go, so only the mines count); for war the smith whose goods
+    /// are short.
+    pub(super) fn plan_short(&self) -> Vec<Kind> {
+        let full = |kinds: &[Kind]| {
+            let mut any = false;
+            for b in self.buildings.iter().flatten().filter(|b| kinds.contains(&b.kind())) {
+                if !b.built || b.workers < b.kind().jobs() {
+                    return false;
+                }
+                any = true;
+            }
+            any
+        };
+        let mut out = Vec::new();
+        for planned in AIMS {
+            let (makers, found): (&[Kind], &[Kind]) = match planned {
+                Aim::Food => (&[Kind::Hunter, Kind::Forager], &[Kind::Hunter, Kind::Forager]),
+                Aim::Good(Cargo::Wood) => (&[Kind::Woodcutter], &[Kind::Woodcutter]),
+                Aim::Good(Cargo::Stone) => (&[Kind::Mine], &[Kind::Mine]),
+                Aim::Good(Cargo::Coal) => (&[Kind::CoalMine], &[Kind::CoalMine, Kind::CharcoalBurner]),
+                Aim::Good(Cargo::IronOre) => (&[Kind::IronMine], &[Kind::IronMine]),
+                Aim::Good(_) => (&[Kind::Smelter], &[Kind::Smelter]),
+            };
+            if self.holds(planned) * 2 < self.target(planned) && full(makers) {
+                out.extend_from_slice(found);
+            }
+        }
+        for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
+            let (want, have) = self.arm_wants(smith).iter().fold((0, 0), |(w, h), &(c, want)| (w + want, h + self.arm_held(c)));
+            if have * 2 < want && full(&[smith]) {
+                out.push(smith);
+            }
+        }
+        out
+    }
+
     /// The hands the plan can share out: grown villagers with a home, less
     /// those the work order keeps where the plan cannot draw them from - at
     /// a trade it does not steer that comes before all of its trades (the
@@ -301,11 +378,10 @@ impl Game {
             o.holds += self.holds(planned);
             o.target += self.target(planned);
         }
-        let quiver = |c: Cargo| Cargo::QUIVER.contains(&c);
         for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
             for (c, want) in self.arm_wants(smith) {
                 out[Group::War as usize].target += want;
-                out[Group::War as usize].holds += if quiver(c) { self.arrows + self.wood_arrows } else { self.stock(c) };
+                out[Group::War as usize].holds += self.arm_held(c);
             }
         }
         let goods = |g: Group| -> Vec<Cargo> {

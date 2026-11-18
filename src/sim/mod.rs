@@ -277,6 +277,9 @@ pub struct Game {
     /// The town plan: each group of goods' share, in percent, adding up to
     /// 100 (`plan::Group`); its focus (`Game::focus`) follows from it.
     pub plan: [u8; plan::GROUPS],
+    /// More to aim for of each planned good (`plan::AIMS`): what the arms
+    /// the garrisons still want would take. Worked out by `plan_places`.
+    pub(crate) plan_extra: [u32; plan::AIMS.len()],
     /// How much faster farmers, woodcutters and miners work for their tools (1.0 = none).
     pub(crate) tool_pace: f32,
     /// How many tools are wanted: one for every farmer, woodcutter and miner.
@@ -479,6 +482,7 @@ impl Game {
             cheer: 0.0,
             order: TRADES.to_vec(),
             plan: plan::EVEN,
+            plan_extra: [0; plan::AIMS.len()],
             tool_pace: 1.0,
             tool_demand: 0,
             coin: 0,
@@ -1051,9 +1055,7 @@ impl Game {
     /// As `armament`, leaving out the goods switched off (`Building::off`).
     pub fn armament_but(&self, smith: Kind, off: u64) -> Option<Cargo> {
         let wants = self.arm_wants(smith);
-        // Arrows are counted together, of whichever kind.
-        let have = |c: Cargo| if Cargo::QUIVER.contains(&c) { self.arrows + self.wood_arrows } else { self.stock(c) };
-        let short = |&(c, want): &(Cargo, u32)| 1.0 - have(c) as f32 / want.max(1) as f32;
+        let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         wants
             .into_iter()
             .filter(|&(c, want)| {
@@ -1062,7 +1064,7 @@ impl Game {
                     Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
                     _ => true,
                 };
-                have(c) < want && self.stock(c) < self.rooms[c as usize] && metal && off & (1 << c as u64) == 0
+                self.arm_held(c) < want && self.stock(c) < self.rooms[c as usize] && metal && off & (1 << c as u64) == 0
             })
             .max_by(|a, b| short(a).total_cmp(&short(b)))
             .map(|(c, _)| c)
