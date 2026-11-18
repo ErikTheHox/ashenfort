@@ -509,13 +509,22 @@ once the map is picked clean; a chunk whose stones were built over is found out 
 
 ## Horses
 
+**Own carts** (`Kind::own_cart`: a mine, with its gin's pair; a woodcutter's hut, with none):
+the building keeps a horse cart and `MINE_CART_HORSES` horse for it. While its horse is home and
+fed and `MINE_CART_LOAD` of its output (`output_of`; a hut's logs) waits, `drive_mine_cart` loads
+it onto a villager who drives it (`Npc::mine_cart`) to the nearest store with room and back,
+where `park_mine_cart` puts it away. A miner drives from the mine as they dig; a woodcutter whose
+hut has its horse carries its logs to the hut (`logs_home` in `decide`), stacks them there on
+arrival, and drives once the load is there. Such a building is left out of the pickups while its
+cart is home or out, and its horse is never a spare.
+
 Horses are counted per building (`Building::horses`): a mine's pair, a horse farm's herd (it
 starts with `STABLE_KEEPS` and never goes below), or wagon horses at a logistics center or the
 hall (`Game::stable_horse`). `Game::horses` is the total, counting those on their way
 (`Game::led`, a `LedHorse` each, walked along the destination's way-field by `walk_horses` and
 kept there on arrival) and those drawing horse carts. Each morning `Game::feed_horses` first sends
-horses where they are wanted - a pair at every mine whose gin is cleared, one for each horse cart
-a logistics center keeps - from the nearest horse farm with more than its pair, or the hall or a
+horses where they are wanted - a pair at every mine whose gin is cleared and one for its cart,
+one for a woodcutter's timber wagon, one for each horse cart a logistics center keeps - from the nearest horse farm with more than its pair, or the hall or a
 logistics center, counting those already on their way; then feeds every building's horses where
 they are; `Building::horsed` marks a
 mine whose pair was fed, which is what its digging reads, and a horse farm whose herd was.

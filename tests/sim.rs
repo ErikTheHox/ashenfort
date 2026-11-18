@@ -4346,3 +4346,37 @@ fn workers_living_by_each_others_work_swap() {
     assert!(home_hut >= 2, "two of them swapped to the hut by home: {home_hut}");
     assert!(walked(&game) < before, "the whole walked less: {before} -> {}", walked(&game));
 }
+
+/// A woodcutter's hut with a horse keeps a timber wagon: its woodcutters
+/// stack the logs at the hut, and once a wagon load is there one of them
+/// drives it to a store and back.
+#[test]
+fn woodcutters_drive_their_logs_in_a_timber_wagon() {
+    let mut world = World::blank(512);
+    for y in (60..200).step_by(5) {
+        for x in (300..460).step_by(5) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 61);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.0, 300.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(140.0, 380.0), (190.0, 395.0), (240.0, 395.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 300.0, 250.0, 0.0, 1.0)).unwrap();
+    if let Some(b) = game.buildings[hut as usize].as_mut() {
+        (b.horses, b.horsed) = (1, true);
+        b.goods[Cargo::Hay as usize] = 40;
+    }
+    game.add_settlers(8);
+    game.set_stock(Cargo::Bread, 1_000);
+    let mut driven = false;
+    for _ in 0..2 * DAY_TICKS {
+        game.set_stock(Cargo::Wood, 0);
+        game.tick();
+        driven |= game.npcs.iter().any(|n| n.mine_cart == hut && n.carry > 0 && n.cargo == Cargo::Wood);
+    }
+    assert!(driven, "a woodcutter drove a wagon load of logs from the hut");
+    assert!(game.flow_yesterday[Cargo::Wood as usize][0] > 0 || game.flow[Cargo::Wood as usize][0] > 0, "the logs reached a store");
+}
