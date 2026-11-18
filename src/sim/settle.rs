@@ -313,6 +313,23 @@ impl Game {
                 return;
             }
         }
+        // The town plan: an industry short of its aim with every place filled
+        // gets another workplace, while there are free hands to work it.
+        let jobless = self.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.home != NONE && n.job == NONE).count() as u32;
+        for kind in self.plan_short() {
+            if !(afford(kind) && stone(kind) && jobless >= kind.jobs() as u32) {
+                continue;
+            }
+            let founded = match kind {
+                Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => self.found_lodge(kind, centre, town),
+                Kind::Mine | Kind::CoalMine | Kind::IronMine => self.found_mine(kind, centre),
+                Kind::Smelter => !iron_mines.is_empty() && self.found_at(kind, &iron_mines, (40.0, 100.0)),
+                _ => self.found_at(kind, &stores, (48.0, 120.0)),
+            };
+            if founded {
+                return;
+            }
+        }
         // A tannery once there is a leatherworker, and hides to tan.
         if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && of(Kind::Leatherworker) > 0 && self.hides > 0 && self.found_at(Kind::Tannery, &stores, (48.0, 120.0)) {
             return;

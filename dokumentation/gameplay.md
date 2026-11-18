@@ -365,6 +365,7 @@ still a site (two, for houses). In order of urgency:
 | The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
+| The town plan short (since 2026-11-18): an industry holding under half its aim, every place in it filled and none a site, and free hands to work another | Another of its workplaces: a woodcutter, a hunter's lodge or forager's hut, a stone, coal or iron mine (or a charcoal burner for coal), a smelter by the iron mine, or the weaponsmith's, arrowsmith's or leatherworker's whose arms are short |
 
 Workshops and warehouses are built tight: a site is turned square to the nearest building (the
 one of the four ways that best brings its door to the path; one in three a little askew, five to
@@ -525,6 +526,14 @@ left (under the town screen when that is open).
   keeps where the plan cannot draw them from (at a trade ahead of all the planned ones - the
   farms, at first - on the watch, at a stall). The forecast shows a change of shares at once;
   the town follows over the next hours.
+
+**What arms take** (since 2026-11-18): the arms the garrisons still want raise the aims for what
+they are made of - a spear or a sheaf of arrows a wood and an iron, a shield or a bow two wood,
+mail or a sword two iron and a coal, wooden arrows a wood - and for each iron, an ore and a coal
+to smelt it. So a larger share of war sets the woodcutters, the coal and iron mines and the
+smelter to work as well as the smiths. And an industry that holds under half its aim with every
+place filled gets another workplace from the villagers, while there are free hands and wood for
+it (*What the villagers do on their own*).
 
 Those not wanted are let go, the one living furthest from the work first, and become free hands
 (hauling, building, felling) - and the first the garrisons recruit. Any other workplace (a mill,

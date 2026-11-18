@@ -4220,3 +4220,51 @@ fn raising_a_share_moves_workers_to_it() {
     assert!(staff(&game, &cutters) > cutting, "more woodcutters: {cutting} -> {}", staff(&game, &cutters));
     assert!(staff(&game, &[forager]) < foraging, "fewer foragers: {foraging} -> {}", staff(&game, &[forager]));
 }
+
+/// At war, the arms the garrisons still want raise the town plan's aims for
+/// what they are made of: wood, iron, coal - and the ore to smelt the iron.
+#[test]
+fn a_war_focus_raises_the_aims_for_what_arms_take() {
+    use final_defense::sim::plan::{Aim, PRESETS};
+    let mut game = bare_game(41);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Warehouse, 256.0, 180.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Barracks, 340.0, 256.0, -1.0, 0.0)).unwrap();
+    let aims = |g: &Game| [Cargo::Wood, Cargo::Iron, Cargo::Coal, Cargo::IronOre].map(|c| g.target(Aim::Good(c)));
+    run(&mut game, 100);
+    let even = aims(&game);
+    game.apply(Command::Plan(PRESETS[2].1)).unwrap();
+    run(&mut game, 100);
+    let war = aims(&game);
+    for (k, good) in ["wood", "iron", "coal", "iron ore"].iter().enumerate() {
+        assert!(war[k] > even[k], "at war the aim for {good} rises: {} -> {}", even[k], war[k]);
+    }
+}
+
+/// A weaponsmith with every place filled that stays short of the arms the
+/// garrison wants: the villagers found a second, while there are free hands.
+#[test]
+fn villagers_found_another_workshop_the_plan_is_short_of() {
+    use final_defense::sim::plan::PRESETS;
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(190.0, 320.0), (225.0, 340.0), (260.0, 350.0), (295.0, 340.0), (330.0, 320.0), (160.0, 290.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Barracks, 360.0, 230.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(18);
+    game.set_stock(Cargo::Bread, 3_000);
+    game.set_stock(Cargo::Wood, 3_000);
+    game.set_stock(Cargo::Stone, 500);
+    game.apply(Command::Plan(PRESETS[2].1)).unwrap();
+    game.autonomy = true;
+    let smiths = |g: &Game| g.buildings.iter().flatten().filter(|b| b.kind() == Kind::Weaponsmith).count();
+    for _ in 0..4 * DAY_TICKS / 100 {
+        run(&mut game, 100);
+        if smiths(&game) > 1 {
+            return;
+        }
+    }
+    panic!("no second weaponsmith founded in four days");
+}
