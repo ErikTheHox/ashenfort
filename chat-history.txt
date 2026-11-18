@@ -1648,6 +1648,9 @@ how to add the key for elevenlabs topped it up with some credits to try it
 2026-11-18 17:52 UTC
 it is now set
 
+2026-11-18 18:08 UTC
+install it youself
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1769,3 +1772,4 @@ try to solve the 2 problems
 2026-11-18 14:09 UTC  PR #72: Ballistas staffed like towers; tower and ballista crews fed
 2026-11-18 14:19 UTC  PR #73: Headless: bench builds its town on ground; life sees the snowball fight
 2026-11-18 17:23 UTC  PR #75: Music and sound: research and plan
+2026-11-18 18:09 UTC  PR #76: Sound effects: the sim's moments heard where they happen
