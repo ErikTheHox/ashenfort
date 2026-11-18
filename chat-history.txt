@@ -1786,6 +1786,12 @@ Answered:
 2026-11-18 19:05 UTC
 Lets also make it so if a npc is going from a food producer, where he works and on its way home and there is food, he brings food back home.
 
+2026-11-18 19:05 UTC
+Can this project theoreticaly be compiled for a web browser? so it can be served as a web game?
+
+2026-11-18 19:50 UTC
+Lets rework the spawn slightly lets start with 50 people instead. and buildin placment will not cut down trees, that someone will have to do called clearance. lookinto how banished / timberborn / kingdomes and castles does with building descriptions, this also needs a massive overhaul this is not at text game but a live game. Minimal text for all building descriptions hould for some buildings not exist. we need to minimize the UI to make it simpler to understan. jkust using colors for numbers for add / lost for a day can be an improvment. find out wht things we can simplify!
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
