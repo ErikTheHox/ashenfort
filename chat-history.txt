@@ -1657,6 +1657,17 @@ Answered:
   Large area: i meant it will go to forests and do the hunt there, if the hunting lodge is in the city the comute to the "kill" will take time, it should also avoid going to same spot twice if it on its list, like the gatherer have a list of all its spots
   Images: Leather icon only (Recommended)
 
+2026-11-18 12:30 UTC
+what next
+
+2026-11-18 12:34 UTC
+Look into children playing with kites, they should only be able to do it in an open area, only a few % of kids can do it at the same time, right now the town can go kite crazy
+
+2026-11-18 12:38 UTC
+Answered:
+  Open area: Meadow 40 px across (Recommended)
+  How many: About 5% (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -1728,3 +1739,4 @@ Answered:
 2026-11-18 12:50 UTC  PR #66: Carts, phase 1: a bigger logistics center
 2026-11-18 12:58 UTC  PR #67: Giants: wall-breakers among the dead; broken walls raised again
 2026-11-18 13:01 UTC  PR #68: Carts, phase 2: timber wagons
+2026-11-18 13:09 UTC  PR #69: Kites only over a meadow, and only a few at once

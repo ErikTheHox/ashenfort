@@ -888,6 +888,18 @@ pub const GANG_TICKS: u64 = 240;
 pub const PLAY_SPELL: u64 = 3;
 pub const CHORE_DAYS: u32 = 3;
 pub const CHORE_REACH: f32 = 160.0;
+/// Kites go up only over a meadow - open grass or stubble KITE_MEADOW
+/// pixels across, with no trees, buildings, fences, crops, roads, water or
+/// ruins - within
+/// CHORE_REACH of the gang's meeting point; on a windy autumn day
+/// KITE_GANGS gangs in a hundred take them up, and half of each holds one.
+pub const KITE_MEADOW: f32 = 40.0;
+pub const KITE_GANGS: u32 = 10;
+/// How far from the meadow's middle each child stands with its kite (either
+/// way); a child flies it while the ground round it is open out to
+/// KITE_CLEAR, which keeps that disc inside the meadow wherever it stands.
+pub const KITE_SPREAD: f32 = 4.0;
+pub const KITE_CLEAR: f32 = KITE_MEADOW / 2.0 - 1.5 * KITE_SPREAD;
 pub const SNOWMEN: usize = 40;
 /// What the village remembers: bones and blood lie REMAINS_DAYS where
 /// someone fell, a burned building's shell stands RUIN_DAYS, and a grave

@@ -1379,7 +1379,8 @@ fn play_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 let e = sides.entry(gang).or_insert((play, Vec::new(), Vec::new()));
                 if slot % 2 == 0 { e.1.push((n.x, n.y)) } else { e.2.push((n.x, n.y)) }
             }
-            Play::Kites if slot % 3 != 2 => {
+            // Half the gang holds a kite; the rest run along.
+            Play::Kites if slot % 2 == 0 => {
                 // Up on the wind, bobbing, its string slack from the hand.
                 let bob = (time * 2.0 + slot as f32).sin() * 1.5;
                 let reach = 12.0 + strength * 8.0;
