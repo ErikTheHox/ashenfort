@@ -190,6 +190,10 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     settings.effects = (settings.effects / 2 + 1) % 6 * 2;
                     audio.set_volumes(settings);
                 }
+                (_, Some(AMBIENCE)) => {
+                    settings.ambience = (settings.ambience / 2 + 1) % 6 * 2;
+                    audio.set_volumes(settings);
+                }
                 _ => return Ask::Nothing,
             }
             changed(settings);
@@ -286,6 +290,10 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
         // `Some(Some(s))`: on to another screen; `Some(None)`: the game menu closes.
         let mut next: Option<Option<Screen>> = None;
         let mut open_menu = false;
+        // (Out of a game - the title, the world being made - the town and its work fall quiet.)
+        if !matches!(screen, Screen::Playing { .. }) {
+            audio.hush();
+        }
         match &mut screen {
             Screen::Title { saves, note, page } => {
                 draw_backdrop(&mut frame);
@@ -337,6 +345,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
             Screen::Playing { session, saved_day, menu: None, note, was_paused } => {
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
                 audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h);
+                audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, get_frame_time().min(0.1));
                 frames += 1;
                 // Esc found nothing to close: the game menu, the game paused behind it.
                 if session.game_menu {

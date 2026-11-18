@@ -208,11 +208,15 @@ pub struct Renderer {
     gin: Vec<f32>,
     /// The war map: the world greyed, our soldiers blue and the dead red.
     pub war_map: bool,
+    /// The strokes of work drawn this frame - an axe come down, a hammer, a
+    /// saw drawn - with the worker's trade and where: for the window to
+    /// play (`audio.rs`). Only those close enough to be drawn at work.
+    pub beats: Vec<(Act, Option<Kind>, f32, f32)>,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new(), war_map: false }
+        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -236,7 +240,8 @@ impl Renderer {
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
         snowmen_pass(game, cam, frame);
-        people_pass(game, cam, self.time, frame);
+        self.beats.clear();
+        people_pass(game, cam, self.time, dt, &mut self.beats, frame);
         life::critters_pass(game, cam, &pal, self.time, frame);
         play_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, frame);
@@ -1196,7 +1201,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(Act, Option<Kind>, f32, f32)>, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     let day = game.clock.day();
@@ -1332,7 +1337,13 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 _ => (hash2(n.id, 0, 23) % 4) as u8,
             };
             let (frames, fps) = act.frames();
-            let step = ((time + (hash2(n.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames;
+            let offset = (hash2(n.id, 0, 29) & 255) as f32 / 64.0;
+            let step = ((time + offset) * fps) as u32 % frames;
+            // A stroke of work: once a round of its frames, as it comes down.
+            let round = |t: f32| ((t + offset) * fps / frames as f32).floor();
+            if dt > 0.0 && round(time) != round(time - dt) && matches!(act, Act::Chop | Act::Hammer | Act::Saw | Act::Mow | Act::Dig | Act::Pitch) {
+                beats.push((act, trade, n.x, n.y));
+            }
             // Logs, a basket of mushrooms and berries, meat, fish, stone; else a
             // sack. Or all they own in a bundle, on the way to a new house.
             // In a bucket line every other one holds a bucket, by turns.
