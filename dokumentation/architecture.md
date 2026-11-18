@@ -199,6 +199,19 @@ within REPAIR_SAFE. The trench (`M_TRENCH`, which `Piece::stamp` and a laid kind
 dead walk through it (`walled`), and the nav grid marks a cell shut only by it as climbable for
 them (`scan_cell`'s `climb`).
 
+## Ballistas and bolts
+
+`Kind::Ballista` is one of `Game::towers`, so the guards on duty spread over ballistas as over
+towers (`npc.rs` `rounds`). `man_towers` sets a ballista's first BALLISTA_CREW guards at their
+places beside the stock (`BALLISTA_PLACES`), turned to its aim (`ballista_aim`: the nearest giant
+within BALLISTA_RANGE, else the nearest of the dead), and `loose_bolt` winds it a step for each
+of them a tick (`Building::winding`); wound, with a bolt in its store, it looses one - an `Arrow`
+with `bolt` set, which `fly_arrows` lands for BOLT_HIT within BOLT_REACH. Its store keeps
+BALLISTA_BOLTS of `Cargo::Bolts`, pulled by default; the arrowsmith makes them (`arm_wants`:
+twice what the built ballistas hold) from a unit of wood brought and one of iron from the stores.
+`render::ballistas_pass` draws the machine turned to `ballista_aim`; the crew are drawn winding
+(`Act::Crank`) while it has an aim.
+
 ## Walls as lines
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the

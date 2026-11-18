@@ -175,6 +175,8 @@ pub enum Cargo {
     IronOre,
     /// Hides tanned at a tannery, for the leatherworker.
     Leather,
+    /// Ballista bolts: heavy iron-headed shafts, made by the arrowsmith.
+    Bolts,
 }
 
 impl Cargo {
@@ -214,10 +216,11 @@ impl Cargo {
         Cargo::WoodArrows,
         Cargo::IronOre,
         Cargo::Leather,
+        Cargo::Bolts,
     ];
 
     /// Arms and armour, kept in the armory.
-    pub const ARMS: [Cargo; 8] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows];
+    pub const ARMS: [Cargo; 9] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts];
 
     /// Arrows of either kind, iron-headed first.
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
@@ -230,6 +233,7 @@ impl Cargo {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
+            "BOLTS",
         ][self as usize]
     }
 }
@@ -989,6 +993,7 @@ impl Game {
                     Cargo::Mail => (Cargo::Wood, Cargo::Mail, 0, 1, MAIL_TICKS),
                     Cargo::Swords => (Cargo::Wood, Cargo::Swords, 0, 1, SWORD_TICKS),
                     Cargo::WoodArrows => (Cargo::Wood, Cargo::WoodArrows, 1, 1, WOOD_ARROW_TICKS),
+                    Cargo::Bolts => (Cargo::Wood, Cargo::Bolts, 1, 1, BOLT_TICKS),
                     _ => (Cargo::Wood, Cargo::Arrows, 1, 1, ARROW_TICKS),
                 })
             }
@@ -2152,7 +2157,7 @@ impl Game {
             // A spear or a sheaf of arrows takes a unit of iron for its
             // heads; iron armour two of iron and one of coal.
             let metal: &[(Cargo, u32)] = match to {
-                Cargo::Spears | Cargo::Arrows => &[(Cargo::Iron, 1)],
+                Cargo::Spears | Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
                 Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
                 // An ingot from the smelter's furnace takes a unit of coal;
                 // a tannery's batch a unit of wood, its bark for the liquor.

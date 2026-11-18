@@ -124,7 +124,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
 | `warcamp` | Six raiders and a company of 24 spearmen, the spearmen posted at the edge of a wood: pitching its camp at dusk (`warcamp_pitching`), asleep round the fire at night with the watch in a ring (`warcamp_night`); the raiders' camp the same night, its fire lit and their horses in its pen (`warcamp_riders`); the spearmen back in their line in the morning with the camp behind it (`warcamp_morning`); on its fifth day, fenced, with watchtowers and clutter (`warcamp_day5`); left behind, half rotted away (`warcamp_left`) |
-| `giants` | A giant and four skeletons at a wall sealed against rock: on the way in, the club brought down on the wall, the gap with the giant through, and the builders raising it again (see `dokumentation/giants/`; `--size 512`) |
+| `giants` | A giant and four skeletons at a wall sealed against rock: on the way in, the club brought down on the wall, the gap with the giant through, and the builders raising it again; then a ballista behind the wall shooting a second giant down (see `dokumentation/giants/`; `--size 512`) |
 | `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it, and a tower set on it with its own crew; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; a spearmen's and a bowmen's company sent up on the straight one, on the stair (`walls_stairs`) and stood along the walkway (`walls_walkway`); the straight one by night |
 | `war` | Two garrisons' companies hired and met at a rally flag: the soldiers in formation by day, their camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
@@ -144,7 +144,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 121 integration tests (`tests/sim.rs`), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 123 integration tests (`tests/sim.rs`), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -257,6 +257,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 104. Giants come by chance from the fourth raid: none before it; over forty maps, raids with none, with one and with several; from `GIANT_ALWAYS` on, always at least one.
 105. Spearmen and bowmen called out against a giant bring it down.
 106. On a windy autumn day kites go up only over a meadow, with no tree, building, porch or fence within 12 px of a child holding one, and on average under one child in ten at play holds one.
+107. A ballista with bolts and a guard at it: the first harm to a giant walking in is a bolt's (10), struck beyond a tower bow's reach, and the giant is brought down; with no bolts it never shoots.
+108. An arrowsmith with a ballista to keep makes bolts, and the haulers carry them to the ballista.
 
 ## Measured performance
 

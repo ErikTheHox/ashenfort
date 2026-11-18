@@ -1,8 +1,10 @@
 # Giants and ballistas (plan)
 
-Status: planned 2026-11-18 with the owner's answers; phase 1 (giants) built 2026-11-18, with
-GIANT_BLOW an eighth (eight blows a section, about 40 s at speed 1) rather than a quarter;
-phases 2 and 3 next.
+Status: built 2026-11-18. Phase 1 (giants, PR #67) with GIANT_BLOW an eighth (eight blows a
+section, about 40 s at speed 1) rather than a quarter. Phases 2 and 3 (bolts and the ballista)
+in one PR, since bolts are made only for ballistas; a ballista looses at once and is wound
+again (rather than on a fixed beat), bolts fly at 8 px a tick and strike within 6 px. A small
+town keeps one guard on duty, so its ballista is worked at half pace until the town grows.
 
 The owner's ask (2026-11-18): "the wall breaking enemy, maybe a giant, that clubs the wall.
 balistas to kill it, all damage types still works". And: "no npc will repair if the enemy is

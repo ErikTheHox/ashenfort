@@ -85,6 +85,8 @@ pub enum Kind {
     Hunter,
     /// Tans hides into leather in great vats, with wood for the bark.
     Tannery,
+    /// A bolt-thrower on a low timber platform, manned by two town guards.
+    Ballista,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -108,7 +110,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 51;
+pub const KINDS: usize = 52;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -595,6 +597,7 @@ const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 
 const GATEHOUSE: [Part; 1] = [rect(0.0, 0.0, GATEHOUSE_LEN / 2.0, WALL_WIDTH / 2.0 + 4.0)];
 // A wooden tower: a platform on four posts, as big as a house.
 const TOWER: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
+const BALLISTA: [Part; 1] = [rect(0.0, 0.0, 6.5, 6.5)];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
 // A long stable of stalls, and the riding ground fenced behind it.
 const WAR_STABLE: [Part; 2] = [rect(0.0, 0.0, 18.5, 8.5), rect(0.0, -21.5, 19.5, 12.0)];
@@ -613,6 +616,7 @@ impl Kind {
             Kind::Forager => "FORAGER",
             Kind::Hunter => "HUNTER'S LODGE",
             Kind::Tannery => "TANNERY",
+            Kind::Ballista => "BALLISTA",
             Kind::Mine => "STONE MINE",
             Kind::CoalMine => "COAL MINE",
             Kind::IronMine => "IRON MINE",
@@ -675,6 +679,7 @@ impl Kind {
             Kind::Forager => &FORAGER,
             Kind::Hunter => &HUNTER,
             Kind::Tannery => &TANNERY,
+            Kind::Ballista => &BALLISTA,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
@@ -761,6 +766,7 @@ impl Kind {
     /// the trades' buildings, the stores and the bridges take a long time.
     pub fn build_work(self) -> u32 {
         match self {
+            Kind::Ballista => 4800,
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
@@ -804,6 +810,7 @@ impl Kind {
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
             Kind::Bridge => 50,
             Kind::Tower => 60,
+            Kind::Ballista => 30,
         }
     }
 
@@ -947,7 +954,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
     }
 
 
@@ -970,6 +977,7 @@ impl Kind {
             Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
             // (And bows for a crew of its own.)
             Kind::Tower if cargo == super::npc::Cargo::Bows as usize => TOWER_ARCHERS as u32,
+            Kind::Ballista if cargo == super::npc::Cargo::Bolts as usize => BALLISTA_BOLTS,
             // A camp's wood pile keeps a little firewood.
             Kind::WoodPile if cargo == super::npc::Cargo::Wood as usize => CAMP_WOOD,
             // A camp's horse pen keeps hay for its riders' horses.
@@ -1779,6 +1787,20 @@ impl Pose {
             (Kind::Graveyard, _) => M_STONE,
             // The tower's platform: planks within a parapet of stakes, a
             // post at each corner, the ladder's hatch in the middle.
+            // A low platform of planks inside a rail of stakes, a post at each
+            // corner; the bolt-thrower on it is drawn turning to its aim.
+            (Kind::Ballista, _) => {
+                let (au, av) = (pu.abs(), pv.abs());
+                if au > 5.0 && av > 5.0 {
+                    M_LOGS
+                } else if au > 5.0 || av > 5.0 {
+                    if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
+                } else if (pu.round() as i32).rem_euclid(3) == 0 {
+                    M_STAKE
+                } else {
+                    M_WALK
+                }
+            }
             (Kind::Tower, _) => {
                 let (au, av) = (pu.abs(), pv.abs());
                 if au > 7.5 && av > 7.5 {
@@ -2894,6 +2916,8 @@ pub struct Building {
     /// A wall's section or a gatehouse a giant knocked down: a site again,
     /// raised before any other (`Game::batter`).
     pub broken: bool,
+    /// A ballista's windlass: crew-ticks of winding till it can loose again.
+    pub winding: u16,
     pub quench: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).

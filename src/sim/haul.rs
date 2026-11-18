@@ -100,7 +100,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Spears, Shields, Mail]),
         Kind::Leatherworker => (&[Leather], &[LeatherArmour]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
-        Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows]),
+        Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),
         Kind::Stable => (&[Hay], &[]),
         Kind::Mine => (&[Hay], &[Stone]),
         Kind::CoalMine => (&[Hay], &[Coal]),
@@ -182,9 +182,9 @@ impl Game {
             }
         }
         // A logistics center gathers carts, horse carts and hay for its
-        // haulers; an armory arms and armour, an arrow supply arrows, and a
-        // garrison its soldiers' kit and food.
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)) {
+        // haulers; an armory arms and armour, an arrow supply arrows, a
+        // ballista bolts, and a garrison its soldiers' kit and food.
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)) {
             for g in 0..GOODS {
                 // A war stable gathers only the kit of the troop it trains.
                 let other_kit = b.kind() == Kind::WarStable && !super::war::stable_wants(b.troop, Cargo::ALL[g]);
@@ -257,7 +257,7 @@ impl Game {
                 let empty = due[t] < load && !READY_FOOD.contains(&c);
                 // Soldiers live on their store alone: theirs is filled from
                 // any store with plenty, not only once it is empty.
-                let military = matches!(tb.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp | Kind::Tower | Kind::WoodPile | Kind::HorsePen);
+                let military = matches!(tb.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::WoodPile | Kind::HorsePen);
                 if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
                     continue;
                 }

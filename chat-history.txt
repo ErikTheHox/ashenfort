@@ -1740,3 +1740,4 @@ Answered:
 2026-11-18 12:58 UTC  PR #67: Giants: wall-breakers among the dead; broken walls raised again
 2026-11-18 13:01 UTC  PR #68: Carts, phase 2: timber wagons
 2026-11-18 13:09 UTC  PR #69: Kites only over a meadow, and only a few at once
+2026-11-18 13:14 UTC  PR #70: Ballistas and their bolts: the guards shoot giants down from afar
