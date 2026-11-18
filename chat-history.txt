@@ -2074,3 +2074,4 @@ The chopping of trees still looks somewhat bad, maybe wee need a map of all tree
 2026-11-18 21:16 UTC  PR #102: Carpenter: targets grow with the people but stop at what is used
 2026-11-18 21:24 UTC  PR #103: Drain mills get no house or barn beside them
 2026-11-18 21:28 UTC  PR #104: Performance plan: 100,000 villagers on 16+ cores
+2026-11-18 21:44 UTC  PR #105: Night sounds: no hens or dogs, quieter at night
