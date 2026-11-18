@@ -193,8 +193,8 @@ impl Company {
     }
 }
 
-/// Why a tower's crew takes no orders but to be disbanded.
-const CREW_STAYS: &str = "A TOWER'S CREW STAYS ON ITS TOWER";
+/// Why a tower's or a ballista's crew takes no orders but to be disbanded.
+const CREW_STAYS: &str = "A CREW STAYS AT ITS POST";
 
 /// No company: a soldier going home to be let go.
 pub const NO_COMPANY: u32 = 0;
@@ -349,7 +349,7 @@ pub fn stable_wants(troop: Arm, c: Cargo) -> bool {
 /// stable trains.
 pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
-        Kind::Archery | Kind::Tower => Arm::Bow,
+        Kind::Archery | Kind::Tower | Kind::Ballista => Arm::Bow,
         Kind::Swordsmen => Arm::Sword,
         Kind::WarStable => b.troop,
         _ => Arm::Spear,
@@ -358,13 +358,22 @@ pub fn arm_of(b: &Building) -> Arm {
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::Tower)
+    matches!(kind, Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::Tower | Kind::Ballista)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
-/// bowmen.
+/// bowmen, a ballista its crew of BALLISTA_CREW.
 pub fn holds(b: &Building) -> u32 {
-    if b.kind() == Kind::Tower { TOWER_ARCHERS as u32 } else { arm_of(b).most() }
+    match b.kind() {
+        Kind::Tower => TOWER_ARCHERS as u32,
+        Kind::Ballista => BALLISTA_CREW as u32,
+        _ => arm_of(b).most(),
+    }
+}
+
+/// A tower or a ballista: a crew of its own, never called out, keeps to it.
+fn crew_post(kind: Kind) -> bool {
+    matches!(kind, Kind::Tower | Kind::Ballista)
 }
 
 /// Where the four on a tower stand: at its corners.
@@ -374,9 +383,9 @@ const BALLISTA_PLACES: [(f32, f32); BALLISTA_CREW] = [(-3.0, -2.5), (3.0, -2.5)]
 
 impl Game {
     /// The company with this id.
-    /// Is company `id` a tower's own crew?
+    /// Is company `id` a tower's or a ballista's own crew?
     pub fn is_crew(&self, id: u32) -> bool {
-        self.company(id).and_then(|c| self.buildings.get(c.home as usize)?.as_ref()).is_some_and(|b| b.kind() == Kind::Tower)
+        self.company(id).and_then(|c| self.buildings.get(c.home as usize)?.as_ref()).is_some_and(|b| crew_post(b.kind()))
     }
 
     /// Has tower `t` a crew of its own?
@@ -423,7 +432,7 @@ impl Game {
         if !b.built {
             return Err("THE GARRISON IS NOT BUILT YET");
         }
-        let (arm, tower) = (arm_of(b), b.kind() == Kind::Tower);
+        let (arm, tower) = (arm_of(b), crew_post(b.kind()));
         let size = (size as u32).min(self.room_in(g));
         if size == 0 {
             return Err("THE GARRISON IS FULL");
@@ -435,7 +444,7 @@ impl Game {
         self.companies.push(Company::new(id, number, g, arm, size as u8, post, false));
         let k = self.companies.len() - 1;
         if tower {
-            // A tower's crew is never called out: it goes up its tower.
+            // A tower's or a ballista's crew is never called out: it goes to its post.
             (self.companies[k].out, self.companies[k].formed) = (false, false);
         } else {
             self.call_out_to(k, post);
@@ -482,14 +491,17 @@ impl Game {
             // The first of its companies still short of recruits.
             let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.filling && c.members.len() < c.size as usize) else { continue };
             let paid = (self.daily_pay() + SOLDIER_PAY) * GUARD_FUNDED;
-            let quiver = !arm.bow() || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
+            // (A ballista's crew works the machine: no kit, no quiver.)
+            let ballista = b.kind() == Kind::Ballista;
+            let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
+            let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
             // A rider needs a horse, standing at the stable.
             let horse = !arm.mounted() || b.horses > 0;
-            if kit(arm).iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || !horse || self.coin < paid {
+            if gear.iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || !horse || self.coin < paid {
                 continue;
             }
             let Some(i) = self.recruit_from(day) else { continue };
-            for &(c, n) in kit(arm) {
+            for &(c, n) in gear {
                 let got = self.take(g as u16, c, n);
                 self.tally(c, 0, got);
             }
@@ -836,7 +848,7 @@ impl Game {
                 Duty::Garrison => {
                     let Some(Some(b)) = self.buildings.get(s.garrison as usize) else { continue };
                     let k = place[i];
-                    let (pose, tower) = (b.pose, b.kind() == Kind::Tower);
+                    let (pose, kind) = (b.pose, b.kind());
                     // The drill yard is behind: out by the back door, to one's
                     // place; and back in the same way when drill is over.
                     let back = pose.world(0.0, -b.kind().front() - 1.0);
@@ -847,8 +859,12 @@ impl Game {
                         leaving.push(s.id);
                         continue;
                     }
-                    if tower && company.is_some() {
-                        self.man_tower(s, pose, k);
+                    if crew_post(kind) && company.is_some() {
+                        if kind == Kind::Ballista {
+                            self.work_ballista(s, pose, k);
+                        } else {
+                            self.man_tower(s, pose, k);
+                        }
                         continue;
                     }
                     let called = company.is_none_or(|c| c.formed);
@@ -907,30 +923,20 @@ impl Game {
     fn man_towers(&mut self) {
         for t in 0..self.towers.len() {
             let tower = self.towers[t];
+            let Some(b) = self.buildings[tower as usize].as_ref() else { continue };
+            let pose = b.pose;
+            // A ballista is worked by the soldiers at it - its own crew, or
+            // those of a company posted by it - never by the guards.
+            if b.kind() == Kind::Ballista {
+                let crew = self.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count();
+                self.loose_bolt(tower, crew.min(BALLISTA_CREW));
+                continue;
+            }
             if self.manned_by_soldiers(tower) {
                 continue;
             }
-            let Some(b) = self.buildings[tower as usize].as_ref() else { continue };
-            let (pose, ballista) = (b.pose, b.kind() == Kind::Ballista);
             let mut up: Vec<usize> = (0..self.npcs.len()).filter(|&i| self.on_tower(&self.npcs[i]) == Some(tower)).collect();
             up.sort_by_key(|&i| self.npcs[i].id);
-            if ballista {
-                // Its crew at their places, turned to its aim; the bolt it looses.
-                let aim = self.ballista_aim(tower);
-                for (place, &i) in up.iter().take(BALLISTA_CREW).enumerate() {
-                    let at = pose.world(BALLISTA_PLACES[place].0, BALLISTA_PLACES[place].1);
-                    let n = &mut self.npcs[i];
-                    let d = (at.0 - n.x).hypot(at.1 - n.y);
-                    if d > 0.01 {
-                        let step = d.min(NPC_SPEED);
-                        (n.x, n.y) = (n.x + (at.0 - n.x) / d * step, n.y + (at.1 - n.y) / d * step);
-                    }
-                    (n.tx, n.ty) = at;
-                    n.look = aim.unwrap_or((pose.x + pose.dx * 10.0, pose.y + pose.dy * 10.0));
-                }
-                self.loose_bolt(tower, up.len().min(BALLISTA_CREW));
-                continue;
-            }
             for (place, &i) in up.iter().take(TOWER_ARCHERS).enumerate() {
                 let corner = TOWER_CORNERS[place];
                 let at = pose.world(corner.0, corner.1);
@@ -1017,23 +1023,43 @@ impl Game {
         }
     }
 
-    /// The tower a bowman of company `k`, in `place`, mans - its door and
-    /// their corner on it: the first TOWER_ARCHERS bowmen of a company
-    /// standing at its post within TOWER_NEAR of a tower with no crew of its
-    /// own.
+    /// The tower or ballista a soldier of company `k`, in `place`, mans -
+    /// its door and their place on it - when the company stands at its post
+    /// within TOWER_NEAR of one with no crew of its own: on a tower its first
+    /// TOWER_ARCHERS bowmen, at a ballista its first BALLISTA_CREW bowmen (or
+    /// front-line men, with no bowmen).
     fn tower_post(&self, s: &Soldier, k: usize, place: usize) -> Option<(u16, (f32, f32), (f32, f32))> {
         let c = &self.companies[k];
-        let j = place.checked_sub(c.front)?;
         let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
-        if s.arm != Arm::Bow || j >= TOWER_ARCHERS || !c.out || !at_post || c.wall.is_some() {
+        if !c.out || !at_post || c.wall.is_some() {
             return None;
         }
         let t = self.towers.iter().copied().find(|&t| {
             !self.crewed(t) && self.buildings[t as usize].as_ref().is_some_and(|b| b.built && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
         })?;
         let b = self.buildings[t as usize].as_ref()?;
-        let corner = TOWER_CORNERS[j];
-        Some((t, b.door_px(), b.pose.world(corner.0, corner.1)))
+        let spot = if b.kind() == Kind::Ballista {
+            let j = if c.front < c.members.len() { place.checked_sub(c.front)? } else { place };
+            *BALLISTA_PLACES.get(j)?
+        } else {
+            TOWER_CORNERS[place.checked_sub(c.front).filter(|&j| s.arm == Arm::Bow && j < TOWER_ARCHERS)?]
+        };
+        Some((t, b.door_px(), b.pose.world(spot.0, spot.1)))
+    }
+
+    /// A soldier of a ballista's own crew, at their place beside its stock
+    /// (`drilling`: in sight), turned to its aim; the ballista looses as its
+    /// crew winds it (`man_towers`).
+    fn work_ballista(&mut self, s: &mut Soldier, pose: Pose, place: usize) {
+        s.drilling = true;
+        let spot = BALLISTA_PLACES[place % BALLISTA_CREW];
+        stride(s, pose.world(spot.0, spot.1));
+        s.look = self.ballista_aim(s.garrison).unwrap_or((pose.x + pose.dx * 10.0, pose.y + pose.dy * 10.0));
+    }
+
+    /// The ballista a soldier stands at, if any.
+    pub fn ballista_at(&self, x: f32, y: f32) -> Option<u16> {
+        self.towers.iter().copied().find(|&t| self.buildings[t as usize].as_ref().is_some_and(|b| b.kind() == Kind::Ballista && b.pose.contains(x, y, 1.0)))
     }
 
     /// Is tower `t` manned by soldiers - its own crew, or the bowmen of a
@@ -1041,7 +1067,9 @@ impl Game {
     pub fn manned_by_soldiers(&self, t: u16) -> bool {
         let Some(b) = self.buildings.get(t as usize).and_then(|b| b.as_ref()) else { return false };
         let at_post = |c: &Company| (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
-        self.crewed(t) || self.companies.iter().any(|c| c.formed && c.out && at_post(c) && c.wall.is_none() && c.front < c.members.len() && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
+        // (Any company works a ballista; only one with bowmen mans a tower.)
+        let manning = |c: &Company| b.kind() == Kind::Ballista || c.front < c.members.len();
+        self.crewed(t) || self.companies.iter().any(|c| c.formed && c.out && at_post(c) && c.wall.is_none() && manning(c) && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
     }
 
     /// Is this point up on a tower?
@@ -1271,9 +1299,9 @@ impl Game {
                 self.companies.remove(k);
                 continue;
             }
-            // (A tower's crew keeps to its tower: `step_soldiers`.)
+            // (A tower's or a ballista's crew keeps to it: `step_soldiers`.)
             let home = c.home;
-            if self.buildings.get(home as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Tower) {
+            if self.buildings.get(home as usize).and_then(|b| b.as_ref()).is_some_and(|b| crew_post(b.kind())) {
                 k += 1;
                 continue;
             }
@@ -1687,6 +1715,11 @@ impl Game {
         }
         if watch.is_none() {
             self.to_place(s, k, place);
+        }
+        // Posted at a ballista: they work it, turned to its aim.
+        if let Some(b) = self.ballista_at(s.x, s.y) {
+            s.look = self.ballista_aim(b).unwrap_or(s.look);
+            return;
         }
         let company = &self.companies[k];
         let facing = watch.unwrap_or(company.facing);

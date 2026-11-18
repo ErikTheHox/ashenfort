@@ -1169,7 +1169,12 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let (dx, dy) = (toward.0 - s.x, toward.1 - s.y);
             let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
             let fighting = s.fought < 16;
-            let act = if fighting || s.drilling {
+            // At a ballista: winding its windlass while it has an aim, no bow.
+            let ballista = game.ballista_at(s.x, s.y);
+            let kit = if ballista.is_some() { Kit::None } else { kit };
+            let act = if let Some(b) = ballista {
+                if game.ballista_aim(b).is_some() { Act::Crank } else { Act::Stand }
+            } else if fighting || s.drilling {
                 match kit {
                     Kit::Bow => Act::Shoot,
                     Kit::Sword => Act::Slash,
@@ -1356,16 +1361,13 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
-            // The watch carry spears; up on a tower, the tower's bows. At a
-            // ballista they wind its windlass while the dead are in reach.
-            let at_ballista = game.on_tower(n).and_then(|t| game.buildings[t as usize].as_ref()).is_some_and(|b| b.kind() == Kind::Ballista);
-            let up = game.on_tower(n).is_some() && !at_ballista;
-            let act = if at_ballista && game.ballista_aim(game.on_tower(n).unwrap_or(NONE)).is_some() { Act::Crank } else { act };
+            // The watch carry spears; up on a tower, the tower's bows.
+            let up = game.on_tower(n).is_some();
             // (And an arrowsmith trying a bow down the test lane.)
             let trying = yard_work.is_some_and(|(l, at)| at && l == Labour::Shoot);
             let kit = if up || trying { Kit::Bow } else if watch && n.adult(day) { Kit::Spear } else { Kit::None };
             let act = if up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH) { Act::Shoot } else { act };
-            let face = if up || at_ballista { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
+            let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
             // A miner on the way to tip the ore cart pushes it ahead along the track.

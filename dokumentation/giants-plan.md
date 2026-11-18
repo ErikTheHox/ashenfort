@@ -5,6 +5,8 @@ section, about 40 s at speed 1) rather than a quarter. Phases 2 and 3 (bolts and
 in one PR, since bolts are made only for ballistas; a ballista looses at once and is wound
 again (rather than on a fixed beat), bolts fly at 8 px a tick and strike within 6 px. A small
 town keeps one guard on duty, so its ballista is worked at half pace until the town grows.
+Changed the same day at the owner's word: ballistas are staffed like towers - their own crew of
+two (STAFF BALLISTA), or two of a company posted by one - and the guards never take them up.
 
 The owner's ask (2026-11-18): "the wall breaking enemy, maybe a giant, that clubs the wall.
 balistas to kill it, all damage types still works". And: "no npc will repair if the enemy is

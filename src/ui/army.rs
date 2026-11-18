@@ -213,18 +213,26 @@ impl Session {
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
-        // A tower: staffed with its own crew of bowmen, or let go.
-        if b.kind() == Kind::Tower {
-            p.line(&mut y, "TOWER".to_string(), INK);
-            p.line(&mut y, format!("ITS OWN CREW: {} OF {TOWER_ARCHERS} BOWMEN", b.residents), DIM);
-            let bows = b.goods[Cargo::Bows as usize];
-            let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
-            p.line(&mut y, format!("{bows} BOWS AND {arrows} ARROWS IN ITS STORE"), DIM);
-            p.line(&mut y, "WITHOUT A CREW: BOWMEN POSTED BY IT, OR THE GUARDS".to_string(), DIM);
+        // A tower or a ballista: staffed with its own crew, or let go.
+        if matches!(b.kind(), Kind::Tower | Kind::Ballista) {
+            let tower = b.kind() == Kind::Tower;
+            p.line(&mut y, b.kind().name().to_string(), INK);
+            if tower {
+                p.line(&mut y, format!("ITS OWN CREW: {} OF {TOWER_ARCHERS} BOWMEN", b.residents), DIM);
+                let bows = b.goods[Cargo::Bows as usize];
+                let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
+                p.line(&mut y, format!("{bows} BOWS AND {arrows} ARROWS IN ITS STORE"), DIM);
+                p.line(&mut y, "WITHOUT A CREW: BOWMEN POSTED BY IT, OR THE GUARDS".to_string(), DIM);
+            } else {
+                p.line(&mut y, format!("ITS OWN CREW: {} OF {BALLISTA_CREW}", b.residents), DIM);
+                p.line(&mut y, format!("{} BOLTS IN ITS STORE", b.goods[Cargo::Bolts as usize]), DIM);
+                p.line(&mut y, "WITHOUT A CREW: TWO OF A COMPANY POSTED BY IT".to_string(), DIM);
+            }
             p.rule(&mut y);
+            let staff = if tower { "STAFF TOWER" } else { "STAFF BALLISTA" };
             match game.companies.iter().find(|c| c.home == g) {
                 Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
-                None => p.planks(&mut y, &[("STAFF TOWER".to_string(), 0, ArmyAct::Hire(g), false)]),
+                None => p.planks(&mut y, &[(staff.to_string(), 0, ArmyAct::Hire(g), false)]),
             }
             p.h = y + PANEL_PAD - GAP;
             (p.x, p.y) = (2, TOP_BAR + 2);
@@ -385,8 +393,8 @@ impl Session {
                 Ok(())
             }
             ArmyAct::Hire(g) => self.game.apply(Command::Hire(g, self.hire_size)).map(|()| {
-                if self.game.buildings[g as usize].as_ref().is_some_and(|b| b.kind() == Kind::Tower) {
-                    self.say("THE TOWER IS STAFFED - ITS CREW IS ON THE WAY");
+                if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista)) {
+                    self.say(if kind == Kind::Tower { "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY" } else { "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY" });
                 } else if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
                     self.picked = Some(id);
                     self.say(&format!("{name} HIRED - THEY MEET AT THE RALLY POINT"));
