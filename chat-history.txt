@@ -1910,3 +1910,4 @@ try to solve the 2 problems
 2026-11-18 18:21 UTC  PR #80: Tannery: six coloured barrels instead of the vats
 2026-11-18 18:21 UTC  PR #79: Horses never fly; companies moved by right click and drawn out in a line
 2026-11-18 18:35 UTC  PR #81: Faster growth: twice the newcomers, raids every 2 days after the second
+2026-11-18 18:50 UTC  PR #82: Walls, phase 1: the wooden wall (earthwork)
