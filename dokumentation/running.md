@@ -124,8 +124,9 @@ Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the t
 the game menu lists them all. Click one and press a key; an action that had that key takes the
 old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
-`SETTINGS` holds the pixel size, fullscreen, the autosave (on or off) and the sound effects'
-volume (a click steps it 0, 2, 4 ... 10; 0 is off). Both are kept in `settings.txt` beside the
+`SETTINGS` holds the pixel size, fullscreen, the autosave (on or off), the sound effects'
+volume and the ambience's (the town, forest and river beds, work and animals) - a click steps
+each 0, 2, 4 ... 10; 0 is off. Both are kept in `settings.txt` beside the
 saves, read at start and written on every change.
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
