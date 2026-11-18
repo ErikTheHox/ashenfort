@@ -3097,7 +3097,7 @@ fn a_miner_drives_the_mines_own_horse_cart() {
 #[test]
 fn work_yard_spots_and_legs_are_open() {
     use final_defense::sim::building::Labour;
-    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Tannery, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery];
+    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Tannery, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery, Kind::Stable, Kind::Mine, Kind::CoalMine, Kind::IronMine];
     for (kind, span) in kinds.into_iter().flat_map(|k| (0..k.layouts()).map(move |s| (k, s))) {
         for mirror in [false, true] {
             for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
@@ -3106,6 +3106,10 @@ fn work_yard_spots_and_legs_are_open() {
                 // (A building's middle on a pixel's middle, as the villagers
                 // place them, and on a pixel's corner.)
                 let at = if mirror { 300.0 } else { 300.5 };
+                // (A mine stands on a node of its ore.)
+                if let Some(ore) = kind.quarries() {
+                    game.world.nodes.push((at, at, ore));
+                }
                 // (A span past its layouts, so the layout is kept as given.)
                 let i = game.place_built(Pose { mirror, span: span + kind.layouts(), ..pose(kind, at, at, dx, dy) }).unwrap();
                 assert_eq!(game.buildings[i as usize].as_ref().unwrap().pose.layout(), span, "{} kept its layout", kind.name());
@@ -3116,10 +3120,7 @@ fn work_yard_spots_and_legs_are_open() {
                     let c = w.cover[w.idx(x as usize, y as usize)];
                     c < C_BUILDING || c == M_YARD
                 };
-                let walk = |a: (f32, f32), b: (f32, f32)| (0..=40).all(|k| {
-                    let t = k as f32 / 40.0;
-                    open((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
-                });
+                let walk = |a: (f32, f32), b: (f32, f32)| w.clear_line(a, b);
                 let spots = p.work_spots();
                 let mut round: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.stand)).collect();
                 // (The second smith's round, the striker's place for the anvil's.)
@@ -3131,31 +3132,28 @@ fn work_yard_spots_and_legs_are_open() {
                 }
                 // From the door to every spot: straight, or by the route
                 // points round the building (the last one in sight, each time).
-                // (As `walk_spots` goes: the latest earlier spot of the round
-                // in sight, else the last route point in sight.)
-                let route: Vec<(f32, f32)> = p.route().iter().map(|&(u, v)| p.world(u, v)).collect();
-                let reach = |r: &[(f32, f32)], i: usize| {
-                    let mut at = b.door_px();
-                    for _ in 0..=r.len() + route.len() {
-                        if walk(at, r[i]) {
+                // From the door to every spot, and along every leg of the
+                // round: straight, or as `walk_spots` goes when blocked
+                // (`Pose::way_to`: by the route, or the round's earlier spots).
+                let reach = |from: (f32, f32), to: (f32, f32), earlier: &[(f32, f32)]| {
+                    let mut at = from;
+                    for _ in 0..12 {
+                        if walk(at, to) {
                             return true;
                         }
-                        match r[..i].iter().rev().chain(route.iter().rev()).find(|&&q| q != at && walk(at, q)) {
-                            Some(&q) => at = q,
-                            None => return false,
+                        let next = p.way_to(at, to, earlier, &|a, b| walk(a, b));
+                        if next == to || (next.0 - at.0).hypot(next.1 - at.1) < 0.01 {
+                            return false;
                         }
+                        at = next;
                     }
                     false
                 };
                 for r in [&round, &second] {
                     for i in 0..r.len() {
-                        assert!(reach(r, i), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);
-                    }
-                }
-                for r in [&mut round, &mut second.clone()] {
-                    r.push(r[0]);
-                    for leg in r.windows(2) {
-                        assert!(walk(leg[0], leg[1]), "{} {span}: leg {:?} -> {:?} open (mirror {mirror}, {dx},{dy})", kind.name(), leg[0], leg[1]);
+                        assert!(reach(b.door_px(), r[i], &r[..i]), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);
+                        let j = (i + 1) % r.len();
+                        assert!(reach(r[i], r[j], &r[..j]), "{} {span}: leg {i} {:?} -> {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i], r[j]);
                     }
                 }
             }
@@ -3182,8 +3180,9 @@ fn smiths_walk_their_round_of_the_work_yard() {
         n.path.clear();
         smiths.push(n.id);
     }
+    // (As if work had just come in: a smithy idle a whole day would have let them go.)
     if let Some(b) = game.buildings[shop as usize].as_mut() {
-        (b.workers, b.input) = (2, 40);
+        (b.workers, b.input, b.idle_from, b.wanted) = (2, 40, u64::MAX, u8::MAX);
     }
     let made_before = game.buildings[shop as usize].as_ref().unwrap().made[0];
     let mut seen: std::collections::HashMap<u32, std::collections::HashSet<(i32, i32)>> = Default::default();
@@ -4027,7 +4026,7 @@ fn piles_show_the_stock() {
     b.goods[Cargo::Grain as usize] = room / 2;
     let p = b.pose.piles()[0];
     assert_eq!(b.pile_cells(&p), (p.cols as usize * p.rows as usize) / 2, "a half-full warehouse, half its crates");
-    for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Tannery, Kind::Well, Kind::Warehouse, Kind::Storehouse] {
+    for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Tannery, Kind::Well, Kind::Warehouse, Kind::Storehouse, Kind::Dock, Kind::Logistics, Kind::Market] {
         for span in 0..kind.layouts() {
             for mirror in [false, true] {
                 for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
@@ -4043,4 +4042,124 @@ fn piles_show_the_stock() {
             }
         }
     }
+}
+
+/// The breeders walk their round of the horse farm: out before the door,
+/// round the stable and in by the gate in the pen's fence to a bale and a
+/// horse, and back out to the trough - never over the fence, never jumping.
+#[test]
+fn breeders_go_round_by_the_pen_gate() {
+    let mut game = bare_game(111);
+    game.place_built(pose(Kind::TownHall, 256.0, 440.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Stable, 256.5, 300.5, 0.0, 1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 2_000);
+    game.horse_carts = 6;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    run(&mut game, 200);
+    let (door, pose) = game.buildings[farm as usize].as_ref().map(|b| (b.door_px(), b.pose)).unwrap();
+    if let Some(b) = game.buildings[farm as usize].as_mut() {
+        (b.workers, b.yard_clear, b.horsed) = (2, true, true);
+    }
+    let mut hands = Vec::new();
+    for n in game.npcs.iter_mut().filter(|n| n.adult(1) && !n.guest).take(2) {
+        (n.job, n.at, n.state, n.x, n.y, n.tx, n.ty, n.work) = (farm, farm, State::Work, door.0, door.1, door.0, door.1, 0);
+        n.path.clear();
+        hands.push(n.id);
+    }
+    use final_defense::sim::building::{STABLE_PEN, STABLE_PEN_RADIUS};
+    let pen = pose.world(STABLE_PEN.0, STABLE_PEN.1);
+    let (mut in_pen, mut out_front) = (false, false);
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    for _ in 0..STABLE_ROUND * 2 {
+        game.tick();
+        for n in game.npcs.iter().filter(|n| hands.contains(&n.id) && n.state == State::Work) {
+            if let Some(&(x, y)) = last.get(&n.id) {
+                assert!((n.x - x).hypot(n.y - y) <= 1.0, "a breeder jumped");
+            }
+            last.insert(n.id, (n.x, n.y));
+            let c = game.world.cover[game.world.idx(n.x as usize, n.y as usize)];
+            assert!(c != C_FENCE, "a breeder over the fence at {:.0},{:.0}", n.x, n.y);
+            let r = (n.x - pen.0).hypot(n.y - pen.1);
+            in_pen |= r < STABLE_PEN_RADIUS - 3.0;
+            out_front |= in_pen && (n.x - door.0).hypot(n.y - door.1) < 8.0;
+        }
+    }
+    assert!(in_pen, "into the pen");
+    assert!(out_front, "and back out to the front");
+}
+
+/// A dock may have a smokehouse on the bank beside its hut - on dry ground
+/// only: where it would stand in the water, that layout is refused and the
+/// plain dock chosen. Its smoke rises from the smokehouse.
+#[test]
+fn a_dock_smokehouse_stands_on_the_bank() {
+    let shore = |seed: u64, water_beside: bool| {
+        let mut w = World::blank(512);
+        for y in 0..512usize {
+            for x in 0..512usize {
+                if y < 380 || (water_beside && x < 246 && y < 420) {
+                    w.ground[y * 512 + x] = G_WATER;
+                }
+            }
+        }
+        let mut game = Game::with_world(w, seed);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 256.0, 470.0, 0.0, 1.0)).unwrap();
+        game
+    };
+    let smoky = Pose { span: 1 + Kind::Dock.layouts(), ..pose(Kind::Dock, 256.5, 397.5, 0.0, 1.0) };
+    let mut game = shore(112, false);
+    let d = game.place_built(smoky).unwrap();
+    let p = game.buildings[d as usize].as_ref().unwrap().pose;
+    assert_eq!(p.layout(), 1, "the dock with its smokehouse");
+    let (sx, sy) = p.chimney_point().expect("a smokehouse's smoke");
+    assert!(!is_water(game.world.ground[game.world.idx(sx as usize, sy as usize)]), "on dry ground");
+    let game = shore(113, true);
+    assert!(game.check_place(&smoky).is_err(), "no smokehouse in the water");
+    let plain = game.fit_layout(pose(Kind::Dock, 256.5, 397.5, 0.0, 1.0));
+    assert!(plain.layout() == 0 && game.check_place(&plain).is_ok(), "the plain dock there");
+}
+
+/// The town plan: woodcutters all work while the town is short of wood, all
+/// but one are let go above one and a half times the target, and the last
+/// once there is twice the target; those let go are free hands. A card
+/// counts only those at work just now: none at night.
+#[test]
+fn woodcutters_ease_off_around_the_wood_target() {
+    use final_defense::sim::plan::Aim;
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 330.0), (240.0, 345.0), (280.0, 345.0), (320.0, 330.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    let cutters = [game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 320.0, 170.0, 0.0, 1.0)).unwrap()];
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 0);
+    let staff = |g: &Game| cutters.iter().map(|&c| g.buildings[c as usize].as_ref().unwrap().workers as u32).sum::<u32>();
+    let jobless = |g: &Game| g.npcs.iter().filter(|n| n.adult(g.clock.day()) && !n.guest && n.job == NONE).count();
+    run(&mut game, DAY_TICKS);
+    assert_eq!(staff(&game), 4, "short of wood, every place is filled");
+
+    // At night they are all at home: the card counts nobody at work.
+    let (_, set) = game.clock.sun();
+    while game.clock.day_frac() < set + 0.1 {
+        game.tick();
+    }
+    assert_eq!(staff(&game), 4, "still their jobs at night");
+    assert!(cutters.iter().all(|&c| game.at_work(c) == 0), "nobody at work at night");
+
+    let target = game.target(Aim::Good(Cargo::Wood));
+    let free = jobless(&game);
+    game.set_stock(Cargo::Wood, target * 16 / 10);
+    run(&mut game, 200);
+    assert_eq!(staff(&game), 1, "over one and a half times the target, one woodcutter stays on");
+    assert_eq!(jobless(&game), free + 3, "the three let go are free hands");
+    game.set_stock(Cargo::Wood, target * 21 / 10);
+    run(&mut game, 200);
+    assert_eq!(staff(&game), 0, "twice the target: the last is let go too");
+    game.set_stock(Cargo::Wood, target / 2);
+    run(&mut game, DAY_TICKS);
+    assert_eq!(staff(&game), 4, "short again: every place filled again");
 }

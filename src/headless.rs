@@ -482,6 +482,45 @@ pub fn run(args: &Args) {
             let _ = hall;
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
+        "docks" => {
+            // A fishing dock with its smokehouse on a pond in summer - nets
+            // drying before the hut, the year's catch on the racks and in the
+            // smoke, the boats out - and in winter, its boats lying upturned
+            // on the shore.
+            let mut world = World::blank(512);
+            for y in 150..300usize {
+                for x in 180..340usize {
+                    world.ground[y * 512 + x] = crate::world::G_WATER;
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: 1.0 });
+            game.add_settlers(10);
+            game.set_stock(Cargo::Food, 2_000);
+            // (With its smokehouse: a span past its layouts keeps the second.)
+            let dock = game.place_built(Pose { mirror: false, span: 3, kind: Kind::Dock, x: 260.5, y: 322.5, dx: 0.0, dy: 1.0 });
+            if let Err(e) = dock {
+                println!("  could not place a dock: {e}");
+            }
+            let mut frame = Frame::new(160, 90);
+            game.clock.tick = (YEAR_TICKS as f32 * 0.3) as u64 + DAY_TICKS as u64 / 2;
+            for _ in 0..DAY_TICKS / 3 {
+                game.tick();
+            }
+            if let Some(b) = dock.ok().and_then(|d| game.buildings[d as usize].as_mut()) {
+                b.made[0] = b.made[0].max(120);
+            }
+            renderer.warm_up(&game, &Camera { x: 260.0, y: 320.0, zoom: 1 }, &frame);
+            renderer.render(&game, &Camera { x: 260.0, y: 320.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("dock_summer.png"), 6);
+            game.clock.tick = (YEAR_TICKS as f32 * 0.85) as u64 + DAY_TICKS as u64 / 2;
+            for _ in 0..200 {
+                game.tick();
+            }
+            renderer.render(&game, &Camera { x: 260.0, y: 320.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("dock_winter.png"), 6);
+        }
         "workfloors" => {
             // The later work floors at work: the brewery's vats, the
             // arrowsmith's lean-to and bench, the mill's sack bay (the miller
@@ -504,6 +543,7 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 3, kind: Kind::Arrowsmith, x: 300.5, y: 340.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 3, kind: Kind::Smithy, x: 120.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Bakery, x: 300.5, y: 450.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Stable, x: 430.5, y: 330.5, dx: 0.0, dy: 1.0 },
             ];
             let mut placed = Vec::new();
             for p in shops {
@@ -550,7 +590,7 @@ pub fn run(args: &Args) {
                     }
                     game.tick();
                 }
-                for (name, at) in [("brewery", (140.0, 185.0)), ("arrowsmith", (312.0, 182.0)), ("mill", (160.0, 275.0)), ("well", (300.0, 272.0)), ("brewery3", (140.0, 365.0)), ("lane", (315.0, 352.0)), ("smithy_beyond", (100.0, 452.0)), ("bakery", (290.0, 455.0))] {
+                for (name, at) in [("brewery", (140.0, 185.0)), ("arrowsmith", (312.0, 182.0)), ("mill", (160.0, 275.0)), ("well", (300.0, 272.0)), ("brewery3", (140.0, 365.0)), ("lane", (315.0, 352.0)), ("smithy_beyond", (100.0, 452.0)), ("bakery", (290.0, 455.0)), ("stable", (425.0, 312.0))] {
                     renderer.render(&game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, k as f32 * 0.7);
                     save_png(&frame, &Path::new(&args.out).join(format!("floors_{name}_{k}.png")), 6);
                 }

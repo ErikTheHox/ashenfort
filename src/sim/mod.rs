@@ -20,6 +20,7 @@ pub mod drain;
 pub mod wall;
 pub mod walkway;
 pub mod camp;
+pub mod plan;
 mod wild;
 
 use crate::config::*;
@@ -267,6 +268,9 @@ pub struct Game {
     /// The work order: trades from the one filled first to the one filled
     /// last. People move to a trade higher up when it has room.
     pub order: Vec<Kind>,
+    /// The town plan's focus on each group of goods (`plan::Group`): what
+    /// the town aims to hold per villager is multiplied by it.
+    pub focus: [f32; plan::GROUPS],
     /// How much faster farmers, woodcutters and miners work for their tools (1.0 = none).
     pub(crate) tool_pace: f32,
     /// How many tools are wanted: one for every farmer, woodcutter and miner.
@@ -345,6 +349,9 @@ pub struct Game {
     /// out what to pull and what to empty; `usize::MAX` to do it again.
     layout: (usize, usize),
     pub(crate) pickups: Vec<u16>,
+    /// The stores' room for each good, as worked out by `take_stock` this
+    /// tick: `capacity` adds up every building, too slow for the hot paths.
+    rooms: [u32; GOODS],
     pub(crate) taverns: Vec<u16>,
     /// The wells, by their doors, for the children's buckets and the bucket lines.
     pub(crate) wells: Vec<(f32, f32)>,
@@ -456,6 +463,7 @@ impl Game {
             horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
+            focus: [1.0; plan::GROUPS],
             tool_pace: 1.0,
             tool_demand: 0,
             coin: 0,
@@ -499,6 +507,7 @@ impl Game {
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
+            rooms: [0; GOODS],
             taverns: Vec::new(),
             wells: Vec::new(),
             graveyards: Vec::new(),
@@ -608,6 +617,13 @@ impl Game {
         self.night_beat.clear();
         self.market = None;
         let mut hands = 0;
+        // The stores' room, once a tick, and what of each good there is.
+        for c in 0..GOODS {
+            self.rooms[c] = self.capacity(Cargo::ALL[c]);
+        }
+        let have: Vec<u32> = Cargo::ALL.iter().map(|&c| self.stock(c)).collect();
+        // A full load to fetch, with room for it in the stores.
+        let fetch = |c: Cargo, amount: u8| amount >= SLOT_UNITS && have[c as usize] < self.rooms[c as usize];
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             if b.kind().uses_tools() {
@@ -644,7 +660,9 @@ impl Game {
             }
             // (A mine with its own horse cart carries its own.)
             let own_cart = b.kind().quarries().is_some() && (b.horses as u32 > HORSES_PER_MINE || b.cart_away);
-            if (b.stored >= SLOT_UNITS && !own_cart) || b.felled >= SLOT_UNITS || b.yard.iter().any(|&y| y >= SLOT_UNITS) {
+            // (Only a load a store has room for: one that cannot be taken
+            // anywhere waits off the list, or every errand would look at it.)
+            if (output_of(b).is_some_and(|c| fetch(c, b.stored)) && !own_cart) || fetch(Cargo::Wood, b.felled) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y)) {
                 self.pickups.push(i as u16);
             }
         }
@@ -1127,12 +1145,11 @@ impl Game {
     /// dug, a mill ground or a bakery baked, or whichever of a farm's milk, meat and hides
     /// there is most of - if there is a full load and a store has room for it.
     pub(crate) fn waiting(&self, b: &Building) -> Option<(Cargo, u8)> {
-        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4]), (Cargo::Hay, b.yard[5])];
         let own = output_of(b).map(|cargo| (cargo, b.stored));
         own.into_iter()
-            .chain(yard)
+            .chain(YARD_GOODS.into_iter().zip(b.yard))
             .chain([(Cargo::Wood, b.felled)])
-            .filter(|&(cargo, amount)| amount >= SLOT_UNITS && self.stock(cargo) < self.capacity(cargo))
+            .filter(|&(cargo, amount)| amount >= SLOT_UNITS && self.stock(cargo) < self.rooms[cargo as usize])
             .max_by_key(|&(_, amount)| amount)
     }
 
@@ -1286,6 +1303,8 @@ impl Game {
             door,
             residents: 0,
             workers: 0,
+            wanted: u8::MAX,
+            idle_from: u64::MAX,
             serial: self.next_serial,
             style,
             built: false,
@@ -2346,19 +2365,37 @@ impl Game {
     /// higher up is taken before one lower down, and also draws people away
     /// from the trades below it.
     fn assign(&mut self) {
-        // A farm done sowing or reaping lets its extra hands go: free to
-        // fetch and carry, or to take other work.
-        // (And a charcoal kiln that is burning lets its burner go.)
-        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner | Kind::DrainMill)).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
+        // A workplace with more people than it wants lets the rest go, those
+        // living furthest away first: free to fetch and carry, or to take
+        // other work. A farm done sowing or reaping lets its extra hands go,
+        // a burning kiln its burner, and the town plan an industry's people
+        // once the town holds enough of what it makes.
+        self.plan_places();
+        let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && !matches!(b.kind(), Kind::TownHall | Kind::Market)).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
         if over.iter().any(|&o| o > 0) {
-            for n in self.npcs.iter_mut() {
-                if let Some(o) = over.get_mut(n.job as usize).filter(|o| **o > 0) {
-                    *o -= 1;
-                    if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                        b.workers = b.workers.saturating_sub(1);
-                    }
-                    n.job = NONE;
+            let home_at = |n: &Npc| self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y));
+            let mut leaving: Vec<(u16, u32, usize)> = (0..self.npcs.len())
+                .filter(|&k| over.get(self.npcs[k].job as usize).is_some_and(|&o| o > 0))
+                .map(|k| {
+                    let n = &self.npcs[k];
+                    let far = match (home_at(n), self.buildings[n.job as usize].as_ref()) {
+                        (Some(h), Some(b)) => (h.0 - b.pose.x).hypot(h.1 - b.pose.y) as u32,
+                        _ => u32::MAX,
+                    };
+                    (n.job, u32::MAX - far, k)
+                })
+                .collect();
+            leaving.sort_unstable();
+            for (job, _, k) in leaving {
+                let o = &mut over[job as usize];
+                if *o == 0 {
+                    continue;
                 }
+                *o -= 1;
+                if let Some(Some(b)) = self.buildings.get_mut(job as usize) {
+                    b.workers = b.workers.saturating_sub(1);
+                }
+                self.npcs[k].job = NONE;
             }
         }
         let mut houses: Vec<u16> = Vec::new();
@@ -2697,14 +2734,21 @@ impl Game {
 
     /// What is waiting at a building to be fetched, for the player's eye.
     pub fn held(&self, b: &Building) -> Vec<(Cargo, u8)> {
-        let yard = [(Cargo::Milk, b.yard[0]), (Cargo::Meat, b.yard[1]), (Cargo::Hides, b.yard[2]), (Cargo::Honey, b.yard[3]), (Cargo::Yarn, b.yard[4]), (Cargo::Hay, b.yard[5])];
-        output_of(b).map(|cargo| (cargo, b.stored)).into_iter().chain(yard).filter(|&(_, amount)| amount > 0).collect()
+        output_of(b).map(|cargo| (cargo, b.stored)).into_iter().chain(YARD_GOODS.into_iter().zip(b.yard)).filter(|&(_, amount)| amount > 0).collect()
     }
 }
 
+/// What a farm's yard holds, in the order of `Building::yard`.
+const YARD_GOODS: [Cargo; 6] = [Cargo::Milk, Cargo::Meat, Cargo::Hides, Cargo::Honey, Cargo::Yarn, Cargo::Hay];
+
 /// How many can work at a building just now: its jobs, and on a farm that is
-/// sowing or reaping, FARM_HELPERS more besides.
+/// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
+/// wants filled.
 fn places(b: &Building) -> u8 {
+    open_places(b).min(b.wanted)
+}
+
+fn open_places(b: &Building) -> u8 {
     // A kiln burning, or full of coal, wants nobody: its burner is let go.
     if b.kind() == Kind::CharcoalBurner && (b.kiln > 0 || b.stored > 0 || b.input as u32 >= KILN_WOOD) {
         return 0;

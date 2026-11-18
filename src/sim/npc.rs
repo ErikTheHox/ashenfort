@@ -9,7 +9,7 @@
 use super::building::*;
 use super::haul::Haul;
 use super::sweep::{Step, Task};
-use super::{Camp, Game};
+use super::{plan, Camp, Game};
 use crate::config::*;
 use crate::rng::hash2;
 use crate::time::{AUTUMN, SUMMER, WINTER};
@@ -496,7 +496,7 @@ const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 /// What is eaten, in the order it is eaten: what keeps least first - milk,
 /// then meat and fish, then bread, then whatever else is in store - wheat
 /// and flour as porridge - and honey when there is nothing else.
-pub(super) const MEALS: [Cargo; 9] = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
+pub const MEALS: [Cargo; 9] = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
 
 impl Game {
     pub(super) fn step_npcs(&mut self) {
@@ -1028,19 +1028,21 @@ impl Game {
             Kind::Farm if self.clock.season() == WINTER => self.clearing(job) || self.can_process(b, self.recipe_of(job)),
             // (A fence needs the wood lying at the farm, felled or carried there.)
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
-            // A mine never runs out; it stops only while its yard is full.
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL,
-            Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
+            // The planned industries work while the town is short of what they
+            // make (`plan`): a mine never runs out, but stops while its yard is full.
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            Kind::Woodcutter => self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood)),
             // (In winter there is nothing to gather.)
-            Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
-            // Hunters hunt all year, while meat is wanted - and stop while
-            // the lodge has more waiting than the haulers have taken.
-            Kind::Hunter => b.yard[1] < LODGE_YARD && self.stock(Cargo::Meat) < self.capacity(Cargo::Meat) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
+            Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
+            // Hunters hunt all year - and stop while the lodge has more meat
+            // waiting than the haulers have taken.
+            Kind::Hunter => b.yard[1] < LODGE_YARD && self.stock(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
             // The river always gives, but not in winter, when it is frozen.
-            Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish),
+            Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
             // The smithy forges only as many tools as there are hands to use them.
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
-            Kind::Mill | Kind::Bakery | Kind::Well | Kind::Smelter => self.can_process(b, recipe(b.kind())),
+            Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
+            Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             // A tannery tans while the stores are short of leather.
             Kind::Tannery => self.stock(Cargo::Leather) < LEATHER_KEEP && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
@@ -1257,7 +1259,7 @@ impl Game {
             if pick.is_none() && self.hay_short() {
                 pick = self.find_grass(from).map(|spot| (spot, State::ToMow));
             }
-            if pick.is_none() && self.stock(Cargo::Stone) < self.capacity(Cargo::Stone) {
+            if pick.is_none() && self.stock(Cargo::Stone) < self.target(plan::Aim::Good(Cargo::Stone)) {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if let Some((spot, state)) = pick
@@ -1449,7 +1451,7 @@ impl Game {
     /// Is there room for wood in the stores? Then anyone with nothing else to
     /// do fells trees.
     fn wood_wanted(&self) -> bool {
-        self.wood < self.capacity(Cargo::Wood)
+        self.wood < self.target(plan::Aim::Good(Cargo::Wood))
     }
 
     /// The errand this villager should run: the one already taken on, or else
@@ -2162,22 +2164,17 @@ impl Game {
         let (x, y) = if self.clear_walk((n.x, n.y), (x, y)) {
             (x, y)
         } else {
-            let earlier = spots[..si].iter().rev().map(|s| pose.yard_point(place(s)));
-            let route = pose.route().iter().rev().map(|&(u, v)| pose.world(u, v));
-            earlier.chain(route).find(|&p| self.clear_walk((n.x, n.y), p)).unwrap_or((x, y))
+            let earlier: Vec<(f32, f32)> = spots[..si].iter().map(|s| pose.yard_point(place(s))).collect();
+            pose.way_to((n.x, n.y), (x, y), &earlier, &|a, b| self.clear_walk(a, b))
         };
         (n.tx, n.ty) = (x, y);
         n.look = pose.yard_point(s.look);
         self.drift(n, 0.6);
     }
 
-    /// Can one walk straight from `a` to `b`, every pixel on the way open?
+    /// Can one walk straight from `a` to `b` (`World::clear_line`)?
     pub(super) fn clear_walk(&self, a: (f32, f32), b: (f32, f32)) -> bool {
-        let steps = ((b.0 - a.0).hypot(b.1 - a.1) * 2.0).ceil() as i32;
-        (1..=steps).all(|k| {
-            let t = k as f32 / steps as f32;
-            self.open_px(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
-        })
+        self.world.clear_line(a, b)
     }
 
     /// One tick down a mine: a unit brought up every so often - less often as
@@ -2198,9 +2195,8 @@ impl Game {
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
         let every = ((MINE_TICKS as f32 / (self.mine_pace(b) * self.tool_pace)) as u32).max(1);
-        if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
-            self.pick_field_spot(n);
-        }
+        // The miners go round: down the shaft, the ore cart to the yard, the pick.
+        self.walk_spots(n, MINE_ROUND);
         n.work += 1;
         if n.work.is_multiple_of(every)
             && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
@@ -2378,6 +2374,8 @@ impl Game {
         if self.clearing_yard(n) {
             return;
         }
+        // The breeders go round: hay to the pen, a horse groomed, water.
+        self.walk_spots(n, STABLE_ROUND);
         // The farm keeps count of the care given (in `stored`, by the 60
         // ticks), since nobody's day is long enough to raise a horse alone.
         n.work += 1;

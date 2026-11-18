@@ -283,6 +283,27 @@ for farms made it unnecessary, which is simpler and cheaper.)*
 When a building is placed, villagers whose remaining path crosses it stop and re-plan once the
 fields have been rebuilt around it.
 
+## The town plan (`sim/plan.rs`)
+
+`Game::plan_places` runs at the start of every `assign` pass (40 ticks) and sets each workplace's
+`Building::wanted`; `places` is the smaller of that and its own places (a farm's helpers, a kiln
+or drain mill with no work), and `assign` lets go of anyone over it - the furthest-living first,
+sorted by home-to-work distance - for every kind but the hall and the market.
+- **Planned industries** (`plan::aim`): woodcutters for wood, foragers, hunters and docks for food (the
+  town's edible total), stone, coal and iron mines, and smelters for ingots. `Game::target` is the
+  group's `PLAN_PER_HEAD` (food: `lean_days` + 6) times `Game::focus` times the people, at least
+  `PLAN_FLOOR`, and for a good at most the stores' room (`Game::rooms`, worked out once a tick). `plan::want` is
+  `1 - smoothstep(1 - TARGET_SPREAD, 1 + TARGET_SPREAD, held / target)`; the industry's places
+  times that, rounded, at least one while `short_of` (under `TARGET_KEEP` times the target), are
+  shared among its buildings in proportion to their places, the rest to the first. `has_work` for
+  these kinds is `short_of` (plus a mine's yard, a dock's frozen river, the stores' room).
+- **Any other workplace** wants all its places while `has_work`, and none once `idle_from` is a
+  day old; farms, kilns, drain mills, markets, logistics centers and the hall keep their own rules.
+- `Game::at_work` counts those holding a job there whose state is about its work (to work, at
+  work, felling, foraging, fetching and carrying, resting at it) while it has work: the cards and
+  the hover line show that against its places.
+- `focus` is 1 for every group until the town plan panel (phase 2) sets it.
+
 ## Villagers
 
 A small state machine per villager (`sim/npc.rs`), driven by three phases of the day that follow
@@ -291,7 +312,8 @@ already doing the right thing, nothing changes.
 
 **Layouts.** A kind with several layouts (`Kind::layouts`: the farm's six, `FARM_LAYOUTS`; the
 brewery's three vats, `BREWERY_3`; the arrowsmith's test lane, `ARROWSMITH_LANE`; the smithy's
-yard beyond the forge, `SMITHY_BEYOND`) keeps its choice in `Pose::span` (`Pose::layout`), and
+yard beyond the forge, `SMITHY_BEYOND`; the dock's smokehouse on the bank, `DOCK_SMOKE` - only a
+dock's deck and pier may stand on water, so where the smokehouse would, that layout is refused) keeps its choice in `Pose::span` (`Pose::layout`), and
 `Pose::parts` returns that layout's parts (main part first,
 so `material`'s `(kind, part)` match holds). `Pose::radius` is taken from the parts of its own
 layout, `Kind::radius` from the largest. `Game::fit_layout` chooses: of the layouts that pass
@@ -307,10 +329,12 @@ so the anvil still faces the forge.
 
 **Stock you can see.** `Pose::piles` lists a building's piles (`Pile`: a block of cells in its
 floor's own terms - so a turned yard's turn with it - what it counts, `Count::Input`, `Stored`,
-`Goods(c)` or `Fill`, and how many units to a cell). `Building::pile_cells` says how many cells are
+`Goods(c)`, `Fill`, `Made` (this year's, bare in winter) or `Wares` (the town's most-held foods,
+while a stall has its keeper), and how many units to a cell). `Building::pile_cells` says how many cells are
 full (a store's `Fill` by its share of its room), and `render::piles_pass` draws them, back row
-first, in `load_colour` - a store's in the colours of its goods by their shares. Render only: the
-world's layers are not touched.
+first, in `load_colour` - a store's in the colours of its goods by their shares; with snow lying,
+its top row white. Render only: the world's layers are not touched. A dock's nets and its boats
+upturned on the shore in winter are drawn in `boats_pass`, the same way.
 
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
 footprint part, a work yard before the forge, furnace, lean-to or frame; a brewery has a fourth,
@@ -322,14 +346,17 @@ work there, `COST_YARD` to cross, nothing else may stand on it), its things (anv
 rack, grindstone) are blocking pixels drawn in `material` at `(kind, 2)`, and its rim a low rail
 open toward the door. `Pose::work_spots` lists the spots of a round (`FORGE_SPOTS`,
 `ARMS_SPOTS`, `SMELTER_SPOTS`, `CARPENTER_SPOTS`, `LEATHER_SPOTS`, `TANNERY_SPOTS`, `BREWERY_SPOTS`,
-`ARROW_SPOTS`, `MILL_SPOTS`, and `WELL_SPOTS` round a well, which has no floor): where to stand
+`ARROW_SPOTS`, `MILL_SPOTS`; and with no floor, round them, `WELL_SPOTS`, `STABLE_SPOTS`
+and `MINE_SPOTS`): where to stand
 and look, in the yard's own terms, and a `Labour`; `Pose::yard_point`
 turns one into the world, mirror and turn included. In `process` (`walk_spots`) a worker heads for
 the spot `n.work` points at - one round per batch, never quicker than `WORK_ROUND_MIN` - and
-drifts there at 0.6 px a tick - and when the straight walk there is blocked (`clear_walk`), to
-the latest earlier spot of the round in sight (each leg of the round is open), else to the last
-of the kind's route points in sight (`Kind::route`, the way round the building to a floor beside
-it); the second worker (`Npc::rank` 1) is half a round behind and at
+drifts there at 0.6 px a tick - and when the straight walk there is blocked (`World::clear_line`:
+open ground or a work floor, no fence, no squeezing between two pixels touching at a corner),
+`Pose::way_to` picks the next point: along the pose's route (`Pose::route`, a corridor of points
+round the building - to a floor beside it, or a horse farm's pen gate) toward the end nearest the
+target, of its points in sight the one furthest that way; else the latest earlier spot of the
+round in sight; the second worker (`Npc::rank` 1) is half a round behind and at
 the anvil takes the striker's place. The walking is for the eye: the work counts every tick
 wherever they are. The renderer finds the spot from the target and shows `Labour` as an act
 (`Hammer`, `Pump`, `Crank`, `Saw`, `Stir`, `Scrape`, `Whittle`; `Labour::Inside` is the miller
@@ -416,7 +443,12 @@ grid `COST_YARD` rather than blocked, so a path never crosses one but a walk can
 door is its middle, reached from any side. The hall's two yards are placed with it
 (`Game::found_hall_yards`), and goods it does not keep go to the nearest store that does
 (`Game::put_near`). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
-over the stores; `Game::capacity` is the sum of their room. Every change to a store goes through
+over the stores; `Game::capacity` is the sum of their room, adding up every building, so the hot
+paths use `Game::rooms`, worked out once a tick by `take_stock`. `take_stock` also lists the
+pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for.
+A load with nowhere to go stays off the list - a full town's every house with logs from its
+clearing, on the list, made each errand look at thousands of them (2026-11-18: a 10,000-villager
+bench went from 2 ms a tick to 250 ms and back). Every change to a store goes through
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for tools wearing out. A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building

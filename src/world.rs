@@ -1308,6 +1308,29 @@ impl World {
     }
 
     #[inline]
+    /// Can one walk straight from `a` to `b` - every pixel on the way open
+    /// ground or a work floor (`M_YARD`), no fence, and never squeezing
+    /// between two pixels in the way that touch only at a corner? (Workers
+    /// on their rounds go by this.)
+    pub fn clear_line(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let ok = |x: i32, y: i32| {
+            self.inside(x, y) && {
+                let i = self.idx(x as usize, y as usize);
+                let c = self.cover[i];
+                (c < C_BUILDING || c == M_YARD) && c != C_FENCE && passable(self.ground[i])
+            }
+        };
+        let steps = ((b.0 - a.0).hypot(b.1 - a.1) * 2.0).ceil() as i32;
+        let mut prev = (a.0.floor() as i32, a.1.floor() as i32);
+        (1..=steps).all(|k| {
+            let t = k as f32 / steps as f32;
+            let cell = ((a.0 + (b.0 - a.0) * t).floor() as i32, (a.1 + (b.1 - a.1) * t).floor() as i32);
+            let corner = cell.0 != prev.0 && cell.1 != prev.1 && !ok(cell.0, prev.1) && !ok(prev.0, cell.1);
+            prev = cell;
+            ok(cell.0, cell.1) && !corner
+        })
+    }
+
     pub fn inside(&self, x: i32, y: i32) -> bool {
         x >= 0 && y >= 0 && (x as usize) < self.size && (y as usize) < self.size
     }

@@ -43,6 +43,8 @@ pub enum Act {
     Peel,
     /// Both hands pressed down and drawn back: kneading.
     Knead,
+    /// A fork lifted from the ground over the shoulder: pitching hay.
+    Pitch,
 }
 
 /// What a soldier carries: nothing, a spear with a shield on the left arm,
@@ -77,6 +79,7 @@ impl Act {
             Act::Whittle => (WHITTLE.len() as u32, 5.0),
             Act::Peel => (PEEL.len() as u32, 2.0),
             Act::Knead => (KNEAD.len() as u32, 4.0),
+            Act::Pitch => (PITCH.len() as u32, 3.0),
         }
     }
 }
@@ -122,6 +125,7 @@ const DIG: [(i32, i32, i32); 3] = [(0, 1, 3), (0, 1, 2), (1, 0, 3)];
 const WHITTLE: [(i32, i32, i32); 2] = [(0, 1, 2), (0, 1, 1)];
 const PEEL: [(i32, i32, i32); 2] = [(0, 1, 5), (0, 1, 3)];
 const KNEAD: [(i32, i32, i32); 2] = [(0, 1, 1), (0, 1, 2)];
+const PITCH: [(i32, i32, i32); 3] = [(0, 1, 3), (1, 1, 3), (1, -1, 3)];
 
 const SKIN: Rgb = [204, 164, 124];
 const SHIELD: Rgb = [150, 44, 40];
@@ -167,6 +171,7 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
         Act::Whittle => Some(WHITTLE[f.step as usize % WHITTLE.len()]),
         Act::Peel => Some(PEEL[f.step as usize % PEEL.len()]),
         Act::Knead => Some(KNEAD[f.step as usize % KNEAD.len()]),
+        Act::Pitch => Some(PITCH[f.step as usize % PITCH.len()]),
         _ => None,
     };
     // Walking empty-handed, the arms swing in turn: one hand forward and the

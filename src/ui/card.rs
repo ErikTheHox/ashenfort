@@ -283,12 +283,19 @@ impl Session {
         if kind == Kind::Market {
             cells.extend(Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None }));
         }
-        if kind.jobs() > 0 && b.workers == 0 {
+        // Those at work there just now, against its places: none at night,
+        // or when the town has enough of what it makes and let them go.
+        let (here, places) = (g.at_work(i), kind.jobs());
+        if places > 0 && b.workers == 0 && b.wanted == 0 {
+            tags.push((format!("NOT NEEDED NOW 0/{places}"), DIM));
+        } else if places > 0 && b.workers == 0 {
             tags.push(("NOBODY WORKS HERE".to_string(), WARN));
-        } else if kind.jobs() > 0 && g.has_work(i) {
-            tags.push((format!("AT WORK {}/{}", b.workers, kind.jobs()), GOOD));
-        } else if kind.jobs() > 0 {
-            tags.push(("IDLE".to_string(), DIM));
+        } else if here > 0 {
+            tags.push((format!("AT WORK {here}/{places}"), GOOD));
+        } else if places > 0 && g.has_work(i) {
+            tags.push((format!("OFF WORK 0/{places}"), DIM));
+        } else if places > 0 {
+            tags.push((format!("IDLE 0/{places}"), DIM));
         }
         if b.horses > 0 {
             let fed = if b.horsed { "FED" } else { "NOT FED" };
