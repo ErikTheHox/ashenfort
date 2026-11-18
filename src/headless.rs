@@ -255,6 +255,14 @@ pub fn run(args: &Args) {
             }
             let day = game.clock.day();
             let adults = game.npcs.iter().filter(|n| !n.guest && n.adult(day)).count();
+            // Every workplace with places wanted and none filled: does its
+            // field reach the jobless with a home?
+            let doors: Vec<(f32, f32)> = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE && n.home != NONE).filter_map(|n| game.buildings[n.home as usize].as_ref().map(|h| h.door_px())).collect();
+            for (i, b) in game.buildings.iter().enumerate() {
+                let Some(b) = b.as_ref().filter(|b| b.built && b.kind().jobs() > 0 && b.workers == 0 && b.wanted > 0 && !matches!(b.kind(), Kind::TownHall | Kind::Market)) else { continue };
+                let field = game.fields.get(i).and_then(|f| f.as_ref());
+                println!("empty {}: field {} reaches {} of {} jobless doors", b.kind().name(), field.is_some(), field.map_or(0, |f| doors.iter().filter(|d| f.reaches(d.0, d.1)).count()), doors.len());
+            }
             println!("adults {adults} homeless {} jobless {} | horses wanted {}", game.homeless(), game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE).count(), game.horses_wanted());
             println!("wood {} armament {:?} wants {:?}", game.wood, game.armament(Kind::Weaponsmith), game.arm_wants(Kind::Weaponsmith));
             println!("end of summer: {riders} raiders (five by day {first:?})");

@@ -2647,6 +2647,10 @@ impl Game {
             }
             farm_children = self.npcs.iter().filter(|n| n.home != NONE && farm_home[n.home as usize] && !n.adult(day)).count();
         }
+        // A workplace whose own field does not reach a home is still within
+        // reach by way of the hall.
+        let hall_door = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(|b| b.door_px());
+        let via = self.far.as_ref().zip(hall_door);
         for n in self.npcs.iter_mut() {
             if n.on_the_way() || n.guest {
                 continue;
@@ -2724,9 +2728,9 @@ impl Game {
                             .copied()
                             .filter(|&j| (!employed || !helping(&self.buildings, j)) && (!homeless || kind_at(&self.buildings, j) == Some(Kind::Logistics)))
                             .collect();
-                        nearest(&open, &self.buildings, &self.fields, door).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
+                        nearest(&open, &self.buildings, &self.fields, door, via).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
                     } else {
-                        nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))
+                        nearest(list, &self.buildings, &self.fields, door, via).map(|(k, j)| (r, k, j))
                     }
                 })
             } else {
@@ -2753,7 +2757,7 @@ impl Game {
                 }
             }
             if n.pit == NONE && looking {
-                n.pit = nearest(&pits, &self.buildings, &self.fields, door).map_or(NONE, |(_, p)| p);
+                n.pit = nearest(&pits, &self.buildings, &self.fields, door, None).map_or(NONE, |(_, p)| p);
             }
         }
     }
@@ -2980,13 +2984,17 @@ fn open_places(b: &Building) -> u8 {
 }
 
 /// The nearest building in `list` whose flow field reaches `from`.
-fn nearest(list: &[u16], buildings: &[Option<Building>], fields: &[Option<Field>], from: (f32, f32)) -> Option<(usize, u16)> {
+/// With `via` (the hall's map-wide field and the hall's door), a place
+/// beyond its own field's reach is still within reach by way of the hall,
+/// as the walk there goes (`route_hub`).
+fn nearest(list: &[u16], buildings: &[Option<Building>], fields: &[Option<Field>], from: (f32, f32), via: Option<(&Field, (f32, f32))>) -> Option<(usize, u16)> {
     let mut best: Option<(usize, u16)> = None;
     let mut best_d = f32::MAX;
+    let by_hall = via.filter(|(far, _)| far.reaches(from.0, from.1));
     for (k, &i) in list.iter().enumerate() {
         let (Some(b), Some(f)) = (&buildings[i as usize], &fields[i as usize]) else { continue };
         let d = (b.pose.x - from.0).powi(2) + (b.pose.y - from.1).powi(2);
-        if d < best_d && f.reaches(from.0, from.1) {
+        if d < best_d && (f.reaches(from.0, from.1) || by_hall.is_some_and(|(_, door)| f.reaches(door.0, door.1))) {
             best = Some((k, i));
             best_d = d;
         }

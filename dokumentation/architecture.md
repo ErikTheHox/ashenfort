@@ -416,7 +416,11 @@ fields have been rebuilt around it.
 `Game::plan_places` runs at the start of every `assign` pass (40 ticks) and sets each workplace's
 `Building::wanted`; `places` is the smaller of that and its own places (a farm's helpers, a kiln
 or drain mill with no work), and `assign` lets go of anyone over it - the furthest-living first,
-sorted by home-to-work distance - for every kind but the hall and the market.
+sorted by home-to-work distance - for every kind but the hall and the market. A villager takes the
+nearest free place whose way-field reaches their door - or, since 2026-11-19, whose field reaches
+the hall's door while the hall's map-wide field reaches theirs, the way the walk to work then goes
+(`nearest` with `via`). Before, a workshop out past its field's reach from the newer houses stood
+empty with dozens jobless: a horse farm reached 1 of 20 such doors, a weaponsmith none of 30.
 - **Planned industries** (`plan::aim`): woodcutters for wood, foragers, hunters and docks for food (the
   town's edible total), stone, coal and iron mines, and smelters for ingots. `Game::target` is the
   group's `PLAN_PER_HEAD` (food: `lean_days` + 6) times `Game::focus` times the people, at least
