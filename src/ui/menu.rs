@@ -124,7 +124,9 @@ pub const PIXEL: usize = 0;
 pub const FULLSCREEN: usize = 1;
 pub const AUTOSAVE: usize = 2;
 pub const EFFECTS: usize = 3;
-pub const SETTINGS_BACK: usize = 4;
+pub const AMBIENCE: usize = 4;
+pub const MUSIC: usize = 5;
+pub const SETTINGS_BACK: usize = 6;
 
 pub fn settings_menu(s: &Settings) -> Menu {
     let on = |b: bool| if b { "ON" } else { "OFF" };
@@ -133,6 +135,8 @@ pub fn settings_menu(s: &Settings) -> Menu {
         (format!("FULLSCREEN: {}", on(s.fullscreen)), true),
         (format!("AUTOSAVE EACH MIDNIGHT: {}", on(s.autosave)), true),
         (if s.effects == 0 { "SOUND EFFECTS: OFF".to_string() } else { format!("SOUND EFFECTS: {} OF 10", s.effects) }, true),
+        (if s.ambience == 0 { "AMBIENCE: OFF".to_string() } else { format!("AMBIENCE: {} OF 10", s.ambience) }, true),
+        (if s.music == 0 { "MUSIC: OFF".to_string() } else { format!("MUSIC: {} OF 10", s.music) }, true),
         ("BACK".to_string(), true),
     ];
     Menu { title: "SETTINGS".to_string(), note: "CLICK ONE TO CHANGE IT".to_string(), items }

@@ -124,8 +124,9 @@ Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the t
 the game menu lists them all. Click one and press a key; an action that had that key takes the
 old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
-`SETTINGS` holds the pixel size, fullscreen, the autosave (on or off) and the sound effects'
-volume (a click steps it 0, 2, 4 ... 10; 0 is off). Both are kept in `settings.txt` beside the
+`SETTINGS` holds the pixel size, fullscreen, the autosave (on or off), the sound effects'
+volume, the ambience's (the town, forest and river beds, work and animals) and the music's - a
+click steps each 0, 2, 4 ... 10; 0 is off (music starts at 6, the others at 8). Both are kept in `settings.txt` beside the
 saves, read at start and written on every change.
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
@@ -181,7 +182,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 133 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 135 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -300,7 +301,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 110. A tower's and a ballista's own crews eat from their stores, which the haulers keep in meals: a week on, both crews are whole and none has starved.
 111. The sim notes what there is to hear: in a fight with the dead, bows loosed, arrows striking and the dead falling; unheard, only the latest are kept.
 112. A baker leaving the bakery of an evening, with bread there and room in the home pantry, carries a load home, and it goes into the pantry.
-113. A house marked in a patch of forest keeps its trees: its builders fell them first, nothing goes up till the site is clear, then it is built with no crown over it.
+113. Villagers put town buildings where they belong: a carpenter and an armory by the smithy, the first smithy just past the houses toward the forester, a bakery and a barn by the houses and farm - never by a far-off lumber yard.
+114. A house marked in a patch of forest keeps its trees: its builders fell them first, nothing goes up till the site is clear, then it is built with no crown over it.
 
 ## Measured performance
 
