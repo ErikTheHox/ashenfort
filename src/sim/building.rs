@@ -319,9 +319,8 @@ const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), rect(21.0, -3.0, 7.5, 10.5
 // A brewhouse with two round copper vats beside it.
 // The vats stand on a work floor, which reaches out before the brewhouse.
 const BREWERY: [Part; 4] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0), rect(21.0, 4.0, 9.5, 13.0)];
-// Or three vats in a row on a longer floor (the third vat last, the floor
-// still the fourth part).
-const BREWERY_3: [Part; 5] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -5.0, 4.5), disc(19.0, 4.5, 4.5), rect(21.0, 6.0, 9.5, 15.0), disc(19.0, 13.5, 4.0)];
+// Or three vats in a row on a longer floor (the floor last: `Pose::floor_part`).
+const BREWERY_3: [Part; 5] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -5.0, 4.5), disc(19.0, 4.5, 4.5), disc(19.0, 13.5, 4.0), rect(21.0, 6.0, 9.5, 15.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one end.
 const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 8.5, 30.0)];
 /// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST.
@@ -894,10 +893,15 @@ impl Pose {
         }
     }
 
+    /// Which of its parts is its work floor, if any (by its layout).
+    pub fn floor_part(&self) -> Option<usize> {
+        if self.kind == Kind::Brewery && self.layout() == 1 { Some(4) } else { self.kind.floor_part() }
+    }
+
     /// Is its part `k` walked on - a work floor, or an arrowsmith's test
     /// lane - so that its rim is open ground, not an outline?
     pub fn walked_part(&self, k: usize) -> bool {
-        self.kind.floor_part() == Some(k) || (self.kind == Kind::Arrowsmith && self.layout() == 1 && k == 2)
+        self.floor_part() == Some(k) || (self.kind == Kind::Arrowsmith && self.layout() == 1 && k == 2)
     }
 
     /// Which of its kind's layouts it has.
@@ -981,7 +985,7 @@ impl Pose {
     /// A point of the work yard (from its middle; with no floor, from the
     /// building's middle), in the world.
     pub fn yard_point(&self, (u, v): (f32, f32)) -> (f32, f32) {
-        let y = self.parts()[self.kind.floor_part().unwrap_or(0)];
+        let y = self.parts()[self.floor_part().unwrap_or(0)];
         let (u, v) = if self.yard_turned() { (v, -u) } else { (u, v) };
         self.world(y.u + u, y.v + v)
     }
@@ -1531,7 +1535,7 @@ impl Pose {
                 }
             }
             // The vats' floor.
-            (Kind::Brewery, 3) => M_YARD,
+            (Kind::Brewery, k) if self.floor_part() == Some(k) => M_YARD,
             (Kind::Brewery, _) => {
                 if pu * pu + pv * pv < 2.5 {
                     M_ASH

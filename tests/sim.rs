@@ -3092,7 +3092,7 @@ fn work_yard_spots_and_legs_are_open() {
                 let mut round: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.stand)).collect();
                 // (The second smith's round, the striker's place for the anvil's.)
                 let second: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.striker.unwrap_or(s.stand))).collect();
-                let floor = kind.floor_part().is_some();
+                let floor = p.floor_part().is_some();
                 for (k, (&at, s)) in round.iter().chain(&second).zip(spots.iter().chain(spots)).enumerate() {
                     let on_floor = w.cover[w.idx(at.0 as usize, at.1 as usize)] == M_YARD;
                     assert!(open(at) && (on_floor || !floor || s.labour == Labour::Inside), "{} {span} spot {k} on the yard floor (mirror {mirror}, {dx},{dy})", kind.name());
