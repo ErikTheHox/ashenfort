@@ -143,7 +143,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 115 integration tests (`tests/sim.rs`), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 116 integration tests (`tests/sim.rs`), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -252,6 +252,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 100. A dock's smokehouse stands on the bank: placed on dry ground it smokes from there; where it would stand in the water that layout is refused and the plain dock is chosen.
 101. A tannery tans hides into leather, three at a batch, with a unit of wood carried to it for each; with no wood it makes none, and it stops once the stores hold enough leather.
 102. Hunters from a lodge in the town walk out to a wood and hunt only under its trees; no two spots on the lodge's list are within `HUNT_SPACING` of each other.
+103. On a windy autumn day kites go up only over a meadow, with no tree, building, porch or fence within 12 px of a child holding one, and on average under one child in ten at play holds one.
 
 ## Measured performance
 

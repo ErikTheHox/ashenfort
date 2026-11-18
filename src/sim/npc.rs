@@ -3070,7 +3070,41 @@ impl Game {
             return None;
         }
         let (gang, epoch, _) = self.gang(n)?;
-        Some((self.play_of(gang, epoch / PLAY_SPELL), gang, (n.id / GANGS) % 6))
+        // (Kites only once out in the meadow; on the way, they run.)
+        let play = match self.play_of(gang, epoch / PLAY_SPELL) {
+            Play::Kites if !self.meadow_at(n.x, n.y, KITE_CLEAR) => Play::Flock,
+            play => play,
+        };
+        Some((play, gang, (n.id / GANGS) % 6))
+    }
+
+    /// Open ground all round a point out to `r`: grass or stubble, with no
+    /// trees, buildings, fences, crops, roads, water or burnt ruins - a meadow.
+    /// Looked at on the world's own 4 px grid, so a smaller disc inside a
+    /// meadow is always found open too.
+    pub fn meadow_at(&self, x: f32, y: f32, r: f32) -> bool {
+        let w = &self.world;
+        if self.ruins.iter().any(|(p, _)| (p.x - x).hypot(p.y - y) < r + p.radius()) {
+            return false;
+        }
+        // A grid point (in fours) within the disc, and whether it is open.
+        let within = |gx: i32, gy: i32| ((gx * 4) as f32 - x).powi(2) + ((gy * 4) as f32 - y).powi(2) <= r * r;
+        let open = |gx: i32, gy: i32| {
+            let (px, py) = (gx * 4, gy * 4);
+            w.inside(px, py) && {
+                let k = w.idx(px as usize, py as usize);
+                w.canopy[k] == 0 && matches!(w.cover[k], C_NONE | C_STUBBLE) && !is_road(w.ground[k], w.wear[k]) && passable(w.ground[k]) && !is_water(w.ground[k])
+            }
+        };
+        let near = |dx: f32, dy: f32| (((x + dx) / 4.0).round() as i32, ((y + dy) / 4.0).round() as i32);
+        // (The grid points by the middle and part way out first: most places fail there.)
+        let d = r * 0.7;
+        if ![near(0.0, 0.0), near(d, 0.0), near(-d, 0.0), near(0.0, d), near(0.0, -d)].iter().all(|&(gx, gy)| !within(gx, gy) || open(gx, gy)) {
+            return false;
+        }
+        let (gx0, gx1) = (((x - r) / 4.0).ceil() as i32, ((x + r) / 4.0).floor() as i32);
+        let (gy0, gy1) = (((y - r) / 4.0).ceil() as i32, ((y + r) / 4.0).floor() as i32);
+        (gy0..=gy1).all(|gy| (gx0..=gx1).all(|gx| !within(gx, gy) || open(gx, gy)))
     }
 
     /// What a gang takes up for a spell: now and then a chore for the
@@ -3095,14 +3129,15 @@ impl Game {
         if self.clock.weather().wet > 0.3 && roll < 70 {
             return Play::Puddles;
         }
-        if season == AUTUMN && self.clock.wind().0 > 0.4 && roll < 70 {
+        if season == AUTUMN && self.clock.wind().0 > 0.4 && roll < 25 + KITE_GANGS {
             return Play::Kites;
         }
         [Play::Flock, Play::Ring, Play::Tag, Play::Leader, Play::Ball][roll as usize % 5]
     }
 
     /// Where a chore takes a gang from its meeting point: the nearest forest
-    /// edge for sticks, stubble for gleaning, a well for water.
+    /// edge for sticks, stubble for gleaning, a well for water - and kites
+    /// the middle of the nearest meadow.
     fn chore_spot(&self, play: Play, (cx, cy): (f32, f32)) -> Option<(f32, f32)> {
         let w = &self.world;
         if play == Play::Water {
@@ -3125,8 +3160,13 @@ impl Game {
                 let i = w.idx(x as usize, y as usize);
                 let found = match play {
                     Play::Kindling => w.canopy[i] != 0,
+                    Play::Kites => self.meadow_at(x, y, KITE_MEADOW / 2.0),
                     _ => w.cover[i] == C_STUBBLE,
                 };
+                // (A meadow only with the whole way to it clear, every pixel.)
+                if found && play == Play::Kites && !self.line_open((cx, cy), (x, y)) {
+                    break;
+                }
                 if found {
                     let at = if play == Play::Kindling { last } else { (x, y) };
                     best = Some((at.0, at.1, r));
@@ -3230,7 +3270,13 @@ impl Game {
                 }
                 (mid.0 + lc * side - ls * along, mid.1 + ls * side + lc * along)
             }
-            Play::Kites => (mid.0 + ox * 2.0, mid.1 + oy * 2.0),
+            // Out to the meadow, spread a little over it - and once there,
+            // kept there; with none near, they run about.
+            Play::Kites if self.meadow_at(n.x, n.y, KITE_CLEAR) => (n.x + ox / 8.0, n.y + oy / 8.0),
+            Play::Kites => match self.chore_spot(play, mid) {
+                Some(spot) => (spot.0 + ox * KITE_SPREAD / 4.0, spot.1 + oy * KITE_SPREAD / 4.0),
+                None => (mid.0 + ox, mid.1 + oy),
+            },
             Play::Kindling | Play::Water | Play::Gleaning => {
                 let day = self.clock.day();
                 let due = day.wrapping_sub(n.chore_day) >= CHORE_DAYS;
@@ -3251,8 +3297,16 @@ impl Game {
         // Only where the way is clear: children walk in a straight line, and
         // home again after dark the same way unless they are far out, so a
         // house in the way would leave them out. Else they stay by their own door.
-        let from = if play.chore() { (n.x, n.y) } else { door };
-        let (tx, ty) = if self.line_open(from, (tx, ty)) { (tx, ty) } else { (door.0 + ox, door.1 + oy) };
+        // (Kites: blocked on the way to the meadow, by the meeting point,
+        // which has a clear way to it.)
+        let from = if play.chore() || play == Play::Kites { (n.x, n.y) } else { door };
+        let (tx, ty) = if self.line_open(from, (tx, ty)) {
+            (tx, ty)
+        } else if play == Play::Kites && self.line_open(from, mid) {
+            mid
+        } else {
+            (door.0 + ox, door.1 + oy)
+        };
         if self.open_px(tx, ty) {
             n.tx = tx;
             n.ty = ty;

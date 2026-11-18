@@ -61,7 +61,9 @@ Winter, after the first raid: the snowmen the children built stand about the str
 
 ## Children at play
 
-Kites on a windy autumn day, on strings, bobbing downwind of the children holding them.
+Kites on a windy autumn day, on strings, bobbing downwind of the children holding them - only
+out over a meadow, and only a few at once (since 2026-11-18): here one, on the open grass
+beside the houses.
 
 ![Kites](play_kites.png)
 
