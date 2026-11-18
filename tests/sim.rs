@@ -1029,10 +1029,30 @@ fn carpenter_makes_barrels_and_carts() {
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Barrels, 0);
+    game.tick();
     assert_eq!(game.carpentry(), Some(Cargo::Barrels), "nothing is wanted more than barrels for the empty store");
     run(&mut game, 4 * DAY_TICKS);
     assert!(game.barrels > 0 && game.carts > 0, "barrels {} and carts {} should have been made", game.barrels, game.carts);
     assert!(game.wood < 300, "from the wood in store");
+}
+
+/// The carpenter's targets grow with the people but stop at what is used:
+/// barrels the first BARRELS_COUNTED in each main store, carts CARTS_LOOSE
+/// and one for each logistics hauler, horse carts only for a logistics
+/// center's rail. (Before 2026-11-18 every barn and garrison wanted 20
+/// barrels, and 300 people 12 carts and 10 horse carts.)
+#[test]
+fn carpenter_stops_at_what_is_used() {
+    let mut game = bare_game(19);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(300);
+    game.tick();
+    game.set_stock(Cargo::Barrels, BARRELS_COUNTED);
+    game.set_stock(Cargo::Carts, CARTS_LOOSE);
+    assert_eq!(game.carpentry(), None, "300 people, one main store: {} barrels and {} carts are all that are used", game.barrels, game.carts);
+    game.place_built(pose(Kind::Logistics, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.tick();
+    assert_eq!(game.carpentry(), Some(Cargo::HorseCarts), "a logistics center's rail wants its horse carts most");
 }
 
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
@@ -3333,6 +3353,7 @@ fn a_product_switched_off_is_not_made() {
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Barrels, 0);
+    game.tick();
     assert_eq!(game.recipe_of(carpenter).map(|r| r.1), Some(Cargo::Barrels), "barrels are wanted most");
     game.apply(Command::Product(carpenter, Cargo::Barrels, false)).unwrap();
     let to = game.recipe_of(carpenter).map(|r| r.1);

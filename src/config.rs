@@ -346,9 +346,14 @@ pub const BARRELS_COUNTED: u32 = 20;
 pub const BARREL_ROOM: u32 = 10;
 pub const START_BARRELS: u32 = 10;
 /// Villagers found a carpenter's once they are CARPENTER_PEOPLE; it makes
-/// carts for one in CART_PEOPLE and horse carts for one in HORSE_CART_PEOPLE.
+/// barrels for one in BARREL_PEOPLE (no more than BARRELS_COUNTED for each
+/// main store, and four for each brewery), carts for one in CART_PEOPLE (no
+/// more than CARTS_LOOSE and one for each logistics hauler) and horse carts
+/// for one in HORSE_CART_PEOPLE (no more than a logistics center's rail holds).
 pub const CARPENTER_PEOPLE: usize = 40;
+pub const BARREL_PEOPLE: u32 = 3;
 pub const CART_PEOPLE: u32 = 25;
+pub const CARTS_LOOSE: u32 = 4;
 pub const HORSE_CART_PEOPLE: u32 = 30;
 /// A hauler with a cart carries CART_LOADS times as much; with a horse cart
 /// HORSE_CART_LOADS times, at HORSE_CART_PACE. A horse cart needs one of
