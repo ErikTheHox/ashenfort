@@ -107,7 +107,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Press and drag | Aim the door, release to mark |
 | Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with `Q` and `E`; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, smoothly to any angle (about a quarter turn a second) |
-| `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead |
+| `F` | Flip the building being placed front to back, across the line along its front: its door is on the other side, and what was behind it is in front (its parts and yard things mirrored) |
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |

@@ -2553,14 +2553,12 @@ fn raiders_keep_their_distance_then_charge() {
     assert!(game.skeletons.first().is_none_or(|d| d.hp < held), "and cut at the dead");
 }
 
-/// R/F: a building placed flipped stands mirrored side to side - its barn,
-/// its door's surroundings, all on the other side; one whose footprint is
-/// the same flipped is turned instead.
+/// A building placed mirrored stands mirrored side to side - its barn,
+/// its door's surroundings, all on the other side.
 #[test]
 fn flipped_buildings_stand_mirrored() {
     let mut game = bare_game(55);
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
-    assert!(Kind::House.symmetric() && !Kind::Stable.symmetric());
     let plain = pose(Kind::Stable, 150.0, 200.0, 0.0, 1.0);
     let flipped = Pose { mirror: true, ..pose(Kind::Stable, 350.0, 200.0, 0.0, 1.0) };
     game.place_built(plain).unwrap();
@@ -3271,10 +3269,10 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
-/// With a building in hand the wheel only zooms; F flips it (a
-/// leatherworker's is not the same flipped), a second F flips it back, and
-/// one that looks the same flipped (a house) turns a quarter instead; there
-/// is no R; and Q/E turn it at TURN_SPEED, about a quarter turn a second.
+/// With a building in hand the wheel only zooms; F flips it front to back -
+/// a point ahead of its middle is as far behind it, the door on the other
+/// side, a house's too - and a second F flips it back; there is no R; and
+/// Q/E turn it at TURN_SPEED, about a quarter turn a second.
 #[test]
 fn the_wheel_zooms_and_f_flips() {
     use final_defense::render::Frame;
@@ -3291,14 +3289,19 @@ fn the_wheel_zooms_and_f_flips() {
     session.frame(&Input { mx: 240, my: 130, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
     assert!(session.cam.zoom != zoom && session.angle == a0, "zoomed, not turned: zoom {} -> {}, angle {}", zoom, session.cam.zoom, session.angle);
     let f = |s: &mut Session, w: &mut Frame, u: &mut Frame| s.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip], ..Default::default() }, 0.0, w, u);
+    let held = |s: &Session, kind: Kind| Pose { kind, span: 0, x: 0.0, y: 0.0, dx: s.angle.cos(), dy: s.angle.sin(), mirror: s.mirror };
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1) < 1e-3;
+    let house = held(&session, Kind::House);
     f(&mut session, &mut world, &mut ui);
-    assert!(session.angle == a0 + std::f32::consts::FRAC_PI_2 && !session.mirror, "a house looks the same flipped: F turns it a quarter");
+    assert!(near(held(&session, Kind::House).world(0.0, house.front()), house.world(0.0, -house.front())), "a house's door to the other side");
     session.pick(Tool::Build(Kind::Leatherworker));
-    let (a1, before) = (session.angle, session.mirror);
+    let before = held(&session, Kind::Leatherworker);
     f(&mut session, &mut world, &mut ui);
-    assert!(session.mirror != before && session.angle == a1, "F flips a leatherworker's, not turns it");
+    let after = held(&session, Kind::Leatherworker);
+    assert!([(5.0, 3.0), (-7.0, -2.0), (12.0, 9.0)].iter().all(|&(u, v)| near(after.world(u, v), before.world(u, -v))), "F flips a leatherworker's front to back");
     f(&mut session, &mut world, &mut ui);
-    assert!(session.mirror == before, "and back");
+    let back = held(&session, Kind::Leatherworker);
+    assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
     assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);

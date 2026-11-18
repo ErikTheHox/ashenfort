@@ -1440,7 +1440,7 @@ const HELP: [&str; 22] = [
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
-    "F                            FLIP IT - OR TURN A QUARTER IF IT LOOKS THE SAME",
+    "F                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
     "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
@@ -1752,15 +1752,15 @@ impl Session {
                 }
                 Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
                 Key::Debug => self.debug = !self.debug,
-                // F flips the building in hand side to side (for a wall or
-                // moat, which side faces the dead); one that looks the same
-                // flipped turns a quarter instead.
+                // F flips the building in hand front to back, across the
+                // line along its front: mirrored side to side and given a
+                // half turn, so its door is on the other side. (For a wall
+                // or moat it flips which side faces the dead.)
                 Key::Flip => {
                     if let Tool::Build(kind) = self.tool {
-                        if kind.laid() || !kind.symmetric() {
-                            self.mirror = !self.mirror;
-                        } else {
-                            self.angle += std::f32::consts::FRAC_PI_2;
+                        self.mirror = !self.mirror;
+                        if !kind.laid() {
+                            self.angle += std::f32::consts::PI;
                         }
                     }
                 }
