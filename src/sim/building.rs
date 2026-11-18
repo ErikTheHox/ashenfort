@@ -648,7 +648,7 @@ impl Kind {
             Kind::Barracks => "SPEARMEN'S GARRISON",
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Swordsmen => "SWORDSMEN'S GARRISON",
-            Kind::Wall => "WALL",
+            Kind::Wall => "WOODEN WALL",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
             Kind::ChamberOfWar => "CHAMBER OF WAR",
@@ -768,7 +768,8 @@ impl Kind {
             Kind::House => 4000,
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
-            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
+            Kind::Wall => 2560,
+            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::Storehouse => 4800,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
@@ -793,7 +794,7 @@ impl Kind {
             // (Soldiers carry their own tents; a moat is only dug.)
             Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp | Kind::Moat | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 0,
             Kind::FirePit => 5,
-            Kind::Wall => 6,
+            Kind::Wall => 10,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             Kind::SmallYard => 4,
             Kind::Storehouse => 12,

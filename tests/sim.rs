@@ -3701,7 +3701,9 @@ fn soldiers_take_the_stairs_onto_the_wall() {
         let u = s.up.unwrap_or_else(|| panic!("soldier {} up on the wall ({:.0},{:.0})", s.id, s.x, s.y));
         assert!(u.line == line && u.d.abs() < half - WALL_FACE && (u.s - 150.0).abs() < 30.0, "on the walkway round the post: {u:?}");
         assert!(is_wall(game.world.cover[game.world.idx(s.x as usize, s.y as usize)]), "standing on the wall");
-        assert_eq!(u.d * outside > 0.0, s.arm.front(), "{:?}: the front line on the outer half, bowmen the inner", s.arm);
+        // (The walkway lies behind the fence, the bank's slope beyond: the
+        // front line in its outer two rows, the bowmen in its inner two.)
+        assert_eq!(u.d * outside > -2.0, s.arm.front(), "{:?}: the front line on the outer rows, bowmen the inner", s.arm);
     }
 }
 
@@ -3718,7 +3720,7 @@ fn up_on_the_wall_out_of_reach() {
     assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| !u.moving)), "all up and in place");
     let l = game.lines[line as usize].as_ref().unwrap();
     let outside = l.outside;
-    let spear = game.soldiers.iter().find(|s| s.arm.front() && s.up.is_some_and(|u| u.d * outside > 4.0)).unwrap();
+    let spear = game.soldiers.iter().find(|s| s.arm.front() && s.up.is_some_and(|u| u.d * outside > 0.5)).unwrap();
     let u = spear.up.unwrap();
     // Just off the outer face, on the ground, by the spearman.
     let at = [8.2f32, 8.4, 8.6]
@@ -3726,7 +3728,8 @@ fn up_on_the_wall_out_of_reach() {
         .map(|&d| l.point(u.s, outside * d))
         .find(|p| !is_wall(game.world.cover[game.world.idx(p.0 as usize, p.1 as usize)]))
         .unwrap();
-    assert!((at.0 - spear.x).hypot(at.1 - spear.y) <= STRIKE_REACH, "within a blow of the spearman");
+    // (Behind the fence, the bank's slope between them: further off than a blow.)
+    assert!((at.0 - spear.x).hypot(at.1 - spear.y) < 12.0, "just below the spearman");
     let hold = |game: &mut Game, at: (f32, f32), wait: bool| {
         game.skeletons.clear();
         game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: if wait { u16::MAX } else { 0 }, prey: Prey::None, reached: false, aim: u16::MAX, look: at, striking: false, giant: false });
