@@ -6,7 +6,7 @@
 //! silent.
 
 use final_defense::render::figure::Act;
-use final_defense::render::{house_animals, Camera};
+use final_defense::render::Camera;
 use final_defense::sim::building::Kind;
 use final_defense::sim::Game;
 use final_defense::world::{is_water, CATTLE, SHEEP};
@@ -72,8 +72,9 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize) -> Option<(f32, f
 
 /// The ambience beds, looped all the time and faded to what is on screen.
 const BEDS: [&str; 5] = ["amb_town_day", "amb_town_night", "amb_forest_day", "amb_forest_night", "amb_river"];
-/// Each bed's loudness at its fullest, in dB: the forest's birds at half.
-const BED_DB: [f32; 5] = [0.0, 0.0, -6.0, -6.0, 0.0];
+/// Each bed's loudness at its fullest, in dB: the forest's birds at half,
+/// and the night's crickets and owls at half again.
+const BED_DB: [f32; 5] = [0.0, -6.0, -6.0, -12.0, 0.0];
 /// Seconds of quiet after a tune before the next, and of a fade from one
 /// tune to another when the hour turns.
 const MUSIC_QUIET: f32 = 8.0;
@@ -82,8 +83,10 @@ const MUSIC_FADE: f32 = 6.0;
 /// at random), one at a time, the nearest the middle of the screen: a
 /// crowd of builders is a steady knocking, not a din.
 const WORK_GAP: f32 = 0.5;
-/// Seconds between animals heard, at least (to twice that, at random).
+/// Seconds between animals heard, at least (to twice that, at random), and
+/// how much quieter they are at night, in dB.
 const ANIMAL_GAP: f32 = 12.0;
+const NIGHT_ANIMAL_DB: f32 = -10.0;
 
 pub struct Audio {
     /// Kept while the game runs: the sound stops when it goes.
@@ -198,7 +201,7 @@ impl Audio {
 
     /// The town's life as heard from the camera, each frame of a game: the
     /// beds faded to what is on screen and the hour, the strokes of work
-    /// drawn (`Renderer::beats`), and now and then an animal by the town.
+    /// drawn (`Renderer::beats`), and now and then a farm's cattle or sheep.
     pub fn life(&mut self, game: &Game, beats: &[(Act, Option<Kind>, f32, f32)], cam: &Camera, fw: usize, fh: usize, dt: f32) {
         let (town, forest, water) = view_of(game, cam, fw, fh);
         let (rise, set) = game.clock.sun();
@@ -237,34 +240,23 @@ impl Audio {
             }
         }
         // Now and then an animal - only where there is one to see: cattle or
-        // sheep by a farm that keeps them, zoomed in a little; hens before a
-        // house that keeps them by day, or a house's dog (`render::life`),
-        // zoomed all the way in, where they can be made out.
+        // sheep by a farm that keeps them, zoomed in a little; at night,
+        // NIGHT_ANIMAL_DB quieter.
         self.animal_in -= dt;
         if self.animal_in <= 0.0 {
             self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             self.animal_in = ANIMAL_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
             let on_screen = |x: f32, y: f32| heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh);
             let herd = (cam.zoom <= 2).then(|| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Farm).filter_map(|b| b.sweep.as_ref().filter(|s| s.fenced && s.herd > 0).map(|s| (s.animals, b.pose.x, b.pose.y))).find(|&(_, x, y)| on_screen(x, y).is_some())).flatten();
-            let house = |hens: bool| {
-                game.buildings.iter().enumerate().find_map(|(i, b)| {
-                    let b = b.as_ref().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0)?;
-                    let (has_hens, dog) = house_animals(i);
-                    let keeps = if hens { has_hens && day >= 0.5 } else { dog };
-                    (keeps && on_screen(b.pose.x, b.pose.y).is_some()).then_some((b.pose.x, b.pose.y))
-                })
-            };
             let pick = match herd {
-                Some((CATTLE, x, y)) if self.seed & 1 == 0 => Some(("cow", x, y)),
-                Some((SHEEP, x, y)) if self.seed & 1 == 0 => Some(("sheep", x, y)),
-                _ if cam.zoom > 1 => None,
-                _ if self.seed & 2 == 0 => house(true).map(|(x, y)| ("hen", x, y)),
-                _ => house(false).map(|(x, y)| ("dog", x, y)),
+                Some((CATTLE, x, y)) => Some(("cow", x, y)),
+                Some((SHEEP, x, y)) => Some(("sheep", x, y)),
+                _ => None,
             };
             if let Some((name, x, y)) = pick
                 && let Some((db, pan)) = on_screen(x, y)
             {
-                self.play_on(true, name, db - 8.0, pan);
+                self.play_on(true, name, db - 8.0 + NIGHT_ANIMAL_DB * (1.0 - day), pan);
             }
         }
     }

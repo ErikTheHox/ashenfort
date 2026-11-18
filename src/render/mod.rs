@@ -6,7 +6,6 @@ pub mod font;
 mod font_glyphs;
 mod bubbles;
 mod life;
-pub use life::house_animals;
 mod light;
 pub mod palette;
 mod particles;
