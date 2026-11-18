@@ -8,7 +8,11 @@ hour (dusk and dawn between), quieter zoomed out; the strokes of work drawn on s
 (`Renderer::beats`: axe, hammer - an anvil at a smith's - saw, scythe, spade, fork), at most
 three a frame, the nearest the middle first; a hen or a dog among the people, cattle or sheep
 by a farm keeping them, every 5 to 14 seconds; an ambience volume. The builders' cheer only for
-the first building of each kind. Next: phase 3, music (a day and a night track, crossfading).
+the first building of each kind. Phase 3 (music) built the same day: `town_day` and
+`town_night` (2.5 min each, ElevenLabs music, prompts in `tools/music.txt`), streamed on a music
+track - the day's by day, the night's by night, each played through and then 25 s of quiet, a
+6 s fade from one to the other when the hour turns, none out of a game; a music volume. Still to
+do: a title theme, the threat and battle tunes, seasons.
 Phase 1 built 2026-11-18: kira, the effects track and its volume, `Game::sounds`, and 24 effects (16 noises,
 most in two takes) generated with ElevenLabs. The work sounds (axe, hammer, saw at the
 animation's beat) move to phase 2, with the ambience. The key is restricted to sound effects
