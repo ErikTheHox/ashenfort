@@ -1765,9 +1765,9 @@ fn horse_farms_deliver_horses_to_mines() {
     assert!(walked && longest <= NPC_SPEED + 0.01, "horses walk to the mine (longest step {longest})");
     let (s, m) = (game.buildings[stable as usize].as_ref().unwrap(), game.buildings[mine as usize].as_ref().unwrap());
     assert!(s.yard_clear && !bred_before_clear, "the pen is cleared before any breeding");
-    assert_eq!(m.horses as u32, HORSES_PER_MINE, "the mine has its pair");
+    assert_eq!(m.horses as u32 + m.cart_away as u32, HORSES_PER_MINE + MINE_CART_HORSES, "the mine has its pair, and its cart horse");
     assert!(fewest >= STABLE_KEEPS, "the farm keeps its breeding pair (fewest {fewest})");
-    assert_eq!(game.horses, s.horses as u32 + m.horses as u32, "every horse is somewhere");
+    assert_eq!(game.horses, s.horses as u32 + m.horses as u32 + m.cart_away as u32, "every horse is somewhere");
 }
 
 /// Travellers resting at the tavern tie their horses at the rail behind it -
@@ -2871,4 +2871,62 @@ fn smoke_rises_from_the_chimney() {
         assert_eq!(c, M_CHIMNEY, "house {k} ({:?}, mirror {}): smoke at {cx:.1},{cy:.1} is not on its chimney", b.house_shape(), b.mirror);
     }
     assert!(shapes.len() >= 3, "several shapes tried: {shapes:?}");
+}
+
+/// A mine keeps its own horse cart and a third horse: once a load waits, its
+/// first miner drives it to the nearest store with room and brings the cart
+/// back to the mine, its horse to the pen - and haulers leave it alone.
+#[test]
+fn a_miner_drives_the_mines_own_horse_cart() {
+    let mut world = World::blank(512);
+    for y in 300..440 {
+        for x in 300..440 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 71);
+    game.autonomy = false;
+    game.world.nodes = vec![(370.5, 370.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 130.0, 200.0, 1.0, 0.0)).unwrap();
+    for y in [140.0, 170.0, 230.0, 260.0] {
+        game.place_built(pose(Kind::House, 70.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mine = game.place_built(pose(Kind::Mine, 370.5, 370.5, -1.0, 0.0)).unwrap();
+    let yard = game.place_built(pose(Kind::SmallYard, 300.0, 250.0, 0.0, 1.0)).unwrap();
+    {
+        let b = game.buildings[mine as usize].as_mut().unwrap();
+        (b.horsed, b.horses, b.yard_clear, b.stored) = (true, (HORSES_PER_MINE + MINE_CART_HORSES) as u8, true, 12);
+    }
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Hay, 200);
+    let (mut drove, mut parked) = (false, false);
+    let held = |g: &Game| g.buildings[yard as usize].as_ref().unwrap().goods[Cargo::Stone as usize];
+    let before = held(&game);
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        // (The driver, like everyone, travels: no step longer than a quick one.)
+        for n in game.npcs.iter().filter(|n| n.mine_cart != NONE) {
+            if let Some(&(x, y)) = last.get(&n.id) {
+                assert!((n.x - x).hypot(n.y - y) <= 6.0, "the driver jumped");
+            }
+            last.insert(n.id, (n.x, n.y));
+        }
+        let m = game.buildings[mine as usize].as_ref().unwrap();
+        // (Haulers never fetch from it: whoever carries its stone has its cart.)
+        assert!(!game.npcs.iter().any(|n| n.carry > 0 && n.cargo == Cargo::Stone && n.mine_cart == NONE && n.at == mine), "a hauler took stone from a mine with its own cart");
+        if game.npcs.iter().any(|n| n.mine_cart == mine && n.cart == 2 && n.carry > 0) {
+            assert!(m.cart_away && m.horses as u32 == HORSES_PER_MINE, "the cart and its horse are out");
+            drove = true;
+        }
+        if drove && !m.cart_away {
+            assert_eq!(m.horses as u32, HORSES_PER_MINE + MINE_CART_HORSES, "the horse back in the pen");
+            parked = true;
+            break;
+        }
+    }
+    assert!(drove, "a miner drove the cart off with a load");
+    assert!(held(&game) > before, "the load reached the yard: {} -> {}", before, held(&game));
+    assert!(parked, "and the cart came back to the mine");
 }

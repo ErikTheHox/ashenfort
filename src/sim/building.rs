@@ -2230,6 +2230,8 @@ pub struct Building {
     /// A mine whose horse gin and pen, or a horse farm whose pen, has been
     /// cleared of trees.
     pub yard_clear: bool,
+    /// A mine's own horse cart is out on the road with one of its miners.
+    pub cart_away: bool,
     /// The horses kept here: a mine's pair at its gin, a horse farm's herd,
     /// or horses that came with a wagon, at a logistics center or the hall.
     pub horses: u8,

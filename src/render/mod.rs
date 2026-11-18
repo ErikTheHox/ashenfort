@@ -1489,6 +1489,16 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             }
         }
     }
+    // A mine's own horse cart, parked at its side with its horse hitched,
+    // while it is home.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some() && !b.cart_away && b.horses as u32 > HORSES_PER_MINE) {
+        let v = b.kind().front() + 9.0;
+        let (cx, cy) = b.pose.world(12.0, v);
+        let (hx, hy) = b.pose.world(23.0, v);
+        let along = (hy - cy).atan2(hx - cx);
+        sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
+        horse(frame, hx, hy, along);
+    }
     // Horses on their way to where they are to be kept.
     for h in &game.led {
         let (tx, ty) = h.path.get(h.next).copied().unwrap_or((h.x + 1.0, h.y));

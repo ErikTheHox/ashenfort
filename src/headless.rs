@@ -1359,7 +1359,7 @@ fn gallery(args: &Args) {
                     // give it a fed pair of horses.
                     if let Some(b) = game.buildings[idx as usize].as_mut() {
                         b.stored = SLOT_UNITS * (k as u8 + 1);
-                        (b.horsed, b.horses, b.yard_clear) = (true, HORSES_PER_MINE as u8, true);
+                        (b.horsed, b.horses, b.yard_clear) = (true, (HORSES_PER_MINE + MINE_CART_HORSES) as u8, true);
                         let b = &*b;
                         b.restamp(&mut game.world);
                     }

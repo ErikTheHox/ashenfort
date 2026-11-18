@@ -284,6 +284,12 @@ pub const BREW_TICKS: u32 = 480;
 pub const HORSE_TICKS: u32 = 4800;
 pub const HORSE_BOOST: f32 = 1.5;
 pub const HORSES_PER_MINE: u32 = 2;
+/// A mine also keeps a horse cart of its own and MINE_CART_HORSES more horse
+/// to draw it: once MINE_CART_LOAD of its stone, coal or ore waits, its
+/// first miner drives it to the nearest store with room and brings the
+/// cart back. Haulers leave a mine with its own cart alone.
+pub const MINE_CART_HORSES: u32 = 1;
+pub const MINE_CART_LOAD: u8 = 10;
 /// A horse farm starts with a breeding pair, and never lets go of it.
 pub const STABLE_KEEPS: u8 = 2;
 /// Stores work out afresh what to pull and what to empty every FLOW_TICKS

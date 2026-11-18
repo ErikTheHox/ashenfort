@@ -471,10 +471,17 @@ driver leading. The load shows in the bed: logs, lumps of stone, coal or ore, sa
 drawn at any angle and follow the road round its bends. Carts in a store stand beside it, two
 hand carts on one side and a horse cart on the other, where there is room.
 
-The spare horses are those not working a mine's gin. They are fed each morning at the horse farms
+Every mine also keeps a horse cart of its own and a third horse to draw it, parked at its side
+with the horse hitched. Once 10 of its stone, coal or ore wait, its first miner loads the cart,
+drives it to the nearest store with room (the small yard by the mine, as a rule), and brings it
+back, the horse to the pen. Haulers leave a mine with its own cart alone. A horse farm breeds the
+mine's third horse along with its pair; if the driver dies on the road, the cart is lost and the
+mine is sent another horse.
+
+The spare horses are those not working a mine's gin or drawing its cart. They are fed each morning at the horse farms
 - or, with none, at the logistics center or the town hall - and only then can they draw a horse
 cart; each horse cart in use takes one. A horse farm breeds a horse for every horse cart as well
-as two for every mine.
+as three for every mine.
 
 The logistics center's three haulers do nothing but carry: each goes there first in the morning
 for a cart or a horse cart, keeps it all day, and puts it back at the end of the day. With

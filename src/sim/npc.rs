@@ -303,6 +303,8 @@ pub struct Npc {
     pub bundle: bool,
     /// What a hauler pulls: 0 nothing, 1 a cart, 2 a horse cart.
     pub cart: u8,
+    /// The mine whose own horse cart this is, if it is (NONE: a store's).
+    pub mine_cart: u16,
     /// A traveller's horse: 0 none, 1 led along, 2 tied at the inn's rail.
     pub horse: u8,
     pub exit: (f32, f32),
@@ -363,6 +365,7 @@ impl Npc {
             look: (x, y),
             bundle: false,
             cart: 0,
+            mine_cart: NONE,
             horse: 0,
             exit: (x, y),
             stroll: NONE,
@@ -593,7 +596,7 @@ impl Game {
         let cargo = if n.cart == 2 { Cargo::HorseCarts } else { Cargo::Carts };
         // A horse cart goes back only where its horse can be kept.
         let keeps = self.kind_of(store).is_some_and(|k| matches!(k, Kind::Logistics | Kind::TownHall));
-        if n.cart == 0 || (n.cart == 2 && !keeps) || self.put(store, cargo, 1) != 1 {
+        if n.cart == 0 || n.mine_cart != NONE || (n.cart == 2 && !keeps) || self.put(store, cargo, 1) != 1 {
             return;
         }
         self.carts_out[n.cart as usize - 1] -= 1;
@@ -660,6 +663,10 @@ impl Game {
         if n.cart == 2 {
             self.horses -= 1;
             self.stable_horse((n.x, n.y));
+        }
+        // (A mine's own cart is lost with them; the mine is sent another horse.)
+        if let Some(Some(b)) = self.buildings.get_mut(n.mine_cart as usize) {
+            b.cart_away = false;
         }
         if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
             b.builders = b.builders.saturating_sub(1);
@@ -1241,8 +1248,13 @@ impl Game {
         // An empty horse cart goes back to a logistics center with room for
         // it, its horse to the stable there: a logistics hauler's at the end
         // of the day, anyone else's as soon as its load is delivered.
-        let cart_back = if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) { self.cart_shed(n) } else { None };
-        let want = if let Some(shed) = cart_back { Want::Hub(shed, State::ToStore) } else { match phase {
+        // A mine's own cart goes back to the mine.
+        let cart_back = if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) {
+            if n.mine_cart != NONE { Some(n.mine_cart) } else { self.cart_shed(n) }
+        } else {
+            None
+        };
+        let want = if let Some(shed) = cart_back { Want::Hub(shed, if n.mine_cart != NONE { State::ToWork } else { State::ToStore }) } else { match phase {
             Phase::Day => {
                 // A hauler carries a load on to where it is wanted. Else, to a
                 // store: with a load, or for a sack the workshop is out of.
@@ -1862,6 +1874,8 @@ impl Game {
             }
             State::ToWork => {
                 n.at = n.dest;
+                // Back at a mine with its own cart: parked.
+                self.park_mine_cart(n);
                 // A sack brought for the workshop is set down inside.
                 if n.dest == n.job
                     && n.carry > 0
@@ -2065,6 +2079,10 @@ impl Game {
     /// One tick down a mine: a unit brought up every so often - less often as
     /// the mine ages, more often with good tools - into the yard's slots.
     fn dig(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        self.park_mine_cart(n);
+        if self.drive_mine_cart(n, phase) {
+            return self.rethink(n, phase, day);
+        }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
         if phase != Phase::Day || b.stored >= SLOTS_FULL {
             return self.rethink(n, phase, day);
@@ -2090,6 +2108,43 @@ impl Game {
                 b.restamp(&mut self.world);
             }
         }
+    }
+
+    /// A mine's own horse cart: by day, once MINE_CART_LOAD waits and its
+    /// cart horse is home and fed, the first of its miners loads the cart
+    /// and sets off with it (to the nearest store with room, `rethink`).
+    fn drive_mine_cart(&mut self, n: &mut Npc, phase: Phase) -> bool {
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
+        let Some(cargo) = output_of(b) else { return false };
+        let ready = b.kind().quarries().is_some() && !b.cart_away && b.horsed && b.horses as u32 > HORSES_PER_MINE && b.stored >= MINE_CART_LOAD;
+        if phase != Phase::Day || !ready || n.cart != 0 || n.carry > 0 || self.boat_of(n) != 0 {
+            return false;
+        }
+        let load = b.stored.min((CARRY_MAX as u32 * HORSE_CART_LOADS).min(255) as u8);
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            b.stored -= load;
+            b.horses -= 1;
+            b.cart_away = true;
+            let b = &*b;
+            b.restamp(&mut self.world);
+        }
+        self.carts_out[1] += 1;
+        (n.cart, n.mine_cart, n.cargo, n.carry, n.drop) = (2, n.job, cargo, load, NONE);
+        true
+    }
+
+    /// Back at the mine with its own cart: the horse to the pen, the cart
+    /// in its place.
+    fn park_mine_cart(&mut self, n: &mut Npc) {
+        if n.mine_cart == NONE || n.at != n.mine_cart || n.carry > 0 {
+            return;
+        }
+        if let Some(Some(b)) = self.buildings.get_mut(n.mine_cart as usize) {
+            b.horses = b.horses.saturating_add(1);
+            b.cart_away = false;
+        }
+        self.carts_out[1] -= 1;
+        (n.cart, n.mine_cart) = (0, NONE);
     }
 
     /// Until the ground for a mine's horse gin and pen, or a horse farm's

@@ -54,7 +54,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::Arrowsmith => vec![(Iron, 6)],
         Kind::Smelter => vec![(Coal, 6)],
         Kind::Stable => horses(b.horses as u32),
-        k if k.quarries().is_some() => horses(HORSES_PER_MINE),
+        k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
         Kind::Farm => {
             let mut v = horses(b.horses as u32);
             if let Some(s) = b.sweep.as_ref() {

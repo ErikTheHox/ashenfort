@@ -613,7 +613,9 @@ impl Game {
             if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {
                 self.market = Some(i as u16);
             }
-            if b.stored >= SLOT_UNITS || b.felled >= SLOT_UNITS || b.yard.iter().any(|&y| y >= SLOT_UNITS) {
+            // (A mine with its own horse cart carries its own.)
+            let own_cart = b.kind().quarries().is_some() && (b.horses as u32 > HORSES_PER_MINE || b.cart_away);
+            if (b.stored >= SLOT_UNITS && !own_cart) || b.felled >= SLOT_UNITS || b.yard.iter().any(|&y| y >= SLOT_UNITS) {
                 self.pickups.push(i as u16);
             }
         }
@@ -785,19 +787,20 @@ impl Game {
     /// only while its herd is fed; fed horses beyond the pairs may draw the
     /// horse carts.
     fn feed_horses(&mut self) {
-        // Where horses are wanted: a pair at every mine whose gin is cleared,
-        // and at a logistics center one for each horse cart it keeps.
+        // Where horses are wanted: a pair at every mine whose gin is cleared
+        // and one for its horse cart, and at a logistics center one for each
+        // horse cart it keeps.
         let wanted: Vec<(usize, u32)> = (0..self.buildings.len())
             .filter_map(|i| {
                 let b = self.buildings[i].as_ref().filter(|b| b.built)?;
                 let want = match b.kind() {
-                    k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE,
+                    k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     // A war stable: a horse for every rider still to be raised.
                     Kind::WarStable => b.levy.saturating_sub(b.residents) as u32,
                     _ => return None,
                 };
-                let have = b.horses as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
+                let have = b.horses as u32 + b.cart_away as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
                 (have < want).then_some((i, want - have))
             })
             .collect();
@@ -877,11 +880,11 @@ impl Game {
         grass as f32 >= all as f32 * PEN_GRASS
     }
 
-    /// Horses wanted that are not yet there: a pair at every mine, and one
-    /// for every horse cart, less the spare ones.
+    /// Horses wanted that are not yet there: a pair at every mine and one
+    /// for its cart, and one for every horse cart, less the spare ones.
     pub fn horses_wanted(&self) -> u32 {
         let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u32;
-        let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter(|(_, b)| b.built && b.kind().quarries().is_some()).map(|(i, b)| HORSES_PER_MINE.saturating_sub(b.horses as u32 + coming(i))).sum();
+        let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter(|(_, b)| b.built && b.kind().quarries().is_some()).map(|(i, b)| (HORSES_PER_MINE + MINE_CART_HORSES).saturating_sub(b.horses as u32 + b.cart_away as u32 + coming(i))).sum();
         let carts = (self.horse_carts + self.carts_out[1]).saturating_sub(self.spare_horses);
         at_mines + carts
     }
@@ -1256,6 +1259,7 @@ impl Game {
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
             yard_clear: false,
+            cart_away: false,
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
