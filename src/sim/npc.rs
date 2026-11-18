@@ -313,6 +313,16 @@ pub struct Npc {
     /// are turned toward meanwhile.
     pub chat_until: u64,
     pub look: (f32, f32),
+    /// Asleep, chatting, waiting: nothing to do until this tick, while still
+    /// in this state - the tick passes them by (`step_npc`). Anything that
+    /// changes their state wakes them.
+    #[serde(skip)]
+    pub doze: Option<(u64, State)>,
+    /// How many ticks this step stands for (`Game::lod_period`): off screen,
+    /// or too small to see zoomed out, a villager only walking, playing or
+    /// idling is stepped every few ticks, that many ticks' worth at once.
+    #[serde(skip)]
+    pub lod: u8,
     /// Moving into a house just built, with a bundle of belongings.
     pub bundle: bool,
     /// What a hauler pulls: 0 nothing, 1 a cart, 2 a horse cart.
@@ -383,6 +393,8 @@ impl Npc {
             back: State::Wait,
             chat_until: 0,
             look: (x, y),
+            doze: None,
+            lod: 1,
             bundle: false,
             cart: 0,
             mine_cart: NONE,
@@ -534,16 +546,27 @@ impl Game {
         if now.t >= now.wake && now.t < now.sleep - CAMP_LOOK {
             self.camps.retain(|c| c.people > 0);
         }
-        // (Each one's place among their workmates, while they can all be seen.)
-        let mut staff: Vec<(u16, u32, usize)> = self.npcs.iter().enumerate().filter(|(_, n)| n.job != NONE).map(|(i, n)| (n.job, n.id, i)).collect();
-        staff.sort_unstable();
-        for k in 0..staff.len() {
-            let rank = if k > 0 && staff[k - 1].0 == staff[k].0 { self.npcs[staff[k - 1].2].rank.saturating_add(1) } else { 0 };
-            self.npcs[staff[k].2].rank = rank;
+        // (Each one's place among their workmates, while they can all be seen
+        // - counted every 20 ticks: a sort of everyone is not worth doing every tick.)
+        if now.tick.is_multiple_of(20) {
+            let mut staff: Vec<(u16, u32, usize)> = self.npcs.iter().enumerate().filter(|(_, n)| n.job != NONE).map(|(i, n)| (n.job, n.id, i)).collect();
+            staff.sort_unstable();
+            for k in 0..staff.len() {
+                let rank = if k > 0 && staff[k - 1].0 == staff[k].0 { self.npcs[staff[k - 1].2].rank.saturating_add(1) } else { 0 };
+                self.npcs[staff[k].2].rank = rank;
+            }
         }
         let mut npcs = std::mem::take(&mut self.npcs);
         let mut i = 0;
         while i < npcs.len() {
+            // Off screen, or too small to see: only on their turn, standing
+            // for the ticks between (`lod_period`).
+            let k = self.lod_period(&npcs[i]);
+            if k > 1 && !(now.tick + npcs[i].id as u64).is_multiple_of(k) {
+                i += 1;
+                continue;
+            }
+            npcs[i].lod = k as u8;
             if self.step_npc(&mut npcs[i], &now) {
                 i += 1;
             } else {
@@ -909,6 +932,13 @@ impl Game {
         if n.state == State::Gone {
             return false;
         }
+        // Dozing: nothing to do yet, so nothing is worked out.
+        if let Some((until, state)) = n.doze {
+            if now.tick < until && n.state == state {
+                return n.hunger < STARVE_DAYS;
+            }
+            n.doze = None;
+        }
         let o = n.stagger();
         let phase = if now.t < now.wake + o || now.t >= now.sleep + n.bedtime() {
             Phase::Night
@@ -917,7 +947,11 @@ impl Game {
         } else {
             Phase::Evening
         };
-        let my_turn = (now.tick + n.id as u64).is_multiple_of(20);
+        // (A step standing for several ticks counts as a turn if one fell among them.)
+        let k = n.lod.max(1) as u64;
+        let at = now.tick + n.id as u64;
+        let crossed = move |every: u64| if k == 1 { at.is_multiple_of(every) } else { at / every != at.saturating_sub(k) / every };
+        let my_turn = if k == 1 { (now.tick + n.id as u64).is_multiple_of(20) } else { crossed(20) };
         // The guards on the night shift are up when everyone else is abed.
         let watch = self.hall == Some(n.job) && night_shift(n, night_of(&self.clock));
         // Nobody walks the roads by night: far from the village, they camp.
@@ -944,6 +978,8 @@ impl Game {
             State::Chat | State::Cheer => {
                 if now.tick >= n.chat_until {
                     n.state = n.back;
+                } else {
+                    n.doze = Some((n.chat_until, n.state));
                 }
             }
             State::Rest => {
@@ -957,11 +993,15 @@ impl Game {
             State::Home => {
                 if (phase != Phase::Night || watch) && my_turn {
                     self.decide(n, phase, now.day);
+                } else if phase == Phase::Night && !watch {
+                    n.doze = Some((now.tick + ticks_to(now.t, now.wake + o), State::Home));
                 }
             }
             State::Tent => {
                 if phase != Phase::Night && my_turn {
                     self.decide(n, phase, now.day);
+                } else if phase == Phase::Night {
+                    n.doze = Some((now.tick + ticks_to(now.t, now.wake + o), State::Tent));
                 }
             }
             State::Porch => {
@@ -993,7 +1033,9 @@ impl Game {
                 // Re-aimed on arrival (after a breath), and every so often on
                 // the way, so the gang moves as one as its meeting point wanders.
                 let arrived = self.drift(n, 1.6);
-                if (arrived && (now.tick + n.id as u64).is_multiple_of(8)) || (now.tick + n.id as u64).is_multiple_of(30) {
+                // (Unseen, a gang's children stand where they last ran to and
+                // re-aim only now and then: nobody watches them play.)
+                if if k == 1 { (arrived && crossed(8)) || crossed(30) } else { crossed(120) } {
                     self.pick_play_spot(n);
                 }
                 if my_turn && ((phase == Phase::Evening && n.fed_day != now.day) || (phase == Phase::Day && n.job != NONE)) {
@@ -1002,7 +1044,11 @@ impl Game {
                 }
             }
             State::Wait => {
-                if n.timer > 0 {
+                if n.timer > 1 {
+                    // (The wait slept through: woken on its last tick, as counted down.)
+                    n.doze = Some((now.tick + n.timer as u64 - 1, State::Wait));
+                    n.timer = 1;
+                } else if n.timer > 0 {
                     n.timer -= 1;
                 } else {
                     self.decide(n, phase, now.day);
@@ -1034,7 +1080,7 @@ impl Game {
             State::Loiter => {
                 // A pause before setting off for a new spot.
                 if n.timer > 0 {
-                    n.timer -= 1;
+                    n.timer = n.timer.saturating_sub(k as u32);
                 } else {
                     self.drift(n, 0.5);
                 }
@@ -1981,9 +2027,10 @@ impl Game {
     pub(super) fn nearest_market(&self, n: &Npc) -> Option<u16> {
         let from = self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).map_or((n.x, n.y), |b| (b.pose.x, b.pose.y));
         let mut best: Option<(f32, u16)> = None;
-        for (i, b) in self.buildings.iter().enumerate() {
+        // (The markets, listed once a tick in `take_stock`.)
+        for &i in &self.markets {
             // (A market with nobody minding a stall hands nothing out.)
-            let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Market && b.workers > 0) else { continue };
+            let Some(b) = self.buildings[i as usize].as_ref().filter(|b| b.built && b.kind() == Kind::Market && b.workers > 0) else { continue };
             let d = (b.pose.x - from.0).powi(2) + (b.pose.y - from.1).powi(2);
             if d < MARKET_REACH * MARKET_REACH && best.is_none_or(|(most, _)| d < most) {
                 best = Some((d, i as u16));
@@ -2196,6 +2243,35 @@ impl Game {
         }
         if n.cart == 2 {
             speed *= HORSE_CART_PACE;
+        }
+        // A step standing for several ticks (`Npc::lod`, off screen): that
+        // many steps' worth at once along the way, past waypoints; the
+        // footsteps every 2 px at twice the wear, which wears the same road.
+        if n.lod > 1 && n.cart == 0 && !n.wagon {
+            let mut left = speed * n.lod as f32;
+            let mut since = 0.0f32;
+            while left > 0.0 {
+                let Some(&(tx, ty)) = n.path.get(n.next) else { break };
+                let (dx, dy) = (tx - n.x, ty - n.y);
+                let d = (dx * dx + dy * dy).sqrt();
+                let go = d.min(left);
+                if d <= left {
+                    n.next += 1;
+                    (n.x, n.y) = (tx, ty);
+                } else {
+                    (n.x, n.y) = (n.x + dx / d * go, n.y + dy / d * go);
+                }
+                left -= go;
+                since += go;
+                while since >= 2.0 {
+                    since -= 2.0;
+                    self.world.footstep_times(n.x as i32, n.y as i32, 2);
+                }
+                if d <= 0.0 {
+                    break;
+                }
+            }
+            return n.next >= n.path.len();
         }
         let (dx, dy) = (tx - n.x, ty - n.y);
         let d = (dx * dx + dy * dy).sqrt();
@@ -3598,6 +3674,8 @@ impl Game {
     /// Moves straight toward the target without wearing the ground. Returns
     /// true once there (or if the way is blocked).
     pub(super) fn drift(&mut self, n: &mut Npc, speed: f32) -> bool {
+        // (A step standing for several ticks goes that much further.)
+        let speed = speed * n.lod.max(1) as f32;
         let (dx, dy) = (n.tx - n.x, n.ty - n.y);
         let d = (dx * dx + dy * dy).sqrt();
         if d < 0.6 {
@@ -4025,4 +4103,29 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
 /// A workplace whose own output can be fetched from it as from a store.
 fn producer(b: &Building) -> bool {
     b.built && matches!(b.kind(), Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner | Kind::Woodcutter)
+}
+
+/// Ticks from day fraction `t` to the next time the day reaches `at`.
+fn ticks_to(t: f32, at: f32) -> u64 {
+    (((at - t).rem_euclid(1.0)) * DAY_TICKS as f32).max(1.0) as u64
+}
+
+impl Game {
+    /// Every how many ticks a villager is stepped: 1 on screen, or for
+    /// anyone at work of any kind (whose output counts every tick); more for
+    /// one only walking, playing, idling or at rest who cannot be seen - off
+    /// screen (`LOD_OFF_SCREEN`), or on screen but too small to see move,
+    /// zoomed out (`View::period`). 1 when there is no view (tests).
+    pub(super) fn lod_period(&self, n: &Npc) -> u64 {
+        let Some(v) = self.view.as_ref().filter(|_| self.lod) else { return 1 };
+        let idle = matches!(
+            n.state,
+            State::Play | State::Loiter | State::Porch | State::Rest | State::Home | State::Tent | State::Chat | State::Cheer | State::ToHome | State::ToLoiter | State::ToWork | State::ToStore | State::ToFetch | State::ToBuild | State::ToSpot | State::ToStones | State::ToTent
+        );
+        if !idle || n.cart > 0 || n.wagon {
+            return 1;
+        }
+        let on = n.x >= v.x0 && n.x < v.x1 && n.y >= v.y0 && n.y < v.y1;
+        if on { v.period } else { LOD_OFF_SCREEN }
+    }
 }

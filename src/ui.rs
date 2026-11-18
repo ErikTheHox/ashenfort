@@ -2183,7 +2183,10 @@ impl Session {
             self.draft = None;
         }
 
-        // Simulation.
+        // Simulation - told what is on screen, so what is not can be stepped less often.
+        let shrink = if self.magnified { 2.0 } else { 1.0 };
+        let (sw, sh) = (vw as f32 * self.cam.zoom as f32 / shrink, vh as f32 * self.cam.zoom as f32 / shrink);
+        self.game.view = Some(crate::sim::View::of(self.cam.x, self.cam.y, sw, sh, self.cam.zoom));
         if !self.paused {
             self.ticks_owed += dt * TICKS_PER_SEC as f32 * SPEEDS[self.speed] as f32;
             // As many ticks as are owed - but only as long as the frame has
