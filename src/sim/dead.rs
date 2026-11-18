@@ -421,7 +421,8 @@ impl Game {
     fn walled(&self, x: f32, y: f32) -> bool {
         !self.world.inside(x as i32, y as i32) || {
             let c = self.world.cover[self.world.idx(x as usize, y as usize)];
-            stands_up(c) && !(is_wall(c) && c != M_GATE) && c != M_MOAT && c != M_TRENCH
+            // (A stone wall is not climbed: it stops them as a building does.)
+            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH
         }
     }
 

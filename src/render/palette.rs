@@ -213,6 +213,10 @@ impl Pal {
         mat[M_GARDEN as usize] = [88, 70, 50];
         mat[M_STAKE as usize] = [112, 80, 50];
         mat[M_RAMPART as usize] = [104, 92, 62];
+        mat[M_MASONRY as usize] = [112, 110, 104];
+        mat[M_MASONRY as usize + 1] = [150, 148, 140];
+        mat[M_FLAGS as usize] = [132, 128, 118];
+        mat[M_FLAGS as usize + 1] = [96, 94, 88];
         mat[M_RAMPART as usize + 1] = [86, 76, 52];
         mat[M_WALK as usize] = [150, 112, 70];
         mat[M_GATE as usize] = [128, 102, 72];
