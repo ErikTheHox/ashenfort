@@ -540,13 +540,22 @@ once the map is picked clean; a chunk whose stones were built over is found out 
 
 ## Horses
 
+**Own carts** (`Kind::own_cart`: a mine, with its gin's pair; a woodcutter's hut, with none):
+the building keeps a horse cart and `MINE_CART_HORSES` horse for it. While its horse is home and
+fed and `MINE_CART_LOAD` of its output (`output_of`; a hut's logs) waits, `drive_mine_cart` loads
+it onto a villager who drives it (`Npc::mine_cart`) to the nearest store with room and back,
+where `park_mine_cart` puts it away. A miner drives from the mine as they dig; a woodcutter whose
+hut has its horse carries its logs to the hut (`logs_home` in `decide`), stacks them there on
+arrival, and drives once the load is there. Such a building is left out of the pickups while its
+cart is home or out, and its horse is never a spare.
+
 Horses are counted per building (`Building::horses`): a mine's pair, a horse farm's herd (it
 starts with `STABLE_KEEPS` and never goes below), or wagon horses at a logistics center or the
 hall (`Game::stable_horse`). `Game::horses` is the total, counting those on their way
 (`Game::led`, a `LedHorse` each, walked along the destination's way-field by `walk_horses` and
 kept there on arrival) and those drawing horse carts. Each morning `Game::feed_horses` first sends
-horses where they are wanted - a pair at every mine whose gin is cleared, one for each horse cart
-a logistics center keeps - from the nearest horse farm with more than its pair, or the hall or a
+horses where they are wanted - a pair at every mine whose gin is cleared and one for its cart,
+one for a woodcutter's timber wagon, one for each horse cart a logistics center keeps - from the nearest horse farm with more than its pair, or the hall or a
 logistics center, counting those already on their way; then feeds every building's horses where
 they are; `Building::horsed` marks a
 mine whose pair was fed, which is what its digging reads, and a horse farm whose herd was.
@@ -764,7 +773,12 @@ wet and wind; a spell is `PLAY_SPELL` of the gang's moves), and its place in the
 turning ring, the far side from whoever is it, a point on the leader's winding way some steps
 behind, a place in one of two lines. A chore (`Play::chore`) sends the child to `chore_spot` (a
 forest edge, stubble, a well) and, on arrival, `do_chore` brings in its bit and marks
-`Npc::chore_day`; the child then heads home. Snowballs leave a snowman (`Game::snowmen`, cleared
+`Npc::chore_day`; the child then heads home. Kites go up only over a meadow
+(`Game::meadow_at`: open ground sampled on the world's own 4 px grid, so the smaller disc a
+child checks round itself inside a meadow is always found open too): `chore_spot` finds the
+nearest with a clear line from the meeting point, the children stand within `KITE_SPREAD` of
+its middle, and `playing` says Kites only while a child stands in the open (else Flock, on the
+way). `KITE_GANGS` in a hundred gangs take kites up. Snowballs leave a snowman (`Game::snowmen`, cleared
 at the thaw). The renderer asks `playing` too, for the balls, kites and splashes.
 
 ## The military: companies (`sim/war.rs`)

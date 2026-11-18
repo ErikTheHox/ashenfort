@@ -281,7 +281,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Charcoal burner | menu | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast Its keeper winds the windlass and empties the bucket into the barrel beside it. Full water barrels stand beside it. |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
-| Woodcutter | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 2 | 0 | Fells trees, as far away as it takes, and replants |
+| Woodcutter | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 2 | 0 | Fells trees, as far away as it takes, and replants; with a horse, its timber wagon carries the logs in, ten at a time |
 | Forager | `U` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods for mushrooms, berries and roots (food); not in winter, when there is nothing to gather |
 | Hunter's lodge | `9` | A log cabin under shingles, a frame of hides stretched to dry beside it, and by the door a rack of meat smoking over a low fire | 2 | 10 | Its hunters range far out after small game, all year: 3 meat a kill, and a hide from about every other kill. They carry their kills home to the lodge, where the meat and hides wait for the haulers, and stop while 36 meat waits there |
 | Stone mine | `/` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
@@ -306,7 +306,7 @@ along the streets and round the houses. A gang takes up a game for a while, then
 | Tag | One chases, the others keep to the far side from it | Any day |
 | Follow the leader | Single file, winding after the leader | Any day |
 | Ball | Two lines throwing a ball between them | Any day |
-| Kites | Kites up on the wind, on strings | Windy autumn days |
+| Kites | Kites up on the wind, on strings, held by half the gang | Windy autumn days, by one gang in ten - and only over a meadow: open grass or stubble 40 px across with no trees, buildings, fences, crops, roads, water or ruins in it, within 160 px of the gang. The gang walks out to it (by its meeting point if the way is blocked); with no meadow near, it runs about instead. So only a few children - about 5% - fly kites at once |
 | Snowballs | Two sides throwing snowballs, a snowman between them, left standing till the thaw | While snow lies |
 | Puddles | Splashing along the wet roads | After rain |
 
@@ -583,7 +583,14 @@ back, the horse to the pen. Haulers leave a mine with its own cart alone. A hors
 mine's third horse along with its pair; if the driver dies on the road, the cart is lost and the
 mine is sent another horse.
 
-The spare horses are those not working a mine's gin or drawing its cart. They are fed each morning at the horse farms
+**Timber wagons** (since 2026-11-18): a woodcutter's hut keeps a horse cart of its own too, and
+a horse to draw it, sent from a horse farm as a mine's is and fed on hay brought to the hut. While
+it has its horse, the woodcutters stack their logs at the hut instead of carrying them to a store
+(up to 15); once 10 wait, the one who brought the last of them loads the wagon, drives it to the
+nearest store with room and back, the wagon parked by the hut with its horse hitched. A hut
+without its horse sends its woodcutters to the stores, as before.
+
+The spare horses are those not working a mine's gin or drawing its cart, nor a hut's wagon. They are fed each morning at the horse farms
 - or, with none, at the logistics center or the town hall - and only then can they draw a horse
 cart; each horse cart in use takes one. A horse farm breeds a horse for every horse cart as well
 as three for every mine.

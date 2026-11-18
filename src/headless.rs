@@ -1503,11 +1503,14 @@ fn life(renderer: &mut Renderer, args: &Args) {
             // The gang with most children at it, close up.
             let mut gangs: std::collections::HashMap<(u32, crate::sim::npc::Play), Vec<(f32, f32)>> = std::collections::HashMap::new();
             for n in &game.npcs {
-                if let Some((play, gang, _)) = game.playing(n).filter(|p| left.contains(&p.0) && (!p.0.chore() || n.chore_day == game.clock.day())) {
+                // (Of a kite gang, only those holding a kite: half of it.)
+                let flying = |p: &(crate::sim::npc::Play, u32, u32)| p.0 != crate::sim::npc::Play::Kites || p.2 % 2 == 0;
+                if let Some((play, gang, _)) = game.playing(n).filter(|p| left.contains(&p.0) && (!p.0.chore() || n.chore_day == game.clock.day()) && flying(p)) {
                     gangs.entry((gang, play)).or_default().push((n.x, n.y));
                 }
             }
-            let need = |p: crate::sim::npc::Play| if p.chore() { 1 } else { 3 };
+            // (Kites are few: one up is enough.)
+            let need = |p: crate::sim::npc::Play| if p.chore() || p == crate::sim::npc::Play::Kites { 1 } else { 3 };
             if let Some(((_, play), kids)) = gangs.into_iter().filter(|(k, v)| v.len() >= need(k.1)).max_by_key(|(k, v)| (v.len(), k.0)) {
                 let (x, y) = (kids.iter().map(|k| k.0).sum::<f32>() / kids.len() as f32, kids.iter().map(|k| k.1).sum::<f32>() / kids.len() as f32);
                 let mut frame = Frame::new(100, 56);
@@ -1521,6 +1524,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
         if !left.is_empty() {
             println!("  not seen: {left:?}");
         }
+        left
     };
     {
         use crate::sim::npc::Play::*;
@@ -1548,9 +1552,12 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     {
         use crate::sim::npc::Play::*;
-        catch(game, renderer, &[Puddles], 4);
+        // (Kites are few: watched for from the first windy autumn days on.)
+        let missed = catch(game, renderer, &[Puddles, Kites], 4);
         until(game, 17, 0.3);
-        catch(game, renderer, &[Kites, Kindling, Gleaning], 8);
+        let mut chores = vec![Kindling, Gleaning];
+        chores.extend(missed.into_iter().filter(|&p| p == Kites));
+        catch(game, renderer, &chores, 8);
     }
     // Autumn noon: the clutter about the buildings, hens and dogs, crows on
     // the stubble.

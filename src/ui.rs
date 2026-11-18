@@ -3330,9 +3330,9 @@ impl Session {
 /// What a building makes, for the list of where a good is made: its own
 /// output, a farm's crops and herd, a house's garden, a woodcutter's wood.
 fn makes(g: &Game, b: &crate::sim::building::Building) -> Vec<Cargo> {
+    // (A woodcutter's wood is its output: the logs stacked for its wagon.)
     let mut v: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().collect();
     match b.kind() {
-        Kind::Woodcutter => v.push(Cargo::Wood),
         Kind::Forager => v.push(Cargo::Food),
         Kind::Hunter => v.extend([Cargo::Meat, Cargo::Hides]),
         Kind::Dock => v.push(Cargo::Fish),

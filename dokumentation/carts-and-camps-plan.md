@@ -41,3 +41,8 @@ fit.
 - Phase 1: `Kind::Logistics` 6 places, `RAIL_SPOTS` 8 (the rail along the whole front, 3.5 px
   apart), `HORSE_CART_PEOPLE` 30. Seen in the `carts` scenario (`cart_yard.png`, its center now
   given 10 horses).
+- Phase 2: timber wagons. `Kind::own_cart` generalises a mine's own cart to the woodcutter's hut
+  (no gin horses): a horse sent and fed as a mine's (hay brought to the hut), logs stacked at the
+  hut (`output_of` is wood) while it has its horse, the wagon driven by the woodcutter who brings
+  the tenth log. The hut's horse is kept out of the spare horses, or haulers would have taken it.
+  Test: `woodcutters_drive_their_logs_in_a_timber_wagon`.

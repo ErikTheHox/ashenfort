@@ -1434,7 +1434,8 @@ fn play_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 let e = sides.entry(gang).or_insert((play, Vec::new(), Vec::new()));
                 if slot % 2 == 0 { e.1.push((n.x, n.y)) } else { e.2.push((n.x, n.y)) }
             }
-            Play::Kites if slot % 3 != 2 => {
+            // Half the gang holds a kite; the rest run along.
+            Play::Kites if slot % 2 == 0 => {
                 // Up on the wind, bobbing, its string slack from the hand.
                 let bob = (time * 2.0 + slot as f32).sin() * 1.5;
                 let reach = 12.0 + strength * 8.0;
@@ -1839,12 +1840,13 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             }
         }
     }
-    // A mine's own horse cart, parked at its side with its horse hitched,
-    // while it is home.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some() && !b.cart_away && b.horses as u32 > HORSES_PER_MINE) {
-        let v = b.kind().front() + 9.0;
-        let (cx, cy) = b.pose.world(12.0, v);
-        let (hx, hy) = b.pose.world(23.0, v);
+    // A mine's own horse cart, or a woodcutter's timber wagon, parked at its
+    // side with its horse hitched, while it is home.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
+        let (u, v) = if b.kind() == Kind::Woodcutter { (-14.0, b.kind().front() + 6.0) } else { (12.0, b.kind().front() + 9.0) };
+        let side = if b.kind() == Kind::Woodcutter { -11.0 } else { 11.0 };
+        let (cx, cy) = b.pose.world(u, v);
+        let (hx, hy) = b.pose.world(u + side, v);
         let along = (hy - cy).atan2(hx - cx);
         sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
         horse(frame, hx, hy, along);
