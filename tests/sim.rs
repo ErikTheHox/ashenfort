@@ -3050,3 +3050,71 @@ fn companies_are_hired_and_ordered_from_their_panels() {
     let c = session.game.company(first).unwrap();
     assert_eq!((c.members.len(), c.size), (15, 15), "of both");
 }
+
+/// The chamber of war's list of companies: a click on a company's name finds
+/// it - the view taken to it, the company picked out; `REHIRE` on one that
+/// has lost soldiers fills it back to its size; `DISBAND` asks, and on a
+/// second click the company is gone and its soldiers are villagers again.
+#[test]
+fn the_chamber_of_war_finds_rehires_and_disbands() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{Input, Session};
+    let mut session = Session::new(64, 66);
+    session.game = bare_game(66);
+    let game = &mut session.game;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 40);
+    }
+    game.coin = 3_000;
+    game.apply(Command::Hire(g, 10)).unwrap();
+    let id = game.companies[0].id;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+    }
+    assert_eq!(session.game.soldiers.len(), 10);
+    // Two lost.
+    for _ in 0..2 {
+        session.game.soldiers.pop();
+        session.game.buildings[g as usize].as_mut().unwrap().residents -= 1;
+    }
+    session.game.tick();
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    let mut click = |s: &mut Session, (x, y): (i32, i32)| {
+        s.frame(&Input { mx: x, my: y, left_pressed: true, left_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: x, my: y, ..Default::default() }, 0.0, &mut world, &mut ui);
+    };
+    let button = |s: &Session, label: &str| s.war_button(w as i32, h as i32, label).unwrap_or_else(|| panic!("no {label} on the war panel"));
+    (session.cam.x, session.cam.y, session.war) = (100.0, 100.0, true);
+    let name = button(&session, "1ST SPEARMEN");
+    click(&mut session, name);
+    let anchor = session.game.companies[0].anchor;
+    assert_eq!(session.picked, Some(id), "found and picked out");
+    assert!((session.cam.x - anchor.0).hypot(session.cam.y - anchor.1) < 1.0, "the view taken to it");
+    let rehire = button(&session, "REHIRE");
+    click(&mut session, rehire);
+    assert!(session.game.companies[0].filling, "rehired");
+    for _ in 0..DAY_TICKS / 2 {
+        session.game.tick();
+    }
+    assert_eq!(session.game.companies[0].members.len(), 10, "back to its size");
+    let ids: Vec<u32> = session.game.soldiers.iter().map(|s| s.id).collect();
+    let disband = button(&session, "DISBAND");
+    click(&mut session, disband);
+    assert_eq!(session.game.companies.len(), 1, "asked first");
+    let sure = button(&session, "DISBAND");
+    click(&mut session, sure);
+    assert!(session.game.companies.is_empty(), "then disbanded");
+    for _ in 0..DAY_TICKS / 4 {
+        session.game.tick();
+    }
+    assert!(session.game.soldiers.is_empty(), "the soldiers let go");
+    assert!(ids.iter().all(|id| session.game.npcs.iter().any(|n| n.id == *id)), "villagers again");
+}

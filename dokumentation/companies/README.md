@@ -14,5 +14,7 @@ out to a post, ordered from a small menu at the bottom left. From the headless s
 - `ui_company_orders.png` - the company picked out at its post: a light point over each of its
   soldiers, and its order menu at the bottom left - `HOLD`, `GUARD` (pressed in: its order),
   `ATTACK`, `MOVE`, `HOME`, `JOIN`.
+- `ui_war_panel.png` - the chamber of war's list: two companies, one full and one still hiring;
+  a click on a name finds it, `DISBAND` asks before it acts.
 - `war_joined.png` - two companies, spearmen and bowmen, that met at one flag and were joined:
   the spearmen's rank in front, the bowmen's row behind, their field camp behind them.

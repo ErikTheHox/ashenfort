@@ -1227,6 +1227,8 @@ fn ui_shots(game: Game, args: &Args) {
             snap(&mut session, Input { mx: 30, my: 215, ..Default::default() }, "company_orders");
         }
         (session.picked, session.cam.x, session.cam.y) = (None, c, c);
+        // A second company, still taking recruits, for the war panel's list.
+        let _ = session.game.apply(crate::sim::Command::Hire(g, 5));
     }
     session.war = true;
     snap(&mut session, Input { mx: 250, my: 52, ..Default::default() }, "war_panel");

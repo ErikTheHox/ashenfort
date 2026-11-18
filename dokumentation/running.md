@@ -38,7 +38,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
 | Click a garrison or war stable | Its panel at the top left: `-` `+` set a new company's size five at a time, `HIRE` raises it; its companies (a click picks one out); its rally point. Its store's card at the right |
 | Click a company's soldiers, or its flag | Picks it out: its soldiers marked, its order menu at the bottom left - `HOLD`, `GUARD`, `ATTACK`, `MOVE` (then click the map), `HOME`, `JOIN` (then click another company); `Esc` lets it go |
-| Click a chamber of war | The war panel: the war's figures, the spawn point, and every company (its size, order and whereabouts) with `REHIRE` and `DISBAND`; `Esc` closes it |
+| Click a chamber of war | The war panel: the war's figures, the spawn point, and every company (its size, order and whereabouts): a click on its name takes the view to it and picks it out, `REHIRE` fills it back to its size, `DISBAND` asks and a second click lets its soldiers go; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | With the wall or moat tool | Press where it starts, drag (or click) to where it ends; drag the markers (the middle one bends it); `Enter` or a click on it builds it; right click or `Esc` drops it; `R`/`F` turns its outside |
@@ -110,7 +110,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 85 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
+`cargo test` runs 86 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -189,6 +189,7 @@ screen and quits. It proves the window path works on a given machine.
 75. Two companies joined become one, the spearmen in front and the bowmen behind at the first one's post; a company that has lost soldiers is not filled again until rehired, and rehired fills back to its size.
 76. When the dead come near, companies on guard go out, put them down and go back to their posts; no soldier jumps.
 77. The army's interface driven as a player would: a click on a garrison opens its panel; `-` and `+` move the size five at a time, never under five nor over sixty; `HIRE` raises the company and picks it out; a click on a soldier picks out its company; `HOLD`, `MOVE` and a click on the map, `JOIN` and a click on another company's soldier do what they say.
+78. The chamber of war's list: a click on a company's name takes the view to it and picks it out; `REHIRE` fills a company that lost two back to its size; `DISBAND` asks, and on a second click the company is gone and its soldiers are villagers again.
 
 ## Measured performance
 

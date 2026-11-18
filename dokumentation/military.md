@@ -104,15 +104,20 @@ other castle-building games; the rules are our own.
     their garrison's yard; riders six to a row, further apart.
   - **Spawn point:** set once from the war panel; every garrison built after takes it as its
     rally point.
-- **War panel:** opened by clicking a chamber of war, or the "WAR" line on the town screen. It
-  shows the soldiers and those who can be spared, the spawn point, and every company: its name,
-  how many it has of its size, its order and where it is. A table, figures at the right; drag it
-  by any part that is not a button.
+- **War panel** (the chamber of war's list): opened by clicking a chamber of war, or the "WAR"
+  line on the town screen. It shows the soldiers and those who can be spared, the spawn point,
+  and every company, a row each, six to a page (`MORE` turns the page): its name, how many it
+  has of its size, and its order - or at home, or turned out. A click on a company's name takes
+  the view to it (or to its garrison, if it is at home) and picks it out, for its order menu;
+  `REHIRE` (on one short of its size) takes recruits till it is full again (`HIRING` while it
+  does); `DISBAND` asks, and a second click disbands it. The chamber is not needed to hire or to
+  give orders - only to find and keep the companies. A table, figures at the right; drag it by
+  any part that is not a button.
 - **War stats** at the top of the war panel: the next raid - its day, how many days off, and
   the side it comes from (the east, then the south or north, then any side) - or that one is
   due today; what is on the map (the dead, our soldiers out, companies out); the soldiers under
-  arms by kind; and so far: raids, the dead slain, soldiers fallen, villagers killed, buildings
-  burnt.
+  arms by kind; and so far, on two rows: raids and the dead slain; soldiers fallen, villagers
+  killed and buildings burnt.
 - **War map:** `M`, or `MAP` on the war panel, turns it on and off. The picture is greyed
   toward a narrow middle band - so summer green, snow and night all come out alike - and over
   it our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
