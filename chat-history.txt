@@ -2117,3 +2117,4 @@ Do "foresters" plant trees, they used to be called wood cuters, unless that has 
 2026-11-18 22:17 UTC  PR #111: Zoomed out, the world keeps its pixels
 2026-11-18 22:27 UTC  PR #112: Performance phase 1: no stalls, figures once a tick, a frame budget; the game's purpose in CLAUDE.md
 2026-11-18 22:37 UTC  PR #113: Top bar sorted: basics, and food, arms and goods as groups
+2026-11-18 22:43 UTC  PR #114: Haulers stop circling for horseless carts; weapons before armour; foresters plant on their own days
