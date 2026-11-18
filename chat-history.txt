@@ -2014,3 +2014,4 @@ Answered:
 2026-11-18 20:38 UTC  PR #94: Plan: phase 4 (cards) taken
 2026-11-18 20:41 UTC  PR #95: Horses eat only hay
 2026-11-18 20:44 UTC  PR #96: Starred building sites; work lines from a pinned house; drivers ride their horses
+2026-11-18 20:57 UTC  PR #97: Building cards as the owner's screenshots: label and value rows, icons, no sentences
