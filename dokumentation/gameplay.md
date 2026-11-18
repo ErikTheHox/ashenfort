@@ -230,8 +230,10 @@ house is most of a day's work for three people, and the trades' buildings, store
 take two to four times as long.
 
 The bottom of the screen is the build menu, on a panel of its own: a row of categories (homes,
-food, industry, town, arms - the weapon makers, leatherworker, armory and arrow supply - and
-military), each with a picture; every building is shown by a picture of what it is
+food, industry, storage - barns, small barns, yards, small yards, the logistics center, the armory
+and the arrow supply - town, arms - the weapon makers and the leatherworker - and military), each
+with a picture; when the screen is too narrow for them all at full width, each tab is only as
+wide as its picture and name; every building is shown by a picture of what it is
 for - a bucket for the well, a mug for the tavern, a fish for the dock, an anvil for the smithy; clicking one opens its
 buildings above it. A building the woodpile cannot pay for is dimmed. Pointing at one opens its
 card: its cost in wood and in hours of labour, how many it houses or employs, what it makes and
@@ -982,11 +984,14 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   are still more than 400 px from the town hall at bedtime make camp: a fire and a tent for every
   two, the wagon drawn up beside it. In the morning the camp is struck and they walk on. No group
   sets out after dark.
-- **A clearing to camp in** (since 2026-11-18): in the hour before dark such a group looks about
-  it, up to 150 px from where it is, for open ground with no tree on it 20 px round, that it can
-  walk straight to; the first found is its camp, and it stops there. At dark, with none found, it
-  camps where it saw the fewest trees, and its grown-ups fell trees there - each the nearest, a
-  felling's work apiece - until nine tenths of the ground is clear. Of the wood, two logs feed the
+- **A clearing to camp in** (since 2026-11-18): in the hour before dark such a group looks along
+  its road ahead, up to 150 px, and up to 40 px either side of it, for open ground with no tree on
+  it 20 px round that it can walk straight to from the road; the first found is its camp, and
+  each of the group stops there on coming within 50 px of it. At dark, with none found, they camp
+  where they are (the spot with fewest trees within 40 px), and the grown-ups on foot fell trees
+  there - each the nearest, a felling's work apiece - until nine tenths of the ground is clear; a
+  rider stays with the horse. Nobody goes more than 50 px to a camp: one further along the road
+  at dark camps where they are. Of the wood, two logs feed the
   fire; the rest is left lying in a stack where they camped, greying, gone after 60 days. The
   clearing stays.
 

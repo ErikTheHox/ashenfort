@@ -4884,8 +4884,14 @@ fn a_group_in_the_forest_fells_trees_to_camp() {
     let (_, _, sleep) = game.clock.schedule();
     game.clock.tick = DAY_TICKS as u64 + ((sleep - 0.01) * DAY_TICKS as f32) as u64;
     let (mut camped, mut trees_at_first) = (false, 0);
+    // Where each stopped: nobody walks or rides far to the camp afterwards.
+    let mut stopped: std::collections::HashMap<u32, (f32, f32)> = Default::default();
     for _ in 0..DAY_TICKS {
         game.tick();
+        for n in game.npcs.iter().filter(|n| n.state == State::Camp) {
+            let &mut (x, y) = stopped.entry(n.id).or_insert((n.x, n.y));
+            assert!((n.x - x).hypot(n.y - y) < 80.0, "{} went {:.0} px from where they stopped", n.id, (n.x - x).hypot(n.y - y));
+        }
         if let Some(c) = game.camps.iter().find(|c| c.people > 0) {
             if !camped {
                 trees_at_first = c.trees;
@@ -4902,14 +4908,14 @@ fn a_group_in_the_forest_fells_trees_to_camp() {
     assert!(!game.logs_lying.is_empty(), "logs left lying where they felled the trees");
 }
 
-/// With a clearing near the road, a group at dusk finds it and camps there:
-/// nothing to fell, nothing left lying.
+/// With a clearing beside the road ahead, a group at dusk finds it and camps
+/// there: nothing to fell, nothing left lying.
 #[test]
 fn a_group_at_dusk_camps_in_a_clearing_it_finds() {
     let mut world = World::blank(1024);
     for y in (0..1024).step_by(5) {
         for x in (0..760).step_by(5) {
-            if (x as f32 - 330.0).hypot(y as f32 - 440.0) > 34.0 {
+            if (x as f32 - 330.0).hypot(y as f32 - 485.0) > 40.0 {
                 world.plant(x as f32, y as f32, 4.0);
             }
         }
@@ -4940,7 +4946,7 @@ fn a_group_at_dusk_camps_in_a_clearing_it_finds() {
         }
     }
     let (x, y, trees) = at.expect("the group made camp");
-    assert!((x - 330.0).hypot(y - 440.0) < 20.0 && trees == 0, "in the clearing: ({x:.0}, {y:.0}), {trees} trees");
+    assert!((x - 330.0).hypot(y - 485.0) < 25.0 && trees == 0, "in the clearing: ({x:.0}, {y:.0}), {trees} trees");
     assert!(game.logs_lying.is_empty(), "nothing felled, nothing left lying");
 }
 
