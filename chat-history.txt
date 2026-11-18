@@ -1847,6 +1847,10 @@ why does an iron mine needs wheat?
 2026-11-18 20:36 UTC
 Only Hay should be horse fead in the future, fix this for any building that has it!
 
+2026-11-18 20:50 UTC
+Remove the "R" key it is not needed "F" is nice to flit a building. but slow the "Q" and "E" rotation down, right now it a speed run feature. Slightly to many hammer noises. Animal noises does not fit, when thre realy is no aniamls. bird sounds can stay they fit when the forests are around to a large scale less forest less bir, but right now the bird noises are to strong half them in strenght no question.
+Some town music is wanted, just medival tunes anythin baisc backround ish. The hammer sounds are quite good during constructions, but decrease teh speed and repetitivness, now it sounds like crazy specially during spawn seqquence.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -2024,4 +2028,5 @@ Answered:
 2026-11-18 20:41 UTC  PR #95: Horses eat only hay
 2026-11-18 20:44 UTC  PR #96: Starred building sites; work lines from a pinned house; drivers ride their horses
 2026-11-18 20:57 UTC  PR #97: Building cards as the owner's screenshots: label and value rows, icons, no sentences
+2026-11-18 20:57 UTC  PR #98: Calmer sound, town music, F flips and slower Q/E
 2026-11-18 21:01 UTC  PR #99: Work floors lie flat; storage yards get a low rail

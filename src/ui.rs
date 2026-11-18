@@ -67,7 +67,7 @@ pub enum Key {
     Snap,
     /// R and F: flips the building in hand side to side - or, if it looks
     /// the same flipped, turns it a quarter, one way or the other.
-    Flip(i8),
+    Flip,
     /// The war map on or off.
     WarMap,
     /// Enter: builds the wall or moat drawn out.
@@ -1440,7 +1440,7 @@ const HELP: [&str; 22] = [
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
-    "R  F                         TURN IT 15 DEGREES - WITH SHIFT, FLIP IT",
+    "F                            FLIP IT - OR TURN A QUARTER IF IT LOOKS THE SAME",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
     "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
@@ -1523,7 +1523,7 @@ pub struct Session {
     /// set, and stays as set from one building to the next.
     pub angle: f32,
     /// The building in hand is flipped side to side.
-    mirror: bool,
+    pub mirror: bool,
     /// Where the mouse went down with a build tool: the building goes there,
     /// and dragging away from it aims the door.
     anchor: Option<(f32, f32)>,
@@ -1752,17 +1752,15 @@ impl Session {
                 }
                 Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
                 Key::Debug => self.debug = !self.debug,
-                // R and F turn the building in hand a step of TURN_STEP either
-                // way, onto those steps; with Shift, or for a wall or moat
-                // (which side faces the dead), they flip it side to side.
-                Key::Flip(way) => {
+                // F flips the building in hand side to side (for a wall or
+                // moat, which side faces the dead); one that looks the same
+                // flipped turns a quarter instead.
+                Key::Flip => {
                     if let Tool::Build(kind) = self.tool {
-                        if kind.laid() || (input.shift && !kind.symmetric()) {
+                        if kind.laid() || !kind.symmetric() {
                             self.mirror = !self.mirror;
                         } else {
-                            let a = self.angle / TURN_STEP;
-                            let base = if way > 0 { (a + 1e-3).floor() } else { (a - 1e-3).ceil() };
-                            self.angle = (base + way as f32) * TURN_STEP;
+                            self.angle += std::f32::consts::FRAC_PI_2;
                         }
                     }
                 }
@@ -2042,7 +2040,7 @@ impl Session {
                 if ax * ax + ay * ay > (3 * self.cam.zoom).pow(2) as f32 {
                     self.angle = ay.atan2(ax);
                 } else {
-                    self.angle += input.rotate * 7.0 * dt;
+                    self.angle += input.rotate * TURN_SPEED * dt;
                 }
                 let free = Pose { mirror: self.mirror, span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
@@ -3489,12 +3487,12 @@ impl Session {
                 match self.draft {
                     None => "PRESS WHERE IT STARTS - A MOAT: OR CLICK A WALL",
                     Some(d) if d.b.is_none() => "DRAG, OR CLICK, WHERE IT ENDS",
-                    Some(_) => "DRAG THE MARKERS - ENTER OR A CLICK ON IT BUILDS - R/F: ITS OUTSIDE",
+                    Some(_) => "DRAG THE MARKERS - ENTER OR A CLICK ON IT BUILDS - F: ITS OUTSIDE",
                 }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
-                if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - SCROLL TO TURN - J: SNAP INTO ROWS" }
+                if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
             } else {
-                "CLICK TO MARK - SCROLL TO TURN - CTRL+SCROLL ZOOMS"
+                "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
         } else if g.grace_left() > 0 {

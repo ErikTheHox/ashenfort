@@ -36,6 +36,8 @@ axe_1|0.7|0|a single axe chop into a tree trunk outdoors, a solid woody thunk
 axe_2|0.7|0|one hatchet blow biting into wood, short sharp chop
 hammer_1|0.5|0|a single hammer blow driving a nail into timber, short wooden knock
 hammer_2|0.5|0|one mallet strike on a wooden beam, short dull knock
+hammer_3|0.5|0|a single soft hammer blow on a wooden beam outdoors, carpentry, one dull knock
+hammer_4|0.5|0|a carpenter's wooden mallet striking a peg into timber, one muffled thud
 anvil_1|0.8|0|a single blacksmith hammer strike on an anvil, bright ringing clang
 anvil_2|0.8|0|one hammer blow on hot iron on an anvil, metallic ring
 saw_1|0.9|0|a single stroke of a hand saw cutting through wood, one rasping pull

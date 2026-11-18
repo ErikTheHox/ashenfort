@@ -288,6 +288,13 @@ fn crow(frame: &mut Frame, fx: i32, fy: i32, flap: bool, lift: i32) {
     }
 }
 
+/// Which houses (by their place in `Game::buildings`) keep hens - a third -
+/// and which a dog - a fifth.
+pub fn house_animals(i: usize) -> (bool, bool) {
+    let h = hash2(i as u32, 0, 0x60);
+    (h % 3 == 0, h % 5 == 1)
+}
+
 /// Hens about the doors, dogs with the children or on the porch, cats'
 /// eyes in the dark, and crows: on the stubble, and wheeling over the
 /// graves and wherever someone fell.
@@ -310,8 +317,9 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
             continue;
         }
         let h = hash2(i as u32, 0, 0x60);
+        let (hens, dog) = house_animals(i);
         // Hens, pecking about before the house by day.
-        if h % 3 == 0 && out {
+        if hens && out {
             for k in 0..4u32 {
                 let beat = time / 3.0 + k as f32 * 0.37;
                 let (hop, at) = (hash2(i as u32, k, beat as u32), beat.fract());
@@ -332,7 +340,7 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
         }
         // A dog at every fifth house: at the heels of the children at play,
         // else lying on the porch.
-        if h % 5 == 1 {
+        if dog {
             let coat = [[110, 80, 52], [40, 36, 34], [150, 140, 128], [176, 140, 96]][(h >> 8) as usize % 4];
             let (x, y, a, lying) = match child.get(&(i as u16)) {
                 Some(&(cx, cy, tx, ty)) if day => {

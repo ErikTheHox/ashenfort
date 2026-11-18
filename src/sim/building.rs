@@ -969,7 +969,7 @@ impl Kind {
         matches!(self, Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat)
     }
 
-    /// Is its footprint the same flipped side to side? (Then R/F turn it.)
+    /// Is its footprint the same flipped side to side? (Then F turns it a quarter.)
     pub fn symmetric(self) -> bool {
         self.parts().iter().all(|p| p.u == 0.0)
     }
@@ -1073,7 +1073,7 @@ pub struct Pose {
     pub y: f32,
     pub dx: f32,
     pub dy: f32,
-    /// Flipped side to side (R/F as it is placed): everything on its left
+    /// Flipped side to side (F as it is placed): everything on its left
     /// is on its right.
     pub mirror: bool,
 }
