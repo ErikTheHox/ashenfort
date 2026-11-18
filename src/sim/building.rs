@@ -2,6 +2,7 @@
 //! world's cover layer. Every kind has its own outline, so they can be told
 //! apart at a glance.
 
+use super::npc::Cargo;
 use super::sweep::Sweep;
 use crate::config::*;
 use crate::rng::{hash01, hash2};
@@ -272,6 +273,54 @@ pub const BREWERY_SPOTS: [Spot; 6] = [
 ];
 /// The arrowsmith's: shafts from the drying racks, fletched at the bench.
 pub const ARROW_SPOTS: [Spot; 3] = [spot((-1.0, -3.0), (-1.0, -6.0), Labour::Fetch), spot((-1.0, 1.0), (-3.0, 1.0), Labour::Whittle), spot((-1.0, 3.5), (-3.0, 3.5), Labour::Whittle)];
+/// What a pile of stock you can see counts (`Pose::piles`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Count {
+    /// What it has been brought to work on.
+    Input,
+    /// What it has made and nobody has carried away yet.
+    Stored,
+    /// One good it holds.
+    Goods(Cargo),
+    /// How full it is, of everything it keeps.
+    Fill,
+}
+
+/// A pile of stock you can see, render only: a block of `cols` x `rows`
+/// cells from `at` (the back left one) in its work floor's own terms (or,
+/// without a floor, its own), one cell for every `per` units counted, each
+/// drawn as `cargo` looks.
+#[derive(Clone, Copy, Debug)]
+pub struct Pile {
+    pub at: (f32, f32),
+    pub cols: u8,
+    pub rows: u8,
+    pub count: Count,
+    pub per: u32,
+    pub cargo: Cargo,
+}
+
+const fn pile(at: (f32, f32), cols: u8, rows: u8, count: Count, per: u32, cargo: Cargo) -> Pile {
+    Pile { at, cols, rows, count, per, cargo }
+}
+
+/// The mill's bay: grain sacks waiting, flour sacks made, side by side.
+const MILL_PILES: [Pile; 2] = [pile((-4.0, -2.0), 4, 2, Count::Input, 1, Cargo::Grain), pile((1.0, -2.0), 4, 2, Count::Stored, 1, Cargo::Flour)];
+/// The bakery's: loaves on the cooling rack, flour sacks by the oven.
+const BAKERY_PILES: [Pile; 2] = [pile((-2.0, 4.0), 6, 2, Count::Stored, 1, Cargo::Bread), pile((-5.0, -4.0), 2, 2, Count::Input, 2, Cargo::Flour)];
+/// The brewery's barrel store: empty barrels waiting, full ones made.
+const BREWERY_PILES: [Pile; 2] = [pile((7.0, 8.0), 2, 2, Count::Goods(Cargo::Barrels), 1, Cargo::Barrels), pile((7.0, 11.0), 2, 2, Count::Stored, 1, Cargo::Ale)];
+const BREWERY3_PILES: [Pile; 2] = [pile((7.0, 10.5), 2, 2, Count::Goods(Cargo::Barrels), 1, Cargo::Barrels), pile((7.0, 13.5), 2, 2, Count::Stored, 1, Cargo::Ale)];
+/// The smithy's rack: bars of iron to work, tools made.
+const FORGE_PILES: [Pile; 2] = [pile((-5.0, 4.0), 5, 1, Count::Input, 2, Cargo::Iron), pile((-5.0, 3.0), 5, 1, Count::Stored, 1, Cargo::Tools)];
+/// The smelter's: ingots stacked by the slag.
+const SMELTER_PILES: [Pile; 1] = [pile((3.0, 4.0), 3, 2, Count::Stored, 1, Cargo::Iron)];
+/// The well's: full water barrels beside it.
+const WELL_PILES: [Pile; 1] = [pile((8.0, 1.0), 2, 3, Count::Stored, 1, Cargo::Water)];
+/// A warehouse's and a storehouse's crates before the door, as full as it is.
+const WAREHOUSE_PILES: [Pile; 1] = [pile((-7.0, 13.0), 6, 2, Count::Fill, 1, Cargo::Food)];
+const STOREHOUSE_PILES: [Pile; 1] = [pile((-6.0, 8.5), 4, 2, Count::Fill, 1, Cargo::Food)];
+
 /// The brewer's with three vats.
 pub const BREWERY3_SPOTS: [Spot; 8] = [
     spot((-7.0, 13.5), (-9.0, 13.5), Labour::Fetch),
@@ -969,6 +1018,22 @@ impl Pose {
             (Kind::Arrowsmith, 1) => &ARROW_LANE_SPOTS,
             (Kind::Arrowsmith, _) => &ARROW_SPOTS,
             (Kind::Bakery, _) => &BAKERY_SPOTS,
+            _ => &[],
+        }
+    }
+
+    /// Its piles of stock you can see (render only).
+    pub fn piles(&self) -> &'static [Pile] {
+        match (self.kind, self.layout()) {
+            (Kind::Mill, _) => &MILL_PILES,
+            (Kind::Bakery, _) => &BAKERY_PILES,
+            (Kind::Brewery, 1) => &BREWERY3_PILES,
+            (Kind::Brewery, _) => &BREWERY_PILES,
+            (Kind::Smithy | Kind::Weaponsmith, _) => &FORGE_PILES,
+            (Kind::Smelter, _) => &SMELTER_PILES,
+            (Kind::Well, _) => &WELL_PILES,
+            (Kind::Warehouse, _) => &WAREHOUSE_PILES,
+            (Kind::Storehouse, _) => &STOREHOUSE_PILES,
             _ => &[],
         }
     }
@@ -2253,14 +2318,6 @@ impl Pose {
                     put(6.0 + du, 3.0 + dv, m);
                 }
             }
-            Kind::Mill => {
-                // Sacks of grain and flour by the door.
-                for u in [4.0, 7.0, 10.0] {
-                    for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
-                        put(u + du, front + dv, M_HIDE);
-                    }
-                }
-            }
             Kind::Graveyard => {
                 // A round fence behind the stone, open at the gate, a post
                 // either side of it.
@@ -2699,6 +2756,21 @@ pub struct Building {
 }
 
 impl Building {
+    /// How many cells of a pile its stock fills.
+    pub fn pile_cells(&self, p: &Pile) -> usize {
+        let n = match p.count {
+            Count::Input => self.input as u32,
+            Count::Stored => self.stored as u32,
+            Count::Goods(c) => self.goods[c as usize],
+            Count::Fill => {
+                let room: u32 = (0..GOODS).map(|g| self.kind().store_room(g)).sum::<u32>().max(1);
+                let held: u32 = self.goods.iter().sum();
+                return ((held as u64 * (p.cols as u64 * p.rows as u64)).div_ceil(room as u64)) as usize;
+            }
+        };
+        (n.div_ceil(p.per.max(1)) as usize).min(p.cols as usize * p.rows as usize)
+    }
+
     /// How long a dock's boats take to row from the pier to the water it last
     /// fished (or a little way off the pier, before it has fished any).
     pub fn sail_ticks(&self) -> u32 {

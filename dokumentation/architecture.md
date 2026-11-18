@@ -305,6 +305,13 @@ walked parts (`Pose::walked_part`: the lane), its own spots (`work_spots`) and r
 (`Pose::yard_turned`): its spots and things are kept in the yard's own terms (a, b) = (-v, u),
 so the anvil still faces the forge.
 
+**Stock you can see.** `Pose::piles` lists a building's piles (`Pile`: a block of cells in its
+floor's own terms - so a turned yard's turn with it - what it counts, `Count::Input`, `Stored`,
+`Goods(c)` or `Fill`, and how many units to a cell). `Building::pile_cells` says how many cells are
+full (a store's `Fill` by its share of its room), and `render::piles_pass` draws them, back row
+first, in `load_colour` - a store's in the colours of its goods by their shares. Render only: the
+world's layers are not touched.
+
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
 footprint part, a work yard before the forge, furnace, lean-to or frame; a brewery has a fourth,
 the floor round its vats; a mill its sack bay; an arrowsmith's lean-to is its floor
