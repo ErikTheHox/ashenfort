@@ -1694,6 +1694,10 @@ impl Session {
         let detail_row = self.detail_rows.borrow().iter().find(|&&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my)).map(|r| r.4);
         let on_detail = self.detail.is_some() && self.detail_rows.borrow().iter().any(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y - LINE..y + h + LINE).contains(&input.my));
         let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_army || on_detail;
+        // A town plan slider held and dragged follows the mouse.
+        if let (true, false, Some(act @ army::ArmyAct::Share(..))) = (input.left_down, input.left_pressed, army_hit) {
+            self.army_act(act);
+        }
         if input.left_pressed {
             // A good in the top bar clicked: where it is made, listed (or the
             // list put away); a row of the list clicked: that building shown.
