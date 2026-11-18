@@ -1451,6 +1451,41 @@ fn groups_on_the_road_camp_by_night() {
     assert!(game.arriving() == 0 && game.arrived >= 6, "and they walk in by day: {} on the way, {} arrived", game.arriving(), game.arrived);
 }
 
+/// Two groups on the road within CAMP_JOIN of each other at dusk camp as one:
+/// the group nearer the map's edge walks to the other's camp. A group far
+/// from both camps on its own. In the morning all go on.
+#[test]
+fn groups_near_each_other_camp_together() {
+    let mut game = Game::with_world(World::blank(2048), 23);
+    game.autonomy = false;
+    // (The town far in the east: nobody reaches it by dark.)
+    game.place_built(pose(Kind::TownHall, 1900.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    // Just before the hour they look for a clearing, three groups set out.
+    while game.clock.day_frac() < game.clock.schedule().2 - CAMP_LOOK - 0.005 {
+        game.tick();
+    }
+    let mut party = |game: &mut Game, x: f32, y: f32| {
+        assert_eq!(game.spawn_group(x, y, 5, None), 5);
+        game.npcs.last().unwrap().party
+    };
+    let (edge, ahead, alone) = (party(&mut game, 50.0, 1024.0), party(&mut game, 170.0, 1024.0), party(&mut game, 1024.0, 60.0));
+    let day = game.clock.day();
+    while game.clock.day() == day {
+        game.tick();
+    }
+    let camp_of = |p: u32| game.camps.iter().position(|c| c.party == p);
+    assert_eq!(game.camps.len(), 2, "one camp for the two near, one for the far: {:?}", game.camps);
+    let shared = &game.camps[camp_of(ahead).expect("the group ahead has the camp")];
+    assert!(camp_of(edge).is_none() && shared.guests.contains(&edge), "the group nearer the edge joined it: {:?}", game.camps);
+    assert_eq!(shared.people, 10);
+    let near = |p: u32| game.npcs.iter().filter(|n| n.party == p).all(|n| n.state == State::Camp && (n.x - shared.x).hypot(n.y - shared.y) < 20.0);
+    assert!(near(edge) && near(ahead), "both round its fire");
+    assert_eq!(game.camps[camp_of(alone).expect("the far group camps alone")].people, 5);
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.camps.is_empty(), "the camps are struck in the morning");
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.
@@ -2589,14 +2624,12 @@ fn raiders_keep_their_distance_then_charge() {
     assert!(game.skeletons.first().is_none_or(|d| d.hp < held), "and cut at the dead");
 }
 
-/// R/F: a building placed flipped stands mirrored side to side - its barn,
-/// its door's surroundings, all on the other side; one whose footprint is
-/// the same flipped is turned instead.
+/// A building placed mirrored stands mirrored side to side - its barn,
+/// its door's surroundings, all on the other side.
 #[test]
 fn flipped_buildings_stand_mirrored() {
     let mut game = bare_game(55);
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
-    assert!(Kind::House.symmetric() && !Kind::Stable.symmetric());
     let plain = pose(Kind::Stable, 150.0, 200.0, 0.0, 1.0);
     let flipped = Pose { mirror: true, ..pose(Kind::Stable, 350.0, 200.0, 0.0, 1.0) };
     game.place_built(plain).unwrap();
@@ -2985,6 +3018,42 @@ fn a_far_mine_gets_a_small_yard_and_a_house() {
     assert!(near(Kind::House, REMOTE_HOME_NEAR), "a house beside the far mine");
 }
 
+/// A drain mill far out is secondary - its crew is there for a while only -
+/// so it gets neither a house nor a barn beside it.
+#[test]
+fn a_far_drain_mill_gets_no_house_or_barn() {
+    let mut world = World::blank(1024);
+    // A stream at x 814..824 (too little water for a fishing dock, which
+    // would get houses of its own), marsh on its west bank.
+    for y in 430..600 {
+        if (480..550).contains(&y) {
+            for x in 814..824 {
+                world.ground[y * 1024 + x] = G_WATER;
+            }
+        }
+        for x in 724..814 {
+            world.ground[y * 1024 + x] = G_MARSH;
+        }
+    }
+    let mut game = Game::with_world(world, 46);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 150.0, 512.0, 1.0, 0.0)).unwrap();
+    for y in [420.0, 450.0, 580.0, 610.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mill = game.place_built(pose(Kind::DrainMill, 802.0, 515.0, -1.0, 0.0)).expect("on the bank, in the marsh");
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 600);
+    game.autonomy = true;
+    run(&mut game, 4 * DAY_TICKS);
+    let (mx, my) = { let m = game.buildings[mill as usize].as_ref().unwrap(); (m.pose.x, m.pose.y) };
+    assert!(game.npcs.iter().any(|n| n.job == mill), "the mill has its crew");
+    let near = |k: Kind| game.buildings.iter().flatten().any(|b| b.kind() == k && (b.pose.x - mx).hypot(b.pose.y - my) < 250.0);
+    assert!(!near(Kind::House), "no house by the drain mill");
+    assert!(!near(Kind::Storehouse), "no barn by the drain mill");
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
@@ -3271,10 +3340,10 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
-/// With a building in hand the wheel only zooms; F flips it (a
-/// leatherworker's is not the same flipped), a second F flips it back, and
-/// one that looks the same flipped (a house) turns a quarter instead; there
-/// is no R; and Q/E turn it at TURN_SPEED, about a quarter turn a second.
+/// With a building in hand the wheel only zooms; F flips it front to back -
+/// a point ahead of its middle is as far behind it, the door on the other
+/// side, a house's too - and a second F flips it back; there is no R; and
+/// Q/E turn it at TURN_SPEED, about a quarter turn a second.
 #[test]
 fn the_wheel_zooms_and_f_flips() {
     use final_defense::render::Frame;
@@ -3291,14 +3360,19 @@ fn the_wheel_zooms_and_f_flips() {
     session.frame(&Input { mx: 240, my: 130, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
     assert!(session.cam.zoom != zoom && session.angle == a0, "zoomed, not turned: zoom {} -> {}, angle {}", zoom, session.cam.zoom, session.angle);
     let f = |s: &mut Session, w: &mut Frame, u: &mut Frame| s.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip], ..Default::default() }, 0.0, w, u);
+    let held = |s: &Session, kind: Kind| Pose { kind, span: 0, x: 0.0, y: 0.0, dx: s.angle.cos(), dy: s.angle.sin(), mirror: s.mirror };
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1) < 1e-3;
+    let house = held(&session, Kind::House);
     f(&mut session, &mut world, &mut ui);
-    assert!(session.angle == a0 + std::f32::consts::FRAC_PI_2 && !session.mirror, "a house looks the same flipped: F turns it a quarter");
+    assert!(near(held(&session, Kind::House).world(0.0, house.front()), house.world(0.0, -house.front())), "a house's door to the other side");
     session.pick(Tool::Build(Kind::Leatherworker));
-    let (a1, before) = (session.angle, session.mirror);
+    let before = held(&session, Kind::Leatherworker);
     f(&mut session, &mut world, &mut ui);
-    assert!(session.mirror != before && session.angle == a1, "F flips a leatherworker's, not turns it");
+    let after = held(&session, Kind::Leatherworker);
+    assert!([(5.0, 3.0), (-7.0, -2.0), (12.0, 9.0)].iter().all(|&(u, v)| near(after.world(u, v), before.world(u, -v))), "F flips a leatherworker's front to back");
     f(&mut session, &mut world, &mut ui);
-    assert!(session.mirror == before, "and back");
+    let back = held(&session, Kind::Leatherworker);
+    assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
     assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);

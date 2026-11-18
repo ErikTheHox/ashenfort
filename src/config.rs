@@ -226,6 +226,11 @@ pub const CAMP_STOP: f32 = 50.0;
 pub const CAMP_ROOM: f32 = 20.0;
 pub const CAMP_FIRE_LOGS: u8 = 2;
 pub const CAMP_TREES_LEFT: u32 = 30;
+/// Groups on the road within CAMP_JOIN of each other at dusk camp together -
+/// twenty minutes' walk (100 ticks at NPC_SPEED): the group nearer the map's
+/// edge holds off looking for a clearing and joins the other's camp, as one
+/// of its guests (`Camp::guests`, up to three groups besides its own).
+pub const CAMP_JOIN: f32 = 140.0;
 pub const LOGS_DAYS: u32 = 60;
 
 // --- Old roads -------------------------------------------------------------------

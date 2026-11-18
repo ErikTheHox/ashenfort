@@ -201,8 +201,8 @@ impl Game {
     }
 
     /// A new tent city: the first open ground going out from the town hall a
-    /// way round at a time, beyond the town's last building that way (and
-    /// TENT_CITY_CLEAR past it), with nothing of the town within
+    /// way round at a time, beyond the town's last home that way (and
+    /// TENT_CITY_CLEAR past it; a mill or mine out on its own is no edge), with nothing of the town within
     /// TENT_CITY_CLEAR (nothing built, sown or fenced), off any farm's land,
     /// and room for its fire and most of its tents. An empty city's record
     /// is used again. Its index.
@@ -221,12 +221,12 @@ impl Game {
             })
         };
         let start = hash2(self.clock.day(), self.tent_cities.len() as u32, 0x7E) as usize;
-        let town: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| !matches!(b.kind(), Kind::Tent | Kind::CampFire)).map(|b| (b.pose.x - cx, b.pose.y - cy)).collect();
+        let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x - cx, b.pose.y - cy)).collect();
         for j in 0..16 {
             let (ux, uy) = ROUND[(start + j * 7) % 16];
-            // The town's edge that way: its furthest building within an
-            // eighth of the way round either side.
-            let edge = town.iter().filter(|&&(dx, dy)| dx * ux + dy * uy > 0.7 * dx.hypot(dy)).map(|&(dx, dy)| dx.hypot(dy)).fold(0.0, f32::max);
+            // The town's edge that way: its furthest home within an eighth
+            // of the way round either side.
+            let edge = homes.iter().filter(|&&(dx, dy)| dx * ux + dy * uy > 0.7 * dx.hypot(dy)).map(|&(dx, dy)| dx.hypot(dy)).fold(0.0, f32::max);
             let mut r = TENT_CITY_FROM.max(edge + TENT_CITY_CLEAR);
             while r < TENT_CITY_REACH {
                 let at = ((cx + ux * r).floor() + 0.5, (cy + uy * r).floor() + 0.5);

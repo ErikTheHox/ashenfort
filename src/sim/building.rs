@@ -969,11 +969,6 @@ impl Kind {
         matches!(self, Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat)
     }
 
-    /// Is its footprint the same flipped side to side? (Then F turns it a quarter.)
-    pub fn symmetric(self) -> bool {
-        self.parts().iter().all(|p| p.u == 0.0)
-    }
-
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
         matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
@@ -1075,8 +1070,8 @@ pub struct Pose {
     pub y: f32,
     pub dx: f32,
     pub dy: f32,
-    /// Flipped side to side (F as it is placed): everything on its left
-    /// is on its right.
+    /// Flipped side to side: everything on its left is on its right. (F, as
+    /// it is placed, flips it so and gives it a half turn: front to back.)
     pub mirror: bool,
 }
 

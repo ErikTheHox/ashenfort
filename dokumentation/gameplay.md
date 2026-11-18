@@ -226,8 +226,8 @@ midday, none at night.
 ## Buildings
 
 You mark a site at any position and any angle: `Q`/`E` turn the building in hand smoothly
-(about a quarter turn a second; the mouse wheel only zooms), `F` flips it side to side (or, if it
-looks the same flipped, turns it a quarter), and pressing and dragging aims the door.
+(about a quarter turn a second; the mouse wheel only zooms), `F` flips it front to back (its door
+to the other side, mirrored), and pressing and dragging aims the door.
 Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
 the work stops. Trees felled to clear a site count toward its timber. Building takes time: a
 house is most of a day's work for three people, and the trades' buildings, stores and bridges
@@ -358,8 +358,8 @@ still a site (two, for houses). In order of urgency:
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | A mine with no store within 90 px | A small yard 24-50 px from it |
 | A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
-| Other people working more than 240 px from any store | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
-| A workplace (not a farm, market, well or graveyard) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
+| Other people working more than 240 px from any store (not at a drain mill: its crew is there for a while only, since 2026-11-18) | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
+| A workplace (not a farm, market, well, graveyard or drain mill) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
 | Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
@@ -984,7 +984,7 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Old age** takes villagers after five to seven years.
 - **Hunger:** four days with nothing to eat kills.
 - **Tent cities** (since 2026-11-18): the homeless sleep in tents of their own, two to a tent,
-  six tents round a fire, on open ground beyond the town's last building that way (at least
+  six tents round a fire, on open ground beyond the town's last house that way (at least
   120 px from the town hall, nothing built, sown or fenced within 40 px, off any farm's land and
   off busy paths). At bedtime each walks to their place; the first there pitches the tent (and lays
   the fire, lit with what they find lying about - no wood from the stores). A tent is free and
@@ -1015,8 +1015,12 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   each of the group stops there on coming within 50 px of it. At dark, with none found, they camp
   where they are (the spot with fewest trees within 40 px), and the grown-ups on foot fell trees
   there - each the nearest, a felling's work apiece - until nine tenths of the ground is clear; a
-  rider stays with the horse. Nobody goes more than 50 px to a camp: one further along the road
-  at dark camps where they are. Of the wood, two logs feed the
+  rider stays with the horse. Nobody goes more than 50 px to their own group's camp: one further
+  along the road at dark camps where they are.
+- **Groups camp together** (since 2026-11-18): two groups on the road within 140 px of each other
+  (twenty minutes' walk) camp as one. The group nearer the map's edge does not look for a
+  clearing of its own; it walks on until the other has camped, then walks to its fire, if the way
+  there is clear. Up to three groups can join one camp, which is struck when the last leaves. Of the wood, two logs feed the
   fire; the rest is left lying in a stack where they camped, greying, gone after 60 days. The
   clearing stays.
 

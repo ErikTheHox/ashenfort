@@ -721,8 +721,8 @@ own path ahead (every third point, out to `CAMP_LOOK_REACH`), on the road and 20
 px either side, walkable straight from the road, a spot is scored by `trees_on` (crown pixels in
 `CAMP_ROOM`, every other pixel); the first with none becomes the group's `Camp` (`people` 0, not
 drawn till someone is in it), and each stops on coming within `CAMP_STOP` of it. At dark
-`make_camp` joins the group's camp within `CAMP_STOP` (`party_camp`), else starts one where they
-are, at the spot with fewest trees within `CAMP_ASIDE` (`camp::ROUND`, no sin or cos) - so
+`make_camp` joins the group's camp within `CAMP_STOP` (`party_camp`), else another group's
+(`join_camp`, below), else starts one where they are, at the spot with fewest trees within `CAMP_ASIDE` (`camp::ROUND`, no sin or cos) - so
 nobody drifts far to a camp (2026-11-18: the first version kept the best spot seen anywhere
 within 150 px of the search, behind or aside, and members drifted up to 360 px to it in a straight
 line, a rider gliding over the forest). `fell_for_camp` sets grown-ups on foot (not a rider) felling
@@ -731,6 +731,18 @@ the wood counted in `Camp::logs`; `break_camp` leaves what the fire did not take
 `remember::Logs` in `Game::logs_lying` (drawn as a stack, pruned after `LOGS_DAYS`). A chosen
 spot nobody came to is forgotten by day.
 `Npc::on_the_way` covers both walking in and camped on the way in, for the head counts.
+
+**Groups camp together** (2026-11-18, `CAMP_JOIN` 140 px, twenty minutes' walk). `Now::road`
+lists those of groups on the road far enough from the town to camp. It is gathered before the
+step, because `Game::npcs` is taken out while villagers step. `group_ahead` is true when a member
+of another group is within `CAMP_JOIN` and further from the map's edge (`edge_room`). Such a
+group skips its own `look_for_camp` at dusk, and at dark `make_camp` waits (they walk on) until
+that group has camped. `join_camp` runs first in `look_for_camp` and before a new camp in
+`make_camp`. It takes the nearest other group's camp within `CAMP_JOIN` that is further from the
+edge and walkable straight, unless the group has camped already, and adds the group to
+`Camp::guests` (three slots). `party_camp` matches guests too, so felling, the shared `people`
+count and `break_camp` work unchanged. In camp, those more than `CAMP_ROOM` from their place by
+the fire walk to it at `NPC_SPEED`.
 
 **Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
 `CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by
@@ -741,7 +753,7 @@ once a night - `Game::no_tent_ground`), routes to the place's door from the hub 
 tent with `place_built` if it is not standing, lays the fire, records the night: `State::Tent`,
 not drawn, counted sheltered from the cold. `keep_tent_cities` at noon bulldozes tents not slept
 in last night, recounts sleepers from the villagers (dropping those with a home), and takes down
-an empty city's fire. A city goes beyond the furthest building within 45 degrees of its way out
+an empty city's fire. A city goes beyond the furthest home within 45 degrees of its way out
 from the hall (`TENT_CITY_FROM`, `TENT_CITY_CLEAR`), off farm land (`FIELD_RADIUS_MAX`). Tents
 and camp fires are not hubs (`Kind::is_hub`): nobody routes to them by a field, and dozens of
 fields refreshed in turn made the tests three times slower.

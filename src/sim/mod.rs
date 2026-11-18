@@ -77,6 +77,8 @@ pub struct Camp {
     /// wood felled there.
     pub trees: u32,
     pub logs: u8,
+    /// Other groups camped here with it (0: none), `CAMP_JOIN`.
+    pub guests: [u32; 3],
 }
 
 pub enum Command {
