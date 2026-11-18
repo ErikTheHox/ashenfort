@@ -175,7 +175,7 @@ children's chores, graves (walked round) and carts keeping to their ruts.
 10. An open, varied world (decided 2026-11-18): no valley; mountain ranges anywhere, with
    saddles, clear of the start and the old roads; a fjord coast from the south or west on some
    maps; thinner streams, wadeable at their thin tops; marsh only where it can drain into water;
-   four map types (Fjord coast, Highlands, Lake land, River plains). *(phases 1-3 of 4 done:
+   four map types (Fjord coast, Highlands, Lake land, River plains). *(done:
    [world-generation-plan.md](world-generation-plan.md))*
 
 Not done: mourners at the graves and funerals; empty houses falling

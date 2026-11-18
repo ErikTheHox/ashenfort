@@ -3230,7 +3230,7 @@ impl Session {
             centred(frame, fh / 2 - 3 * LINE, "THE LAST PEOPLE NEED A HOME", INK);
             centred(frame, fh / 2 - 2 * LINE, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);
             centred(frame, fh / 2 - LINE, "F1 FOR HELP", DIM);
-            centred(frame, fh / 2, &format!("MAP {}", g.world.seed), DIM);
+            centred(frame, fh / 2, &format!("MAP {}: {}", g.world.seed, g.world.kind.to_uppercase()), DIM);
         }
 
         if self.help {

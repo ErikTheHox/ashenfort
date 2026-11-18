@@ -86,7 +86,7 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
 `World::generate` works out the land's height first, on the 16-px relief grid
 (`terrain::Grid`, read smoothly between squares' middles), and reads everything else from it:
 
-1. `hilliness` (warped noise) and `land_height`: hills on broad swells, rising by `TILT` over
+1. `hilliness` (warped noise) and `land_height`: hills on broad swells, rising by the map kind's `tilt` over
    `TILT_SPAN` in from the map's edges, and the mountain ranges on top (`range_lift`, below).
 2. `terrain::erode`, an erosion filter after runevision's *Fast and Gorgeous Erosion Filter*:
    per octave, stripes running down the slope, blended from a 4x4 neighbourhood of randomly
@@ -97,17 +97,17 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
    reached from, and rain is added up from the last reached to the first. The drainage runs on
    the height plus a rise round the start (`START_DRY`) and a little noise, so water runs round
    the start and wanders. `Drainage::level` is the brim of each hollow.
-4. `lake_grid`: hollows deeper than `LAKE_DEPTH` over at least `LAKE_SQUARES` squares, wholly
+4. `lake_grid`: hollows as deep and as many squares across as the kind's `lake`, wholly
    clear of the start and the old roads' lines and below `LAKE_HIGH` (a breadth-first fill per
    hollow).
-5. `terrain::rivers` and `river_courses`: squares with at least `TRICKLE_FLOW` running through,
-   kept only for chains whose last square (their join or mouth) carries `RIVER_FLOW`; a chain from
+5. `terrain::rivers` and `river_courses`: squares with at least `TRICKLE_SHARE` of the kind's `river_flow` running through,
+   kept only for chains whose last square (their join or mouth) carries `river_flow`; a chain from
    each source runs on while it is the larger stream at each join, so every square is in one
    chain and joins are on both. A chain whose source lies within `CREEP_WALK` squares below a
    mountain is lengthened up the way the most water comes down until a few squares onto it. Each
    chain is smoothed (`terrain::smooth`, Catmull-Rom through every third square and every join)
    and wiggled by the same noise for all, so joins still meet. Its half width runs from
-   `STREAM_HW` (trickle to brook) up to `RIVER_FLOW`, then from `RIVER_HW`'s least growing with
+   `STREAM_HW` (trickle to brook) up to `river_flow`, then from `RIVER_HW_LEAST` growing with
    the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over the
    sea: from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
    as water, and nothing above; below the mountain or from the source, the first `FORD_LEN` px
@@ -211,14 +211,28 @@ by the days since it was pitched, and once it is left raises `rot` from 0 to 1 o
 toward `gap`), each piece gone once `rot` passes its own hash. Nothing of it is in the world's
 layers, so it stops nobody. `Game::camping` turns it all off for tests of other things.
 
+## Map kinds
+
+`world::MapKind` holds the settings a kind of map changes; `MAP_KINDS` lists the four (Fjord coast,
+Highlands, Lake land, River plains). `MapKind::of(seed)` picks one by a hash of the seed, and
+`World::generate` makes that kind; `World::generate_as` makes a given kind (the tests, which run
+over every kind). `--map KEY` in `main.rs` searches up from the seed for one of that kind
+(`MapKind::named`), so a seed alone always says which map it is. The settings: `fjords` (the sea
+and how many fjords, or none), `uplift` and `crest_band` (how much of the map rises to ranges,
+and how broad their crests), `far_uplift` (more uplift across from the sea), `lake` (how deep
+and wide a hollow must be to hold a lake), `marsh_wet`, `tilt` (how much the land rises from
+the edges; less, and more water stands in hollows), and `river_flow`, `river_widest`,
+`river_wiggle` (where rivers begin, their widest, their meanders). `land_height`, `range_lift`,
+`Coast::new`, `lake_grid`, `river_courses` and the per-pixel pass read them.
+
 ## Mountain ranges
 
 `range_lift` (in `world.rs`) is how far the ranges lift the land at a point, 0..1, times
 `RANGE_LIFT` in `land_height`:
 - **uplift:** a slow noise (`UPLIFT_SCALE`), warped by two octaves of noise 1,400 px either way,
-  through a smoothstep from `UPLIFT_FROM` to `UPLIFT_FULL`, so ranges stand in patches;
-- **ridge:** where a second warped noise (`RANGE_SCALE`) is within `RANGE_BAND` of its middle, a
-  crest line along that noise's contour;
+  through a smoothstep between the map kind's `uplift`, so ranges stand in patches;
+- **ridge:** where a second warped noise (`RANGE_SCALE`) is within the kind's `crest_band` of its
+  middle, a crest line along that noise's contour;
 - **crests:** ridged noise 300 px across for peaks and spurs;
 - **saddles:** a third noise (`RANGE_SADDLE_SCALE`) that lowers the crest to under half where it
   is below `RANGE_SADDLE`, cutting passes so no range closes into a ring;

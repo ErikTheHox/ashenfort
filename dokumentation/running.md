@@ -14,9 +14,11 @@ from Explorer at `F:\dev\final-defense\dist\final-defense.exe`.
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
-Options: `--seed N` picks the map (without it, a new map every game; its number shows on the
-start screen; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
-the map takes several seconds to generate and up to about 1.1 GB of memory at that size).
+Options: `--seed N` picks the map (without it, a new map every game; its number and kind show
+on the start screen; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
+the map takes several seconds to generate and up to about 1.1 GB of memory at that size),
+`--map fjord|highlands|lakes|plains` a kind of map: the first seed from `--seed` (or the new
+one) that makes that kind. The kind and the seed are printed on start (`map: Lake land (seed 1)`).
 
 ### Build output location
 
@@ -82,7 +84,7 @@ and the date.
 
 ## Headless scenarios
 
-`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N]`
+`final-defense --headless --scenario NAME [--ticks N] [--out DIR] [--seed N] [--size N] [--map KIND]`
 runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
@@ -115,7 +117,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 105 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: three old roads, none from the sea, few and short bridges on two maps - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 23 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; the fjord coast: at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and streams: a wadeable stretch is walkable, none spans more than 340 px, and two maps have some):
+`cargo test` runs 105 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
