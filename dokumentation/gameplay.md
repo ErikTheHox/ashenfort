@@ -458,7 +458,9 @@ gates, moats and bridges keep their line of text).
 - **A building site**: "Built 40%", what holds it up in red ("Waiting for wood"), how many are
   building, what it still takes, the wood felled on the site; its wood and stone on hand as icons
   with bars to what its next stretch takes.
-- **Any other building**: tags - "At work 2/2" (green), "Idle", "Nobody works here", "Short of
+- **Any other building**: tags - "At work 1/2" (green: those at work there just now, against its
+  places; since 2026-11-18 nobody counts at night or at supper, which shows "Off work 0/2"),
+  "Idle 0/2", "Not needed now 0/2" (the town plan let its people go), "Nobody works here", "Short of
   wheat" (a workshop with hands but not enough to work on), "Full - waiting for carriers" (its
   output or yard full), "Out of wood" or the like (a supply it keeps run out), horses fed or not -
   then its line and its figures (made this year and last, a full crew's year), and as icons what it
@@ -481,10 +483,40 @@ The settings give the haulers their loads:
   store that has it, so millers and bakers need not leave their work. (They still fetch a sack
   themselves when they have run out.)
 
+### The town plan
+
+Since 2026-11-18 the town aims to hold so much of each group of goods, and its industries work
+toward that rather than stopping dead at a fixed stock (the plan and what is still to come:
+[town-plan-plan.md](town-plan-plan.md)):
+
+| Group | Aims to hold | Never less than | Made by |
+|---|---|---|---|
+| Food | the lean days' worth and six more, per villager | 100 | foragers, docks |
+| Wood | 4 per villager | 200 | woodcutters |
+| Stone | 1 per villager | 80 | stone mines |
+| Metal | half a coal, half an iron ore and half an ingot per villager | 30 of each | coal and iron mines, smelters |
+
+A good's target is never more than the stores have room for. How many of an industry's places are
+wanted falls smoothly with how much the town holds against its target, so a few keep working as
+others stop:
+
+| Held against target | half or less | three quarters | the target | one and a quarter | one and a half or more |
+|---|---|---|---|---|---|
+| Places wanted | all | 84% | half | 16% | none - but one worker stays on until twice the target |
+
+Those not wanted are let go, the one living furthest from the work first, and become free hands
+(hauling, building, felling) - and the first the garrisons recruit. Any other workplace (a mill,
+a bakery, a smithy and so on) lets its people go once it has had nothing to do for a whole day,
+and takes people on again as soon as there is work. Farms keep their seasons. Free hands fell
+trees only while the town holds less wood than its target, and pick up loose stones only while it
+holds less stone than its target. In a village built by the headless `ui` scenario, after twelve
+days 34 of 94 villagers are free (21 of 97 before), with wood at 450 against a target of about 376
+(751 before).
+
 Whoever has free hands takes the nearest load, an urgent one counting as four times as near; at
 most four loads are set out at a time between two stores. Free hands are the villagers without a
 trade, the logistics center's haulers, and the crew of any workplace that has nothing to do - its production target met, its yard
-full, or nothing to work on. Such a crew carries out what its own workplace has made before it
+full, or nothing to work on - until the town plan lets them go. Such a crew carries out what its own workplace has made before it
 looks for other work.
 
 Barrels: the first settlers bring ten. Each of the first twenty in a store gives it room for ten

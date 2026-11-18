@@ -27,7 +27,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
-| [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
+| [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, phase 1 of 4 built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 | [camps-plan.md](camps-plan.md) | Plan (2026-11-18): companies' camps at night, camps that grow and rot, horse pens, towers on walls with their own crews |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |

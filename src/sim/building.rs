@@ -2614,6 +2614,11 @@ pub struct Building {
     /// Villagers living here (houses) or working here.
     pub residents: u8,
     pub workers: u8,
+    /// How many of its places the town plan wants filled just now
+    /// (`Game::plan_places`); u8::MAX while nothing says otherwise. And since
+    /// when it has had nothing to do (u64::MAX: it has work).
+    pub wanted: u8,
+    pub idle_from: u64,
     /// Unique per building ever placed; slots in the building list are reused.
     pub serial: u32,
     pub style: u8,

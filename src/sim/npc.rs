@@ -9,7 +9,7 @@
 use super::building::*;
 use super::haul::Haul;
 use super::sweep::{Step, Task};
-use super::{Camp, Game};
+use super::{plan, Camp, Game};
 use crate::config::*;
 use crate::rng::hash2;
 use crate::time::{AUTUMN, SUMMER, WINTER};
@@ -1022,15 +1022,17 @@ impl Game {
             Kind::Farm if self.clock.season() == WINTER => self.clearing(job) || self.can_process(b, self.recipe_of(job)),
             // (A fence needs the wood lying at the farm, felled or carried there.)
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
-            // A mine never runs out; it stops only while its yard is full.
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL,
-            Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
-            Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
+            // The planned industries work while the town is short of what they
+            // make (`plan`): a mine never runs out, but stops while its yard is full.
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            Kind::Woodcutter => self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood)),
+            Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
             // The river always gives, but not in winter, when it is frozen.
-            Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish),
+            Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
             // The smithy forges only as many tools as there are hands to use them.
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
-            Kind::Mill | Kind::Bakery | Kind::Well | Kind::Smelter => self.can_process(b, recipe(b.kind())),
+            Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
+            Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A drain mill's crew has its dike, its ditches and the trees on the drying marsh.
@@ -1245,7 +1247,7 @@ impl Game {
             if pick.is_none() && self.hay_short() {
                 pick = self.find_grass(from).map(|spot| (spot, State::ToMow));
             }
-            if pick.is_none() && self.stock(Cargo::Stone) < self.capacity(Cargo::Stone) {
+            if pick.is_none() && self.stock(Cargo::Stone) < self.target(plan::Aim::Good(Cargo::Stone)) {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if let Some((spot, state)) = pick
@@ -1430,7 +1432,7 @@ impl Game {
     /// Is there room for wood in the stores? Then anyone with nothing else to
     /// do fells trees.
     fn wood_wanted(&self) -> bool {
-        self.wood < self.capacity(Cargo::Wood)
+        self.wood < self.target(plan::Aim::Good(Cargo::Wood))
     }
 
     /// The errand this villager should run: the one already taken on, or else

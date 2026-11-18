@@ -983,14 +983,25 @@ pub const CHOP_TICKS: u32 = 300;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const TREE_PIXELS: u32 = 41;
 pub const WOOD_CARRY: u8 = 6;
-/// Anyone with nothing else to do fells trees while the stores have room for
-/// wood, and forages while there is less than FOOD_SHORT_DAYS of food per head.
+/// Anyone with nothing else to do fells trees while the town holds less wood
+/// than its target, and forages while there is less than FOOD_SHORT_DAYS of
+/// food per head.
 pub const FOOD_SHORT_DAYS: u32 = 10;
+/// The town plan (dokumentation/town-plan-plan.md): for each group of goods
+/// (food, wood, stone, metal) what the town aims to hold per villager - for
+/// food the lean days' worth and six more - times the group's focus, and
+/// never less than its floor. The share of an industry's places wanted falls
+/// from all at TARGET_SPREAD below the target, through half at it, to none
+/// at TARGET_SPREAD above it; one worker stays on until the town holds
+/// TARGET_KEEP times the target. Any other workplace lets its people go once
+/// it has had nothing to do for a whole day.
+pub const PLAN_PER_HEAD: [f32; 4] = [0.0, 4.0, 1.0, 0.5];
+pub const PLAN_FLOOR: [u32; 4] = [100, 200, 80, 30];
+pub const TARGET_SPREAD: f32 = 0.5;
+pub const TARGET_KEEP: f32 = 2.0;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
 pub const PLANT_TICKS: u32 = 200;
-/// Woodcutters rest while the village has this much wood per house and fire.
-pub const WOOD_PER_HEARTH: u32 = 20;
 /// Canopy pixels that make one unit of wood when land is cleared for a
 /// building site or a field.
 pub const CANOPY_PER_WOOD: u32 = 30;
