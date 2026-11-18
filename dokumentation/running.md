@@ -36,7 +36,9 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size); with a building in hand, turn it |
 | `Ctrl` + mouse wheel | Zoom while a building is in hand |
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
-| Click a chamber of war | The war panel: levies, orders, rally points, the spawn point; `Esc` closes it |
+| Click a garrison or war stable | Its panel at the top left: `-` `+` set a new company's size five at a time, `HIRE` raises it; its companies (a click picks one out); its rally point. Its store's card at the right |
+| Click a company's soldiers, or its flag | Picks it out: its soldiers marked, its order menu at the bottom left - `HOLD`, `GUARD`, `ATTACK`, `MOVE` (then click the map), `HOME`, `JOIN` (then click another company); `Esc` lets it go |
+| Click a chamber of war | The war panel: the war's figures, the spawn point, and every company (its size, order and whereabouts): a click on its name takes the view to it and picks it out, `REHIRE` fills it back to its size, `DISBAND` asks and a second click lets its soldiers go; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | Click a good in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
@@ -87,9 +89,9 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 |---|---|
 | `map` | The generated map at every zoom and in every season, the old roads' two longest bridges close up, and the valley's ways in at midsummer |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
-| `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and levies a sixth of the grown villagers |
+| `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and hires in each a company of a sixth of the villagers, raised as the village grows |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
-| `ui` | The player's view: HUD, farm aura, hover notes, a store's goods panel, and the dead's route with a wall in hand |
+| `ui` | The player's view: HUD, the help, farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
@@ -98,7 +100,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
 | `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; the straight one by night |
-| `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
+| `war` | Two garrisons' companies hired and met at a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
 | `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker - two workers at each going round: `smiths_0.png` to `smiths_3.png` and `workshops_0.png` to `workshops_3.png`, a few seconds apart (`dokumentation/workshops/`) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
@@ -111,7 +113,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 88 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
+`cargo test` runs 92 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -166,12 +168,12 @@ screen and quits. It proves the window path works on a given machine.
 51. A graveyard holds about twenty graves.
 52. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).
 53. Raids come from the east first, then the south or north, then any side.
-54. Soldiers stand at their rally point; holding they stay, close they go out within 500 px, world anywhere.
-55. Soldiers at a rally point pitch a field camp at nightfall, are fed from it by the haulers, and it is struck when they are called in.
+54. A company keeps its order: holding it stays; on guard it goes out against the dead within 500 px of its post and comes back; attacking it goes out after the dead anywhere, then holds where it stands; sent home its soldiers go in, and ordered out again they meet at the rally point; moved, it marches there.
+55. A company standing at its post pitches a field camp at nightfall, is fed from it by the haulers, and it is struck when the company is sent home.
 56. A wall across a road gets a gatehouse by itself, on the road, the way running on through it; a road along under a wall gets none.
-57. With the stand-in for the player on, a village nobody plays raises a garrison and its levy and puts down its first raid.
+57. With the stand-in for the player on, a village nobody plays raises a garrison, hires a company and puts down its first raid.
 58. With no horse farm, horses brought in go to a farm until it keeps two, the rest to the hall, walking there.
-59. A war stable raises raiders on horses walked over from the hall; they ride out against the dead anywhere at a rider's pace; the troop cannot change while it holds riders; dismissed, their horses go back into the stable.
+59. A war stable raises a company of at most ten raiders on horses walked over from the hall; ordered to attack they ride out against the dead at a rider's pace; the troop cannot change while it has a company; disbanded, their horses go back into the stable.
 60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and charge with the sword when their arrows are gone.
 61. A wall sealed against a ragged rock face: its end carried into the rock, none of it painted on rock, no gap between end and rock. A section pulled down takes only its own pixels and opens the way only there. Walls are refused over a house, across water, too short, too sharp; a second wall started near the first's end joins it exactly.
 62. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.
@@ -191,6 +193,12 @@ screen and quits. It proves the window path works on a given machine.
 76. A miner drives the mine's own horse cart to the store once a load waits, and brings it back; haulers leave that mine alone.
 77. Every spot of a workshop's work yard (smithy, weaponsmith, smelter, carpenter, leatherworker) is on the yard floor, and every leg of the round (and from the door) is open, mirrored or not, at every turn, the middle on a pixel's middle or corner.
 78. Two smiths walk their round of the work yard - at least three spots each, never jumping, never making for the same spot - and tools are still made.
+79. A company is hired: nobody enlists before it, nor with no coin; it fills from the villagers, the jobless first, each taking a spear from the garrison, puts on iron at the garrison, and meets at the rally point formed up, on guard; a garrison raises no more than it houses; disbanded, the soldiers walk home and are villagers again, their spears back in the store.
+80. Two companies joined become one, the spearmen in front and the bowmen behind at the first one's post; a company that has lost soldiers is not filled again until rehired, and rehired fills back to its size.
+81. When the dead come near, companies on guard go out, put them down and go back to their posts; no soldier jumps.
+82. The army's interface driven as a player would: a click on a garrison opens its panel; `-` and `+` move the size five at a time, never under five nor over sixty; `HIRE` raises the company and picks it out; a click on a soldier picks out its company; `HOLD`, `MOVE` and a click on the map, `JOIN` and a click on another company's soldier do what they say.
+83. The chamber of war's list: a click on a company's name takes the view to it and picks it out; `REHIRE` fills a company that lost two back to its size; `DISBAND` asks, and on a second click the company is gone and its soldiers are villagers again.
+84. Soldiers are not lost among houses: a company two ranks deep with bowmen, marched through a crowded village of houses with kitchen gardens to a point beyond it, into its midst and back out, has every soldier in their place each time and none on a building or a garden, and nobody jumps.
 
 ## Measured performance
 

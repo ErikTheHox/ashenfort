@@ -1,6 +1,7 @@
 //! The player's side of the game: camera, build tools and the HUD. Knows nothing
 //! about windows; it is fed an `Input` each frame and draws into a `Frame`.
 
+mod army;
 mod card;
 use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
@@ -8,6 +9,7 @@ use crate::render::{art, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
 use crate::sim::npc::{recipe, Cargo};
+use crate::sim::war::Order;
 use crate::sim::{Command, Game};
 
 /// The town screen: its width for clicks, and the line its work order starts on.
@@ -28,6 +30,10 @@ pub enum Tool {
     /// Placing a garrison's rally flag, or the spawn point, on the map.
     Rally(u16),
     SpawnPoint,
+    /// Where a company is to go, or the company that is to join it (the
+    /// company's id).
+    Move(u32),
+    Join(u32),
 }
 
 /// What a click on the war panel does.
@@ -35,14 +41,18 @@ pub enum Tool {
 enum WarAct {
     Spawn,
     SpawnClear,
-    Levy(u16, i8),
-    Workers(u16),
-    Mode(u16),
-    Rally(u16),
-    RallyClear(u16),
-    Troop(u16),
     Map,
+    /// A company picked out, and the view taken to it.
+    Find(u32),
+    Rehire(u32),
+    /// Disband: asked first, done on the second click.
+    Disband(u32),
+    /// The next page of companies.
+    Page,
 }
+
+/// Companies listed to a page of the war panel.
+const COMPANY_PAGE: usize = 6;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Key {
@@ -1230,12 +1240,12 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Weaponsmith => &["A SPEAR FROM 1 WOOD AND 1 IRON, A SHIELD FROM 2 WOOD - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE SPEARMEN'S GARRISONS ARE SHORT OF"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE BOWMEN'S GARRISONS ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
-        Kind::ChamberOfWar => &["COMMAND THE GARRISONS: LEVIES, ORDERS, RALLY POINTS", "CLICK IT TO OPEN THE WAR PANEL"],
-        Kind::WarStable => &["TRAINS RIDERS: 10 RAIDERS, OR 60 CAVALRY, OR 60 HORSE ARCHERS", "EACH NEEDS A HORSE BROUGHT HERE, AND HAY; RAIDERS RIDE OUT ANYWHERE", "RAIDERS SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS"],
+        Kind::ChamberOfWar => &["EVERY COMPANY LISTED: FIND IT, REHIRE IT, DISBAND IT", "CLICK IT TO OPEN THE WAR PANEL - NOT NEEDED TO HIRE"],
+        Kind::WarStable => &["TRAINS RIDERS: 10 RAIDERS, OR 60 CAVALRY, OR 60 HORSE ARCHERS", "CLICK IT TO HIRE A COMPANY - EACH NEEDS A HORSE BROUGHT HERE, AND HAY", "RAIDERS SHOOT FROM AFAR, AND CHARGE WITH THE SWORD WHEN OUT OF ARROWS"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
-        Kind::Archery => &["RECRUITS AND HOUSES UP TO 60 BOWMEN", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
-        Kind::Barracks => &["RECRUITS AND HOUSES UP TO 60 SPEARMEN", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
-        Kind::Swordsmen => &["RECRUITS AND HOUSES UP TO 60 SWORDSMEN", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
+        Kind::Archery => &["RAISES COMPANIES OF BOWMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A BOW AND ARROWS FROM THE STORES"],
+        Kind::Barracks => &["RAISES COMPANIES OF SPEARMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SPEAR AND A SHIELD FROM THE STORES"],
+        Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
         Kind::Wall => &["A PALISADE: PRESS WHERE IT STARTS, DRAG TO WHERE IT ENDS, DRAG ITS MIDDLE MARKER TO BEND IT - ENTER BUILDS", "ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - A GATEHOUSE WHERE A ROAD CROSSES - 6 WOOD A SECTION"],
         Kind::DrainMill => &["BY THE RIVER, AT A MARSH: ITS CREW THROWS UP A DIKE AND DIGS THE DITCHES, THEN THE MARSH DRIES - ABOUT A YEAR", "DRAINED, IT IS POLDER: THE RICHEST FARMLAND, FOR FARMS ALONE"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
@@ -1353,7 +1363,6 @@ enum Tip {
 const HELP: [&str; 23] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
-    "",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "MOUSE WHEEL                  ZOOM - OR TURN THE BUILDING IN HAND",
     "CTRL + MOUSE WHEEL           ZOOM WHILE PLACING A BUILDING",
@@ -1364,11 +1373,12 @@ const HELP: [&str; 23] = [
     "L / C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
     "G Z                          WAREHOUSE, BRIDGE",
     "X                            REMOVE A BUILDING OR SITE",
-    "CLICK                        MARK THE SITE",
-    "PRESS AND DRAG               AIM THE DOOR, RELEASE TO MARK",
+    "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
-    "R  F                         FLIP IT - OR, IF THE SAME FLIPPED, TURN IT A QUARTER",
+    "R  F                         FLIP IT - OR TURN A QUARTER IF IT LOOKS THE SAME",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
+    "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
+    "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
     "M                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1 2 3 4  SPEED X1 X2 X4 X8",
@@ -1417,6 +1427,15 @@ pub struct Session {
     /// A villager with a cart, clicked on: where they come from and are going
     /// is shown (by the villager's id).
     pub watched: Option<u32>,
+    /// The company picked out (its id): its soldiers marked, its order menu
+    /// at the bottom left.
+    pub picked: Option<u32>,
+    /// The size of the next company to hire, in a garrison's panel.
+    pub hire_size: u8,
+    /// A company whose disbanding waits for a second click on the war panel,
+    /// and the page of companies it shows.
+    disbanding: Option<u32>,
+    war_page: usize,
     /// The build menu's open category, if any.
     pub menu: Option<usize>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
@@ -1523,6 +1542,10 @@ impl Session {
             war: false,
             pinned: None,
             watched: None,
+            picked: None,
+            hire_size: HIRE_SIZE,
+            disbanding: None,
+            war_page: 0,
             menu: None,
             magnified: false,
             zoomed: Frame::new(1, 1),
@@ -1591,6 +1614,7 @@ impl Session {
                 Key::Tool(t) => self.pick(t),
                 Key::Cancel if self.help => self.help = false,
                 Key::Cancel if self.tool == Tool::None && self.watched.is_some() => self.watched = None,
+                Key::Cancel if self.tool == Tool::None && self.picked.is_some() => self.picked = None,
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
                 Key::Cancel if self.tool == Tool::None => self.menu = None,
@@ -1657,12 +1681,19 @@ impl Session {
             (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)
         });
         let war_hit = self.war_hit(fw as i32, fh as i32, input.mx, input.my);
+        // A garrison's panel, and the picked company's order menu above the build menu.
+        if self.picked.is_some_and(|c| self.game.company(c).is_none()) {
+            self.picked = None;
+        }
+        let army_panels = self.army_panels(fw as i32, fh as i32);
+        let on_army = army_panels.iter().any(|p| p.contains(input.mx, input.my));
+        let army_hit = army_panels.iter().find_map(|p| p.hit(input.mx, input.my));
         let war = self.war_panel(fw as i32, fh as i32);
         let on_war = war.is_some_and(|(x, y, w, h)| (x - PANEL_PAD..x + w + PANEL_PAD).contains(&input.mx) && (y - PANEL_PAD..y + h + PANEL_PAD).contains(&input.my));
         // The list of where a good is made: a row under the mouse, if any.
         let detail_row = self.detail_rows.borrow().iter().find(|&&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my)).map(|r| r.4);
         let on_detail = self.detail.is_some() && self.detail_rows.borrow().iter().any(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y - LINE..y + h + LINE).contains(&input.my));
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_detail;
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_army || on_detail;
         if input.left_pressed {
             // A good in the top bar clicked: where it is made, listed (or the
             // list put away); a row of the list clicked: that building shown.
@@ -1674,8 +1705,12 @@ impl Session {
             {
                 (self.cam.x, self.cam.y) = (b.pose.x, b.pose.y);
             }
-            if let Some(act) = war_hit {
-                self.war_act(act);
+            match war_hit {
+                Some(act) => self.war_act(act),
+                None => self.disbanding = None,
+            }
+            if let Some(act) = army_hit {
+                self.army_act(act);
             }
             let order_hit = on_people && order_row >= 0 && (order_row as usize) < self.game.order.len();
             if on_people && town_row == WAR_LINE {
@@ -1706,8 +1741,14 @@ impl Session {
                 let _ = self.game.apply(Command::Promote(kind));
             }
             match hover.map(|(r, i)| rows[r][i].1) {
-                Some(Button::Pick(tool)) => self.pick(tool),
-                Some(Button::Tab(c)) => self.menu = if self.menu == Some(c) { None } else { Some(c) },
+                Some(Button::Pick(tool)) => {
+                    self.pick(tool);
+                    self.picked = None;
+                }
+                Some(Button::Tab(c)) => {
+                    self.menu = if self.menu == Some(c) { None } else { Some(c) };
+                    self.picked = None;
+                }
                 None => {}
             }
             match speed_hover {
@@ -1882,7 +1923,31 @@ impl Session {
             Tool::None if input.left_pressed && !over_ui && self.game.building_at(wx, wy).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::ChamberOfWar)) => {
                 (self.war, self.pinned) = (!self.war, None);
             }
+            // A company: where it is to go, or the one that is to join it.
+            Tool::Move(c) if input.left_pressed && !over_ui => {
+                if let Err(why) = self.game.apply(Command::Move(c, (wx, wy))) {
+                    self.say(why);
+                }
+                self.tool = Tool::None;
+            }
+            Tool::Join(c) if input.left_pressed && !over_ui => {
+                match self.company_at(wx, wy) {
+                    Some(other) => {
+                        if let Err(why) = self.game.apply(Command::Join(c, other)) {
+                            self.say(why);
+                        }
+                    }
+                    None => self.say("NO COMPANY THERE"),
+                }
+                self.tool = Tool::None;
+            }
+            // A company's soldiers or its flag: picked out, for its orders.
+            Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {
+                self.picked = self.company_at(wx, wy);
+                (self.menu, self.watched) = (None, None);
+            }
             Tool::None if input.left_pressed && !over_ui => {
+                self.picked = None;
                 // A villager with a cart or a horse cart, close under the
                 // click: where it comes from and goes is shown.
                 let near = |n: &&crate::sim::npc::Npc| (n.x - wx).hypot(n.y - wy);
@@ -2049,7 +2114,8 @@ impl Session {
                 }
             }
             // The rally flags and the spawn point; and a flag in hand.
-            self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint).then_some((wx, wy)));
+            self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
+            self.draw_picked(target);
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
@@ -2110,6 +2176,9 @@ impl Session {
             self.draw_card(ui, card, *x, *y, card_hit);
         }
         self.draw_war(ui, war_hit);
+        for p in &army_panels {
+            p.draw(ui, army_hit);
+        }
         if self.detail.is_none() {
             self.detail_rows.borrow_mut().clear();
         }
@@ -2459,7 +2528,6 @@ impl Session {
     /// The war panel's rows: each a label, its figure, a colour, and the
     /// clickable parts of the label (first character, length, what a click does).
     fn war_lines(&self) -> Vec<(String, String, [u8; 3], Vec<(usize, usize, WarAct)>)> {
-        use crate::sim::war::is_garrison;
         let g = &self.game;
         let row = |l: &str, v: String, c| (l.to_string(), v, c, Vec::new());
         let mut lines = vec![
@@ -2477,7 +2545,7 @@ impl Session {
         lines.push(row("NEXT RAID", coming, if g.skeletons.is_empty() { DIM } else { WARN }));
         let out = g.soldiers.iter().filter(|s| s.visible()).count();
         lines.push(row("THE DEAD ON THE MAP", g.skeletons.len().to_string(), if g.skeletons.is_empty() { DIM } else { WARN }));
-        lines.push(row("OURS OUT - LANCES", format!("{out} - {}", g.lances.len()), DIM));
+        lines.push(row("OURS OUT - COMPANIES OUT", format!("{out} - {}", g.companies.iter().filter(|c| c.formed).count()), DIM));
         use crate::sim::war::Arm;
         let arms: Vec<String> = [Arm::Spear, Arm::Sword, Arm::Bow, Arm::Raider, Arm::Cavalry, Arm::HorseArcher]
             .into_iter()
@@ -2488,11 +2556,8 @@ impl Session {
         if !arms.is_empty() {
             lines.push(row("UNDER ARMS", arms.join(", "), DIM));
         }
-        lines.push(row("RAIDS SO FAR", g.raids_sent.to_string(), DIM));
-        lines.push(row("THE DEAD SLAIN", g.slain.to_string(), DIM));
-        lines.push(row("SOLDIERS FALLEN", g.fallen.to_string(), DIM));
-        lines.push(row("VILLAGERS KILLED", g.killed.to_string(), DIM));
-        lines.push(row("BUILDINGS BURNT", g.burnt.to_string(), DIM));
+        lines.push(row("RAIDS - THE DEAD SLAIN", format!("{} - {}", g.raids_sent, g.slain), DIM));
+        lines.push(row("FALLEN - KILLED - BURNT", format!("{} - {} - {}", g.fallen, g.killed, g.burnt), DIM));
         let map = if self.renderer.war_map { "MAP: WAR (M)" } else { "MAP: DEFAULT (M)" };
         lines.push((map.to_string(), String::new(), INK, vec![(0, map.len(), WarAct::Map)]));
         let spawn = match g.spawn_point {
@@ -2507,34 +2572,40 @@ impl Session {
             line.push_str("CLEAR");
         }
         lines.push((line, spawn, DIM, acts));
-        for (i, b) in g.buildings.iter().enumerate() {
-            let Some(b) = b.as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
-            let i = i as u16;
-            let name = if b.kind() == Kind::WarStable { format!("WAR STABLE ({})", b.troop.name()) } else { b.kind().name().to_string() };
-            lines.push(row(&name, format!("{} OF {} RAISED", b.residents, b.levy), INK));
-            let mut line = " ".to_string();
-            let mut acts = Vec::new();
-            let mut button = |line: &mut String, label: &str, act: WarAct| {
-                acts.push((line.len(), label.len(), act));
-                line.push_str(label);
-                line.push_str("  ");
-            };
-            // A war stable with no riders yet may change its troop.
-            if b.kind() == Kind::WarStable && b.residents == 0 {
-                button(&mut line, "TROOP", WarAct::Troop(i));
-            }
-            button(&mut line, "-5", WarAct::Levy(i, -5));
-            button(&mut line, "+5", WarAct::Levy(i, 5));
-            button(&mut line, if b.levy_workers { "WORKERS TOO" } else { "SPARE ONLY" }, WarAct::Workers(i));
-            button(&mut line, b.mode.name(), WarAct::Mode(i));
-            button(&mut line, if b.rally.is_some() { "MOVE RALLY" } else { "SET RALLY" }, WarAct::Rally(i));
-            if b.rally.is_some() {
-                button(&mut line, "CALL IN", WarAct::RallyClear(i));
-            }
-            lines.push((line, String::new(), DIM, acts));
+        // Every company, a row each, COMPANY_PAGE to a page: a click on its
+        // name finds it on the map and picks it out (its orders are given
+        // from the menu that opens); rehire fills it back to its size;
+        // disband lets its soldiers go.
+        let pages = g.companies.len().div_ceil(COMPANY_PAGE).max(1);
+        let page = self.war_page % pages;
+        let mut line = if g.companies.is_empty() { "NO COMPANY YET - HIRE ONE IN A GARRISON".to_string() } else { "COMPANIES - CLICK ONE TO FIND IT  ".to_string() };
+        let mut acts = Vec::new();
+        if pages > 1 {
+            let more = format!("MORE {}/{pages}", page + 1);
+            acts.push((line.len(), more.len(), WarAct::Page));
+            line.push_str(&more);
         }
-        if !g.buildings.iter().flatten().any(|b| b.built && is_garrison(b.kind())) {
-            lines.push(row("NO GARRISON YET", String::new(), DIM));
+        lines.push((line, String::new(), INK, acts));
+        for c in g.companies.iter().skip(page * COMPANY_PAGE).take(COMPANY_PAGE) {
+            let name = c.name();
+            let colour = if self.picked == Some(c.id) { GOOD } else { INK };
+            let mut line = format!("{name}  ");
+            let mut acts = vec![(0, name.len(), WarAct::Find(c.id))];
+            if c.filling {
+                line.push_str("HIRING  ");
+            } else if !c.hired && c.members.len() < c.size as usize {
+                acts.push((line.len(), 6, WarAct::Rehire(c.id)));
+                line.push_str("REHIRE  ");
+            }
+            let disband = if self.disbanding == Some(c.id) { "DISBAND?" } else { "DISBAND" };
+            acts.push((line.len(), disband.len(), WarAct::Disband(c.id)));
+            line.push_str(disband);
+            let state = match (c.formed, c.out) {
+                (false, _) => "AT HOME",
+                (true, false) => "TURNED OUT",
+                _ => c.order.name(),
+            };
+            lines.push((line, format!("{}/{} {state}", c.members.len(), c.size), colour, acts));
         }
         lines
     }
@@ -2554,6 +2625,15 @@ impl Session {
         Some((x + PANEL_PAD, y + PANEL_PAD, w, h))
     }
 
+    /// Where the clickable word `label` is on the war panel, on a `fw` x
+    /// `fh` screen (for tests driving it).
+    pub fn war_button(&self, fw: i32, fh: i32, label: &str) -> Option<(i32, i32)> {
+        let (x, y, ..) = self.war_panel(fw, fh)?;
+        self.war_lines().iter().enumerate().find_map(|(row, (line, _, _, acts))| {
+            acts.iter().find(|&&(at, len, _)| line[at..at + len].starts_with(label)).map(|&(at, len, _)| (x + 3 + (at as i32 * 2 + len as i32) * CHAR_W / 2, y + 1 + row as i32 * LINE + LINE / 2))
+        })
+    }
+
     /// The clickable part of the war panel under the mouse, if any.
     fn war_hit(&self, fw: i32, fh: i32, mx: i32, my: i32) -> Option<WarAct> {
         let (x, y, w, h) = self.war_panel(fw, fh)?;
@@ -2568,42 +2648,41 @@ impl Session {
 
     /// What a click on the war panel does.
     fn war_act(&mut self, act: WarAct) {
-        let garrison = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.levy, b.levy_workers, b.mode, b.troop, b.kind()));
+        if !matches!(act, WarAct::Disband(_)) {
+            self.disbanding = None;
+        }
         let result = match act {
             WarAct::Spawn => {
                 self.tool = Tool::SpawnPoint;
                 Ok(())
             }
             WarAct::SpawnClear => self.game.apply(Command::SpawnPoint(None)),
-            WarAct::Levy(i, by) => match garrison(&self.game, i) {
-                Some((levy, workers, _, troop, kind)) => {
-                    let most = if kind == Kind::WarStable { troop.most() } else { GARRISON_SIZE };
-                    self.game.apply(Command::Levy(i, (levy as i32 + by as i32).clamp(0, most as i32) as u8, workers))
+            WarAct::Find(c) => {
+                // To where it stands, or to its garrison.
+                let at = self.game.company(c).and_then(|co| if co.formed { Some(co.anchor) } else { self.game.buildings.get(co.home as usize)?.as_ref().map(|b| (b.pose.x, b.pose.y)) });
+                if let Some((x, y)) = at {
+                    (self.cam.x, self.cam.y) = (x, y);
                 }
-                None => Ok(()),
-            },
-            WarAct::Workers(i) => match garrison(&self.game, i) {
-                Some((levy, workers, ..)) => self.game.apply(Command::Levy(i, levy, !workers)),
-                None => Ok(()),
-            },
-            WarAct::Mode(i) => match garrison(&self.game, i) {
-                Some((_, _, mode, ..)) => self.game.apply(Command::Mode(i, mode.next())),
-                None => Ok(()),
-            },
-            WarAct::Rally(i) => {
-                self.tool = Tool::Rally(i);
-                self.say("CLICK THE MAP WHERE THEY ARE TO STAND");
+                (self.picked, self.menu) = (Some(c), None);
                 Ok(())
             }
-            WarAct::RallyClear(i) => self.game.apply(Command::Rally(i, None)),
+            WarAct::Rehire(c) => self.game.apply(Command::Rehire(c)),
+            WarAct::Disband(c) if self.disbanding == Some(c) => {
+                self.disbanding = None;
+                self.game.apply(Command::Disband(c))
+            }
+            WarAct::Disband(c) => {
+                self.disbanding = Some(c);
+                Ok(())
+            }
             WarAct::Map => {
                 self.renderer.war_map = !self.renderer.war_map;
                 Ok(())
             }
-            WarAct::Troop(i) => match garrison(&self.game, i) {
-                Some((.., troop, _)) => self.game.apply(Command::Troop(i, troop.next_troop())),
-                None => Ok(()),
-            },
+            WarAct::Page => {
+                self.war_page += 1;
+                Ok(())
+            }
         };
         if let Err(why) = result {
             self.say(why);
@@ -2635,11 +2714,13 @@ impl Session {
         }
     }
 
-    /// Rally flags - blue, on a pole - where garrisons' soldiers stand, the
-    /// spawn point as a larger white-and-blue banner, and a flag in hand at
-    /// the cursor while one is being placed.
+    /// Flags on poles: each company's out at its post - red, the picked
+    /// one's gold - the rally point of the garrison whose panel is open
+    /// (blue), the spawn point as a larger white-and-blue banner, and a flag
+    /// in hand at the cursor while one is being placed.
     fn draw_flags(&self, frame: &mut Frame, in_hand: Option<(f32, f32)>) {
-        let flag = |frame: &mut Frame, (x, y): (f32, f32), big: bool| {
+        const BLUE: [u8; 3] = [60, 110, 220];
+        let flag = |frame: &mut Frame, (x, y): (f32, f32), big: bool, cloth: [u8; 3]| {
             let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
             let tall = if big { 9 } else { 6 };
             for dy in 0..tall {
@@ -2648,21 +2729,27 @@ impl Session {
             let (w, h) = if big { (5, 4) } else { (3, 3) };
             for dy in 0..h {
                 for dx in 1..=w {
-                    let colour = if big && (dx + dy) % 2 == 0 { [236, 236, 240] } else { [60, 110, 220] };
+                    let colour = if big && (dx + dy) % 2 == 0 { [236, 236, 240] } else { cloth };
                     frame.put(fx + dx, fy - tall + 1 + dy, colour);
                 }
             }
         };
-        for b in self.game.buildings.iter().flatten() {
-            if let Some(at) = b.rally {
-                flag(frame, at, false);
-            }
+        for c in self.game.companies.iter().filter(|c| c.formed && c.out) {
+            flag(frame, c.post, false, if self.picked == Some(c.id) { [240, 196, 70] } else { [196, 48, 40] });
+        }
+        let open = match self.tool {
+            Tool::Rally(g) => Some(g),
+            _ => self.pinned,
+        };
+        if let Some(at) = open.and_then(|g| self.game.buildings.get(g as usize)?.as_ref()?.rally) {
+            flag(frame, at, false, BLUE);
         }
         if let Some(at) = self.game.spawn_point {
-            flag(frame, at, true);
+            flag(frame, at, true, BLUE);
         }
         if let Some(at) = in_hand {
-            flag(frame, at, self.tool == Tool::SpawnPoint);
+            let cloth = if matches!(self.tool, Tool::Move(_)) { [240, 196, 70] } else { BLUE };
+            flag(frame, at, self.tool == Tool::SpawnPoint, cloth);
         }
     }
 

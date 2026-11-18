@@ -152,7 +152,9 @@ impl Session {
             if cells.is_empty() {
                 lines.push(("EMPTY".to_string(), DIM));
             }
-            return Some(Card { title: title.to_string(), tags, lines, cells, per_row: if pinned { 6 } else { 5 }, footer: footer.to_string(), pinned });
+            // (A garrison's pinned card leaves room at the left for its panel.)
+            let per_row = if !pinned { 5 } else if crate::sim::war::is_garrison(kind) { 4 } else { 6 };
+            return Some(Card { title: title.to_string(), tags, lines, cells, per_row, footer: footer.to_string(), pinned });
         }
         if kind.is_home() {
             let (beds, grown) = kind.beds();
