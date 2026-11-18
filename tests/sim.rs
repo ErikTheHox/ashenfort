@@ -3084,10 +3084,7 @@ fn work_yard_spots_and_legs_are_open() {
                     let c = w.cover[w.idx(x as usize, y as usize)];
                     c < C_BUILDING || c == M_YARD
                 };
-                let walk = |a: (f32, f32), b: (f32, f32)| (0..=40).all(|k| {
-                    let t = k as f32 / 40.0;
-                    open((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
-                });
+                let walk = |a: (f32, f32), b: (f32, f32)| w.clear_line(a, b);
                 let spots = p.work_spots();
                 let mut round: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.stand)).collect();
                 // (The second smith's round, the striker's place for the anvil's.)
@@ -4008,4 +4005,49 @@ fn piles_show_the_stock() {
             }
         }
     }
+}
+
+/// The breeders walk their round of the horse farm: out before the door,
+/// round the stable and in by the gate in the pen's fence to a bale and a
+/// horse, and back out to the trough - never over the fence, never jumping.
+#[test]
+fn breeders_go_round_by_the_pen_gate() {
+    let mut game = bare_game(111);
+    game.place_built(pose(Kind::TownHall, 256.0, 440.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Stable, 256.5, 300.5, 0.0, 1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 2_000);
+    game.horse_carts = 6;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    run(&mut game, 200);
+    let (door, pose) = game.buildings[farm as usize].as_ref().map(|b| (b.door_px(), b.pose)).unwrap();
+    if let Some(b) = game.buildings[farm as usize].as_mut() {
+        (b.workers, b.yard_clear, b.horsed) = (2, true, true);
+    }
+    let mut hands = Vec::new();
+    for n in game.npcs.iter_mut().filter(|n| n.adult(1) && !n.guest).take(2) {
+        (n.job, n.at, n.state, n.x, n.y, n.tx, n.ty, n.work) = (farm, farm, State::Work, door.0, door.1, door.0, door.1, 0);
+        n.path.clear();
+        hands.push(n.id);
+    }
+    use final_defense::sim::building::{STABLE_PEN, STABLE_PEN_RADIUS};
+    let pen = pose.world(STABLE_PEN.0, STABLE_PEN.1);
+    let (mut in_pen, mut out_front) = (false, false);
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    for _ in 0..STABLE_ROUND * 2 {
+        game.tick();
+        for n in game.npcs.iter().filter(|n| hands.contains(&n.id) && n.state == State::Work) {
+            if let Some(&(x, y)) = last.get(&n.id) {
+                assert!((n.x - x).hypot(n.y - y) <= 1.0, "a breeder jumped");
+            }
+            last.insert(n.id, (n.x, n.y));
+            let c = game.world.cover[game.world.idx(n.x as usize, n.y as usize)];
+            assert!(c != C_FENCE, "a breeder over the fence at {:.0},{:.0}", n.x, n.y);
+            let r = (n.x - pen.0).hypot(n.y - pen.1);
+            in_pen |= r < STABLE_PEN_RADIUS - 3.0;
+            out_front |= in_pen && (n.x - door.0).hypot(n.y - door.1) < 8.0;
+        }
+    }
+    assert!(in_pen, "into the pen");
+    assert!(out_front, "and back out to the front");
 }

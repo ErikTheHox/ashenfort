@@ -326,10 +326,12 @@ open toward the door. `Pose::work_spots` lists the spots of a round (`FORGE_SPOT
 and look, in the yard's own terms, and a `Labour`; `Pose::yard_point`
 turns one into the world, mirror and turn included. In `process` (`walk_spots`) a worker heads for
 the spot `n.work` points at - one round per batch, never quicker than `WORK_ROUND_MIN` - and
-drifts there at 0.6 px a tick - and when the straight walk there is blocked (`clear_walk`), to
-the latest earlier spot of the round in sight (each leg of the round is open), else to the last
-of the kind's route points in sight (`Kind::route`, the way round the building to a floor beside
-it); the second worker (`Npc::rank` 1) is half a round behind and at
+drifts there at 0.6 px a tick - and when the straight walk there is blocked (`World::clear_line`:
+open ground or a work floor, no fence, no squeezing between two pixels touching at a corner),
+`Pose::way_to` picks the next point: along the pose's route (`Pose::route`, a corridor of points
+round the building - to a floor beside it, or a horse farm's pen gate) toward the end nearest the
+target, of its points in sight the one furthest that way; else the latest earlier spot of the
+round in sight; the second worker (`Npc::rank` 1) is half a round behind and at
 the anvil takes the striker's place. The walking is for the eye: the work counts every tick
 wherever they are. The renderer finds the spot from the target and shows `Labour` as an act
 (`Hammer`, `Pump`, `Crank`, `Saw`, `Stir`, `Scrape`, `Whittle`; `Labour::Inside` is the miller

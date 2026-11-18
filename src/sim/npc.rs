@@ -2129,13 +2129,9 @@ impl Game {
         self.drift(n, 0.6);
     }
 
-    /// Can one walk straight from `a` to `b`, every pixel on the way open?
+    /// Can one walk straight from `a` to `b` (`World::clear_line`)?
     pub(super) fn clear_walk(&self, a: (f32, f32), b: (f32, f32)) -> bool {
-        let steps = ((b.0 - a.0).hypot(b.1 - a.1) * 2.0).ceil() as i32;
-        (1..=steps).all(|k| {
-            let t = k as f32 / steps as f32;
-            self.open_px(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
-        })
+        self.world.clear_line(a, b)
     }
 
     /// One tick down a mine: a unit brought up every so often - less often as

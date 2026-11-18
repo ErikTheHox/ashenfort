@@ -29,6 +29,8 @@ From the `workfloors` scenario, kept in stock:
 - `dock_summer.png`, `dock_winter.png` - from the `docks` scenario: a dock in summer, nets drying
   on poles before the hut, its boats moored along the pier; and in winter, the boats lying
   upturned on the shore either side of the hut.
+- `floors_stable.png` - a horse farm: the pen behind the stable with a gate toward it (the gap
+  in the fence by the stable), a horse among the bales.
 - `floors_bakery.png` - the bakery: the oven beside the bakehouse (no longer behind it), its floor
   with the firewood, the kneading table and the cooling rack, a baker at work.
 
