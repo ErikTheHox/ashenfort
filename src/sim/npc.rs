@@ -490,7 +490,7 @@ const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 /// What is eaten, in the order it is eaten: what keeps least first - milk,
 /// then meat and fish, then bread, then whatever else is in store - wheat
 /// and flour as porridge - and honey when there is nothing else.
-pub(super) const MEALS: [Cargo; 9] = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
+pub const MEALS: [Cargo; 9] = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
 
 impl Game {
     pub(super) fn step_npcs(&mut self) {

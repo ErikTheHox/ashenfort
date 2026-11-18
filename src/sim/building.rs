@@ -284,6 +284,11 @@ pub enum Count {
     Goods(Cargo),
     /// How full it is, of everything it keeps.
     Fill,
+    /// What it has made this year (a dock's catch, on its drying racks).
+    Made,
+    /// The foods the town holds most of, one of each (a market stall's
+    /// counter, while its keeper is there).
+    Wares,
 }
 
 /// A pile of stock you can see, render only: a block of `cols` x `rows`
@@ -317,6 +322,12 @@ const FORGE_PILES: [Pile; 2] = [pile((-5.0, 4.0), 5, 1, Count::Input, 2, Cargo::
 const SMELTER_PILES: [Pile; 1] = [pile((3.0, 4.0), 3, 2, Count::Stored, 1, Cargo::Iron)];
 /// The well's: full water barrels beside it.
 const WELL_PILES: [Pile; 1] = [pile((8.0, 1.0), 2, 3, Count::Stored, 1, Cargo::Water)];
+/// A dock's drying racks before the hut, as full as the year's catch.
+const DOCK_PILES: [Pile; 1] = [pile((-8.0, 9.0), 5, 2, Count::Made, 20, Cargo::Fish)];
+/// The logistics center's hay for its horses, in a corner of the cart yard.
+const LOGISTICS_PILES: [Pile; 1] = [pile((40.0, -10.0), 4, 3, Count::Goods(Cargo::Hay), 5, Cargo::Hay)];
+/// A market stall's counter.
+const MARKET_PILES: [Pile; 1] = [pile((-3.0, 5.0), 6, 1, Count::Wares, 1, Cargo::Food)];
 /// A warehouse's and a storehouse's crates before the door, as full as it is.
 const WAREHOUSE_PILES: [Pile; 1] = [pile((-7.0, 13.0), 6, 2, Count::Fill, 1, Cargo::Food)];
 const STOREHOUSE_PILES: [Pile; 1] = [pile((-6.0, 8.5), 4, 2, Count::Fill, 1, Cargo::Food)];
@@ -1034,6 +1045,9 @@ impl Pose {
             (Kind::Well, _) => &WELL_PILES,
             (Kind::Warehouse, _) => &WAREHOUSE_PILES,
             (Kind::Storehouse, _) => &STOREHOUSE_PILES,
+            (Kind::Dock, _) => &DOCK_PILES,
+            (Kind::Logistics, _) => &LOGISTICS_PILES,
+            (Kind::Market, _) => &MARKET_PILES,
             _ => &[],
         }
     }
@@ -2762,6 +2776,9 @@ impl Building {
             Count::Input => self.input as u32,
             Count::Stored => self.stored as u32,
             Count::Goods(c) => self.goods[c as usize],
+            Count::Made => self.made[0],
+            // (Counted from the town's stock: `render::piles_pass`.)
+            Count::Wares => 0,
             Count::Fill => {
                 let room: u32 = (0..GOODS).map(|g| self.kind().store_room(g)).sum::<u32>().max(1);
                 let held: u32 = self.goods.iter().sum();
