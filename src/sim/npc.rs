@@ -2121,22 +2121,17 @@ impl Game {
         let (x, y) = if self.clear_walk((n.x, n.y), (x, y)) {
             (x, y)
         } else {
-            let earlier = spots[..si].iter().rev().map(|s| pose.yard_point(place(s)));
-            let route = pose.route().iter().rev().map(|&(u, v)| pose.world(u, v));
-            earlier.chain(route).find(|&p| self.clear_walk((n.x, n.y), p)).unwrap_or((x, y))
+            let earlier: Vec<(f32, f32)> = spots[..si].iter().map(|s| pose.yard_point(place(s))).collect();
+            pose.way_to((n.x, n.y), (x, y), &earlier, &|a, b| self.clear_walk(a, b))
         };
         (n.tx, n.ty) = (x, y);
         n.look = pose.yard_point(s.look);
         self.drift(n, 0.6);
     }
 
-    /// Can one walk straight from `a` to `b`, every pixel on the way open?
+    /// Can one walk straight from `a` to `b` (`World::clear_line`)?
     pub(super) fn clear_walk(&self, a: (f32, f32), b: (f32, f32)) -> bool {
-        let steps = ((b.0 - a.0).hypot(b.1 - a.1) * 2.0).ceil() as i32;
-        (1..=steps).all(|k| {
-            let t = k as f32 / steps as f32;
-            self.open_px(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
-        })
+        self.world.clear_line(a, b)
     }
 
     /// One tick down a mine: a unit brought up every so often - less often as
@@ -2337,6 +2332,8 @@ impl Game {
         if self.clearing_yard(n) {
             return;
         }
+        // The breeders go round: hay to the pen, a horse groomed, water.
+        self.walk_spots(n, STABLE_ROUND);
         // The farm keeps count of the care given (in `stored`, by the 60
         // ticks), since nobody's day is long enough to raise a horse alone.
         n.work += 1;
