@@ -358,8 +358,8 @@ still a site (two, for houses). In order of urgency:
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | A mine with no store within 90 px | A small yard 24-50 px from it |
 | A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
-| Other people working more than 240 px from any store | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
-| A workplace (not a farm, market, well or graveyard) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
+| Other people working more than 240 px from any store (not at a drain mill: its crew is there for a while only, since 2026-11-18) | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
+| A workplace (not a farm, market, well, graveyard or drain mill) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
 | Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |

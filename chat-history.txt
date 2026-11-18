@@ -1940,6 +1940,10 @@ Answered:
   Night: Only the bedtime (Recommended)
   Overlay: Always, until cleared (Recommended)
 
+2026-11-18 21:18 UTC
+pull latest then continue. dont build houses or storages around "drain mill" they dont do anything yeat, they are secondary. O indystry or farm's "heat maps" whetever you calll it they shall never count! they are temporarily and therfore of no consequence right now! that ios key!
+The chopping of trees still looks somewhat bad, maybe wee need a map of all trees so we can rerender sections, grow new trees from the "foresters". please think on this, how much will it cost to have the location and render order of every tre, because if it looks better then i want it unless it kilsl the frame rate and i dont think it will as it only changes and should re render a small area! this is key small arare. if not tell me i want to rerender athe square it is in! or hw9o is the render system based? i mean npcs moves?
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2044,3 +2048,4 @@ Answered:
 2026-11-18 21:07 UTC  PR #100: Rain ripples the rivers, lakes and sea
 2026-11-18 21:08 UTC  PR #101: Shorter nights; sites under trees outlined; old roads cross in the middle as worn paths, no start glade
 2026-11-18 21:16 UTC  PR #102: Carpenter: targets grow with the people but stop at what is used
+2026-11-18 21:24 UTC  PR #103: Drain mills get no house or barn beside them
