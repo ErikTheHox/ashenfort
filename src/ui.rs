@@ -8,6 +8,7 @@ use crate::render::{art, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
 use crate::sim::npc::{recipe, Cargo};
+use crate::sim::war::Order;
 use crate::sim::{Command, Game};
 
 /// The town screen: its width for clicks, and the line its work order starts on.
@@ -35,13 +36,26 @@ pub enum Tool {
 enum WarAct {
     Spawn,
     SpawnClear,
-    Levy(u16, i8),
-    Workers(u16),
-    Mode(u16),
+    Hire(u16),
     Rally(u16),
     RallyClear(u16),
     Troop(u16),
     Map,
+    Order(u32, Order),
+    Home(u32),
+    Rehire(u32),
+    Disband(u32),
+}
+
+/// Where a company is, in a few words.
+fn company_state(c: &crate::sim::war::Company) -> String {
+    let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
+    match (c.formed, c.out) {
+        (false, _) => "AT HOME".to_string(),
+        (true, false) => "TURNED OUT".to_string(),
+        (true, true) if at_post => format!("{} - AT ITS POST", c.order.name()),
+        (true, true) => format!("{} - ON THE MARCH", c.order.name()),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2442,7 +2456,7 @@ impl Session {
         lines.push(row("NEXT RAID", coming, if g.skeletons.is_empty() { DIM } else { WARN }));
         let out = g.soldiers.iter().filter(|s| s.visible()).count();
         lines.push(row("THE DEAD ON THE MAP", g.skeletons.len().to_string(), if g.skeletons.is_empty() { DIM } else { WARN }));
-        lines.push(row("OURS OUT - LANCES", format!("{out} - {}", g.lances.len()), DIM));
+        lines.push(row("OURS OUT - COMPANIES OUT", format!("{out} - {}", g.companies.iter().filter(|c| c.formed).count()), DIM));
         use crate::sim::war::Arm;
         let arms: Vec<String> = [Arm::Spear, Arm::Sword, Arm::Bow, Arm::Raider, Arm::Cavalry, Arm::HorseArcher]
             .into_iter()
@@ -2476,7 +2490,7 @@ impl Session {
             let Some(b) = b.as_ref().filter(|b| b.built && is_garrison(b.kind())) else { continue };
             let i = i as u16;
             let name = if b.kind() == Kind::WarStable { format!("WAR STABLE ({})", b.troop.name()) } else { b.kind().name().to_string() };
-            lines.push(row(&name, format!("{} OF {} RAISED", b.residents, b.levy), INK));
+            lines.push(row(&name, format!("{} OF {} HOUSED", b.residents, crate::sim::war::arm_of(b).most()), INK));
             let mut line = " ".to_string();
             let mut acts = Vec::new();
             let mut button = |line: &mut String, label: &str, act: WarAct| {
@@ -2484,18 +2498,33 @@ impl Session {
                 line.push_str(label);
                 line.push_str("  ");
             };
-            // A war stable with no riders yet may change its troop.
-            if b.kind() == Kind::WarStable && b.residents == 0 {
+            // A war stable with no company yet may change its troop.
+            if b.kind() == Kind::WarStable && b.residents == 0 && !g.companies.iter().any(|c| c.home == i) {
                 button(&mut line, "TROOP", WarAct::Troop(i));
             }
-            button(&mut line, "-5", WarAct::Levy(i, -5));
-            button(&mut line, "+5", WarAct::Levy(i, 5));
-            button(&mut line, if b.levy_workers { "WORKERS TOO" } else { "SPARE ONLY" }, WarAct::Workers(i));
-            button(&mut line, b.mode.name(), WarAct::Mode(i));
+            button(&mut line, &format!("HIRE {HIRE_SIZE}"), WarAct::Hire(i));
             button(&mut line, if b.rally.is_some() { "MOVE RALLY" } else { "SET RALLY" }, WarAct::Rally(i));
             if b.rally.is_some() {
-                button(&mut line, "CALL IN", WarAct::RallyClear(i));
+                button(&mut line, "CLEAR RALLY", WarAct::RallyClear(i));
             }
+            lines.push((line, String::new(), DIM, acts));
+        }
+        for c in &g.companies {
+            let state = company_state(c);
+            lines.push(row(&c.name(), format!("{}/{} - {state}", c.members.len(), c.size), INK));
+            let mut line = " ".to_string();
+            let mut acts = Vec::new();
+            let mut button = |line: &mut String, label: &str, act: WarAct| {
+                acts.push((line.len(), label.len(), act));
+                line.push_str(label);
+                line.push_str("  ");
+            };
+            for order in [Order::Hold, Order::Guard, Order::Attack] {
+                button(&mut line, order.name(), WarAct::Order(c.id, order));
+            }
+            button(&mut line, "HOME", WarAct::Home(c.id));
+            button(&mut line, "REHIRE", WarAct::Rehire(c.id));
+            button(&mut line, "DISBAND", WarAct::Disband(c.id));
             lines.push((line, String::new(), DIM, acts));
         }
         if !g.buildings.iter().flatten().any(|b| b.built && is_garrison(b.kind())) {
@@ -2533,31 +2562,20 @@ impl Session {
 
     /// What a click on the war panel does.
     fn war_act(&mut self, act: WarAct) {
-        let garrison = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.levy, b.levy_workers, b.mode, b.troop, b.kind()));
         let result = match act {
             WarAct::Spawn => {
                 self.tool = Tool::SpawnPoint;
                 Ok(())
             }
             WarAct::SpawnClear => self.game.apply(Command::SpawnPoint(None)),
-            WarAct::Levy(i, by) => match garrison(&self.game, i) {
-                Some((levy, workers, _, troop, kind)) => {
-                    let most = if kind == Kind::WarStable { troop.most() } else { GARRISON_SIZE };
-                    self.game.apply(Command::Levy(i, (levy as i32 + by as i32).clamp(0, most as i32) as u8, workers))
-                }
-                None => Ok(()),
-            },
-            WarAct::Workers(i) => match garrison(&self.game, i) {
-                Some((levy, workers, ..)) => self.game.apply(Command::Levy(i, levy, !workers)),
-                None => Ok(()),
-            },
-            WarAct::Mode(i) => match garrison(&self.game, i) {
-                Some((_, _, mode, ..)) => self.game.apply(Command::Mode(i, mode.next())),
-                None => Ok(()),
-            },
+            WarAct::Hire(i) => self.game.apply(Command::Hire(i, HIRE_SIZE)),
+            WarAct::Order(c, order) => self.game.apply(Command::Order(c, order)),
+            WarAct::Home(c) => self.game.apply(Command::Home(c)),
+            WarAct::Rehire(c) => self.game.apply(Command::Rehire(c)),
+            WarAct::Disband(c) => self.game.apply(Command::Disband(c)),
             WarAct::Rally(i) => {
                 self.tool = Tool::Rally(i);
-                self.say("CLICK THE MAP WHERE THEY ARE TO STAND");
+                self.say("CLICK THE MAP WHERE ITS COMPANIES ARE TO MEET");
                 Ok(())
             }
             WarAct::RallyClear(i) => self.game.apply(Command::Rally(i, None)),
@@ -2565,8 +2583,8 @@ impl Session {
                 self.renderer.war_map = !self.renderer.war_map;
                 Ok(())
             }
-            WarAct::Troop(i) => match garrison(&self.game, i) {
-                Some((.., troop, _)) => self.game.apply(Command::Troop(i, troop.next_troop())),
+            WarAct::Troop(i) => match self.game.buildings[i as usize].as_ref().map(|b| b.troop) {
+                Some(troop) => self.game.apply(Command::Troop(i, troop.next_troop())),
                 None => Ok(()),
             },
         };

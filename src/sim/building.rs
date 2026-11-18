@@ -601,13 +601,14 @@ impl Kind {
             Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
             Kind::ArrowSupply if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => ARROW_SUPPLY_STORE,
             Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
-            // A field camp keeps food, water and arrows for the soldiers out there.
+            // A field camp keeps food, water, arrows and hay for the soldiers out there.
             Kind::FieldCamp => {
                 use super::npc::Cargo;
                 match Cargo::ALL[cargo] {
                     Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat => CAMP_FOOD,
                     Cargo::Water => CAMP_WATER,
                     Cargo::Arrows | Cargo::WoodArrows => CAMP_ARROWS,
+                    Cargo::Hay => CAMP_HAY,
                     _ => 0,
                 }
             }
@@ -2232,13 +2233,8 @@ pub struct Building {
     pub stalls: Vec<(f32, f32, f32)>,
     /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
     pub tied: u8,
-    /// A garrison: the soldiers the player wants it to hold, and whether it
-    /// may take them from the working folk (else only those who can be spared).
-    pub levy: u8,
-    pub levy_workers: bool,
-    /// How the garrison's soldiers meet the dead (`war::Mode`), and where they
-    /// stand when not fighting: their rally point, or the garrison itself.
-    pub mode: super::war::Mode,
+    /// A garrison: where its new companies meet (else the spawn point, or
+    /// out before its door).
     pub rally: Option<(f32, f32)>,
     /// A war stable: the troop it trains (`war::Arm`, a mounted one).
     pub troop: super::war::Arm,

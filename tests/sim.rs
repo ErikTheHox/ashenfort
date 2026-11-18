@@ -945,7 +945,7 @@ fn wooden_arrows_without_iron() {
     }
     game.place_built(pose(Kind::Arrowsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
     let archery = game.place_built(pose(Kind::Archery, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    game.apply(Command::Levy(archery, 6, true)).unwrap();
+    game.apply(Command::Hire(archery, 6)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 200);
@@ -957,46 +957,77 @@ fn wooden_arrows_without_iron() {
     assert!(!bowmen.is_empty() && bowmen.iter().all(|s| s.iron_arrows == 0), "bowmen should enlist with wooden arrows");
 }
 
-/// A garrison raises only the levy the player sets it: from those who can be
-/// spared, or - with the levy open to them - the working folk; while its
-/// kit is in its own store and the coin will pay them. Lowering the levy
-/// dismisses soldiers: villagers again, their kit back in the garrison.
+/// A company is hired in a garrison: nobody enlists before, nor with no coin
+/// to pay them; then it fills from the villagers - those who can be spared
+/// first - each taking their kit from the garrison's store, and its soldiers
+/// meet at the garrison's rally point, formed up, on guard. A garrison takes
+/// only as many as it houses. Disbanded, the soldiers go home and are
+/// villagers again, their kit back in the store.
 #[test]
-fn garrison_raises_the_levy_it_is_set() {
+fn a_company_is_hired_and_meets_at_its_rally_point() {
+    use final_defense::sim::war::{Duty, Order};
     let mut game = bare_game(33);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
     let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    game.add_settlers(12);
+    game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
     for c in [Cargo::Spears, Cargo::Shields, Cargo::Mail] {
         game.put(g, c, 20);
     }
     game.coin = 1_000;
     run(&mut game, DAY_TICKS / 4);
-    assert!(game.soldiers.is_empty(), "nobody enlists unless the player raises a levy");
-    let reserves = game.reserves();
-    game.apply(Command::Levy(g, 4, false)).unwrap();
+    assert!(game.soldiers.is_empty(), "nobody enlists until a company is hired");
+    game.apply(Command::Rally(g, Some((256.0, 320.0)))).unwrap();
     game.coin = 0;
-    run(&mut game, DAY_TICKS / 4);
+    game.apply(Command::Hire(g, 10)).unwrap();
+    run(&mut game, DAY_TICKS / 8);
     assert!(game.soldiers.is_empty(), "nobody enlists with no coin to pay them");
     game.coin = 1_000;
-    run(&mut game, DAY_TICKS / 2);
-    let soldiers = game.soldiers.len();
-    assert_eq!(soldiers, 4.min(reserves), "the levy is raised from those who can be spared ({reserves})");
+    let (spare, villagers) = (game.reserves(), game.npcs.len());
+    // The company fills and meets at the rally point.
+    let company = game.companies[0].id;
+    let mut met = false;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        let c = game.company(company).unwrap();
+        met = c.members.len() == 10
+            && (0..c.members.len()).all(|p| {
+                let at = game.place_in(0, p);
+                game.soldiers.iter().any(|s| s.id == c.members[p] && s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 2.0)
+            });
+        if met {
+            break;
+        }
+    }
+    let c = game.company(company).unwrap();
+    assert_eq!(game.soldiers.len(), 10, "ten raised");
+    assert!(met, "they meet at the rally point, each in their place");
+    assert!((c.anchor.0 - 256.0).hypot(c.anchor.1 - 320.0) < 1.0 && c.order == Order::Guard && !c.filling, "formed up at the rally point, on guard");
+    assert!(spare < 10 || game.reserves() + 10 <= spare, "those who could be spared went first ({spare} could)");
     assert!(game.soldiers.iter().all(|s| game.npcs.iter().all(|n| n.id != s.id)), "soldiers leave the villagers");
     let held = |game: &Game, c: Cargo| game.buildings[g as usize].as_ref().unwrap().goods[c as usize];
-    assert_eq!(held(&game, Cargo::Spears), 20 - soldiers as u32, "each took a spear from the garrison's store");
-    run(&mut game, RECRUIT_TICKS as u32);
-    assert!(game.soldiers.iter().filter(|s| s.duty == final_defense::sim::war::Duty::Garrison).all(|s| s.armour == 2), "spearmen at the garrison put on iron armour");
-    // Down to one: the others are villagers again.
-    let villagers = game.npcs.len();
-    game.apply(Command::Levy(g, 1, false)).unwrap();
-    assert_eq!(game.soldiers.len(), 1, "dismissed down to the levy");
-    assert_eq!(game.npcs.len(), villagers + soldiers - 1, "the dismissed are villagers again");
-    assert_eq!(held(&game, Cargo::Spears), 20 - 1, "their spears back in the garrison");
+    assert_eq!(held(&game, Cargo::Spears), 10, "each took a spear from the garrison's store");
+    assert!(game.soldiers.iter().all(|s| s.armour == 2), "spearmen put on iron armour at the garrison");
+    // Only as many as it houses.
+    assert_eq!(game.room_in(g), GARRISON_SIZE - 10);
+    game.apply(Command::Hire(g, 60)).unwrap();
+    assert_eq!(game.companies[1].size as u32, GARRISON_SIZE - 10, "a second company takes the rest of the room");
+    assert!(game.apply(Command::Hire(g, 5)).is_err(), "then the garrison is full");
+    game.apply(Command::Disband(game.companies[1].id)).unwrap();
+    // Disbanded: home, and villagers again.
+    game.apply(Command::Disband(company)).unwrap();
+    for _ in 0..DAY_TICKS / 4 {
+        game.tick();
+        if game.soldiers.is_empty() {
+            break;
+        }
+    }
+    assert!(game.soldiers.is_empty() && game.companies.is_empty(), "all let go");
+    assert_eq!(game.npcs.len(), villagers, "the soldiers are villagers again");
+    assert_eq!(held(&game, Cargo::Spears), 20, "their spears back in the garrison");
 }
 
 /// With the dead at the door and too few soldiers, travellers are hired into
@@ -1057,10 +1088,10 @@ fn the_dead_come_and_houses_burn() {
     assert!(game.burnt > 0 && game.buildings.iter().flatten().count() < standing, "a building on fire burns down");
 }
 
-/// When the dead come near, the soldiers form lances and put them down, and
-/// then go back to their garrisons.
+/// When the dead come near, companies on guard go out and put them down,
+/// and then go back to their posts. Nobody jumps.
 #[test]
-fn lances_put_down_the_dead() {
+fn companies_put_down_the_dead() {
     use final_defense::sim::dead::{Prey, Skeleton};
     let mut game = bare_game(37);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
@@ -1074,8 +1105,8 @@ fn lances_put_down_the_dead() {
     for (g, c, n) in [(barracks, Cargo::Spears, 10), (barracks, Cargo::Shields, 10), (archery, Cargo::Bows, 10), (archery, Cargo::Arrows, 20)] {
         game.put(g, c, n);
     }
-    game.apply(Command::Levy(barracks, 8, true)).unwrap();
-    game.apply(Command::Levy(archery, 6, true)).unwrap();
+    game.apply(Command::Hire(barracks, 8)).unwrap();
+    game.apply(Command::Hire(archery, 6)).unwrap();
     game.coin = 1_000;
     run(&mut game, 2 * DAY_TICKS);
     assert!(game.under_arms().1 > 0 && game.under_arms().0 > game.under_arms().1, "both garrisons should have recruited: {:?}", game.under_arms());
@@ -1088,11 +1119,11 @@ fn lances_put_down_the_dead() {
     // at its door).
     let mut seen: std::collections::HashMap<u32, (f32, f32)> = Default::default();
     let mut jumps = Vec::new();
-    let mut formed = false;
+    let mut went = false;
     for _ in 0..DAY_TICKS / 4 + 40 {
         game.tick();
-        formed |= !game.lances.is_empty();
-        let visible: Vec<_> = game.soldiers.iter().filter(|s| s.duty != final_defense::sim::war::Duty::Garrison || s.drilling).collect();
+        went |= game.companies.iter().any(|c| (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) > 20.0);
+        let visible: Vec<_> = game.soldiers.iter().filter(|s| s.visible()).collect();
         for s in &visible {
             if let Some(&(x, y)) = seen.get(&s.id)
                 && (s.x - x).hypot(s.y - y) > 4.0
@@ -1103,10 +1134,10 @@ fn lances_put_down_the_dead() {
         }
         seen = visible.iter().map(|s| (s.id, (s.x, s.y))).collect();
     }
-    assert!(formed, "the soldiers should form up");
+    assert!(went, "the companies should go out against them");
     assert!(jumps.is_empty(), "soldiers jumped: {jumps:#?}");
     assert!(game.skeletons.is_empty() && game.slain == 4, "the dead should be put down: {} left", game.skeletons.len());
-    assert!(game.lances.is_empty(), "and the lances stood down");
+    assert!(game.companies.iter().all(|c| (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0), "and the companies back at their posts");
 }
 
 /// The guards on duty man a tower and shoot down the dead that come near,
@@ -1913,14 +1944,15 @@ fn raids_come_from_the_east_first() {
     }
 }
 
-/// A garrison with a rally point sends its soldiers out to stand there in
-/// formation. Holding, they do not move off it for the dead; in Close mode
-/// they go out against the dead within 500 px, not further; in World mode
-/// against any.
+/// A company keeps its order. Holding, it does not move off its ground for
+/// the dead; on guard it goes out against the dead within 500 px of its
+/// post, not further, and comes back; attacking, it goes out after the dead
+/// anywhere, and when none are left holds where it stands. Sent home, its
+/// soldiers go in; ordered out again, they meet at the rally point.
 #[test]
-fn soldiers_stand_at_their_rally_point_and_keep_their_mode() {
+fn a_company_keeps_its_order() {
     use final_defense::sim::dead::{Prey, Skeleton};
-    use final_defense::sim::war::Mode;
+    use final_defense::sim::war::{Duty, Order};
     let setup = || {
         let mut game = Game::with_world(World::blank(2048), 47);
         game.autonomy = false;
@@ -1935,44 +1967,119 @@ fn soldiers_stand_at_their_rally_point_and_keep_their_mode() {
             game.put(g, c, 20);
         }
         game.coin = 2_000;
-        game.apply(Command::Levy(g, 6, true)).unwrap();
         game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+        game.apply(Command::Hire(g, 6)).unwrap();
         run(&mut game, DAY_TICKS / 2);
-        (game, g)
+        let id = game.companies[0].id;
+        (game, id)
     };
-    let anchor = |game: &Game| game.lances.first().map(|l| l.anchor);
-    let (mut game, g) = setup();
+    let anchor = |game: &Game| game.companies[0].anchor;
+    let (mut game, c) = setup();
     assert_eq!(game.soldiers.len(), 6);
-    let at = anchor(&game).expect("a lance stands at the rally point");
+    let at = anchor(&game);
     assert!((at.0 - 900.0).hypot(at.1 - 1024.0) < 4.0, "at the rally point: {at:?}");
     let dead = |game: &mut Game, x: f32| {
         game.skeletons.clear();
         game.skeletons.push(Skeleton { id: 0, x, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 1024.0), striking: false });
     };
     // Holding: the dead 200 px off are faced, not gone out against.
-    game.apply(Command::Mode(g, Mode::Hold)).unwrap();
+    game.apply(Command::Order(c, Order::Hold)).unwrap();
     dead(&mut game, 1100.0);
     run(&mut game, 300);
-    assert!((anchor(&game).unwrap().0 - 900.0).abs() < 4.0, "holding, they stay");
-    // Close: the dead 700 px off are let be; 300 px off, gone out against.
-    game.apply(Command::Mode(g, Mode::Close)).unwrap();
+    assert!((anchor(&game).0 - 900.0).abs() < 4.0, "holding, they stay");
+    // Guard: the dead 700 px off are let be; 300 px off, gone out against;
+    // gone, back to the post.
+    game.apply(Command::Order(c, Order::Guard)).unwrap();
     dead(&mut game, 1600.0);
     run(&mut game, 300);
-    assert!((anchor(&game).unwrap().0 - 900.0).abs() < 4.0, "close: too far to go out");
+    assert!((anchor(&game).0 - 900.0).abs() < 4.0, "guard: too far to go out");
     dead(&mut game, 1200.0);
     run(&mut game, 300);
-    assert!(anchor(&game).unwrap().0 > 950.0, "close: out against the dead within reach");
-    // World: anywhere.
-    let (mut game, g) = setup();
-    game.apply(Command::Mode(g, Mode::World)).unwrap();
+    assert!(anchor(&game).0 > 950.0, "guard: out against the dead within reach");
+    game.skeletons.clear();
+    run(&mut game, 600);
+    assert!((anchor(&game).0 - 900.0).hypot(anchor(&game).1 - 1024.0) < 3.0, "guard: back to the post");
+    // Home: in; and out again to the rally point.
+    game.apply(Command::Home(c)).unwrap();
+    run(&mut game, 600);
+    assert!(!game.companies[0].formed && game.soldiers.iter().all(|s| s.duty == Duty::Garrison), "sent home, they go in");
+    game.apply(Command::Order(c, Order::Guard)).unwrap();
+    run(&mut game, 600);
+    assert!(game.soldiers.iter().all(|s| s.duty == Duty::Line && (s.x - 900.0).hypot(s.y - 1024.0) < 20.0), "called out, they meet at the rally point");
+    // Attack: anywhere; then they hold where they stand.
+    let (mut game, c) = setup();
+    game.apply(Command::Order(c, Order::Attack)).unwrap();
     dead(&mut game, 1700.0);
     run(&mut game, 300);
-    assert!(anchor(&game).unwrap().0 > 950.0, "world: out against the dead anywhere");
+    assert!(anchor(&game).0 > 950.0, "attack: out against the dead anywhere");
+    game.skeletons.clear();
+    run(&mut game, 20);
+    let co = &game.companies[0];
+    assert!(co.order == Order::Hold && (co.post.0 - co.anchor.0).abs() < 1.0 && co.post.0 > 950.0, "none left: they hold where they stand");
+    // Moved: to the point given.
+    game.apply(Command::Move(c, (800.0, 1100.0))).unwrap();
+    run(&mut game, 600);
+    assert!((anchor(&game).0 - 800.0).hypot(anchor(&game).1 - 1100.0) < 3.0, "moved where they were sent");
 }
 
-/// Soldiers stationed at a rally point pitch a field camp at nightfall;
+/// A spearmen's and a bowmen's company out at two posts, joined: one
+/// company of both, the spearmen in front and the bowmen behind, at the
+/// first one's post. A company that has lost soldiers is not filled again
+/// until it is rehired; rehired, it fills back to the size it was raised to.
+#[test]
+fn companies_join_and_are_rehired() {
+    use final_defense::sim::war::Duty;
+    let mut game = Game::with_world(World::blank(1024), 49);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 400.0, 512.0, 0.0, 1.0)).unwrap();
+    for y in [450.0, 480.0, 550.0, 580.0] {
+        game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
+    }
+    let spears = game.place_built(pose(Kind::Barracks, 480.0, 470.0, -1.0, 0.0)).unwrap();
+    let bows = game.place_built(pose(Kind::Archery, 480.0, 560.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 3_000);
+    for (g, c, n) in [(spears, Cargo::Spears, 20), (spears, Cargo::Shields, 20), (bows, Cargo::Bows, 20), (bows, Cargo::Arrows, 40)] {
+        game.put(g, c, n);
+    }
+    game.coin = 3_000;
+    game.apply(Command::Rally(spears, Some((620.0, 470.0)))).unwrap();
+    game.apply(Command::Rally(bows, Some((620.0, 600.0)))).unwrap();
+    game.apply(Command::Hire(spears, 5)).unwrap();
+    game.apply(Command::Hire(bows, 5)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.soldiers.len(), 10);
+    let (a, b) = (game.companies[0].id, game.companies[1].id);
+    game.apply(Command::Join(a, b)).unwrap();
+    assert_eq!(game.companies.len(), 1, "one company");
+    let c = &game.companies[0];
+    assert!(c.id == a && c.members.len() == 10 && c.size == 10, "of both: {} of {}", c.members.len(), c.size);
+    assert!(game.soldiers.iter().all(|s| s.company == a), "every soldier in it");
+    run(&mut game, 600);
+    let c = &game.companies[0];
+    assert!((c.anchor.0 - 620.0).hypot(c.anchor.1 - 470.0) < 3.0, "at the first one's post");
+    for (p, id) in c.members.iter().enumerate() {
+        let s = game.soldiers.iter().find(|s| s.id == *id).unwrap();
+        let at = game.place_in(0, p);
+        assert!(s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 3.0, "{:?} {id} in its place {at:?}: ({:.0},{:.0})", s.arm, s.x, s.y);
+        assert_eq!(s.arm.front(), p < 5, "the spearmen in front, the bowmen behind");
+    }
+    // Three lost: not filled again till rehired.
+    for _ in 0..3 {
+        let s = game.soldiers.pop().unwrap();
+        game.buildings[s.garrison as usize].as_mut().unwrap().residents -= 1;
+    }
+    run(&mut game, DAY_TICKS / 4);
+    assert_eq!(game.soldiers.len(), 7, "no recruits before it is rehired");
+    game.apply(Command::Rehire(a)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.companies[0].members.len(), 10, "rehired, back to its size");
+    assert!(game.apply(Command::Rehire(a)).is_err(), "at full strength");
+}
+
+/// A company standing out at its post pitches a field camp at nightfall;
 /// haulers keep it in food and water, which the soldiers live on - unfed,
-/// they go hungry; called in, the camp is struck.
+/// they go hungry; sent home, the camp is struck.
 #[test]
 fn stationed_soldiers_camp_and_are_supplied() {
     let mut game = Game::with_world(World::blank(1024), 48);
@@ -1989,8 +2096,8 @@ fn stationed_soldiers_camp_and_are_supplied() {
         game.put(g, c, 20);
     }
     game.coin = 2_000;
-    game.apply(Command::Levy(g, 5, true)).unwrap();
     game.apply(Command::Rally(g, Some((680.0, 512.0)))).unwrap();
+    game.apply(Command::Hire(g, 5)).unwrap();
     let camp = |game: &Game| game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::FieldCamp));
     let mut pitched = None;
     for _ in 0..2 * DAY_TICKS {
@@ -2006,9 +2113,9 @@ fn stationed_soldiers_camp_and_are_supplied() {
     assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < 60.0, "by the rally point");
     assert!(b.goods[Cargo::Water as usize] > 0 || game.flow[Cargo::Water as usize][1] > 0, "water hauled out to it");
     assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
-    game.apply(Command::Rally(g, None)).unwrap();
+    game.apply(Command::Home(game.companies[0].id)).unwrap();
     run(&mut game, DAY_TICKS + 10);
-    assert!(camp(&game).is_none(), "called in, the camp is struck");
+    assert!(camp(&game).is_none(), "sent home, the camp is struck");
 }
 
 /// With the stand-in for the player on, a village nobody plays raises a
@@ -2062,13 +2169,13 @@ fn farms_keep_two_spare_horses() {
 }
 
 /// A war stable raises raiders, each on a horse walked over to it from
-/// where horses are kept. Raiders ride out against the dead anywhere, at a
-/// rider's pace; the troop cannot change while it holds riders; dismissed,
-/// a rider's horse goes back into the stable.
+/// where horses are kept. Ordered to attack, they ride out against the dead
+/// anywhere, at a rider's pace; the troop cannot change while the stable
+/// has a company; disbanded, a rider's horse goes back into the stable.
 #[test]
 fn a_war_stable_raises_mounted_raiders() {
     use final_defense::sim::dead::{Prey, Skeleton};
-    use final_defense::sim::war::{Arm, Mode};
+    use final_defense::sim::war::{Arm, Duty, Order};
     let mut game = Game::with_world(World::blank(2048), 52);
     game.autonomy = false;
     let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
@@ -2083,40 +2190,51 @@ fn a_war_stable_raises_mounted_raiders() {
     }
     game.buildings[hall as usize].as_mut().unwrap().horses = 6;
     game.coin = 2_000;
-    let stable = |game: &Game| game.buildings[g as usize].as_ref().map(|b| (b.troop, b.mode, b.horses, b.residents)).unwrap();
+    let stable = |game: &Game| game.buildings[g as usize].as_ref().map(|b| (b.troop, b.horses, b.residents)).unwrap();
     assert_eq!(stable(&game).0, Arm::Raider, "raiders first");
-    assert_eq!(stable(&game).1, Mode::World, "raiders ride out anywhere");
-    game.apply(Command::Levy(g, 4, true)).unwrap();
+    game.apply(Command::Hire(g, 20)).unwrap();
+    assert_eq!(game.companies[0].size as u32, RAIDERS_SIZE, "a war stable holds ten raiders");
+    game.apply(Command::Disband(game.companies[0].id)).unwrap();
+    game.apply(Command::Hire(g, 4)).unwrap();
+    let c = game.companies[0].id;
     run(&mut game, 2 * DAY_TICKS);
     assert_eq!(game.soldiers.len(), 4, "four raiders raised");
     assert!(game.soldiers.iter().all(|s| s.arm == Arm::Raider));
     // (A newcomer may have led one more in to the hall since.)
     assert!(game.buildings[hall as usize].as_ref().unwrap().horses <= 3, "four horses walked over from the hall");
-    assert_eq!(stable(&game).2, 0, "each mounted");
-    assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_err(), "no change of troop while it holds riders");
+    assert_eq!(stable(&game).1, 0, "each mounted");
+    assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_err(), "no change of troop while it has a company");
     // The dead 1000 px off: out against them, at a rider's pace.
+    game.apply(Command::Order(c, Order::Attack)).unwrap();
     game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (1700.0, 1024.0), striking: false });
-    run(&mut game, 200);
-    let from = game.lances.first().expect("the raiders ride out").anchor.0;
-    run(&mut game, 100);
-    let ridden = game.lances[0].anchor.0 - from;
-    assert!(ridden > SOLDIER_SPEED * LANCE_PACE * 100.0 * 1.5, "faster than a lance on foot: {ridden:.0} px in 100 ticks");
-    // The dead gone, they ride back in; dismissed, their horses stay.
-    game.skeletons.clear();
-    for _ in 0..2_000 {
+    // (Once formed up: they meet out before the stable first.)
+    for _ in 0..MUSTER_TICKS + 20 {
         game.tick();
-        if game.lances.is_empty() && game.soldiers.iter().all(|s| s.lance == u16::MAX && s.path.get(s.next).is_none()) {
+        if game.companies[0].mustering.is_none() {
             break;
         }
     }
-    assert!(game.lances.is_empty(), "back from the ride");
-    game.apply(Command::Levy(g, 0, true)).unwrap();
-    assert!(game.soldiers.is_empty(), "all four dismissed");
-    // (Those out at drill lead theirs in.)
+    run(&mut game, 20);
+    let from = game.companies[0].anchor.0;
+    run(&mut game, 100);
+    let ridden = game.companies[0].anchor.0 - from;
+    assert!(ridden > SOLDIER_SPEED * COMPANY_PACE * 100.0 * 1.5, "faster than a company on foot: {ridden:.0} px in 100 ticks");
+    // The dead gone, home; disbanded, their horses stay.
+    game.skeletons.clear();
+    game.apply(Command::Home(c)).unwrap();
+    for _ in 0..2_000 {
+        game.tick();
+        if game.soldiers.iter().all(|s| s.duty == Duty::Garrison) {
+            break;
+        }
+    }
+    assert!(game.soldiers.iter().all(|s| s.duty == Duty::Garrison), "back from the ride");
+    game.apply(Command::Disband(c)).unwrap();
+    // (Those out at drill lead theirs in first.)
     run(&mut game, 200);
-    assert_eq!(stable(&game).2, 4, "the horses back in the stable");
+    assert!(game.soldiers.is_empty(), "all four let go");
+    assert_eq!(stable(&game).1, 4, "the horses back in the stable");
     assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_ok());
-    assert_eq!(stable(&game).1, Mode::Close);
 }
 
 /// Raiders shoot and keep their distance: they do not ride into the dead,
@@ -2140,10 +2258,11 @@ fn raiders_keep_their_distance_then_charge() {
         }
         game.buildings[hall as usize].as_mut().unwrap().horses = 4;
         game.coin = 2_000;
-        game.apply(Command::Levy(g, 4, true)).unwrap();
+        game.apply(Command::Hire(g, 4)).unwrap();
         run(&mut game, 2 * DAY_TICKS);
         assert_eq!(game.soldiers.len(), 4);
         assert!(game.soldiers.iter().all(|s| s.arrows > 0), "raiders carry a quiver");
+        game.apply(Command::Order(game.companies[0].id, final_defense::sim::war::Order::Attack)).unwrap();
         game
     };
     let dead_at = |game: &mut Game, x: f32, y: f32| {
@@ -2161,20 +2280,20 @@ fn raiders_keep_their_distance_then_charge() {
     assert!(near > KEEP_OFF * 0.6, "they keep their distance: {near:.0} px");
     assert!(game.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>() < before, "and shoot");
     // One comes up close: they fall back from it.
-    let anchor = game.lances[0].anchor;
-    let (fx, fy) = game.lances[0].facing;
+    let anchor = game.companies[0].anchor;
+    let (fx, fy) = game.companies[0].facing;
     dead_at(&mut game, anchor.0 + fx * 20.0, anchor.1 + fy * 20.0);
     run(&mut game, 40);
-    let moved = game.lances[0].anchor;
+    let moved = game.companies[0].anchor;
     assert!((moved.0 - game.skeletons[0].x).hypot(moved.1 - game.skeletons[0].y) > 30.0, "they fall back: {anchor:?} -> {moved:?}");
-    assert!(!game.lances[0].charging);
+    assert!(!game.companies[0].charging);
     // Their arrows gone: in with the sword.
     for s in game.soldiers.iter_mut() {
         (s.arrows, s.iron_arrows) = (0, 0);
     }
     let held = game.skeletons[0].hp;
     run(&mut game, 300);
-    assert!(game.lances.first().is_some_and(|l| l.charging), "they charge");
+    assert!(game.companies.first().is_some_and(|l| l.charging), "they charge");
     assert!(game.skeletons.first().is_none_or(|d| d.hp < held), "and cut at the dead");
 }
 

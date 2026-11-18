@@ -426,7 +426,7 @@ pub fn run(args: &Args) {
             for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
                 game.put(stable, c, n);
             }
-            let _ = game.apply(crate::sim::Command::Levy(stable, 10, true));
+            let _ = game.apply(crate::sim::Command::Hire(stable, 10));
             game.add_settlers(40);
             game.set_stock(Cargo::Food, 3000);
             game.set_stock(Cargo::Water, 300);
@@ -435,8 +435,8 @@ pub fn run(args: &Args) {
             }
             game.coin = 3000;
             for g in [barracks, archery] {
-                let _ = game.apply(crate::sim::Command::Levy(g, 8, true));
                 let _ = game.apply(crate::sim::Command::Rally(g, Some((640.0, 512.0))));
+                let _ = game.apply(crate::sim::Command::Hire(g, 8));
             }
             let mut frame = Frame::new(240, 135);
             let cam = Camera { x: 600.0, y: 520.0, zoom: 1 };
@@ -473,7 +473,7 @@ pub fn run(args: &Args) {
             }
             save_png(&frame, &Path::new(&args.out).join("map_war_night.png"), 6);
             renderer.war_map = false;
-            println!("{} soldiers, {} lances, camp: {}", game.soldiers.len(), game.lances.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
+            println!("{} soldiers, {} companies, camp: {}", game.soldiers.len(), game.companies.len(), game.buildings.iter().flatten().any(|b| b.kind() == Kind::FieldCamp));
         }
         "drain" => {
             // A river with marsh on its east bank and a drain mill on the
@@ -1195,8 +1195,8 @@ fn ui_shots(game: Game, args: &Args) {
     session.pinned = None;
     // The war panel, with a spearmen's garrison levied and its rally flag out.
     if let Some(g) = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x, y, dx: 0.0, dy: 1.0 }).ok()) {
-        let _ = session.game.apply(crate::sim::Command::Levy(g, 20, true));
         let _ = session.game.apply(crate::sim::Command::Rally(g, Some((c + 60.0, c + 70.0))));
+        let _ = session.game.apply(crate::sim::Command::Hire(g, 20));
         let _ = session.game.apply(crate::sim::Command::SpawnPoint(Some((c - 60.0, c + 70.0))));
     }
     session.war = true;
