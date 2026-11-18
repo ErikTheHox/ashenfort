@@ -25,6 +25,10 @@ pub enum Act {
     Sow,
     /// A scythe swept low from right to left: mowing or reaping.
     Mow,
+    /// Both hands on a handle, pushed down and let up: bellows or a pump.
+    Pump,
+    /// A hand turning a handle round: a grindstone or a windlass.
+    Crank,
 }
 
 /// What a soldier carries: nothing, a spear with a shield on the left arm,
@@ -50,6 +54,8 @@ impl Act {
             Act::Shoot => (2, 2.0),
             Act::Sow => (SOW.len() as u32, 4.0),
             Act::Mow => (MOW.len() as u32, 3.0),
+            Act::Pump => (PUMP.len() as u32, 3.0),
+            Act::Crank => (CRANK.len() as u32, 6.0),
         }
     }
 }
@@ -86,6 +92,8 @@ const HAMMER: [(i32, i32, i32); 2] = [(0, -1, 1), (0, 1, 2)];
 const SLASH: [(i32, i32, i32); 5] = [(1, 0, 4), (1, 1, 3), (0, 1, 4), (-1, 1, 3), (-1, 0, 4)];
 const SOW: [(i32, i32, i32); 3] = [(0, 1, 1), (1, 1, 2), (1, 0, 2)];
 const MOW: [(i32, i32, i32); 3] = [(1, 1, 3), (0, 1, 4), (-1, 1, 3)];
+const PUMP: [(i32, i32, i32); 2] = [(0, 1, 2), (0, 1, 1)];
+const CRANK: [(i32, i32, i32); 4] = [(1, 0, 1), (1, 1, 1), (0, 1, 1), (-1, 1, 1)];
 
 const SKIN: Rgb = [204, 164, 124];
 const SHIELD: Rgb = [150, 44, 40];
@@ -122,6 +130,8 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
         Act::Slash => Some(SLASH[f.step as usize % SLASH.len()]),
         Act::Sow => Some(SOW[f.step as usize % SOW.len()]),
         Act::Mow => Some(MOW[f.step as usize % MOW.len()]),
+        Act::Pump => Some(PUMP[f.step as usize % PUMP.len()]),
+        Act::Crank => Some(CRANK[f.step as usize % CRANK.len()]),
         _ => None,
     };
     // Walking empty-handed, the arms swing in turn: one hand forward and the
@@ -162,6 +172,7 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
                 // The hand, and the seed flying from it.
                 Act::Sow if tip => SEED,
                 Act::Sow => SKIN,
+                Act::Pump | Act::Crank => SHAFT,
                 _ if tip => STEEL,
                 _ => SHAFT,
             };

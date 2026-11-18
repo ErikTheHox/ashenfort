@@ -284,6 +284,10 @@ pub const BREW_TICKS: u32 = 480;
 pub const HORSE_TICKS: u32 = 4800;
 pub const HORSE_BOOST: f32 = 1.5;
 pub const HORSES_PER_MINE: u32 = 2;
+/// A smith walks a round of the work yard's spots (`building::FORGE_SPOTS`)
+/// once a batch, but never quicker than WORK_ROUND_MIN ticks: for the eye
+/// only, the work counts all the same.
+pub const WORK_ROUND_MIN: u32 = 160;
 /// A mine also keeps a horse cart of its own and MINE_CART_HORSES more horse
 /// to draw it: once MINE_CART_LOAD of its stone, coal or ore waits, its
 /// first miner drives it to the nearest store with room and brings the

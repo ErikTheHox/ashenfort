@@ -100,6 +100,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; the straight one by night |
 | `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
+| `smiths` | Two smithies (one turned and mirrored) and a weaponsmith at midday, two smiths at each going round their work yards: `smiths_0.png` to `smiths_3.png`, a few seconds apart (`dokumentation/workshops/`) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores, clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
@@ -110,7 +111,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 86 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
+`cargo test` runs 88 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -188,6 +189,8 @@ screen and quits. It proves the window path works on a given machine.
 74. A workshop's product switched off is not made there (a carpenter with barrels off makes something else, or nothing), and on again it is.
 75. Smoke rises from a cottage's own chimney, whatever its shape and mirrored or not.
 76. A miner drives the mine's own horse cart to the store once a load waits, and brings it back; haulers leave that mine alone.
+77. Every spot of a smithy's and a weaponsmith's work yard is on the yard floor, and every leg of the round (and from the door) is open, mirrored or not, at every turn, the middle on a pixel's middle or corner.
+78. Two smiths walk their round of the work yard - at least three spots each, never jumping, never making for the same spot - and tools are still made.
 
 ## Measured performance
 

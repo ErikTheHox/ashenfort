@@ -147,6 +147,53 @@ const WELL: [Part; 1] = [disc(0.0, 0.0, 6.0)];
 // 12 further toward the front), and a stable's pen: its middle, its radius
 // and the hay bales set out in it.
 pub const GIN: (f32, f32) = (-31.0, 2.0);
+
+/// What a worker does at a work spot (the renderer shows it as an act).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Labour {
+    /// Taking a bar from the rack, or hanging up what was made.
+    Fetch,
+    /// Working the forge's bellows.
+    Pump,
+    /// At the anvil.
+    Hammer,
+    /// Holding the hot work in the trough.
+    Quench,
+    /// At the grindstone.
+    Grind,
+}
+
+/// A work spot: where to stand and where to look, in the work yard's own
+/// terms (from its middle); and, at the anvil, where the second smith stands.
+#[derive(Clone, Copy, Debug)]
+pub struct Spot {
+    pub stand: (f32, f32),
+    pub look: (f32, f32),
+    pub labour: Labour,
+    pub striker: Option<(f32, f32)>,
+}
+
+const fn spot(stand: (f32, f32), look: (f32, f32), labour: Labour) -> Spot {
+    Spot { stand, look, labour, striker: None }
+}
+
+/// A smith's round of the work yard: a bar from the rack, to the forge's
+/// bellows, to the anvil (the striker opposite), to the trough, and the
+/// tool hung on the rack. Each leg is a straight walk on open ground.
+pub const FORGE_SPOTS: [Spot; 4] = [
+    spot((-3.0, 2.0), (-3.0, 4.0), Labour::Fetch),
+    spot((0.0, -4.0), (0.0, -7.0), Labour::Pump),
+    Spot { stand: (0.0, -2.0), look: (-0.5, 0.0), labour: Labour::Hammer, striker: Some((2.0, -1.0)) },
+    spot((2.0, 2.0), (4.0, 2.0), Labour::Quench),
+];
+/// The weaponsmith's: a turn at the grindstone between the forge and the anvil.
+pub const ARMS_SPOTS: [Spot; 5] = [
+    spot((-3.0, 2.0), (-3.0, 4.0), Labour::Fetch),
+    spot((0.0, -4.0), (0.0, -7.0), Labour::Pump),
+    spot((-4.0, -1.0), (-4.0, -4.0), Labour::Grind),
+    Spot { stand: (0.0, -2.0), look: (-0.5, 0.0), labour: Labour::Hammer, striker: Some((2.0, -1.0)) },
+    spot((2.0, 2.0), (4.0, 2.0), Labour::Quench),
+];
 pub const STABLE_PEN: (f32, f32) = (0.0, -33.0);
 pub const STABLE_PEN_RADIUS: f32 = 22.5;
 pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4.0, 13.0)];
@@ -214,7 +261,9 @@ const MARKET: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // short pier out from the deck.
 const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
 // A workshop with a square forge at its side.
-const SMITHY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0)];
+// The workshop, its forge at the side, and the work yard before the forge
+// (`FORGE_SPOTS`).
+const SMITHY: [Part; 3] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0), rect(17.0, 12.0, 6.5, 6.0)];
 // A smelter: a workshop, and the round stone furnace at its side.
 const SMELTER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.5), disc(15.5, 0.0, 6.0)];
 // A charcoal burner's camp: a square tent, and behind it the kiln - a wide
@@ -242,7 +291,7 @@ pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
 const CARPENTER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5)];
 // A weaponsmith's: a forge-workshop with its hearth at the side.
-const WEAPONSMITH: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 6.0)];
+const WEAPONSMITH: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 6.0), rect(18.0, 12.0, 6.5, 6.0)];
 // An arrowsmith's: a thatched workshop, and a lean-to where the shafts dry.
 const ARROWSMITH: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(-16.5, -1.0, 5.5, 6.5)];
 // The armory: a strong stone house.
@@ -705,6 +754,21 @@ impl Pose {
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 
+    /// The work spots of its work yard, in the order walked, if it has one.
+    pub fn work_spots(&self) -> &'static [Spot] {
+        match self.kind {
+            Kind::Smithy => &FORGE_SPOTS,
+            Kind::Weaponsmith => &ARMS_SPOTS,
+            _ => &[],
+        }
+    }
+
+    /// A point of the work yard (from its middle), in the world.
+    pub fn yard_point(&self, (u, v): (f32, f32)) -> (f32, f32) {
+        let y = self.parts()[2];
+        self.world(y.u + u, y.v + v)
+    }
+
     /// Where its smoke rises, in the world, if it has a fire: turned and
     /// mirrored with it, and on a cottage, over its own chimney (which side
     /// that is goes by its shape).
@@ -846,6 +910,17 @@ impl Pose {
                 // No fence: a post at each corner, open all round.
                 let (hu, hv) = if self.kind == Kind::SmallYard { (7.0, 3.0) } else { (11.0, 7.0) };
                 if u.abs() > hu && v.abs() > hv { M_FRAME } else { M_YARD }
+            } else if matches!(self.kind, Kind::Smithy | Kind::Weaponsmith) && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) && !parts[1].holds(u, v, 0.0) {
+                // The work yard: a low rail on its outer sides, open toward
+                // the door; a post at each far corner.
+                let (yu, yv) = (u - parts[2].u, v - parts[2].v);
+                if yu < -5.5 || yv < -4.5 {
+                    M_YARD
+                } else if yu > 5.5 && yv > 4.5 {
+                    M_LOGS
+                } else {
+                    M_FRAME
+                }
             } else if self.kind == Kind::Logistics && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) {
                 // The cart yard: open, a post at its far corners.
                 if u > 43.0 && v.abs() > 11.0 { M_FRAME } else { M_YARD }
@@ -1109,6 +1184,24 @@ impl Pose {
             }
             // A dark-roofed workshop, its planks sooted in bands, and the forge
             // of coursed stone with its fire showing.
+            // The work yard before the forge: trodden earth, the anvil in the
+            // middle, the quenching trough at the far side, coal by the
+            // forge's mouth, the rack for bars and tools along the front -
+            // and at a weaponsmith's a grindstone and a stand for mail.
+            (Kind::Smithy | Kind::Weaponsmith, 2) => {
+                let (au, av) = (pu.round() as i32, pv.round() as i32);
+                match (au, av) {
+                    (-1 | 0, 0) => M_ORE,
+                    (5, 1..=2) => M_WELL,
+                    (4..=5, 0..=3) => M_FRAME,
+                    (4..=5, -4..=-3) => M_ASH,
+                    (-5..=-1, 4) => M_FRAME,
+                    (-4, -4) if self.kind == Kind::Weaponsmith => M_STONE,
+                    (-5 | -3, -4) if self.kind == Kind::Weaponsmith => M_FRAME,
+                    (1, 4) if self.kind == Kind::Weaponsmith => M_ORE,
+                    _ => M_YARD,
+                }
+            }
             (Kind::Smithy, 0) => {
                 if (pu.round() as i32).rem_euclid(6) < 2 {
                     M_ASH
@@ -1820,18 +1913,6 @@ impl Pose {
                 // Firewood for the oven, stacked beside it.
                 for k in 0..15 {
                     put(9.0 + (k % 3) as f32, -18.0 + (k / 3) as f32, M_LOGS);
-                }
-            }
-            Kind::Smithy => {
-                // An anvil before the forge, and a quenching trough.
-                for u in [16.0, 17.0] {
-                    put(u, front, M_ORE);
-                }
-                for du in 0..6 {
-                    for dv in 0..3 {
-                        let inside = (1..5).contains(&du) && dv == 1;
-                        put(-8.0 + du as f32, front + dv as f32, if inside { M_WELL } else { M_FRAME });
-                    }
                 }
             }
             Kind::Graveyard => {

@@ -12,7 +12,7 @@ mod particles;
 
 use crate::config::{HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash2, smoothstep, tile_noise};
-use crate::sim::building::{Kind, NONE};
+use crate::sim::building::{Kind, Labour, NONE};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::sim::sweep::Task;
@@ -1021,6 +1021,14 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             // A gravedigger walks the way planned while at work, and digs at the plot.
             // A farmer out in the fields, and what the farm is doing there.
             let field = (trade == Some(Kind::Farm) && n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref())).flatten();
+            // At a work yard: which spot they are making for, and whether
+            // they are there.
+            let yard_work = (n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref())).flatten().and_then(|b| {
+                let p = b.pose;
+                let near = |(x, y): (f32, f32)| (x - n.tx).abs() < 0.6 && (y - n.ty).abs() < 0.6;
+                let s = p.work_spots().iter().find(|s| near(p.yard_point(s.stand)) || s.striker.is_some_and(|k| near(p.yard_point(k))))?;
+                Some((s.labour, (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6))
+            });
             let digging = (trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0)
                 // A drain mill's crew with spades at the dike and the ditches.
                 || (trade == Some(Kind::DrainMill) && n.state == State::Work && (n.tx - n.x).abs() < 0.7 && (n.ty - n.y).abs() < 0.7);
@@ -1035,6 +1043,20 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 (Act::Sow, Some((n.x + h.0, n.y + h.1)))
             } else if n.state == State::Mow || field.is_some_and(|s| matches!(s.task, Task::Mow | Task::Harvest)) {
                 (Act::Mow, Some((n.tx, n.ty)))
+            } else if let Some((labour, at)) = yard_work {
+                // A smith on their round of the work yard: walking to the
+                // next spot, or at it, turned to the work.
+                if !at {
+                    (Act::Walk, Some((n.tx, n.ty)))
+                } else {
+                    let act = match labour {
+                        Labour::Hammer => Act::Hammer,
+                        Labour::Pump => Act::Pump,
+                        Labour::Grind => Act::Crank,
+                        Labour::Fetch | Labour::Quench => Act::Stand,
+                    };
+                    (act, Some(n.look))
+                }
             } else if n.state == State::Build && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
                 (Act::Hammer, game.buildings.get(n.site as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)))
             } else if matches!(n.state, State::Chat | State::Cheer) || (matches!(n.state, State::Loiter | State::Rest) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6) {
@@ -1070,6 +1092,10 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 Some([206, 200, 184])
             } else if n.bundle && n.carry == 0 {
                 Some([198, 170, 120])
+            } else if yard_work.is_some_and(|(_, at)| !at) {
+                // A bar to the forge, the hot work to the anvil and trough,
+                // the tool to the rack.
+                Some([150, 92, 70])
             } else {
                 None
             };
@@ -1089,6 +1115,14 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
+            // Sparks off the anvil as the hammer comes down, and off the grindstone.
+            if yard_work.is_some_and(|(l, at)| at && matches!(l, Labour::Hammer | Labour::Grind)) && step % 2 == 1 {
+                let (sx, sy) = cam.to_frame(frame.w, frame.h, n.look.0, n.look.1);
+                for k in 0..1 + hash2(n.id, (time * 8.0) as u32, 0x5A) % 3 {
+                    let h = hash2(n.id, k + (time * 8.0) as u32, 0x5B);
+                    frame.glow(sx + (h % 5) as i32 - 2, sy + ((h >> 4) % 5) as i32 - 2, [255, 214, 120]);
+                }
+            }
         } else if size == 2 {
             // 2 x 2 with a shadow pixel to the south-east.
             frame.blend(fx + 1, fy + 1, [0, 0, 0], 90);

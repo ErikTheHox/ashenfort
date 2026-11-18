@@ -2930,3 +2930,96 @@ fn a_miner_drives_the_mines_own_horse_cart() {
     assert!(held(&game) > before, "the load reached the yard: {} -> {}", before, held(&game));
     assert!(parked, "and the cart came back to the mine");
 }
+
+/// A smithy's and a weaponsmith's work yard: every work spot stands on open
+/// ground of the yard, and every leg of the round - and from the door to
+/// the first spot - is a straight walk on open ground, mirrored or not, at
+/// every turn.
+#[test]
+fn work_yard_spots_and_legs_are_open() {
+    for kind in [Kind::Smithy, Kind::Weaponsmith] {
+        for mirror in [false, true] {
+            for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
+                let mut game = bare_game(5);
+                game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+                // (A building's middle on a pixel's middle, as the villagers
+                // place them, and on a pixel's corner.)
+                let at = if mirror { 300.0 } else { 300.5 };
+                let i = game.place_built(Pose { mirror, ..pose(kind, at, at, dx, dy) }).unwrap();
+                let b = game.buildings[i as usize].as_ref().unwrap();
+                let p = b.pose;
+                let w = &game.world;
+                let open = |(x, y): (f32, f32)| {
+                    let c = w.cover[w.idx(x as usize, y as usize)];
+                    c < C_BUILDING || c == M_YARD
+                };
+                let walk = |a: (f32, f32), b: (f32, f32)| (0..=40).all(|k| {
+                    let t = k as f32 / 40.0;
+                    open((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
+                });
+                let spots = p.work_spots();
+                let mut round: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.stand)).collect();
+                // (The second smith's round, the striker's place for the anvil's.)
+                let second: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.striker.unwrap_or(s.stand))).collect();
+                for (k, &at) in round.iter().chain(&second).enumerate() {
+                    assert!(open(at) && w.cover[w.idx(at.0 as usize, at.1 as usize)] == M_YARD, "{} spot {k} on the yard floor (mirror {mirror}, {dx},{dy})", kind.name());
+                }
+                let door = b.door_px();
+                assert!(walk(door, round[0]) && walk(door, second[0]), "{}: from the door into the yard (mirror {mirror}, {dx},{dy})", kind.name());
+                for r in [&mut round, &mut second.clone()] {
+                    r.push(r[0]);
+                    for leg in r.windows(2) {
+                        assert!(walk(leg[0], leg[1]), "{}: leg {:?} -> {:?} open (mirror {mirror}, {dx},{dy})", kind.name(), leg[0], leg[1]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Two smiths at a smithy walk their round of the work yard - each to at
+/// least three spots, never jumping, never at the same spot at once - and
+/// the tools are made as before.
+#[test]
+fn smiths_walk_their_round_of_the_work_yard() {
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let shop = game.place_built(pose(Kind::Smithy, 256.0, 330.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, DAY_TICKS + DAY_TICKS / 3);
+    let door = game.buildings[shop as usize].as_ref().unwrap().door_px();
+    let mut smiths = Vec::new();
+    for n in game.npcs.iter_mut().filter(|n| n.adult(1) && !n.guest).take(2) {
+        (n.job, n.at, n.state, n.x, n.y, n.tx, n.ty, n.work) = (shop, shop, State::Work, door.0, door.1, door.0, door.1, 0);
+        n.path.clear();
+        smiths.push(n.id);
+    }
+    if let Some(b) = game.buildings[shop as usize].as_mut() {
+        (b.workers, b.input) = (2, 40);
+    }
+    let made_before = game.buildings[shop as usize].as_ref().unwrap().made[0];
+    let mut seen: std::collections::HashMap<u32, std::collections::HashSet<(i32, i32)>> = Default::default();
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    for _ in 0..TOOL_TICKS * 2 {
+        game.tick();
+        let at: Vec<&final_defense::sim::npc::Npc> = game.npcs.iter().filter(|n| smiths.contains(&n.id) && n.state == State::Work).collect();
+        for n in &at {
+            if let Some(&(x, y)) = last.get(&n.id) {
+                assert!((n.x - x).hypot(n.y - y) <= 1.0, "a smith jumped");
+            }
+            last.insert(n.id, (n.x, n.y));
+            if (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6 {
+                seen.entry(n.id).or_default().insert((n.tx as i32, n.ty as i32));
+            }
+        }
+        if at.len() == 2 {
+            assert!((at[0].tx - at[1].tx).hypot(at[0].ty - at[1].ty) > 1.0, "never both making for the same spot");
+        }
+    }
+    for id in &smiths {
+        assert!(seen.get(id).is_some_and(|s| s.len() >= 3), "smith {id} walked to at least three spots: {:?}", seen.get(id));
+    }
+    assert!(game.buildings[shop as usize].as_ref().unwrap().made[0] > made_before, "tools made");
+}
