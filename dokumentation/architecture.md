@@ -933,7 +933,33 @@ soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the m
 ## Renderer
 
 The world's framebuffer is the window divided by the pixel size (`PIXEL_SCALES`, F2; default 4:
-480×270 at 1080p). The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
+480×270 at 1080p) - zoomed all the way in.
+
+**Zoomed out, finer** (2026-11-18, the owner: "when we zoom out i want to keep as much pixels as
+possible"). The wheel steps along `render::view_ladder(pixel, finest)`: six steps of (screen pixels
+to a frame pixel, world pixels to a frame pixel), each showing twice the world across, as
+`ZOOMS` did at the setting. The frame's pixels shrink first, then each stands for more of the
+world. At pixel size 4 the steps are (4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8).
+- **State:** `Session::scale` is the frame's scale for the view and `Session::pixel` the
+  setting's. `finest` is the fewest screen pixels allowed: enough to keep the frame within 2048
+  across, or more on a slow machine (below). The window calls `Session::set_view` every frame, and
+  a change of setting or of `finest` keeps the step (`level`). The window sizes the frame by
+  `Session::scale`. The wheel keeps the world under the mouse in the new frame's pixels.
+- **`cam.zoom`** is still world pixels to a frame pixel, so the passes' detail (`z == 1`, and so
+  on) shows at the finer steps too.
+- **`Session::view()`** is world pixels to a pixel of the setting's size. It is what a step
+  "looks like", and is used where the screen size matters: grab radii, drag thresholds, key
+  panning speed, the sound's distance (`audio::heard_as`) and where cattle are heard.
+- **`Session::mark`** draws an overlay pixel as a `fine()` x `fine()` block. Wall ends, wall
+  markers, flags, a picked company's points, a woodcutter's trail and a watched carter's corners
+  keep their size on screen.
+- **A slow machine:** while the view is at the finest, the window averages `Session::drawn_ms`
+  (the renderer's time, without the sim). Over `DRAW_SLOW_MS` (20 ms) the finest doubles; under a
+  fifth of that it halves again.
+- **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. The light pass's last loop
+  and the zoomed-out wear check are on all cores and in one pass, for it. Measured with
+  `--scenario bench` on the VM's 4 threads: 4 ms at 480×270, 9 ms at 960×540, and 27-36 ms at
+  1920×1080. The ground pass is most of it, and it scales with cores. The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
 always `UI_SCALE` (4) screen pixels to a pixel whatever F2 is, with `UI_DETAIL` (4) finer pixels to
 each: the UI lays out in its pixels as before (`put`, `rect`, text and the painted pieces fill the
 whole block), and the goods icons draw into the finer ones (`Frame::paint_fine`), one icon pixel to a screen

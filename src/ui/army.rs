@@ -433,7 +433,7 @@ impl Session {
 
     /// The company whose soldier, or whose flag, is under (wx, wy), if any.
     pub(super) fn company_at(&self, wx: f32, wy: f32) -> Option<u32> {
-        let z = self.cam.zoom.max(1) as f32;
+        let z = self.view().max(1.0);
         let reach = 4.0 * z;
         let near = |x: f32, y: f32| (x - wx).hypot(y - wy);
         let soldier = self.game.soldiers.iter().filter(|s| s.visible() && self.game.company(s.company).is_some()).map(|s| (near(s.x, s.y - 1.0), s.company)).filter(|&(d, _)| d < reach).min_by(|a, b| a.0.total_cmp(&b.0));
@@ -448,11 +448,11 @@ impl Session {
     pub(super) fn draw_picked(&self, frame: &mut Frame) {
         let Some(id) = self.picked else { return };
         for s in self.game.soldiers.iter().filter(|s| s.company == id && s.visible()) {
-            let (fx, fy) = self.cam.to_frame(frame.w, frame.h, s.x, s.y);
-            let up = if self.cam.zoom >= 4 { 3 } else { 7 };
-            frame.put(fx, fy - up, [250, 226, 120]);
-            frame.blend(fx - 1, fy - up, [250, 226, 120], 120);
-            frame.blend(fx + 1, fy - up, [250, 226, 120], 120);
+            let at = self.cam.to_frame(frame.w, frame.h, s.x, s.y);
+            let up = if self.view() >= 4.0 { 3 } else { 7 };
+            self.mark(frame, at, (0, -up), [250, 226, 120], 256);
+            self.mark(frame, at, (-1, -up), [250, 226, 120], 120);
+            self.mark(frame, at, (1, -up), [250, 226, 120], 120);
         }
     }
 }

@@ -51,9 +51,9 @@ const AT_ONCE: usize = 8;
 
 /// How a sound noted at (x, y) is heard with the camera where it is: its
 /// loudness in decibels and its panning (-1 left to 1 right), or None off
-/// screen. `fw`, `fh`: the world frame's size; `zoom`: world pixels a frame
-/// pixel.
-pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize) -> Option<(f32, f32)> {
+/// screen. `fw`, `fh`: the world frame's size; `view`: how far out the view
+/// is (`Session::view`, world pixels to a pixel of the setting's size).
+pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize, view: f32) -> Option<(f32, f32)> {
     if h.everywhere {
         return Some((0.0, 0.0));
     }
@@ -65,7 +65,7 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize) -> Option<(f32, f
         return None;
     }
     // Zoomed out, the world is far away: 4 dB down each step out.
-    let far = -4.0 * (cam.zoom.max(1) as f32).log2();
+    let far = -4.0 * view.max(1.0).log2();
     let edge = -6.0 * ex.abs().max(ey.abs()).min(1.0);
     Some((far + edge, (ex * 0.8).clamp(-1.0, 1.0)))
 }
@@ -202,7 +202,7 @@ impl Audio {
     /// The town's life as heard from the camera, each frame of a game: the
     /// beds faded to what is on screen and the hour, the strokes of work
     /// drawn (`Renderer::beats`), and now and then a farm's cattle or sheep.
-    pub fn life(&mut self, game: &Game, beats: &[(Act, Option<Kind>, f32, f32)], cam: &Camera, fw: usize, fh: usize, dt: f32) {
+    pub fn life(&mut self, game: &Game, beats: &[(Act, Option<Kind>, f32, f32)], cam: &Camera, fw: usize, fh: usize, view: f32, dt: f32) {
         let (town, forest, water) = view_of(game, cam, fw, fh);
         let (rise, set) = game.clock.sun();
         let t = game.clock.day_frac();
@@ -210,7 +210,7 @@ impl Audio {
         let edge = 0.02;
         let day = ((t - rise + edge) / (2.0 * edge)).clamp(0.0, 1.0).min(((set + edge - t) / (2.0 * edge)).clamp(0.0, 1.0));
         // Zoomed out, the world is far off: quieter, but never gone.
-        let far = 1.0 / (cam.zoom.max(1) as f32).sqrt().max(1.0);
+        let far = 1.0 / view.max(1.0).sqrt();
         let town = town * far;
         // The birds as the forest: as much of them as there is of it on screen.
         let wild = forest * far;
@@ -233,7 +233,7 @@ impl Audio {
                 Some((name, x, y, (x - cam.x).hypot(y - cam.y)))
             };
             if let Some((name, x, y, _)) = beats.iter().filter_map(sound).min_by(|a, b| a.3.total_cmp(&b.3))
-                && let Some((db, pan)) = heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh)
+                && let Some((db, pan)) = heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh, view)
                 && self.play_on(true, name, db - 8.0, pan)
             {
                 self.work_in = WORK_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
@@ -246,8 +246,8 @@ impl Audio {
         if self.animal_in <= 0.0 {
             self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             self.animal_in = ANIMAL_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
-            let on_screen = |x: f32, y: f32| heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh);
-            let herd = (cam.zoom <= 2).then(|| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Farm).filter_map(|b| b.sweep.as_ref().filter(|s| s.fenced && s.herd > 0).map(|s| (s.animals, b.pose.x, b.pose.y))).find(|&(_, x, y)| on_screen(x, y).is_some())).flatten();
+            let on_screen = |x: f32, y: f32| heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh, view);
+            let herd = (view <= 2.0).then(|| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Farm).filter_map(|b| b.sweep.as_ref().filter(|s| s.fenced && s.herd > 0).map(|s| (s.animals, b.pose.x, b.pose.y))).find(|&(_, x, y)| on_screen(x, y).is_some())).flatten();
             let pick = match herd {
                 Some((CATTLE, x, y)) => Some(("cow", x, y)),
                 Some((SHEEP, x, y)) => Some(("sheep", x, y)),
@@ -262,13 +262,13 @@ impl Audio {
     }
 
     /// Plays what the sim noted since the last frame, as heard from the camera; and forgets it.
-    pub fn hear(&mut self, sounds: &mut Vec<Heard>, cam: &Camera, fw: usize, fh: usize) {
+    pub fn hear(&mut self, sounds: &mut Vec<Heard>, cam: &Camera, fw: usize, fh: usize, view: f32) {
         let mut started: Vec<Noise> = Vec::new();
         for h in sounds.drain(..) {
             if started.len() >= AT_ONCE || started.iter().filter(|&&n| n == h.noise).count() >= SAME_AT_ONCE {
                 continue;
             }
-            let Some((db, pan)) = heard_as(&h, cam, fw, fh) else { continue };
+            let Some((db, pan)) = heard_as(&h, cam, fw, fh, view) else { continue };
             if self.play(file_of(h.noise), db, pan) {
                 started.push(h.noise);
             }
@@ -352,14 +352,14 @@ mod tests {
     fn sounds_are_heard_where_the_camera_is() {
         let cam = Camera { x: 500.0, y: 500.0, zoom: 1 };
         let at = |x: f32, y: f32| Heard { noise: Noise::Bow, x, y, everywhere: false };
-        let (db, pan) = heard_as(&at(500.0, 500.0), &cam, 200, 100).unwrap();
+        let (db, pan) = heard_as(&at(500.0, 500.0), &cam, 200, 100, 1.0).unwrap();
         assert!(db.abs() < 0.01 && pan.abs() < 0.01);
-        let (db, pan) = heard_as(&at(598.0, 500.0), &cam, 200, 100).unwrap();
+        let (db, pan) = heard_as(&at(598.0, 500.0), &cam, 200, 100, 1.0).unwrap();
         assert!(db < -5.0 && pan > 0.7, "at the right edge: {db} dB, pan {pan}");
-        assert!(heard_as(&at(800.0, 500.0), &cam, 200, 100).is_none(), "off screen");
+        assert!(heard_as(&at(800.0, 500.0), &cam, 200, 100, 1.0).is_none(), "off screen");
         let far = Camera { zoom: 4, ..cam };
-        assert!(heard_as(&at(500.0, 500.0), &far, 200, 100).unwrap().0 < -7.0, "zoomed out");
+        assert!(heard_as(&at(500.0, 500.0), &far, 200, 100, 4.0).unwrap().0 < -7.0, "zoomed out");
         let horn = Heard { noise: Noise::Horn, x: 0.0, y: 0.0, everywhere: true };
-        assert_eq!(heard_as(&horn, &far, 200, 100), Some((0.0, 0.0)));
+        assert_eq!(heard_as(&horn, &far, 200, 100, 4.0), Some((0.0, 0.0)));
     }
 }

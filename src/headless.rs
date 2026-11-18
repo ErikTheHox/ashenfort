@@ -1731,16 +1731,19 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
         game.starved
     );
 
-    for zoom in ZOOMS {
-        let mut frame = Frame::new(480, 270);
+    // Each step of the wheel on a 1920 x 1080 screen at pixel size 4: the
+    // frame finer as it zooms out (`view_ladder`).
+    for (scale, zoom) in crate::render::view_ladder(4, 1) {
+        let (w, h) = (1920 / scale as usize, 1080 / scale as usize);
+        let mut frame = Frame::new(w, h);
         let cam = Camera { x: cx, y: cy, zoom };
         renderer.warm_up(game, &cam, &frame);
         let t = Instant::now();
         for _ in 0..30 {
             renderer.render(game, &cam, &mut frame, 1.0 / 60.0);
         }
-        println!("render ms at zoom 1:{zoom}: {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
-        save_png(&frame, &Path::new(&args.out).join(format!("bench_z{zoom}.png")), 2);
+        println!("render ms at {w}x{h}, 1:{zoom}: {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
+        save_png(&frame, &Path::new(&args.out).join(format!("bench_{w}_z{zoom}.png")), 1);
     }
 }
 

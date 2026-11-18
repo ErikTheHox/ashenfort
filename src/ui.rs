@@ -6,7 +6,7 @@ mod card;
 pub mod menu;
 use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
-use crate::render::{art, Camera, Frame, Renderer};
+use crate::render::{art, view_ladder, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
 use crate::sim::npc::{recipe, Cargo};
@@ -1515,6 +1515,14 @@ pub struct Session {
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
     /// twice as large; the menus and the top bar stay as they are.
     pub magnified: bool,
+    /// Screen pixels to a frame pixel: at the pixel-size setting (`pixel`),
+    /// for the view as it is (`scale`), and the fewest the screen allows
+    /// (`finest`) - zoomed out, the world is drawn finer (`view_ladder`).
+    pub pixel: u32,
+    pub scale: u32,
+    finest: u32,
+    /// Milliseconds the world took to draw, last frame.
+    pub drawn_ms: f32,
     /// Where the world is drawn while magnified.
     zoomed: Frame,
     /// Whether a house in hand settles into the plot beside a house (J toggles).
@@ -1662,6 +1670,10 @@ impl Session {
             game_menu: false,
             keys: Vec::new(),
             magnified: false,
+            pixel: PIXEL_SCALES[0],
+            scale: PIXEL_SCALES[0],
+            finest: 1,
+            drawn_ms: 0.0,
             zoomed: Frame::new(1, 1),
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
@@ -1959,7 +1971,7 @@ impl Session {
                     .flatten()
                     .and_then(|i| self.game.line_of(i))
                     .filter(|&l| self.game.lines[l as usize].as_ref().is_some_and(|l| l.kind.wall_line()));
-                let grab = 4.0 * self.cam.zoom.max(1) as f32;
+                let grab = 4.0 * self.view().max(1.0);
                 let confirm = input.keys.contains(&Key::Confirm);
                 // The cursor snaps to a remembered end of a wall near it.
                 let (px, py) = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab)).unwrap_or((wx, wy));
@@ -2037,7 +2049,7 @@ impl Session {
                 // was last given - it is never turned for the player.
                 let (x, y) = self.anchor.unwrap_or((wx, wy));
                 let (ax, ay) = (wx - x, wy - y);
-                if ax * ax + ay * ay > (3 * self.cam.zoom).pow(2) as f32 {
+                if ax * ax + ay * ay > (3.0 * self.view()).powi(2) {
                     self.angle = ay.atan2(ax);
                 } else {
                     self.angle += input.rotate * TURN_SPEED * dt;
@@ -2055,7 +2067,7 @@ impl Session {
                     Kind::Farm => free,
                     _ => self.game.fit_layout(free),
                 };
-                let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
+                let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3.0 * self.view()).powi(2)) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
                     free
@@ -2182,7 +2194,9 @@ impl Session {
             } else {
                 &mut *world
             };
+            let drawing = std::time::Instant::now();
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
+            self.drawn_ms = drawing.elapsed().as_secs_f32() * 1000.0;
             if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Tower)) {
                 self.draw_dead_route(target);
             }
@@ -2213,15 +2227,15 @@ impl Session {
             // In wall mode, the remembered ends of walls, to snap to: a small
             // square on each, the one the cursor snaps to filled.
             if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Moat)) {
-                let grab = 4.0 * self.cam.zoom.max(1) as f32;
+                let grab = 4.0 * self.view().max(1.0);
                 let snapped = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab));
                 for &p in &self.game.wall_nodes {
-                    let (fx, fy) = self.cam.to_frame(target.w, target.h, p.0, p.1);
+                    let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
                     let full = snapped == Some(p);
                     for dy in -1i32..=1 {
                         for dx in -1i32..=1 {
                             if full || dx != 0 || dy != 0 {
-                                target.blend(fx + dx, fy + dy, [150, 220, 250], 230);
+                                self.mark(target, at, (dx, dy), [150, 220, 250], 230);
                             }
                         }
                     }
@@ -2233,12 +2247,12 @@ impl Session {
                 let b = d.b.unwrap();
                 let mid = d.handle.unwrap_or(((d.a.0 + b.0) / 2.0, (d.a.1 + b.1) / 2.0));
                 for (p, diamond) in [(d.a, false), (b, false), (mid, true)] {
-                    let (fx, fy) = self.cam.to_frame(target.w, target.h, p.0, p.1);
+                    let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
                     for dy in -2i32..=2 {
                         for dx in -2i32..=2 {
                             let on = if diamond { dx.abs() + dy.abs() == 2 } else { dx.abs().max(dy.abs()) == 2 };
                             if on {
-                                target.put(fx + dx, fy + dy, [250, 230, 150]);
+                                self.mark(target, at, (dx, dy), [250, 230, 150], 256);
                             }
                         }
                     }
@@ -2258,9 +2272,9 @@ impl Session {
                 } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter) {
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
-                        let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
-                        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
-                            target.blend(fx + dx, fy + dy, [250, 220, 120], 200);
+                        let at = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
+                        for d in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                            self.mark(target, at, d, [250, 220, 120], 200);
                         }
                     }
                 }
@@ -2312,9 +2326,9 @@ impl Session {
                         target.blend(fx, fy, [120, 220, 120], 220);
                     }
                 }
-                let (fx, fy) = self.cam.to_frame(target.w, target.h, n.x, n.y);
-                for (ox, oy) in [(-3, -3), (3, -3), (-3, 3), (3, 3)] {
-                    target.blend(fx + ox, fy + oy, [250, 220, 120], 230);
+                let at = self.cam.to_frame(target.w, target.h, n.x, n.y);
+                for d in [(-3, -3), (3, -3), (-3, 3), (3, 3)] {
+                    self.mark(target, at, d, [250, 220, 120], 230);
                 }
             }
             // The rally flags and the spawn point; and a flag in hand.
@@ -2410,12 +2424,52 @@ impl Session {
         self.draw_detail(ui);
     }
 
+    /// The pixel-size setting and the fewest screen pixels a frame pixel may
+    /// be: when either changes, the view keeps its step on the ladder.
+    pub fn set_view(&mut self, pixel: u32, finest: u32) {
+        if (pixel, finest) != (self.pixel, self.finest) {
+            let i = self.level();
+            (self.pixel, self.finest) = (pixel, finest);
+            (self.scale, self.cam.zoom) = view_ladder(pixel, finest)[i];
+        }
+    }
+
+    /// The view's step on the ladder (`view_ladder`): the one it is on, or
+    /// the nearest at least as far out.
+    fn level(&self) -> usize {
+        let ladder = view_ladder(self.pixel, self.finest);
+        let view = self.cam.zoom as f32 / self.scale as f32;
+        ladder.iter().position(|&step| step == (self.scale, self.cam.zoom)).unwrap_or_else(|| ladder.iter().position(|&(s, z)| z as f32 / s as f32 >= view * 0.99).unwrap_or(ladder.len() - 1))
+    }
+
+    /// World pixels to a pixel of the setting's size on screen: how far out
+    /// the view is, whatever the frame's pixels.
+    pub fn view(&self) -> f32 {
+        self.cam.zoom as f32 * self.pixel as f32 / self.scale as f32
+    }
+
+    /// Frame pixels to a pixel of the setting's size.
+    fn fine(&self) -> i32 {
+        (self.pixel / self.scale).max(1) as i32
+    }
+
+    /// One pixel of a marker drawn over the world, `(dx, dy)` from `(fx,
+    /// fy)` in pixels of the setting's size: a block of `fine()` frame
+    /// pixels, so markers keep their size on screen when the world is drawn
+    /// finer. (`a` 256: opaque.)
+    pub(crate) fn mark(&self, frame: &mut Frame, (fx, fy): (i32, i32), (dx, dy): (i32, i32), c: [u8; 3], a: u32) {
+        let k = self.fine();
+        frame.rect_blend(fx + dx * k - k / 2, fy + dy * k - k / 2, k, k, c, a);
+    }
+
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
     fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), wheel: i32, dt: f32, fw: usize, fh: usize) {
-        // World pixels per screen pixel: half a pixel each when magnified.
+        // World pixels per frame pixel: half a pixel each when magnified.
+        // (The keys pan as fast on screen however fine the frame.)
         let z = self.cam.zoom as f32 / if self.magnified { 2.0 } else { 1.0 };
-        self.cam.x += input.pan.0 * 260.0 * z * dt;
-        self.cam.y += input.pan.1 * 260.0 * z * dt;
+        let pan = z * self.pixel as f32 / self.scale as f32;
+        self.cam.x += input.pan.0 * 260.0 * pan * dt;
+        self.cam.y += input.pan.1 * 260.0 * pan * dt;
 
         // Drag with the right or middle button. A right click that did not drag
         // puts the current tool away.
@@ -2440,18 +2494,24 @@ impl Session {
         }
         self.right_was_down = input.right_down;
 
-        // One step in past 1:1 doubles the pixels on screen; one step out undoes it.
-        if wheel > 0 && self.cam.zoom == ZOOMS[0] {
+        // A step on the ladder (`view_ladder`), the world under the mouse
+        // kept under it. One step in past the nearest doubles the pixels on
+        // screen; one step out undoes it.
+        let i = self.level();
+        if wheel > 0 && i == 0 {
             self.magnified = true;
         } else if wheel < 0 && self.magnified {
             self.magnified = false;
         } else if wheel != 0 {
-            let i = ZOOMS.iter().position(|&z| z == self.cam.zoom).unwrap_or(0) as i32;
-            let j = (i - wheel).clamp(0, ZOOMS.len() as i32 - 1);
+            let j = (i as i32 - wheel).clamp(0, ZOOMS.len() as i32 - 1) as usize;
             if j != i {
                 let before = self.cam.to_world(fw, fh, mx, my);
-                self.cam.zoom = ZOOMS[j as usize];
-                let after = self.cam.to_world(fw, fh, mx, my);
+                let (scale, zoom) = view_ladder(self.pixel, self.finest)[j];
+                // (The frame the window makes next, and the mouse on it.)
+                let (was, now) = (self.scale as i32, scale as i32);
+                let (nfw, nfh, nmx, nmy) = (fw as i32 * was / now, fh as i32 * was / now, mx * was / now, my * was / now);
+                (self.scale, self.cam.zoom) = (scale, zoom);
+                let after = self.cam.to_world(nfw as usize, nfh as usize, nmx, nmy);
                 self.cam.x += before.0 - after.0;
                 self.cam.y += before.1 - after.1;
             }
@@ -3000,16 +3060,16 @@ impl Session {
     fn draw_flags(&self, frame: &mut Frame, in_hand: Option<(f32, f32)>) {
         const BLUE: [u8; 3] = [60, 110, 220];
         let flag = |frame: &mut Frame, (x, y): (f32, f32), big: bool, cloth: [u8; 3]| {
-            let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
+            let at = self.cam.to_frame(frame.w, frame.h, x, y);
             let tall = if big { 9 } else { 6 };
             for dy in 0..tall {
-                frame.put(fx, fy - dy, [60, 46, 36]);
+                self.mark(frame, at, (0, -dy), [60, 46, 36], 256);
             }
             let (w, h) = if big { (5, 4) } else { (3, 3) };
             for dy in 0..h {
                 for dx in 1..=w {
                     let colour = if big && (dx + dy) % 2 == 0 { [236, 236, 240] } else { cloth };
-                    frame.put(fx + dx, fy - tall + 1 + dy, colour);
+                    self.mark(frame, at, (dx, -tall + 1 + dy), colour, 256);
                 }
             }
         };
