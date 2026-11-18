@@ -1687,6 +1687,8 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
 
     // Paced like real play at the top speed, so background work has the same
     // time to finish as it would in the game.
+    // (And, as in the window, a tick never waits for the background fields.)
+    game.never_wait = true;
     let total = if args.ticks == 0 { DAY_TICKS as u64 } else { args.ticks };
     let pace = std::time::Duration::from_secs_f64(1.0 / (TICKS_PER_SEC * SPEEDS[SPEEDS.len() - 1]) as f64);
     let mut times: Vec<f64> = Vec::with_capacity(total as usize);

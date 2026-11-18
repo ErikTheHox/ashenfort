@@ -347,6 +347,8 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                 }
             }
             Screen::Playing { session, saved_day, menu: None, note, was_paused } => {
+                // (In the window a tick never waits for the background work.)
+                session.game.never_wait = true;
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
                 audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h);
                 audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, get_frame_time().min(0.1));

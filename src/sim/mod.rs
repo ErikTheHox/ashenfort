@@ -167,6 +167,8 @@ struct Refresh {
     install_at: u64,
     rx: Receiver<(usize, u32, Field)>,
     jobs: usize,
+    /// How many have been installed so far (`Game::never_wait`).
+    got: usize,
 }
 
 /// The whole game, as a save keeps it (`save.rs`): the navigation grid and
@@ -386,6 +388,17 @@ pub struct Game {
     /// tick: `capacity` adds up every building, too slow for the hot paths.
     #[serde(with = "serde_big_array::BigArray")]
     rooms: [u32; GOODS],
+    /// The food the markets hold, counted once a tick.
+    #[serde(skip)]
+    market_food: u32,
+    /// In the game: never let a tick wait for the background fields - install
+    /// them as they finish. Off in tests and headless runs, which wait, so
+    /// they come out the same every time.
+    #[serde(skip)]
+    pub never_wait: bool,
+    /// Each children's gang's meeting point for its spell (`pick_play_spot`).
+    #[serde(skip)]
+    pub(crate) gang_spots: std::collections::HashMap<(u32, u64), (f32, f32)>,
     pub(crate) taverns: Vec<u16>,
     /// The wells, by their doors, for the children's buckets and the bucket lines.
     pub(crate) wells: Vec<(f32, f32)>,
@@ -557,6 +570,9 @@ impl Game {
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
             rooms: [0; GOODS],
+            market_food: 0,
+            gang_spots: Default::default(),
+            never_wait: false,
             taverns: Vec::new(),
             wells: Vec::new(),
             graveyards: Vec::new(),
@@ -585,12 +601,16 @@ impl Game {
         self.take_stock();
 
         if self.refresh.as_ref().is_some_and(|r| tick >= r.install_at) {
-            let done = self.refresh.take();
-            self.install(done);
+            let mut r = self.refresh.take();
+            if !self.install(&mut r) {
+                self.refresh = r;
+            }
         }
         if self.far_refresh.as_ref().is_some_and(|r| tick >= r.install_at) {
-            let done = self.far_refresh.take();
-            self.install(done);
+            let mut r = self.far_refresh.take();
+            if !self.install(&mut r) {
+                self.far_refresh = r;
+            }
         }
         if self.refresh.is_none() && (self.nav_dirty || tick >= self.next_refresh) {
             self.start_refresh();
@@ -670,8 +690,24 @@ impl Game {
         self.market = None;
         let mut hands = 0;
         // The stores' room, once a tick, and what of each good there is.
-        for c in 0..GOODS {
-            self.rooms[c] = self.capacity(Cargo::ALL[c]);
+        // (In one pass over the buildings, not one per good.)
+        self.rooms = [0; GOODS];
+        self.market_food = 0;
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref() else { continue };
+            if (b.built && self.hall != Some(i as u16)) || self.hall == Some(i as u16) {
+                for c in 0..GOODS {
+                    self.rooms[c] += b.room(c);
+                }
+            }
+            if b.kind() == Kind::Market {
+                self.market_food += Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum::<u32>();
+            }
+        }
+        if self.hall.is_none() {
+            for c in 0..GOODS {
+                self.rooms[c] += HALL_STORE[c];
+            }
         }
         let have: Vec<u32> = Cargo::ALL.iter().map(|&c| self.stock(c)).collect();
         // A full load to fetch, with room for it in the stores.
@@ -731,8 +767,44 @@ impl Game {
 
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
-        let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather_armour, s.mail, s.swords, s.wood_arrows, s.iron_ore, s.leather, s.bolts][cargo as usize]
+        match cargo {
+            Cargo::Food => self.food,
+            Cargo::Wood => self.wood,
+            Cargo::Stone => self.stone,
+            Cargo::Coal => self.coal,
+            Cargo::Iron => self.iron,
+            Cargo::Hemp => self.hemp,
+            Cargo::Hops => self.hops,
+            Cargo::Honey => self.honey,
+            Cargo::Meat => self.meat,
+            Cargo::Milk => self.milk,
+            Cargo::Hides => self.hides,
+            Cargo::Grain => self.grain,
+            Cargo::Flour => self.flour,
+            Cargo::Bread => self.bread,
+            Cargo::Tools => self.tools,
+            Cargo::Yarn => self.yarn,
+            Cargo::Water => self.water,
+            Cargo::Fish => self.fish,
+            Cargo::Potatoes => self.potatoes,
+            Cargo::Barley => self.barley,
+            Cargo::Ale => self.ale,
+            Cargo::Hay => self.hay,
+            Cargo::Barrels => self.barrels,
+            Cargo::Carts => self.carts,
+            Cargo::HorseCarts => self.horse_carts,
+            Cargo::Bows => self.bows,
+            Cargo::Arrows => self.arrows,
+            Cargo::Spears => self.spears,
+            Cargo::Shields => self.shields,
+            Cargo::LeatherArmour => self.leather_armour,
+            Cargo::Mail => self.mail,
+            Cargo::Swords => self.swords,
+            Cargo::WoodArrows => self.wood_arrows,
+            Cargo::Bolts => self.bolts,
+            Cargo::IronOre => self.iron_ore,
+            Cargo::Leather => self.leather,
+        }
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -1182,8 +1254,9 @@ impl Game {
 
     /// Everything in store that can be eaten. Wheat and flour will do as
     /// porridge, but a bakery makes three loaves of two measures of flour.
+    /// (What the markets hold is counted once a tick, in `take_stock`.)
     pub fn edible(&self) -> u32 {
-        Cargo::EDIBLE.iter().map(|&c| self.stock(c) + self.at_markets(c)).sum()
+        Cargo::EDIBLE.iter().map(|&c| self.stock(c)).sum::<u32>() + self.market_food
     }
 
     /// How much of something the markets hold between them.
@@ -1985,7 +2058,9 @@ impl Game {
         let in_turn = (0..hubs.len()).map(|k| &hubs[(self.round_robin + k) % hubs.len()]);
         let mut taken_in_turn = 0;
         for (turn, &i) in stale.map(|i| (false, i)).chain(in_turn.map(|i| (true, i))) {
-            if chosen.len() > HUB_FIELDS_PER_ROUND {
+            // (Those only worn by feet since, a few a round: the roads pull
+            // traffic a little later, which nobody sees.)
+            if chosen.len() > HUB_FIELDS_PER_ROUND || (turn && taken_in_turn >= HUB_FIELDS_IN_TURN) {
                 break;
             }
             taken_in_turn += turn as usize;
@@ -2004,11 +2079,11 @@ impl Game {
             self.hub_dirty[i] = false;
             let (goal, radius, serial) = self.hub_goal(i);
             let (snapshot, tx, n) = (snapshot.clone(), tx.clone(), self.nav.n);
-            rayon::spawn(move || {
+            background().spawn(move || {
                 let _ = tx.send((i, serial, build_field(&snapshot, n, goal, Some(radius))));
             });
         }
-        self.refresh = Some(Refresh { install_at: self.clock.tick + NAV_INSTALL_DELAY, rx, jobs: chosen.len() });
+        self.refresh = Some(Refresh { install_at: self.clock.tick + NAV_INSTALL_DELAY, rx, jobs: chosen.len(), got: 0 });
     }
 
     /// Starts rebuilding the town hall's map-wide field. It is large, so it
@@ -2021,20 +2096,30 @@ impl Game {
         let dead = self.nav.dead_costs();
         let (tx, rx) = channel();
         let tx2 = tx.clone();
-        rayon::spawn(move || {
+        background().spawn(move || {
             let _ = tx.send((FAR, serial, build_field(&snapshot, n, goal, None)));
         });
-        rayon::spawn(move || {
+        background().spawn(move || {
             let _ = tx2.send((DEAD_FAR, serial, build_field(&dead, n, goal, None)));
         });
-        self.far_refresh = Some(Refresh { install_at: self.clock.tick + FAR_INSTALL_DELAY, rx, jobs: 2 });
+        self.far_refresh = Some(Refresh { install_at: self.clock.tick + FAR_INSTALL_DELAY, rx, jobs: 2, got: 0 });
     }
 
     /// Installs finished fields. Always at the same tick, in the same order,
     /// waiting for stragglers if need be, so timing never changes the outcome.
-    fn install(&mut self, refresh: Option<Refresh>) {
-        let Some(r) = refresh else { return };
-        let mut done: Vec<(usize, u32, Field)> = (0..r.jobs).map(|_| r.rx.recv().expect("field job finished")).collect();
+    /// In the game (`never_wait`) whatever has finished is installed and
+    /// the rest waits for a later tick, so a tick never stalls on them: the
+    /// villagers go by a field a moment older, which nobody can see. False
+    /// while some are still to come.
+    fn install(&mut self, refresh: &mut Option<Refresh>) -> bool {
+        let Some(r) = refresh.as_mut() else { return true };
+        let mut done: Vec<(usize, u32, Field)> = if self.never_wait {
+            r.rx.try_iter().collect()
+        } else {
+            (r.got..r.jobs).map(|_| r.rx.recv().expect("field job finished")).collect()
+        };
+        r.got += done.len();
+        let finished = r.got >= r.jobs;
         done.sort_by_key(|d| d.0);
         for (i, serial, field) in done {
             if i == FAR {
@@ -2045,6 +2130,7 @@ impl Game {
                 self.fields[i] = Some(field);
             }
         }
+        finished
     }
 
     /// Lets farms follow the calendar: when to sow, when to reap. A farm about
@@ -2062,6 +2148,12 @@ impl Game {
                 chosen[s.crop as usize] += 1;
             }
         }
+        // (Worked out once, not once a farm: it adds up every store.)
+        let hay_wanted = self.hay < self.hay_target();
+        // The farms whose calendar is to be looked at, with their land: done
+        // after, all at once on every core - each looks only at the map and
+        // its own fields, and a harvest day starts hundreds of sweeps at once.
+        let mut calendars: Vec<(usize, (Vec<(f32, f32)>, i32))> = Vec::new();
         for i in 0..self.buildings.len() {
             let Some(b) = self.buildings[i].as_ref().filter(is_farm) else { continue };
             let (x, y) = (b.pose.x, b.pose.y);
@@ -2071,7 +2163,6 @@ impl Game {
             // trees in the way as they sow.)
             let choice = choosing.then(|| self.pick_crop(x, y, i as u16, &mut chosen));
             let land = self.farm_land(x, y, Some(i as u16));
-            let hay_wanted = self.hay < self.hay_target();
             let no_wood = self.wood == 0;
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
@@ -2118,7 +2209,7 @@ impl Game {
                     sweep.task = Task::Idle;
                 }
                 if !sweep.fencing() && (no_wood || sowing) {
-                    sweep.farm_calendar(&b.pose, &self.world, land, season, year, day, yf);
+                    calendars.push((i, land));
                     continue;
                 }
                 // The fields idle and wood to hand: on with a fence left half built.
@@ -2136,8 +2227,30 @@ impl Game {
                 continue;
             }
             // Every farm grows a crop, those that keep animals too.
-            sweep.farm_calendar(&b.pose, &self.world, land, season, year, day, yf);
+            calendars.push((i, land));
         }
+        // (Each farm looks at its calendar every FARM_CALENDAR_SPREAD calls, at
+        // its own turn - so the sweeps a new day starts are spread out over
+        // a minute or so, not all begun in one tick. Nobody can tell.)
+        let turn = self.clock.tick / 20;
+        calendars.retain(|(i, _)| (*i as u64 + turn).is_multiple_of(FARM_CALENDAR_SPREAD));
+        use rayon::prelude::*;
+        let world = &self.world;
+        let mut jobs: Vec<(&mut Building, (Vec<(f32, f32)>, i32))> = Vec::with_capacity(calendars.len());
+        let mut lands = calendars.into_iter().peekable();
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            if lands.peek().is_some_and(|(k, _)| *k == i)
+                && let (Some(b), Some((_, land))) = (b.as_mut(), lands.next())
+            {
+                jobs.push((b, land));
+            }
+        }
+        jobs.into_par_iter().for_each(|(b, land)| {
+            let pose = b.pose;
+            if let Some(sweep) = b.sweep.as_mut() {
+                sweep.farm_calendar(&pose, world, land, season, year, day, yf);
+            }
+        });
     }
 
     /// What a farm should do this year. Food comes first, but not all of one
@@ -2915,4 +3028,16 @@ fn nearest(list: &[u16], buildings: &[Option<Building>], fields: &[Option<Field>
         }
     }
     best
+}
+
+/// The threads the flow fields are worked out on, in the background: a pool
+/// of their own, so a long job (the map-wide field takes seconds) never
+/// holds up the work the tick and the frame do on the shared pool - which
+/// would otherwise wait behind it.
+fn background() -> &'static rayon::ThreadPool {
+    static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
+    POOL.get_or_init(|| {
+        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+        rayon::ThreadPoolBuilder::new().num_threads((cores / 2).max(1)).thread_name(|k| format!("fields-{k}")).build().expect("the fields' threads")
+    })
 }

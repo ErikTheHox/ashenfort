@@ -142,6 +142,9 @@ pub const FAR_REFRESH_TICKS: u64 = 1800;
 pub const FAR_INSTALL_DELAY: u64 = 1200;
 /// Most windowed fields rebuilt per refresh round.
 pub const HUB_FIELDS_PER_ROUND: usize = 96;
+/// Of those, at most HUB_FIELDS_IN_TURN a round that only feet have changed since (roads worn):
+/// those whose ground changed (a building placed) come first and are not limited by it.
+pub const HUB_FIELDS_IN_TURN: usize = 8;
 /// A straight chord replaces a grid path when it costs at most this factor more.
 pub const CHORD_SLACK: f32 = 1.05;
 
@@ -1226,3 +1229,11 @@ pub const MAX_SMOKE: usize = 4000;
 /// Q and E turn a building in hand smoothly, TURN_SPEED radians a second
 /// (about a quarter turn).
 pub const TURN_SPEED: f32 = 1.6;
+
+/// Of each frame, at most this many milliseconds are spent ticking the game; when more are owed
+/// the game runs slower instead of the frame rate dropping.
+pub const TICK_BUDGET_MS: f32 = 8.0;
+
+/// A farm looks at its calendar every FARM_CALENDAR_SPREAD rounds of 20 ticks, at its own turn,
+/// so a new day's sweeps are spread out rather than all begun in one tick.
+pub const FARM_CALENDAR_SPREAD: u64 = 4;

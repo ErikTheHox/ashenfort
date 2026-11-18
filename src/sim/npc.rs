@@ -3629,8 +3629,27 @@ impl Game {
         }
         let (gx, gy) = ((door.0 / GANG_PATCH) as u32, (door.1 / GANG_PATCH) as u32);
         // Where the gang is headed: a new spot every GANG_TICKS, on the
-        // most trodden ground among a few tried around the patch.
+        // most trodden ground among a few tried around the patch - worked
+        // out once for the gang, not by each of its children.
         let centre = ((gx as f32 + 0.5) * GANG_PATCH, (gy as f32 + 0.5) * GANG_PATCH);
+        let mid = match self.gang_spots.get(&(gang, epoch)) {
+            Some(&m) => m,
+            None => {
+                let m = self.gang_spot(gang, epoch, centre);
+                if self.gang_spots.len() > 4096 {
+                    self.gang_spots.clear();
+                }
+                self.gang_spots.insert((gang, epoch), m);
+                m
+            }
+        };
+        self.play_about(n, gang, epoch, mid, door);
+    }
+
+    /// A gang's meeting point for its spell: the most trodden open ground of
+    /// a few tried about its patch - or, every other time, by a site where
+    /// people are building, to watch.
+    fn gang_spot(&self, gang: u32, epoch: u64, centre: (f32, f32)) -> (f32, f32) {
         let mut best = (centre, 0u8);
         for k in 0..6 {
             let h = hash2(gang, epoch as u32, k);
@@ -3656,7 +3675,12 @@ impl Game {
                 best = (by, u8::MAX);
             }
         }
-        let (mid, slot) = (best.0, (n.id / GANGS) % 6);
+        best.0
+    }
+
+    /// A child's own place about its gang's meeting point, by the game played.
+    fn play_about(&mut self, n: &mut Npc, gang: u32, epoch: u64, mid: (f32, f32), door: (f32, f32)) {
+        let slot = (n.id / GANGS) % 6;
         let play = self.play_of(gang, epoch / PLAY_SPELL);
         // Each child's own place about the meeting point, shifting a little as they run.
         let own = hash2(n.id, (self.clock.tick / 60) as u32, 21);
