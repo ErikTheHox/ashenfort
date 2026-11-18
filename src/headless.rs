@@ -224,7 +224,7 @@ pub fn run(args: &Args) {
                     / homes.len().max(1) as f32;
                 println!("house spacing {near:.0}");
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -235,6 +235,7 @@ pub fn run(args: &Args) {
                     count(Kind::Farm),
                     count(Kind::FirePit),
                     count(Kind::Woodcutter),
+                    count(Kind::Forager),
                     count(Kind::Hunter),
                     count(Kind::Warehouse),
                     count(Kind::Tavern),
@@ -260,6 +261,9 @@ pub fn run(args: &Args) {
                     game.sites.len(),
                     game.edible(),
                     game.fish,
+                    game.meat,
+                    game.hides,
+                    game.leather,
                     game.bread,
                     game.wood,
                     game.coal,
@@ -315,6 +319,20 @@ pub fn run(args: &Args) {
         "life" => life(&mut renderer, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
+        "menus" => {
+            // The title menu (the mouse on NEW GAME) and the loading screen
+            // part way through making the world.
+            use crate::ui::menu::{draw_backdrop, draw_loading, title_menu, NEW_GAME};
+            let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+            draw_backdrop(&mut frame);
+            ui.clear();
+            title_menu().draw(&mut ui, Some(NEW_GAME));
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("title.png"), 1);
+            ui.clear();
+            draw_loading(&mut ui, 0.45, "SHAPING THE GROUND");
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("loading.png"), 1);
+            return;
+        }
         "gallery" => gallery(args),
         "farms" => {
             // Three farms side by side, sharing the land between them, at the
@@ -594,8 +612,8 @@ pub fn run(args: &Args) {
         }
         "workshops" => {
             // The workshops with work yards at work - smithy, weaponsmith,
-            // smelter, carpenter, leatherworker - the workers on their rounds;
-            // a smithy turned and mirrored.
+            // smelter, carpenter, leatherworker, tannery - the workers on
+            // their rounds; a smithy turned and mirrored.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 150.5, dx: 0.0, dy: 1.0 });
@@ -608,6 +626,7 @@ pub fn run(args: &Args) {
                 let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodcutter, x, y: 420.5, dx: 0.0, dy: -1.0 });
             }
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x: 430.5, y: 200.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x: 450.5, y: 300.5, dx: 0.0, dy: 1.0 });
             let shops = [
                 Pose { mirror: false, span: 0, kind: Kind::Smithy, x: 200.5, y: 300.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Weaponsmith, x: 290.5, y: 300.5, dx: 0.0, dy: 1.0 },
@@ -615,6 +634,7 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 0, kind: Kind::Smelter, x: 200.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Carpenter, x: 300.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Leatherworker, x: 380.5, y: 450.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Tannery, x: 100.5, y: 300.5, dx: 0.0, dy: 1.0 },
             ];
             let mut placed = Vec::new();
             for p in shops {
@@ -662,6 +682,8 @@ pub fn run(args: &Args) {
                 save_png(&frame, &Path::new(&args.out).join(format!("smiths_{k}.png")), 6);
                 renderer.render(&game, &Camera { x: 295.0, y: 440.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
                 save_png(&frame, &Path::new(&args.out).join(format!("workshops_{k}.png")), 6);
+                renderer.render(&game, &Camera { x: 110.0, y: 300.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
+                save_png(&frame, &Path::new(&args.out).join(format!("tannery_{k}.png")), 6);
             }
         }
         "market" => {
@@ -1739,6 +1761,7 @@ fn ui_shots(game: Game, args: &Args) {
     for (tool, mx, my, name) in [
         (Kind::Farm, 250, 70, "farm_aura"),
         (Kind::Farm, 60, 120, "farm_aura_2"),
+        (Kind::Forager, 260, 120, "forager"),
         (Kind::Hunter, 260, 120, "hunter"),
         (Kind::Mine, 200, 50, "mine"),
         (Kind::CoalMine, 230, 120, "coal_mine"),
@@ -1802,7 +1825,7 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place TOWN HALL: {e}");
     }
-    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Hunter];
+    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();

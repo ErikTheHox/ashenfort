@@ -8,6 +8,7 @@ use final_defense::config::*;
 use final_defense::headless::build_village;
 use final_defense::render::Frame;
 use final_defense::sim::building::Kind;
+use final_defense::ui::menu::{draw_backdrop, draw_loading, title_menu, NEW_GAME, QUIT};
 use final_defense::ui::{Input, Key, Session, Tool};
 use macroquad::color::{BLACK, WHITE};
 use macroquad::input::{is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
@@ -56,7 +57,8 @@ fn read_input(scale: f32) -> Input {
         (KeyCode::F, Key::Flip(-1)),
         (KeyCode::P, Key::Tool(Tool::Build(Kind::FirePit))),
         (KeyCode::L, Key::Tool(Tool::Build(Kind::Woodcutter))),
-        (KeyCode::U, Key::Tool(Tool::Build(Kind::Hunter))),
+        (KeyCode::U, Key::Tool(Tool::Build(Kind::Forager))),
+        (KeyCode::Key9, Key::Tool(Tool::Build(Kind::Hunter))),
         (KeyCode::Slash, Key::Tool(Tool::Build(Kind::Mine))),
         (KeyCode::C, Key::Tool(Tool::Build(Kind::CoalMine))),
         (KeyCode::I, Key::Tool(Tool::Build(Kind::IronMine))),
@@ -114,8 +116,27 @@ fn read_input(scale: f32) -> Input {
     }
 }
 
+/// What the window shows: the title menu, the loading screen while a world
+/// is made, or the game.
+enum Screen {
+    Title,
+    Loading(std::sync::mpsc::Receiver<Session>),
+    Playing(Box<Session>),
+}
+
+/// A new game: its world made on a thread of its own while the loading
+/// screen shows how far it has got.
+fn new_game(size: usize, seed: u64) -> Screen {
+    final_defense::world::progress(0.0, "");
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(Session::new(size, seed));
+    });
+    Screen::Loading(rx)
+}
+
 async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
-    let mut session = Session::new(size, seed);
+    let mut screen = if selftest.is_some() { new_game(size, seed) } else { Screen::Title };
     let mut frame = Frame::new(1, 1);
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
     let mut texture: Option<Texture2D> = None;
@@ -123,11 +144,6 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
     let mut scale_ix = 0;
     let mut fullscreen = false;
     let mut frames = 0u32;
-    if selftest.is_some() {
-        let c = size as f32 / 2.0;
-        build_village(&mut session.game, c, c);
-        session.speed = SPEEDS.len() - 1;
-    }
     loop {
         let started = Instant::now();
         if is_key_pressed(KeyCode::F2) {
@@ -155,7 +171,50 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
             ui_texture = None;
         }
 
-        session.frame(&read_input(scale), get_frame_time().min(0.1), &mut frame, &mut ui);
+        let mut next = None;
+        match &mut screen {
+            Screen::Title => {
+                draw_backdrop(&mut frame);
+                ui.clear();
+                let menu = title_menu();
+                let input = read_input(scale);
+                let over = menu.hit(&ui, input.mx, input.my);
+                menu.draw(&mut ui, over);
+                if input.left_pressed {
+                    match over {
+                        Some(NEW_GAME) => next = Some(new_game(size, seed)),
+                        Some(QUIT) => return,
+                        _ => {}
+                    }
+                }
+            }
+            Screen::Loading(rx) => {
+                draw_backdrop(&mut frame);
+                ui.clear();
+                let (done, what) = final_defense::world::PROGRESS.lock().map_or((0.0, ""), |p| *p);
+                draw_loading(&mut ui, done, what);
+                match rx.try_recv() {
+                    Ok(mut session) => {
+                        if selftest.is_some() {
+                            let c = size as f32 / 2.0;
+                            build_village(&mut session.game, c, c);
+                            session.speed = SPEEDS.len() - 1;
+                        }
+                        next = Some(Screen::Playing(Box::new(session)));
+                    }
+                    // Making the world failed: back to the title rather than waiting forever.
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => next = Some(Screen::Title),
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                }
+            }
+            Screen::Playing(session) => {
+                session.frame(&read_input(scale), get_frame_time().min(0.1), &mut frame, &mut ui);
+                frames += 1;
+            }
+        }
+        if let Some(s) = next {
+            screen = s;
+        }
 
         let tex = texture.get_or_insert_with(|| {
             let t = Texture2D::from_rgba8(fw as u16, fh as u16, frame.bytes());
@@ -176,9 +235,9 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
         let dest = vec2(uw as f32 * UI_SCALE as f32 / dpi, uh as f32 * UI_SCALE as f32 / dpi);
         draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
 
-        frames += 1;
         if let Some(path) = &selftest
             && frames == 240
+            && let Screen::Playing(session) = &screen
         {
             get_screen_data().export_png(path);
             println!("selftest: {} frames, {} villagers, wrote {path}", frames, session.game.npcs.len());

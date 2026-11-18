@@ -336,7 +336,7 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
 pub fn stable_wants(troop: Arm, c: Cargo) -> bool {
     kit(troop).iter().any(|&(k, _)| k == c)
         || matches!(c, Cargo::Hay | Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat)
-        || (troop.bow() && matches!(c, Cargo::Arrows | Cargo::WoodArrows | Cargo::Leather))
+        || (troop.bow() && matches!(c, Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour))
         || (!troop.bow() && c == Cargo::Mail)
 }
 
@@ -663,7 +663,7 @@ impl Game {
         if self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_none() {
             return;
         }
-        let order = if s.arm.bow() { [(Cargo::Leather, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::Leather, 1)] };
+        let order = if s.arm.bow() { [(Cargo::LeatherArmour, 1), (Cargo::Mail, 2)] } else { [(Cargo::Mail, 2), (Cargo::LeatherArmour, 1)] };
         let g = s.garrison;
         if let Some((c, worn)) = order.into_iter().find(|&(c, _)| self.take(g, c, 1) == 1) {
             self.tally(c, 0, 1);
