@@ -968,6 +968,7 @@ fn wooden_arrows_without_iron() {
 fn a_company_is_hired_and_meets_at_its_rally_point() {
     use final_defense::sim::war::{Duty, Order};
     let mut game = bare_game(33);
+    game.camping = false;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
@@ -1956,6 +1957,7 @@ fn a_company_keeps_its_order() {
     let setup = || {
         let mut game = Game::with_world(World::blank(2048), 47);
         game.autonomy = false;
+        game.camping = false;
         game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
         for y in [960.0, 990.0, 1060.0, 1090.0] {
             game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
@@ -2031,6 +2033,7 @@ fn companies_join_and_are_rehired() {
     use final_defense::sim::war::Duty;
     let mut game = Game::with_world(World::blank(1024), 49);
     game.autonomy = false;
+    game.camping = false;
     game.place_built(pose(Kind::TownHall, 400.0, 512.0, 0.0, 1.0)).unwrap();
     for y in [450.0, 480.0, 550.0, 580.0] {
         game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
@@ -2103,19 +2106,20 @@ fn stationed_soldiers_camp_and_are_supplied() {
     for _ in 0..2 * DAY_TICKS {
         game.tick();
         if pitched.is_none() && let Some(c) = camp(&game) {
-            let (_, evening, _) = game.clock.schedule();
-            assert!(game.clock.day_frac() >= evening, "the camp is pitched at nightfall");
+            let (wake, evening, _) = game.clock.schedule();
+            let t = game.clock.day_frac();
+            assert!(t >= evening || t < wake, "the camp is pitched between nightfall and morning");
             pitched = Some(c);
         }
     }
-    let c = pitched.expect("a field camp should have been pitched") as u16;
+    let c = pitched.expect("a kitchen tent should have been pitched") as u16;
     let b = game.buildings[c as usize].as_ref().unwrap();
-    assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < 60.0, "by the rally point");
+    assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < CAMP_REACH + 40.0, "near the rally point");
     assert!(b.goods[Cargo::Water as usize] > 0 || game.flow[Cargo::Water as usize][1] > 0, "water hauled out to it");
     assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
     game.apply(Command::Home(game.companies[0].id)).unwrap();
-    run(&mut game, DAY_TICKS + 10);
-    assert!(camp(&game).is_none(), "sent home, the camp is struck");
+    run(&mut game, DAY_TICKS * CAMP_LEFT_DAYS + 10);
+    assert!(camp(&game).is_none() && game.war_camps.is_empty(), "sent home, the camp is struck, its kitchen tent emptied and taken down");
 }
 
 /// With the stand-in for the player on, a village nobody plays raises a
@@ -3417,6 +3421,7 @@ fn a_farms_silo_and_shed_go_where_there_is_room() {
 fn walled_company(seed: u64) -> (Game, u16, u32) {
     let mut game = Game::with_world(World::blank(1024), seed);
     game.autonomy = false;
+    game.camping = false;
     game.place_built(pose(Kind::TownHall, 400.0, 600.0, 0.0, 1.0)).unwrap();
     for y in [540.0, 570.0, 640.0, 670.0] {
         game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
@@ -3554,4 +3559,233 @@ fn soldiers_on_foot_go_by_the_gatehouse() {
     assert!((a.0 - 300.0).hypot(a.1 - 200.0) < 3.0, "got there: {a:?}");
     assert!(by_gate, "through the gatehouse");
     assert!(game.soldiers.iter().all(|s| s.y < 290.0), "all beyond the wall");
+}
+
+/// A company out at its post: at nightfall its soldiers pitch a camp behind
+/// the line - a tent for every four facing a fire, a kitchen tent and a
+/// wood pile - and by night all but the watch are asleep in the tents; at
+/// dawn they are back in the line. Nobody jumps.
+#[test]
+fn a_company_makes_camp_at_nightfall() {
+    use final_defense::sim::war::Duty;
+    let mut game = Game::with_world(World::blank(2048), 91);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 10)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let n = game.soldiers.len();
+    assert!(n >= 8, "the company raised: {n}");
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    let mut slept = 0;
+    // On through the night to the next morning.
+    let day = game.clock.day();
+    while game.clock.day() == day || game.clock.day_frac() < 0.35 {
+        game.tick();
+        for s in &game.soldiers {
+            if let Some(&(px, py)) = last.get(&s.id) {
+                assert!((s.x - px).hypot(s.y - py) <= s.speed() + 0.01, "soldier {} jumped", s.id);
+            }
+            last.insert(s.id, (s.x, s.y));
+        }
+        slept = slept.max(game.soldiers.iter().filter(|s| s.duty == Duty::Asleep).count());
+        if game.clock.day() > day && game.clock.day_frac() < 0.1 && game.clock.tick % 600 == 0 {
+            let camp = game.war_camps.first().expect("a camp");
+            assert!(camp.pitched(), "pitched by midnight");
+        }
+    }
+    let camp = game.war_camps.first().expect("a camp");
+    let c = &game.companies[0];
+    let tents: Vec<u16> = camp.built(Kind::Tent).collect();
+    let fires: Vec<u16> = camp.built(Kind::CampFire).collect();
+    assert_eq!(tents.len(), n.div_ceil(4), "a tent for every four");
+    assert!(!fires.is_empty() && camp.built(Kind::FieldCamp).count() == 1 && camp.built(Kind::WoodPile).count() == 1, "fires, a kitchen tent and a wood pile");
+    let at = |i: u16| { let b = game.buildings[i as usize].as_ref().unwrap(); (b.pose.x, b.pose.y, b.pose.dx, b.pose.dy) };
+    for &t in &tents {
+        let (x, y, dx, dy) = at(t);
+        let f = fires.iter().map(|&f| at(f)).min_by(|a, b| (a.0 - x).hypot(a.1 - y).total_cmp(&(b.0 - x).hypot(b.1 - y))).unwrap();
+        let (fx, fy) = (f.0 - x, f.1 - y);
+        let d = fx.hypot(fy);
+        assert!((fx * dx + fy * dy) / d > 0.9, "tent {t} faces its fire");
+    }
+    let (cx, cy) = camp.centre;
+    assert!((cx - c.post.0) * c.facing.0 + (cy - c.post.1) * c.facing.1 < 0.0, "behind the line");
+    assert_eq!(slept, n - 2, "all but the watch of two asleep in the night");
+    assert!(game.soldiers.iter().all(|s| s.duty == Duty::Line), "up in the morning");
+    for (p, id) in c.members.iter().enumerate() {
+        let s = game.soldiers.iter().find(|s| s.id == *id).unwrap();
+        let at = game.place_in(0, p);
+        assert!((s.x - at.0).hypot(s.y - at.1) < 3.0, "soldier {id} back in its place in the line");
+    }
+}
+
+/// A spearmen's company of ten raised in a barracks and out at its post at
+/// (900, 1024), facing east, by the afternoon; `ground` first makes the
+/// land (trees, say). The company's id.
+fn posted_company(seed: u64, ground: impl Fn(&mut World)) -> (Game, u32) {
+    let mut world = World::blank(2048);
+    ground(&mut world);
+    let mut game = Game::with_world(world, seed);
+    game.autonomy = false;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 680.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 10)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    let id = game.companies[0].id;
+    (game, id)
+}
+
+/// On to the middle of the coming night.
+fn to_midnight(game: &mut Game) {
+    let day = game.clock.day();
+    while game.clock.day() == day {
+        game.tick();
+    }
+}
+
+/// Behind a company posted at the edge of a wood the camp goes to a
+/// clearing near by, if there is one. With none, it goes up in the wood:
+/// the trees on its ground are felled first, and their wood stacked on the
+/// pile, and the fires are lit.
+#[test]
+fn a_camp_goes_to_a_clearing_or_fells_its_trees() {
+    let clearing = (855.0f32, 979.0f32);
+    let wood = |open: bool| {
+        move |w: &mut World| {
+            for y in (920..1130).step_by(7) {
+                for x in (745..885).step_by(7) {
+                    let (x, y) = (x as f32, y as f32);
+                    if !open || (x - clearing.0).hypot(y - clearing.1) > 45.0 {
+                        w.plant(x, y, 3.0);
+                    }
+                }
+            }
+        }
+    };
+    let (mut game, _) = posted_company(92, wood(true));
+    to_midnight(&mut game);
+    let c = game.war_camps.first().expect("a camp").centre;
+    assert!((c.0 - clearing.0).hypot(c.1 - clearing.1) < 20.0, "in the clearing: {c:?}");
+    let (mut game, _) = posted_company(93, wood(false));
+    to_midnight(&mut game);
+    let camp = game.war_camps.first().expect("a camp in the wood");
+    assert!(camp.pitched() && camp.built(Kind::Tent).count() >= 2, "pitched in the wood");
+    for p in camp.pieces.iter().filter(|p| p.built.is_some()) {
+        let mut leafy = 0;
+        p.pose.pixels(0.0, |x, y, _, _| leafy += (game.world.canopy[game.world.idx(x as usize, y as usize)] != 0) as u32);
+        assert_eq!(leafy, 0, "no tree left standing on the {:?}", p.pose.kind);
+    }
+    let lit = camp.built(Kind::CampFire).all(|f| game.buildings[f as usize].as_ref().unwrap().heat > 0);
+    assert!(lit, "the fires lit with the wood felled");
+}
+
+/// A company in camp, moved, strikes its tents and puts out its fires
+/// before it leaves its post. And none is made with the dead in reach.
+#[test]
+fn a_camp_is_struck_before_the_company_moves() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let (mut game, c) = posted_company(94, |_| {});
+    to_midnight(&mut game);
+    assert!(game.war_camps.first().is_some_and(|k| k.pitched() && k.standing()), "in camp");
+    game.apply(Command::Move(c, (900.0, 1300.0))).unwrap();
+    let mut moved = false;
+    for _ in 0..2000u32 {
+        let standing = game.camp_of(c).is_some_and(|k| game.war_camps[k].standing());
+        game.tick();
+        let a = game.companies[0].anchor;
+        if !moved && (a.0 - 900.0).hypot(a.1 - 1024.0) > 0.5 {
+            moved = true;
+            assert!(!standing, "moving off with tents standing");
+        }
+    }
+    assert!(moved, "the tents struck, and off");
+    let a = game.companies[0].anchor;
+    assert!((a.0 - 900.0).hypot(a.1 - 1300.0) < 3.0, "and then off where it was sent");
+    // The dead 300 px off: no camp.
+    let (mut game, _) = posted_company(95, |_| {});
+    game.skeletons.push(Skeleton { id: 0, x: 1200.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false });
+    game.companies[0].order = final_defense::sim::war::Order::Hold;
+    let day = game.clock.day();
+    while game.clock.day() == day {
+        game.skeletons[0].x = 1200.0;
+        game.tick();
+    }
+    assert!(game.war_camps.is_empty(), "no camp with the dead in reach");
+}
+
+/// Bowmen out of arrows get more from their camp's kitchen tent, and never
+/// walk off to a store elsewhere.
+#[test]
+fn bowmen_take_arrows_only_from_their_camp() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    use final_defense::sim::war::Duty;
+    let mut game = Game::with_world(World::blank(1024), 96);
+    game.autonomy = false;
+    game.camping = false;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 400.0, 512.0, 0.0, 1.0)).unwrap();
+    for y in [450.0, 480.0, 550.0, 580.0] {
+        game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Archery, 480.0, 512.0, -1.0, 0.0)).unwrap();
+    let supply = game.place_built(pose(Kind::ArrowSupply, 620.0, 560.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Bows, Cargo::Arrows] {
+        game.put(g, c, 20);
+    }
+    game.put(supply, Cargo::Arrows, 20);
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((640.0, 512.0)))).unwrap();
+    game.apply(Command::Hire(g, 5)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    for s in game.soldiers.iter_mut() {
+        (s.arrows, s.iron_arrows) = (0, 0);
+    }
+    for _ in 0..600 {
+        game.skeletons.clear();
+        game.skeletons.push(Skeleton { id: 0, x: 700.0, y: 512.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false });
+        game.tick();
+        assert!(game.soldiers.iter().all(|s| s.duty != Duty::Refill), "no bowman walks off to the arrow supply");
+    }
+}
+
+/// A company posted on a wall comes down at night and camps on the wall's
+/// inside, never on the dead's side.
+#[test]
+fn on_a_wall_the_camp_is_on_the_inside() {
+    let (mut game, line, c) = walled_company(84);
+    game.camping = true;
+    game.apply(Command::Move(c, (300.0, 292.0))).unwrap();
+    to_midnight(&mut game);
+    let camp = game.war_camps.first().expect("a camp");
+    assert!(camp.pitched(), "pitched");
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let (fx, fy) = l.facing(150.0);
+    let p = l.point(150.0, 0.0);
+    for pc in camp.pieces.iter().filter(|pc| pc.built.is_some()) {
+        let out = (pc.pose.x - p.0) * fx + (pc.pose.y - p.1) * fy;
+        assert!(out < -WALL_WIDTH, "{:?} on the inside: {out:.0}", pc.pose.kind);
+    }
 }

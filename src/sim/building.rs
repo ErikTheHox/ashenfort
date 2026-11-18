@@ -71,6 +71,12 @@ pub enum Kind {
     SmallYard,
     /// A warehouse a third the size, for a workplace far out.
     Storehouse,
+    // A company's camp (`sim::camp`): a tent for four soldiers, a ring of
+    // stones for a fire, and a pile of firewood. (Its kitchen tent is the
+    // `FieldCamp`.)
+    Tent,
+    CampFire,
+    WoodPile,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -94,7 +100,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 45;
+pub const KINDS: usize = 48;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -346,8 +352,15 @@ const WEAPONSMITH: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 
 const ARROWSMITH: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(-16.5, -1.0, 5.5, 6.5)];
 // The armory: a strong stone house.
 const ARMORY: [Part; 1] = [rect(0.0, 0.0, 14.5, 10.5)];
-// Three tents in a row, pitched behind soldiers standing out at a rally point.
-const FIELD_CAMP: [Part; 1] = [rect(0.0, 0.0, 11.5, 4.5)];
+// A camp's kitchen tent: a long tent of canvas over the stores, the pot
+// hung before its open end.
+const FIELD_CAMP: [Part; 1] = [rect(0.0, 0.0, 6.5, 4.5)];
+// A soldiers' tent for four, its door toward the camp fire.
+const TENT: [Part; 1] = [rect(0.0, 0.0, 3.5, 4.0)];
+// A camp fire: a ring of stones.
+const CAMP_FIRE: [Part; 1] = [disc(0.0, 0.0, 2.5)];
+// A camp's wood pile: one square of stacked firewood.
+const WOOD_PILE: [Part; 1] = [rect(0.0, 0.0, 3.5, 3.5)];
 // A hall of stone with a tower of its own, where the war is planned.
 const CHAMBER_OF_WAR: [Part; 2] = [rect(0.0, 0.0, 12.5, 9.5), disc(-15.0, -4.0, 6.0)];
 // An arrow supply: a covered box of arrows, as big as a market stall.
@@ -404,6 +417,9 @@ impl Kind {
             Kind::StorageYard => "STORAGE YARD",
             Kind::SmallYard => "SMALL YARD",
             Kind::Storehouse => "STOREHOUSE",
+            Kind::Tent => "TENT",
+            Kind::CampFire => "CAMP FIRE",
+            Kind::WoodPile => "WOOD PILE",
             Kind::Smelter => "SMELTER",
             Kind::CharcoalBurner => "CHARCOAL BURNER",
             Kind::Carpenter => "CARPENTER",
@@ -422,7 +438,7 @@ impl Kind {
             Kind::ChamberOfWar => "CHAMBER OF WAR",
             Kind::WarStable => "WAR STABLE",
             Kind::Moat => "MOAT",
-            Kind::FieldCamp => "FIELD CAMP",
+            Kind::FieldCamp => "KITCHEN TENT",
             Kind::Graveyard => "GRAVEYARD",
         }
     }
@@ -457,6 +473,9 @@ impl Kind {
             Kind::StorageYard => &STORAGE_YARD,
             Kind::SmallYard => &SMALL_YARD,
             Kind::Storehouse => &STOREHOUSE,
+            Kind::Tent => &TENT,
+            Kind::CampFire => &CAMP_FIRE,
+            Kind::WoodPile => &WOOD_PILE,
             Kind::Smelter => &SMELTER,
             Kind::CharcoalBurner => &CHARCOAL_BURNER,
             Kind::Carpenter => &CARPENTER,
@@ -514,7 +533,7 @@ impl Kind {
             Kind::CharcoalBurner => Some((0.0, -17.0)),
             Kind::Weaponsmith => Some((18.0, 0.0)),
             Kind::Brewery => Some((-6.0, -4.0)),
-            Kind::FirePit => Some((0.0, 0.0)),
+            Kind::FirePit | Kind::CampFire => Some((0.0, 0.0)),
             _ => None,
         }
     }
@@ -526,7 +545,8 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard => 1280,
+            // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
+            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
             Kind::Storehouse => 4800,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
@@ -549,7 +569,7 @@ impl Kind {
     pub fn wood_cost(self) -> u32 {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
-            Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp | Kind::Moat => 0,
+            Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp | Kind::Moat | Kind::Tent | Kind::CampFire | Kind::WoodPile => 0,
             Kind::FirePit => 5,
             Kind::Wall => 6,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
@@ -687,7 +707,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile)
     }
 
 
@@ -708,7 +728,9 @@ impl Kind {
             Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
             Kind::ArrowSupply if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => ARROW_SUPPLY_STORE,
             Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
-            // A field camp keeps food, water, arrows and hay for the soldiers out there.
+            // A camp's wood pile keeps a little firewood.
+            Kind::WoodPile if cargo == super::npc::Cargo::Wood as usize => CAMP_WOOD,
+            // A camp's kitchen tent keeps food, water, arrows and hay for its soldiers.
             Kind::FieldCamp => {
                 use super::npc::Cargo;
                 match Cargo::ALL[cargo] {
@@ -1431,19 +1453,53 @@ impl Pose {
             (Kind::ChamberOfWar, _) => {
                 if pu * pu + pv * pv < 2.5 { M_BANNER } else { masonry }
             }
-            // Three tents of canvas, each with its ridge pole, lit on one side.
+            // The kitchen tent: a long tent of canvas on its ridge pole, lit
+            // on one side; at its open end the pot over a fire in stones.
             (Kind::FieldCamp, _) => {
-                let k = ((pu + 11.5) / 8.0).floor();
-                let across = pu + 11.5 - k * 8.0;
-                if pv.abs() < 0.5 {
+                let r2 = (pu - 4.5).powi(2) + pv * pv;
+                if r2 < 1.0 {
+                    M_EMBER
+                } else if r2 < 3.5 {
+                    M_STONE
+                } else if pu > 2.5 {
+                    M_ASH
+                } else if pv.abs() < 0.5 {
                     M_FRAME
-                } else if across < 1.0 {
+                } else if pu < -5.5 || pv.abs() > 3.5 {
                     M_EDGE
                 } else if (pv > 0.0) == lit {
                     M_HIDE
                 } else {
                     M_SPOIL
                 }
+            }
+            // A tent for four: canvas over a ridge pole running to its door,
+            // which is a dark slit at the front.
+            (Kind::Tent, _) => {
+                if pv > 2.5 && pu.abs() < 1.0 {
+                    M_EDGE
+                } else if pu.abs() < 0.5 {
+                    M_FRAME
+                } else if (pu > 0.0) == lit {
+                    M_HIDE
+                } else {
+                    M_SPOIL
+                }
+            }
+            // A camp fire: embers on ash in a ring of loose stones.
+            (Kind::CampFire, _) => {
+                let r2 = pu * pu + pv * pv;
+                if r2 < 1.0 {
+                    M_EMBER
+                } else if r2 < 2.5 || (pu.round() + pv.round()) as i32 % 2 != 0 {
+                    M_ASH
+                } else {
+                    M_STONE
+                }
+            }
+            // A wood pile: split logs stacked, their ends showing.
+            (Kind::WoodPile, _) => {
+                if (pv.round() as i32).rem_euclid(3) == 0 { M_BARREL + 1 } else { M_LOGS }
             }
             // An arrow supply: a box of planks, a lid of shingles.
             (Kind::ArrowSupply, _) => {
@@ -1974,13 +2030,6 @@ impl Pose {
                         put(u + du, back + dv + ddv, m);
                     }
                 }
-            }
-            Kind::FieldCamp => {
-                // A fire before the tents, in a ring of stones.
-                for (du, dv) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
-                    put(du, front + 3.0 + dv, M_STONE);
-                }
-                put(0.0, front + 3.0, M_EMBER);
             }
             Kind::Dock => {
                 // Barrels for the catch along the hut's side, and crates of

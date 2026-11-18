@@ -8,6 +8,7 @@
 use super::building::{Kind, NONE};
 use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, build_field};
 use super::npc::{Cargo, MEALS};
+use super::camp::Work;
 use super::walkway::{Up, WallPost};
 use super::*;
 
@@ -77,6 +78,8 @@ pub enum Duty {
     Line,
     /// Out of arrows: off to the store `Soldier::store` for more.
     Refill,
+    /// In camp for the night, asleep in a tent (`sim::camp`).
+    Asleep,
 }
 
 /// A company's order, the player's: how it meets the dead.
@@ -240,6 +243,11 @@ pub struct Soldier {
     pub horse_fed: bool,
     /// Up on a wall (`sim::walkway`): where on it.
     pub up: Option<Up>,
+    /// What they are doing for their company's camp (`sim::camp`), ticks
+    /// left at it, and the firewood they carry.
+    pub work: Option<Work>,
+    pub timer: u16,
+    pub wood: u8,
     /// The day they were born and the day they will die, kept for when
     /// they are dismissed and live as villagers again.
     pub born: i32,
@@ -273,6 +281,9 @@ impl Soldier {
             recruit: true,
             horse_fed: true,
             up: None,
+            work: None,
+            timer: 0,
+            wood: 0,
             born: 0,
             dies: i32::MAX,
         }
@@ -301,7 +312,7 @@ impl Soldier {
 
     /// Is the soldier out where they can be seen?
     pub fn visible(&self) -> bool {
-        self.duty != Duty::Garrison || self.drilling
+        !matches!(self.duty, Duty::Garrison | Duty::Asleep) || self.drilling
     }
 }
 
@@ -548,21 +559,21 @@ impl Game {
         self.coin = self.coin.saturating_sub(self.daily_pay());
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
-            // Out with their company at its post, they live on its field
-            // camp: a meal and water a day, or they go hungry.
-            let out = (s.duty != Duty::Garrison).then(|| self.company(s.company).filter(|c| c.formed && c.out).map(|c| c.post)).flatten();
+            // Out with their company at its post, they live on its camp's
+            // kitchen tent: a meal and water a day, or they go hungry.
+            let out = (s.duty != Duty::Garrison && self.company(s.company).is_some_and(|c| c.formed && c.out)).then_some(s.company);
             // A rider's horse: hay, or grain, from the camp out there or the
             // stable's store.
             if s.arm.mounted() {
-                let from = out.and_then(|post| self.camp_at(post)).unwrap_or(s.garrison);
+                let from = out.and_then(|c| self.kitchen_of(c)).unwrap_or(s.garrison);
                 let feed = [Cargo::Hay, Cargo::Grain].into_iter().find(|&c| self.take(from, c, 1) == 1);
                 if let Some(c) = feed {
                     self.tally(c, 0, 1);
                 }
                 s.horse_fed = feed.is_some();
             }
-            if let Some(post) = out {
-                let camp = self.camp_at(post);
+            if let Some(company) = out {
+                let camp = self.kitchen_of(company);
                 let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1));
                 let drink = camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1);
                 if let Some(m) = meal {
@@ -595,18 +606,6 @@ impl Game {
             false
         });
         self.soldiers = soldiers;
-        // A camp with no company standing by it is struck.
-        let idle: Vec<(f32, f32)> = self
-            .buildings
-            .iter()
-            .flatten()
-            .filter(|b| b.built && b.kind() == Kind::FieldCamp)
-            .filter(|b| !self.companies.iter().any(|c| c.formed && c.out && (c.post.0 - b.pose.x).hypot(c.post.1 - b.pose.y) < 60.0))
-            .map(|b| (b.pose.x, b.pose.y))
-            .collect();
-        for (x, y) in idle {
-            let _ = self.bulldoze(x, y);
-        }
     }
 
     /// What the soldiers cost a day.
@@ -748,7 +747,8 @@ impl Game {
             self.armour_up();
         }
         if self.clock.tick % 100 == 71 {
-            self.pitch_camps();
+            self.plan_camps();
+            self.keep_camps();
         }
         self.step_companies();
         let t = self.clock.day_frac();
@@ -827,6 +827,11 @@ impl Game {
                     }
                 }
                 Duty::Line => self.fight(s),
+                Duty::Asleep => {
+                    if self.wakes(s) {
+                        s.duty = Duty::Line;
+                    }
+                }
                 Duty::Refill => {
                     let Some(door) = self.buildings.get(s.store as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else {
                         s.duty = Duty::Line;
@@ -948,37 +953,6 @@ impl Game {
         }
     }
 
-    /// The field camp of soldiers stationed at `home`, if they have pitched one.
-    pub(super) fn camp_at(&self, home: (f32, f32)) -> Option<u16> {
-        (0..self.buildings.len()).find(|&i| self.buildings[i].as_ref().is_some_and(|b| b.kind() == Kind::FieldCamp && (b.pose.x - home.0).hypot(b.pose.y - home.1) < 60.0)).map(|i| i as u16)
-    }
-
-    /// After dark, a company standing out at its post pitches a field camp
-    /// behind its line, if it has none - three tents, kept supplied from
-    /// the stores like any store (`haul::trades`).
-    fn pitch_camps(&mut self) {
-        let t = self.clock.day_frac();
-        let (_, evening, _) = self.clock.schedule();
-        if t < evening {
-            return;
-        }
-        for k in 0..self.companies.len() {
-            let c = &self.companies[k];
-            let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
-            if !c.formed || !c.out || c.members.is_empty() || !at_post || c.mustering.is_some() || self.camp_at(c.post).is_some() {
-                continue;
-            }
-            let ((hx, hy), (fx, fy)) = (c.post, c.facing);
-            // Behind the line - or, if there is no room, to either side of it.
-            for (back, side) in [(24.0, 0.0), (24.0, 14.0), (24.0, -14.0), (34.0, 0.0)] {
-                let (x, y) = ((hx - fx * back - fy * side).floor() + 0.5, (hy - fy * back + fx * side).floor() + 0.5);
-                if self.place_built(Pose { mirror: false, span: 0, kind: Kind::FieldCamp, x, y, dx: fx, dy: fy }).is_ok() {
-                    break;
-                }
-            }
-        }
-    }
-
     /// Can soldiers stand at this point - on the map, and not on water or in
     /// a building?
     pub(super) fn standable(&self, (x, y): (f32, f32)) -> Result<(), &'static str> {
@@ -1056,7 +1030,7 @@ impl Game {
     pub(super) fn call_home(&mut self, id: u32) -> Result<(), &'static str> {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         (self.companies[k].out, self.companies[k].wall) = (false, None);
-        if self.companies[k].formed {
+        if self.companies[k].formed && !self.strike_camp(k) {
             self.stand_down(k);
         }
         Ok(())
@@ -1199,7 +1173,7 @@ impl Game {
                     let (dx, dy) = (post.0 - anchor.0, post.1 - anchor.1);
                     c.facing = (dx / away, dy / away);
                     self.advance(k, post, pace);
-                } else if !out {
+                } else if !out && !self.strike_camp(k) {
                     self.stand_down(k);
                 }
                 k += 1;
@@ -1284,6 +1258,10 @@ impl Game {
     /// One step of the company's front toward `target`, by its own flow
     /// field, made afresh as the dead move.
     fn advance(&mut self, k: usize, target: (f32, f32), pace: f32) {
+        // (Its tents come down before it moves.)
+        if self.strike_camp(k) {
+            return;
+        }
         let c = CELL as f32;
         let goal = ((target.0 / c) as i32, (target.1 / c) as i32);
         let company = &self.companies[k];
@@ -1482,7 +1460,8 @@ impl Game {
         (c.formed, c.mustering, c.charging, c.field, c.wall) = (false, None, false, None, None);
         let id = c.id;
         let mut soldiers = std::mem::take(&mut self.soldiers);
-        for s in soldiers.iter_mut().filter(|s| s.company == id && matches!(s.duty, Duty::Line | Duty::Refill)) {
+        for s in soldiers.iter_mut().filter(|s| s.company == id && matches!(s.duty, Duty::Line | Duty::Refill | Duty::Asleep)) {
+            (s.work, s.wood) = (None, 0);
             let g = s.garrison;
             self.route_soldier(s, g);
         }
@@ -1499,10 +1478,40 @@ impl Game {
             let g = s.garrison;
             return self.route_soldier(s, g);
         };
-        self.to_place(s, k, place);
+        // Their camp: work on it, to bed in it, or on watch round it.
+        let mut watch = None;
+        if let Some(ci) = self.camp_of(self.companies[k].id) {
+            let camp = &self.war_camps[ci];
+            let night = self.soldiers_night() && camp.pitched() && !camp.striking && !self.camp_alarm(ci);
+            // (Down off a wall first.)
+            if s.up.is_some() && (night || s.work.is_some() || self.camp_job(s, ci, place).is_some()) {
+                self.come_down(s);
+                return;
+            }
+            if self.camp_work(s, ci, place) {
+                return;
+            }
+            if night {
+                match self.night_place(k, ci, place) {
+                    Ok((at, out)) => {
+                        self.go_to(s, at);
+                        watch = Some(out);
+                    }
+                    Err(Some(tent)) => {
+                        self.turn_in(s, tent);
+                        return;
+                    }
+                    Err(None) => {}
+                }
+            }
+        }
+        if watch.is_none() {
+            self.to_place(s, k, place);
+        }
         let company = &self.companies[k];
+        let facing = watch.unwrap_or(company.facing);
         if !s.up.is_some_and(|u| u.moving) {
-            s.look = (s.x + company.facing.0 * 10.0, s.y + company.facing.1 * 10.0);
+            s.look = (s.x + facing.0 * 10.0, s.y + facing.1 * 10.0);
         }
         // Up on a wall, a bowman sees and shoots further.
         let on_wall = s.up.is_some();
@@ -1556,8 +1565,11 @@ impl Game {
             }
             // (A raider with no arrows has drawn the sword, above.)
             Arm::Raider => {}
+            // Out of arrows: more from their camp's kitchen tent, if it has
+            // any (they never leave the company for a store elsewhere).
             Arm::Bow | Arm::HorseArcher => {
-                if let Some(store) = self.arrow_store(s.x, s.y) {
+                let quiver = |i: u16| self.buildings[i as usize].as_ref().is_some_and(|b| Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0));
+                if let Some(store) = self.kitchen_of(s.company).filter(|&i| quiver(i)) {
                     (s.duty, s.store) = (Duty::Refill, store);
                 }
             }
@@ -1567,7 +1579,7 @@ impl Game {
     /// A step toward `at`: along the way found to it while there is one,
     /// else straight. Stuck - sliding along a house, their own garrison, a
     /// wall - a way round is found (`detour`), near or far.
-    fn go_to(&self, s: &mut Soldier, at: (f32, f32)) {
+    pub(super) fn go_to(&self, s: &mut Soldier, at: (f32, f32)) {
         let d = (at.0 - s.x).hypot(at.1 - s.y);
         if d > 2.0 && s.path.get(s.next).is_some() {
             walk(s, s.speed());
@@ -1612,20 +1624,6 @@ impl Game {
             (cx, cy) = (cx + dx, cy + dy);
             s.path.push((cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0));
         }
-    }
-
-    /// The nearest store with arrows in it, within REFILL_REACH.
-    fn arrow_store(&self, x: f32, y: f32) -> Option<u16> {
-        self.stores
-            .iter()
-            .copied()
-            .filter_map(|i| {
-                let b = self.buildings[i as usize].as_ref().filter(|b| Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0))?;
-                let d = (b.pose.x - x).hypot(b.pose.y - y);
-                (d < REFILL_REACH).then_some((d, i))
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, i)| i)
     }
 
     /// The nearest of the dead within `r`.

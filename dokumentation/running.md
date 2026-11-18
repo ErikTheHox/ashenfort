@@ -100,8 +100,9 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
+| `warcamp` | A company of 24 posted at the edge of a wood: pitching its camp at dusk (`warcamp_pitching`), asleep round the fire at night with the watch in a ring (`warcamp_night`), back in its line in the morning with the camp behind it (`warcamp_morning`) |
 | `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; a spearmen's and a bowmen's company sent up on the straight one, on the stair (`walls_stairs`) and stood along the walkway (`walls_walkway`); the straight one by night |
-| `war` | Two garrisons' companies hired and met at a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
+| `war` | Two garrisons' companies hired and met at a rally flag: the soldiers in formation by day, their camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
 | `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker - two workers at each going round: `smiths_0.png` to `smiths_3.png` and `workshops_0.png` to `workshops_3.png`, a few seconds apart (`dokumentation/workshops/`) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
@@ -114,7 +115,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 96 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: four old roads, few and short bridges on two maps - 26 bridges over 579 px of water on the current generator) and `tests/land.rs` (about 10 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land, and they cover under 10% of the map):
+`cargo test` runs 101 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: four old roads, few and short bridges on two maps - 26 bridges over 579 px of water on the current generator) and `tests/land.rs` (about 10 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land, and they cover under 10% of the map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -170,7 +171,7 @@ screen and quits. It proves the window path works on a given machine.
 52. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).
 53. Raids come from the east first, then the south or north, then any side.
 54. A company keeps its order: holding it stays; on guard it goes out against the dead within 500 px of its post and comes back; attacking it goes out after the dead anywhere, then holds where it stands; sent home its soldiers go in, and ordered out again they meet at the rally point; moved, it marches there.
-55. A company standing at its post pitches a field camp at nightfall, is fed from it by the haulers, and it is struck when the company is sent home.
+55. A company standing at its post pitches a camp at night, is fed from its kitchen tent by the haulers, and when sent home it strikes the camp; the kitchen tent is emptied and taken down.
 56. A wall across a road gets a gatehouse by itself, on the road, the way running on through it; a road along under a wall gets none.
 57. With the stand-in for the player on, a village nobody plays raises a garrison, hires a company and puts down its first raid.
 58. With no horse farm, horses brought in go to a farm until it keeps two, the rest to the hall, walking there.
@@ -204,6 +205,11 @@ screen and quits. It proves the window path works on a given machine.
 86. Soldiers take the stairs onto the wall: a company of spearmen and bowmen moved onto a wall goes up by a stair and stands on the walkway round the point, spearmen on the outer half and bowmen on the inner; no step longer than their pace, the faces crossed only at a stair, nobody on the wall but by it. No stair is left under a gatehouse cut in by hand.
 87. Up on the wall, out of reach: one of the dead held at the foot of the outer face within a blow of a spearman strikes nobody in 600 ticks; a bowman up there shoots at the dead 1.15 times `BOW_RANGE` off.
 88. Soldiers on foot go by the gatehouse: a company sent to a point beyond a wall never stands on it, goes through the gatehouse and gets there.
+89. A company makes camp at nightfall: behind its line a tent for every four, each facing a fire, a kitchen tent and a wood pile; all but the watch of two asleep in the night, everyone back in their place in the line in the morning; nobody jumps.
+90. A camp goes to a clearing near by if there is one; with none, in the wood, no tree is left standing on its pieces and the fires are lit with the wood felled.
+91. A camp is struck before the company moves: the tents are down before its anchor leaves the post, and it gets where it was sent; with the dead 300 px off no camp is made.
+92. Bowmen out of arrows never walk off to an arrow supply near by: they refill only at their camp's kitchen tent.
+93. A company posted on a wall camps on the wall's inside, every piece of it.
 
 ## Measured performance
 

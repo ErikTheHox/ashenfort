@@ -557,7 +557,7 @@ pub fn run(args: &Args) {
         }
         "war" => {
             // Two garrisons' companies hired and met at a rally flag, then
-            // joined: the soldiers in formation by day, their field camp by night.
+            // joined: the soldiers in formation by day, their camp by night.
             let mut game = Game::with_world(World::blank(1024), args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 400.5, y: 512.5, dx: 0.0, dy: 1.0 });
@@ -830,6 +830,66 @@ pub fn run(args: &Args) {
             }
             save_png(&frame, &Path::new(&args.out).join("walls_night.png"), 6);
             println!("{} lines, {} gatehouses", game.lines.iter().flatten().count(), game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Gate).count());
+        }
+        "warcamp" => {
+            // A company of 24 spearmen posted at the edge of a wood: pitching
+            // its camp at dusk (trees felled on its ground), asleep at night
+            // round the fires with the watch in a ring, and back in its line
+            // in the morning with the camp standing behind it.
+            let mut world = World::blank(2048);
+            for y in (900..1150).step_by(7) {
+                for x in (740..880).step_by(7) {
+                    if (x + y) % 3 != 0 {
+                        world.plant(x as f32, y as f32, 3.0);
+                    }
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 600.5, y: 1024.5, dx: 0.0, dy: 1.0 });
+            for y in [960.5, 990.5, 1060.5, 1090.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 540.5, y, dx: 1.0, dy: 0.0 });
+            }
+            let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x: 680.5, y: 1024.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            game.add_settlers(40);
+            game.set_stock(Cargo::Food, 3000);
+            game.set_stock(Cargo::Water, 300);
+            for c in [Cargo::Spears, Cargo::Shields] {
+                game.put(g, c, 30);
+            }
+            game.coin = 3000;
+            let _ = game.apply(crate::sim::Command::Rally(g, Some((900.0, 1024.0))));
+            let _ = game.apply(crate::sim::Command::Hire(g, 24));
+            let mut frame = Frame::new(240, 135);
+            let cam = |game: &Game| {
+                let c = game.war_camps.first().map_or((860.0, 1024.0), |c| c.centre);
+                Camera { x: (c.0 + 900.0) / 2.0, y: c.1, zoom: 1 }
+            };
+            let mut shot = |game: &Game, name: &str, frame: &mut Frame| {
+                for _ in 0..10 {
+                    renderer.render(game, &cam(game), frame, 0.1);
+                }
+                save_png(frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            };
+            let mut pitching = false;
+            let day = game.clock.day();
+            while game.clock.day() == day {
+                game.tick();
+                let built = game.war_camps.first().map_or(0, |c| c.pieces.iter().filter(|p| p.built.is_some()).count());
+                if !pitching && built >= 3 {
+                    pitching = true;
+                    shot(&game, "warcamp_pitching", &mut frame);
+                }
+            }
+            shot(&game, "warcamp_night", &mut frame);
+            while game.clock.day_frac() < 0.4 {
+                game.tick();
+            }
+            shot(&game, "warcamp_morning", &mut frame);
+            if let Some(c) = game.war_camps.first() {
+                println!("  {} soldiers; camp of {} pieces, {} standing, {} watch posts", game.soldiers.len(), c.pieces.len(), c.pieces.iter().filter(|p| p.built.is_some()).count(), c.posts.len());
+            }
         }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group

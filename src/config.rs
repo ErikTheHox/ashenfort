@@ -501,14 +501,41 @@ pub const RAIDS_SIDES: u32 = 4;
 /// post; one at home turns out against those within GUARD_REACH of its
 /// garrison.
 pub const GUARD_REACH: f32 = 500.0;
-/// A field camp keeps CAMP_FOOD of each food, CAMP_WATER of water and
-/// CAMP_ARROWS sheaves of arrows for the soldiers stationed by it; it is
-/// struck a day after the last of them has gone.
+/// A camp's kitchen tent keeps CAMP_FOOD of each food, CAMP_WATER of water
+/// and CAMP_ARROWS sheaves of arrows for its company's soldiers.
 pub const CAMP_FOOD: u32 = 60;
 pub const CAMP_WATER: u32 = 60;
 pub const CAMP_ARROWS: u32 = 30;
 /// And CAMP_HAY of hay for the horses of riders stationed by it.
 pub const CAMP_HAY: u32 = 30;
+/// A company's camp (`sim::camp`): a tent for every TENT_SLEEPS soldiers,
+/// up to CAMP_RING round each camp fire, CAMP_RING_R from it and facing it,
+/// the fires CAMP_FIRES_APART apart; a kitchen tent (its store) and a wood
+/// pile keeping CAMP_WOOD wood, of which each fire burns one a night.
+/// Pitched within CAMP_REACH of the company's post, behind its line, where
+/// the fewest trees stand. A soldier pitches a tent (or fells a tree on its
+/// ground) in PITCH_TICKS, and strikes one in UNPITCH_TICKS. Soldiers turn in
+/// SOLDIER_LATE of a day after the villagers and are up SOLDIER_EARLY
+/// before them. The watch: in a camp of more than WATCH_RING_FROM, one for
+/// each WATCH_EVERY soldiers (at least WATCH_LEAST) in a ring round it,
+/// facing out; in a smaller one, WATCH_SMALL by the fire.
+pub const TENT_SLEEPS: usize = 4;
+pub const CAMP_RING: usize = 6;
+pub const CAMP_RING_R: f32 = 14.0;
+pub const CAMP_FIRES_APART: f32 = 34.0;
+pub const CAMP_WOOD: u32 = 8;
+pub const CAMP_REACH: f32 = 90.0;
+pub const PITCH_TICKS: u32 = 40;
+pub const UNPITCH_TICKS: u32 = 20;
+pub const SOLDIER_LATE: f32 = 0.06;
+pub const SOLDIER_EARLY: f32 = 0.03;
+pub const WATCH_RING_FROM: usize = 16;
+pub const WATCH_EVERY: usize = 8;
+pub const WATCH_LEAST: usize = 4;
+pub const WATCH_SMALL: usize = 2;
+/// A camp left behind: its kitchen tent and wood pile are emptied by the
+/// haulers, and taken down when empty or after CAMP_LEFT_DAYS.
+pub const CAMP_LEFT_DAYS: u32 = 2;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
 /// them - what keeps the soldiers and the guards.
 pub const TAX_ADULTS: u32 = 5;
@@ -554,8 +581,8 @@ pub const COMPANY_FIELD_MAX: usize = 600;
 /// THRUST_TICKS. A bowman looses an arrow at the dead within BOW_RANGE every
 /// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where
 /// it was aimed, and strikes if one of the dead is within ARROW_HIT of where
-/// it lands. With an empty quiver a bowman goes for arrows to the nearest
-/// store that has them within REFILL_REACH.
+/// it lands. With an empty quiver a bowman out with the company gets more
+/// at its camp's kitchen tent, and nowhere else.
 pub const SPEAR_REACH: f32 = 7.0;
 pub const SPEAR_HIT: u8 = 2;
 pub const THRUST_TICKS: u16 = 40;
@@ -564,7 +591,6 @@ pub const SHOOT_TICKS: u16 = 50;
 pub const ARROW_SPEED: f32 = 4.0;
 pub const ARROW_SPREAD: f32 = 3.0;
 pub const ARROW_HIT: f32 = 3.0;
-pub const REFILL_REACH: f32 = 400.0;
 
 // --- The dead -------------------------------------------------------------------
 /// The dead come in groups of RAID_GROUP skeletons from one place

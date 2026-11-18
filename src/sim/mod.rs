@@ -19,6 +19,7 @@ pub mod war;
 pub mod drain;
 pub mod wall;
 pub mod walkway;
+pub mod camp;
 mod wild;
 
 use crate::config::*;
@@ -191,6 +192,8 @@ pub struct Game {
     /// Marshes drained by drain mills, all told.
     /// Walls and moats as lines (`wall.rs`): each its sections and gatehouses.
     pub lines: Vec<Option<wall::Line>>,
+    /// The companies' camps, and those left behind still standing.
+    pub war_camps: Vec<camp::Camp>,
     pub drained: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
@@ -204,6 +207,9 @@ pub struct Game {
     pub sites: Vec<u16>,
     /// Whether villagers found buildings on their own when they lack something.
     pub autonomy: bool,
+    /// Whether companies out make camp at night (`sim::camp`; off in tests of
+    /// other things).
+    pub camping: bool,
     /// The hall has just been marked out and the first settlers have yet to
     /// mark out a start of their own beside it (`Game::found_start`).
     pub start: bool,
@@ -395,6 +401,7 @@ impl Game {
             raids_sent: 0,
             drained: 0,
             lines: Vec::new(),
+            war_camps: Vec::new(),
             next_skeleton: 0,
             raids: false,
             killed: 0,
@@ -403,6 +410,7 @@ impl Game {
             hall: None,
             sites: Vec::new(),
             autonomy: true,
+            camping: true,
             start: false,
             fellers: 0,
             food: 0,
@@ -1540,8 +1548,8 @@ impl Game {
             None => pose.stamp(&mut self.world, style, 1.0, 0),
         }
         // A new fire is lit at once if there is wood for it, and a baker's
-        // oven or a smith's forge is never let go cold.
-        if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {
+        // oven, a smith's forge or a camp's cooking fire is never let go cold.
+        if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy | Kind::FieldCamp) {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
         }
