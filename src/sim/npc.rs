@@ -2820,10 +2820,10 @@ impl Game {
             });
         if sowing {
             // Sowing: first walk to where the seed goes, or the tree to fell.
-            if !self.drift(n, 0.8) {
+            if !self.drift_round(n, 0.8) {
                 return;
             }
-        } else if self.drift(n, 0.8) && n.work.is_multiple_of(40) {
+        } else if self.drift_round(n, 0.8) && n.work.is_multiple_of(40) {
             self.pick_field_spot(n);
         }
         n.work += 1;
@@ -3150,6 +3150,39 @@ impl Game {
         let (wood_due, stone_due) = due_next(b);
         let here = |c: Cargo| if self.keeps_stock(site) { self.held_at(site, c) } else { b.goods[c as usize] };
         !(wood_due && b.felled == 0 && here(Cargo::Wood) == 0) && !(stone_due && here(Cargo::Stone) == 0)
+    }
+
+    /// Like `drift`, but round the workplace rather than into it: when the
+    /// straight step is blocked, the walker steps toward a point a little
+    /// outside the building, a twelfth of the way round toward the target -
+    /// the shorter way - and so walks round it. Blocked that way too, it
+    /// stops where it is, as `drift` does.
+    fn drift_round(&mut self, n: &mut Npc, speed: f32) -> bool {
+        let target = (n.tx, n.ty);
+        if !self.drift(n, speed) {
+            return false;
+        }
+        if (n.tx, n.ty) == target {
+            return true;
+        }
+        let Some(pose) = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.pose) else { return true };
+        let unit = |x: f32, y: f32| {
+            let d = x.hypot(y).max(0.01);
+            (x / d, y / d)
+        };
+        let (ax, ay) = unit(n.x - pose.x, n.y - pose.y);
+        let (bx, by) = unit(target.0 - pose.x, target.1 - pose.y);
+        // 30 degrees, turned the way the target lies.
+        let (c, s) = (0.866, if ax * by - ay * bx >= 0.0 { 0.5 } else { -0.5 });
+        let r = pose.radius() + 3.0;
+        (n.tx, n.ty) = (pose.x + (ax * c - ay * s) * r, pose.y + (ax * s + ay * c) * r);
+        let (x, y) = (n.x, n.y);
+        self.drift(n, speed);
+        if (n.x, n.y) == (x, y) {
+            return true;
+        }
+        (n.tx, n.ty) = target;
+        false
     }
 
     /// Moves straight toward the target without wearing the ground. Returns
