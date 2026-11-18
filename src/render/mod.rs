@@ -741,7 +741,7 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     // A mine's track from the shaft door to the ore yard: two rails on
     // sleepers.
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some()) {
-        let (a, z) = ((0.0f32, b.pose.front() + 1.0), (-7.0f32, 14.0f32));
+        let [a, z] = crate::sim::building::MINE_TRACK;
         let len = (z.0 - a.0).hypot(z.1 - a.1);
         let (tu, tv) = ((z.0 - a.0) / len, (z.1 - a.1) / len);
         for k in 0..=(len * 2.0) as i32 {

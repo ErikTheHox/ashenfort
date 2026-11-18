@@ -446,6 +446,8 @@ const HUNTER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
 // shaft with its winding wheel, and a tool shed at the other side.
 // The ore yard (the second part) at one side of the front, before the tool shed.
 const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(-14.0, 15.0, 6.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
+/// A mine's track, from its shaft door to its ore yard (drawn only).
+pub const MINE_TRACK: [(f32, f32); 2] = [(0.0, 9.5), (-7.0, 14.0)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
 /// Where a tavern's tables stand before it - the first of each one's four
 /// pixels along the front, in two rows (TAVERN_ROWS out from the front), an
