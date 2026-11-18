@@ -67,7 +67,9 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
   as Parts, materials per pixel, `Pose`), `npc.rs` (villagers' states and work), `sweep.rs`
   (farm fields), `haul.rs` (what is carried where), `settle.rs` (what villagers found on their
   own), `war.rs`, `drain.rs`, `nav.rs` (4 px cost grid and flow fields).
-- `src/render/` compositor and passes; `src/ui.rs` and `src/ui/card.rs` the interface.
+- `src/render/` compositor and passes; `src/ui.rs` and `src/ui/card.rs` the interface;
+  `src/ui/menu.rs` the title, game, settings and key menus; `src/save.rs` saves;
+  `src/settings.rs` settings and key bindings (`settings.txt`).
 - A new building kind touches: `Kind` enum and `KINDS`, `name`, `parts`, `build_work`,
   `wood_cost`/`stone_cost`, `jobs`, `material`, `ui.rs` (menu, `building_icon`, `kind_makes`,
   the card status line), `haul.rs` (`supplies`, `trades`), `settle.rs` if villagers found it,

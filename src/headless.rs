@@ -324,7 +324,7 @@ pub fn run(args: &Args) {
             // autosave from another version; the load list LOAD opens; the
             // loading screen part way through making the world.
             use crate::save::{Header, LAYOUT};
-            use crate::ui::menu::{draw_backdrop, draw_loading, load_menu, title_menu, CONTINUE};
+            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, settings_menu, title_menu, KeyHit, KeyList, CONTINUE, SAVE};
             let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
             let saves = [
                 Some(Header { layout: LAYOUT.to_string(), label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2 }),
@@ -340,6 +340,22 @@ pub fn run(args: &Args) {
             ui.clear();
             draw_loading(&mut ui, 0.45, "SHAPING THE GROUND");
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("loading.png"), 1);
+            // Over a game: the game menu just after saving (dimmed game
+            // behind), the settings, and the key list waiting for a key.
+            let mut session = Session::new(args.size, args.seed);
+            let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
+            let settings = crate::settings::Settings::default();
+            let pages: [(&str, &dyn Fn(&mut Frame)); 3] = [
+                ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE").draw(ui, Some(SAVE))),
+                ("settings", &|ui| settings_menu(&settings).draw(ui, Some(0))),
+                ("keys", &|ui| KeyList::new(&settings, 20, Some(22)).draw(ui, Some(KeyHit::Row(24)))),
+            ];
+            for (name, draw) in pages {
+                session.frame(&still, 0.0, &mut frame, &mut ui);
+                crate::ui::menu::dim(&mut ui);
+                draw(&mut ui);
+                save_png(&under(&frame, &ui), &Path::new(&args.out).join(format!("{name}.png")), 1);
+            }
             return;
         }
         "gallery" => gallery(args),
