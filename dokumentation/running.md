@@ -181,7 +181,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 137 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 138 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -214,7 +214,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 24. Horses eat only hay: with grain but no hay they go unfed and do not work the mine; in spring they graze their pen.
 25. Farms make hay while there are horses to feed.
 26. A brewery fills a barrel with every batch and brews nothing without; barrels add room for food.
-27. A carpenter's makes barrels and carts from wood.
+27. A carpenter's makes barrels and carts from wood; and its targets stop at what is used: 300 people with one main store want no more than 20 barrels and 4 carts, and a logistics center wants its horse carts most.
 28. A yard with only a forester near empties its wood toward the houses, until told to keep it.
 29. A warehouse beside a mill pulls grain, and haulers supply the mill.
 30. Settlers come in groups of a morning, with children and (for ten) a wagon; travellers two or three together; nobody sets out after dark.
