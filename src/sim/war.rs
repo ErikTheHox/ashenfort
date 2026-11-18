@@ -9,6 +9,7 @@ use super::building::{Kind, NONE};
 use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, build_field};
 use super::npc::{Cargo, MEALS};
 use super::camp::Work;
+use super::noise::Noise;
 use super::walkway::{Up, WallPost};
 use super::*;
 
@@ -960,6 +961,7 @@ impl Game {
                 let d = (ax - at.0).hypot(ay - at.1).max(0.01);
                 let left = (d / ARROW_SPEED).ceil() as u16;
                 self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false });
+                self.hear(Noise::Bow, at.0, at.1);
             }
         }
     }
@@ -1002,6 +1004,7 @@ impl Game {
         let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
         self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true });
+        self.hear(Noise::Ballista, at.0, at.1);
     }
 
     /// A soldier of a tower's own crew, up on it (`drilling`: in sight): at
@@ -1748,21 +1751,25 @@ impl Game {
             Arm::Spear => {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(SPEAR_HIT);
+                self.hear(Noise::Spear, tx, ty);
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
             }
             Arm::Sword => {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(SWORD_HIT);
+                self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Raider if sword => {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(SWORD_HIT);
+                self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Cavalry => {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(CHARGE_HIT);
+                self.hear(Noise::Spear, tx, ty);
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
             }
             Arm::Bow | Arm::HorseArcher | Arm::Raider if s.arrows > 0 => self.loose(s, (tx, ty)),
@@ -1838,6 +1845,7 @@ impl Game {
         let left = (d / ARROW_SPEED).ceil() as u16;
         let iron = s.iron_arrows > 0;
         self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false });
+        self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
         s.iron_arrows -= iron as u8;
         (s.cool, s.fought) = (SHOOT_TICKS, 0);
@@ -1891,6 +1899,7 @@ impl Game {
             {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(if a.bolt { BOLT_HIT } else { 1 });
+                self.hear(if a.bolt { Noise::BoltHit } else { Noise::ArrowHit }, a.x, a.y);
             }
             false
         });

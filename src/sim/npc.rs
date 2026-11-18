@@ -3180,8 +3180,10 @@ impl Game {
         b.progress += 1;
         let stage = work / 8;
         if b.progress >= work {
+            let at = (b.pose.x, b.pose.y);
             self.finish(n.site);
             self.cheers.push(n.site);
+            self.hear(super::noise::Noise::Finished, at.0, at.1);
             n.site = NONE;
             n.state = State::Wait;
             n.timer = 0;

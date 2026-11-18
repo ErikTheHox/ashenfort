@@ -3,6 +3,10 @@
 //! every struct and enum that derives serde's Deserialize, and of every type
 //! alias, with comments and spacing left out. Changes to the game's code
 //! elsewhere leave it, and older saves, as they are.
+//!
+//! Also lists the sound effects there are (`assets/audio/sfx/*.ogg`) for the
+//! window to build in (`src/audio.rs`), so the game builds with any of them,
+//! or none, made yet.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,6 +31,22 @@ fn main() {
     }
     let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3));
     println!("cargo:rustc-env=SAVE_LAYOUT={hash:016x}");
+    sound_list();
+}
+
+/// `$OUT_DIR/sounds.rs`: every sound effect's name and bytes.
+fn sound_list() {
+    let dir = Path::new("assets/audio/sfx");
+    println!("cargo:rerun-if-changed=assets/audio/sfx");
+    let mut names: Vec<String> = fs::read_dir(dir).map_or(Vec::new(), |d| d.flatten().filter_map(|e| e.file_name().to_str()?.strip_suffix(".ogg").map(str::to_string)).collect());
+    names.sort();
+    let abs = fs::canonicalize(dir).unwrap_or_default();
+    let mut out = String::from("/// The sound effects built in: name, and the Ogg file's bytes.\npub static SFX: &[(&str, &[u8])] = &[\n");
+    for n in names {
+        out += &format!("    ({n:?}, include_bytes!({:?})),\n", abs.join(format!("{n}.ogg")));
+    }
+    out += "];\n";
+    fs::write(Path::new(&std::env::var("OUT_DIR").unwrap()).join("sounds.rs"), out).unwrap();
 }
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
