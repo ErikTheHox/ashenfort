@@ -433,7 +433,11 @@ sweep begins. Woodcutters, foragers and hunters go out into the wild
 (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game and forage are
 counted per 128-pixel square of forest (`Game::game`, `Game::forage`), and a forager or hunter
 heads for the nearest square that has any of its own (`find_forage`, `hunting` picks which), then
-roams to the best of the squares around (`roam`). A hunter's kills ride in its pack as meat
+roams to the best of the squares around (`roam`). A hunter's spots are points under trees
+(`spot_under_trees`) at least `HUNT_SPACING` from every spot on its lodge's list
+(`Building::trail`, the last `TRAIL_LENGTH`); each goes on the list the moment it is picked
+(`claim_hunt`, in `start_work` and `forage`), so the lodge's two hunters, picking one after the
+other in a tick, never make for the same place. A hunter's kills ride in its pack as meat
 (`Cargo::Meat`) and its hides as `Npc::reaped`; `decide` sends a hunter with meat home to the
 lodge (`game_home`), where `arrive` sets both down in its yard (`Building::yard`, meat and hides,
 as at a farm) for haulers to fetch (`Game::waiting`).
