@@ -1602,3 +1602,4 @@ Guard is what i think is the best as default. what is next
 2026-11-18 09:00 UTC  PR #44: World gen phase 3: streams, mountain trickles, wadeable fords
 2026-11-18 09:08 UTC  PR #45: Towers, phase 4: a tower's own crew, bowmen posted by it, towers on walls
 2026-11-18 09:14 UTC  PR #46: World gen phase 4: four kinds of map
+2026-11-18 09:52 UTC  PR #49: Town plan: research, options and decisions
