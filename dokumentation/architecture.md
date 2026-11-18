@@ -92,7 +92,7 @@ A square pixel map (default 16384×16384) stored as four byte layers:
 
 | Layer | Holds |
 |---|---|
-| `ground` | grass, dry grass, bare earth, rock, coal, iron, sand, gravel, marsh, water, deep water, old road, mountain, sea |
+| `ground` | grass, dry grass, bare earth, rock, coal, iron, sand, gravel, marsh, water, deep water, old road (packed for good: since 2026-11-18 no longer laid by the map, whose old roads are worn paths - `lay_road` adds full wear; kept for tests and scenarios), mountain, sea |
 | `cover` | crops (which crop and how far grown), stubble, porches, and building materials |
 | `wear` | how trodden each pixel is, 0–255; under a building, its warmth instead |
 | `canopy` | tree crowns: species and shade |
@@ -152,8 +152,8 @@ measures keep it from degenerating into grid staircases or a star of separate li
 first time a cart crosses it, so a town's roads cost a megabyte or two where a full layer would
 cost 268 MB. `Game::walk` stamps both wheel tracks (`HAND_CART_GAUGE`, `WAGON_GAUGE` either side of
 the way) with `World::rut`; `World::fill_ruts` fills them in each day and lets empty chunks go. The
-old roads' two ruts are not stored: `render::rut_depth` finds the second pixel in from either
-edge of the road. Ruts feed nothing back: walking and sowing go by `wear`.
+two ruts of packed-for-good road (`G_ROAD`, no longer laid by the map) are not stored:
+`render::rut_depth` finds the second pixel in from either edge of the road. Ruts feed nothing back: walking and sowing go by `wear`.
 
 Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
 around the town hall is where people walk *between*: they eat at the nearest store, each
