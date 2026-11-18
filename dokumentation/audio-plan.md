@@ -5,14 +5,27 @@ built 2026-11-18: five ambience beds (`amb_town_day`, `amb_town_night`, `amb_for
 `amb_forest_night`, `amb_river`), looped all the time on an ambience track and faded each frame
 to what fills the screen (people and buildings, trees, water, sampled on a 9 x 9 grid) and the
 hour (dusk and dawn between), quieter zoomed out; the strokes of work drawn on screen
-(`Renderer::beats`: axe, hammer - an anvil at a smith's - saw, scythe, spade, fork), at most
-three a frame, the nearest the middle first; a hen or a dog among the people, cattle or sheep
-by a farm keeping them, every 5 to 14 seconds; an ambience volume. The builders' cheer only for
-the first building of each kind. Phase 3 (music) built the same day: `town_day` and
-`town_night` (2.5 min each, ElevenLabs music, prompts in `tools/music.txt`), streamed on a music
-track - the day's by day, the night's by night, each played through and then 25 s of quiet, a
-6 s fade from one to the other when the hour turns, none out of a game; a music volume. Still to
-do: a title theme, the threat and battle tunes, seasons.
+(`Renderer::beats`: axe, hammer - an anvil at a smith's - saw, scythe, spade, fork); animals by
+the town; an ambience volume. The builders' cheer only for the first building of each kind.
+Phase 3 (music) built the same day: `town_day` and `town_night` (2.5 min each, ElevenLabs music,
+prompts in `tools/music.txt`), streamed on a music track, a 6 s fade from one to the other when
+the hour turns, none out of a game; a music volume. Still to do: a title theme, the threat and
+battle tunes, seasons.
+
+Tuned 2026-11-18 at the owner's ask ("slightly too many hammer noises", "animal noises do not
+fit when there really are no animals", birds "half them in strength", "some town music is
+wanted, just medieval tunes", hammers "decrease the speed and repetitiveness"):
+- **Work:** one stroke at a time, the nearest the middle of the screen, then 0.5 to 1 s of none
+  (`WORK_GAP`), 2 dB quieter; the hammer has four takes (`hammer_1` to `hammer_4`). A start of
+  50 builders is a steady knocking, not a din.
+- **Animals:** only where one is drawn: cattle or sheep by a farm keeping them (zoom 1 or 2);
+  hens before a house that keeps them, by day, or a house's dog, zoomed all the way in (the same
+  houses `render::life` gives hens and dogs). At most one every 12 to 24 s (`ANIMAL_GAP`).
+- **Birds:** the forest beds 6 dB quieter (`BED_DB`), and as loud as the share of trees on
+  screen - no forest, no birds (the old floor of 8% is gone).
+- **Music:** three more day tunes, `town_day_2` (lute, recorder, hand drum), `town_day_3`
+  (fiddle, hurdy-gurdy) and `town_day_4` (harp, wooden flute), plain background medieval; the
+  day's tunes are taken in turn, 8 s of quiet between (`MUSIC_QUIET`, was 25).
 Phase 1 built 2026-11-18: kira, the effects track and its volume, `Game::sounds`, and 24 effects (16 noises,
 most in two takes) generated with ElevenLabs. The work sounds (axe, hammer, saw at the
 animation's beat) move to phase 2, with the ambience. The key is restricted to sound effects

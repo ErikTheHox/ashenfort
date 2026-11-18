@@ -86,7 +86,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | Click a good in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
-| With the wall or moat tool | Press where it starts, drag (or click) to where it ends; drag the markers (the middle one bends it); `Enter` or a click on it builds it; right click or `Esc` drops it; `R`/`F` turns its outside. The ends of every wall laid are remembered and shown as small blue squares: the cursor snaps to one within 12 px (filled while it does), to start or end a new length there - even on a wall still going up |
+| With the wall or moat tool | Press where it starts, drag (or click) to where it ends; drag the markers (the middle one bends it); `Enter` or a click on it builds it; right click or `Esc` drops it; `F` turns its outside. The ends of every wall laid are remembered and shown as small blue squares: the cursor snaps to one within 12 px (filled while it does), to start or end a new length there - even on a wall still going up |
 | `T` | Mark the town hall (only until there is one) |
 | Build menu (bottom row) | Click a category, then a building |
 | `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |
@@ -105,9 +105,9 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
-| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with `R` and `F`; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
-| `Q` `E` | Turn the building being placed, to any angle |
-| `R` `F` | Turn the building being placed 15 degrees, `R` one way and `F` the other, onto those steps; with `Shift`, flip it side to side instead (its parts and yard things change sides) |
+| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with `Q` and `E`; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
+| `Q` `E` | Turn the building being placed, smoothly to any angle (about a quarter turn a second) |
+| `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead |
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
@@ -181,7 +181,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 137 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 137 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the

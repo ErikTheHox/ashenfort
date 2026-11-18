@@ -526,7 +526,7 @@ const SMELTER: [Part; 3] = [rect(0.0, 0.0, 9.5, 7.5), disc(15.5, 0.0, 6.0), rect
 // A charcoal burner's camp: a square tent, and behind it the kiln - a wide
 // circle of bare earth where the wood is stacked and burned.
 const CHARCOAL_BURNER: [Part; 2] = [rect(0.0, 0.0, 5.5, 5.5), disc(0.0, -17.0, 10.0)];
-// An open yard of trodden earth behind a rail fence, its gate in front.
+// An open yard of trodden earth within a low rail, its gate in front.
 const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
 // Two squares of crates side by side.
 const SMALL_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
@@ -969,7 +969,7 @@ impl Kind {
         matches!(self, Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat)
     }
 
-    /// Is its footprint the same flipped side to side? (Then R/F turn it.)
+    /// Is its footprint the same flipped side to side? (Then F turns it a quarter.)
     pub fn symmetric(self) -> bool {
         self.parts().iter().all(|p| p.u == 0.0)
     }
@@ -1073,7 +1073,7 @@ pub struct Pose {
     pub y: f32,
     pub dx: f32,
     pub dy: f32,
-    /// Flipped side to side (R/F as it is placed): everything on its left
+    /// Flipped side to side (F as it is placed): everything on its left
     /// is on its right.
     pub mirror: bool,
 }
@@ -1377,9 +1377,8 @@ impl Pose {
             return if matches!(self.kind, Kind::FirePit | Kind::Well) {
                 M_STONE
             } else if self.kind.is_yard() {
-                // No fence: a post at each corner, open all round.
-                let (hu, hv) = if self.kind == Kind::SmallYard { (7.0, 3.0) } else { (11.0, 7.0) };
-                if u.abs() > hu && v.abs() > hv { M_FRAME } else { M_YARD }
+                // A low rail all round, open at the gate in front.
+                if v > 0.0 && u.abs() < 3.0 { M_YARD } else { M_RAIL }
             } else if let Some(f) = (0..parts.len()).find(|&k| self.walked_part(k) && parts[k].holds(u, v, 0.0) && !parts.iter().enumerate().any(|(j, p)| j != k && !self.walked_part(j) && p.holds(u, v, 0.0))) {
                 // The work yard: a low rail on its outer sides, open toward
                 // the door and toward the part it is before; a post at each

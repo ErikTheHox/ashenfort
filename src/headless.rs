@@ -892,7 +892,7 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("carry.png"), 6);
         }
         "flip" => {
-            // Pairs placed plain and flipped (R/F): a horse farm, a brewery,
+            // Pairs placed plain and flipped (F): a horse farm, a brewery,
             // a war stable - each pair mirror images.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
@@ -1826,6 +1826,12 @@ fn ui_shots(game: Game, args: &Args) {
             session.pinned = Some(i as u16);
             snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, name);
         }
+    }
+    // A workplace's card, pinned (a site's is shot starred, below).
+    let workplace = |b: &crate::sim::building::Building| b.built && b.kind().jobs() > 0 && !b.kind().is_store() && !b.kind().is_home();
+    if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(workplace)) {
+        session.pinned = Some(i as u16);
+        snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, "pinned_work");
     }
     session.pinned = None;
     // A spearmen's garrison: its panel, with its card at the right; a

@@ -2,3 +2,6 @@
 # Style (the owner's choice, 2026-11-18): sparse, cold medieval folk - a fiddle, a drone, a frame drum, low strings.
 town_day|150|Sparse, cold medieval folk instrumental for a city-building game, a calm day in a small village at the end of the world: a lone fiddle melody over a low drone, a soft frame drum, low strings, slow tempo, melancholic but warm, no vocals, starts and ends quietly
 town_night|150|Very sparse, dark medieval folk instrumental for night in a small village at the end of the world: a low drone, distant low strings, a few soft plucked notes of a lute, very slow, quiet and uneasy, no drums, no vocals, starts and ends quietly
+town_day_2|150|Simple medieval background music for a small village in a city-building game: a gentle lute melody with a soft recorder and a light hand drum, moderate tempo, warm and plain, unobtrusive, no vocals, starts and ends softly
+town_day_3|150|A plain medieval folk dance tune played softly in the background: fiddle and hurdy-gurdy with a frame drum, easy steady tempo, calm and homely, no vocals, starts and ends softly
+town_day_4|150|A calm medieval pastoral tune for background: harp and wooden flute, slow and simple, a peaceful village morning, no vocals, starts and ends softly

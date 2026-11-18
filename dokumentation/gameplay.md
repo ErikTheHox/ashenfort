@@ -225,8 +225,9 @@ midday, none at night.
 
 ## Buildings
 
-You mark a site at any position and any angle: the mouse wheel turns the building in hand
-(Ctrl + wheel zooms), `Q`/`E` turn it smoothly, `R`/`F` flip it side to side (or, if it looks the same flipped, turn it a quarter), and pressing and dragging aims the door.
+You mark a site at any position and any angle: `Q`/`E` turn the building in hand smoothly
+(about a quarter turn a second; the mouse wheel only zooms), `F` flips it side to side (or, if it
+looks the same flipped, turns it a quarter), and pressing and dragging aims the door.
 Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
 the work stops. Trees felled to clear a site count toward its timber. Building takes time: a
 house is most of a day's work for three people, and the trades' buildings, stores and bridges
@@ -253,7 +254,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Barn (once warehouse) | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store Crates before the door, as many as it is full, in the colours of what it holds. |
 | Small barn (once storehouse) | menu | A short planked shed, a third of a barn, a crate and a barrel by the door | — | 12 | Holds a third of what a barn does: for a workplace far out |
 | Small yard | menu | Two squares of crates on open ground, a post at each corner | — | 4 | A storage yard of two squares (holding 50 wood, or 100 coal): for a mine or a workplace far out |
-| Storage yard | `5` | A yard of trodden earth with a post at each corner and no fence - open all round - in six squares of crates, each crate showing what is in it | — | 8 | Stores anything but what spoils (forage, bread, meat, milk, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
+| Storage yard | `5` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores anything but what spoils (forage, bread, meat, milk, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
 | Market | `,` | A single striped stall with a row of stock behind it - two crates between two barrels - no wider than the stall, so two can stand side by side. The villagers set them up in pairs, 15 px apart, close among the houses (on a kitchen garden or its fence if need be) | 1 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin While its keeper is there, its counter shows the foods the town holds most of. |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour Before its shed a sack bay: the millers carry grain from it in at the door, are out of sight a while at the stones, and come out with the flour. Its bay shows the grain sacks waiting and the flour sacks ground, side by side. |
@@ -275,7 +276,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | War stable | menu | A long stable roof over the stalls, the riding ground behind it fenced with rails and a hay rack at its back; the horses waiting for riders stand at the rack | - | 50 | Raises companies of raiders (up to 10, the first troop: bow and sword, shooting from a distance and charging only when out of arrows or cornered), cavalry or horse archers (up to 60), hired in its panel; each rider needs a horse brought to it. See [military](military.md) |
 | Chamber of war | menu | A tiled hall within stone walls, a banner over the door, and a round stone tower with a banner on top | - | 30 + 20 stone | Click it for the war panel: the war's figures, the spawn point, and every company - its size, order and whereabouts - to find it, rehire it or disband it. Not needed to hire |
 | Spearmen's garrison | `F8` | Long hall with stone gable ends, a drill yard with a spear rack behind | - | 50 | Raises companies of spearmen and houses up to 60. Hired in its panel, as a bowmen's garrison; keeps its soldiers' kit and food |
-| Wooden wall | - | An earthwork 16 px across along a smooth curve, casting a shadow: on the side facing the dead the earth bank's slope (a quarter of its width, its foot darker), where they climb; along the top of the slope a palisade fence of stakes; then a planked walkway; stakes along the inside face | - | 10 a section (half a house), twice as long to build as before | Drawn out with markers: press where it starts and drag (or click) to where it ends; then drag either end, or the marker halfway along to bend it through that point; Enter, or a click on it away from the markers, builds it, a right click or Esc drops it. The ghost shows the very pixels it will lay (red where something is in the way) and its gatehouses; a note shows only when it cannot be built, and why. Up to 640 px a length, cut into sections about 32 px long, each a building of its own (so one burnt leaves its neighbours whole). An end within 12 px of another wall joins it exactly; an end within 24 px of rock or water is carried into it and 6 px further, filling the pocket between, so no gap is left (rock and water are never built on). Where a road crosses it a gatehouse goes in by itself. R/F turns which side faces the dead (by default, the side away from the middle of the village). Going up, each section is a trench with the palisade rising along it from one end. Stairs up to the walkway stand on its inside: by each gatehouse put in with it, near each end and none 160 px from the next. Nobody walks through it - the living and the soldiers go by the gatehouses. Soldiers go up by the stairs when their company is moved onto the wall, and hold there out of reach of the dead below (see [military](military.md)). The dead climb it, at a crawl (6% of their pace): a cell of wall costs them so much on their way that they rather go by a gatehouse near by - which they stop at and strike till it burns - but a town walled in with no gatehouse is still raided, over the wall. A giant does not climb it: it clubs a section down to its trench and walks through, and the builders raise the section again before anything else once the dead are gone from it ([military](military.md)). Refused over buildings, across a bridge, across water or mountains between its ends, if bent tighter than 12 px or shorter than 24 px. Yours to place only |
+| Wooden wall | - | An earthwork 16 px across along a smooth curve, casting a shadow: on the side facing the dead the earth bank's slope (a quarter of its width, its foot darker), where they climb; along the top of the slope a palisade fence of stakes; then a planked walkway; stakes along the inside face | - | 10 a section (half a house), twice as long to build as before | Drawn out with markers: press where it starts and drag (or click) to where it ends; then drag either end, or the marker halfway along to bend it through that point; Enter, or a click on it away from the markers, builds it, a right click or Esc drops it. The ghost shows the very pixels it will lay (red where something is in the way) and its gatehouses; a note shows only when it cannot be built, and why. Up to 640 px a length, cut into sections about 32 px long, each a building of its own (so one burnt leaves its neighbours whole). An end within 12 px of another wall joins it exactly; an end within 24 px of rock or water is carried into it and 6 px further, filling the pocket between, so no gap is left (rock and water are never built on). Where a road crosses it a gatehouse goes in by itself. F turns which side faces the dead (by default, the side away from the middle of the village). Going up, each section is a trench with the palisade rising along it from one end. Stairs up to the walkway stand on its inside: by each gatehouse put in with it, near each end and none 160 px from the next. Nobody walks through it - the living and the soldiers go by the gatehouses. Soldiers go up by the stairs when their company is moved onto the wall, and hold there out of reach of the dead below (see [military](military.md)). The dead climb it, at a crawl (6% of their pace): a cell of wall costs them so much on their way that they rather go by a gatehouse near by - which they stop at and strike till it burns - but a town walled in with no gatehouse is still raided, over the wall. A giant does not climb it: it clubs a section down to its trench and walks through, and the builders raise the section again before anything else once the dead are gone from it ([military](military.md)). Refused over buildings, across a bridge, across water or mountains between its ends, if bent tighter than 12 px or shorter than 24 px. Yours to place only |
 | Stone wall | - | A stone wall 16 px across along a smooth curve, casting a shadow: battlements along the face toward the dead (a merlon every other three pixels), a flagstone walkway, masonry on the inside | - | 20 stone a section, no wood; three times a wooden wall's build time | Laid, joined, sealed, gated and climbed by soldiers just as a wooden wall (the two kinds join each other). The dead cannot climb it: it stops them as a building does, and their way goes by any gate or wooden stretch instead; where there is none it leads them to the wall, for a giant to club a section down. Yours to place only |
 | Moat | - | Water between muddy banks, 10 px across, along a line before the wall | - | 0 | Click a wall to dig it along the whole of it, outside, 2 px out from its face, a gap left before each gatehouse; or draw it as a wall is drawn (its ends carried into rock or water the same way, a gap left where a road crosses). The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it. Yours to place only. See [military](military.md) |
 | Gatehouse | - | A passage of trodden earth through the wall between two heavy posts, its leaves swung back at both faces, a timber tower either side standing proud of both faces; the way worn in on both sides | - | 15 | Put in by itself wherever a road crosses a wall as it is laid (crossings within 48 px are one); or cut into a wall by hand where it is clicked (not within 16 px of its ends, nor on another). 24 px along the wall. The living pass through from either side; the dead stop at it and strike it till it burns; a giant clubs it down, and it is raised again as a broken wall section is. Yours to place only |
@@ -473,35 +474,32 @@ did. The town hall's card opens with the town screen. `Esc` or a second click cl
 
 ### Building cards
 
-Pointing at a building shows its card by the cursor; clicking pins it at the right (walls,
-gates, moats and bridges keep their line of text).
-- **A store** (town hall, warehouse, storage yard, logistics center, armory, arrow supply, tower,
-  garrisons, field camp): its name and what its line says (the hall's guards), tags for its state
-  - "Room to spare", or "Nearly full: wood, stone" in amber, "On fire" - and its goods as icons,
-  each with the amount, a bar for how full its room is (amber when nine tenths full), and a mark
-  for what the store does with it: a green arrow down (gathers), a red arrow up (sends away), a dot
-  (keeps, on the pinned card only). Under the cursor it shows what it holds, then what it gathers
-  and has none of; pinned, every good it can keep, to be set.
-- **A house**: tags - "Warm" or "Cold" (in the cold seasons with no fire), "No water", "Pantry
-  empty", "Nobody lives here" - the grown-ups and children against its beds, the pantry against
-  its fill, and as icons its fuel (with a bar to its fill), its water carried home (if it is far
-  from open water) and each food in its pantry. Pinned, thin green lines run from its door to where
-  each of its people works (since 2026-11-18).
-- **A building site**: "Built 40%", what holds it up in red ("Waiting for wood"), how many are
-  building, what it still takes, the wood felled on the site; its wood and stone on hand as icons
-  with bars to what its next stretch takes. Pinned, a star at its top right (since 2026-11-18):
-  clicked, the site is starred and its card tags it "Priority 1", 2, ... in the order starred;
-  clicked again, the star goes. Free hands build the starred sites before any other, the first
-  starred first, and bring them what they lack before any other load (see below).
-- **Any other building**: tags - "At work 1/2" (green: those at work there just now, against its
-  places; since 2026-11-18 nobody counts at night or at supper, which shows "Off work 0/2"),
-  "Idle 0/2", "Not needed now 0/2" (the town plan let its people go), "Nobody works here", "Short of
-  wheat" (a workshop with hands but not enough to work on), "Full - waiting for carriers" (its
-  output or yard full), "Out of wood" or the like (a supply it keeps run out), horses fed or not -
-  then its line and its figures (made this year and last, a full crew's year), and as icons what it
-  has to work on, what it has made or what waits in its yard (with bars to the yard's room), the
-  supply carried to it (a fire pit's logs, a tavern's ale and hay, a smith's iron and coal, a
-  brewery's barrels, hay for horses), and a market's stalls.
+Laid out as the owner's reference screenshots (2026-11-18): the name centred over a rule, then
+rows of a label at the left and its value at the right, rules between sections, goods as icon and
+figure. A problem is one short red line; there are no hints, no descriptions and no last year's
+figures. Clicking a building pins its card at the right; pointing at one shows only its name, its
+first figure (workers, grown-ups, builders) and any problem. Walls, gates, moats and bridges keep
+their line of text.
+- **A store** (town hall, barn, storage yard, logistics center, armory, arrow supply, tower,
+  garrisons, field camp): "On fire", or "Nearly full: wood, stone" in red; then its goods as
+  icons, each with the amount, a bar for how full its room is (amber when nine tenths full), and a
+  mark for what the store does with it: a green arrow down (gathers), a red arrow up (sends away),
+  a dot (keeps, on the pinned card only). Pinned it lists every good it can keep, to be set by a
+  click; the good under the mouse is named under the grid with what the store does with it.
+- **A house**: grown-ups and children against its beds; "No food", "No water", "Cold" in red;
+  then its food, its water (if carried home) and its fuel as icons. Pinned, thin green lines run
+  from its door to where each of its people works (since 2026-11-18).
+- **A building site**: "Under construction", builders against how many it takes, how far built;
+  "Waiting for wood" in red; then **Needed**: its wood and stone on the site against what it still
+  takes ("4/10", red while short). Pinned, a star at its top right (since 2026-11-18): clicked,
+  the site is starred and its card shows "Priority 1", 2, ... in the order starred; clicked
+  again, the star goes. Free hands build the starred sites before any other, the first starred
+  first, and bring them what they lack before any other load (see below).
+- **Any other building**: workers against its places, and what it made this year (its good's name
+  and the figure); "Not needed now" (dim) or a problem in red - "Nobody works here", "Short of
+  wheat", "Full - waiting for carriers", "Out of wood", "Horses not fed", "On fire"; then
+  **Stock**: what it has to work on, what it made or what waits in its yard, the supply carried to
+  it, a market's stalls, a workshop's products (a click switches one off).
 
 The settings give the haulers their loads:
 
@@ -889,6 +887,11 @@ else in the village minds the weather: it is for the eye.
 
 None of this changes what anyone does.
 
+- **Work floors lie flat** (since 2026-11-18): a storage yard's ground, a workshop's work floor
+  (the tannery's between its vats, the smithy's, the mill's sack bay, the brewery's, the cart
+  yard) is trodden earth drawn as a path is, puddled in the rain, throwing no shadow; a yard's
+  low rail throws only a short one. Before, they were a flat olive slab that cast a building's
+  shadow and looked raised.
 - **Marks on the ground** about the buildings: mud round a well, holding water after rain; straw
   before stables, farms, the logistics center and the tavern; chips and shavings at foresters',
   carpenters' and building sites; ash round the fire pits; soot at the smithy; coal dust at a coal

@@ -166,8 +166,9 @@ pub const M_GRAVE: u8 = 107;
 pub const M_GRAVE_OLD: u8 = 108;
 /// A moat's water, between its banks.
 pub const M_MOAT: u8 = 109;
-/// A storage yard's trodden floor: open all round, stood on to fetch and
-/// stack, but dear to walk across, so nobody takes a way through it.
+/// A work floor or a storage yard's trodden ground: stood on to fetch and
+/// stack, but dear to walk across, so nobody takes a way through it. Drawn
+/// flat, as a path.
 pub const M_YARD: u8 = 110;
 /// A wooden wall's earth bank: the slope on its outer face, where the dead
 /// climb, and its foot.
@@ -176,7 +177,10 @@ pub const M_RAMPART: u8 = 111;
 /// flagstones of its walkway and their joints.
 pub const M_MASONRY: u8 = 113;
 pub const M_FLAGS: u8 = 115;
-pub const MATERIALS: usize = 117;
+/// A storage yard's low rail: it throws only a short shadow, and is
+/// stepped over like the floor it rings (`floor`).
+pub const M_RAIL: u8 = 117;
+pub const MATERIALS: usize = 118;
 
 /// Part of a stone wall, which the dead cannot climb?
 #[inline]
@@ -188,6 +192,13 @@ pub fn is_stone_wall(c: u8) -> bool {
 #[inline]
 pub fn is_wall(c: u8) -> bool {
     matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE | M_RAMPART) || c == M_RAMPART + 1 || is_stone_wall(c)
+}
+
+/// A yard's or work floor's trodden ground, or a yard's low rail: stood on,
+/// but dear to walk across.
+#[inline]
+pub fn floor(c: u8) -> bool {
+    c == M_YARD || c == M_RAIL
 }
 
 /// Does this cover stand up from the ground - a building, not its garden?
@@ -1525,7 +1536,7 @@ impl World {
             self.inside(x, y) && {
                 let i = self.idx(x as usize, y as usize);
                 let c = self.cover[i];
-                (c < C_BUILDING || c == M_YARD) && c != C_FENCE && passable(self.ground[i])
+                (c < C_BUILDING || floor(c)) && c != C_FENCE && passable(self.ground[i])
             }
         };
         let steps = ((b.0 - a.0).hypot(b.1 - a.1) * 2.0).ceil() as i32;

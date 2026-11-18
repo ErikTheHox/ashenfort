@@ -6,7 +6,7 @@
 //! silent.
 
 use final_defense::render::figure::Act;
-use final_defense::render::Camera;
+use final_defense::render::{house_animals, Camera};
 use final_defense::sim::building::Kind;
 use final_defense::sim::Game;
 use final_defense::world::{is_water, CATTLE, SHEEP};
@@ -72,12 +72,18 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize) -> Option<(f32, f
 
 /// The ambience beds, looped all the time and faded to what is on screen.
 const BEDS: [&str; 5] = ["amb_town_day", "amb_town_night", "amb_forest_day", "amb_forest_night", "amb_river"];
-/// Seconds of quiet after a tune before it plays again, and of a fade
-/// from one tune to the other when the hour turns.
-const MUSIC_QUIET: f32 = 25.0;
+/// Each bed's loudness at its fullest, in dB: the forest's birds at half.
+const BED_DB: [f32; 5] = [0.0, 0.0, -6.0, -6.0, 0.0];
+/// Seconds of quiet after a tune before the next, and of a fade from one
+/// tune to another when the hour turns.
+const MUSIC_QUIET: f32 = 8.0;
 const MUSIC_FADE: f32 = 6.0;
-/// Of the strokes of work drawn in a frame, at most this many are heard.
-const BEATS_AT_ONCE: usize = 3;
+/// A stroke of work is heard at most every WORK_GAP seconds (to twice that,
+/// at random), one at a time, the nearest the middle of the screen: a
+/// crowd of builders is a steady knocking, not a din.
+const WORK_GAP: f32 = 0.5;
+/// Seconds between animals heard, at least (to twice that, at random).
+const ANIMAL_GAP: f32 = 12.0;
 
 pub struct Audio {
     /// Kept while the game runs: the sound stops when it goes.
@@ -87,8 +93,11 @@ pub struct Audio {
     ambience: Option<TrackHandle>,
     /// Each bed playing, and the level (0 to 1) it was last faded to.
     beds: Vec<(StaticSoundHandle, f32)>,
-    /// Seconds to the next animal heard.
+    /// Seconds to the next animal heard, and to the next stroke of work.
     animal_in: f32,
+    work_in: f32,
+    /// Tunes started, to take each set's (the day's, the night's) in turn.
+    played: usize,
     /// The music: its track, the tune playing (its place in MUSIC) and
     /// seconds of quiet left before the next.
     music_track: Option<TrackHandle>,
@@ -120,7 +129,7 @@ impl Audio {
                 }
             }
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, music_track, tune: None, quiet: 3.0, sounds, turn: 0, seed: 0x9E37_79B9 };
+        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, work_in: 0.0, played: 0, music_track, tune: None, quiet: 3.0, sounds, turn: 0, seed: 0x9E37_79B9 };
         audio.set_volumes(settings);
         audio
     }
@@ -139,18 +148,19 @@ impl Audio {
         }
     }
 
-    /// The music for the hour: the day's tune by day, the night's by night,
-    /// each played through, then MUSIC_QUIET seconds of quiet, then again;
-    /// when the hour turns, the tune playing fades out over MUSIC_FADE and
-    /// the other comes in. None wanted: whatever plays fades out.
+    /// The music for the hour: the day's tunes by day (`town_day`,
+    /// `town_day_2` ...), taken in turn, the night's by night, each played
+    /// through, then MUSIC_QUIET seconds of quiet, then the next; when the
+    /// hour turns, the tune playing fades out over MUSIC_FADE and the other
+    /// set's comes in. None wanted: whatever plays fades out.
     fn music(&mut self, want: Option<&str>, dt: f32) {
         let fade = |s: f32| Tween { duration: std::time::Duration::from_secs_f32(s), ..Default::default() };
-        let want = want.and_then(|w| MUSIC.iter().position(|&(n, _)| n == w));
+        let set: Vec<usize> = want.map_or(Vec::new(), |w| (0..MUSIC.len()).filter(|&k| MUSIC[k].0 == w || MUSIC[k].0.strip_prefix(w).is_some_and(|r| r.starts_with('_'))).collect());
         if let Some((k, h)) = self.tune.as_mut() {
             if h.state() == PlaybackState::Stopped {
                 self.tune = None;
                 self.quiet = MUSIC_QUIET;
-            } else if want != Some(*k) {
+            } else if !set.contains(k) {
                 h.stop(fade(MUSIC_FADE));
                 self.tune = None;
                 self.quiet = MUSIC_FADE * 0.6;
@@ -160,7 +170,9 @@ impl Audio {
             return;
         }
         self.quiet -= dt;
-        let (Some(k), true, Some(track)) = (want, self.quiet <= 0.0, self.music_track.as_mut()) else { return };
+        let (false, true, Some(track)) = (set.is_empty(), self.quiet <= 0.0, self.music_track.as_mut()) else { return };
+        let k = set[self.played % set.len()];
+        self.played += 1;
         let Ok(data) = StreamingSoundData::from_cursor(Cursor::new(MUSIC[k].1)) else { return };
         if let Ok(h) = track.play(data.fade_in_tween(Some(fade(4.0)))) {
             self.tune = Some((k, h));
@@ -175,9 +187,9 @@ impl Audio {
 
     /// Fades each bed toward its level (0 to 1) over a second, if it has moved.
     fn fade(&mut self, levels: &[f32; BEDS.len()]) {
-        for ((h, was), &to) in self.beds.iter_mut().zip(levels) {
+        for (((h, was), &to), &bed_db) in self.beds.iter_mut().zip(levels).zip(&BED_DB) {
             if (to - *was).abs() > 0.03 || (to == 0.0 && *was != 0.0) {
-                let db = if to <= 0.01 { Decibels::SILENCE } else { Decibels(-36.0 * (1.0 - to.min(1.0))) };
+                let db = if to <= 0.01 { Decibels::SILENCE } else { Decibels(-36.0 * (1.0 - to.min(1.0)) + bed_db) };
                 h.set_volume(db, Tween { duration: std::time::Duration::from_secs(1), ..Default::default() });
                 *was = to;
             }
@@ -197,43 +209,57 @@ impl Audio {
         // Zoomed out, the world is far off: quieter, but never gone.
         let far = 1.0 / (cam.zoom.max(1) as f32).sqrt().max(1.0);
         let town = town * far;
-        let wild = (forest * far).max(0.08 * (1.0 - town));
+        // The birds as the forest: as much of them as there is of it on screen.
+        let wild = forest * far;
         self.fade(&[town * day, town * (1.0 - day), wild * day, wild * (1.0 - day), water * far]);
         self.music(Some(if day >= 0.5 { "town_day" } else { "town_night" }), dt);
-        // The strokes of work: those nearest the middle of the screen first.
-        let centre = (cam.x, cam.y);
-        let mut near: Vec<&(Act, Option<Kind>, f32, f32)> = beats.iter().collect();
-        near.sort_by(|a, b| (a.2 - centre.0).hypot(a.3 - centre.1).total_cmp(&(b.2 - centre.0).hypot(b.3 - centre.1)));
-        for &&(act, trade, x, y) in near.iter().take(BEATS_AT_ONCE) {
-            let name = match act {
-                Act::Chop => "axe",
-                Act::Hammer if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Smelter)) => "anvil",
-                Act::Hammer => "hammer",
-                Act::Saw => "saw",
-                Act::Mow => "scythe",
-                Act::Dig => "spade",
-                Act::Pitch => "fork",
-                _ => continue,
+        // The strokes of work: one now and then, the nearest the middle of the screen.
+        self.work_in -= dt;
+        if self.work_in <= 0.0 {
+            let sound = |&(act, trade, x, y): &(Act, Option<Kind>, f32, f32)| {
+                let name = match act {
+                    Act::Chop => "axe",
+                    Act::Hammer if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Smelter)) => "anvil",
+                    Act::Hammer => "hammer",
+                    Act::Saw => "saw",
+                    Act::Mow => "scythe",
+                    Act::Dig => "spade",
+                    Act::Pitch => "fork",
+                    _ => return None,
+                };
+                Some((name, x, y, (x - cam.x).hypot(y - cam.y)))
             };
-            let h = Heard { noise: Noise::Finished, x, y, everywhere: false };
-            if let Some((db, pan)) = heard_as(&h, cam, fw, fh) {
-                self.play_on(true, name, db - 6.0, pan);
+            if let Some((name, x, y, _)) = beats.iter().filter_map(sound).min_by(|a, b| a.3.total_cmp(&b.3))
+                && let Some((db, pan)) = heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh)
+                && self.play_on(true, name, db - 8.0, pan)
+            {
+                self.work_in = WORK_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
             }
         }
-        // Now and then an animal: hens and a dog among the people on screen,
-        // cattle or sheep by a farm that keeps them.
+        // Now and then an animal - only where there is one to see: cattle or
+        // sheep by a farm that keeps them, zoomed in a little; hens before a
+        // house that keeps them by day, or a house's dog (`render::life`),
+        // zoomed all the way in, where they can be made out.
         self.animal_in -= dt;
         if self.animal_in <= 0.0 {
             self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            self.animal_in = 5.0 + (self.seed >> 24) as f32 / 255.0 * 9.0;
+            self.animal_in = ANIMAL_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
             let on_screen = |x: f32, y: f32| heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh);
-            let herd = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Farm).filter_map(|b| b.sweep.as_ref().filter(|s| s.fenced && s.herd > 0).map(|s| (s.animals, b.pose.x, b.pose.y))).find(|&(_, x, y)| on_screen(x, y).is_some());
-            let villager = game.npcs.iter().filter(|n| n.visible()).nth(self.seed as usize % 7).map(|n| (n.x, n.y)).filter(|&(x, y)| on_screen(x, y).is_some());
-            let pick = match (herd, villager) {
-                (Some((CATTLE, x, y)), _) if self.seed & 1 == 0 => Some(("cow", x, y)),
-                (Some((SHEEP, x, y)), _) if self.seed & 1 == 0 => Some(("sheep", x, y)),
-                (_, Some((x, y))) => Some((if self.seed & 2 == 0 { "hen" } else { "dog" }, x, y)),
-                _ => None,
+            let herd = (cam.zoom <= 2).then(|| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Farm).filter_map(|b| b.sweep.as_ref().filter(|s| s.fenced && s.herd > 0).map(|s| (s.animals, b.pose.x, b.pose.y))).find(|&(_, x, y)| on_screen(x, y).is_some())).flatten();
+            let house = |hens: bool| {
+                game.buildings.iter().enumerate().find_map(|(i, b)| {
+                    let b = b.as_ref().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0)?;
+                    let (has_hens, dog) = house_animals(i);
+                    let keeps = if hens { has_hens && day >= 0.5 } else { dog };
+                    (keeps && on_screen(b.pose.x, b.pose.y).is_some()).then_some((b.pose.x, b.pose.y))
+                })
+            };
+            let pick = match herd {
+                Some((CATTLE, x, y)) if self.seed & 1 == 0 => Some(("cow", x, y)),
+                Some((SHEEP, x, y)) if self.seed & 1 == 0 => Some(("sheep", x, y)),
+                _ if cam.zoom > 1 => None,
+                _ if self.seed & 2 == 0 => house(true).map(|(x, y)| ("hen", x, y)),
+                _ => house(false).map(|(x, y)| ("dog", x, y)),
             };
             if let Some((name, x, y)) = pick
                 && let Some((db, pan)) = on_screen(x, y)
@@ -318,10 +344,10 @@ mod tests {
         }
     }
 
-    /// The day's and the night's tunes are built in, and open as streams.
+    /// The day's tunes (four) and the night's are built in, and open as streams.
     #[test]
     fn the_town_has_its_tunes() {
-        for name in ["town_day", "town_night"] {
+        for name in ["town_day", "town_day_2", "town_day_3", "town_day_4", "town_night"] {
             let (_, bytes) = MUSIC.iter().find(|(n, _)| *n == name).unwrap_or_else(|| panic!("no {name}.ogg"));
             assert!(StreamingSoundData::from_cursor(Cursor::new(*bytes)).is_ok(), "{name}.ogg does not open");
         }

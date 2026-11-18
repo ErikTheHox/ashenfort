@@ -1218,5 +1218,6 @@ pub const UI_DETAIL: usize = 4;
 pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
 pub const MAX_SMOKE: usize = 4000;
 
-/// R and F turn a building in hand by TURN_STEP (a 24th of a turn: 15 degrees).
-pub const TURN_STEP: f32 = std::f32::consts::PI / 12.0;
+/// Q and E turn a building in hand smoothly, TURN_SPEED radians a second
+/// (about a quarter turn).
+pub const TURN_SPEED: f32 = 1.6;
