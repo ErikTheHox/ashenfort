@@ -1651,6 +1651,9 @@ it is now set
 2026-11-18 18:08 UTC
 install it youself
 
+2026-11-18 18:12 UTC
+but document what other bots need to install for ubuntu/wsl
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
