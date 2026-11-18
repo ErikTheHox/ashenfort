@@ -257,12 +257,26 @@ pub struct World {
 /// No stream rises within START_DRY of the start, and water runs round it.
 /// A river is wherever RIVER_FLOW of rain runs through a square (a square's
 /// own rain is 1, up to 3 on the heights); its half width grows with the
-/// root of its flow, from RIVER_HW's least to its most, and it wanders up
-/// to RIVER_WIGGLE either side of the course the water takes.
+/// root of its flow, from RIVER_HW's least there to its most, and it wanders
+/// up to RIVER_WIGGLE either side of the course the water takes.
 const START_DRY: f32 = 450.0;
 const RIVER_FLOW: f32 = 4000.0;
 const RIVER_HW: (f32, f32) = (3.0, 13.0);
-const RIVER_HW_GROW: f32 = 0.045;
+const RIVER_HW_GROW: f32 = 0.063;
+/// Above a river, its stream: from TRICKLE_FLOW of rain on, half as wide as
+/// STREAM_HW (least, most) as the flow grows to RIVER_FLOW - a trickle one
+/// or two pixels wide, then a brook. Only a stream that runs into a river
+/// (or becomes one) is drawn. A trickle up to TRICKLE_HW runs up to
+/// MOUNT_CREEP px up a mountainside; below the mountain (or from its source)
+/// the first FORD_LEN px of a stream no wider than FORD_HW either side can be
+/// waded; then it is water like any other.
+const TRICKLE_FLOW: f32 = 1600.0;
+const STREAM_HW: (f32, f32) = (0.8, 2.5);
+const TRICKLE_HW: f32 = 1.2;
+const MOUNT_CREEP: f32 = 80.0;
+const FORD_LEN: f32 = 150.0;
+const FORD_HW: f32 = 2.0;
+const CREEP_WALK: usize = 40;
 const RIVER_WIGGLE: f32 = 50.0;
 /// The land rises by TILT over TILT_SPAN in from the sea and the map's
 /// edges, so most of the water runs off rather than standing in hollows.
@@ -637,7 +651,7 @@ impl World {
         // How far each square lies from a river's bank, for the marsh along them.
         let mut banks = Grid { n: cells, cell: RELIEF_CELL as f32, v: vec![1e6; cells * cells] };
         let reach = ((RIVER_HW.1 + MARSH_REACH) / RELIEF_CELL as f32).ceil() as i32 + 1;
-        for &(x, y, hw) in courses.iter().flatten() {
+        for &(x, y, hw) in courses.iter().flatten().filter(|p| p.2 >= RIVER_HW.0) {
             let (cx, cy) = ((x / RELIEF_CELL as f32) as i32, (y / RELIEF_CELL as f32) as i32);
             for qy in (cy - reach).max(0)..(cy + reach + 1).min(cells as i32) {
                 for qx in (cx - reach).max(0)..(cx + reach + 1).min(cells as i32) {
@@ -1057,13 +1071,37 @@ impl World {
         (length <= straight * OLD_DETOUR).then_some(way)
     }
 
-    /// A river down its course: water as wide as it runs there, deep in the
-    /// middle of the larger ones. It does not cut the mountains or run into
-    /// the sea's own water.
+    /// A stream down its course, source to mouth: water as wide as it runs
+    /// there, deep in the middle of the larger rivers. It does not run into
+    /// the sea's own water, and not over a mountain - but for a trickle's
+    /// last MOUNT_CREEP px down a mountainside. Below the mountain (or from its
+    /// source) its first FORD_LEN px, while no wider than FORD_HW either side,
+    /// is shallow enough to wade (a ditch); after that it is water.
     fn lay_river(&mut self, course: &[(f32, f32, f32)]) {
-        for pair in course.windows(2) {
+        let on_mountain = |w: &World, (x, y, _): (f32, f32, f32)| w.inside(x as i32, y as i32) && w.ground[w.idx(x as usize, y as usize)] == G_MOUNTAIN;
+        // How far up a mountain it may run: from the mouth up, a trickle's
+        // first MOUNT_CREEP px on the mountain; nothing above that.
+        let mut from = 0;
+        let mut climbed = 0.0;
+        for k in (1..course.len()).rev() {
+            let (p, q) = (course[k - 1], course[k]);
+            if on_mountain(self, p) {
+                climbed += (q.0 - p.0).hypot(q.1 - p.1);
+                if climbed > MOUNT_CREEP || p.2 > TRICKLE_HW {
+                    from = k;
+                    break;
+                }
+            }
+        }
+        let mut waded = 0.0;
+        for pair in course[from..].windows(2) {
             let ((ax, ay, aw), (bx, by, bw)) = (pair[0], pair[1]);
-            let steps = ((bx - ax).hypot(by - ay) / 1.5).ceil().max(1.0) as usize;
+            let len = (bx - ax).hypot(by - ay);
+            let up = on_mountain(self, pair[0]);
+            // (On a mountain the count starts again: the ford is below it.)
+            waded = if up { 0.0 } else { waded + len };
+            let ford = !up && waded <= FORD_LEN && aw.max(bw) <= FORD_HW;
+            let steps = (len / 1.5).ceil().max(1.0) as usize;
             for k in 0..steps {
                 let t = k as f32 / steps as f32;
                 let (cx, cy, hw) = (ax + (bx - ax) * t, ay + (by - ay) * t, aw + (bw - aw) * t);
@@ -1077,10 +1115,16 @@ impl World {
                         let d = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
                         let i = self.idx(x as usize, y as usize);
                         let g = self.ground[i];
-                        if d > hw || g == G_MOUNTAIN || g == G_SEA || g == G_DEEP {
+                        if d > hw || g == G_SEA || g == G_DEEP || (g == G_MOUNTAIN && !up) {
                             continue;
                         }
-                        self.ground[i] = if hw > 5.0 && d < hw * 0.55 { G_DEEP } else { G_WATER };
+                        self.ground[i] = if ford {
+                            if is_water(g) { g } else { G_DITCH }
+                        } else if hw > 5.0 && d < hw * 0.55 {
+                            G_DEEP
+                        } else {
+                            G_WATER
+                        };
                     }
                 }
             }
@@ -1260,8 +1304,8 @@ impl World {
                     continue;
                 }
                 let i = self.idx(x as usize, y as usize);
-                // No crown hangs over water or an old road.
-                if is_water(self.ground[i]) || self.ground[i] == G_ROAD {
+                // No crown hangs over water, a stream or an old road.
+                if is_water(self.ground[i]) || self.ground[i] == G_DITCH || self.ground[i] == G_ROAD {
                     continue;
                 }
                 // Lit from the north-west, dark rim on the far side.
@@ -1508,7 +1552,33 @@ fn lake_grid(lie: &[f32], d: &Drainage, n: usize, half: f32, roads: &[((f32, f32
 /// there: the way the water runs, smoothed, wandering a little from side to side.
 fn river_courses(d: &Drainage, n: usize, s: u32) -> Vec<Vec<(f32, f32, f32)>> {
     let cell = RELIEF_CELL as f32;
-    let chains = rivers(d, n, RIVER_FLOW);
+    // Every stream from a trickle up, but only those that reach a river: a
+    // chain's last square is where it joins a larger one, or its mouth.
+    let mut chains: Vec<Vec<usize>> = rivers(d, n, TRICKLE_FLOW).into_iter().filter(|c| d.flow[*c.last().unwrap()] >= RIVER_FLOW).collect();
+    // A stream rising below a mountain (within CREEP_WALK squares) starts up
+    // its side: from the source, up the way the most water comes down, until
+    // a little way onto the mountain (`lay_river` draws no more than
+    // MOUNT_CREEP of it there).
+    let reach = (MOUNT_CREEP / cell) as usize + 1;
+    for chain in chains.iter_mut() {
+        let (mut up, mut c, mut high) = (Vec::new(), chain[0], 0);
+        while up.len() < CREEP_WALK && high < reach {
+            let (x, y) = ((c % n) as i32, (c / n) as i32);
+            let feeds = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)].into_iter().filter_map(|(dx, dy)| {
+                let (nx, ny) = (x + dx, y + dy);
+                (nx >= 0 && ny >= 0 && nx < n as i32 && ny < n as i32).then_some(ny as usize * n + nx as usize)
+            });
+            let Some(k) = feeds.filter(|&k| d.down[k] == c as u32).max_by(|&a, &b| d.flow[a].total_cmp(&d.flow[b]).then(b.cmp(&a))) else { break };
+            up.push(k);
+            high += (d.level[k] >= MOUNT_T) as usize;
+            c = k;
+        }
+        if high > 0 {
+            up.reverse();
+            up.extend_from_slice(chain);
+            *chain = up;
+        }
+    }
     // Where one river joins another the two must meet: the join is a point on both.
     let mut join = vec![false; n * n];
     for chain in &chains {
@@ -1529,7 +1599,13 @@ fn river_courses(d: &Drainage, n: usize, s: u32) -> Vec<Vec<(f32, f32, f32)>> {
             // (A joining stream keeps its own width to the end.)
             let width = |i: usize| {
                 let i = if i + 1 == chain.len() && chain.len() > 1 && join[chain[i]] { i - 1 } else { i };
-                (RIVER_HW.0 + RIVER_HW_GROW * d.flow[chain[i]].sqrt()).min(RIVER_HW.1)
+                let f = d.flow[chain[i]].sqrt();
+                if f >= RIVER_FLOW.sqrt() {
+                    (RIVER_HW.0 + RIVER_HW_GROW * (f - RIVER_FLOW.sqrt())).min(RIVER_HW.1)
+                } else {
+                    let t = (f - TRICKLE_FLOW.sqrt()) / (RIVER_FLOW.sqrt() - TRICKLE_FLOW.sqrt());
+                    STREAM_HW.0 + (STREAM_HW.1 - STREAM_HW.0) * t.clamp(0.0, 1.0)
+                }
             };
             smooth(&points, |i| join[chain[i]], 3, 6)
                 .into_iter()
