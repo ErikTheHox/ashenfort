@@ -2278,6 +2278,20 @@ impl Session {
             // The store whose goods are showing is marked.
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
+                // A house: a thin green line from its door to where each of
+                // its people works.
+                if b.kind().is_home() {
+                    let door = b.door_px();
+                    let (ax, ay) = self.cam.to_frame(target.w, target.h, door.0, door.1);
+                    for n in self.game.npcs.iter().filter(|n| Some(n.home) == self.pinned && n.job != crate::sim::building::NONE) {
+                        let Some(to) = self.game.buildings.get(n.job as usize).and_then(|w| w.as_ref()).map(|w| w.door_px()) else { continue };
+                        let (bx, by) = self.cam.to_frame(target.w, target.h, to.0, to.1);
+                        let steps = (bx - ax).abs().max((by - ay).abs()).max(1);
+                        for k in 0..=steps {
+                            target.blend(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps, [110, 220, 110], 200);
+                        }
+                    }
+                }
             }
             // A watched carter: where it set out from, and a dotted line to
             // where it is going, both buildings marked.

@@ -481,7 +481,8 @@ gates, moats and bridges keep their line of text).
 - **A house**: tags - "Warm" or "Cold" (in the cold seasons with no fire), "No water", "Pantry
   empty", "Nobody lives here" - the grown-ups and children against its beds, the pantry against
   its fill, and as icons its fuel (with a bar to its fill), its water carried home (if it is far
-  from open water) and each food in its pantry.
+  from open water) and each food in its pantry. Pinned, thin green lines run from its door to where
+  each of its people works (since 2026-11-18).
 - **A building site**: "Built 40%", what holds it up in red ("Waiting for wood"), how many are
   building, what it still takes, the wood felled on the site; its wood and stone on hand as icons
   with bars to what its next stretch takes.
