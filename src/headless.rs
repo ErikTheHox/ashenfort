@@ -794,7 +794,7 @@ pub fn run(args: &Args) {
             // The war map, zoomed out: a raid party coming in from the east.
             for k in 0..14 {
                 let a = k as f32 * 2.4;
-                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false });
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, giant: false });
             }
             let wide = Camera { x: 620.0, y: 512.0, zoom: 4 };
             let noon = |game: &mut Game, day: u64| game.clock.tick = day * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;

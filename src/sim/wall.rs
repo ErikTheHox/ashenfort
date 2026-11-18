@@ -393,7 +393,7 @@ pub fn section_of(s: f32, len: f32, n: usize) -> usize {
 /// material, how far along the section it lies, 0 to 255) - sorted by (y, x).
 /// Every pixel of a line belongs to one section or gatehouse, so a section
 /// burnt or pulled down leaves its neighbours whole.
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Piece {
     pub line: u16,
     pub px: Vec<(u16, u16, u8, u8)>,
@@ -407,7 +407,7 @@ impl Piece {
         let up = (progress * 256.0) as u32;
         for &(x, y, m, along) in &self.px {
             let i = world.idx(x as usize, y as usize);
-            world.cover[i] = if (along as u32) < up { m } else { M_SITE };
+            world.cover[i] = if (along as u32) < up { m } else { M_TRENCH };
             world.wear[i] = 0;
             world.canopy[i] = 0;
         }
@@ -927,7 +927,7 @@ impl Game {
         let mut clear = true;
         pose.pixels(0.0, |x, y, _, _| {
             let c = self.world.cover[self.world.idx(x as usize, y as usize)];
-            clear &= c < C_BUILDING || laid(c) || c == M_SITE;
+            clear &= c < C_BUILDING || laid(c) || c == M_SITE || c == M_TRENCH;
         });
         if !clear {
             return Err("SOMETHING IS IN THE WAY");

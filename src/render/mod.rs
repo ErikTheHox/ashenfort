@@ -460,7 +460,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
                 // (A site's bare earth lies flat.)
-                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_MOAT)) || w.ground[j] == G_MOUNTAIN || (k == 0 && w.canopy[j] != 0)
+                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_TRENCH | M_MOAT)) || w.ground[j] == G_MOUNTAIN || (k == 0 && w.canopy[j] != 0)
             }
         });
         if shaded {
@@ -891,7 +891,7 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         marks.push((b.pose.x, b.pose.y, big + 1, [40, 90, 190]));
     }
     marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
-    marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, big - 1, THEIRS)));
+    marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, if d.giant { big + 1 } else { big - 1 }, THEIRS)));
     // Every ring first, then every middle: a crowd reads as one patch of
     // colour with a dark edge, not as a dark blot.
     for ring in [true, false] {
@@ -916,13 +916,21 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let z = cam.zoom;
     for s in game.skeletons.iter().filter(|s| w.inside(s.x as i32, s.y as i32)) {
         let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y);
-        if fx < -8 || fy < -8 || fx > frame.w as i32 + 7 || fy > frame.h as i32 + 7 {
+        if fx < -14 || fy < -14 || fx > frame.w as i32 + 13 || fy > frame.h as i32 + 13 {
+            continue;
+        }
+        let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
+        let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+        if s.giant {
+            // How far the club has come down: 0 held up over the shoulder, 1 struck.
+            let swing = crate::config::GIANT_SWING;
+            let down = if s.striking { (swing - s.wait) as f32 / (swing / 3) as f32 } else { 0.0 };
+            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0) as u32;
+            draw_giant(frame, fx, fy, face, down.min(1.0), step, z);
             continue;
         }
         let (head, body): (Rgb, Rgb) = ([232, 228, 212], [196, 190, 172]);
         if 4 / z >= 4 {
-            let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
-            let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
             let act = if s.striking { Act::Slash } else { Act::Walk };
             let (frames, fps) = act.frames();
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6) as u32 % frames;
@@ -936,6 +944,62 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
         }
     }
+}
+
+/// A giant seen from straight above, about three times a villager: broad
+/// grey shoulders and a bald head, the left arm swinging as it walks, a club
+/// in the right hand - held up over the shoulder, and brought down in front
+/// as `down` goes from 0 to 1. Further out, a grey blot.
+fn draw_giant(frame: &mut Frame, x: i32, y: i32, face: u8, down: f32, step: u32, z: i32) {
+    const SKIN: Rgb = [128, 126, 110];
+    const LIT: Rgb = [156, 152, 132];
+    const DARK: Rgb = [92, 90, 78];
+    const CLUB: Rgb = [104, 74, 46];
+    const KNOB: Rgb = [76, 54, 34];
+    if z >= 2 {
+        let r = (6 / z).max(1);
+        for v in -r / 2..=r / 2 {
+            for u in -r..=r {
+                frame.put(x + u, y + v, if v < 0 { LIT } else { SKIN });
+            }
+        }
+        return;
+    }
+    let (fx, fy) = figure::forward(face);
+    // (Its right hand: to the left of the way it faces, seen from above.)
+    let (rx, ry) = (-fy, fx);
+    let mut put = |u: i32, v: i32, c: Rgb| frame.put(x + u * rx + v * fx, y + u * ry + v * fy, c);
+    // Shoulders and back, the front edge lit.
+    for v in -3..=3 {
+        for u in -5..=5 {
+            if u * u * 9 + v * v * 25 <= 250 {
+                put(u, v, if v >= 2 { LIT } else if v <= -2 { DARK } else { SKIN });
+            }
+        }
+    }
+    // The bald head, a little forward.
+    for (u, v) in [(-1, 1), (0, 1), (1, 1), (-1, 2), (0, 2), (1, 2), (0, 3)] {
+        put(u, v, LIT);
+    }
+    put(0, 2, SKIN);
+    // The left arm, swinging as it walks.
+    let reach = if step % 2 == 0 { 2 } else { 0 };
+    for v in -1..=reach {
+        put(-6, v, SKIN);
+    }
+    // The club: from the right hand up over the shoulder and back, swung
+    // down in an arc to lie on the ground in front.
+    let (hu, hv) = (6, 0);
+    let angle = std::f32::consts::PI * down;
+    let (ca, sa) = (angle.cos(), angle.sin());
+    for k in 1..=7 {
+        let (u, v) = ((hu as f32 + sa * k as f32 * 0.3).round() as i32, (hv as f32 - ca * k as f32).round() as i32);
+        put(u, v, if k >= 6 { KNOB } else { CLUB });
+        if k >= 6 {
+            put(u - 1, v, KNOB);
+        }
+    }
+    put(hu, hv, SKIN);
 }
 
 /// Arrows in flight: a dark shaft and a pale head, along the way they fly.

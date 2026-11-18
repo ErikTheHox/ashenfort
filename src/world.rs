@@ -124,6 +124,9 @@ pub const M_ORE: u8 = 81;
 /// A silo's wall, a stone mine's spoil heap and an iron mine's ore heap, each
 /// as lit side then dark side.
 pub const M_SILO: u8 = 82;
+/// A wall's trench: where a section is still to go up, or was knocked down.
+/// The living go round it as round a site; the dead walk through.
+pub const M_TRENCH: u8 = 83;
 pub const M_SPOIL: u8 = 84;
 pub const M_RUST: u8 = 86;
 /// Bee hives: the box, and its lid.

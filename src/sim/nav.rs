@@ -48,7 +48,7 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 // Under a building the wear layer holds warmth, not traffic.
                 building += 1;
                 wall += is_wall(c) as u32;
-                climb += ((is_wall(c) && c != M_GATE) || c == M_MOAT) as u32;
+                climb += ((is_wall(c) && c != M_GATE) || c == M_MOAT || c == M_TRENCH) as u32;
                 continue;
             }
             // A fence is a wall: no way, and so no road, goes through it.
