@@ -2627,7 +2627,7 @@ impl Session {
             lines.push(row("UNDER ARMS", arms.join(", "), DIM));
         }
         lines.push(row("RAIDS - THE DEAD SLAIN", format!("{} - {}", g.raids_sent, g.slain), DIM));
-        lines.push(row("FALLEN - KILLED - BURNT", format!("{} - {} - {}", g.fallen, g.killed, g.burnt), DIM));
+        lines.push(row("FALLEN - KILLED - BURNT - SMASHED", format!("{} - {} - {} - {}", g.fallen, g.killed, g.burnt, g.smashed), DIM));
         let map = if self.renderer.war_map { "MAP: WAR (M)" } else { "MAP: DEFAULT (M)" };
         lines.push((map.to_string(), String::new(), INK, vec![(0, map.len(), WarAct::Map)]));
         let spawn = match g.spawn_point {

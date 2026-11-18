@@ -1490,9 +1490,15 @@ impl Game {
         for &s in &self.sites {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
             // A well, and a woodcutter's hut, are wanted before anything: they
-            // count as four times as near.
-            let d = if matches!(b.kind(), Kind::Well | Kind::Woodcutter) { dist2(b) / 16.0 } else { dist2(b) };
-            if b.builders < b.kind().max_builders() && d < best_d && self.can_build(s) {
+            // count as four times as near; a wall a giant broke, eight times.
+            let d = if b.broken {
+                dist2(b) / 64.0
+            } else if matches!(b.kind(), Kind::Well | Kind::Woodcutter) {
+                dist2(b) / 16.0
+            } else {
+                dist2(b)
+            };
+            if b.builders < b.kind().max_builders() && d < best_d && self.can_build(s) && self.safe_to_build(s) {
                 (best, best_d) = (s, d);
             }
         }
@@ -2965,9 +2971,9 @@ impl Game {
             if self.rng.below(6) == 0 {
                 self.pick_site_spot(n);
             }
-            // Evening, the job calls, or the site is out of wood or stone:
-            // `decide` gives up the site.
-            if phase != Phase::Day || self.has_work(n.job) || !self.can_build(n.site) {
+            // Evening, the job calls, the site is out of wood or stone, or
+            // the dead are near it: `decide` gives up the site.
+            if phase != Phase::Day || self.has_work(n.job) || !self.can_build(n.site) || !self.safe_to_build(n.site) {
                 self.decide(n, phase, day);
                 return;
             }
@@ -3010,6 +3016,17 @@ impl Game {
                 None => pose.stamp(&mut self.world, style, progress, 0),
             }
         }
+    }
+
+    /// Is a site clear of the dead: none within REPAIR_SAFE of it? (No one
+    /// works on one with the dead near.)
+    pub(super) fn safe_to_build(&self, site: u16) -> bool {
+        let Some(Some(b)) = self.buildings.get(site as usize) else { return false };
+        let at = match b.line.as_deref() {
+            Some(p) => p.px.get(p.px.len() / 2).map_or((b.pose.x, b.pose.y), |&(x, y, ..)| (x as f32, y as f32)),
+            None => (b.pose.x, b.pose.y),
+        };
+        !self.dead_near(at.0, at.1, REPAIR_SAFE)
     }
 
     /// Can the next step of work on this site go ahead: is the wood or stone

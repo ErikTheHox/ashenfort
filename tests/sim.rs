@@ -1088,7 +1088,7 @@ fn travellers_are_hired_when_it_is_dire() {
     run(&mut game, 100);
     assert!(game.soldiers.is_empty(), "nobody is hired with no dead about");
     let (x, y) = (256.0, 40.0);
-    game.skeletons.push(Skeleton { id: 0, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+    game.skeletons.push(Skeleton { id: 0, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, giant: false });
     run(&mut game, 40);
     let hired = game.soldiers.len();
     assert!(hired > 0 && hired <= COUNTER_SOLDIERS, "a few hired for one skeleton: {hired}");
@@ -1153,7 +1153,7 @@ fn companies_put_down_the_dead() {
     assert!(game.under_arms().1 > 0 && game.under_arms().0 > game.under_arms().1, "both garrisons should have recruited: {:?}", game.under_arms());
     for k in 0..4 {
         let (x, y) = (420.0 + k as f32 * 6.0, 300.0);
-        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, giant: false });
     }
     // Nobody jumps: soldiers seen on one tick are no more than a step from
     // where they were the tick before (coming out of a building, they appear
@@ -1204,7 +1204,7 @@ fn guards_man_the_towers() {
     assert!(manned, "a guard should go up the tower");
     for k in 0..3 {
         let (x, y) = (256.0 + k as f32 * 8.0, 460.0);
-        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, giant: false });
     }
     run(&mut game, DAY_TICKS / 6);
     assert!(game.slain > 0, "the tower's archers should put some of the dead down");
@@ -2021,7 +2021,7 @@ fn a_company_keeps_its_order() {
     assert!((at.0 - 900.0).hypot(at.1 - 1024.0) < 4.0, "at the rally point: {at:?}");
     let dead = |game: &mut Game, x: f32| {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 1024.0), striking: false });
+        game.skeletons.push(Skeleton { id: 0, x, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 1024.0), striking: false, giant: false });
     };
     // Holding: the dead 200 px off are faced, not gone out against.
     game.apply(Command::Order(c, Order::Hold)).unwrap();
@@ -2251,7 +2251,7 @@ fn a_war_stable_raises_mounted_raiders() {
     assert!(game.apply(Command::Troop(g, Arm::Cavalry)).is_err(), "no change of troop while it has a company");
     // The dead 1000 px off: out against them, at a rider's pace.
     game.apply(Command::Order(c, Order::Attack)).unwrap();
-    game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (1700.0, 1024.0), striking: false });
+    game.skeletons.push(Skeleton { id: 0, x: 1700.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (1700.0, 1024.0), striking: false, giant: false });
     // (Once formed up: they meet out before the stable first.)
     for _ in 0..MUSTER_TICKS + 20 {
         game.tick();
@@ -2312,7 +2312,7 @@ fn raiders_keep_their_distance_then_charge() {
     };
     let dead_at = |game: &mut Game, x: f32, y: f32| {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x, y, hp: 250, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false });
+        game.skeletons.push(Skeleton { id: 0, x, y, hp: 250, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, giant: false });
     };
     let nearest = |game: &Game| game.soldiers.iter().map(|s| (s.x - game.skeletons[0].x).hypot(s.y - game.skeletons[0].y)).fold(f32::MAX, f32::min);
     // Out against one far off: they stop short and shoot.
@@ -3002,7 +3002,7 @@ fn the_dead_climb_a_wall_slowly() {
     let (far, dead) = (game.far.as_ref().unwrap(), game.dead_far.as_ref().unwrap());
     assert!(!far.reaches(256.0, 80.0), "the living cannot get past the wall");
     assert!(dead.reaches(256.0, 80.0), "the dead can");
-    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 100.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 100.0), striking: false });
+    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 100.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 100.0), striking: false, giant: false });
     // Up to the wall's face at a walk; over it at a crawl.
     let (mut reach_face, mut over) = (None, None);
     for t in 0..6000u32 {
@@ -3614,7 +3614,7 @@ fn up_on_the_wall_out_of_reach() {
     assert!((at.0 - spear.x).hypot(at.1 - spear.y) <= STRIKE_REACH, "within a blow of the spearman");
     let hold = |game: &mut Game, at: (f32, f32), wait: bool| {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: if wait { u16::MAX } else { 0 }, prey: Prey::None, reached: false, aim: u16::MAX, look: at, striking: false });
+        game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: if wait { u16::MAX } else { 0 }, prey: Prey::None, reached: false, aim: u16::MAX, look: at, striking: false, giant: false });
     };
     for _ in 0..600 {
         hold(&mut game, at, false);
@@ -3819,7 +3819,7 @@ fn a_camp_is_struck_before_the_company_moves() {
     assert!((a.0 - 900.0).hypot(a.1 - 1300.0) < 3.0, "and then off where it was sent");
     // The dead 300 px off: no camp.
     let (mut game, _) = posted_company(95, |_| {});
-    game.skeletons.push(Skeleton { id: 0, x: 1200.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false });
+    game.skeletons.push(Skeleton { id: 0, x: 1200.0, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, giant: false });
     game.companies[0].order = final_defense::sim::war::Order::Hold;
     let day = game.clock.day();
     while game.clock.day() == day {
@@ -3860,7 +3860,7 @@ fn bowmen_take_arrows_only_from_their_camp() {
     }
     for _ in 0..600 {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x: 700.0, y: 512.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false });
+        game.skeletons.push(Skeleton { id: 0, x: 700.0, y: 512.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, giant: false });
         game.tick();
         assert!(game.soldiers.iter().all(|s| s.duty != Duty::Refill), "no bowman walks off to the arrow supply");
     }
@@ -3993,7 +3993,7 @@ fn a_tower_has_its_own_crew() {
     let arrows: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
     for _ in 0..200 {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x: 760.0 + BOW_RANGE * 1.3, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false });
+        game.skeletons.push(Skeleton { id: 0, x: 760.0 + BOW_RANGE * 1.3, y: 1024.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, giant: false });
         game.tick();
     }
     let after: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
@@ -4302,6 +4302,109 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
         }
     }
     panic!("no second weaponsmith founded in four days");
+}
+
+/// A giant does not climb a wall: it clubs a section down and walks through
+/// the gap. No one works on the broken section while the dead are near it;
+/// once they are gone the builders raise it again.
+#[test]
+fn a_giant_breaks_through_a_wall_raised_again_once_it_is_gone() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    // A wall across the way in, its ends carried into rock on either side:
+    // there is no going round it.
+    let mut world = World::blank(512);
+    for y in 180..320usize {
+        for x in (0..80usize).chain(432..512) {
+            world.ground[y * 512 + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 91);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 300);
+    let plan = game.plan_line(Kind::Wall, (90.0, 250.0), None, (422.0, 250.0), false);
+    let line = game.place_line(plan, true).unwrap();
+    // On until the dead's way in has been worked out with the wall there.
+    run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
+    assert!(game.dead_far.is_some(), "the dead's way in is known");
+    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 150.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, giant: true });
+    let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
+    let mut broke = None;
+    let mut through = false;
+    for _ in 0..6000 {
+        game.tick();
+        let g = &game.skeletons[0];
+        assert!(!is_wall(game.world.cover[game.world.idx(g.x as usize, g.y as usize)]), "a giant never stands on the wall: at ({:.0},{:.0})", g.x, g.y);
+        broke = broke.or_else(|| sections.iter().copied().find(|&b| game.buildings[b as usize].as_ref().is_some_and(|b| b.broken)));
+        if let Some(b) = broke {
+            let b = game.buildings[b as usize].as_ref().unwrap();
+            let mid = b.line.as_ref().map(|p| p.px[p.px.len() / 2]).unwrap();
+            if (g.x - mid.0 as f32).hypot(g.y - mid.1 as f32) < REPAIR_SAFE {
+                assert!(b.progress == 0 && b.builders == 0, "no one works on a broken section with a giant by it");
+            }
+        }
+        if g.y > 262.0 {
+            through = true;
+            break;
+        }
+    }
+    assert!(broke.is_some() && game.smashed >= 1, "a section should be clubbed down");
+    assert!(through, "and the giant walk through the gap: at {:?}", (game.skeletons[0].x, game.skeletons[0].y));
+    game.skeletons.clear();
+    run(&mut game, 2 * DAY_TICKS);
+    let b = game.buildings[broke.unwrap() as usize].as_ref().unwrap();
+    assert!(b.built && !b.broken, "the builders raise it again once the dead are gone ({} of {})", b.progress, b.kind().build_work());
+}
+
+/// Giants come by chance from the fourth raid: none before it; on the raids
+/// after it some maps get none and some one or more, several at once now and
+/// then; and from GIANT_ALWAYS on, every raid brings at least one.
+#[test]
+fn giants_come_by_chance_from_the_fourth_raid() {
+    let mut game = bare_game(5);
+    let (mut none, mut some, mut several) = (0, 0, 0);
+    for seed in 0..40 {
+        game.world.seed = seed;
+        for wave in 1..GIANTS_FROM {
+            assert_eq!(game.giants_in(wave), 0, "none before raid {GIANTS_FROM}");
+        }
+        for wave in GIANTS_FROM..GIANT_ALWAYS {
+            match game.giants_in(wave) {
+                0 => none += 1,
+                1 => some += 1,
+                _ => several += 1,
+            }
+        }
+        for wave in GIANT_ALWAYS..GIANT_ALWAYS + 20 {
+            assert!(game.giants_in(wave) >= 1, "raid {wave} on map {seed} brings none");
+        }
+    }
+    assert!(none > 0 && some > 0 && several > 0, "by chance: {none} raids with none, {some} with one, {several} with more");
+}
+
+/// Every weapon hurts a giant: spearmen and bowmen called out against one
+/// bring it down.
+#[test]
+fn spears_and_arrows_bring_a_giant_down() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = bare_game(17);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let barracks = game.place_built(pose(Kind::Barracks, 180.0, 400.0, 0.0, -1.0)).unwrap();
+    let archery = game.place_built(pose(Kind::Archery, 340.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    for (g, c, n) in [(barracks, Cargo::Spears, 10), (barracks, Cargo::Shields, 10), (archery, Cargo::Bows, 10), (archery, Cargo::Arrows, 40)] {
+        game.put(g, c, n);
+    }
+    game.coin = 1_000;
+    game.apply(Command::Hire(barracks, 8)).unwrap();
+    game.apply(Command::Hire(archery, 6)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    game.skeletons.push(Skeleton { id: 0, x: 420.0, y: 300.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (420.0, 300.0), striking: false, giant: true });
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.skeletons.is_empty() && game.slain == 1, "the giant should be brought down: {:?}", game.skeletons.first().map(|g| g.hp));
 }
 
 /// The nearer worker takes over: woodcutters living by each other's hut,
