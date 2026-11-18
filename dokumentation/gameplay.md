@@ -953,10 +953,10 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   is warm; out in the open, winter nights kill a grown villager after four; in a house with no fuel
   the cold builds slowly — a winter without fuel takes the children and the old.
 - **Newcomers** come to stay in groups, not one by one:
-  - While there is food to see everyone through to the next harvest, about six more people a
-    day make up their minds to come (three in ten of that in winter), up to 24 waiting.
+  - While there is food to see everyone through to the next harvest, about twelve more people a
+    day make up their minds to come (three in ten of that in winter), up to 48 waiting.
   - They come in one wave a day: once at least 4 are waiting and fewer than eight villagers
-    are without a roof, all who are waiting (up to 24) set out together of a morning by one of
+    are without a roof, all who are waiting (up to 48) set out together of a morning by one of
     the old roads, and camp together if night falls on the way.
   - About a third of a group are children, when that leaves more than two grown-ups.
   - A group of six or more brings a horse-drawn wagon with 60 food. The horse and the wagon

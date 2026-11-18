@@ -51,7 +51,7 @@ impl Game {
             return;
         }
         let day = self.clock.day();
-        if day < self.first_raid() + self.raids_sent * RAID_DAYS {
+        if day < self.raid_day(self.raids_sent) {
             return;
         }
         // From a side of its own for each raid (`find_raid_from`).
@@ -92,6 +92,12 @@ impl Game {
         if wave >= GIANT_ALWAYS { giants.max(1) } else { giants }
     }
 
+    /// The day raid `n` comes (the first is raid 0): the first RAIDS_SLOW
+    /// RAID_DAYS apart, those after RAID_DAYS_LATER.
+    pub fn raid_day(&self, n: u32) -> u32 {
+        self.first_raid() + n.min(RAIDS_SLOW) * RAID_DAYS + n.saturating_sub(RAIDS_SLOW) * RAID_DAYS_LATER
+    }
+
     /// The day the dead first come: mid-autumn, the first that falls once the
     /// town hall has been marked.
     pub fn first_raid(&self) -> u32 {
@@ -127,7 +133,7 @@ impl Game {
         // Eighths of a turn, clockwise from the east (y grows southward).
         let k = ((toward.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 8.0).round() as usize) % 8;
         let side = ["THE EAST", "THE SOUTH-EAST", "THE SOUTH", "THE SOUTH-WEST", "THE WEST", "THE NORTH-WEST", "THE NORTH", "THE NORTH-EAST"][k];
-        Some((self.first_raid() + self.raids_sent * RAID_DAYS, side))
+        Some((self.raid_day(self.raids_sent), side))
     }
 
     /// Where the dead come from: those about now, while there are any; else
