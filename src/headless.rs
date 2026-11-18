@@ -891,7 +891,7 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("carry.png"), 6);
         }
         "flip" => {
-            // Pairs placed plain and flipped (R/F): a horse farm, a brewery,
+            // Pairs placed plain and flipped (F): a horse farm, a brewery,
             // a war stable - each pair mirror images.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
