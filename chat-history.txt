@@ -1489,6 +1489,13 @@ Answered:
   Footprint: Yes (Recommended)
   Next: Walls first
 
+2026-11-18 03:33 UTC
+Answered:
+  Recruits: Villagers, as now (Recommended)
+  Rally: Back in its building
+  Attack: Any of the dead on the map (Recommended)
+  Stuck bug: Fix it inside the rework (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -1515,3 +1522,9 @@ Answered:
 2026-11-17 22:33 UTC  PR #22: CLAUDE.md, a PixelLab skill, the iron ingots icon
 2026-11-17 22:45 UTC  PR #23: Drain mills with a crew and earthworks, polder; fewer larger wetlands; gliding clouds; plan for livelier buildings
 2026-11-17 22:46 UTC  PR #24: Logistics center: door in the cart yard
+2026-11-17 23:09 UTC  PR #25: Walls as lines: smooth curves, sections, gatehouses at roads, sealing against rock and water
+2026-11-17 23:14 UTC  PR #26: Walls as lines, phase 3: the placement tool with a bend marker
+2026-11-17 23:17 UTC  PR #27: The dead climb walls and wade moats
+2026-11-18 03:41 UTC  PR #28: Menu counts, where a good is made, workshop product switches
+2026-11-18 03:42 UTC  PR #29: Smoke and forge glow from the right place
+2026-11-18 03:44 UTC  PR #30: Travellers ride their horses; horses always tied behind the tavern

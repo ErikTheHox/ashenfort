@@ -1799,32 +1799,30 @@ fn travellers_tie_horses_at_the_tavern_with_hay() {
     assert!(tied > 0, "no hay, tied all the same");
 }
 
-/// A market the villagers set up is a single stall; its others are set out
-/// about it on open ground, clear of buildings and of each other, each
-/// turned its own way to fit between the houses.
+/// A market is a single stall minded by one; the villagers set them up in
+/// pairs, side by side, close among the houses.
 #[test]
-fn a_villagers_market_sets_out_its_stalls_between_the_houses() {
+fn villagers_set_up_market_stalls_in_pairs_among_the_houses() {
     let mut game = bare_game(34);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    for (k, x) in [166.0, 192.0, 218.0, 294.0, 320.0, 346.0].into_iter().enumerate() {
+    for (k, x) in [140.0, 166.0, 192.0, 218.0, 294.0, 320.0, 346.0, 372.0].into_iter().enumerate() {
         let (dx, dy) = if k % 2 == 0 { (0.0, 1.0) } else { (0.26, 0.966) };
         game.place_built(pose(Kind::House, x, 330.0, dx, dy)).unwrap();
-        game.place_built(pose(Kind::House, x, 380.0, 0.0, -1.0)).unwrap();
+        game.place_built(pose(Kind::House, x, 400.0, 0.0, -1.0)).unwrap();
     }
-    let market = game.place_built(Pose { mirror: false, span: 1, ..pose(Kind::Market, 256.0, 355.0, 0.0, -1.0) }).unwrap();
-    let b = game.buildings[market as usize].as_ref().unwrap();
-    assert_eq!(b.pose.parts().len(), 1, "one stall of its own");
-    assert!(b.stalls.len() >= 4, "room found for more stalls: {:?}", b.stalls);
-    let w = &game.world;
-    for (k, &(x, y, _)) in b.stalls.iter().enumerate() {
-        let i = w.idx(x as usize, y as usize);
-        assert!(w.cover[i] < C_BUILDING && !is_water(w.ground[i]), "stall {k} on open ground");
-        for &(ox, oy, _) in &b.stalls[k + 1..] {
-            assert!((ox - x).hypot(oy - y) > 15.0, "stalls apart");
-        }
-    }
-    let headings: std::collections::BTreeSet<i32> = b.stalls.iter().map(|s| (s.2.to_degrees().rem_euclid(180.0) / 10.0) as i32).collect();
-    assert!(headings.len() >= 2, "turned different ways: {:?}", b.stalls);
+    game.add_settlers(MARKET_PEOPLE as u32 + 10);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 1_000);
+    game.autonomy = true;
+    run(&mut game, 4 * DAY_TICKS);
+    let stalls: Vec<&final_defense::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).collect();
+    assert!(stalls.len() >= 2, "a pair of stalls set up: {}", stalls.len());
+    assert!(stalls.iter().all(|b| b.pose.parts().len() == 1 && Kind::Market.jobs() == 1), "each a single stall, minded by one");
+    let side_by_side = stalls.iter().any(|a| stalls.iter().any(|b| !std::ptr::eq(*a, *b) && (a.pose.x - b.pose.x).hypot(a.pose.y - b.pose.y) < 17.0));
+    let at: Vec<(f32, f32)> = stalls.iter().map(|b| (b.pose.x, b.pose.y)).collect();
+    assert!(side_by_side, "two side by side: {at:?}");
+    let homes: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
+    assert!(stalls.iter().all(|b| homes.iter().any(|h| (h.0 - b.pose.x).hypot(h.1 - b.pose.y) < 45.0)), "close among the houses");
 }
 
 /// Nothing in the village teleports: from one tick to the next nobody -

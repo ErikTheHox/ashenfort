@@ -228,7 +228,6 @@ impl Renderer {
         camps_pass(game, cam, flicker, frame);
         carts_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
-        stalls_pass(game, cam, frame);
         yards_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
         boats_pass(game, cam, self.time, frame);
@@ -1340,35 +1339,6 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 if k >= 4 {
                     let (fx, fy) = cam.to_frame(frame.w, frame.h, x + px / len, y + py / len);
                     frame.put(fx, fy, [214, 208, 194]);
-                }
-            }
-        }
-    }
-}
-
-/// A market the villagers set up: more stalls set out about it, the more it
-/// holds - a striped awning over a counter of goods, up to eight. Only to look at.
-fn stalls_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
-    if cam.zoom > 2 {
-        return;
-    }
-    const AWNINGS: [Rgb; 4] = [[150, 40, 38], [214, 178, 84], [70, 110, 150], [100, 140, 70]];
-    let z = cam.zoom;
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Market && b.pose.span == 1) {
-        let held = b.goods.iter().sum::<u32>();
-        let stalls = (1 + held / 12).min(8) as usize;
-        // Its stalls where there was room, each turned its own way - an
-        // awning over a counter, a striped half and a plank half.
-        for (k, &(x, y, a)) in b.stalls.iter().enumerate().take(stalls) {
-            let (c, s) = (a.cos(), a.sin());
-            let (w, h) = if z == 1 { (6, 4) } else { (3, 2) };
-            for j in -h..h {
-                for i in -w..=w {
-                    let (u, v) = (i as f32 * z as f32, j as f32 * z as f32);
-                    let (px, py) = (x - u * s + v * c, y + u * c + v * s);
-                    let (fx, fy) = cam.to_frame(frame.w, frame.h, px, py);
-                    let colour = if j < 0 { if (i >> 1) & 1 == 0 { AWNINGS[k % 4] } else { [226, 216, 196] } } else { [120, 84, 50] };
-                    frame.put(fx, fy, colour);
                 }
             }
         }
