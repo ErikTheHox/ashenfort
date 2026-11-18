@@ -934,7 +934,8 @@ Per frame:
    per-pixel grain and a tiling noise that makes snow, ripening and tone come in patches. A work
    floor (`M_YARD`) is drawn as its ground at `WEAR_PACKED` (beneath a building the wear layer
    holds warmth, not traffic), takes shadows and casts none; a yard's rail (`M_RAIL`) casts only
-   a one-pixel shadow, as a tree does.
+   a one-pixel shadow, as a tree does. Open water flecks with the rain as puddles do (1 to 4 pixels
+   in 64 by `Pal::rain`, every frame anew).
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as

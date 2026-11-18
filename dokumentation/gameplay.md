@@ -826,6 +826,8 @@ game has the same weather on the same day, as it has the same wind.
 - **Rain** falls in streaks slanting with the wind, drops splash, and the day is greyer.
 - **Wet ground** is darker, thatch too, and puddles stand in the ruts and the low spots of the
   roads, rippling while it rains. The ground dries over a third of a day once the rain stops.
+- **Rain on the water** (since 2026-11-18): rivers, lakes and the sea ripple as the puddles do,
+  more the harder it rains (close up only).
 - **Thunderstorms** come with more than half of the summer showers, one in five in spring and
   one in ten in autumn:
   lightning flashes now and then, a jagged bolt and a flash that lights the land, day or night.
