@@ -1823,6 +1823,12 @@ Answered:
   Descriptions: Icons, one line only where needed (Recommended)
   Order: As planned (Recommended)
 
+2026-11-18 20:24 UTC
+why does an iron mine needs wheat?
+
+2026-11-18 20:36 UTC
+Only Hay should be horse fead in the future, fix this for any building that has it!
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC

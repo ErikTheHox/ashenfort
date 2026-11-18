@@ -111,7 +111,7 @@ Decided 2026-11-16, in this order:
    and iron, with one founded beside remote woodcutters and mines. *(done)*
 4. Every store holds its own stock. Goods go to the nearest store with room, people eat where
    there is food, and carriers even out the stores. *(done)*
-5. Hay, mowed from meadow and given as straw by wheat, feeds horses (grain if there is no hay).
+5. Hay, mowed from meadow and given as straw by wheat, feeds horses (hay only, since 2026-11-18).
    Mines work two horses on a fenced capstan, with a feeding pen. The horse farm has a pen. *(done)*
 6. A carpenter makes barrels, carts and horse carts from wood. Barrels go to the brewery, add
    storage, and keep fish and meat from spoiling. *(done)*

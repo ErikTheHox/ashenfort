@@ -874,7 +874,7 @@ fn a_store_by_a_mill_pulls_grain() {
 /// mine digs no faster for it. In spring and summer they graze their pen
 /// instead, while it is grass.
 #[test]
-fn horses_eat_hay_then_grain() {
+fn horses_eat_only_hay() {
     let mut world = World::blank(512);
     for y in 200..320 {
         for x in 330..450 {
@@ -913,11 +913,8 @@ fn horses_eat_hay_then_grain() {
     keep(&mut game, Cargo::Hay, 0);
     keep(&mut game, Cargo::Grain, 10);
     next_day(&mut game);
-    assert!(horsed(&game), "with no hay, grain will do");
-    assert_eq!(kept(&game, Cargo::Grain), 10 - HORSES_PER_MINE);
-    keep(&mut game, Cargo::Grain, 0);
-    next_day(&mut game);
-    assert!(!horsed(&game), "unfed, the horses do not work");
+    assert!(!horsed(&game), "with no hay, unfed - grain is not horse feed - the horses do not work");
+    assert_eq!(kept(&game, Cargo::Grain), 10, "the grain left alone");
     // Hay in store is carried out to the mine, not eaten from afar.
     game.add_settlers(4);
     game.set_stock(Cargo::Hay, 20);

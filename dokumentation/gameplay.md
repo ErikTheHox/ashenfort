@@ -15,7 +15,7 @@ horses walk from the horse farm to a mine, from the hall to a stable, and are le
 to the tavern's rail. Goods are carried too: nothing is used from a store far off. A building that
 uses something up keeps a little of it on hand, brought by haulers from the nearest store that has
 it, and uses only that - a fire pit's logs, a tavern's ale and hay, a brewery's barrels, a smith's
-iron and coal, a farm's pig feed and fence wood, hay and a little grain for horses wherever they
+iron and coal, a farm's pig feed and fence wood, hay for horses wherever they
 stand, and a building site's wood and stone for its next stretch of work. Trees felled clearing a
 site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's builders use them
 first). A house away from open water has its water carried home by its people of an evening, as
@@ -636,9 +636,8 @@ mine short of its pair is sent a horse, from the nearest horse farm with more th
 pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
 where they are. In spring and summer the horses at a horse farm, a mine or a farm's pasture
 graze their pen and need nothing else, while at least 30% of it is grass (unworn ground that
-grows, with nothing on it but stubble). Otherwise a unit of hay each, or grain when there is no
-hay, of what is kept where they stand (a store's own, or the hay and grain haulers bring to a
-mine, a horse farm or a farm). A
+grows, with nothing on it but stubble). Otherwise a unit of hay each - hay is their only feed - of what is kept where they stand (a
+store's own, or the hay haulers bring to a mine, a horse farm or a farm). A
 mine's pair walks the horse gin while its miners are at work, round and round the pole, and the
 mine digs half again as fast - but only on a day both were fed; otherwise they rest in the
 mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the

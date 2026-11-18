@@ -928,18 +928,12 @@ impl Game {
         for i in 0..self.buildings.len() {
             let Some((kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| (b.kind(), b.horses as u32)) else { continue };
             // In spring and summer they graze their pen while it is grass
-            // (a horse farm's or a mine's, or a farm's pasture); else hay - or
-            // grain - kept where they stand, carried there.
+            // (a horse farm's or a mine's, or a farm's pasture); else hay -
+            // their only feed - kept where they stand, carried there.
             let grazing = matches!(self.clock.season(), SPRING | SUMMER) && self.buildings[i].as_ref().is_some_and(|b| self.grazes(b));
-            let (hay, grain) = if grazing {
-                (0, 0)
-            } else {
-                let hay = self.take_here(i as u16, Cargo::Hay, horses);
-                (hay, self.take_here(i as u16, Cargo::Grain, horses - hay))
-            };
+            let hay = if grazing { 0 } else { self.take_here(i as u16, Cargo::Hay, horses) };
             self.tally(Cargo::Hay, 0, hay);
-            self.tally(Cargo::Grain, 0, grain);
-            let fed = grazing || hay + grain == horses;
+            let fed = grazing || hay == horses;
             total += horses;
             if fed && kind.own_cart().is_none() && kind != Kind::WarStable {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
