@@ -772,7 +772,10 @@ Every 20 ticks `plan_hauls` lists the loads to move (`Game::hauls`, a `Haul` eac
 loads, urgent) by the rules in `gameplay.md`. It counts what is already on its way to a place
 (`Npc::drop` set) and what someone has set out to fetch from a store (`Npc::site` with nothing
 carried yet), so a load is not promised twice. `claim_errand` hands the nearest haul to whoever is
-free and takes a load off its count. Starred sites come first (`Game::starred`, set by
+free and takes a load off its count. A logistics hauler is never handed a site to build; while
+`Game::haulers_free` (recounted with `fellers` every 20 ticks, less one for each hauler handed a
+load) is above 0, nobody else is handed a haul or a pickup, so the jobless build, fell or forage.
+`assign` lets the homeless take logistics places only, looking from where they stand. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
@@ -786,7 +789,10 @@ A hauler's cart is `Npc::cart` (0 none, 1 hand cart, 2 horse cart); `Npc::capaci
 carry. `take_cart` takes one at the source store as a load is fetched (a horse cart only while
 `Game::carts_out[1] < Game::spare_horses`, the spare horses fed that morning by `feed_horses`), and
 `return_cart` puts it into the store where the load is delivered - or, for a logistics hauler, at
-the end of the day. While a cart is out it is in no store: `carts_out` holds it, and the
+the end of the day into its own center while that has room (`shed_room`; at night wherever it
+is). A logistics hauler with no cart goes for one to `cart_for`: its center while it holds any,
+else the nearest store with a hand cart; away from the center `take_cart` is told not to take a
+horse cart. While a cart is out it is in no store: `carts_out` holds it, and the
 carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
 many loads as the cart carries.
 
