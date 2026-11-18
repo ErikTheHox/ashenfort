@@ -1783,6 +1783,9 @@ Pull in the latest. we want to make the game more fast groing. lets increase the
 Answered:
   Raid pace: Every 2 days (Recommended)
 
+2026-11-18 19:05 UTC
+Lets also make it so if a npc is going from a food producer, where he works and on its way home and there is food, he brings food back home.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1912,3 +1915,4 @@ try to solve the 2 problems
 2026-11-18 18:35 UTC  PR #81: Faster growth: twice the newcomers, raids every 2 days after the second
 2026-11-18 18:50 UTC  PR #82: Walls, phase 1: the wooden wall (earthwork)
 2026-11-18 19:02 UTC  PR #83: Walls, phase 2: the stone wall
+2026-11-18 19:08 UTC  PR #84: Food goes home from where it is made

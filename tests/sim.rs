@@ -4888,3 +4888,34 @@ fn the_sim_notes_what_there_is_to_hear() {
     }
     assert!(game.sounds.len() <= 512, "unheard, only the latest kept: {}", game.sounds.len());
 }
+
+/// Of an evening a baker leaving the bakery with bread there, while the
+/// home pantry has room and the stores food to spare, carries a load of it
+/// home - walking, not set down there - and it goes into the pantry.
+#[test]
+fn bakers_take_bread_home() {
+    let mut game = bare_game(66);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let bakery = game.place_built(pose(Kind::Bakery, 256.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Flour, 200);
+    let mut carried = None;
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        if let Some(n) = game.npcs.iter().find(|n| n.job == bakery && n.home_load && n.cargo == Cargo::Bread && n.carry > 0) {
+            carried.get_or_insert((n.id, n.home));
+        }
+        if let Some((id, home)) = carried
+            && game.buildings[home as usize].as_ref().unwrap().goods[Cargo::Bread as usize] > 0
+        {
+            let n = game.npcs.iter().find(|n| n.id == id).unwrap();
+            assert_eq!(n.carry, 0, "set down at home");
+            return;
+        }
+    }
+    panic!("no baker took bread home: {carried:?}");
+}

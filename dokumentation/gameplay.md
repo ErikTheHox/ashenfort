@@ -1021,7 +1021,13 @@ Every home keeps a pantry of two days' food for each of its beds (10 in a cottag
 house). Its grown-ups eat supper at home while the pantry has food, rather than walking to the
 market. After supper, while the pantry has room for at least half its fill and the stores hold
 more than two days' food for every villager, one of them carries a load home from a store -
-what is eaten first. So in a lean time nobody hoards. Children out at play still go to the
+what is eaten first. So in a lean time nobody hoards.
+
+Those who work where food is made take some home of an evening, on the same terms (room in the
+pantry, food to spare in the stores): a forager or a fisher carries the day's catch home rather
+than to a store; and one leaving a workplace that keeps food it made - a bakery's bread, a mill's
+flour, a lodge's meat, a farm's crop, milk and honey - takes a load of it from there. It is
+carried home like any load and goes into the pantry. Children out at play still go to the
 market for supper, as ever, but eat from the pantry when they are home. Pointing at a house
 shows its food.
 
