@@ -1688,3 +1688,4 @@ Answered:
 2026-11-18 11:25 UTC  PR #57: Town plan, phase 1: soft targets, workers let go, present workers on the cards
 2026-11-18 11:41 UTC  PR #58: Hunting and leather: the hunter's lodge, the tannery, leather armour from leather
 2026-11-18 12:00 UTC  PR #60: Town plan, phase 2: the panel - shares, presets, forecast, hands shared out
+2026-11-18 12:09 UTC  PR #61: Hunters hunt only under trees, never twice in one spot; art to generate
