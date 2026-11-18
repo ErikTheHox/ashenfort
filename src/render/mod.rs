@@ -979,7 +979,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let indoors = n.state == State::Work
             && (n.tx - n.x).abs() < 0.6
             && (n.ty - n.y).abs() < 0.6
-            && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.pose.work_spots().iter().any(|s| s.labour == Labour::Inside && { let p = b.pose.yard_point(s.stand); (p.0 - n.tx).abs() < 0.6 && (p.1 - n.ty).abs() < 0.6 }));
+            && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.pose.spot_at(n.tx, n.ty)).is_some_and(|s| s.labour == Labour::Inside);
         if indoors || !n.visible() || !w.inside(n.x as i32, n.y as i32) {
             continue;
         }
@@ -1039,9 +1039,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             // At a work yard: which spot they are making for, and whether
             // they are there.
             let yard_work = (n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref())).flatten().and_then(|b| {
-                let p = b.pose;
-                let near = |(x, y): (f32, f32)| (x - n.tx).abs() < 0.6 && (y - n.ty).abs() < 0.6;
-                let s = p.work_spots().iter().find(|s| near(p.yard_point(s.stand)) || s.striker.is_some_and(|k| near(p.yard_point(k))))?;
+                let s = b.pose.spot_at(n.tx, n.ty)?;
                 Some((s.labour, (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6))
             });
             let digging = (trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0)

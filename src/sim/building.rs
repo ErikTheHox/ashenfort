@@ -906,6 +906,12 @@ impl Pose {
         }
     }
 
+    /// The spot of its round whose place (or striker's place) is at `(x, y)`.
+    pub fn spot_at(&self, x: f32, y: f32) -> Option<&'static Spot> {
+        let near = |(px, py): (f32, f32)| (px - x).abs() < 0.6 && (py - y).abs() < 0.6;
+        self.work_spots().iter().find(|s| near(self.yard_point(s.stand)) || s.striker.is_some_and(|k| near(self.yard_point(k))))
+    }
+
     /// A point of the work yard (from its middle; with no floor, from the
     /// building's middle), in the world.
     pub fn yard_point(&self, (u, v): (f32, f32)) -> (f32, f32) {
