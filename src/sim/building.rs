@@ -595,8 +595,19 @@ const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 
 // A gatehouse set into a wall: GATEHOUSE_LEN along it, standing proud of
 // both faces.
 const GATEHOUSE: [Part; 1] = [rect(0.0, 0.0, GATEHOUSE_LEN / 2.0, WALL_WIDTH / 2.0 + 4.0)];
-// A wooden tower: a platform on four posts, as big as a house.
-const TOWER: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
+// A wooden tower: a platform on posts, standing well proud of the wall on
+// every side; a square bastion of logs at each corner and a box at the
+// middle of each edge but the door's, further out still.
+const TOWER: [Part; 8] = [
+    rect(0.0, 0.0, 11.0, 11.0),
+    rect(11.5, 11.5, 3.0, 3.0),
+    rect(-11.5, 11.5, 3.0, 3.0),
+    rect(11.5, -11.5, 3.0, 3.0),
+    rect(-11.5, -11.5, 3.0, 3.0),
+    rect(0.0, -12.5, 3.0, 2.0),
+    rect(12.5, 0.0, 2.0, 3.0),
+    rect(-12.5, 0.0, 2.0, 3.0),
+];
 const BALLISTA: [Part; 1] = [rect(0.0, 0.0, 6.5, 6.5)];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
 // A long stable of stalls, and the riding ground fenced behind it.
@@ -1816,11 +1827,16 @@ impl Pose {
                     M_WALK
                 }
             }
+            // The bastions and the boxes: logs laid in courses, every other
+            // one catching the light.
+            (Kind::Tower, 1..) => {
+                if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_LOGS } else { M_STAKE_LIT }
+            }
             (Kind::Tower, _) => {
                 let (au, av) = (pu.abs(), pv.abs());
-                if au > 7.5 && av > 7.5 {
+                if au > 9.0 && av > 9.0 {
                     M_LOGS
-                } else if au > 7.5 || av > 7.5 {
+                } else if au > 9.0 || av > 9.0 {
                     if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
                 } else if au < 1.5 && av < 1.5 {
                     M_GATE
