@@ -1776,3 +1776,4 @@ try to solve the 2 problems
 2026-11-18 14:19 UTC  PR #73: Headless: bench builds its town on ground; life sees the snowball fight
 2026-11-18 17:23 UTC  PR #75: Music and sound: research and plan
 2026-11-18 18:09 UTC  PR #76: Sound effects: the sim's moments heard where they happen
+2026-11-18 18:12 UTC  PR #78: Docs: setting up an Ubuntu or WSL machine
