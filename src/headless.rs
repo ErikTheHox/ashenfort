@@ -268,7 +268,7 @@ pub fn run(args: &Args) {
             for y in [270.5, 300.5, 330.5, 440.5, 470.5, 500.5, 530.5, 560.5] {
                 let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 90.5, y, dx: 1.0, dy: 0.0 });
             }
-            for x in [420.5, 450.5, 480.5] {
+            for x in [410.5, 450.5, 490.5] {
                 let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Farm, x, y: 384.5, dx: -1.0, dy: 0.0 });
             }
             game.add_settlers(20);
@@ -280,6 +280,35 @@ pub fn run(args: &Args) {
                 }
                 let mut frame = Frame::new(480, 270);
                 renderer.render(&game, &Camera { x: 450.0, y: 384.0, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
+            }
+        }
+        "farmyards" => {
+            // Farms at several angles, each fitted to the ground about it -
+            // a wood here, a house there - to see their silos, sheds and
+            // yard things set where there is room.
+            let mut world = World::blank(512);
+            for y in (40..140).step_by(4) {
+                for x in (40..200).step_by(4) {
+                    world.plant(x as f32, y as f32, 3.0);
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 420.5, y: 440.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 300.5, y: 150.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 150.5, y: 300.5, dx: 1.0, dy: 0.0 });
+            for (k, (x, y)) in [(130.5, 170.5), (270.5, 170.5), (400.5, 170.5), (130.5, 300.5), (270.5, 280.5), (400.5, 300.5), (130.5, 420.5), (270.5, 420.5)].into_iter().enumerate() {
+                let a = k as f32 * 0.7;
+                match game.place_built(Pose { mirror: false, span: 0, kind: Kind::Farm, x, y, dx: a.cos(), dy: a.sin() }) {
+                    Ok(i) => println!("  farm {k}: layout {}", game.buildings[i as usize].as_ref().unwrap().pose.span),
+                    Err(e) => println!("  farm {k}: {e}"),
+                }
+            }
+            game.clock.tick = DAY_TICKS as u64 / 2;
+            let mut frame = Frame::new(480, 270);
+            for (name, y) in [("farmyards_north", 220.0), ("farmyards_south", 370.0)] {
+                renderer.render(&game, &Camera { x: 265.0, y, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
             }
         }

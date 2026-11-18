@@ -94,6 +94,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `ui` | The player's view: HUD, the help, farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
+| `farmyards` | Eight farms at different angles by a wood and two houses, each with its silo and shed set where there was room, and the water barrel, crates and barrels by the shed: `farmyards_north.png`, `farmyards_south.png` (`dokumentation/farmyards/`) |
 | `pasture` | A farm on poor ground a week on: its fence and herd |
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
@@ -113,7 +114,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 92 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
+`cargo test` runs 93 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -199,6 +200,7 @@ screen and quits. It proves the window path works on a given machine.
 82. The army's interface driven as a player would: a click on a garrison opens its panel; `-` and `+` move the size five at a time, never under five nor over sixty; `HIRE` raises the company and picks it out; a click on a soldier picks out its company; `HOLD`, `MOVE` and a click on the map, `JOIN` and a click on another company's soldier do what they say.
 83. The chamber of war's list: a click on a company's name takes the view to it and picks it out; `REHIRE` fills a company that lost two back to its size; `DISBAND` asks, and on a second click the company is gone and its soldiers are villagers again.
 84. Soldiers are not lost among houses: a company two ranks deep with bowmen, marched through a crowded village of houses with kitchen gardens to a point beyond it, into its midst and back out, has every soldier in their place each time and none on a building or a garden, and nobody jumps.
+85. A farm's silo and shed go where there is room: with a warehouse close on one side neither is put there; on open ground farms come in more than one layout.
 
 ## Measured performance
 

@@ -1241,6 +1241,8 @@ impl Game {
     /// checked (a wall's section or gatehouse, `wall.rs`); a wall's or moat's
     /// section with its own pixels (`piece`).
     pub(crate) fn place_with(&mut self, pose: Pose, door: Option<(u16, u16)>, piece: Option<Box<wall::Piece>>) -> Result<u16, &'static str> {
+        // (Its layout, where it has several, by the ground.)
+        let pose = if door.is_none() { self.fit_layout(pose) } else { pose };
         let door = match door {
             Some(d) => d,
             None => self.check_place(&pose)?,
@@ -1426,6 +1428,38 @@ impl Game {
         };
         let side = [0u8, 1, 2].into_iter().max_by_key(|&s| (free(s), s == 0)).unwrap_or(0);
         Pose { span: side, ..pose }
+    }
+
+    /// The layout a building is to have, for those that have several (a
+    /// farm's silo and shed): the one that fits, with the least in the way
+    /// under and about its parts beyond the main one (trees, roads, water,
+    /// other buildings' yards) - and among those as good, one by chance, so
+    /// that farms are not all alike.
+    pub fn fit_layout(&self, pose: Pose) -> Pose {
+        let n = pose.kind.layouts();
+        if n <= 1 {
+            return pose;
+        }
+        let w = &self.world;
+        (0..n)
+            .map(|k| Pose { span: k, ..pose })
+            .max_by_key(|p| {
+                let main = p.parts()[0];
+                let mut blocked = 0i64;
+                p.pixels(3.0, |x, y, u, v| {
+                    if main.holds(u, v, 3.0) {
+                        return;
+                    }
+                    let open = w.inside(x, y) && {
+                        let i = w.idx(x as usize, y as usize);
+                        w.cover[i] == C_NONE && can_build(w.ground[i]) && !is_road(w.ground[i], w.wear[i])
+                    };
+                    blocked += !open as i64;
+                });
+                let fits = self.check_place(p).is_ok();
+                (fits, -blocked * 16 + (hash2(pose.x as u32, pose.y as u32, 0x4C + p.span as u32) % 64) as i64)
+            })
+            .unwrap_or(pose)
     }
 
     /// Two storage yards, standing at once, in the back corners of the town
