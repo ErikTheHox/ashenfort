@@ -651,9 +651,11 @@ impl Game {
         (n.x - x).hypot(n.y - y) > CAMP_FAR
     }
 
-    /// The group's camp, or the spot it has chosen for one, if near.
+    /// The group's camp, or the clearing it has found for one, if within
+    /// CAMP_STOP: nobody walks far to it - those further on at dark camp
+    /// where they are.
     fn party_camp(&self, n: &Npc) -> Option<usize> {
-        self.camps.iter().position(|c| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < 2.0 * CAMP_LOOK_REACH + CAMP_NEAR)
+        self.camps.iter().position(|c| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP)
     }
 
     /// Crown pixels on the ground a camp at (x, y) would take, counted every
@@ -672,51 +674,48 @@ impl Game {
         trees
     }
 
-    /// In the hour before dark, a group looks about for a clearing to camp
-    /// in: round about where this one of it is, out to CAMP_LOOK_REACH, on open
-    /// ground they can walk straight to - once every 20 ticks for the group.
-    /// The clearest spot seen is kept; true once one with no tree is found.
+    /// In the hour before dark, a group looks for a clearing to camp in:
+    /// along its own road ahead, out to CAMP_LOOK_REACH, and up to CAMP_ASIDE
+    /// either side of it, where it can walk straight to from the road. The
+    /// first found is the group's camp. True once this one of it is within
+    /// CAMP_STOP of it: they stop there, the others as they come by.
     fn look_for_camp(&mut self, n: &Npc) -> bool {
-        let step = self.clock.tick / 20;
-        let k = match self.party_camp(n) {
-            Some(k) => k,
-            None => {
-                let trees = self.trees_on(n.x, n.y);
-                self.camps.push(Camp { x: n.x, y: n.y, party: n.party, people: 0, trees, logs: 0, searched: 0 });
-                self.camps.len() - 1
-            }
-        };
-        if self.camps[k].trees == 0 || self.camps[k].people > 0 || self.camps[k].searched == step {
-            return self.camps[k].trees == 0;
+        if let Some(c) = self.camps.iter().find(|c| c.party == n.party && c.trees == 0) {
+            return (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP;
         }
-        self.camps[k].searched = step;
-        let turn = (hash2(n.party, step as u32, 0xCA) % 16) as usize;
-        let mut best = (self.camps[k].trees, self.camps[k].x, self.camps[k].y);
-        'look: for r in [24.0, 48.0, 72.0, 96.0, 120.0, CAMP_LOOK_REACH] {
-            for d in 0..8 {
-                let (ux, uy) = super::camp::ROUND[(turn + d * 2) % 16];
-                let (x, y) = (n.x + ux * r, n.y + uy * r);
-                if !self.open_px(x, y) || !self.clear_walk((n.x, n.y), (x, y)) {
-                    continue;
-                }
-                let trees = self.trees_on(x, y);
-                if trees < best.0 {
-                    best = (trees, x, y);
-                    if trees == 0 {
-                        break 'look;
-                    }
+        let (mut along, mut prev) = (0.0, (n.x, n.y));
+        for i in n.next..n.path.len() {
+            let p = n.path[i];
+            along += (p.0 - prev.0).hypot(p.1 - prev.1);
+            prev = p;
+            if along > CAMP_LOOK_REACH {
+                break;
+            }
+            if (i - n.next) % 3 != 0 {
+                continue;
+            }
+            let q = n.path.get(i + 1).copied().unwrap_or((p.0 + 1.0, p.1));
+            let d = (q.0 - p.0).hypot(q.1 - p.1).max(0.001);
+            let side = (-(q.1 - p.1) / d, (q.0 - p.0) / d);
+            for off in [0.0, 20.0, -20.0, CAMP_ASIDE, -CAMP_ASIDE] {
+                let spot = (p.0 + side.0 * off, p.1 + side.1 * off);
+                if self.open_px(spot.0, spot.1) && self.clear_walk(p, spot) && self.trees_on(spot.0, spot.1) == 0 {
+                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0 });
+                    return (spot.0 - n.x).hypot(spot.1 - n.y) < CAMP_STOP;
                 }
             }
         }
-        let c = &mut self.camps[k];
-        (c.trees, c.x, c.y) = best;
-        best.0 == 0
+        false
     }
 
     /// A grown-up at a camp with more than CAMP_TREES_LEFT of its ground under
     /// trees fells the nearest: walks to it, and after CHOP_TICKS brings it
     /// down. True while at it.
     fn fell_for_camp(&mut self, n: &mut Npc) -> bool {
+        // (A rider stays with the horse.)
+        if n.horse == 1 {
+            return false;
+        }
         let Some(k) = self.party_camp(n).filter(|&k| self.camps[k].trees > CAMP_TREES_LEFT || (n.timer > 0 && self.camps[k].trees > 0)) else { return false };
         let (cx, cy) = (self.camps[k].x, self.camps[k].y);
         if n.timer == 0 {
@@ -744,12 +743,24 @@ impl Game {
         true
     }
 
-    /// Stops for the night: at the group's camp - or the spot chosen for it
-    /// - if there is one near, else a new one right here.
+    /// Stops for the night: at the group's camp - or the clearing found for
+    /// it - if there is one near, else a new one where they are: the spot
+    /// with fewest trees within CAMP_ASIDE that they can walk straight to.
     fn make_camp(&mut self, n: &mut Npc) {
         let k = self.party_camp(n).unwrap_or_else(|| {
-            let trees = self.trees_on(n.x, n.y);
-            self.camps.push(Camp { x: n.x, y: n.y, party: n.party, people: 0, trees, logs: 0, searched: 0 });
+            let mut best = (self.trees_on(n.x, n.y), n.x, n.y);
+            for r in [CAMP_ASIDE / 2.0, CAMP_ASIDE] {
+                for &(ux, uy) in super::camp::ROUND.iter().step_by(2) {
+                    let (x, y) = (n.x + ux * r, n.y + uy * r);
+                    if self.open_px(x, y) && self.clear_walk((n.x, n.y), (x, y)) {
+                        let trees = self.trees_on(x, y);
+                        if trees < best.0 {
+                            best = (trees, x, y);
+                        }
+                    }
+                }
+            }
+            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0 });
             self.camps.len() - 1
         });
         let camp = &mut self.camps[k];

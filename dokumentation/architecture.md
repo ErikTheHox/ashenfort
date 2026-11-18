@@ -686,12 +686,16 @@ A walker in `State::Arrive` or `State::Leave` who is far from the hall after dar
 not by the villager's own staggered hours, so a group stops in the same tick - goes into
 `State::Camp`, joining the group's `Camp` in `Game::camps` or starting one, and remembers what
 to go back to (`Npc::back`). The path is kept, so in the morning they simply walk on.
-In the hour before dark (`CAMP_LOOK`), on their turn, members call `look_for_camp`: the group's
-`Camp` record (found by `party_camp`; `people` 0 while only a chosen spot, not drawn) keeps the
-clearest spot seen; once every 20 ticks for the group, 8 ways round (`camp::ROUND`, no sin or
-cos) at six distances out to `CAMP_LOOK_REACH`, open ground walkable in a straight line is scored
-by `trees_on` (crown pixels in `CAMP_ROOM`, every other pixel). The first with none makes the
-group camp at once; at dark they camp at the best spot. `fell_for_camp` sets grown-ups felling
+In the hour before dark (`CAMP_LOOK`), on their turn, members call `look_for_camp`: along their
+own path ahead (every third point, out to `CAMP_LOOK_REACH`), on the road and 20 and `CAMP_ASIDE`
+px either side, walkable straight from the road, a spot is scored by `trees_on` (crown pixels in
+`CAMP_ROOM`, every other pixel); the first with none becomes the group's `Camp` (`people` 0, not
+drawn till someone is in it), and each stops on coming within `CAMP_STOP` of it. At dark
+`make_camp` joins the group's camp within `CAMP_STOP` (`party_camp`), else starts one where they
+are, at the spot with fewest trees within `CAMP_ASIDE` (`camp::ROUND`, no sin or cos) - so
+nobody drifts far to a camp (2026-11-18: the first version kept the best spot seen anywhere
+within 150 px of the search, behind or aside, and members drifted up to 360 px to it in a straight
+line, a rider gliding over the forest). `fell_for_camp` sets grown-ups on foot (not a rider) felling
 the nearest crown on the ground (`fell`, no sapling) while more than `CAMP_TREES_LEFT` stands,
 the wood counted in `Camp::logs`; `break_camp` leaves what the fire did not take as a
 `remember::Logs` in `Game::logs_lying` (drawn as a stack, pruned after `LOGS_DAYS`). A chosen
