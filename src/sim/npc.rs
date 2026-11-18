@@ -44,6 +44,10 @@ pub enum State {
     ToFetch,
     /// In camp for the night, on the road (`Npc::back` is what comes after).
     Camp,
+    /// On the way to their tent in a tent city (`Npc::tent`), and asleep in
+    /// it, not drawn.
+    ToTent,
+    Tent,
     /// Walking out along a dock's pier to the boat.
     ToPier,
     /// Stopped to talk with someone met on the way (till `Npc::chat_until`,
@@ -311,6 +315,9 @@ pub struct Npc {
     pub cart: u8,
     /// The mine whose own horse cart this is, if it is (NONE: a store's).
     pub mine_cart: u16,
+    /// The homeless's place in a tent city: city * CAMP_RING + place
+    /// (`tents.rs`), NONE if none.
+    pub tent: u16,
     /// Their place among those who work at the same place, by who came
     /// first (0 the first): set at the start of each tick.
     pub rank: u8,
@@ -375,6 +382,7 @@ impl Npc {
             bundle: false,
             cart: 0,
             mine_cart: NONE,
+            tent: NONE,
             rank: 0,
             horse: 0,
             exit: (x, y),
@@ -390,7 +398,7 @@ impl Npc {
     }
 
     pub fn visible(&self) -> bool {
-        !matches!(self.state, State::Home | State::Hide)
+        !matches!(self.state, State::Home | State::Hide | State::Tent)
     }
 
     /// Children do not work; they grow up after CHILD_DAYS.
@@ -868,6 +876,11 @@ impl Game {
                     self.decide(n, phase, now.day);
                 }
             }
+            State::Tent => {
+                if phase != Phase::Night && my_turn {
+                    self.decide(n, phase, now.day);
+                }
+            }
             State::Porch => {
                 // Late: in for the night - stepping over to the door first.
                 let late = phase == Phase::Night && !watch && (now.t >= now.bed + o || now.t < now.wake + o);
@@ -1334,6 +1347,7 @@ impl Game {
             Hub(u16, State),
             Loiter(u16),
             Home,
+            Tent(u16),
         }
         let adult = n.adult(day);
         let trade = self.kind_of(n.job);
@@ -1546,6 +1560,9 @@ impl Game {
                     Want::Loiter(self.rounds(n, hall, true))
                 } else if n.home != NONE {
                     Want::Home
+                } else if let Some(t) = self.tent_for(n) {
+                    // No roof of their own: their tent, in a tent city.
+                    Want::Tent(t)
                 } else if self.clock.season() == WINTER {
                     // No roof of their own: on a winter night, in out of the
                     // cold - the tavern, or else the town hall.
@@ -1564,6 +1581,20 @@ impl Game {
                     n.state = State::ToHome;
                 } else if n.at != hall && self.route_hub(n, hall) {
                     // Out in the open, or home is beyond this hub's reach: go by the hall.
+                    n.state = State::ToStore;
+                } else {
+                    self.wait(n);
+                }
+            }
+            Want::Tent(t) => {
+                if n.state == State::Tent {
+                    return;
+                }
+                let door = self.tent_door(t);
+                if n.at != NONE && door.is_some_and(|d| self.route_door(n, d)) {
+                    (n.state, n.dest) = (State::ToTent, NONE);
+                } else if n.at != hall && self.route_hub(n, hall) {
+                    // Out in the open, or the tent is beyond this hub's reach: go by the hall.
                     n.state = State::ToStore;
                 } else {
                     self.wait(n);
@@ -2007,13 +2038,23 @@ impl Game {
     fn route_home(&mut self, n: &mut Npc) -> bool {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
         let door = home.door_px();
+        let ok = self.route_door(n, door);
+        if ok {
+            n.dest = n.home;
+        }
+        ok
+    }
+
+    /// Plans the walk from the hub the villager stands at (or the hall, by
+    /// the map-wide field) to a door: the way from it to the hub, walked
+    /// backwards.
+    fn route_door(&mut self, n: &mut Npc, door: (f32, f32)) -> bool {
         let seed = hash2(n.id, self.clock.tick as u32, 6);
         let stood_at = self.fields.get(n.at as usize).and_then(|f| f.as_ref());
         let far = if self.hall == Some(n.at) { self.far.as_ref() } else { None };
         let ok = stood_at.is_some_and(|f| self.nav.route(f, door, door, true, seed, STRAY, &mut n.path))
             || far.is_some_and(|f| self.nav.route(f, door, door, true, seed, STRAY, &mut n.path));
         if ok {
-            n.dest = n.home;
             n.at = NONE;
             n.next = 0;
         }
@@ -2129,6 +2170,14 @@ impl Game {
                 n.at = n.dest;
                 n.state = State::Loiter;
                 self.pick_loiter_spot(n);
+            }
+            State::ToTent => {
+                n.at = NONE;
+                if self.turn_in_tent(n) {
+                    n.state = State::Tent;
+                } else {
+                    (n.state, n.timer) = (State::Wait, 0);
+                }
             }
             State::ToBuild => {
                 // A house site is no hub; the others are.

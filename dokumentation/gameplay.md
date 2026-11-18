@@ -983,9 +983,17 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   their own. They go in dyed tunics: red, ochre, green or blue.
 - **Old age** takes villagers after five to seven years.
 - **Hunger:** four days with nothing to eat kills.
-- **Cold:** on winter nights the homeless take shelter in the tavern or the town hall, where it
-  is warm; out in the open, winter nights kill a grown villager after four; in a house with no fuel
-  the cold builds slowly — a winter without fuel takes the children and the old.
+- **Tent cities** (since 2026-11-18): the homeless sleep in tents of their own, two to a tent,
+  six tents round a fire, on open ground beyond the town's last building that way (at least
+  120 px from the town hall, nothing built, sown or fenced within 40 px, off any farm's land and
+  off busy paths). At bedtime each walks to their place; the first there pitches the tent (and lays
+  the fire, lit with what they find lying about - no wood from the stores). A tent is free and
+  keeps out the cold like the hall. A tent nobody slept in last night is taken down at noon, and
+  with a city's last tent its fire. Those in tents still count as homeless, so houses are still
+  built for them; whoever gets a house gives up their place.
+- **Cold:** on winter nights the homeless with no tent take shelter in the tavern or the town
+  hall, where it is warm; out in the open, winter nights kill a grown villager after four; in a
+  house with no fuel the cold builds slowly — a winter without fuel takes the children and the old.
 - **Newcomers** come to stay in groups, not one by one:
   - While there is food to see everyone through to the next harvest, about twelve more people a
     day make up their minds to come (three in ten of that in winter), up to 48 waiting.

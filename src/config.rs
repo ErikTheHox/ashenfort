@@ -564,6 +564,14 @@ pub const CAMP_HAY: u32 = 30;
 /// each WATCH_EVERY soldiers (at least WATCH_LEAST) in a ring round it,
 /// facing out; in a smaller one, WATCH_SMALL by the fire.
 pub const TENT_SLEEPS: usize = 4;
+/// The homeless's tent cities (`sim::tents`): TENT_PEOPLE to a tent, laid
+/// out as a company's camp round its fire; a city goes on open ground with
+/// nothing of the town within TENT_CITY_CLEAR, from TENT_CITY_FROM out to
+/// TENT_CITY_REACH from the town hall.
+pub const TENT_PEOPLE: u8 = 2;
+pub const TENT_CITY_CLEAR: f32 = 40.0;
+pub const TENT_CITY_FROM: f32 = 120.0;
+pub const TENT_CITY_REACH: f32 = 700.0;
 pub const CAMP_RING: usize = 6;
 pub const CAMP_RING_R: f32 = 14.0;
 pub const CAMP_FIRES_APART: f32 = 34.0;

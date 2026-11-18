@@ -732,6 +732,20 @@ the wood counted in `Camp::logs`; `break_camp` leaves what the fire did not take
 spot nobody came to is forgotten by day.
 `Npc::on_the_way` covers both walking in and camped on the way in, for the head counts.
 
+**Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
+`CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by
+`npc::night_of`). A homeless villager's `Npc::tent` is city * `CAMP_RING` + place. At night
+`decide` asks `tent_for` (a tent with room, else a pitchable place, else `found_tent_city`, sought
+once a night - `Game::no_tent_ground`), routes to the place's door from the hub they stand at
+(`route_door`, as `route_home`) in `State::ToTent`, and on arrival `turn_in_tent` pitches the
+tent with `place_built` if it is not standing, lays the fire, records the night: `State::Tent`,
+not drawn, counted sheltered from the cold. `keep_tent_cities` at noon bulldozes tents not slept
+in last night, recounts sleepers from the villagers (dropping those with a home), and takes down
+an empty city's fire. A city goes beyond the furthest building within 45 degrees of its way out
+from the hall (`TENT_CITY_FROM`, `TENT_CITY_CLEAR`), off farm land (`FIELD_RADIUS_MAX`). Tents
+and camp fires are not hubs (`Kind::is_hub`): nobody routes to them by a field, and dozens of
+fields refreshed in turn made the tests three times slower.
+
 ## Hauling (`sim/haul.rs`)
 
 Every store has a `Flow` for every good: `policy` is what the player set (`Auto` by default,
