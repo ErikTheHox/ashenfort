@@ -115,7 +115,9 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
   starting glade) and runs downhill to the sea or off the map's edge. Wherever enough of it
   gathers there is a river: streams rise in the mountains and hills, join, and grow wider
   toward their mouths, wandering in meanders. Water runs round the start, so no river comes
-  through the starting glade. Fishing docks stand on rivers' banks, or on a lake's.
+  through the starting glade. Fishing docks stand on rivers' banks, or on a lake's; the
+  villagers found one only on water of at least 2,000 pixels in one body. No pond is smaller
+  than a house: water in a patch under 400 pixels is marsh, and so is its sand shore.
 - **Streams** (since 2026-11-18): above each river runs its stream, from a trickle one or two
   pixels wide to a brook four or five wide, widening into the river. A stream rising below a
   mountain starts up its side: up to 80 px of white water running down between the rock
@@ -145,7 +147,7 @@ house says so.
 Water helps the fields: a farm near water gives up to 25% more, falling to nothing 200 pixels
 out, and one with no water within 400 pixels gives 10% less.
 
-A mill within 30 pixels of water is a watermill and grinds twice as fast, steadily. Any other
+A mill within 30 pixels of a river or stream (not a lake or the sea) is a watermill and grinds twice as fast, steadily. Any other
 mill is a windmill: its sails turn with the wind, facing into it, and it grinds from less than
 half as fast in a calm to over half as fast again in a gale. Villagers put a mill on the water
 when they can.
@@ -160,7 +162,8 @@ wider water is crossed by a chain of them. Paths and newcomers use bridges as so
 they are finished.
 
 Villagers build a bridge only where it opens up land they cannot reach yet: straight across,
-where the water is narrowest, and a short crossing counts for far more than a near one.
+where the water is narrowest, and a short crossing counts for far more than a near one - and
+never over a pond under 2,000 pixels, too small to fish, where the way round is short.
 
 Fish live in the water: each 128-pixel square holds up to 60 in open water (fewer as there is
 less water), growing back by 15% of that a day except in winter. A dock fishes the water within
@@ -206,8 +209,10 @@ carts stop. Carts keep closer to the line of their way than walkers do, so their
 the same ruts. The old roads have two ruts for good. In snow the ruts are slush; after rain
 they hold puddles. Ruts are only to look at: they change nobody's way or pace.
 
-Trees grow back on land that is left alone, and woodcutters plant a sapling wherever they fell a
+Trees grow back on land that is left alone, and foresters plant a sapling wherever they fell a
 tree. A sapling takes two years to become a full-grown tree; young trees are not cut.
+Felling tidies the crowns round the hole: scraps of crown under 6 pixels left standing come down
+too (saplings stay), and the new edge is shaded as a crown's edge is.
 
 The land rises and falls: slopes are shaded faintly, lit from the north-west, and snow settles
 on the heights first and lies there longest. Every roof face is shaded by the way it faces a light in the north-west. Buildings and trees
@@ -240,8 +245,8 @@ Each kind has its own outline so it can be recognised at a glance.
 | House | `H` | 19 px square, under thatch or wood shingles, in one of three shapes: an L - a gabled house across the back and a gabled wing down to the door, a garden bed in the corner between; a T - the same house across the back and the wing down the middle, beds in both front corners; or narrow and gabled, a bed all down one side (mirrored for some). The plot is the same square for all. Windows in its walls lit at night; a porch with a bench and a firewood box; a kitchen garden behind it, or beside it on whichever side has the most free ground that grows (chosen when it is marked), fenced where it meets a road or path; some have crates stacked behind, a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn; a third more with the L's corner bed, half again with the T's two, twice as much with the narrow house's side bed. Pointing at it shows everything it holds by name (each kind of food, water), its fuel in days of winter, and its garden's food this year and last |
 | Farm | `.` | Planked barn, hay bales before its door, a round silo and a shingled shed: the silo at one side or behind, the shed at the other side or behind - whichever fits the ground with least in the way, by chance among those as good, so no two farms need look alike (shown on the ghost before it is placed). By the shed a water barrel, always, and two to four crates and barrels | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
-| Warehouse | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store Crates before the door, as many as it is full, in the colours of what it holds. |
-| Storehouse | menu | A short planked shed, a third of a warehouse, a crate and a barrel by the door | — | 12 | Holds a third of what a warehouse does: for a workplace far out |
+| Barn (once warehouse) | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store Crates before the door, as many as it is full, in the colours of what it holds. |
+| Small barn (once storehouse) | menu | A short planked shed, a third of a barn, a crate and a barrel by the door | — | 12 | Holds a third of what a barn does: for a workplace far out |
 | Small yard | menu | Two squares of crates on open ground, a post at each corner | — | 4 | A storage yard of two squares (holding 50 wood, or 100 coal): for a mine or a workplace far out |
 | Storage yard | `5` | A yard of trodden earth with a post at each corner and no fence - open all round - in six squares of crates, each crate showing what is in it | — | 8 | Stores anything but what spoils (forage, bread, meat, milk, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
@@ -277,15 +282,15 @@ Each kind has its own outline so it can be recognised at a glance.
 | Horse pen | - | Stakes round trodden ground, a hay rack along the back | - | 0 | A camp's pen for its riders' horses, one for every 12; keeps 40 hay brought by haulers, which the horses eat; they stand in it at night. Not yours to place |
 | Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there (up to eight); at its side the cart yard, open ground where its horse carts stand in rows, each with its horse in the shafts; its door is in the cart yard, so its haulers take up and set down their carts where they stand | 6 | 25 | Six haulers (three before 2026-11-18) who do nothing but carry, each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them). Every empty horse cart comes back here: anyone else's as soon as its load is delivered, its own haulers' at the end of the day Its hay for the horses is stacked in a corner of the cart yard. |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, and before the forge a work yard of trodden earth with a low rail, open toward the door: the anvil in the middle, the quenching trough at the far side, coal by the forge, the rack for bars and tools along the front. The smiths go round it - a bar from the rack, the bellows, the anvil (sparks fly), the trough, the rack - the second half a round behind, striking at the anvil's other side. The walking is only to look at: tools are made as fast as ever | 2 | 25 | Forges two tools from an iron ingot Its work yard stands before the forge, or beyond it where there is room (chosen by free ground when placed). Bars of iron to work and tools made lie on the rack. |
-| Smelter | menu | A soot-banded plank workshop and a round furnace of coursed stone at its side, the glow at its mouth; before the furnace a railed work floor with heaps of ore, coal and slag. The smelters go round it: ore from its heap, the bellows, coal from its heap, the bellows | 2 | 25 wood, 15 stone | Smelts an iron ingot from a unit of iron ore and one of coal (the coal carried to it). Ingots are the iron every smith works Ingots made are stacked by the slag. |
+| Smelter | menu | A soot-banded plank workshop and a round furnace of coursed stone at its side, the glow at its mouth; before the furnace a railed work floor with heaps of ore, coal and slag. The smelters go round it: ore from its heap, the bellows, coal from its heap, the bellows | 2 | 25 wood, 15 stone | Smelts an iron ingot from a unit of iron ore and one of coal (the coal carried to it). Out of either, its smelters fetch it themselves from the nearest store - or straight from a mine's yard or a charcoal burner's kiln, as do all workshops for their input and supplies (iron for the smiths, wood for the tannery). Ingots are the iron every smith works Ingots made are stacked by the slag. |
 | Charcoal burner | menu | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast Its keeper winds the windlass and empties the bucket into the barrel beside it. Full water barrels stand beside it. |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
-| Woodcutter | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 2 | 0 | Fells trees, as far away as it takes, and replants; with a horse, its timber wagon carries the logs in, ten at a time |
+| Forester | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 2 | 0 | Fells trees, as far away as it takes, and replants; its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
 | Forager | `U` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods for mushrooms, berries and roots (food); not in winter, when there is nothing to gather |
 | Hunter's lodge | `9` | A log cabin under shingles, a frame of hides stretched to dry beside it, and by the door a rack of meat smoking over a low fire | 2 | 10 | Its hunters range far out after small game, all year: 3 meat a kill, and a hide from about every other kill. They carry their kills home to the lodge, where the meat and hides wait for the haulers, and stop while 36 meat waits there |
 | Stone mine | `/` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
-| Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs coal at a coal node, twice as fast as a stone or iron mine digs Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
+| Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs coal at a coal node, three times as fast as a stone or iron mine digs. Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
 | Iron mine | `I` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs iron ore at an iron node, for the smelter Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
 | Graveyard | - | A standing stone beside a gate, and behind it a round fenced ground (radius 22 px) where the graves lie in rows | 1 | 8 | Its gravedigger first clears the trees from the fenced ground, then fetches the dead from where they lie and buries them, the far rows first. About twenty graves; then another graveyard is wanted. On the build menu under *Town*, with no key |
 
@@ -325,7 +330,7 @@ Children keep to their porch in a downpour, as after dark.
 Pointing at a building opens a card: who lives or works there and how it fares, and below,
 what it has made this year and last and about how much it would make in a year with a full crew
 (farms by their fields; mines, wells, docks and workshops by their rates, a workshop's if it
-never lacks what it works on). A store's card gives the room it adds and what the village holds. Pointing at a woodcutter, forager or hunter's lodge also marks the
+never lacks what it works on). A store's card gives the room it adds and what the village holds. Pointing at a forester, forager or hunter's lodge also marks the
 places its people have worked lately.
 
 ### What the villagers do on their own
@@ -339,16 +344,16 @@ still a site (two, for houses). In order of urgency:
 
 | Need | Response |
 |---|---|
-| Wood running short | A woodcutter at the forest's edge (costs nothing, always allowed) |
+| Wood running short | A forester at the forest's edge (costs nothing, always allowed) |
 | Food will not last to the harvest | A hunter's lodge where there is game, or a forager's hut - whichever there are fewer of, the lodge first; in winter only the lodge |
 | 20 people (and every 20 more) | A fishing dock on a bank within 700 px, its pier straight out into the water |
 | More people than farms, docks, lodges and foragers can feed | A farm where the soil is good, else a hunter's lodge or a forager's hut |
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | A mine with no store within 90 px | A small yard 24-50 px from it |
-| A woodcutter, mine or charcoal kiln more than 240 px from any store | A small yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
-| Other people working more than 240 px from any store | A storehouse by the workplaces, beside a path, on the same bank (never across water from what it serves) |
+| A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
+| Other people working more than 240 px from any store | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
 | A workplace (not a farm, market, well or graveyard) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
-| Too little room for the harvest | A warehouse by the workplaces, beside a path, on the same bank |
+| Too little room for the harvest | A barn by the workplaces, beside a path, on the same bank |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px |
 | Grain in store | A mill by the stores (on the water if it can be), then a bakery by the stores; a pair for every 100 people |
@@ -366,7 +371,7 @@ still a site (two, for houses). In order of urgency:
 | The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
 | More houses away from open water than the wells can serve (ten each, thirty for a source) | A well, before anything but timber and with wood other sites have spoken for if need be: at the water's edge by a dock or bridge within 300 px of the hall if it can be, else among the houses. Builders go to a well site before any other |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet |
-| The town plan short (since 2026-11-18): an industry holding under half its aim, every place in it filled and none a site, and free hands to work another | Another of its workplaces: a woodcutter, a hunter's lodge or forager's hut, a stone, coal or iron mine (or a charcoal burner for coal), a smelter by the iron mine, or the weaponsmith's, arrowsmith's or leatherworker's whose arms are short |
+| The town plan short (since 2026-11-18): an industry holding under half its aim, every place in it filled and none a site, and free hands to work another | Another of its workplaces: a forester, a hunter's lodge or forager's hut, a stone, coal or iron mine (or a charcoal burner for coal), a smelter by the iron mine, or the weaponsmith's, arrowsmith's or leatherworker's whose arms are short |
 
 Workshops and warehouses are built tight: a site is turned square to the nearest building (the
 one of the four ways that best brings its door to the path; one in three a little askew, five to
@@ -374,7 +379,7 @@ fifteen degrees), then moved in toward it until two pixels separate them - only 
 before the door must stay clear. Buildings with large yards (horse farms, taverns, markets,
 logistics centers) keep their room, and a mill on the water stands where its wheel can turn.
 
-Farms, woodcutters, hunters and foragers are founded outside the town - beyond how far its houses reach -
+Farms, foresters, hunters and foragers are founded outside the town - beyond how far its houses reach -
 so the ground between is left for the town to grow into.
 
 Nobody with free hands sits idle: while the stores have room for wood they fell the nearest
@@ -383,16 +388,17 @@ less than ten days of food per head they go foraging, and failing both they pick
 
 A new village does not all crowd round the hall. Once the settlers know the lie of the land
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
-fire pit and a woodcutter's. The hall itself stands the moment it is placed; the settlers build
+fire pit and a forester's. The hall itself stands the moment it is placed; the settlers build
 those and a few fell trees. A hall put up whole, as in the test scenarios, skips this. A farm that is sowing or
-reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields;
+reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields
+(only the jobless: nobody leaves other work for a helper's place);
 when the work is done it lets them go again, to fetch and carry or take other work.
 Marking a site fells the trees close around it, which are its first timber. Builders go to a
-well or a woodcutter's site before any other. A site out of the wood or stone its next step
+well or a forester's site before any other. A site out of the wood or stone its next step
 uses gets no builders: those on it leave at once for other work - most often carrying that
 wood there - and come back when it has arrived.
 
-A woodcutter is a forester too. Only foresters spare the young trees, and besides the sapling
+Only foresters spare the young trees, and besides the sapling
 left at every stump they set one on bare ground near by after each tree felled - which takes
 about as long again - so the forest spreads onto land that had none. Anyone else who fells
 trees takes whatever stands and plants nothing.
@@ -438,7 +444,7 @@ built, marked out or removed.
 | Farm | Hemp (spun in winter) |
 | A building site | Wood, and stone if it takes any |
 
-So the yard beside a woodcutter out in the forest empties its wood toward the houses, and the
+So the yard beside a forester out in the forest empties its wood toward the houses, and the
 warehouse beside a mill gathers wheat. Click a store to pin its card, and click a good on it to
 change what the store does with it: gather (pull), send away (empty), keep, and back to auto. The
 mouse over a good names it with its setting, "(auto)" if the store worked it out, "(set)" if you
@@ -496,7 +502,7 @@ toward that rather than stopping dead at a fixed stock (the plan and what is sti
 | Group | Aims to hold | Never less than | Made by |
 |---|---|---|---|
 | Food | the lean days' worth and six more, per villager | 100 | foragers, hunters, docks |
-| Wood | 4 per villager | 200 | woodcutters |
+| Wood | 4 per villager | 200 | foresters |
 | Stone | 1 per villager | 80 | stone mines |
 | Metal | half a coal, half an iron ore and half an ingot per villager | 30 of each | coal and iron mines, smelters |
 | War | what the garrisons want: a kit for every free place, arrows for every bowman, armour for every soldier without | - | weaponsmiths, arrowsmiths, leatherworkers |
@@ -531,7 +537,7 @@ left (under the town screen when that is open).
 **What arms take** (since 2026-11-18): the arms the garrisons still want raise the aims for what
 they are made of - a spear or a sheaf of arrows a wood and an iron, a shield or a bow two wood,
 mail or a sword two iron and a coal, wooden arrows a wood - and for each iron, an ore and a coal
-to smelt it. So a larger share of war sets the woodcutters, the coal and iron mines and the
+to smelt it. So a larger share of war sets the foresters, the coal and iron mines and the
 smelter to work as well as the smiths. And an industry that holds under half its aim with every
 place filled gets another workplace from the villagers, while there are free hands and wood for
 it (*What the villagers do on their own*).
@@ -551,7 +557,8 @@ holds less stone than its target. In a village built by the headless `ui` scenar
 days 34 of 94 villagers are free (21 of 97 before), with wood at 450 against a target of about 376
 (751 before).
 
-Whoever has free hands takes the nearest load, an urgent one counting as four times as near; at
+Whoever has free hands takes the nearest urgent load into a workplace or a site that has run out
+before any building work; otherwise the nearest load, an urgent one counting as four times as near; at
 most four loads are set out at a time between two stores. Free hands are the villagers without a
 trade, the logistics center's haulers, and the crew of any workplace that has nothing to do - its production target met, its yard
 full, or nothing to work on - until the town plan lets them go. Such a crew carries out what its own workplace has made before it
@@ -583,12 +590,12 @@ back, the horse to the pen. Haulers leave a mine with its own cart alone. A hors
 mine's third horse along with its pair; if the driver dies on the road, the cart is lost and the
 mine is sent another horse.
 
-**Timber wagons** (since 2026-11-18): a woodcutter's hut keeps a horse cart of its own too, and
+**Timber wagons** (since 2026-11-18): a forester's hut keeps a horse cart of its own too, and
 a horse to draw it, sent from a horse farm as a mine's is and fed on hay brought to the hut. While
-it has its horse, the woodcutters stack their logs at the hut instead of carrying them to a store
+it has its horse, the foresters stack their logs at the hut instead of carrying them to a store
 (up to 15); once 10 wait, the one who brought the last of them loads the wagon, drives it to the
 nearest store with room and back, the wagon parked by the hut with its horse hitched. A hut
-without its horse sends its woodcutters to the stores, as before.
+without its horse sends its foresters to the stores, as before.
 
 The spare horses are those not working a mine's gin or drawing its cart, nor a hut's wagon. They are fed each morning at the horse farms
 - or, with none, at the logistics center or the town hall - and only then can they draw a horse
@@ -620,12 +627,13 @@ mine digs half again as fast - but only on a day both were fed; otherwise they r
 mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the
 hay; it raises more only while its herd is fed and horses are wanted. Fed horses beyond the
 farms' breeding pairs, and wagon horses, are the spare ones that draw horse carts. Hay comes from the farms: while the stores hold less
-than eight days of it per horse, a farm mows the grass on its land in summer once the day's
-reaping is done (up to 300 pixels a day, 20 to a unit of hay; the mown grass grows back as
+than the horses need - eight days a horse in spring; from summer on enough for every horse
+until next summer, as far as the stores have room - a farm mows the grass on its land in summer
+and autumn once the day's reaping is done (up to 300 pixels a day, 20 to a unit of hay; the mown grass grows back as
 stubble that can be mown again), and every second unit of wheat reaped leaves one of straw. The
 hay waits at the farm for someone to carry it in; storage yards hold it too. The first settlers
-bring 40 hay to the town hall, and until a farm stands, whenever the stores hold less than eight
-days of hay per horse (and the grass is not under snow), villagers with nothing else to do mow
+bring 40 hay to the town hall, and until a farm stands, whenever the stores hold less hay than
+the horses need (and the grass is not under snow), villagers with nothing else to do mow
 the grass 25 to 140 px from the hall with a scythe, 20 pixels to a unit, five units to a load
 carried back to a store.
 
@@ -644,7 +652,7 @@ Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes 
 again: a miller carries a sack of grain from a store to the mill and brings back flour; a baker
 does the same with flour and bread.
 
-Tools make farmers, woodcutters and miners work up to half as fast again: fully when there is
+Tools make farmers, foresters and miners work up to half as fast again: fully when there is
 a tool for every one of them, in proportion when there are fewer. One tool in sixteen wears out
 each day. The smithy forges only as many as are wanted: one for every such worker.
 
@@ -657,7 +665,7 @@ and hands nothing out. Travellers buy their provisions from its stalls.
 
 Ale is drunk at the tavern first: of an evening every grown-up there has a mug while there is
 any. At supper the rest of the village has one too, while more than 20 is left. The more of the
-grown-ups had ale the evening before, the faster the farmers, woodcutters and miners work the
+grown-ups had ale the evening before, the faster the farmers, foresters and miners work the
 next day - up to a tenth faster. Farms grow barley for the brewery once there is one, as one of
 the crops they turn to when the village is fed.
 
@@ -854,7 +862,7 @@ else in the village minds the weather: it is for the eye.
 None of this changes what anyone does.
 
 - **Marks on the ground** about the buildings: mud round a well, holding water after rain; straw
-  before stables, farms, the logistics center and the tavern; chips and shavings at woodcutters',
+  before stables, farms, the logistics center and the tavern; chips and shavings at foresters',
   carpenters' and building sites; ash round the fire pits; soot at the smithy; coal dust at a coal
   mine, spoil at the others; flour at mills and bakeries; scraps at the market; guts at the docks;
   blood at the hunter's lodge.
@@ -1031,7 +1039,7 @@ its people come home. At night every door shows a lamp, and light spills from it
 baker's oven burns through the night, and the watch carry their lamps, the light brightest on
 them and trailing off behind.
 
-Woodcutters, hunters and foragers rest when the village has plenty. Game and forage live in the
+Foresters, hunters and foragers rest when the village has plenty. Game and forage live in the
 forest, are used up and come back; where the forest is cut down they are gone. Game is small game
 - hares, birds, foxes - counted per 128 px square of forest (at most 4 where it is all trees,
 back by half an animal a day), never single animals walking about. A forager gathers mushrooms,
@@ -1039,7 +1047,7 @@ berries and roots (3 food) at every spot, and heads for where there is most to g
 back fastest - twice as fast in autumn, the mushroom season; in winter there is nothing to gather.
 A hunter from a lodge takes an animal at every spot that has one - 3 meat, and about every other
 kill a hide - and heads for where there is most game, out as far as the lodge's reach (the same as
-a woodcutter's); near the village the game is soon gone, so hunters range ever further. They hunt
+a forester's); near the village the game is soon gone, so hunters range ever further. They hunt
 only under the trees: a lodge in the town means a long walk out to the forest before the first
 kill. A lodge keeps a list of its last 40 spots, each put on it as a hunter picks it, and its
 hunters never pick a spot within 32 px of one on the list - so they do not hunt the same spot

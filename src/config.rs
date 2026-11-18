@@ -378,6 +378,8 @@ pub const DOCK_REACH: f32 = 200.0;
 /// A fishing boat rows out from the pier and back at BOAT_PACE pixels a tick.
 pub const BOAT_PACE: f32 = 1.0;
 pub const DOCK_SPACING: f32 = 150.0;
+/// A fishing dock is founded only on water of at least this many pixels in one body.
+pub const DOCK_WATER: usize = 2000;
 pub const SALMON_RUN: (f32, f32) = (0.45, 0.62);
 pub const SALMON_CATCH: u8 = 3;
 pub const PEOPLE_PER_DOCK: usize = 20;
@@ -1165,7 +1167,7 @@ pub const NODE_REACH: f32 = 24.0;
 pub const MINE_TICKS: u32 = 480;
 /// A coal mine digs this many times as fast as a stone or iron mine: coal is
 /// the village's fuel.
-pub const COAL_MINE_PACE: f32 = 2.0;
+pub const COAL_MINE_PACE: f32 = 3.0;
 pub const MINE_DECLINE_YEARS: u32 = 20;
 /// For the expected yearly output shown on a building: the share of a day a
 /// worker spends at the work itself, once walking, eating and rest are taken off.

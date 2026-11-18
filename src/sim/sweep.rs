@@ -299,6 +299,11 @@ impl Sweep {
                 self.mow_day = day + 1;
                 self.mown = 0;
                 self.begin(Task::Mow, pose, world, land);
+            } else if season == AUTUMN && self.task == Task::Idle && self.mow && self.mow_day != day + 1 {
+                // Hay for the winter, while the grass still stands.
+                self.mow_day = day + 1;
+                self.mown = 0;
+                self.begin(Task::Mow, pose, world, land);
             } else if season == AUTUMN && self.task == Task::Idle && self.short_of_land() && self.clear_day != day + 1 {
                 self.clear_day = day + 1;
                 self.begin(Task::Clear, pose, world, land);

@@ -72,6 +72,8 @@ pub enum Key {
     WarMap,
     /// Enter: builds the wall or moat drawn out.
     Confirm,
+    /// The debug view on or off: ranges of buildings and companies on guard.
+    Debug,
 }
 
 /// What the player did this frame.
@@ -156,9 +158,9 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
     (
         "TOWN",
         &[
-            ("G STORE", Tool::Build(Kind::Warehouse)),
+            ("G BARN", Tool::Build(Kind::Warehouse)),
             ("5 YARD", Tool::Build(Kind::StorageYard)),
-            ("STOREHOUSE", Tool::Build(Kind::Storehouse)),
+            ("SMALL BARN", Tool::Build(Kind::Storehouse)),
             ("SMALL YARD", Tool::Build(Kind::SmallYard)),
             ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
@@ -1277,9 +1279,9 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
-        Kind::Storehouse => &["A THIRD OF A WAREHOUSE: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR DOCKS, FORAGERS AND WORKSHOPS"],
+        Kind::Storehouse => &["A THIRD OF A BARN: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR DOCKS, FORAGERS AND WORKSHOPS"],
         Kind::SmallYard => &["TWO SQUARES OF A STORAGE YARD: FOR A MINE OR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS CLOSE BY EVERY MINE THAT HAS NO STORE NEAR"],
-        Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE WOODCUTTERS AND MINES FAR FROM A STORE"],
+        Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
@@ -1427,7 +1429,7 @@ const HELP: [&str; 23] = [
     "H V P K ,                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
     ". U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
     "L / C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
-    "G Z                          WAREHOUSE, BRIDGE",
+    "G Z                          BARN, BRIDGE",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
@@ -1486,6 +1488,9 @@ pub struct Session {
     /// The company picked out (its id): its soldiers marked, its order menu
     /// at the bottom left.
     pub picked: Option<u32>,
+    /// The debug view: the reach of the building pointed at or pinned, and
+    /// of every company on guard.
+    pub debug: bool,
     /// The size of the next company to hire, in a garrison's panel.
     pub hire_size: u8,
     /// A company whose disbanding waits for a second click on the war panel,
@@ -1522,6 +1527,10 @@ pub struct Session {
     /// list's rows (where on the screen, which building).
     pub detail: Option<Vec<Cargo>>,
     top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
+    /// Whether the top bar's dry houses were under the mouse as last drawn,
+    /// and how many times they were clicked (each click shows the next).
+    top_dry: std::cell::Cell<bool>,
+    dry_shown: usize,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     message: String,
     message_time: f32,
@@ -1610,6 +1619,7 @@ impl Session {
             pinned: None,
             watched: None,
             picked: None,
+            debug: false,
             hire_size: HIRE_SIZE,
             disbanding: None,
             war_page: 0,
@@ -1625,6 +1635,8 @@ impl Session {
             draft: None,
             detail: None,
             top_goods: Default::default(),
+            top_dry: Default::default(),
+            dry_shown: 0,
             detail_rows: Default::default(),
             message: String::new(),
             message_time: 0.0,
@@ -1703,6 +1715,7 @@ impl Session {
                     self.say(if self.snap { "HOUSES SNAP INTO ROWS" } else { "HOUSES GO WHERE YOU PUT THEM" });
                 }
                 Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
+                Key::Debug => self.debug = !self.debug,
                 Key::Flip(way) => {
                     if let Tool::Build(kind) = self.tool {
                         if kind.symmetric() {
@@ -1777,6 +1790,13 @@ impl Session {
             let top = self.top_goods.borrow().clone();
             if let Some(goods) = top {
                 self.detail = if self.detail.as_ref() == Some(&goods) { None } else { Some(goods) };
+            } else if self.top_dry.get() {
+                // The houses gone dry, one after another, click by click.
+                let dry: Vec<(f32, f32)> = self.game.buildings.iter().flatten().filter(|b| b.dry && b.residents > 0).map(|b| (b.pose.x, b.pose.y)).collect();
+                if !dry.is_empty() {
+                    (self.cam.x, self.cam.y) = dry[self.dry_shown % dry.len()];
+                    self.dry_shown += 1;
+                }
             } else if let Some(i) = detail_row
                 && let Some(b) = self.game.buildings[i as usize].as_ref()
             {
@@ -1966,6 +1986,9 @@ impl Session {
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower => self.game.fit_tower(free),
+                    // A farm in hand is its barn alone: its silo and shed are
+                    // set where there is room once it is placed.
+                    Kind::Farm => free,
                     _ => self.game.fit_layout(free),
                 };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
@@ -1973,7 +1996,9 @@ impl Session {
                 } else {
                     free
                 };
-                ghost = vec![(pose, self.game.check_place(&pose).err())];
+                // (A farm goes where any of its layouts fits.)
+                let fitted = if kind == Kind::Farm { self.game.fit_layout(pose) } else { pose };
+                ghost = vec![(pose, self.game.check_place(&fitted).err())];
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
@@ -2198,6 +2223,9 @@ impl Session {
             // The rally flags and the spawn point; and a flag in hand.
             self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
             self.draw_picked(target);
+            if self.debug {
+                self.draw_ranges(target, hovered);
+            }
         }
         if m == 2 {
             // Every world pixel shown as a block of four.
@@ -2483,6 +2511,45 @@ impl Session {
     /// green for good, and a faint orange where another farm already reaches
     /// (faint, because neighbours can work such ground together). Forest is
     /// tinted thinly: good land, once the trees are cleared.
+    /// The debug view's rings: the main reach of the building pointed at and
+    /// of the one pinned, and the guard reach of every company on guard -
+    /// round its post when out, round its garrison when at home.
+    fn draw_ranges(&self, frame: &mut Frame, hovered: Option<u16>) {
+        for i in [hovered, self.pinned].into_iter().flatten() {
+            let Some(b) = self.game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
+            let reach = match b.kind() {
+                Kind::Farm => Some(self.game.farm_land(b.pose.x, b.pose.y, Some(i)).1 as f32),
+                Kind::Dock => Some(DOCK_REACH),
+                Kind::Market => Some(MARKET_REACH),
+                Kind::DrainMill => Some(DRAIN_REACH),
+                Kind::Tower => Some(BOW_RANGE * TOWER_REACH),
+                Kind::Ballista => Some(BALLISTA_RANGE),
+                k if crate::sim::war::is_garrison(k) => Some(GUARD_REACH),
+                k if k.is_store() => Some(STORE_REACH),
+                _ => None,
+            };
+            if let Some(r) = reach {
+                self.draw_ring(frame, (b.pose.x, b.pose.y), r, [120, 220, 250]);
+            }
+        }
+        for c in self.game.companies.iter().filter(|c| c.order == Order::Guard) {
+            let home = self.game.buildings.get(c.home as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y));
+            if let Some(at) = if c.out { Some(c.post) } else { home } {
+                self.draw_ring(frame, at, GUARD_REACH, [250, 120, 100]);
+            }
+        }
+    }
+
+    /// A ring of the given radius round a world point.
+    fn draw_ring(&self, frame: &mut Frame, (x, y): (f32, f32), r: f32, colour: [u8; 3]) {
+        let steps = ((r * 7.0 / self.cam.zoom as f32) as i32).max(24);
+        for k in 0..steps {
+            let a = k as f32 / steps as f32 * std::f32::consts::TAU;
+            let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x + a.cos() * r, y + a.sin() * r);
+            frame.blend(fx, fy, colour, 230);
+        }
+    }
+
     fn draw_aura(&self, x: f32, y: f32, frame: &mut Frame) {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
@@ -2881,7 +2948,14 @@ impl Session {
         for fy in cy - r..=cy + r {
             for fx in cx - r..=cx + r {
                 let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
-                if pose.contains(wx, wy, 0.0) {
+                // (A farm in hand shows its barn alone.)
+                let inside = if pose.kind == Kind::Farm {
+                    let (u, v) = pose.local(wx, wy);
+                    pose.parts()[0].holds(u, v, 0.0)
+                } else {
+                    pose.contains(wx, wy, 0.0)
+                };
+                if inside {
                     frame.blend(fx, fy, color, 120);
                 } else {
                     // A short stub out of the front shows where the door will be.
@@ -3086,7 +3160,7 @@ impl Session {
             people.push((TopPic::Pic(art::Pic::Homeless), g.homeless().to_string(), WARN, Tip::Lines(vec![format!("HOMELESS {} - THEY NEED HOUSES", g.homeless())])));
         }
         if g.dry > 0 {
-            people.push((TopPic::Good(Cargo::Water as usize), g.dry.to_string(), WARN, Tip::Lines(vec![format!("NO WATER: {} HOUSES WENT DRY THIS MORNING - BUILD A WELL", g.dry)])));
+            people.push((TopPic::Good(Cargo::Water as usize), g.dry.to_string(), WARN, Tip::Lines(vec![format!("NO WATER: {} HOUSES WENT DRY THIS MORNING - BUILD A WELL", g.dry), "CLICK TO SEE THEM, ONE BY ONE".to_string()])));
         }
         let (soldiers, bowmen) = g.under_arms();
         if soldiers > 0 {
@@ -3128,8 +3202,9 @@ impl Session {
 
         // The plaques at the left, the second stopping short of the clock.
         let mut tip: Option<(i32, &Tip)> = None;
+        let mut dry_hover = false;
         let mut x = 2;
-        for items in [&people, &goods] {
+        for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 6;
             // (Clear of the plank's iron bands at each end.)
             let mut w = 2 * 8;
@@ -3155,11 +3230,13 @@ impl Session {
                 text(frame, ix + art::TOP_ICON + 2, 2 + (PLAQUE_H - CHAR_H) / 2, label, *colour);
                 if (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1) {
                     tip = Some((ix, item_tip));
+                    dry_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::Water as usize);
                 }
                 ix += item_w(label);
             }
             x += w + 4;
         }
+        self.top_dry.set(dry_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,

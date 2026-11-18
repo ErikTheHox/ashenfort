@@ -205,12 +205,12 @@ impl Game {
         if afford(Kind::SmallYard) && !waiting(Kind::SmallYard) && !lonely_mines.is_empty() && self.found_at(Kind::SmallYard, &lonely_mines, (24.0, 50.0)) {
             return;
         }
-        // Woodcutters and charcoal kilns far off get a small yard beside
+        // Foresters and charcoal kilns far off get a storage yard beside
         // them - one does for all that it brings within reach; anything else
-        // far off, a storehouse.
+        // far off, a small barn. (Only a mine's own yard is a small one.)
         let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
-        if afford(Kind::SmallYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::SmallYard, &remote_bulk, (30.0, 70.0)) {
+        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (30.0, 70.0)) {
             return;
         }
         let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market && !bulk(b)).map(at).filter(far_off).collect();
@@ -285,7 +285,7 @@ impl Game {
         let iron_mines: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::IronMine).map(at).collect();
         if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && !iron_mines.is_empty() && self.found_at(Kind::Smelter, &iron_mines, (40.0, 100.0)) {
             if let Some(s) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Smelter).map(at) {
-                self.found_at(Kind::SmallYard, &[s], (24.0, 46.0));
+                self.found_at(Kind::StorageYard, &[s], (30.0, 60.0));
             }
             return;
         }
@@ -380,7 +380,11 @@ impl Game {
                 continue;
             }
             // A mill, and a well, go on the water if they can.
-            let wheel = matches!(kind, Kind::Mill | Kind::Well) && self.water_distance(x, y, MILL_WATER + 1.0) <= MILL_WATER.min(WELL_SOURCE);
+            let wheel = match kind {
+                Kind::Mill => self.world.river_near(x, y, MILL_WATER),
+                Kind::Well => self.water_distance(x, y, WELL_SOURCE + 1.0) <= WELL_SOURCE,
+                _ => false,
+            };
             let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
             // Workshops and warehouses are built tight against a neighbour,
             // side or back to it - most square to it, some a little askew.
@@ -446,17 +450,20 @@ impl Game {
                 continue;
             }
             // Pier straight out from the shore: the way with the most water
-            // along it, door turned to the land.
+            // along it, door turned to the land - onto water wide enough to fish.
             let mut ways: Vec<(usize, f32, f32)> = DIRS
                 .iter()
                 .map(|&(dx, dy)| {
                     let len = ((dx * dx + dy * dy) as f32).sqrt();
                     let (ux, uy) = (dx as f32 / len, dy as f32 / len);
-                    let wet = (4..22).filter(|&r| {
-                        let (px, py) = ((x + ux * r as f32) as i32, (y + uy * r as f32) as i32);
+                    let at = |r: i32| ((x + ux * r as f32) as i32, (y + uy * r as f32) as i32);
+                    let wet = |&r: &i32| {
+                        let (px, py) = at(r);
                         self.world.inside(px, py) && is_water(self.world.ground[self.world.idx(px as usize, py as usize)])
-                    });
-                    (wet.count(), ux, uy)
+                    };
+                    let count = (4..22).filter(wet).count();
+                    let wide = (4..22).find(wet).is_some_and(|r| self.water_at_least(at(r), DOCK_WATER));
+                    (if wide { count } else { 0 }, ux, uy)
                 })
                 .collect();
             ways.sort_by_key(|w| std::cmp::Reverse(w.0));
@@ -464,6 +471,25 @@ impl Game {
                 let pose = Pose { mirror: false, span: 0, kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
                 if wet > 0 && self.free_ground(&pose) {
                     return self.place(pose).is_ok();
+                }
+            }
+        }
+        false
+    }
+
+    /// Is the water at a pixel one body of at least `least` pixels?
+    fn water_at_least(&self, (x, y): (i32, i32), least: usize) -> bool {
+        let w = &self.world;
+        let n = w.size as i32;
+        let mut seen = std::collections::HashSet::from([(x, y)]);
+        let mut stack = vec![(x, y)];
+        while let Some((x, y)) = stack.pop() {
+            for (px, py) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                if px >= 0 && py >= 0 && px < n && py < n && is_water(w.ground[w.idx(px as usize, py as usize)]) && seen.insert((px, py)) {
+                    if seen.len() >= least {
+                        return true;
+                    }
+                    stack.push((px, py));
                 }
             }
         }
@@ -808,6 +834,10 @@ impl Game {
             // The shortest crossing counts for far more than the nearest.
             let score = span * 16.0 + r * 0.25;
             if span > longest - 6.0 || best.as_ref().is_some_and(|(most, _)| score >= *most) {
+                continue;
+            }
+            // Not over a pond too small to fish: a way round it is short.
+            if !self.water_at_least((x as i32, y as i32), DOCK_WATER) {
                 continue;
             }
             // Centred on the channel, a few pixels onto each bank, its door

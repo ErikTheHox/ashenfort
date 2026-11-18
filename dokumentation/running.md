@@ -63,7 +63,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `H` `V` `P` `K` `,` | Mark a house, well, fire pit, tavern, market |
 | `.` `U` `O` `N` `B` | Mark a farm, forager, fishing dock, mill, bakery |
 | `9` | Mark a hunter's lodge |
-| `L` `/` `C` `I` `Y` | Mark a woodcutter, stone mine, coal mine, iron mine, smithy |
+| `L` `/` `C` `I` `Y` | Mark a forester, stone mine, coal mine, iron mine, smithy |
 | `6` | Mark a brewery |
 | `7` | Mark a town house |
 | `8` | Mark a horse farm |
@@ -80,6 +80,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `Q` `E` | Turn the building being placed, to any angle |
 | `R` `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead, `R` one way and `F` the other |
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
+| `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT`. `Esc` closes it (or goes back from a page in it) |
 | `Space`, or the `II` button | Pause |
@@ -156,7 +157,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 3. The land is read correctly for the farm aura: soil, a neighbouring farm, rock.
 4. Routes go around buildings; a newcomer reaches the town hall.
 5. Villagers build what is marked, and found a house and a farm on their own.
-6. Woodcutters, hunters and miners bring in their goods - the hunters meat and hides, by way of their lodge; a mine needs rock in reach; a warehouse adds storage.
+6. Foresters, hunters and miners bring in their goods - the hunters meat and hides, by way of their lodge; a mine needs rock in reach; a warehouse adds storage.
 7. Households have children; houses hold at most two adults; children do not work.
 8. On poor land a farm fences a pasture by itself, pays for it in wood, and stocks it.
 9. A patch of forest cut bare grows back by itself.
@@ -168,17 +169,17 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 15. A house without water loses its people to thirst; a well's keeper fills the stores and the house drinks; a well by the water is a source.
 16. In winter farmers spin hemp from the stores into yarn.
 17. A dock fishes water far out from its pier.
-18. At the start, settlers mark out houses, a fire pit and a woodcutter's besides the hall, and at most a quarter fell trees.
+18. At the start, settlers mark out houses, a fire pit and a forester's besides the hall, and at most a quarter fell trees.
 19. Farms side by side split the land and each still sows a full field.
 20. A farm clears forest on its land in autumn and winter.
 21. Loose stones are picked up, and do not come back.
-22. A woodcutter far from the stores gets a storage yard.
+22. A forester far from the stores gets a storage yard.
 23. Every store keeps its own goods; the village totals are their sum; the hall among houses pulls wood and bread from a store standing alone.
 24. Horses eat hay, then grain; unfed, they do not work the mine; in spring they graze their pen.
 25. Farms make hay while there are horses to feed.
 26. A brewery fills a barrel with every batch and brews nothing without; barrels add room for food.
 27. A carpenter's makes barrels and carts from wood.
-28. A yard with only a woodcutter near empties its wood toward the houses, until told to keep it.
+28. A yard with only a forester near empties its wood toward the houses, until told to keep it.
 29. A warehouse beside a mill pulls grain, and haulers supply the mill.
 30. Settlers come in groups of a morning, with children and (for ten) a wagon; travellers two or three together; nobody sets out after dark.
 31. A group far from the village at bedtime camps, and walks in next morning.

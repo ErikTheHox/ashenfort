@@ -693,7 +693,8 @@ impl Game {
             if b.kind() == Kind::Market && b.workers > 0 && self.market.is_none() {
                 self.market = Some(i as u16);
             }
-            // (A mine with its own horse cart carries its own.)
+            // (A mine with its own horse cart carries its own; a forester's
+            // stack is fetched too, besides its hand cart.)
             let own_cart = b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin || b.cart_away);
             // (Only a load a store has room for: one that cannot be taken
             // anywhere waits off the list, or every errand would look at it.)
@@ -879,8 +880,6 @@ impl Game {
                 let b = self.buildings[i].as_ref().filter(|b| b.built)?;
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
-                    // A woodcutter's hut: a horse for its timber wagon.
-                    Kind::Woodcutter => MINE_CART_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     // A war stable: a horse for every rider still to be raised.
                     Kind::WarStable => self.to_raise(i as u16),
@@ -1348,7 +1347,8 @@ impl Game {
             Some(p) => p.clear(&mut self.world),
             None => pose.clear_ground(&mut self.world, door),
         } / CANOPY_PER_WOOD;
-        let water = self.water_distance(pose.x, pose.y, WATER_SEARCH);
+        // (A mill's wheel turns only in a river or stream, not a lake.)
+        let water = if pose.kind == Kind::Mill && !self.world.river_near(pose.x, pose.y, MILL_WATER) { WATER_SEARCH } else { self.water_distance(pose.x, pose.y, WATER_SEARCH) };
         match &piece {
             Some(p) => p.stamp(&mut self.world, 0.0),
             None => pose.stamp(&mut self.world, style, 0.0, 0),
@@ -2004,7 +2004,7 @@ impl Game {
             // trees in the way as they sow.)
             let choice = choosing.then(|| self.pick_crop(x, y, i as u16, &mut chosen));
             let land = self.farm_land(x, y, Some(i as u16));
-            let hay_wanted = self.hay < self.horses * HAY_DAYS;
+            let hay_wanted = self.hay < self.hay_target();
             let no_wood = self.wood == 0;
             let Some(b) = self.buildings[i].as_mut() else { continue };
             let Some(sweep) = b.sweep.as_mut() else { continue };
@@ -2572,7 +2572,22 @@ impl Game {
             let below = if n.job == NONE { jobs.len() } else { trade.map_or(0, |k| rank[k as usize]) };
             // (A fisher out in the boat finishes the trip first.)
             let afloat = n.state == State::Work && trade == Some(Kind::Dock);
-            let found = if looking && grown && !afloat { jobs[..below].iter().enumerate().find_map(|(r, list)| nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))) } else { None };
+            // (A farm's extra hands at sowing and harvest are the jobless:
+            // nobody leaves other work for a helper's place.)
+            let employed = n.job != NONE;
+            let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.kind().jobs());
+            let found = if looking && grown && !afloat {
+                jobs[..below].iter().enumerate().find_map(|(r, list)| {
+                    if employed {
+                        let open: Vec<u16> = list.iter().copied().filter(|&j| !helping(&self.buildings, j)).collect();
+                        nearest(&open, &self.buildings, &self.fields, door).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
+                    } else {
+                        nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))
+                    }
+                })
+            } else {
+                None
+            };
             if let Some((r, k, j)) = found {
                 if let Some(Some(old)) = self.buildings.get_mut(n.job as usize) {
                     old.workers = old.workers.saturating_sub(1);

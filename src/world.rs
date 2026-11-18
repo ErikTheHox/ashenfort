@@ -223,6 +223,13 @@ pub const CANOPY_KINDS: usize = 10;
 /// and `Game::with_world` go; read by the window while it waits.
 pub static PROGRESS: std::sync::Mutex<(f32, &str)> = std::sync::Mutex::new((0.0, ""));
 
+/// The rivers and their streams of each map made, by seed, size and kind:
+/// points along each, with the half-width there. Kept beside the map rather
+/// than in it, so saves stay as they are; loading a save makes its map, and
+/// so its rivers, again.
+#[allow(clippy::type_complexity)]
+static RIVERS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<(u64, usize, &'static str), Vec<Vec<(f32, f32, f32)>>>>> = std::sync::LazyLock::new(Default::default);
+
 /// Notes how far making the world has got (`PROGRESS`).
 pub fn progress(done: f32, what: &'static str) {
     if let Ok(mut p) = PROGRESS.lock() {
@@ -322,6 +329,8 @@ const TILT_SPAN: f32 = 3500.0;
 const LAKE_DEEP: f32 = 0.02;
 const LAKE_RAGGED: f32 = 0.004;
 const LAKE_SHORE: f32 = 0.0015;
+/// Water in a patch smaller than this many pixels - about a house - is marsh.
+const SMALL_LAKE: usize = 400;
 /// No lake stands this high: up in the mountains a hollow stays dry.
 const LAKE_HIGH: f32 = 0.45;
 const MARSH_REACH: f32 = 110.0;
@@ -905,6 +914,8 @@ impl World {
         for course in &courses {
             w.lay_river(course);
         }
+        RIVERS.lock().unwrap().insert((w.map_seed, w.size, w.kind), courses);
+        w.drop_small_lakes();
         w.keep_drainable_marsh();
 
         // Whatever the noise gave, there is always coal and iron near the start:
@@ -936,6 +947,78 @@ impl World {
         }
         w.scatter_stones(s);
         w
+    }
+
+    /// No pond smaller than a house: a patch of water under SMALL_LAKE pixels
+    /// is marsh instead, and so is the sand shore round it once it borders
+    /// no water.
+    fn drop_small_lakes(&mut self) {
+        let n = self.size;
+        let mut seen = vec![0u64; (n * n).div_ceil(64)];
+        let mut mark = |i: usize| {
+            let fresh = seen[i / 64] & (1 << (i % 64)) == 0;
+            seen[i / 64] |= 1 << (i % 64);
+            fresh
+        };
+        let around = |i: usize| {
+            let (x, y) = (i % n, i / n);
+            [(x > 0).then(|| i - 1), (x + 1 < n).then(|| i + 1), (y > 0).then(|| i - n), (y + 1 < n).then(|| i + n)].into_iter().flatten()
+        };
+        let (mut stack, mut patch, mut shore) = (Vec::new(), Vec::new(), Vec::new());
+        for start in 0..n * n {
+            if !is_water(self.ground[start]) || !mark(start) {
+                continue;
+            }
+            stack.push(start);
+            patch.clear();
+            let mut count = 0;
+            while let Some(i) = stack.pop() {
+                count += 1;
+                if count < SMALL_LAKE {
+                    patch.push(i);
+                }
+                for j in around(i) {
+                    if is_water(self.ground[j]) && mark(j) {
+                        stack.push(j);
+                    }
+                }
+            }
+            if count < SMALL_LAKE {
+                for &i in &patch {
+                    self.ground[i] = G_MARSH;
+                    shore.extend(around(i).filter(|&j| self.ground[j] == G_SAND));
+                }
+            }
+        }
+        // The shore left behind: each stretch of sand that borders no water now.
+        let mut sand = Vec::new();
+        for start in shore {
+            if self.ground[start] != G_SAND {
+                continue;
+            }
+            sand.clear();
+            sand.push(start);
+            self.ground[start] = G_MARSH;
+            let (mut k, mut wet) = (0, false);
+            while k < sand.len() && sand.len() < SMALL_LAKE * 4 {
+                let i = sand[k];
+                k += 1;
+                for j in around(i) {
+                    if self.ground[j] == G_SAND {
+                        self.ground[j] = G_MARSH;
+                        sand.push(j);
+                    } else if is_water(self.ground[j]) {
+                        wet = true;
+                    }
+                }
+            }
+            // A beach that runs on to open water, or a long one, stays sand.
+            if wet || k < sand.len() {
+                for &i in &sand {
+                    self.ground[i] = G_SAND;
+                }
+            }
+        }
     }
 
     /// Marsh only where it can be drained: a patch of marsh that touches no
@@ -1283,6 +1366,22 @@ impl World {
                 }
             }
         }
+    }
+
+    /// Does a river or stream run within `reach` of a point? On a map made
+    /// without rivers (a blank one), any water counts.
+    pub fn river_near(&self, x: f32, y: f32, reach: f32) -> bool {
+        let rivers = RIVERS.lock().unwrap();
+        let Some(courses) = rivers.get(&(self.map_seed, self.size, self.kind)) else {
+            let r = reach as i32;
+            return (-r..=r).step_by(2).any(|dy| (-r..=r).step_by(2).any(|dx| self.inside(x as i32 + dx, y as i32 + dy) && is_water(self.ground[self.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)])));
+        };
+        courses.iter().flat_map(|c| c.windows(2)).any(|p| {
+            let ((ax, ay, aw), (bx, by, _)) = (p[0], p[1]);
+            let (dx, dy) = (bx - ax, by - ay);
+            let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(0.001)).clamp(0.0, 1.0);
+            (ax + dx * t - x).hypot(ay + dy * t - y) <= reach + aw
+        })
     }
 
     /// One step of an old road: a round patch of packed earth six pixels across.
