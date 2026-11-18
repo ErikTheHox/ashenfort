@@ -1690,7 +1690,7 @@ impl Game {
             } else {
                 dist2(b)
             };
-            if b.builders < b.kind().max_builders() && d < best_d && self.can_build(s) && self.safe_to_build(s) {
+            if b.builders < b.kind().max_builders() && d < best_d && (b.trees || self.can_build(s)) && self.safe_to_build(s) {
                 (best, best_d) = (s, d);
             }
         }
@@ -3030,6 +3030,11 @@ impl Game {
     /// One tick of a woodcutter at a tree: walk up to it, chop, and when it
     /// falls move on to the next until the load is full.
     fn chop(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        // Clearing a site (`build`): its trees are felled whether wood is wanted or not.
+        let clearing = n.site != NONE && self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.built);
+        if clearing {
+            return self.clear_site(n, phase, day);
+        }
         // A woodcutter cuts while the village wants wood; anyone else only while it is short.
         let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && n.state == State::Chop && self.has_work(n.job);
@@ -3199,6 +3204,23 @@ impl Game {
     /// One tick of building. Every builder adds a tick of labour; the building
     /// rises in stages and is finished when the work is done.
     fn build(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
+        // Clearance first: a tree still standing on the site is felled
+        // before anything goes up (`clear_site`, the logs left on the site);
+        // of an evening the site waits.
+        if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.trees) {
+            match self.site_tree(n.site, (n.x, n.y)) {
+                Some(_) if phase != Phase::Day => return self.decide(n, phase, day),
+                Some(spot) => {
+                    (n.tx, n.ty, n.state, n.timer) = (spot.0, spot.1, State::Chop, CHOP_TICKS);
+                    return;
+                }
+                None => {
+                    if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
+                        b.trees = false;
+                    }
+                }
+            }
+        }
         if my_turn {
             if self.rng.below(6) == 0 {
                 self.pick_site_spot(n);
@@ -3261,6 +3283,57 @@ impl Game {
                 None => pose.stamp(&mut self.world, style, progress, 0),
             }
         }
+    }
+
+    /// A builder clearing a site: to the nearest tree on it - across the
+    /// site's own ground, which nobody else walks on - a while with the axe,
+    /// the crown down - its logs left on the site as its first timber (a town
+    /// hall's put in its store) - then the next, till none is left and the
+    /// building goes up. The evening, or the dead near, ends the day's work
+    /// as for any building.
+    fn clear_site(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        let site = n.site;
+        if phase != Phase::Day || !self.safe_to_build(site) {
+            return self.rethink(n, phase, day);
+        }
+        let Some(tree) = self.site_tree(site, (n.x, n.y)) else {
+            if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
+                b.trees = false;
+            }
+            (n.state, n.timer) = (State::Build, 0);
+            return;
+        };
+        (n.tx, n.ty) = tree;
+        let (dx, dy) = (tree.0 - n.x, tree.1 - n.y);
+        let d = dx.hypot(dy);
+        if d > CLEAR_REACH {
+            let step = d.min(1.0);
+            let (nx, ny) = (n.x + dx / d * step, n.y + dy / d * step);
+            if self.open_px(nx, ny) || self.building_at(nx, ny) == Some(site) {
+                (n.x, n.y) = (nx, ny);
+            } else {
+                // Something else in the way: the site waits for another day.
+                return self.rethink(n, phase, day);
+            }
+            return;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            return;
+        }
+        let wood = self.fell(tree.0, tree.1, false) as u32;
+        // (A wisp of canopy no crown was found for goes all the same.)
+        let i = self.world.idx(tree.0 as usize, tree.1 as usize);
+        self.world.canopy[i] = 0;
+        if wood > 0 {
+            if self.keeps_stock(site) {
+                let put = self.put_near(site, Cargo::Wood, wood);
+                self.tally(Cargo::Wood, put, 0);
+            } else if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
+                b.felled = (b.felled as u32 + wood).min(u8::MAX as u32) as u8;
+            }
+        }
+        n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32;
     }
 
     /// Is a site clear of the dead: none within REPAIR_SAFE of it? (No one

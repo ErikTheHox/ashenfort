@@ -133,7 +133,7 @@ Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed d
 smashed or catching fire, a building finished - heard where they happen on screen, quieter
 zoomed out, panned to their side; a raid's horn everywhere.
 
-Start by marking the town hall; a well is marked with it, against its wall. Thirty-two settlers and six children arrive, and build them. From then on they found
+Start by marking the town hall; a well is marked with it, against its wall. Fifty settlers and eight children arrive, with 1,000 food and 180 water, and build them. From then on they found
 what they need themselves; anything you mark is built first. Point at a building to see who
 lives or works there.
 
@@ -182,7 +182,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 134 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 135 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -302,6 +302,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 111. The sim notes what there is to hear: in a fight with the dead, bows loosed, arrows striking and the dead falling; unheard, only the latest are kept.
 112. A baker leaving the bakery of an evening, with bread there and room in the home pantry, carries a load home, and it goes into the pantry.
 113. Villagers put town buildings where they belong: a carpenter and an armory by the smithy, the first smithy just past the houses toward the forester, a bakery and a barn by the houses and farm - never by a far-off lumber yard.
+114. A house marked in a patch of forest keeps its trees: its builders fell them first, nothing goes up till the site is clear, then it is built with no crown over it.
 
 ## Measured performance
 
