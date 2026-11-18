@@ -440,7 +440,7 @@ sorted by home-to-work distance - for every kind but the hall and the market.
   go - a charcoal burner is founded if no mine can be), and the smiths whose arms are under half
   their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
   villagers with a home for its places and wood (and stone) for it, with the usual founders
-  (`found_lodge`, `found_mine`, `found_at` the iron mines or the stores).
+  (`found_lodge`, `found_mine`, `found_at` the iron mines, `found_in_town` the rest).
 - **Nearer hands:** `Game::nearer_hands`, right after `new_day` at midnight: per trade (not the
   hall's watch, not a market's stall), every pair of workers at different workplaces is checked
   and swapped when both walks shrink by `SWAP_GAIN` and each workplace's field reaches the other's
@@ -556,6 +556,22 @@ adds a tick of labour per tick; the footprint is re-stamped in stages as it rise
 they and the player's aura use: soil per pixel, a farm's potential (the nearest free ground of
 its own land up to the yearly cap, weighted by fertility), forest share, game, and mineral
 deposits.
+
+Town buildings go where they belong (`Game::found_in_town`, since 2026-11-18): each kind has a
+`Quarter` - industry (smithy, carpenter, weaponsmith, arrowsmith, leatherworker, tannery,
+logistics center, horse farm), storage (the armory), food (mill, bakery, brewery, barn) - and its
+sites are tried about its own kind (industry: the industry; storage: the industry; food: the
+farms, houses and food trades), each scored by `found_scored` as `found_at` scores them - the
+busiest ground, tight against a neighbour for workshops - less `PULL_TOWN` points a pixel from
+the town hall and `PULL_KIN` a pixel from the nearest of its kind (both counted to `PULL_FAR`):
+soft pulls, so a very busy path can still win. The first industry is looked for on the way out
+from the hall toward the middle of the foresters, kilns and mines, 48 px past the last house on
+that line (walked in 16 px steps; a 96 px gap with no house within 40 px ends the houses, so
+farmhouses beyond do not count). A market stall is only marked out where its pair fits beside
+it (`stall_beside_at`). Buildings out where their
+work is (lodges, mines, farms, docks, the graveyard, yards and small barns by far-off work, the
+smelter by its iron mine) and those among the houses (markets, taverns, wells) are placed as
+before.
 
 ## Loose stones
 

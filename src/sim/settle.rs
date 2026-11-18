@@ -191,7 +191,6 @@ impl Game {
         let at = |b: &Building| (b.pose.x, b.pose.y);
         let stores: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_store()).map(at).collect();
         let far_off = |p: &(f32, f32)| stores.iter().all(|s| (s.0 - p.0).powi(2) + (s.1 - p.1).powi(2) > STORE_REACH * STORE_REACH);
-        let producers: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market).map(at).collect();
         // Every mine gets a small yard close by, if no store is near it: its
         // ore has a place to go at once.
         let lonely_mines: Vec<(f32, f32)> = self
@@ -232,7 +231,7 @@ impl Game {
         if spare >= Kind::House.wood_cost() && !far_out.is_empty() && self.found_at(Kind::House, &far_out, (26.0, 110.0)) {
             return;
         }
-        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_warehouse(Kind::Warehouse, &producers, &stores) {
+        if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_in_town(Kind::Warehouse, centre, (40.0, 110.0)) {
             return;
         }
         // A tavern for every two hundred people and a market for a village
@@ -258,19 +257,19 @@ impl Game {
         // Once there is grain to grind, a mill out by the farms, and for
         // every mill a bakery in the village.
         let (mills, bakeries) = (of(Kind::Mill), of(Kind::Bakery));
-        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_at(Kind::Mill, &stores, (48.0, 140.0)) {
+        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.found_in_town(Kind::Mill, centre, (48.0, 140.0)) {
             return;
         }
         // Workshops stand by the stores they draw on.
-        if afford(Kind::Bakery) && bakeries < mills && self.found_at(Kind::Bakery, &stores, (48.0, 120.0)) {
+        if afford(Kind::Bakery) && bakeries < mills && self.found_in_town(Kind::Bakery, centre, (48.0, 120.0)) {
             return;
         }
         // A horse farm, once there is a mine for its horses to work.
-        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_at(Kind::Stable, &stores, (80.0, 160.0)) {
+        if afford(Kind::Stable) && of(Kind::Stable) == 0 && pop >= HORSE_PEOPLE && self.mines().count() > 0 && self.found_in_town(Kind::Stable, centre, (80.0, 160.0)) {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
-        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_at(Kind::Brewery, &stores, (48.0, 120.0)) {
+        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.barley + self.honey + self.potatoes >= 40 && self.found_in_town(Kind::Brewery, centre, (48.0, 120.0)) {
             return;
         }
         // A village of some size opens a coal mine and an iron mine, where
@@ -295,11 +294,11 @@ impl Game {
         if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop && self.found_lodge(Kind::CharcoalBurner, centre, town) {
             return;
         }
-        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_at(Kind::Smithy, &stores, (48.0, 120.0)) {
+        if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_in_town(Kind::Smithy, centre, (48.0, 120.0)) {
             return;
         }
         // A logistics center, once there are carts and people enough to keep them busy.
-        if afford(Kind::Logistics) && of(Kind::Logistics) == 0 && pop >= LOGISTICS_PEOPLE && self.carts + self.horse_carts > 0 && self.found_at(Kind::Logistics, &stores, (48.0, 120.0)) {
+        if afford(Kind::Logistics) && of(Kind::Logistics) == 0 && pop >= LOGISTICS_PEOPLE && self.carts + self.horse_carts > 0 && self.found_in_town(Kind::Logistics, centre, (48.0, 120.0)) {
             return;
         }
         // Garrisons are the player's to raise. Once there is one, the
@@ -309,7 +308,7 @@ impl Game {
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
         for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
             let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
-            if afford(kind) && stone(kind) && wanted && self.found_at(kind, &stores, (48.0, 120.0)) {
+            if afford(kind) && stone(kind) && wanted && self.found_in_town(kind, centre, (48.0, 120.0)) {
                 return;
             }
         }
@@ -324,21 +323,21 @@ impl Game {
                 Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => self.found_lodge(kind, centre, town),
                 Kind::Mine | Kind::CoalMine | Kind::IronMine => self.found_mine(kind, centre),
                 Kind::Smelter => !iron_mines.is_empty() && self.found_at(kind, &iron_mines, (40.0, 100.0)),
-                _ => self.found_at(kind, &stores, (48.0, 120.0)),
+                _ => self.found_in_town(kind, centre, (48.0, 120.0)),
             };
             if founded {
                 return;
             }
         }
         // A tannery once there is a leatherworker, and hides to tan.
-        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && of(Kind::Leatherworker) > 0 && self.hides > 0 && self.found_at(Kind::Tannery, &stores, (48.0, 120.0)) {
+        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && of(Kind::Leatherworker) > 0 && self.hides > 0 && self.found_in_town(Kind::Tannery, centre, (48.0, 120.0)) {
             return;
         }
-        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_at(Kind::Armory, &stores, (48.0, 120.0)) {
+        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_in_town(Kind::Armory, centre, (48.0, 120.0)) {
             return;
         }
         // A carpenter's, once there are people for carts and stores for barrels.
-        if afford(Kind::Carpenter) && of(Kind::Carpenter) == 0 && pop >= CARPENTER_PEOPLE && self.found_at(Kind::Carpenter, &stores, (48.0, 120.0)) {
+        if afford(Kind::Carpenter) && of(Kind::Carpenter) == 0 && pop >= CARPENTER_PEOPLE && self.found_in_town(Kind::Carpenter, centre, (48.0, 120.0)) {
             return;
         }
         if afford(Kind::FirePit) {
@@ -367,7 +366,60 @@ impl Game {
     /// Marks out a building near one of the anchors, `reach` pixels from it,
     /// on the busiest ground that still has room for it: door to the path.
     fn found_at(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32)) -> bool {
-        let mut best: Option<(u32, Pose)> = None;
+        self.found_scored(kind, anchors, reach, &|_, _| 0.0)
+    }
+
+    /// Marks out a town building where it belongs (`quarter`): near its own
+    /// kind and near the town hall - each a soft pull, so many points a pixel
+    /// nearer (`PULL_KIN`, `PULL_TOWN`), weighed with how busy the ground is.
+    /// The industry keeps together, the first of it just past the houses on
+    /// the side toward the woodcutters and mines its goods come from;
+    /// the armory goes by the industry; the food trades and barns by the
+    /// farms, the houses and each other; any other building among the houses.
+    pub fn found_in_town(&mut self, kind: Kind, centre: (f32, f32), reach: (f32, f32)) -> bool {
+        let at = |b: &Building| (b.pose.x, b.pose.y);
+        let all = |test: &dyn Fn(Kind) -> bool| -> Vec<(f32, f32)> { self.buildings.iter().flatten().filter(|b| test(b.kind())).map(at).collect() };
+        let homes = all(&|k| k.is_home() || k == Kind::TownHall);
+        let industry = all(&|k| quarter(k) == Some(Quarter::Industry));
+        let from_hall = |p: &(f32, f32)| ((p.0 - centre.0).powi(2) + (p.1 - centre.1).powi(2)).sqrt();
+        let kin = match quarter(kind) {
+            Some(Quarter::Industry) if industry.is_empty() => {
+                // The first: out from the hall toward where the wood, stone
+                // and ore come from, just past the last houses that way (a
+                // gap of 96 px ends them: farmhouses beyond do not count).
+                let out = all(&|k| matches!(k, Kind::Woodcutter | Kind::CharcoalBurner | Kind::Mine | Kind::CoalMine | Kind::IronMine));
+                let n = out.len().max(1) as f32;
+                let (dx, dy) = (out.iter().map(|p| p.0).sum::<f32>() / n - centre.0, out.iter().map(|p| p.1).sum::<f32>() / n - centre.1);
+                let d = (dx * dx + dy * dy).sqrt();
+                if out.is_empty() || d < 1.0 {
+                    Vec::new()
+                } else {
+                    let (ux, uy) = (dx / d, dy / d);
+                    let (mut edge, mut r) = (0.0, 0.0);
+                    while r < edge + 96.0 && r < PULL_FAR * 2.0 {
+                        let p = (centre.0 + ux * r, centre.1 + uy * r);
+                        if homes.iter().any(|h| (h.0 - p.0).powi(2) + (h.1 - p.1).powi(2) < 40.0 * 40.0) {
+                            edge = r;
+                        }
+                        r += 16.0;
+                    }
+                    vec![(centre.0 + ux * (edge + 48.0), centre.1 + uy * (edge + 48.0))]
+                }
+            }
+            Some(Quarter::Industry | Quarter::Storage) => industry,
+            Some(Quarter::Food) => all(&|k| k == Kind::Farm || k.is_home() || quarter(k) == Some(Quarter::Food)),
+            None => Vec::new(),
+        };
+        // Looked for about its own kind; with none yet, about the houses.
+        let anchors: &[(f32, f32)] = if kin.is_empty() { &homes } else { &kin };
+        let near = |pts: &[(f32, f32)], x: f32, y: f32| pts.iter().map(|p| ((p.0 - x).powi(2) + (p.1 - y).powi(2)).sqrt()).fold(PULL_FAR, f32::min);
+        let pull = |x: f32, y: f32| -PULL_TOWN * from_hall(&(x, y)).min(PULL_FAR) - if kin.is_empty() { 0.0 } else { PULL_KIN * near(&kin, x, y) };
+        !anchors.is_empty() && self.found_scored(kind, anchors, reach, &pull)
+    }
+
+    /// `found_at`, with `pull` added to how busy a place is.
+    fn found_scored(&mut self, kind: Kind, anchors: &[(f32, f32)], reach: (f32, f32), pull: &dyn Fn(f32, f32) -> f32) -> bool {
+        let mut best: Option<(f32, Pose)> = None;
         for _ in 0..48.min(anchors.len() * 48) {
             let (ax, ay) = anchors[self.rng.below(anchors.len() as u32) as usize];
             let (ux, uy) = self.unit();
@@ -395,8 +447,13 @@ impl Game {
                 None if self.free_ground(&pose) => (busy, pose),
                 None => continue,
             };
-            if best.as_ref().is_none_or(|(most, _)| busy > *most) {
-                best = Some((busy, pose));
+            // A market stall only where its pair can stand beside it.
+            if kind == Kind::Market && ![1.0, -1.0].iter().any(|&side| self.free_ground(&stall_beside_at(&pose, side))) {
+                continue;
+            }
+            let worth = busy as f32 + pull(pose.x, pose.y);
+            if best.as_ref().is_none_or(|(most, _)| worth > *most) {
+                best = Some((worth, pose));
             }
         }
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
@@ -406,8 +463,7 @@ impl Game {
     /// way - to one side, else the other.
     fn stall_beside(&mut self, first: Pose) {
         for side in [1.0, -1.0] {
-            let (x, y) = first.world(side * 15.0, 0.0);
-            let pose = Pose { x: x.floor() + 0.5, y: y.floor() + 0.5, ..first };
+            let pose = stall_beside_at(&first, side);
             if self.free_ground(&pose) && self.place(pose).is_ok() {
                 return;
             }
@@ -1050,4 +1106,32 @@ fn half_width(kind: Kind) -> f32 {
         Shape::Rect(hw, _) => hw,
         Shape::Disc(r) => r,
     }
+}
+
+/// Where in the town villagers put a building (`Game::found_in_town`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Quarter {
+    Industry,
+    Storage,
+    Food,
+}
+
+/// The industry together, the armory by it; the food trades and the barns
+/// (`Kind::Warehouse`) by the farms and houses. (The smelter stands by its
+/// iron mine, the yards and small barns by the far-off work they serve, and
+/// the rest of the trades out where their work is.)
+fn quarter(kind: Kind) -> Option<Quarter> {
+    match kind {
+        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
+        Kind::Armory => Some(Quarter::Storage),
+        Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
+        _ => None,
+    }
+}
+
+/// Where a market stall's pair stands: side by side with it, to one side
+/// (`side` 1) or the other (-1), facing the same way.
+fn stall_beside_at(first: &Pose, side: f32) -> Pose {
+    let (x, y) = first.world(side * 15.0, 0.0);
+    Pose { x: x.floor() + 0.5, y: y.floor() + 0.5, ..*first }
 }
