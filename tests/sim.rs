@@ -231,6 +231,54 @@ fn hunters_hunt_under_trees_and_not_twice_in_one_spot() {
     }
 }
 
+/// Villagers put town buildings where they belong: industry by industry -
+/// the first out toward the woodcutter its goods come from - the armory by
+/// the industry, food trades and barns by the farms and houses; never out
+/// by a far-off lumber yard, though it is a store.
+#[test]
+fn town_buildings_go_to_their_quarter() {
+    let town = |industry: bool| {
+        let mut game = bare_game(61);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        for (x, y) in [(220.0, 200.0), (256.0, 200.0), (292.0, 200.0), (220.0, 320.0), (256.0, 320.0), (292.0, 320.0)] {
+            game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
+        }
+        // Out east, a woodcutter with its own yard; north, a farm.
+        game.place_built(pose(Kind::Woodcutter, 470.0, 256.0, -1.0, 0.0)).unwrap();
+        game.place_built(pose(Kind::StorageYard, 470.0, 300.0, 0.0, -1.0)).unwrap();
+        game.place_built(pose(Kind::Farm, 256.0, 70.0, 0.0, 1.0)).unwrap();
+        if industry {
+            game.place_built(pose(Kind::Smithy, 160.0, 256.0, 1.0, 0.0)).unwrap();
+        }
+        // (Till the hall's way to everywhere is known: only ground it
+        // reaches is built on.)
+        run(&mut game, FAR_REFRESH_TICKS as u32 / 2 + FAR_INSTALL_DELAY as u32);
+        game
+    };
+    let site = |game: &Game| game.buildings.iter().flatten().filter(|b| !b.built).map(|b| (b.pose.x, b.pose.y)).last().unwrap();
+    let d = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
+    let (smithy, yard) = ((160.0, 256.0), (470.0, 300.0));
+    for kind in [Kind::Carpenter, Kind::Armory] {
+        let mut game = town(true);
+        assert!(game.found_in_town(kind, (256.0, 256.0), (48.0, 120.0)), "a {} should be marked out", kind.name());
+        let at = site(&game);
+        assert!(d(at, smithy) < 130.0 && d(at, smithy) < d(at, yard) / 2.0, "a {} by the smithy, not out by the yard: {at:?}", kind.name());
+    }
+    // The first industry: at the town's edge toward the woodcutter.
+    let mut game = town(false);
+    assert!(game.found_in_town(Kind::Smithy, (256.0, 256.0), (48.0, 120.0)));
+    let at = site(&game);
+    assert!(at.0 > 300.0 && at.0 < 420.0, "the first smithy at the edge toward the woodcutter: {at:?}");
+    // Food and barns by the farms and houses.
+    let homes = [(220.0, 200.0), (256.0, 200.0), (292.0, 200.0), (220.0, 320.0), (256.0, 320.0), (292.0, 320.0), (256.0, 70.0)];
+    for kind in [Kind::Bakery, Kind::Warehouse] {
+        let mut game = town(true);
+        assert!(game.found_in_town(kind, (256.0, 256.0), (48.0, 120.0)));
+        let at = site(&game);
+        assert!(homes.iter().any(|&h| d(at, h) < 80.0) && d(at, yard) > 150.0, "a {} among the houses and farm: {at:?}", kind.name());
+    }
+}
+
 /// Grain is carried to the mill, flour to the bakery, and bread comes back to
 /// the stores; fishers bring in food from the pier; the hall keeps a watch.
 #[test]
