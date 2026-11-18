@@ -1467,6 +1467,71 @@ fn a_cart_triples_a_load() {
     assert!(game.world.ruts.iter().flatten().any(|c| c.iter().any(|&r| r > RUT_SHOW)), "the cart's wheels should wear ruts");
 }
 
+/// On a windy autumn day kites go up only over a meadow - open ground with
+/// no tree, building or fence near, none in the streets - and only a few
+/// children hold one: on average under one in ten.
+#[test]
+fn kites_go_up_over_a_meadow_and_only_a_few() {
+    use final_defense::sim::npc::Play;
+    use final_defense::time::{Clock, AUTUMN};
+    // Forest all round, but a clearing for the town and a meadow to the east.
+    let mut world = World::blank(512);
+    for y in (2..510).step_by(6) {
+        for x in (2..510).step_by(6) {
+            let town = (130..330).contains(&x) && (150..360).contains(&y);
+            let meadow = (360..450).contains(&x) && (200..300).contains(&y);
+            if !town && !meadow {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 33);
+    game.autonomy = false;
+    // A windy autumn morning.
+    let start = (0..).map(|d: u64| d * DAY_TICKS as u64 + DAY_TICKS as u64 * 2 / 5).map(|tick| Clock { tick }).find(|c| c.season() == AUTUMN && c.wind().0 > 0.5).unwrap();
+    game.clock.tick = start.tick - DAY_TICKS as u64 / 10;
+    game.place_built(pose(Kind::TownHall, 230.0, 256.0, 0.0, 1.0)).unwrap();
+    let mut houses = Vec::new();
+    for (x, y) in [(170.0, 320.0), (230.0, 320.0), (290.0, 320.0), (170.0, 190.0), (230.0, 190.0), (290.0, 190.0)] {
+        houses.push(game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap());
+    }
+    game.add_settlers(12);
+    for &h in &houses {
+        for _ in 0..3 {
+            game.add_child(h);
+        }
+    }
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 100_000);
+    let (mut held, mut seen) = (0usize, 0usize);
+    for _ in 0..DAY_TICKS / 2 / 40 {
+        run(&mut game, 40);
+        if game.clock.wind().0 <= 0.4 {
+            continue;
+        }
+        for n in &game.npcs {
+            let Some((play, _, slot)) = game.playing(n) else { continue };
+            seen += 1;
+            if play != Play::Kites || slot % 2 != 0 {
+                continue;
+            }
+            held += 1;
+            // Nothing in the way: no tree, building, porch or fence within 12 px.
+            for dy in (-12i32..=12).step_by(2) {
+                for dx in (-12i32..=12).step_by(2) {
+                    if dx * dx + dy * dy > 144 {
+                        continue;
+                    }
+                    let i = game.world.idx((n.x as i32 + dx) as usize, (n.y as i32 + dy) as usize);
+                    assert!(game.world.canopy[i] == 0 && game.world.cover[i] < C_PORCH, "a kite at {:.0},{:.0} with something in the way at {},{}", n.x, n.y, n.x as i32 + dx, n.y as i32 + dy);
+                }
+            }
+        }
+    }
+    assert!(held > 0, "some kites should go up on a windy autumn day");
+    assert!((held as f32) < seen as f32 * 0.10, "only a few children fly kites: {held} of {seen} at play");
+}
+
 /// Children at play take up games, and now and then a chore that brings
 /// something in: here, in spring, water from the wells.
 #[test]

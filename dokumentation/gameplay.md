@@ -305,7 +305,7 @@ along the streets and round the houses. A gang takes up a game for a while, then
 | Tag | One chases, the others keep to the far side from it | Any day |
 | Follow the leader | Single file, winding after the leader | Any day |
 | Ball | Two lines throwing a ball between them | Any day |
-| Kites | Kites up on the wind, on strings | Windy autumn days |
+| Kites | Kites up on the wind, on strings, held by half the gang | Windy autumn days, by one gang in ten - and only over a meadow: open grass or stubble 40 px across with no trees, buildings, fences, crops, roads, water or ruins in it, within 160 px of the gang. The gang walks out to it (by its meeting point if the way is blocked); with no meadow near, it runs about instead. So only a few children - about 5% - fly kites at once |
 | Snowballs | Two sides throwing snowballs, a snowman between them, left standing till the thaw | While snow lies |
 | Puddles | Splashing along the wet roads | After rain |
 

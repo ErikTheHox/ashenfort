@@ -770,7 +770,12 @@ wet and wind; a spell is `PLAY_SPELL` of the gang's moves), and its place in the
 turning ring, the far side from whoever is it, a point on the leader's winding way some steps
 behind, a place in one of two lines. A chore (`Play::chore`) sends the child to `chore_spot` (a
 forest edge, stubble, a well) and, on arrival, `do_chore` brings in its bit and marks
-`Npc::chore_day`; the child then heads home. Snowballs leave a snowman (`Game::snowmen`, cleared
+`Npc::chore_day`; the child then heads home. Kites go up only over a meadow
+(`Game::meadow_at`: open ground sampled on the world's own 4 px grid, so the smaller disc a
+child checks round itself inside a meadow is always found open too): `chore_spot` finds the
+nearest with a clear line from the meeting point, the children stand within `KITE_SPREAD` of
+its middle, and `playing` says Kites only while a child stands in the open (else Flock, on the
+way). `KITE_GANGS` in a hundred gangs take kites up. Snowballs leave a snowman (`Game::snowmen`, cleared
 at the thaw). The renderer asks `playing` too, for the balls, kites and splashes.
 
 ## The military: companies (`sim/war.rs`)
