@@ -1359,6 +1359,15 @@ Answered:
   Count: Present workers (Recommended)
   Commute: Nearer worker takes over (Recommended)
 
+2026-11-18 09:58 UTC
+go ahead with phase 1
+
+2026-11-18 10:48 UTC
+how is the shell run going?
+
+2026-11-18 10:49 UTC
+find what made main so slow and fix it
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -1623,3 +1632,4 @@ horse farm next and smokehouse, and start the mines as well
 2026-11-18 10:33 UTC  PR #52: Buildings life: the dock's nets and winter boats; the last piles
 2026-11-18 11:01 UTC  PR #53: Buildings life: the horse farm's pen gate and the breeders' round
 2026-11-18 11:05 UTC  PR #54: Buildings life: a dock's smokehouse
+2026-11-18 11:14 UTC  PR #56: Fix a slow tick: errands looked at every unfetchable load

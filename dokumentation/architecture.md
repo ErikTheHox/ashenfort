@@ -415,7 +415,12 @@ grid `COST_YARD` rather than blocked, so a path never crosses one but a walk can
 door is its middle, reached from any side. The hall's two yards are placed with it
 (`Game::found_hall_yards`), and goods it does not keep go to the nearest store that does
 (`Game::put_near`). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
-over the stores; `Game::capacity` is the sum of their room. Every change to a store goes through
+over the stores; `Game::capacity` is the sum of their room, adding up every building, so the hot
+paths use `Game::rooms`, worked out once a tick by `take_stock`. `take_stock` also lists the
+pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for.
+A load with nowhere to go stays off the list - a full town's every house with logs from its
+clearing, on the list, made each errand look at thousands of them (2026-11-18: a 10,000-villager
+bench went from 2 ms a tick to 250 ms and back). Every change to a store goes through
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for tools wearing out. A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
