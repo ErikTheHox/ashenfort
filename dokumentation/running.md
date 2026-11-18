@@ -211,7 +211,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 21. Loose stones are picked up, and do not come back.
 22. A forester far from the stores gets a storage yard.
 23. Every store keeps its own goods; the village totals are their sum; the hall among houses pulls wood and bread from a store standing alone.
-24. Horses eat hay, then grain; unfed, they do not work the mine; in spring they graze their pen.
+24. Horses eat only hay: with grain but no hay they go unfed and do not work the mine; in spring they graze their pen.
 25. Farms make hay while there are horses to feed.
 26. A brewery fills a barrel with every batch and brews nothing without; barrels add room for food.
 27. A carpenter's makes barrels and carts from wood.

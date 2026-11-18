@@ -44,8 +44,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         let left = |cost: u32| cost - b.progress.min(work) * cost / work;
         return [(Wood, left(b.kind().wood_cost())), (Stone, left(b.kind().stone_cost()))].into_iter().filter(|&(_, n)| n > 0).map(|(c, n)| (c, n.min(3 * load))).collect();
     }
-    // Hay for its horses, and a little grain for when there is none.
-    let horses = |most: u32| if most > 0 { vec![(Hay, 2 + 2 * most), (Grain, 2)] } else { Vec::new() };
+    // Hay for its horses: their only feed.
+    let horses = |most: u32| if most > 0 { vec![(Hay, 2 + 2 * most)] } else { Vec::new() };
     match b.kind() {
         Kind::FirePit => vec![(Wood, 6)],
         Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
