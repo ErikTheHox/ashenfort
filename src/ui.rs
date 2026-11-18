@@ -2316,6 +2316,7 @@ impl Session {
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
+            Kind::HorsePen => format!("HORSE PEN{held} - HAY FOR THE COMPANY'S HORSES"),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::DrainMill => match b.drain.as_deref() {

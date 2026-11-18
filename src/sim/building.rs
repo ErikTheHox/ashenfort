@@ -77,6 +77,8 @@ pub enum Kind {
     Tent,
     CampFire,
     WoodPile,
+    /// A camp's pen for its riders' horses, with a hay rack.
+    HorsePen,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -100,7 +102,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 48;
+pub const KINDS: usize = 49;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -361,6 +363,8 @@ const TENT: [Part; 1] = [rect(0.0, 0.0, 3.5, 4.0)];
 const CAMP_FIRE: [Part; 1] = [disc(0.0, 0.0, 2.5)];
 // A camp's wood pile: one square of stacked firewood.
 const WOOD_PILE: [Part; 1] = [rect(0.0, 0.0, 3.5, 3.5)];
+// A camp's horse pen: stakes round trodden ground, the hay rack at the back.
+const HORSE_PEN: [Part; 1] = [rect(0.0, 0.0, 8.5, 6.5)];
 // A hall of stone with a tower of its own, where the war is planned.
 const CHAMBER_OF_WAR: [Part; 2] = [rect(0.0, 0.0, 12.5, 9.5), disc(-15.0, -4.0, 6.0)];
 // An arrow supply: a covered box of arrows, as big as a market stall.
@@ -420,6 +424,7 @@ impl Kind {
             Kind::Tent => "TENT",
             Kind::CampFire => "CAMP FIRE",
             Kind::WoodPile => "WOOD PILE",
+            Kind::HorsePen => "HORSE PEN",
             Kind::Smelter => "SMELTER",
             Kind::CharcoalBurner => "CHARCOAL BURNER",
             Kind::Carpenter => "CARPENTER",
@@ -476,6 +481,7 @@ impl Kind {
             Kind::Tent => &TENT,
             Kind::CampFire => &CAMP_FIRE,
             Kind::WoodPile => &WOOD_PILE,
+            Kind::HorsePen => &HORSE_PEN,
             Kind::Smelter => &SMELTER,
             Kind::CharcoalBurner => &CHARCOAL_BURNER,
             Kind::Carpenter => &CARPENTER,
@@ -546,7 +552,7 @@ impl Kind {
             Kind::House => 4000,
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
-            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::Storehouse => 4800,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
@@ -569,7 +575,7 @@ impl Kind {
     pub fn wood_cost(self) -> u32 {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
-            Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp | Kind::Moat | Kind::Tent | Kind::CampFire | Kind::WoodPile => 0,
+            Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp | Kind::Moat | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 0,
             Kind::FirePit => 5,
             Kind::Wall => 6,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
@@ -707,7 +713,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
     }
 
 
@@ -730,6 +736,8 @@ impl Kind {
             Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
             // A camp's wood pile keeps a little firewood.
             Kind::WoodPile if cargo == super::npc::Cargo::Wood as usize => CAMP_WOOD,
+            // A camp's horse pen keeps hay for its riders' horses.
+            Kind::HorsePen if cargo == super::npc::Cargo::Hay as usize => PEN_HAY,
             // A camp's kitchen tent keeps food, water, arrows and hay for its soldiers.
             Kind::FieldCamp => {
                 use super::npc::Cargo;
@@ -1495,6 +1503,17 @@ impl Pose {
                     M_ASH
                 } else {
                     M_STONE
+                }
+            }
+            // A horse pen: a fence of stakes round trodden ground, the hay
+            // rack along the back.
+            (Kind::HorsePen, _) => {
+                if pu.abs() > 7.5 || pv.abs() > 5.5 {
+                    if ((pu + pv).round() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
+                } else if pv < -4.0 && pu.abs() < 5.0 {
+                    M_HAY
+                } else {
+                    M_YARD
                 }
             }
             // A wood pile: split logs stacked, their ends showing.

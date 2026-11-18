@@ -166,8 +166,11 @@ each company that may camp (`may_camp`: out, at its post, done mustering, none o
 reach) and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
 `lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires
 across, the tents round them facing in (`ROUND`, sixteen fixed directions - no sin or cos), and
+lays a horse pen (`Kind::HorsePen`) beside the kitchen tent for every `PEN_HORSES` riders, and
 checks each footprint (`can_place`, no old road, no overlap); the fewest tree pixels round it,
-then the nearest, wins. The pieces (`Pitch`) are not buildings till pitched. In `war.rs` `fight`
+then the nearest, wins. The pieces (`Pitch`) are not buildings till pitched. A company grown past its camp's tents
+strikes it in the evening (`plan_camps`) and plans a bigger one. The wood pile keeps
+`CARRY_MAX`: haulers do not bring less than a load to a store with less room. In `war.rs` `fight`
 a soldier of a company with a camp first does camp work (`camp_work`: `camp_job` picks strike,
 pitch or fetch firewood, a piece held by `taken` for two ticks at a time): walk to the piece,
 fell the trees on its footprint (`fell`), then `place_built` it; then at night either stand at

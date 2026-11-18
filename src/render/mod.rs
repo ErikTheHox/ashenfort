@@ -1487,6 +1487,16 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let to = s.path.get(s.next).filter(|_| !s.drilling).copied().unwrap_or(s.look);
         horse(frame, s.x, s.y, (to.1 - s.y).atan2(to.0 - s.x));
     }
+    // The horses of riders asleep in camp, standing in its pens.
+    for camp in game.war_camps.iter().filter(|c| c.company != crate::sim::war::NO_COMPANY) {
+        let asleep = game.soldiers.iter().filter(|s| s.company == camp.company && s.arm.mounted() && s.duty == crate::sim::war::Duty::Asleep).count();
+        for (p, pen) in camp.built(Kind::HorsePen).filter_map(|i| game.buildings[i as usize].as_ref()).enumerate() {
+            for k in 0..asleep.saturating_sub(p * crate::config::PEN_HORSES).min(crate::config::PEN_HORSES) {
+                let (x, y) = pen.pose.world(-6.0 + (k % 4) as f32 * 4.0, -2.0 + (k / 4) as f32 * 3.0);
+                horse(frame, x, y, heading(pen, 1.0, 0.0));
+            }
+        }
+    }
     // Horses waiting at a war stable for their riders: at the hay rack, on
     // either side of it.
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::WarStable) {
