@@ -212,6 +212,10 @@ pub enum Labour {
     Pitch,
     /// Grooming a horse: short strokes of the brush.
     Groom,
+    /// Tipping an ore cart into the yard.
+    Tip,
+    /// Breaking stone with a pick.
+    Pick,
 }
 
 /// A work spot: where to stand and where to look, in the work yard's own
@@ -290,6 +294,16 @@ fn gated_ring((pu, pv): (f32, f32), r: f32, n: u32, put: &mut impl FnMut(f32, f3
         put(u, v, if post { M_FRAME } else { C_FENCE });
     }
 }
+
+/// A miner's: down the shaft (out of sight), the ore cart pushed along the
+/// track and tipped into the ore yard, down again, and a turn with the pick
+/// at the spoil heap.
+pub const MINE_SPOTS: [Spot; 4] = [
+    spot((0.0, 10.5), (0.0, 8.0), Labour::Inside),
+    spot((-6.0, 13.5), (-8.5, 14.5), Labour::Tip),
+    spot((0.0, 10.5), (0.0, 8.0), Labour::Inside),
+    spot((8.0, 14.5), (7.5, 12.0), Labour::Pick),
+];
 
 /// The breeder's: hay from the stack before the stable, round by the gate
 /// in the pen's fence to a bale (the fork), a horse groomed, and back out
@@ -430,7 +444,10 @@ const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(-15.0, 0.0, 3.5, 1
 const HUNTER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
 // The shaft house, the ore yard behind it, the headframe tower over the
 // shaft with its winding wheel, and a tool shed at the other side.
-const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(0.0, -14.0, 10.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
+// The ore yard (the second part) at one side of the front, before the tool shed.
+const MINE: [Part; 4] = [rect(0.0, 0.0, 8.5, 8.5), rect(-14.0, 15.0, 6.5, 4.5), disc(15.0, 2.0, 6.0), rect(-15.0, 2.0, 4.5, 6.5)];
+/// A mine's track, from its shaft door to its ore yard (drawn only).
+pub const MINE_TRACK: [(f32, f32); 2] = [(0.0, 9.5), (-7.0, 14.0)];
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
 /// Where a tavern's tables stand before it - the first of each one's four
 /// pixels along the front, in two rows (TAVERN_ROWS out from the front), an
@@ -1085,6 +1102,7 @@ impl Pose {
             (Kind::Arrowsmith, _) => &ARROW_SPOTS,
             (Kind::Bakery, _) => &BAKERY_SPOTS,
             (Kind::Stable, _) => &STABLE_SPOTS,
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
             _ => &[],
         }
     }
@@ -2435,15 +2453,15 @@ impl Pose {
                 }
             }
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
-                // An ore cart before the shaft house, pit props by the shed.
+                // The spoil heap before the shaft house, broken up with picks;
+                // pit props behind the shed.
                 for du in 0..4 {
-                    for dv in 0..3 {
-                        let load = (1..3).contains(&du) && dv == 1;
-                        put(3.0 + du as f32, front + dv as f32, if load { M_ORE } else { M_FRAME });
+                    for dv in 0..2 {
+                        put(6.0 + du as f32, front + 2.0 + dv as f32, M_SPOIL);
                     }
                 }
                 for k in 0..12 {
-                    put(-18.0 + (k % 3) as f32, front + (k / 3) as f32, M_LOGS);
+                    put(-18.0 + (k % 3) as f32, -11.0 + (k / 3) as f32, M_LOGS);
                 }
                 // Crates of stone by the shaft house.
                 for v in [-6.0, -2.0] {
