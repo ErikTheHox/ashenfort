@@ -216,7 +216,8 @@ impl Game {
         }
         let at = match s.prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
-            Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id && m.visible()).map(|m| (m.x, m.y)),
+            // (A soldier up on a wall is out of reach but for the dead climbing it.)
+            Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id && m.visible() && (m.up.is_none() || self.climbing(s.x, s.y))).map(|m| (m.x, m.y)),
             Prey::None => None,
         };
         if at.is_none() {
@@ -340,7 +341,8 @@ impl Game {
             .find(|&b| self.buildings[b as usize].as_ref().is_some_and(|b| b.burning == 0 && burns(b.kind())))
     }
 
-    /// The nearest villager or soldier out in the open within SKELETON_SIGHT.
+    /// The nearest villager or soldier out in the open within SKELETON_SIGHT
+    /// (soldiers up on a wall only for the dead climbing it).
     fn nearest_prey(&self, x: f32, y: f32) -> Prey {
         let mut best = (Prey::None, SKELETON_SIGHT * SKELETON_SIGHT);
         let mut consider = |px: f32, py: f32, prey: Prey| {
@@ -352,7 +354,8 @@ impl Game {
         for n in self.npcs.iter().filter(|n| n.visible()) {
             consider(n.x, n.y, Prey::Villager(n.id));
         }
-        for m in self.soldiers.iter().filter(|m| m.visible()) {
+        let up_too = self.climbing(x, y);
+        for m in self.soldiers.iter().filter(|m| m.visible() && (m.up.is_none() || up_too)) {
             consider(m.x, m.y, Prey::Soldier(m.id));
         }
         best.0

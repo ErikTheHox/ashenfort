@@ -72,6 +72,29 @@ other castle-building games; the rules are our own.
     are left; then hold where it stands.
   - `MOVE` - then click the map: it marches there and keeps its order there (an attack is called
     off: it holds there).
+  - `MOVE` onto a built wall puts the company **up on the wall**. It marches to the foot of the
+    nearest stair to where the wall was clicked (on the same unbroken stretch of wall), and its
+    soldiers climb the stair one after another, at half their pace, and walk along the walkway
+    to their places. They stand in files 4 px apart along the walkway, centred on the clicked
+    point: the front line two deep on the outer half, bowmen two deep on the inner half (a
+    company of only spearmen or only bowmen stands four deep). They hold there whatever the
+    order: they never climb down to chase. `ATTACK`, `HOME` or a `MOVE` elsewhere brings them
+    down the nearest stair first. Refused for riders ("RIDERS CANNOT GO UP ON A WALL"), on a
+    length still going up, and where no stair reaches that stretch.
+    - **Out of reach:** the dead below cannot strike a soldier up on the wall. One of the dead
+      climbing the wall can: it is on the stakes then, and the spearmen up there meet it.
+    - **Further:** a bowman up on a wall shoots 1.25 times as far (112 px).
+    - **Stairs** stand on the inside of every wall: one each side of a gatehouse put in as the
+      wall is laid, one near each end, and more between, so none is 160 px from the next. Each
+      is 6 px along the wall and 6 px deep. A stair is left out where its steps or its foot would
+      be on a building, a fence, a bridge, an old road, water or rock. A gatehouse cut in by hand
+      takes out a stair where it goes and gets none of its own.
+    - **Broken walkway:** only standing wall is walked - a gatehouse counts, a length going up or
+      a burnt section does not. A soldier whose place is beyond a gap comes down and goes up again
+      by the company's stair. A soldier on a section that burns or is pulled down is on the ground
+      where they stand. A company whose stretch of wall loses its last stair holds where it stands.
+    - Each length of wall has its own stairs: soldiers do not walk from one length to a joined one
+      along the top.
   - `HOME` - back into the garrison.
   - `JOIN` - then click another company: that company's soldiers join this one, which keeps its
     name, post and order and is raised to both sizes. Each soldier still lives in, and is armed
@@ -216,7 +239,9 @@ other castle-building games; the rules are our own.
    - **Afterwards:** once the dead are gone and they are back at the garrison, they walk on.
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.
    - *Walls and gates done;* reworked 2026-11-17 as lines with gatehouses ([walls-plan.md](walls-plan.md)). Soldiers no
-     longer step over walls: they go by the gatehouses (the walkway up top comes in phase 4).
+     longer step over walls: they go by the gatehouses.
+   - *Walkway done* (2026-11-18): a company moved onto a wall goes up its stairs and holds on the
+     walkway, out of reach of the dead below; bowmen there shoot further (see Orders).
    - *Towers done:* the town guards on duty, by day and by night, man the towers rather than walk
      their rounds. The first 4 at a tower go up and shoot the dead with the tower's own bows and
      arrows. Elsewhere the guards carry spears. They do not join the lances, and do not run from the

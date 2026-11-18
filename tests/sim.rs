@@ -3410,3 +3410,148 @@ fn a_farms_silo_and_shed_go_where_there_is_room() {
     let layouts: std::collections::HashSet<u8> = placed.iter().map(|&i| game.buildings[i as usize].as_ref().unwrap().pose.span).collect();
     assert!(layouts.len() >= 2, "farms not all alike: {layouts:?}");
 }
+
+/// A walled town (a wall 500 px long north of the hall, a gatehouse cut in
+/// at its middle) with a company of five spearmen and five bowmen out at
+/// the rally point south of the wall. The wall's line and the company's id.
+fn walled_company(seed: u64) -> (Game, u16, u32) {
+    let mut game = Game::with_world(World::blank(1024), seed);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 400.0, 600.0, 0.0, 1.0)).unwrap();
+    for y in [540.0, 570.0, 640.0, 670.0] {
+        game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
+    }
+    let spears = game.place_built(pose(Kind::Barracks, 480.0, 560.0, -1.0, 0.0)).unwrap();
+    let bows = game.place_built(pose(Kind::Archery, 480.0, 650.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 3_000);
+    for (g, c, n) in [(spears, Cargo::Spears, 20), (spears, Cargo::Shields, 20), (bows, Cargo::Bows, 20), (bows, Cargo::Arrows, 40)] {
+        game.put(g, c, n);
+    }
+    game.coin = 3_000;
+    let plan = game.plan_line(Kind::Wall, (150.0, 300.0), None, (650.0, 300.0), false);
+    let line = game.place_line(plan, true).unwrap();
+    let gate = game.cut_gate(400.0, 300.0).unwrap();
+    game.finish(gate);
+    game.apply(Command::Rally(spears, Some((300.0, 420.0)))).unwrap();
+    game.apply(Command::Rally(bows, Some((300.0, 440.0)))).unwrap();
+    game.apply(Command::Hire(spears, 5)).unwrap();
+    game.apply(Command::Hire(bows, 5)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.soldiers.len(), 10);
+    let (a, b) = (game.companies[0].id, game.companies[1].id);
+    game.apply(Command::Join(a, b)).unwrap();
+    (game, line, a)
+}
+
+/// A company moved onto a wall goes up it by a stair and stands on the
+/// walkway round where it was sent, the spearmen on the outer half and the
+/// bowmen on the inner: every step a walked one, no longer than their pace,
+/// the faces crossed only at a stair, nobody on the wall but by it.
+#[test]
+fn soldiers_take_the_stairs_onto_the_wall() {
+    let (mut game, line, c) = walled_company(81);
+    let stairs = game.lines[line as usize].as_ref().unwrap().stairs.clone();
+    assert!(stairs.len() >= 4, "stairs near each end and between: {stairs:?}");
+    assert!(stairs.iter().all(|&st| (st - 250.0).abs() > 16.0), "none left under the gatehouse: {stairs:?}");
+    game.apply(Command::Move(c, (300.0, 292.0))).unwrap();
+    let half = WALL_WIDTH / 2.0;
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    for _ in 0..2500 {
+        game.tick();
+        for s in &game.soldiers {
+            let (x, y) = (s.x, s.y);
+            if let Some(&(px, py)) = last.get(&s.id) {
+                let step = (x - px).hypot(y - py);
+                assert!(step <= s.speed() + 0.01, "soldier {} jumped {step:.2} px", s.id);
+            }
+            if s.duty == final_defense::sim::war::Duty::Line {
+                last.insert(s.id, (x, y));
+            } else {
+                last.remove(&s.id);
+            }
+            let c = game.world.cover[game.world.idx(x as usize, y as usize)];
+            match s.up {
+                None => assert!(!is_wall(c) || c == M_GATE, "soldier {} on the wall at {x:.1},{y:.1} without going up", s.id),
+                Some(u) => {
+                    if u.d.abs() > half - WALL_FACE {
+                        assert!(stairs.iter().any(|&st| (u.s - st).abs() < 0.01), "soldier {} over the face away from a stair: {u:?}", s.id);
+                    }
+                }
+            }
+        }
+    }
+    let outside = game.lines[line as usize].as_ref().unwrap().outside;
+    for s in &game.soldiers {
+        let u = s.up.unwrap_or_else(|| panic!("soldier {} up on the wall ({:.0},{:.0})", s.id, s.x, s.y));
+        assert!(u.line == line && u.d.abs() < half - WALL_FACE && (u.s - 150.0).abs() < 30.0, "on the walkway round the post: {u:?}");
+        assert!(is_wall(game.world.cover[game.world.idx(s.x as usize, s.y as usize)]), "standing on the wall");
+        assert_eq!(u.d * outside > 0.0, s.arm.front(), "{:?}: the front line on the outer half, bowmen the inner", s.arm);
+    }
+}
+
+/// Up on the wall, the soldiers are out of reach of the dead below: one
+/// held at the foot of the outer face, within a blow of a spearman, strikes
+/// nobody in 600 ticks. And a bowman up there shoots further than from the
+/// ground: at the dead WALL_REACH times BOW_RANGE off.
+#[test]
+fn up_on_the_wall_out_of_reach() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let (mut game, line, c) = walled_company(82);
+    game.apply(Command::Move(c, (300.0, 292.0))).unwrap();
+    run(&mut game, 2500);
+    assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| !u.moving)), "all up and in place");
+    let l = game.lines[line as usize].as_ref().unwrap();
+    let outside = l.outside;
+    let spear = game.soldiers.iter().find(|s| s.arm.front() && s.up.is_some_and(|u| u.d * outside > 4.0)).unwrap();
+    let u = spear.up.unwrap();
+    // Just off the outer face, on the ground, by the spearman.
+    let at = [8.2f32, 8.4, 8.6]
+        .iter()
+        .map(|&d| l.point(u.s, outside * d))
+        .find(|p| !is_wall(game.world.cover[game.world.idx(p.0 as usize, p.1 as usize)]))
+        .unwrap();
+    assert!((at.0 - spear.x).hypot(at.1 - spear.y) <= STRIKE_REACH, "within a blow of the spearman");
+    let hold = |game: &mut Game, at: (f32, f32), wait: bool| {
+        game.skeletons.clear();
+        game.skeletons.push(Skeleton { id: 0, x: at.0, y: at.1, hp: 200, wait: if wait { u16::MAX } else { 0 }, prey: Prey::None, reached: false, aim: u16::MAX, look: at, striking: false });
+    };
+    for _ in 0..600 {
+        hold(&mut game, at, false);
+        game.tick();
+    }
+    assert!(game.soldiers.len() == 10 && game.soldiers.iter().all(|s| s.wounds == 0), "nobody struck from below");
+    // A bowman up there shoots past BOW_RANGE.
+    let bow = game.soldiers.iter().find(|s| s.arm.bow()).unwrap();
+    let (bx, by) = (bow.x, bow.y);
+    let (fx, fy) = game.lines[line as usize].as_ref().unwrap().facing(bow.up.unwrap().s);
+    let far = (bx + fx * BOW_RANGE * 1.15, by + fy * BOW_RANGE * 1.15);
+    let arrows: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
+    for _ in 0..200 {
+        hold(&mut game, far, true);
+        game.tick();
+    }
+    let after: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
+    assert!(after < arrows, "a bowman on the wall shoots at the dead {:.0} px off", BOW_RANGE * 1.15);
+}
+
+/// Soldiers on foot do not cross a wall: a company sent to a point beyond
+/// it goes round by the gatehouse, and gets there.
+#[test]
+fn soldiers_on_foot_go_by_the_gatehouse() {
+    let (mut game, _, c) = walled_company(83);
+    game.apply(Command::Move(c, (300.0, 200.0))).unwrap();
+    let mut by_gate = false;
+    for _ in 0..3000 {
+        game.tick();
+        for s in &game.soldiers {
+            let cv = game.world.cover[game.world.idx(s.x as usize, s.y as usize)];
+            assert!(s.up.is_none() && (!is_wall(cv) || cv == M_GATE), "soldier {} over the wall at {:.0},{:.0}", s.id, s.x, s.y);
+            by_gate |= (s.x - 400.0).abs() < 8.0 && (s.y - 300.0).abs() < 10.0;
+        }
+    }
+    let a = game.companies[0].anchor;
+    assert!((a.0 - 300.0).hypot(a.1 - 200.0) < 3.0, "got there: {a:?}");
+    assert!(by_gate, "through the gatehouse");
+    assert!(game.soldiers.iter().all(|s| s.y < 290.0), "all beyond the wall");
+}

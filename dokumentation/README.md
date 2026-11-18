@@ -25,6 +25,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
 | [valley/](valley/README.md) | Screenshots of the valley: the range, the sea, the rivers, the ways in, the dead's route |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
+| [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |
 | [buildings-life-plan.md](buildings-life-plan.md) | Research and plan (2026-11-17): workshops in several parts, outdoor work spots their people walk between, stock that shows |

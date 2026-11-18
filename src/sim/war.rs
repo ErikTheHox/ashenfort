@@ -8,6 +8,7 @@
 use super::building::{Kind, NONE};
 use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, build_field};
 use super::npc::{Cargo, MEALS};
+use super::walkway::{Up, WallPost};
 use super::*;
 
 /// What a soldier fights with.
@@ -139,6 +140,8 @@ pub struct Company {
     goal: (i32, i32),
     /// Raiders out of arrows, or with nowhere left to fall back: in with the sword.
     pub charging: bool,
+    /// Posted up on a wall (`sim::walkway`): there it holds, whatever its order.
+    pub wall: Option<WallPost>,
 }
 
 impl Company {
@@ -165,6 +168,7 @@ impl Company {
             field: None,
             goal: (-1, -1),
             charging: false,
+            wall: None,
         }
     }
 
@@ -234,6 +238,8 @@ pub struct Soldier {
     pub recruit: bool,
     /// A rider's horse had its feed today (else it goes at a walk).
     pub horse_fed: bool,
+    /// Up on a wall (`sim::walkway`): where on it.
+    pub up: Option<Up>,
     /// The day they were born and the day they will die, kept for when
     /// they are dismissed and live as villagers again.
     pub born: i32,
@@ -266,6 +272,7 @@ impl Soldier {
             merc: false,
             recruit: true,
             horse_fed: true,
+            up: None,
             born: 0,
             dies: i32::MAX,
         }
@@ -767,6 +774,19 @@ impl Game {
         for (i, s) in soldiers.iter_mut().enumerate() {
             s.cool = s.cool.saturating_sub(1);
             s.fought = s.fought.saturating_add(1);
+            // Up on a wall and wanted elsewhere: down the stairs first.
+            if s.up.is_some() {
+                self.fall_off(s);
+                if s.up.is_some() && !self.wanted_up(s) {
+                    if !self.come_down(s) {
+                        continue;
+                    }
+                    if s.duty == Duty::ToGarrison {
+                        let g = s.garrison;
+                        self.route_soldier(s, g);
+                    }
+                }
+            }
             match s.duty {
                 Duty::ToGarrison => {
                     if walk(s, s.speed()) {
@@ -994,14 +1014,31 @@ impl Game {
         }
         let c = &mut self.companies[k];
         (c.out, c.order, c.mustering) = (true, order, Some(tick));
+        // Attacking, down off a wall and after the dead; else they stay up.
+        if order == Order::Attack {
+            c.wall = None;
+        }
         Ok(())
     }
 
     /// Sends a company to `at`, to stand there under its order (an attack
     /// called off: they hold there). From home, they meet there.
     pub(super) fn move_company(&mut self, id: u32, at: (f32, f32)) -> Result<(), &'static str> {
-        self.standable(at)?;
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        // Onto a wall: up its stairs, to stand on the walkway (on foot only).
+        let wall = match self.wall_at(at) {
+            Some((line, s)) => {
+                if self.companies[k].arm.mounted() || self.soldiers.iter().any(|s| s.company == id && s.arm.mounted()) {
+                    return Err("RIDERS CANNOT GO UP ON A WALL");
+                }
+                Some(self.post_on_wall(line, s)?)
+            }
+            None => {
+                self.standable(at)?;
+                None
+            }
+        };
+        let at = wall.and_then(|w| self.stair_foot(w.line, w.stair)).unwrap_or(at);
         if !self.companies[k].formed {
             self.call_out_to(k, at);
             self.companies[k].mustering = None;
@@ -1010,7 +1047,7 @@ impl Game {
         if c.order == Order::Attack {
             c.order = Order::Hold;
         }
-        (c.out, c.post) = (true, at);
+        (c.out, c.post, c.wall) = (true, at, wall);
         Ok(())
     }
 
@@ -1018,7 +1055,7 @@ impl Game {
     /// the dead come near.)
     pub(super) fn call_home(&mut self, id: u32) -> Result<(), &'static str> {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
-        self.companies[k].out = false;
+        (self.companies[k].out, self.companies[k].wall) = (false, None);
         if self.companies[k].formed {
             self.stand_down(k);
         }
@@ -1120,6 +1157,11 @@ impl Game {
                 }
             }
             self.call_out(k, &index);
+            if self.companies[k].wall.is_some() {
+                self.keep_to_wall(k, &index);
+                k += 1;
+                continue;
+            }
             let c = &self.companies[k];
             let (order, out, post, anchor) = (c.order, c.out, c.post, c.anchor);
             let target = if !out {
@@ -1298,6 +1340,104 @@ impl Game {
         self.open_ground((c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
     }
 
+    /// Where the soldier in `place` stands in company `k` posted on a wall,
+    /// as (along, across): in files WALL_FILE apart along the walkway round
+    /// the post, two deep - the front line on the outer half, the bowmen on
+    /// the inner (four deep for a company of only the one or the other) -
+    /// kept to the post's stretch of standing walkway.
+    pub fn wall_place(&self, k: usize, place: usize) -> (f32, f32) {
+        const ROWS: [f32; 4] = [4.5, 1.5, -1.5, -4.5];
+        let c = &self.companies[k];
+        let Some(w) = c.wall else { return (0.0, 0.0) };
+        let outside = self.lines.get(w.line as usize).and_then(|l| l.as_ref()).map_or(1.0, |l| l.outside);
+        let n = c.members.len();
+        let front = c.front.min(n);
+        let mixed = front > 0 && front < n;
+        let (j, count, rows): (usize, usize, &[f32]) = match (place < front, mixed) {
+            (true, true) => (place, front, &ROWS[..2]),
+            (false, true) => (place - front, n - front, &ROWS[2..]),
+            (true, false) => (place, front, &ROWS),
+            (false, false) => (place - front, n - front, &ROWS),
+        };
+        let r = rows.len();
+        let span = (count.div_ceil(r).max(1) - 1) as f32 * WALL_FILE / 2.0;
+        let (lo, hi) = (w.lo + 2.0, (w.hi - 2.0).max(w.lo + 2.0));
+        let centre = if hi - lo > 2.0 * span { w.s.clamp(lo + span, hi - span) } else { (lo + hi) / 2.0 };
+        ((centre - span + (j / r) as f32 * WALL_FILE).clamp(lo, hi), outside * rows[j % r])
+    }
+
+    /// Is this soldier up on a wall where their company wants them - out
+    /// with it, and it posted on that wall?
+    fn wanted_up(&self, s: &Soldier) -> bool {
+        let Some(u) = s.up else { return false };
+        s.duty == Duty::Line && self.company_at(s.company).is_some_and(|k| self.companies[k].formed && self.companies[k].wall.is_some_and(|w| w.line == u.line))
+    }
+
+    /// A company posted on a wall: its post kept up to date as the wall
+    /// burns and is built, and the company to the foot of its stair, there
+    /// to face out while its soldiers go up. (No way up left, and they hold
+    /// where they stand.)
+    fn keep_to_wall(&mut self, k: usize, index: &std::collections::HashMap<u32, usize>) {
+        let Some(w) = self.companies[k].wall.and_then(|w| self.keep_post(w)) else {
+            let c = &mut self.companies[k];
+            (c.wall, c.post) = (None, c.anchor);
+            return;
+        };
+        let Some(foot) = self.stair_foot(w.line, w.stair) else { return };
+        let facing = self.lines[w.line as usize].as_ref().map_or((0.0, 1.0), |l| l.facing(w.s));
+        let pace = self.companies[k].members.iter().map(|id| self.soldiers[index[id]].speed()).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * COMPANY_PACE;
+        let c = &mut self.companies[k];
+        (c.wall, c.post, c.mustering, c.charging) = (Some(w), foot, None, false);
+        let (dx, dy) = (foot.0 - c.anchor.0, foot.1 - c.anchor.1);
+        let away = dx.hypot(dy);
+        if away > 2.0 {
+            c.facing = (dx / away, dy / away);
+            self.advance(k, foot, pace);
+        } else {
+            c.facing = facing;
+        }
+    }
+
+    /// A step toward the soldier's place in company `k`: in its formation
+    /// on the ground - or, the company posted on a wall and come to the foot
+    /// of its stair, up the stair and along the walkway to their place there.
+    /// (Up on the wall with the way along it broken, or the company not
+    /// there, they come down.)
+    fn to_place(&self, s: &mut Soldier, k: usize, place: usize) {
+        let c = &self.companies[k];
+        let at_wall = c.wall.and_then(|w| {
+            let foot = self.stair_foot(w.line, w.stair)?;
+            ((c.anchor.0 - foot.0).hypot(c.anchor.1 - foot.1) < 2.0).then_some((w, foot))
+        });
+        match (s.up, at_wall) {
+            (Some(u), Some((w, _))) if u.line == w.line => {
+                let (ts, td) = self.wall_place(k, place);
+                if self.along_open(u.line, u.s, ts) {
+                    self.step_up(s, ts, td);
+                } else {
+                    self.come_down(s);
+                }
+            }
+            (Some(_), _) => {
+                self.come_down(s);
+            }
+            (None, Some((w, foot))) => {
+                if (s.x - foot.0).hypot(s.y - foot.1) < 0.5 {
+                    let d = self.lines[w.line as usize].as_ref().map_or(0.0, |l| l.foot_d());
+                    s.up = Some(Up { line: w.line, s: w.stair, d, moving: true });
+                    (s.x, s.y, s.next) = (foot.0, foot.1, 0);
+                    s.path.clear();
+                } else {
+                    self.go_to(s, foot);
+                }
+            }
+            (None, None) => {
+                let at = self.place_in(k, place);
+                self.go_to(s, at);
+            }
+        }
+    }
+
     /// Can a soldier stand on this pixel? As the way-finding has it: open
     /// ground, a road, a bridge, a gatehouse or a yard - not a building, its
     /// garden, a wall, a fence or water.
@@ -1339,7 +1479,7 @@ impl Game {
     /// Company `k` goes in: its soldiers out of doors go back to their garrisons.
     fn stand_down(&mut self, k: usize) {
         let c = &mut self.companies[k];
-        (c.formed, c.mustering, c.charging, c.field) = (false, None, false, None);
+        (c.formed, c.mustering, c.charging, c.field, c.wall) = (false, None, false, None, None);
         let id = c.id;
         let mut soldiers = std::mem::take(&mut self.soldiers);
         for s in soldiers.iter_mut().filter(|s| s.company == id && matches!(s.duty, Duty::Line | Duty::Refill)) {
@@ -1359,12 +1499,13 @@ impl Game {
             let g = s.garrison;
             return self.route_soldier(s, g);
         };
-        let at = self.place_in(k, place);
-        self.go_to(s, at);
+        self.to_place(s, k, place);
         let company = &self.companies[k];
-        s.look = (s.x + company.facing.0 * 10.0, s.y + company.facing.1 * 10.0);
+        if !s.up.is_some_and(|u| u.moving) {
+            s.look = (s.x + company.facing.0 * 10.0, s.y + company.facing.1 * 10.0);
+        }
         // Up on a wall, a bowman sees and shoots further.
-        let on_wall = self.world.inside(s.x as i32, s.y as i32) && is_wall(self.world.cover[self.world.idx(s.x as usize, s.y as usize)]);
+        let on_wall = s.up.is_some();
         // A raider shoots while the company keeps its distance, else draws the sword.
         let sword = s.arm == Arm::Raider && (company.charging || s.arrows == 0);
         let reach = match s.arm {

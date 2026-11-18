@@ -1,0 +1,248 @@
+//! The walkway along the top of a wall. Soldiers go up by its stairs (on
+//! the inside), walk along it and stand on it; a soldier up there is at
+//! (line, s, d) - how far along the wall and how far across from its middle
+//! - and every step they take is a walked step of that. Only standing wall
+//! is walked: a site or a burnt section splits the walkway. A company is
+//! put up there by being moved onto a wall; it holds there whatever its
+//! order, the front line on the outer half, bowmen on the inner.
+
+use super::building::Kind;
+use super::wall::{Line, at_s};
+use super::war::Soldier;
+use super::Game;
+use crate::config::*;
+use crate::world::*;
+
+/// A soldier up on a wall: on which line, how far along it and across it
+/// (+ to the left of the way it runs), and whether they are on the move.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Up {
+    pub line: u16,
+    pub s: f32,
+    pub d: f32,
+    pub moving: bool,
+}
+
+/// A company's post on a wall: the line, how far along it, the stair it
+/// goes up by, and the stretch of standing walkway it may stand on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WallPost {
+    pub line: u16,
+    pub s: f32,
+    pub stair: f32,
+    pub lo: f32,
+    pub hi: f32,
+}
+
+impl Line {
+    /// The point `s` along the wall and `d` across it.
+    pub fn point(&self, s: f32, d: f32) -> (f32, f32) {
+        let p = at_s(&self.samples, s);
+        let (nx, ny) = p.normal();
+        (p.x + nx * d, p.y + ny * d)
+    }
+
+    /// How far across a stair's foot is: on the ground just inside it.
+    pub fn foot_d(&self) -> f32 {
+        -self.outside * (WALL_WIDTH / 2.0 + STAIR_DEPTH + 2.0)
+    }
+
+    /// The way the wall faces the dead at `s`.
+    pub fn facing(&self, s: f32) -> (f32, f32) {
+        let (nx, ny) = at_s(&self.samples, s).normal();
+        (nx * self.outside, ny * self.outside)
+    }
+}
+
+impl Game {
+    fn wall_line(&self, line: u16) -> Option<&Line> {
+        self.lines.get(line as usize)?.as_ref().filter(|l| l.kind == Kind::Wall)
+    }
+
+    /// Is `(x, y)` on the standing wall of `line`: its built stakes, planks
+    /// and stairs, or one of its gatehouses, built?
+    pub(super) fn on_wall(&self, line: u16, x: f32, y: f32) -> bool {
+        let w = &self.world;
+        if !w.inside(x as i32, y as i32) {
+            return false;
+        }
+        is_wall(w.cover[w.idx(x as usize, y as usize)])
+            || self.wall_line(line).is_some_and(|l| l.gates.iter().any(|&g| self.buildings[g as usize].as_ref().is_some_and(|b| b.built && b.pose.contains(x, y, 0.0))))
+    }
+
+    /// Can the walkway be walked at `s`?
+    pub(super) fn walkable(&self, line: u16, s: f32) -> bool {
+        self.wall_line(line).is_some_and(|l| {
+            let p = l.point(s, 0.0);
+            self.on_wall(line, p.0, p.1)
+        })
+    }
+
+    /// Is the walkway whole from `a` to `b`?
+    pub(super) fn along_open(&self, line: u16, a: f32, b: f32) -> bool {
+        let (lo, hi) = (a.min(b), a.max(b));
+        let n = (hi - lo).ceil() as i32;
+        (0..=n).all(|k| self.walkable(line, (lo + k as f32).min(hi)))
+    }
+
+    /// The stretch of standing walkway round `s`, from end to end or to a
+    /// gap.
+    pub(super) fn stretch(&self, line: u16, s: f32) -> Option<(f32, f32)> {
+        let l = self.wall_line(line)?;
+        if !self.walkable(line, s) {
+            return None;
+        }
+        let (mut lo, mut hi) = (s, s);
+        while lo - 1.0 >= 0.0 && self.walkable(line, lo - 1.0) {
+            lo -= 1.0;
+        }
+        while hi + 1.0 <= l.len && self.walkable(line, hi + 1.0) {
+            hi += 1.0;
+        }
+        Some((lo, hi))
+    }
+
+    /// Does the stair at `st` stand, with its foot on open ground?
+    fn stair_open(&self, line: u16, st: f32) -> bool {
+        let Some(l) = self.wall_line(line) else { return false };
+        let step = l.point(st, -l.outside * (WALL_WIDTH / 2.0 + STAIR_DEPTH / 2.0));
+        let foot = l.point(st, l.foot_d());
+        self.on_wall(line, step.0, step.1) && self.walkable(line, st) && self.open_to_soldiers(foot.0, foot.1)
+    }
+
+    /// The standing stair nearest `s` on its stretch of walkway.
+    pub(super) fn stair_for(&self, line: u16, s: f32) -> Option<f32> {
+        let (lo, hi) = self.stretch(line, s)?;
+        self.stair_on(line, s, lo, hi)
+    }
+
+    /// The standing stair nearest `s` between `lo` and `hi`.
+    fn stair_on(&self, line: u16, s: f32, lo: f32, hi: f32) -> Option<f32> {
+        let l = self.wall_line(line)?;
+        l.stairs.iter().copied().filter(|&st| st >= lo && st <= hi && self.stair_open(line, st)).min_by(|a, b| (a - s).abs().total_cmp(&(b - s).abs()))
+    }
+
+    /// The foot of the stair at `st`.
+    pub(super) fn stair_foot(&self, line: u16, st: f32) -> Option<(f32, f32)> {
+        self.wall_line(line).map(|l| l.point(st, l.foot_d()))
+    }
+
+    /// Which wall, and how far along it, `(x, y)` is on (within 2 px): a
+    /// section's pixel, built or not.
+    pub fn wall_at(&self, (x, y): (f32, f32)) -> Option<(u16, f32)> {
+        let (xi, yi) = (x as i32, y as i32);
+        for (i, l) in self.lines.iter().enumerate() {
+            let Some(l) = l.as_ref().filter(|l| l.kind == Kind::Wall) else { continue };
+            let on = l.sections.iter().any(|&b| {
+                self.buildings[b as usize].as_ref().and_then(|b| b.line.as_ref()).is_some_and(|p| (-2..=2).any(|dy| (-2..=2).any(|dx| p.holds(xi + dx, yi + dy))))
+            });
+            if !on {
+                continue;
+            }
+            let p = l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|a, b| (a.x - x).hypot(a.y - y).total_cmp(&(b.x - x).hypot(b.y - y)))?;
+            return Some((i as u16, p.s));
+        }
+        None
+    }
+
+    /// A step for a soldier up on a wall toward `(ts, td)` on it: off a
+    /// stair onto the walkway first, then along it, then across to the
+    /// place - no step longer than their pace, half that on a stair. True
+    /// once there.
+    pub(super) fn step_up(&self, s: &mut Soldier, ts: f32, td: f32) -> bool {
+        let Some(mut u) = s.up else { return true };
+        let Some(l) = self.wall_line(u.line) else { return true };
+        let half = WALL_WIDTH / 2.0;
+        let walk = half - WALL_FACE - 0.5;
+        let pace = s.speed();
+        let toward = |a: f32, b: f32, step: f32| if (b - a).abs() <= step { b } else { a + step * (b - a).signum() };
+        let from = l.point(u.s, u.d);
+        let mut there = false;
+        if (u.s - ts).abs() > 0.01 && u.d.abs() > walk {
+            let p = if u.d.abs() > half { pace * STAIR_PACE } else { pace };
+            u.d = toward(u.d, walk * u.d.signum(), p);
+        } else if (u.s - ts).abs() > 0.01 {
+            let mut ns = toward(u.s, ts, pace);
+            // (Round a bend the outer side is longer: still no faster than their pace.)
+            let to = l.point(ns, u.d);
+            let moved = (to.0 - from.0).hypot(to.1 - from.1);
+            if moved > pace {
+                ns = u.s + (ns - u.s) * pace / moved;
+            }
+            if self.walkable(u.line, ns) {
+                u.s = ns;
+            }
+        } else {
+            let p = if u.d.abs() > half || td.abs() > half { pace * STAIR_PACE } else { pace };
+            u.d = toward(u.d, td, p);
+            there = (u.d - td).abs() < 0.01;
+        }
+        u.moving = !there;
+        s.up = Some(u);
+        let at = l.point(u.s, u.d);
+        if u.moving {
+            s.look = (at.0 + (at.0 - from.0) * 8.0, at.1 + (at.1 - from.1) * 8.0);
+        }
+        (s.x, s.y) = at;
+        there
+    }
+
+    /// A soldier wanted down off a wall: along to the nearest standing stair
+    /// and down it - or, with none to be had, down the inner face where they
+    /// stand. True once on the ground.
+    pub(super) fn come_down(&self, s: &mut Soldier) -> bool {
+        let Some(u) = s.up else { return true };
+        let Some(l) = self.wall_line(u.line) else {
+            s.up = None;
+            return true;
+        };
+        let to = match self.stair_for(u.line, u.s) {
+            Some(st) => (st, l.foot_d()),
+            None => (u.s, -l.outside * (WALL_WIDTH / 2.0 + 2.0)),
+        };
+        if self.step_up(s, to.0, to.1) {
+            (s.up, s.next) = (None, 0);
+            s.path.clear();
+            return true;
+        }
+        false
+    }
+
+    /// The section under a soldier up on a wall burnt or pulled down: they
+    /// are on the ground where they stand.
+    pub(super) fn fall_off(&self, s: &mut Soldier) {
+        let Some(u) = s.up else { return };
+        let on_stair_foot = u.d.abs() > WALL_WIDTH / 2.0 + STAIR_DEPTH - 2.0;
+        if self.wall_line(u.line).is_none() || !on_stair_foot && !self.on_wall(u.line, s.x, s.y) {
+            (s.up, s.next) = (None, 0);
+            s.path.clear();
+        }
+    }
+
+    /// Climbing a wall (on its stakes or planks, not in a gatehouse): one of
+    /// the dead here can reach the soldiers up on it.
+    pub(super) fn climbing(&self, x: f32, y: f32) -> bool {
+        let w = &self.world;
+        w.inside(x as i32, y as i32) && {
+            let c = w.cover[w.idx(x as usize, y as usize)];
+            is_wall(c) && c != M_GATE
+        }
+    }
+
+    /// The post's stretch of walkway and its stair kept up to date as the
+    /// wall burns and is built: a stair gone, the nearest other on the
+    /// stretch; none, or the post itself gone, None.
+    pub(super) fn keep_post(&self, post: WallPost) -> Option<WallPost> {
+        let (lo, hi) = self.stretch(post.line, post.s)?;
+        let stair = if post.stair >= lo && post.stair <= hi && self.stair_open(post.line, post.stair) { post.stair } else { self.stair_on(post.line, post.s, lo, hi)? };
+        Some(WallPost { stair, lo, hi, ..post })
+    }
+
+    /// A company's post on the wall at `(line, s)`: refused for riders, or
+    /// where no stair goes up to that stretch.
+    pub(super) fn post_on_wall(&self, line: u16, s: f32) -> Result<WallPost, &'static str> {
+        let (lo, hi) = self.stretch(line, s).ok_or("THAT PART OF THE WALL IS NOT BUILT")?;
+        let stair = self.stair_on(line, s, lo, hi).ok_or("NO STAIR UP TO THAT PART OF THE WALL")?;
+        Ok(WallPost { line, s, stair, lo, hi })
+    }
+}

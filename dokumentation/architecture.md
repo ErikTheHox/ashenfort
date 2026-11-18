@@ -139,6 +139,24 @@ refreshed with `far`), climbing a wall at `WALL_CLIMB_PACE` and wading a moat at
 `MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
 
+**The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
+`stair_pixels` on the inside, kept only where steps and foot are on open ground); their pixels
+join the section they stand in, and `Line::stairs` keeps where they are. A soldier up on a wall
+is `Soldier::up = Some(Up { line, s, d })`: their x and y are always `Line::point(s, d)`
+(`wall::at_s` interpolates the samples by length), and `Game::step_up` moves s or d by at most
+their pace (half on a stair; along a bend the step is scaled so the outer side is no faster) -
+off the stair onto the walkway, along it, across to the place. Only standing wall is walked
+(`walkable`: the centre pixel is a wall pixel, or inside a built gatehouse of the line);
+`stretch` is the unbroken run round a point. A company moved onto a wall (`move_company`,
+`wall_at`) gets `Company::wall = Some(WallPost)`: its post is the foot of the stair nearest the
+clicked point on its stretch. `keep_to_wall` keeps the post and stair up to date each tick and
+marches the company's anchor to the foot; there `to_place` sends each soldier to the foot, puts
+them up (`up` set where they stand) and walks them to `wall_place` - files `WALL_FILE` apart,
+front line on the outer half. A soldier up who is not wanted there (`wanted_up`) is brought down
+by `come_down` before their duty is stepped; `fall_off` puts one on the ground when the pixel
+under them is no longer wall. The dead pick and strike a soldier up only while `climbing` (on a
+wall pixel themselves); bowmen up shoot at `BOW_RANGE * WALL_REACH`.
+
 ## The valley
 
 `world::Valley` (only on maps whose half is at least `VALLEY_MIN`) works in its own terms: how far

@@ -18,6 +18,7 @@ pub mod remember;
 pub mod war;
 pub mod drain;
 pub mod wall;
+pub mod walkway;
 mod wild;
 
 use crate::config::*;

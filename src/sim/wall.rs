@@ -145,6 +145,72 @@ pub fn extend_toward(samples: &mut Vec<Sample>, front: bool, t: P, extra: f32, s
     }
 }
 
+/// The point `s` along a run of samples (by length, tails included),
+/// between the two samples either side of it.
+pub fn at_s(samples: &[Sample], s: f32) -> Sample {
+    let k = samples.partition_point(|p| p.s < s);
+    if k == 0 {
+        return samples[0];
+    }
+    let Some(&b) = samples.get(k) else { return *samples.last().unwrap() };
+    let a = samples[k - 1];
+    let f = if b.s > a.s { (s - a.s) / (b.s - a.s) } else { 0.0 };
+    let (tx, ty) = (a.tx + (b.tx - a.tx) * f, a.ty + (b.ty - a.ty) * f);
+    let m = (tx * tx + ty * ty).sqrt().max(1e-6);
+    Sample { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, tx: tx / m, ty: ty / m, s }
+}
+
+/// Where a wall of length `len`, with gatehouses at `gates`, wants stairs up
+/// to its walkway: one each side of every gatehouse, one near each end, and
+/// more between so none is STAIR_EVERY from the next. Sorted.
+pub fn stair_spots(len: f32, gates: &[f32]) -> Vec<f32> {
+    let end = STAIR_WIDTH / 2.0 + 4.0;
+    if len < 2.0 * end {
+        return Vec::new();
+    }
+    let by_gate = GATEHOUSE_LEN / 2.0 + STAIR_WIDTH / 2.0 + 2.0;
+    let mut at: Vec<f32> = vec![end, len - end];
+    for &g in gates {
+        at.extend([g - by_gate, g + by_gate]);
+    }
+    at.retain(|&s| s >= end && s <= len - end);
+    at.sort_by(f32::total_cmp);
+    at.dedup_by(|b, a| *b - *a < STAIR_WIDTH * 2.0);
+    let mut out = Vec::new();
+    for w in at.windows(2) {
+        out.push(w[0]);
+        let n = ((w[1] - w[0]) / STAIR_EVERY).ceil() as usize;
+        out.extend((1..n).map(|k| w[0] + (w[1] - w[0]) * k as f32 / n as f32));
+    }
+    out.extend(at.last());
+    out
+}
+
+/// A stair's pixels and what each is made of: STAIR_WIDTH along the wall at
+/// `st`, from the band's edge STAIR_DEPTH out on the side `inside` (±1) -
+/// treads of plank, stringers of stake either side.
+pub fn stair_pixels(samples: &[Sample], st: f32, inside: f32, width: f32) -> Vec<(u16, u16, u8)> {
+    let half = width / 2.0;
+    let mut out: Vec<(u16, u16, u8)> = Vec::new();
+    let steps = (STAIR_WIDTH * 2.0) as i32;
+    for i in 0..steps {
+        let s = st - STAIR_WIDTH / 2.0 + 0.25 + i as f32 * 0.5;
+        let p = at_s(samples, s);
+        let (nx, ny) = p.normal();
+        for j in 0..(STAIR_DEPTH * 2.0) as i32 {
+            let d = half + 0.25 + j as f32 * 0.5;
+            let (x, y) = ((p.x + nx * inside * d).floor(), (p.y + ny * inside * d).floor());
+            if x < 0.0 || y < 0.0 || out.iter().any(|&(ox, oy, _)| (ox as f32, oy as f32) == (x, y)) {
+                continue;
+            }
+            let side = i == 0 || i == steps - 1;
+            let m = if side { M_STAKE } else if (d - half).floor() as i32 % 2 == 0 { M_WALK } else { M_STAKE_LIT };
+            out.push((x as u16, y as u16, m));
+        }
+    }
+    out
+}
+
 /// A pixel of a wall's band: where, how far along (s) and how far across
 /// from the middle (d, + to the left of the way it runs).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -405,6 +471,8 @@ pub struct Line {
     pub gate_s: Vec<f32>,
     pub sections: Vec<u16>,
     pub gates: Vec<u16>,
+    /// How far along each stair up to its walkway stands (on the inside).
+    pub stairs: Vec<f32>,
 }
 
 /// A line worked out but not yet placed: what the ghost shows and what is
@@ -418,6 +486,8 @@ pub struct Plan {
     /// Each section's pose, door and pixels.
     pub sections: Vec<(Pose, (u16, u16), Vec<(u16, u16, u8, u8)>)>,
     pub gates: Vec<(Pose, f32)>,
+    /// Where its stairs stand along it.
+    pub stairs: Vec<f32>,
     /// Pixels in the way (a building, a bridge), shown red.
     pub bad: Vec<(u16, u16)>,
     pub error: Option<&'static str>,
@@ -518,7 +588,7 @@ impl Game {
     fn plan_samples(&self, kind: Kind, mut samples: Vec<Sample>, len: f32, outside: f32, mut ends: [End; 2], gaps: &[f32]) -> Plan {
         let w = &self.world;
         let wid = width(kind);
-        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), bad: Vec::new(), error: None };
+        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), stairs: Vec::new(), bad: Vec::new(), error: None };
         if samples.len() < 2 {
             plan.error = Some("TOO SHORT");
             return plan;
@@ -642,6 +712,36 @@ impl Game {
                 add(x, y, len / 2.0, outside * half, &mut plan);
             }
         }
+        // The stairs up to the walkway, on the inside: each where its steps
+        // and its foot are on open ground off the old roads (else none there).
+        if kind == Kind::Wall {
+            let inside = -outside;
+            let gate_s: Vec<f32> = plan.gates.iter().map(|g| g.1).collect();
+            let laid_px: std::collections::HashSet<(u16, u16)> = parts.iter().flatten().map(|&(x, y, ..)| (x, y)).collect();
+            let open = |x: f32, y: f32| {
+                w.inside(x as i32, y as i32) && {
+                    let i = w.idx(x as usize, y as usize);
+                    let (g, c) = (w.ground[i], w.cover[i]);
+                    passable(g) && g != G_ROAD && c < C_BUILDING && c != C_FENCE && !is_bridge(c) && !laid(c) && c != M_GATE
+                }
+            };
+            let in_gate = |x: f32, y: f32| plan.gates.iter().any(|(gp, _)| gp.contains(x, y, 1.0));
+            for st in stair_spots(len, &gate_s) {
+                let steps: Vec<(u16, u16, u8)> = stair_pixels(&samples, st, inside, wid).into_iter().filter(|&(x, y, _)| !laid_px.contains(&(x, y))).collect();
+                let p = at_s(&samples, st);
+                let (nx, ny) = p.normal();
+                let fd = inside * (half + STAIR_DEPTH + 2.0);
+                let clear = steps.iter().all(|&(x, y, _)| open(x as f32 + 0.5, y as f32 + 0.5) && !in_gate(x as f32 + 0.5, y as f32 + 0.5));
+                if !clear || !open(p.x + nx * fd, p.y + ny * fd) {
+                    continue;
+                }
+                let k = section_of(st, len, n);
+                let (s0, s1) = (len * k as f32 / n as f32, len * (k + 1) as f32 / n as f32);
+                let along = (((st - s0) / (s1 - s0).max(1.0)).clamp(0.0, 1.0) * 255.0) as u8;
+                parts[k].extend(steps.into_iter().map(|(x, y, m)| (x, y, m, along)));
+                plan.stairs.push(st);
+            }
+        }
         // The gatehouses must stand clear too.
         for (gp, _) in &plan.gates {
             gp.pixels(0.0, |x, y, _, _| {
@@ -695,7 +795,7 @@ impl Game {
                 self.lines.len() - 1
             }
         } as u16;
-        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new() };
+        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), stairs: plan.stairs };
         for (pose, door, px) in plan.sections {
             let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
             line.sections.push(idx);
@@ -726,11 +826,20 @@ impl Game {
     pub fn cut_gate(&mut self, x: f32, y: f32) -> Result<u16, &'static str> {
         let (id, s, pose) = self.gate_at(x, y)?;
         let sections = self.lines[id as usize].as_ref().map_or(Vec::new(), |l| l.sections.clone());
+        // A stair where it goes is taken out with the wall under it.
+        let mut stair_px: std::collections::HashSet<(u16, u16)> = Default::default();
+        if let Some(l) = self.lines[id as usize].as_mut() {
+            let near = |st: f32| (st - s).abs() < GATEHOUSE_LEN / 2.0 + STAIR_WIDTH / 2.0 + 1.0;
+            for &st in l.stairs.iter().filter(|&&st| near(st)) {
+                stair_px.extend(stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH).into_iter().map(|(x, y, _)| (x, y)));
+            }
+            l.stairs.retain(|&st| !near(st));
+        }
         for i in sections {
             let Some(b) = self.buildings[i as usize].as_mut() else { continue };
             let Some(piece) = b.line.as_mut() else { continue };
             type Px4 = (u16, u16, u8, u8);
-            let (inside, rest): (Vec<Px4>, Vec<Px4>) = piece.px.iter().copied().partition(|&(x, y, ..)| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+            let (inside, rest): (Vec<Px4>, Vec<Px4>) = piece.px.iter().copied().partition(|&(x, y, ..)| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) || stair_px.contains(&(x, y)));
             if inside.is_empty() {
                 continue;
             }

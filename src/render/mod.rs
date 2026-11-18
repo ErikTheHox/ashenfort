@@ -944,7 +944,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                     Kit::Sword => Act::Slash,
                     _ => Act::Thrust,
                 }
-            } else if walking.is_some() {
+            } else if walking.is_some() || s.up.is_some_and(|u| u.moving) {
                 Act::Walk
             } else {
                 Act::Stand
