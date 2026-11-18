@@ -8,7 +8,8 @@ use final_defense::config::*;
 use final_defense::headless::build_village;
 use final_defense::render::Frame;
 use final_defense::sim::building::Kind;
-use final_defense::ui::menu::{draw_backdrop, draw_loading, title_menu, NEW_GAME, QUIT};
+use final_defense::save::{self, Header, Slot};
+use final_defense::ui::menu::{draw_backdrop, draw_loading, load_menu, newest, title_menu, BACK, CONTINUE, LOAD, NEW_GAME, QUIT};
 use final_defense::ui::{Input, Key, Session, Tool};
 use macroquad::color::{BLACK, WHITE};
 use macroquad::input::{is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
@@ -116,27 +117,35 @@ fn read_input(scale: f32) -> Input {
     }
 }
 
-/// What the window shows: the title menu, the loading screen while a world
-/// is made, or the game.
+/// What the window shows: the title menu (or the list LOAD opens), the
+/// loading screen while a world is made or a save loaded, or the game.
 enum Screen {
-    Title,
-    Loading(std::sync::mpsc::Receiver<Session>),
-    Playing(Box<Session>),
+    /// The saves there are, a line under the title (why a load failed), and
+    /// whether the load list is open.
+    Title { saves: [Option<Header>; 2], note: String, list: bool },
+    Loading(std::sync::mpsc::Receiver<Result<Session, String>>),
+    /// The game, and the day it was last autosaved on.
+    Playing(Box<Session>, u32),
 }
 
-/// A new game: its world made on a thread of its own while the loading
-/// screen shows how far it has got.
-fn new_game(size: usize, seed: u64) -> Screen {
+fn title(note: &str) -> Screen {
+    Screen::Title { saves: [save::peek(Slot::Save), save::peek(Slot::Autosave)], note: note.to_string(), list: false }
+}
+
+/// A session made on a thread of its own (a new world, or a save loaded)
+/// while the loading screen shows how far it has got.
+fn loading(make: impl FnOnce() -> Result<Session, String> + Send + 'static) -> Screen {
     final_defense::world::progress(0.0, "");
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = tx.send(Session::new(size, seed));
+        let _ = tx.send(make());
     });
     Screen::Loading(rx)
 }
 
 async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
-    let mut screen = if selftest.is_some() { new_game(size, seed) } else { Screen::Title };
+    let new_game = || loading(move || Ok(Session::new(size, seed)));
+    let mut screen = if selftest.is_some() { new_game() } else { title("") };
     let mut frame = Frame::new(1, 1);
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
     let mut texture: Option<Texture2D> = None;
@@ -173,19 +182,23 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
 
         let mut next = None;
         match &mut screen {
-            Screen::Title => {
+            Screen::Title { saves, note, list } => {
                 draw_backdrop(&mut frame);
                 ui.clear();
-                let menu = title_menu();
+                let menu = if *list { load_menu(saves) } else { title_menu(saves, note) };
                 let input = read_input(scale);
                 let over = menu.hit(&ui, input.mx, input.my);
                 menu.draw(&mut ui, over);
-                if input.left_pressed {
-                    match over {
-                        Some(NEW_GAME) => next = Some(new_game(size, seed)),
-                        Some(QUIT) => return,
-                        _ => {}
-                    }
+                let load = |slot: Slot| loading(move || save::read(slot));
+                match (*list, input.left_pressed.then_some(over).flatten()) {
+                    (false, Some(CONTINUE)) => next = newest(saves).map(load),
+                    (false, Some(NEW_GAME)) => next = Some(new_game()),
+                    (false, Some(LOAD)) => *list = true,
+                    (false, Some(QUIT)) => return,
+                    (true, Some(BACK)) => *list = false,
+                    (true, Some(k)) => next = Some(load([Slot::Save, Slot::Autosave][k])),
+                    (true, None) if input.keys.contains(&Key::Cancel) => *list = false,
+                    _ => {}
                 }
             }
             Screen::Loading(rx) => {
@@ -194,22 +207,32 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                 let (done, what) = final_defense::world::PROGRESS.lock().map_or((0.0, ""), |p| *p);
                 draw_loading(&mut ui, done, what);
                 match rx.try_recv() {
-                    Ok(mut session) => {
+                    Ok(Ok(mut session)) => {
                         if selftest.is_some() {
                             let c = size as f32 / 2.0;
                             build_village(&mut session.game, c, c);
                             session.speed = SPEEDS.len() - 1;
                         }
-                        next = Some(Screen::Playing(Box::new(session)));
+                        let day = session.game.clock.day();
+                        next = Some(Screen::Playing(Box::new(session), day));
                     }
+                    Ok(Err(why)) => next = Some(title(&why)),
                     // Making the world failed: back to the title rather than waiting forever.
-                    Err(std::sync::mpsc::TryRecvError::Disconnected) => next = Some(Screen::Title),
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => next = Some(title("THE WORLD COULD NOT BE MADE")),
                     Err(std::sync::mpsc::TryRecvError::Empty) => {}
                 }
             }
-            Screen::Playing(session) => {
+            Screen::Playing(session, saved_day) => {
                 session.frame(&read_input(scale), get_frame_time().min(0.1), &mut frame, &mut ui);
                 frames += 1;
+                // The autosave, as each new day begins (not in a selftest).
+                let day = session.game.clock.day();
+                if day != *saved_day && selftest.is_none() {
+                    *saved_day = day;
+                    if let Err(e) = save::write(Slot::Autosave, session) {
+                        eprintln!("autosave failed: {e}");
+                    }
+                }
             }
         }
         if let Some(s) = next {
@@ -237,7 +260,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
 
         if let Some(path) = &selftest
             && frames == 240
-            && let Screen::Playing(session) = &screen
+            && let Screen::Playing(session, _) = &screen
         {
             get_screen_data().export_png(path);
             println!("selftest: {} frames, {} villagers, wrote {path}", frames, session.game.npcs.len());

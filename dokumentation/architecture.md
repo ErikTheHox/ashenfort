@@ -15,7 +15,38 @@ the work done and the stage's name, which `World::generate_as` and `Game::with_w
 they go (`world::progress`). Each stage's share is its share of the time on a 16384 px map;
 the per-pixel ground loop, about 70% of it, moves the bar row by row. The menus are drawn by
 `ui/menu.rs` (`Menu`: a paper panel of plank buttons; `draw_loading`; `draw_backdrop`) into the
-UI layer, the same way as the game's panels.
+UI layer, the same way as the game's panels. Loading a save goes the same way: the thread
+sends `save::read`'s result, and a refused save puts the title menu back with the reason under
+its title.
+
+## Saves (`save.rs`)
+
+One save and one autosave (`Slot`), each a file: `FDSAVE` and a short bincode `Header` (the
+layout, "Y1 SUMMER 4, 42 PEOPLE", when written) that the menus read alone (`peek`), then the
+body deflated (fast level): the map kind's key, the camera, the changed chunks, and the whole
+`Game` as bincode. Nearly every sim type derives serde's `Serialize` and `Deserialize`; the
+arrays of 35 goods go through `serde-big-array`.
+
+- **The map** is 16384 x 16384 in four pixel layers (ground, cover, wear, canopy, about 1 GB),
+  and most of it never changes. `Game::new` notes each 64 px chunk's hash in each layer as made
+  (`World::made`, after `find_nodes`); a save keeps the chunks whose hash differs
+  (`chunk_bytes`). Loading makes the map again from `World::map_seed` and its kind, runs
+  `find_nodes` as `Game::new` did, and lays the saved chunks back on (`put_chunk_bytes`). The
+  world's small parts (ruts, relief, nodes, the chunk flags) are saved whole. Trees fall and
+  saplings grow all over the map, so a long game's save holds more and more canopy chunks.
+- **Left out and made again:** `Game::nav` (`Nav::new` over the loaded world: whole, so a little
+  fresher than the running game's patched grid) and the flow fields being worked out on other
+  threads (`refresh`, `far_refresh`: the next refresh starts when due). The flow fields already
+  installed are saved.
+- **The layout:** `build.rs` hashes the source of every item that derives `serde::Deserialize`,
+  and every type alias, without comments and spaces, into `SAVE_LAYOUT` (`save::LAYOUT`). A save
+  with another layout is refused ("MADE WITH ANOTHER VERSION"), so changing the game's types
+  never misreads an old save, and changing its code elsewhere keeps old saves loadable.
+- **Writing:** to `*.part` beside the save, then renamed over it, so a save cut short never
+  spoils the one before. Encoding goes into memory first (bincode writes byte by byte), then
+  through the deflater: about 0.2 s for a small village, on the main thread.
+- **The autosave** (`app.rs`): written when the day number changes, at midnight; not in a
+  selftest.
 
 ## World
 

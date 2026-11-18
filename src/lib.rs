@@ -5,6 +5,7 @@ pub mod config;
 pub mod headless;
 pub mod render;
 pub mod rng;
+pub mod save;
 pub mod sim;
 pub mod terrain;
 pub mod time;

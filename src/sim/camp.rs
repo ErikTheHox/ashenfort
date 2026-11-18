@@ -38,7 +38,7 @@ const ROUND: [(f32, f32); 16] = [
 /// One thing a camp is to have: where it stands, the building once pitched,
 /// whether it is done with (struck, or found blocked), and the tick till
 /// which a soldier has it in hand.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Pitch {
     pub pose: Pose,
     pub built: Option<u16>,
@@ -47,6 +47,7 @@ pub struct Pitch {
 }
 
 /// A company's camp.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Camp {
     /// The company's id; NO_COMPANY once it is left behind.
     pub company: u32,
@@ -95,7 +96,7 @@ impl Camp {
 }
 
 /// What a soldier is doing for the camp.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Work {
     Pitch(u16),
     Strike(u16),

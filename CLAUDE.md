@@ -76,7 +76,9 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
   `GOODS` (and an icon PNG, see the PixelLab skill).
 - The sim is deterministic: no `sin`/`cos`/`atan2` in sim geometry that must match across
   machines; use `Game::unit` and plain arithmetic.
-- No save games exist, so kinds and goods can change freely.
+- Saves exist (`src/save.rs`), but kinds and goods can still change freely: a save from a build
+  whose saved types differ is refused (the layout hash from `build.rs`). New state in `Game` needs
+  `serde` derives (the compiler says which); caches made again on loading get `#[serde(skip)]`.
 
 ## Art
 
