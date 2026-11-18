@@ -469,35 +469,32 @@ did. The town hall's card opens with the town screen. `Esc` or a second click cl
 
 ### Building cards
 
-Pointing at a building shows its card by the cursor; clicking pins it at the right (walls,
-gates, moats and bridges keep their line of text).
-- **A store** (town hall, warehouse, storage yard, logistics center, armory, arrow supply, tower,
-  garrisons, field camp): its name and what its line says (the hall's guards), tags for its state
-  - "Room to spare", or "Nearly full: wood, stone" in amber, "On fire" - and its goods as icons,
-  each with the amount, a bar for how full its room is (amber when nine tenths full), and a mark
-  for what the store does with it: a green arrow down (gathers), a red arrow up (sends away), a dot
-  (keeps, on the pinned card only). Under the cursor it shows what it holds, then what it gathers
-  and has none of; pinned, every good it can keep, to be set.
-- **A house**: tags - "Warm" or "Cold" (in the cold seasons with no fire), "No water", "Pantry
-  empty", "Nobody lives here" - the grown-ups and children against its beds, the pantry against
-  its fill, and as icons its fuel (with a bar to its fill), its water carried home (if it is far
-  from open water) and each food in its pantry. Pinned, thin green lines run from its door to where
-  each of its people works (since 2026-11-18).
-- **A building site**: "Built 40%", what holds it up in red ("Waiting for wood"), how many are
-  building, what it still takes, the wood felled on the site; its wood and stone on hand as icons
-  with bars to what its next stretch takes. Pinned, a star at its top right (since 2026-11-18):
-  clicked, the site is starred and its card tags it "Priority 1", 2, ... in the order starred;
-  clicked again, the star goes. Free hands build the starred sites before any other, the first
-  starred first, and bring them what they lack before any other load (see below).
-- **Any other building**: tags - "At work 1/2" (green: those at work there just now, against its
-  places; since 2026-11-18 nobody counts at night or at supper, which shows "Off work 0/2"),
-  "Idle 0/2", "Not needed now 0/2" (the town plan let its people go), "Nobody works here", "Short of
-  wheat" (a workshop with hands but not enough to work on), "Full - waiting for carriers" (its
-  output or yard full), "Out of wood" or the like (a supply it keeps run out), horses fed or not -
-  then its line and its figures (made this year and last, a full crew's year), and as icons what it
-  has to work on, what it has made or what waits in its yard (with bars to the yard's room), the
-  supply carried to it (a fire pit's logs, a tavern's ale and hay, a smith's iron and coal, a
-  brewery's barrels, hay for horses), and a market's stalls.
+Laid out as the owner's reference screenshots (2026-11-18): the name centred over a rule, then
+rows of a label at the left and its value at the right, rules between sections, goods as icon and
+figure. A problem is one short red line; there are no hints, no descriptions and no last year's
+figures. Clicking a building pins its card at the right; pointing at one shows only its name, its
+first figure (workers, grown-ups, builders) and any problem. Walls, gates, moats and bridges keep
+their line of text.
+- **A store** (town hall, barn, storage yard, logistics center, armory, arrow supply, tower,
+  garrisons, field camp): "On fire", or "Nearly full: wood, stone" in red; then its goods as
+  icons, each with the amount, a bar for how full its room is (amber when nine tenths full), and a
+  mark for what the store does with it: a green arrow down (gathers), a red arrow up (sends away),
+  a dot (keeps, on the pinned card only). Pinned it lists every good it can keep, to be set by a
+  click; the good under the mouse is named under the grid with what the store does with it.
+- **A house**: grown-ups and children against its beds; "No food", "No water", "Cold" in red;
+  then its food, its water (if carried home) and its fuel as icons. Pinned, thin green lines run
+  from its door to where each of its people works (since 2026-11-18).
+- **A building site**: "Under construction", builders against how many it takes, how far built;
+  "Waiting for wood" in red; then **Needed**: its wood and stone on the site against what it still
+  takes ("4/10", red while short). Pinned, a star at its top right (since 2026-11-18): clicked,
+  the site is starred and its card shows "Priority 1", 2, ... in the order starred; clicked
+  again, the star goes. Free hands build the starred sites before any other, the first starred
+  first, and bring them what they lack before any other load (see below).
+- **Any other building**: workers against its places, and what it made this year (its good's name
+  and the figure); "Not needed now" (dim) or a problem in red - "Nobody works here", "Short of
+  wheat", "Full - waiting for carriers", "Out of wood", "Horses not fed", "On fire"; then
+  **Stock**: what it has to work on, what it made or what waits in its yard, the supply carried to
+  it, a market's stalls, a workshop's products (a click switches one off).
 
 The settings give the haulers their loads:
 
