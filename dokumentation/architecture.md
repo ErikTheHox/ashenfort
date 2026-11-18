@@ -744,6 +744,18 @@ edge and walkable straight, unless the group has camped already, and adds the gr
 count and `break_camp` work unchanged. In camp, those more than `CAMP_ROOM` from their place by
 the fire walk to it at `NPC_SPEED`.
 
+**A fishery's deck** (`Pose::shore_deck`, 2026-11-18): when a `Kind::Dock` is finished, `finish`
+lays planks over open water along the edge: from the edge pixels within 6 px of where the pier
+meets the water (both sides of the pier, which parts the edge), a breadth-first walk along edge
+water (touching land, diagonals too) out to `DECK_REACH` steps, then one more plank and a rail
+(`C_BRIDGE`, `C_RAIL`) outward but never onto an edge pixel - the far bank of a narrow river
+stays open. The pixels and their cover are kept in `Building::deck`; `stamp_deck` lays them (or
+lifts those still lying, from `bulldoze`) and rebuilds the nav cells over them. The fixed deck part
+is now a landing as wide as the pier. `fit_dock` (settle.rs) turns a fishery to the water - the
+pier out the way with the most water, wide enough to fish, among the eight - for the villagers'
+`found_dock` and for the player's ghost alike; then `fit_layout`. It shows as FISHERY; the code
+keeps `Kind::Dock`.
+
 **Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
 `CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by
 `npc::night_of`). A homeless villager's `Npc::tent` is city * `CAMP_RING` + place. At night

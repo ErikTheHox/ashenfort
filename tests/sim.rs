@@ -1072,6 +1072,37 @@ fn the_homeless_pitch_tents_and_strike_them_unused() {
     assert!(kinds(&game, Kind::Tent).is_empty() && kinds(&game, Kind::CampFire).is_empty(), "tents and fires taken down");
 }
 
+/// A fishery set down by a lake turns its pier to the water by itself, lays
+/// its deck along the water's edge both ways from the pier, and lifts it
+/// again when it is pulled down.
+#[test]
+fn a_fishery_turns_to_the_water_and_decks_the_shore() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 0..512 {
+            if ((x as f32 - 300.0) / 90.0).powi(2) + ((y as f32 - 260.0) / 60.0).powi(2) < 1.0 {
+                let i = world.idx(x, y);
+                world.ground[i] = G_WATER;
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 5);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    // Set down facing away from the lake, south of it.
+    let fishery = game.fit_dock(pose(Kind::Dock, 300.0, 335.0, 0.0, -1.0));
+    assert!(fishery.dy > 0.9, "turned to face the land, its pier to the water: ({}, {})", fishery.dx, fishery.dy);
+    let i = game.place_built(fishery).unwrap();
+    let deck = game.buildings[i as usize].as_ref().unwrap().deck.clone();
+    let w = &game.world;
+    assert!(deck.iter().all(|&(x, y, c)| is_water(w.ground[w.idx(x as usize, y as usize)]) && w.cover[w.idx(x as usize, y as usize)] == c), "planks over the water");
+    let (west, east) = (deck.iter().filter(|p| p.0 < 290).count(), deck.iter().filter(|p| p.0 > 310).count());
+    assert!(west > 20 && east > 20, "along the edge both ways: {west} west, {east} east");
+    game.bulldoze(fishery.x, fishery.y).unwrap();
+    let w = &game.world;
+    assert!(deck.iter().all(|&(x, y, _)| w.cover[w.idx(x as usize, y as usize)] == C_NONE), "lifted with it");
+}
+
 /// The carpenter's targets grow with the people but stop at what is used:
 /// barrels the first BARRELS_COUNTED in each main store, carts CARTS_LOOSE
 /// and one for each logistics hauler, horse carts only for a logistics
