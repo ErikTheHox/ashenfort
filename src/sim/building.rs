@@ -957,21 +957,18 @@ impl Pose {
     /// if it has one.
     pub fn work_spots(&self) -> &'static [Spot] {
         match (self.kind, self.layout()) {
-            (Kind::Brewery, 1) => return &BREWERY3_SPOTS,
-            (Kind::Arrowsmith, 1) => return &ARROW_LANE_SPOTS,
-            _ => {}
-        }
-        match self.kind {
-            Kind::Smithy => &FORGE_SPOTS,
-            Kind::Weaponsmith => &ARMS_SPOTS,
-            Kind::Smelter => &SMELTER_SPOTS,
-            Kind::Carpenter => &CARPENTER_SPOTS,
-            Kind::Leatherworker => &TANNER_SPOTS,
-            Kind::Well => &WELL_SPOTS,
-            Kind::Mill => &MILL_SPOTS,
-            Kind::Brewery => &BREWERY_SPOTS,
-            Kind::Arrowsmith => &ARROW_SPOTS,
-            Kind::Bakery => &BAKERY_SPOTS,
+            (Kind::Smithy, _) => &FORGE_SPOTS,
+            (Kind::Weaponsmith, _) => &ARMS_SPOTS,
+            (Kind::Smelter, _) => &SMELTER_SPOTS,
+            (Kind::Carpenter, _) => &CARPENTER_SPOTS,
+            (Kind::Leatherworker, _) => &TANNER_SPOTS,
+            (Kind::Well, _) => &WELL_SPOTS,
+            (Kind::Mill, _) => &MILL_SPOTS,
+            (Kind::Brewery, 1) => &BREWERY3_SPOTS,
+            (Kind::Brewery, _) => &BREWERY_SPOTS,
+            (Kind::Arrowsmith, 1) => &ARROW_LANE_SPOTS,
+            (Kind::Arrowsmith, _) => &ARROW_SPOTS,
+            (Kind::Bakery, _) => &BAKERY_SPOTS,
             _ => &[],
         }
     }
