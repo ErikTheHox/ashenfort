@@ -1967,3 +1967,4 @@ Answered:
 2026-11-18 20:01 UTC  PR #88: Town buildings go to their quarter: industry together, food and barns by the farms and houses
 2026-11-18 20:06 UTC  PR #90: Town music: a day and a night tune
 2026-11-18 20:07 UTC  PR #89: Camps: no more flying horses
+2026-11-18 20:13 UTC  PR #91: Build menu: a Storage tab - barns, yards, logistics, armory and arrow supply
