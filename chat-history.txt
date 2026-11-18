@@ -1102,6 +1102,19 @@ actually stop hiring is not an issue
 2026-11-18 18:06 UTC
 right click to move, dont have a button for it, have a "disband" button instead. dont have a home button.
 
+2026-11-18 18:25 UTC
+The walls the first walls can be called "wooden walls" these are climbable cost like half a house per section, then there is some longer build time, they are earth works, thats why they are climbable. leave some space on the front where the "climbing" can happen like a forth of the wall. Then let them cast shadows. Solders should be able to go up there specially spearmen and swords men. horsed soldiers cant. make some fence towad the enemy. then we want a stone wall this one is not climbable, but should cost like 20 stones per section. Then each node the user places needs to be remembered, as i want ta ability to later go back and snap click to it so in wall mode make those points snappable. the wall can be clicked multiple times to create multiple lines each section should be bendable by the middle point like now. the gate worked well for that i tested. The towers can prtrude more on all sides. the fence or corners can be thicker make theq 3 corners have like squares filling them out even more outside the rest of the tower, also do the same in the middle of the edages add a boc this will be the "wall" fealing.
+
+2026-11-18 18:26 UTC
+Also the tooltip thing needs to go from the wall.
+
+2026-11-18 18:34 UTC
+Answered:
+  Wooden wall: Yes, as described (Recommended)
+  Stone wall: Only giants break it (Recommended)
+  Snap points: Every end and joint (Recommended)
+  Phases: Yes, in this order (Recommended)
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
@@ -1897,3 +1910,4 @@ try to solve the 2 problems
 2026-11-18 18:21 UTC  PR #80: Tannery: six coloured barrels instead of the vats
 2026-11-18 18:21 UTC  PR #79: Horses never fly; companies moved by right click and drawn out in a line
 2026-11-18 18:35 UTC  PR #81: Faster growth: twice the newcomers, raids every 2 days after the second
+2026-11-18 18:50 UTC  PR #82: Walls, phase 1: the wooden wall (earthwork)

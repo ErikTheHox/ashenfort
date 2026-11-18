@@ -2173,13 +2173,10 @@ impl Session {
                 for (pose, _) in &plan.gates {
                     self.draw_ghost(pose, ok, target);
                 }
-                // What it costs, or why it cannot be built.
-                let wood = plan.sections.len() as u32 * plan.kind.wood_cost() + plan.gates.len() as u32 * Kind::Gate.wood_cost();
-                let gates = if plan.gates.is_empty() { String::new() } else { format!(" - {} GATEHOUSE{}", plan.gates.len(), if plan.gates.len() > 1 { "S" } else { "" }) };
-                note = Some(match plan.error {
-                    Some(why) => (why.to_string(), WARN),
-                    None => (format!("{} {:.0} PX - {} SECTIONS{gates} - {wood} WOOD", plan.kind.name(), plan.len, plan.sections.len()), if wood > self.game.wood { WARN } else { INK }),
-                });
+                // Why it cannot be built, if it cannot (no tooltip otherwise).
+                if let Some(why) = plan.error {
+                    note = Some((why.to_string(), WARN));
+                }
             }
             // The markers of a wall being drawn out: its ends, and the one
             // halfway that bends it.

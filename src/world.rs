@@ -169,12 +169,15 @@ pub const M_MOAT: u8 = 109;
 /// A storage yard's trodden floor: open all round, stood on to fetch and
 /// stack, but dear to walk across, so nobody takes a way through it.
 pub const M_YARD: u8 = 110;
-pub const MATERIALS: usize = 111;
+/// A wooden wall's earth bank: the slope on its outer face, where the dead
+/// climb, and its foot.
+pub const M_RAMPART: u8 = 111;
+pub const MATERIALS: usize = 113;
 
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]
 pub fn is_wall(c: u8) -> bool {
-    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE)
+    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE | M_RAMPART) || c == M_RAMPART + 1
 }
 
 /// Does this cover stand up from the ground - a building, not its garden?

@@ -257,11 +257,17 @@ pub fn raster(samples: &[Sample], width: f32) -> Vec<Px> {
         .collect()
 }
 
-/// What a band pixel is made of: stakes in the outer WALL_FACE of each
-/// side, every other one catching the light; between them the walkway, a
-/// plank across every third pixel along.
-pub fn material(s: f32, d: f32, width: f32) -> u8 {
-    if d.abs() > width / 2.0 - WALL_FACE {
+/// What a band pixel of a wooden wall is made of, `d` across from the
+/// middle and `outside` the side that faces the dead: from the outside in,
+/// the earth bank's slope (a quarter of the width, where the dead climb, its
+/// foot darker), the palisade fence of stakes along its top - every other
+/// one catching the light - the walkway, a plank across every third pixel
+/// along, and the stakes facing the inside.
+pub fn material(s: f32, d: f32, width: f32, outside: f32) -> u8 {
+    let (half, o) = (width / 2.0, d * outside);
+    if o > half - width / 4.0 {
+        if o > half - 1.5 { M_RAMPART + 1 } else { M_RAMPART }
+    } else if o > half - width / 4.0 - WALL_FACE || o < -(half - WALL_FACE) {
         if (s.floor() as i32).rem_euclid(2) == 0 { M_STAKE } else { M_STAKE_LIT }
     } else if (s.floor() as i32).rem_euclid(3) == 0 {
         // The seams between the walkway's planks.
@@ -274,6 +280,9 @@ pub fn material(s: f32, d: f32, width: f32) -> u8 {
 /// The tips of the stakes on the outside face, sticking out a pixel here
 /// and there so the line reads as built by hand: the extra pixels, as
 /// (s, d) with |d| past the band.
+/// (Stake tips past the band: none now the bank's slope is the outer face.)
+const WALL_TIPS: bool = false;
+
 pub fn stake_tips(samples: &[Sample], width: f32, outside: f32, seed: u32) -> Vec<(f32, f32)> {
     samples
         .iter()
@@ -659,7 +668,7 @@ impl Game {
         // The band, less what is rock, water or wall already.
         let band = raster(&samples, wid);
         let mut tips: std::collections::HashSet<(u16, u16)> = Default::default();
-        if kind == Kind::Wall {
+        if kind == Kind::Wall && WALL_TIPS {
             // The stake tips on the outside face.
             let seed = hash2(samples[0].x as u32, samples[0].y as u32, 0x58);
             for (s, d) in stake_tips(&samples, wid, outside, seed) {
@@ -704,7 +713,7 @@ impl Game {
             let m = if kind == Kind::Moat {
                 if d.abs() < half - 1.5 { M_MOAT } else { M_SITE }
             } else {
-                material(s, d, wid)
+                material(s, d, wid, outside)
             };
             parts[k].push((x, y, m, along));
         };
