@@ -207,10 +207,12 @@ pub struct Game {
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
     pub raids: bool,
-    /// Villagers and soldiers the dead have killed, and buildings burnt down.
+    /// Villagers and soldiers the dead have killed, buildings burnt down,
+    /// and buildings and wall sections giants have smashed.
     pub killed: u32,
     pub fallen: u32,
     pub burnt: u32,
+    pub smashed: u32,
     pub hall: Option<u16>,
     /// Buildings still under construction.
     pub sites: Vec<u16>,
@@ -435,6 +437,7 @@ impl Game {
             killed: 0,
             fallen: 0,
             burnt: 0,
+            smashed: 0,
             hall: None,
             sites: Vec::new(),
             autonomy: true,
@@ -599,6 +602,7 @@ impl Game {
         // The day turns at midnight, and with it everyone's age.
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
+            self.nearer_hands();
         }
         if tick % 20 == 13 {
             self.drain_marshes();
@@ -678,7 +682,7 @@ impl Game {
                 self.market = Some(i as u16);
             }
             // (A mine with its own horse cart carries its own.)
-            let own_cart = b.kind().quarries().is_some() && (b.horses as u32 > HORSES_PER_MINE || b.cart_away);
+            let own_cart = b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin || b.cart_away);
             // (Only a load a store has room for: one that cannot be taken
             // anywhere waits off the list, or every errand would look at it.)
             if (output_of(b).is_some_and(|c| fetch(c, b.stored)) && !own_cart) || fetch(Cargo::Wood, b.felled) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y)) {
@@ -862,6 +866,8 @@ impl Game {
                 let b = self.buildings[i].as_ref().filter(|b| b.built)?;
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
+                    // A woodcutter's hut: a horse for its timber wagon.
+                    Kind::Woodcutter => MINE_CART_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     // A war stable: a horse for every rider still to be raised.
                     Kind::WarStable => self.to_raise(i as u16),
@@ -912,7 +918,7 @@ impl Game {
             self.tally(Cargo::Grain, 0, grain);
             let fed = grazing || hay + grain == horses;
             total += horses;
-            if fed && kind.quarries().is_none() && kind != Kind::WarStable {
+            if fed && kind.own_cart().is_none() && kind != Kind::WarStable {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
             }
             if let Some(b) = self.buildings[i].as_mut() {
@@ -951,7 +957,7 @@ impl Game {
     /// for its cart, and one for every horse cart, less the spare ones.
     pub fn horses_wanted(&self) -> u32 {
         let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u32;
-        let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter(|(_, b)| b.built && b.kind().quarries().is_some()).map(|(i, b)| (HORSES_PER_MINE + MINE_CART_HORSES).saturating_sub(b.horses as u32 + b.cart_away as u32 + coming(i))).sum();
+        let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter_map(|(i, b)| b.kind().own_cart().filter(|_| b.built).map(|gin| (gin + MINE_CART_HORSES).saturating_sub(b.horses as u32 + b.cart_away as u32 + coming(i)))).sum();
         let carts = (self.horse_carts + self.carts_out[1]).saturating_sub(self.spare_horses);
         at_mines + carts
     }
@@ -1342,6 +1348,7 @@ impl Game {
             serial: self.next_serial,
             style,
             built: false,
+            broken: false,
             progress: 0,
             builders: 0,
             heat: 0,
@@ -1606,6 +1613,7 @@ impl Game {
     pub fn finish(&mut self, idx: u16) {
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
         b.built = true;
+        b.broken = false;
         b.progress = b.kind().build_work();
         b.builders = 0;
         b.since = self.clock.day();

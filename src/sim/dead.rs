@@ -1,6 +1,8 @@
 //! The dead: skeletons that come out of the forest in small groups and walk
 //! slowly in on the town hall, cutting down whoever they meet and setting
 //! light to the buildings they pass. A building on fire burns slowly down.
+//! From the fourth raid giants may walk with them: they club down the walls
+//! the skeletons climb, and smash what the skeletons would burn.
 
 use super::building::{Kind, NONE};
 use super::nav::{DIR_GOAL, DIR_NONE, DIRS};
@@ -33,6 +35,9 @@ pub struct Skeleton {
     /// Turned toward, and whether it is striking (for the picture).
     pub look: (f32, f32),
     pub striking: bool,
+    /// A giant (GIANT_HP): it does not climb a wall but clubs it down, and
+    /// smashes buildings rather than setting them alight.
+    pub giant: bool,
 }
 
 impl Game {
@@ -58,8 +63,31 @@ impl Game {
             let a = k as f32 * 2.4;
             let id = self.next_skeleton;
             self.next_skeleton += 1;
-            self.skeletons.push(Skeleton { id, x: x + a.cos() * 6.0, y: y + a.sin() * 6.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false });
+            self.skeletons.push(Skeleton { id, x: x + a.cos() * 6.0, y: y + a.sin() * 6.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, giant: false });
         }
+        // The giants walk at the back.
+        for k in 0..self.giants_in(self.raids_sent) {
+            let id = self.next_skeleton;
+            self.next_skeleton += 1;
+            let (gx, gy) = (x + (k as f32 * 2.1).cos() * 14.0, y + (k as f32 * 2.1).sin() * 14.0);
+            self.skeletons.push(Skeleton { id, x: gx, y: gy, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, giant: true });
+        }
+    }
+
+    /// How many giants raid `wave` (the first is 1) brings: none before
+    /// GIANTS_FROM; then GIANT_ROLLS chances, one more every GIANT_ROLL_EVERY
+    /// raids, each a giant by a chance growing raid by raid - so none is
+    /// certain on any one raid, and several may come at once - and from
+    /// GIANT_ALWAYS on, at least one. The same for a map every time.
+    pub fn giants_in(&self, wave: u32) -> u32 {
+        if wave < GIANTS_FROM {
+            return 0;
+        }
+        let on = wave - GIANTS_FROM;
+        let chance = (GIANT_CHANCE + on as f32 * GIANT_CHANCE_GROW).min(GIANT_CHANCE_MOST);
+        let rolls = GIANT_ROLLS + on / GIANT_ROLL_EVERY;
+        let giants = (0..rolls).filter(|&k| hash01(self.world.seed ^ 0x6142, wave, k) < chance).count() as u32;
+        if wave >= GIANT_ALWAYS { giants.max(1) } else { giants }
     }
 
     /// The day the dead first come: mid-autumn, the first that falls once the
@@ -190,6 +218,11 @@ impl Game {
         let before = skeletons.len();
         for s in skeletons.iter().filter(|s| s.hp == 0) {
             self.leave_remains(s.x, s.y, true);
+            // (A giant's bones lie in a great heap.)
+            if s.giant {
+                self.leave_remains(s.x + 3.0, s.y + 1.0, true);
+                self.leave_remains(s.x - 2.0, s.y + 3.0, true);
+            }
         }
         skeletons.retain(|s| s.hp > 0);
         self.slain += (before - skeletons.len()) as u32;
@@ -197,8 +230,10 @@ impl Game {
     }
 
     fn step_skeleton(&mut self, s: &mut Skeleton) {
+        let (swing, reach) = if s.giant { (GIANT_SWING, GIANT_REACH) } else { (STRIKE_TICKS, STRIKE_REACH) };
         s.wait = s.wait.saturating_sub(1);
-        s.striking = s.wait > STRIKE_TICKS - 6;
+        // (A blade flashes past; a club is brought down over a third of the swing.)
+        s.striking = s.wait > swing - if s.giant { GIANT_SWING / 3 } else { 6 };
         if (self.clock.tick + s.id as u64).is_multiple_of(10) {
             s.prey = self.nearest_prey(s.x, s.y);
         }
@@ -214,10 +249,10 @@ impl Game {
         if let Some((px, py)) = at {
             s.look = (px, py);
             let d = (px - s.x).hypot(py - s.y);
-            if d <= STRIKE_REACH {
+            if d <= reach {
                 if s.wait == 0 {
-                    s.wait = STRIKE_TICKS;
-                    self.strike(s.prey);
+                    s.wait = swing;
+                    self.strike(s.prey, s.giant);
                 }
                 return;
             }
@@ -230,10 +265,24 @@ impl Game {
         let c = CELL as f32;
         let (cx, cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
         let dir = self.dead_far.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
-        if s.wait == 0
-            && let Some(b) = self.building_beside(s.x, s.y)
+        if s.giant {
+            // A giant stands at a building beside it, or a wall in its way,
+            // and clubs it till it falls.
+            if let Some(b) = self.building_beside(s.x, s.y, true) {
+                s.look = self.buildings[b as usize].as_ref().map_or(s.look, |b| match b.line.as_deref() {
+                    Some(p) => p.px.iter().min_by(|a, c| ((a.0 as f32 - s.x).hypot(a.1 as f32 - s.y)).total_cmp(&(c.0 as f32 - s.x).hypot(c.1 as f32 - s.y))).map_or((b.pose.x, b.pose.y), |&(x, y, ..)| (x as f32, y as f32)),
+                    None => (b.pose.x, b.pose.y),
+                });
+                if s.wait == 0 {
+                    s.wait = swing;
+                    self.batter(b);
+                }
+                return;
+            }
+        } else if s.wait == 0
+            && let Some(b) = self.building_beside(s.x, s.y, false)
         {
-            s.wait = STRIKE_TICKS;
+            s.wait = swing;
             s.look = self.buildings[b as usize].as_ref().map_or(s.look, |b| (b.pose.x, b.pose.y));
             self.set_alight(b);
         }
@@ -251,12 +300,65 @@ impl Game {
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
         // The way leads through gates; the dead stop at them, and strike.
         let d = (tx - s.x).hypot(ty - s.y).max(0.01);
-        let pace = SKELETON_SPEED * self.climb_pace(s.x, s.y);
+        let pace = self.pace(s);
         let (nx, ny) = (s.x + (tx - s.x) / d * pace, s.y + (ty - s.y) / d * pace);
-        if !self.walled(nx, ny) {
+        if !self.blocked(s.giant, nx, ny) {
             (s.x, s.y) = (nx, ny);
         }
         s.look = (tx, ty);
+    }
+
+    /// How far one of the dead gets on in a tick here.
+    fn pace(&self, s: &Skeleton) -> f32 {
+        (if s.giant { GIANT_SPEED } else { SKELETON_SPEED }) * self.climb_pace(s.x, s.y)
+    }
+
+    /// Can one of the dead not step here: into a building - or, for a giant,
+    /// onto a wall, which it does not climb.
+    fn blocked(&self, giant: bool, x: f32, y: f32) -> bool {
+        self.walled(x, y) || giant && is_wall(self.world.cover[self.world.idx(x as usize, y as usize)])
+    }
+
+    /// A giant's blow on a building: GIANT_BLOW of its build work knocked
+    /// off. A wall's section or a gatehouse with nothing left standing is a
+    /// gap - a site again, `broken`, which the builders raise before any
+    /// other; anything else falls to a ruin. (Each soldier up on a section
+    /// as it falls comes down with it.)
+    pub(super) fn batter(&mut self, b: u16) {
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
+        let work = bd.kind().build_work();
+        bd.progress = bd.progress.saturating_sub(((work as f32 * GIANT_BLOW) as u32).max(1));
+        if !bd.kind().laid() {
+            if bd.progress == 0 {
+                let pose = bd.pose;
+                if self.bulldoze(pose.x, pose.y).is_ok() {
+                    self.smashed += 1;
+                    self.leave_ruin(pose);
+                }
+            }
+            return;
+        }
+        if bd.built && bd.progress > 0 {
+            return;
+        }
+        let fell = bd.built;
+        (bd.built, bd.broken) = (false, true);
+        let (pose, style, progress, piece) = (bd.pose, bd.style, bd.progress as f32 / work as f32, bd.line.clone());
+        match piece.as_deref() {
+            Some(p) => p.stamp(&mut self.world, progress),
+            None => pose.stamp(&mut self.world, style, progress, 0),
+        }
+        if fell {
+            self.smashed += 1;
+            self.sites.push(b);
+            self.rebuild_nav_around(&pose);
+            self.nav_dirty = true;
+            if let Some(p) = piece.as_deref() {
+                for m in self.soldiers.iter_mut().filter(|m| m.up.is_some_and(|u| u.line == p.line) && p.holds(m.x as i32, m.y as i32)) {
+                    m.up = None;
+                }
+            }
+        }
     }
 
     /// How fast the dead get on here: a crawl climbing a wall, slow wading a
@@ -288,12 +390,12 @@ impl Game {
     fn shamble(&self, s: &mut Skeleton, to: (f32, f32)) -> bool {
         let (dx, dy) = (to.0 - s.x, to.1 - s.y);
         let d = dx.hypot(dy).max(0.01);
-        let pace = SKELETON_SPEED * self.climb_pace(s.x, s.y);
+        let pace = self.pace(s);
         let (sx, sy) = (dx / d * pace, dy / d * pace);
         let along = (pace * dx.signum(), pace * dy.signum());
         s.look = to;
         for (mx, my) in [(sx, sy), (along.0, 0.0), (0.0, along.1)] {
-            if (mx != 0.0 || my != 0.0) && !self.barred(s.x + mx, s.y + my) {
+            if (mx != 0.0 || my != 0.0) && !self.barred(s.giant, s.x + mx, s.y + my) {
                 (s.x, s.y) = (s.x + mx, s.y + my);
                 return true;
             }
@@ -301,32 +403,40 @@ impl Game {
         false
     }
 
-    /// Is this pixel inside a building? (A wall the dead climb, and a moat
-    /// they wade; a gatehouse stops them, and they strike it.)
+    /// Is this pixel inside a building? (A wall the dead climb, a moat they
+    /// wade, and a wall's trench they walk through; a gatehouse stops them,
+    /// and they strike it.)
     fn walled(&self, x: f32, y: f32) -> bool {
         !self.world.inside(x as i32, y as i32) || {
             let c = self.world.cover[self.world.idx(x as usize, y as usize)];
-            stands_up(c) && !(is_wall(c) && c != M_GATE) && c != M_MOAT
+            stands_up(c) && !(is_wall(c) && c != M_GATE) && c != M_MOAT && c != M_TRENCH
         }
     }
 
-    /// Off the way, going straight: a building, or water (but for a bridge)
-    /// or a mountain, none of which the dead wade or climb.
-    fn barred(&self, x: f32, y: f32) -> bool {
-        self.walled(x, y) || {
+    /// Off the way, going straight: a building (or, for a giant, a wall), or
+    /// water (but for a bridge) or a mountain, none of which the dead wade
+    /// or climb.
+    fn barred(&self, giant: bool, x: f32, y: f32) -> bool {
+        self.blocked(giant, x, y) || {
             let i = self.world.idx(x as usize, y as usize);
             !passable(self.world.ground[i]) && !is_bridge(self.world.cover[i])
         }
     }
 
-    /// The building, if any, within reach of a skeleton here.
-    fn building_beside(&self, x: f32, y: f32) -> Option<u16> {
-        let r = STRIKE_REACH + 1.0;
-        [(r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)]
-            .into_iter()
-            .filter(|&(dx, dy)| self.walled(x + dx, y + dy))
+    /// The building, if any, within reach of one of the dead here: for a
+    /// skeleton one that will burn and is not burning yet; for a giant one it
+    /// can club down - a wall's section or a gatehouse with some of it
+    /// standing, or anything that would burn - near or at the club's reach,
+    /// all round.
+    fn building_beside(&self, x: f32, y: f32, giant: bool) -> Option<u16> {
+        const WAYS: [(f32, f32); 8] = [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)];
+        let (reaches, ways): (&[f32], &[(f32, f32)]) = if giant { (&[3.0, GIANT_REACH], &WAYS) } else { (&[STRIKE_REACH + 1.0], &[WAYS[0], WAYS[2], WAYS[4], WAYS[6]]) };
+        let breaks = |b: &Building| if giant { b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || burns(b.kind())) } else { b.burning == 0 && burns(b.kind()) };
+        ways.iter()
+            .flat_map(|&(ux, uy)| reaches.iter().map(move |&r| (ux * r, uy * r)))
+            .filter(|&(dx, dy)| self.world.inside((x + dx) as i32, (y + dy) as i32) && self.blocked(giant, x + dx, y + dy))
             .filter_map(|(dx, dy)| self.building_at(x + dx, y + dy))
-            .find(|&b| self.buildings[b as usize].as_ref().is_some_and(|b| b.burning == 0 && burns(b.kind())))
+            .find(|&b| self.buildings[b as usize].as_ref().is_some_and(breaks))
     }
 
     /// The nearest villager or soldier out in the open within SKELETON_SIGHT
@@ -349,8 +459,9 @@ impl Game {
         best.0
     }
 
-    /// A blow: a villager falls to it, a soldier is wounded and falls to SOLDIER_WOUNDS.
-    fn strike(&mut self, prey: Prey) {
+    /// A blow: a villager falls to it, a soldier is wounded (by a giant
+    /// GIANT_WOUNDS times) and falls to their toughness.
+    fn strike(&mut self, prey: Prey, giant: bool) {
         match prey {
             Prey::Villager(id) => {
                 if let Some(n) = self.npcs.iter_mut().find(|n| n.id == id && n.state != State::Gone) {
@@ -363,7 +474,7 @@ impl Game {
             }
             Prey::Soldier(id) => {
                 let Some(k) = self.soldiers.iter().position(|m| m.id == id) else { return };
-                self.soldiers[k].wounds += 1;
+                self.soldiers[k].wounds = self.soldiers[k].wounds.saturating_add(if giant { GIANT_WOUNDS } else { 1 });
                 if self.soldiers[k].wounds >= self.soldiers[k].toughness() {
                     let m = self.soldiers.swap_remove(k);
                     self.discharge_fallen(&m);

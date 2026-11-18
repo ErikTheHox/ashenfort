@@ -460,7 +460,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
                 // (A site's bare earth lies flat.)
-                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_MOAT)) || w.ground[j] == G_MOUNTAIN || (k == 0 && w.canopy[j] != 0)
+                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_TRENCH | M_MOAT)) || w.ground[j] == G_MOUNTAIN || (k == 0 && w.canopy[j] != 0)
             }
         });
         if shaded {
@@ -891,7 +891,7 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         marks.push((b.pose.x, b.pose.y, big + 1, [40, 90, 190]));
     }
     marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
-    marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, big - 1, THEIRS)));
+    marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, if d.giant { big + 1 } else { big - 1 }, THEIRS)));
     // Every ring first, then every middle: a crowd reads as one patch of
     // colour with a dark edge, not as a dark blot.
     for ring in [true, false] {
@@ -916,13 +916,21 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let z = cam.zoom;
     for s in game.skeletons.iter().filter(|s| w.inside(s.x as i32, s.y as i32)) {
         let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y);
-        if fx < -8 || fy < -8 || fx > frame.w as i32 + 7 || fy > frame.h as i32 + 7 {
+        if fx < -14 || fy < -14 || fx > frame.w as i32 + 13 || fy > frame.h as i32 + 13 {
+            continue;
+        }
+        let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
+        let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+        if s.giant {
+            // How far the club has come down: 0 held up over the shoulder, 1 struck.
+            let swing = crate::config::GIANT_SWING;
+            let down = if s.striking { (swing - s.wait) as f32 / (swing / 3) as f32 } else { 0.0 };
+            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0) as u32;
+            draw_giant(frame, fx, fy, face, down.min(1.0), step, z);
             continue;
         }
         let (head, body): (Rgb, Rgb) = ([232, 228, 212], [196, 190, 172]);
         if 4 / z >= 4 {
-            let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
-            let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
             let act = if s.striking { Act::Slash } else { Act::Walk };
             let (frames, fps) = act.frames();
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6) as u32 % frames;
@@ -936,6 +944,91 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
         }
     }
+}
+
+/// A giant seen from straight above, about three times a villager: a
+/// shadow, broad grey shoulders edged dark, a bald head, the left arm
+/// swinging as it walks, and a club in the right hand - held up over the
+/// shoulder, and brought down in front as `down` goes from 0 to 1. Further
+/// out, a grey blot.
+fn draw_giant(frame: &mut Frame, x: i32, y: i32, face: u8, down: f32, step: u32, z: i32) {
+    const SKIN: Rgb = [130, 128, 112];
+    const BACK: Rgb = [104, 102, 90];
+    const EDGE: Rgb = [58, 56, 50];
+    const HEAD: Rgb = [176, 168, 144];
+    const CLUB: Rgb = [110, 78, 48];
+    const KNOB: Rgb = [70, 50, 32];
+    if z >= 2 {
+        let r = (6 / z).max(1);
+        for v in -r / 2..=r / 2 {
+            for u in -r..=r {
+                frame.put(x + u, y + v, if v < 0 { HEAD } else { SKIN });
+            }
+        }
+        return;
+    }
+    // Its shadow on the ground, a little to the south-east.
+    for v in -3..=4 {
+        for u in -6..=7 {
+            if (u * u * 12 + v * v * 36) as f32 <= 440.0 {
+                frame.blend(x + u + 1, y + v + 2, [0, 0, 0], 90);
+            }
+        }
+    }
+    let (fx, fy) = figure::forward(face);
+    // (Its right hand: to the left of the way it faces, seen from above.)
+    let (rx, ry) = (-fy, fx);
+    let mut put = |u: i32, v: i32, c: Rgb| frame.put(x + u * rx + v * fx, y + u * ry + v * fy, c);
+    // The arms first, under the shoulders: the left swinging as it walks,
+    // the right forward to the club.
+    let swing = if step % 2 == 0 { 1 } else { -1 };
+    for v in -1..=1 {
+        put(-7, v + swing, SKIN);
+        put(-8, v + swing, EDGE);
+        put(7, v, SKIN);
+        put(8, v, EDGE);
+    }
+    // Shoulders and back, edged dark, darker behind.
+    for v in -4..=4 {
+        for u in -7..=7 {
+            let inside = |u: i32, v: i32| u * u * 12 + v * v * 36 <= 440;
+            if !inside(u, v) {
+                continue;
+            }
+            let edge = !inside(u + 1, v) || !inside(u - 1, v) || !inside(u, v + 1) || !inside(u, v - 1);
+            put(u, v, if edge { EDGE } else if v < 0 { BACK } else { SKIN });
+        }
+    }
+    // The bald head, ringed in shadow, a little forward of the middle.
+    for v in -2..=4 {
+        for u in -3..=3 {
+            let d = u * u + (v - 1) * (v - 1);
+            if d <= 3 {
+                put(u, v, HEAD);
+            } else if d <= 6 {
+                put(u, v, EDGE);
+            }
+        }
+    }
+    // The club: from the right hand, back over the shoulder at rest, swung
+    // over in an arc to lie on the ground in front - two pixels thick, a
+    // heavy knob at the end.
+    let angle = std::f32::consts::PI * down;
+    let (ca, sa) = (angle.cos(), angle.sin());
+    let (hu, hv) = (7.0, 0.0);
+    let at = |k: f32| ((hu + sa * k * 0.35).round() as i32, (hv - ca * k).round() as i32);
+    for k in 1..=7 {
+        let (u, v) = at(k as f32);
+        put(u, v, CLUB);
+        put(u + 1, v, CLUB);
+    }
+    let (ku, kv) = at(9.0);
+    for dv in -1..=1 {
+        for du in -1..=1 {
+            put(ku + du, kv + dv, if du == 0 && dv == 0 { CLUB } else { KNOB });
+        }
+    }
+    put(7, 0, HEAD);
 }
 
 /// Arrows in flight: a dark shaft and a pale head, along the way they fly.
@@ -1692,12 +1785,13 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             }
         }
     }
-    // A mine's own horse cart, parked at its side with its horse hitched,
-    // while it is home.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some() && !b.cart_away && b.horses as u32 > HORSES_PER_MINE) {
-        let v = b.kind().front() + 9.0;
-        let (cx, cy) = b.pose.world(12.0, v);
-        let (hx, hy) = b.pose.world(23.0, v);
+    // A mine's own horse cart, or a woodcutter's timber wagon, parked at its
+    // side with its horse hitched, while it is home.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
+        let (u, v) = if b.kind() == Kind::Woodcutter { (-14.0, b.kind().front() + 6.0) } else { (12.0, b.kind().front() + 9.0) };
+        let side = if b.kind() == Kind::Woodcutter { -11.0 } else { 11.0 };
+        let (cx, cy) = b.pose.world(u, v);
+        let (hx, hy) = b.pose.world(u + side, v);
         let along = (hy - cy).atan2(hx - cx);
         sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
         horse(frame, hx, hy, along);
@@ -1717,7 +1811,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         horse(frame, n.x - ux * back, n.y - uy * back, uy.atan2(ux));
     }
     // Horses kept at a logistics center stand at its rail, nose to the hay,
-    // four at most (those out with a horse cart are drawn with it).
+    // eight at most (those out with a horse cart are drawn with it).
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
         let here = b.horses as u32;
         let tied = here.min(crate::sim::building::RAIL_SPOTS.len() as u32);

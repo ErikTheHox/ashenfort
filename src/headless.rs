@@ -497,7 +497,7 @@ pub fn run(args: &Args) {
             game.put(center, Cargo::HorseCarts, 2);
             game.put(center, Cargo::Carts, 2);
             if let Some(b) = game.buildings[center as usize].as_mut() {
-                b.horses = 6;
+                b.horses = 10;
             }
             for _ in 0..DAY_TICKS + DAY_TICKS / 4 {
                 game.tick();
@@ -794,7 +794,7 @@ pub fn run(args: &Args) {
             // The war map, zoomed out: a raid party coming in from the east.
             for k in 0..14 {
                 let a = k as f32 * 2.4;
-                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false });
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, giant: false });
             }
             let wide = Camera { x: 620.0, y: 512.0, zoom: 4 };
             let noon = |game: &mut Game, day: u64| game.clock.tick = day * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
@@ -905,6 +905,73 @@ pub fn run(args: &Args) {
             let mut frame = Frame::new(240, 135);
             renderer.render(&game, &Camera { x: 256.0, y: 225.0, zoom: 2 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("flip.png"), 6);
+        }
+        "giants" => {
+            // A giant and four skeletons come at a wall sealed against rock
+            // at both ends: on the way, the club brought down on the wall, the
+            // gap with the dead coming through, and the builders raising it
+            // again once they are gone.
+            use crate::sim::dead::{Prey, Skeleton};
+            let mut world = World::blank(512);
+            for y in 180..320usize {
+                for x in (0..80usize).chain(432..512) {
+                    world.ground[y * 512 + x] = crate::world::G_MOUNTAIN;
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: -1.0 });
+            for x in [180.5, 330.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 330.5, dx: 0.0, dy: -1.0 });
+            }
+            game.add_settlers(20);
+            game.set_stock(Cargo::Food, 2000);
+            game.set_stock(Cargo::Wood, 300);
+            let plan = game.plan_line(Kind::Wall, (90.0, 250.0), None, (422.0, 250.0), false);
+            let _ = game.place_line(plan, true);
+            for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
+                game.tick();
+            }
+            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, giant };
+            game.skeletons.push(dead(0, 256.0, 170.0, true));
+            for k in 0..4 {
+                game.skeletons.push(dead(1 + k, 240.0 + k as f32 * 9.0, 158.0, false));
+            }
+            let mut frame = Frame::new(160, 90);
+            let mut snap = |game: &Game, name: &str, at: (f32, f32)| {
+                renderer.render(game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            };
+            let giant = |game: &Game| game.skeletons.iter().find(|s| s.giant).map(|s| (s.x, s.y));
+            for _ in 0..300 {
+                game.tick();
+            }
+            snap(&game, "giants_approach", giant(&game).unwrap_or((256.0, 200.0)));
+            // Mid-blow at the wall.
+            for _ in 0..4000 {
+                game.tick();
+                if game.skeletons.iter().any(|s| s.giant && s.striking && s.wait < GIANT_SWING - 20) {
+                    break;
+                }
+            }
+            snap(&game, "giants_club", giant(&game).unwrap_or((256.0, 240.0)));
+            for _ in 0..4000 {
+                game.tick();
+                if giant(&game).is_some_and(|g| g.1 > 268.0) {
+                    break;
+                }
+            }
+            snap(&game, "giants_breach", (256.0, 255.0));
+            // The dead gone, on till the builders have a broken section half up.
+            game.skeletons.clear();
+            for _ in 0..2 * DAY_TICKS {
+                game.tick();
+                if game.buildings.iter().flatten().any(|b| b.broken && b.progress * 2 > b.kind().build_work()) {
+                    break;
+                }
+            }
+            snap(&game, "giants_repair", (256.0, 255.0));
+            println!("smashed {}, broken sections left {}", game.smashed, game.buildings.iter().flatten().filter(|b| b.broken).count());
         }
         "walls" => {
             // Walls as lines: one straight with a gatehouse cut in, villagers

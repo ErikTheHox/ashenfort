@@ -322,7 +322,7 @@ pub const START_BARRELS: u32 = 10;
 /// carts for one in CART_PEOPLE and horse carts for one in HORSE_CART_PEOPLE.
 pub const CARPENTER_PEOPLE: usize = 40;
 pub const CART_PEOPLE: u32 = 25;
-pub const HORSE_CART_PEOPLE: u32 = 60;
+pub const HORSE_CART_PEOPLE: u32 = 30;
 /// A hauler with a cart carries CART_LOADS times as much; with a horse cart
 /// HORSE_CART_LOADS times, at HORSE_CART_PACE. A horse cart needs one of
 /// the spare horses - those not at a mine's gin - fed that day.
@@ -634,6 +634,34 @@ pub const STRIKE_REACH: f32 = 4.0;
 pub const STRIKE_TICKS: u16 = 60;
 pub const SOLDIER_WOUNDS: u8 = 3;
 pub const SKELETON_HP: u8 = 3;
+
+/// Giants (`sim/dead.rs`): one of the dead, many times as hard to bring
+/// down, who does not climb a wall but clubs it down, and smashes buildings
+/// rather than setting them alight.
+pub const GIANT_HP: u8 = 40;
+/// From raid GIANTS_FROM on (the first is 1) a raid may bring giants:
+/// GIANT_ROLLS chances, one more every GIANT_ROLL_EVERY raids, each one a
+/// giant with a chance that starts at GIANT_CHANCE and grows by
+/// GIANT_CHANCE_GROW a raid, up to GIANT_CHANCE_MOST. From raid GIANT_ALWAYS
+/// on at least one comes.
+pub const GIANTS_FROM: u32 = 4;
+pub const GIANT_ROLLS: u32 = 2;
+pub const GIANT_ROLL_EVERY: u32 = 6;
+pub const GIANT_CHANCE: f32 = 0.25;
+pub const GIANT_CHANCE_GROW: f32 = 0.05;
+pub const GIANT_CHANCE_MOST: f32 = 0.9;
+pub const GIANT_ALWAYS: u32 = 16;
+/// Pixels a tick: about half a skeleton's pace.
+pub const GIANT_SPEED: f32 = 0.18;
+/// Ticks between blows of its club, and how far the club reaches.
+pub const GIANT_SWING: u16 = 100;
+pub const GIANT_REACH: f32 = 7.0;
+/// The share of a building's build work one blow knocks off.
+pub const GIANT_BLOW: f32 = 0.125;
+/// Wounds one blow gives a soldier (a skeleton's gives one).
+pub const GIANT_WOUNDS: u8 = 2;
+/// No one works on a site with one of the dead within this of it.
+pub const REPAIR_SAFE: f32 = FEAR_RADIUS;
 /// A building the dead set alight burns for BURN_TICKS, charring as it
 /// goes (a step every BURN_STEP ticks), and is gone. Stone does not burn:
 /// the town hall and the armory.
@@ -1022,6 +1050,12 @@ pub const PLAN_FLOOR: [u32; 5] = [100, 200, 80, 30, 0];
 pub const PLAN_FOCUS: (f32, f32) = (0.25, 3.0);
 pub const TARGET_SPREAD: f32 = 0.5;
 pub const TARGET_KEEP: f32 = 2.0;
+/// Once a day the nearer worker takes over: two of a trade swap workplaces
+/// when each walk gets at least SWAP_GAIN px shorter, and a free villager
+/// living COMMUTE_GAIN px nearer a workplace than its furthest worker takes
+/// that worker's place.
+pub const SWAP_GAIN: f32 = 8.0;
+pub const COMMUTE_GAIN: f32 = 60.0;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
 pub const PLANT_TICKS: u32 = 200;

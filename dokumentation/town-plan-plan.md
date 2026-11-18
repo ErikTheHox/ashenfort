@@ -1,6 +1,6 @@
 # The town plan: soft production targets, focus sliders and work that ends (research, 2026-11-18)
 
-Status: **decided 2026-11-18**; phases 1 to 3 built (*Outcome* at the end): option B, a wide curve with
+Status: **built 2026-11-18**, all four phases (*Outcome* at the end): option B, a wide curve with
 one worker kept on, present workers on the cards, the nearer worker takes over (*Decisions*,
 *Phases* at the end).
 
@@ -262,3 +262,11 @@ Option A, plus a **town plan panel** opened from the town hall:
   rule in `settle` after the garrisons' first smiths), while there are jobless villagers to work
   it. Bench 1.9 ms a tick. Tests: `a_war_focus_raises_the_aims_for_what_arms_take`,
   `villagers_found_another_workshop_the_plan_is_short_of`.
+- Phase 4 (2026-11-18): the nearer worker takes over, once a day at midnight (`nearer_hands`):
+  same-trade swaps when both walks get `SWAP_GAIN` shorter, and a free villager living
+  `COMMUTE_GAIN` nearer than a workplace's furthest worker takes that place. Not built as planned:
+  hiring itself still goes by the villager's nearest workplace (`assign`); the midnight
+  take-over brings a nearer free villager in within a day, without rewriting `assign`. Reach is
+  judged from the home's door, as in hiring (from the middle of the house the way-finding field
+  never reaches - the first try swapped nobody). Bench 1.7 ms a tick. Test:
+  `workers_living_by_each_others_work_swap`.

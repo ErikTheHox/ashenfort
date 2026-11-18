@@ -28,11 +28,14 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |
 | [art-todo.md](art-todo.md) | Images in the game that are stand-ins and still need generating with PixelLab - what each is, its command and how to check it, for whoever (or whatever AI) does it |
 | [hunting/](hunting/README.md) | Screenshots of the hunter's lodge beside the forager's hut, the tannery's vats at work, and the leatherworker's cutting table |
+| [carts/](carts/README.md) | Screenshots of carts and horses: the logistics center's rail, a timber wagon |
 | [town-plan/](town-plan/README.md) | Screenshots of the town plan panel: even shares and at war |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
-| [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, phases 1-3 of 4 built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
+| [carts-and-camps-plan.md](carts-and-camps-plan.md) | Plan (2026-11-18): a bigger logistics center, timber, harvest and traders' wagons; travellers camping in clearings they find or fell |
+| [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 | [camps-plan.md](camps-plan.md) | Plan (2026-11-18): companies' camps at night, camps that grow and rot, horse pens, towers on walls with their own crews |
+| [giants-plan.md](giants-plan.md) | Plan (2026-11-18): giants that break walls, ballistas and their bolts, repairs |
 | [save-load-plan.md](save-load-plan.md) | Plan (2026-11-18): save and load (one save, one autosave), the Esc menu with settings and key bindings, the title menu and the loading screen |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |
 | [buildings-life-plan.md](buildings-life-plan.md) | Research and plan (2026-11-17): workshops in several parts, outdoor work spots their people walk between, stock that shows |
