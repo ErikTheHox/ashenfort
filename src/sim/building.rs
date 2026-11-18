@@ -1049,10 +1049,14 @@ impl Kind {
     pub fn field_radius(self) -> usize {
         match self {
             Kind::TownHall => HALL_RADIUS,
-            // The gravedigger fetches the dead from all over the town.
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard => LODGE_RADIUS,
+            // The gravedigger fetches the dead from all over the town. (A
+            // charcoal burner is sited as a lodge is, at the forest's edge.)
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::CharcoalBurner => LODGE_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
             Kind::IronMine => (IRON_SEARCH / CELL as f32) as usize + 24,
+            // So may a coal or stone mine be, up to MINE_SEARCH out: its field
+            // reaches the hall, so its miners can come by way of it.
+            Kind::Mine | Kind::CoalMine => (MINE_SEARCH / CELL as f32) as usize + 24,
             _ => HUB_RADIUS,
         }
     }

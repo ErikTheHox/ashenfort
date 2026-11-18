@@ -320,10 +320,13 @@ impl Game {
         }
         // A war stable raising riders gets its smiths at once - a raider
         // needs a bow and a sword, cavalry a spear and a shield - so that
-        // they stand ready when the iron comes.
+        // they stand ready when the iron comes: beside it, where its kit
+        // goes and within reach of the town's hands (not out by a far
+        // smelter).
+        let stables: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::WarStable).map(at).collect();
         for kind in [Kind::Weaponsmith, Kind::Arrowsmith] {
-            let riders_want = of(Kind::WarStable) > 0 && of(kind) == 0 && self.arm_wants(kind).iter().any(|&(_, want)| want > 0);
-            if afford(kind) && stone(kind) && riders_want && self.found_in_town(kind, centre, (48.0, 120.0)) {
+            let riders_want = !stables.is_empty() && of(kind) == 0 && self.arm_wants(kind).iter().any(|&(_, want)| want > 0);
+            if afford(kind) && stone(kind) && riders_want && self.found_at(kind, &stables, (40.0, 110.0)) {
                 return;
             }
         }

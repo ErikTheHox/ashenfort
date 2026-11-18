@@ -240,9 +240,9 @@ pub fn run(args: &Args) {
                         println!("   horse farm: workers {} wanted {} horses {} horsed {} yard clear {} stored {} hay {} | horses wanted {}", b.workers, b.wanted, b.horses, b.horsed, b.yard_clear, b.stored, b.goods[Cargo::Hay as usize], game.horses_wanted());
                     }
                     println!(
-                        "day {day:>2} pop {:>3} riders {riders:>2} | horses {} at stable {horses_at} farms {} | swords {} ({}) bows {} ({}) arrows {} ({}) | iron {} ore {} coal {} | iron mine {} smelter {} coal mine {} charcoal {} weaponsmith {} arrowsmith {} | coin {}",
+                        "day {day:>2} pop {:>3} riders {riders:>2} | horses {} at stable {horses_at} farms {} | swords {} ({}) bows {} ({}) arrows {} ({}) | iron {} ore {} coal {} | iron mine {} smelter {} coal mine {} charcoal {} weaponsmith {} arrowsmith {} | coin {} | dead walking {} slain {} killed {} | food {} starved {} riders' hunger {:?}",
                         game.pop, game.horses, count(Kind::Stable), game.stock(Cargo::Swords), at(Cargo::Swords), game.stock(Cargo::Bows), at(Cargo::Bows), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), at(Cargo::Arrows) + at(Cargo::WoodArrows),
-                        game.iron, game.iron_ore, game.coal, count(Kind::IronMine), count(Kind::Smelter), count(Kind::CoalMine), count(Kind::CharcoalBurner), count(Kind::Weaponsmith), count(Kind::Arrowsmith), game.coin
+                        game.iron, game.iron_ore, game.coal, count(Kind::IronMine), count(Kind::Smelter), count(Kind::CoalMine), count(Kind::CharcoalBurner), count(Kind::Weaponsmith), count(Kind::Arrowsmith), game.coin, game.skeletons.len(), game.slain, game.killed, game.edible(), game.starved, game.soldiers.iter().map(|s| s.hunger).max()
                     );
                 }
             }
