@@ -184,8 +184,9 @@ pub const STARVE_DAYS: u8 = 4;
 /// WAGON_GROUP or more brings a horse-drawn wagon with WAGON_FOOD food; the
 /// horse and the wagon stay. The roads are looked down every IMMIGRATION_TICKS.
 pub const IMMIGRATION_TICKS: u64 = 600;
-pub const IMMIGRANTS_PER_DAY: f32 = 6.0;
-pub const IMMIGRANTS_WAITING: f32 = 24.0;
+/// (Doubled 2026-11-18, for a town that grows faster.)
+pub const IMMIGRANTS_PER_DAY: f32 = 12.0;
+pub const IMMIGRANTS_WAITING: f32 = 48.0;
 pub const GROUP_MIN: u32 = 4;
 pub const GROUPS_PER_DAY: u8 = 1;
 pub const WAGON_GROUP: u32 = 6;
@@ -634,12 +635,15 @@ pub const ARROW_HIT: f32 = 3.0;
 // --- The dead -------------------------------------------------------------------
 /// The dead come in groups of RAID_GROUP skeletons from one place
 /// RAID_DISTANCE from the town hall, deep in the forest: the first group on
-/// the morning of mid-autumn in the first year the hall stands, then one
-/// every RAID_DAYS - two, now and then, as the years go by (a quarter of the
-/// time in the second year, half in the third...).
+/// the morning of mid-autumn in the first year the hall stands, the second
+/// RAID_DAYS later, and after the second one every RAID_DAYS_LATER (RAIDS_SLOW
+/// come at the slower pace) - two, now and then, as the years go by (a
+/// quarter of the time in the second year, half in the third...).
 pub const RAID_GROUP: u32 = 4;
 pub const RAID_DISTANCE: f32 = 1500.0;
 pub const RAID_DAYS: u32 = 3;
+pub const RAIDS_SLOW: u32 = 2;
+pub const RAID_DAYS_LATER: u32 = 2;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
