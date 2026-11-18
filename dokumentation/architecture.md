@@ -412,8 +412,19 @@ Fields cover a window around their building: 144 cells for farms, pits and mines
 town hall and for woodcutters', foragers' and hunters' huts, whose people range far. The town hall has a
 second field covering the whole map, for newcomers walking in; it is large (4 million cells,
 about half a second to build), so it runs on its own slow schedule. All fields are built on
-background threads from a snapshot of the cost grid and installed at a fixed later tick, which
-keeps the simulation deterministic.
+background threads - a pool of their own (half the cores), so a long job never holds up the
+tick's or the frame's own parallel work - from a snapshot of the cost grid. In tests and headless
+runs they are installed at a fixed later tick, waiting if need be, which keeps the simulation
+deterministic; in the window (`Game::never_wait`) whatever has finished is installed and the rest
+on a later tick, so a tick never stalls. A round rebuilds every field whose ground changed (a
+building placed), and at most `HUB_FIELDS_IN_TURN` others in turn for the roads worn since.
+
+**Frame budget.** A frame ticks the game only for `TICK_BUDGET_MS`; when more ticks are owed the
+game runs slower instead of the frame rate dropping. **Per-tick figures**: the stores' room for
+each good and the markets' food are counted once a tick (`take_stock`); a children's gang's
+meeting point once a spell (`Game::gang_spots`); each chunk's loose stones are listed once and
+kept up to date (`World::stone_lists`). Farms look at their calendar at their own turn
+(`FARM_CALENDAR_SPREAD`) and their sweeps begin on every core at once.
 
 Houses have no field. The walk home from a hub is that hub's field traced from the house door
 and reversed; the walk from a hut out to a tree or a hunting ground is the hut's field traced
@@ -757,6 +768,18 @@ edge and walkable straight, unless the group has camped already, and adds the gr
 count and `break_camp` work unchanged. In camp, those more than `CAMP_ROOM` from their place by
 the fire walk to it at `NPC_SPEED`.
 
+**A fishery's deck** (`Pose::shore_deck`, 2026-11-18): when a `Kind::Dock` is finished, `finish`
+lays planks over open water along the edge: from the edge pixels within 6 px of where the pier
+meets the water (both sides of the pier, which parts the edge), a breadth-first walk along edge
+water (touching land, diagonals too) out to `DECK_REACH` steps, then one more plank and a rail
+(`C_BRIDGE`, `C_RAIL`) outward but never onto an edge pixel - the far bank of a narrow river
+stays open. The pixels and their cover are kept in `Building::deck`; `stamp_deck` lays them (or
+lifts those still lying, from `bulldoze`) and rebuilds the nav cells over them. The fixed deck part
+is now a landing as wide as the pier. `fit_dock` (settle.rs) turns a fishery to the water - the
+pier out the way with the most water, wide enough to fish, among the eight - for the villagers'
+`found_dock` and for the player's ghost alike; then `fit_layout`. It shows as FISHERY; the code
+keeps `Kind::Dock`.
+
 **Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
 `CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by
 `npc::night_of`). A homeless villager's `Npc::tent` is city * `CAMP_RING` + place. At night
@@ -969,7 +992,33 @@ soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the m
 ## Renderer
 
 The world's framebuffer is the window divided by the pixel size (`PIXEL_SCALES`, F2; default 4:
-480×270 at 1080p). The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
+480×270 at 1080p) - zoomed all the way in.
+
+**Zoomed out, finer** (2026-11-18, the owner: "when we zoom out i want to keep as much pixels as
+possible"). The wheel steps along `render::view_ladder(pixel, finest)`: six steps of (screen pixels
+to a frame pixel, world pixels to a frame pixel), each showing twice the world across, as
+`ZOOMS` did at the setting. The frame's pixels shrink first, then each stands for more of the
+world. At pixel size 4 the steps are (4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8).
+- **State:** `Session::scale` is the frame's scale for the view and `Session::pixel` the
+  setting's. `finest` is the fewest screen pixels allowed: enough to keep the frame within 2048
+  across, or more on a slow machine (below). The window calls `Session::set_view` every frame, and
+  a change of setting or of `finest` keeps the step (`level`). The window sizes the frame by
+  `Session::scale`. The wheel keeps the world under the mouse in the new frame's pixels.
+- **`cam.zoom`** is still world pixels to a frame pixel, so the passes' detail (`z == 1`, and so
+  on) shows at the finer steps too.
+- **`Session::view()`** is world pixels to a pixel of the setting's size. It is what a step
+  "looks like", and is used where the screen size matters: grab radii, drag thresholds, key
+  panning speed, the sound's distance (`audio::heard_as`) and where cattle are heard.
+- **`Session::mark`** draws an overlay pixel as a `fine()` x `fine()` block. Wall ends, wall
+  markers, flags, a picked company's points, a woodcutter's trail and a watched carter's corners
+  keep their size on screen.
+- **A slow machine:** while the view is at the finest, the window averages `Session::drawn_ms`
+  (the renderer's time, without the sim). Over `DRAW_SLOW_MS` (20 ms) the finest doubles; under a
+  fifth of that it halves again.
+- **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. The light pass's last loop
+  and the zoomed-out wear check are on all cores and in one pass, for it. Measured with
+  `--scenario bench` on the VM's 4 threads: 4 ms at 480×270, 9 ms at 960×540, and 27-36 ms at
+  1920×1080. The ground pass is most of it, and it scales with cores. The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
 always `UI_SCALE` (4) screen pixels to a pixel whatever F2 is, with `UI_DETAIL` (4) finer pixels to
 each: the UI lays out in its pixels as before (`put`, `rect`, text and the painted pieces fill the
 whole block), and the goods icons draw into the finer ones (`Frame::paint_fine`), one icon pixel to a screen

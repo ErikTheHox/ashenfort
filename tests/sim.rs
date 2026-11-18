@@ -274,7 +274,9 @@ fn town_buildings_go_to_their_quarter() {
     let mut game = town(false);
     assert!(game.found_in_town(Kind::Smithy, (256.0, 256.0), (48.0, 120.0)));
     let at = site(&game);
-    assert!(at.0 > 300.0 && at.0 < 420.0, "the first smithy at the edge toward the woodcutter: {at:?}");
+    // (East of the hall, toward the woodcutter: where exactly varies with the
+    // villagers' rolls - 287 to 383 over sixteen seeds.)
+    assert!(at.0 > 280.0 && at.0 < 420.0, "the first smithy at the edge toward the woodcutter: {at:?}");
     // Food and barns by the farms and houses.
     let homes = [(220.0, 200.0), (256.0, 200.0), (292.0, 200.0), (220.0, 320.0), (256.0, 320.0), (292.0, 320.0), (256.0, 70.0)];
     for kind in [Kind::Bakery, Kind::Warehouse] {
@@ -1070,6 +1072,37 @@ fn the_homeless_pitch_tents_and_strike_them_unused() {
         game.tick();
     }
     assert!(kinds(&game, Kind::Tent).is_empty() && kinds(&game, Kind::CampFire).is_empty(), "tents and fires taken down");
+}
+
+/// A fishery set down by a lake turns its pier to the water by itself, lays
+/// its deck along the water's edge both ways from the pier, and lifts it
+/// again when it is pulled down.
+#[test]
+fn a_fishery_turns_to_the_water_and_decks_the_shore() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 0..512 {
+            if ((x as f32 - 300.0) / 90.0).powi(2) + ((y as f32 - 260.0) / 60.0).powi(2) < 1.0 {
+                let i = world.idx(x, y);
+                world.ground[i] = G_WATER;
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 5);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    // Set down facing away from the lake, south of it.
+    let fishery = game.fit_dock(pose(Kind::Dock, 300.0, 335.0, 0.0, -1.0));
+    assert!(fishery.dy > 0.9, "turned to face the land, its pier to the water: ({}, {})", fishery.dx, fishery.dy);
+    let i = game.place_built(fishery).unwrap();
+    let deck = game.buildings[i as usize].as_ref().unwrap().deck.clone();
+    let w = &game.world;
+    assert!(deck.iter().all(|&(x, y, c)| is_water(w.ground[w.idx(x as usize, y as usize)]) && w.cover[w.idx(x as usize, y as usize)] == c), "planks over the water");
+    let (west, east) = (deck.iter().filter(|p| p.0 < 290).count(), deck.iter().filter(|p| p.0 > 310).count());
+    assert!(west > 20 && east > 20, "along the edge both ways: {west} west, {east} east");
+    game.bulldoze(fishery.x, fishery.y).unwrap();
+    let w = &game.world;
+    assert!(deck.iter().all(|&(x, y, _)| w.cover[w.idx(x as usize, y as usize)] == C_NONE), "lifted with it");
 }
 
 /// The carpenter's targets grow with the people but stop at what is used:
@@ -3554,9 +3587,9 @@ fn the_wheel_zooms_and_f_flips() {
     session.pick(Tool::Build(Kind::House));
     assert!(session.tool == Tool::Build(Kind::House), "a house in hand");
     let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
-    let (zoom, a0) = (session.cam.zoom, session.angle);
+    let (view, a0) = (session.view(), session.angle);
     session.frame(&Input { mx: 240, my: 130, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
-    assert!(session.cam.zoom != zoom && session.angle == a0, "zoomed, not turned: zoom {} -> {}, angle {}", zoom, session.cam.zoom, session.angle);
+    assert!(session.view() != view && session.angle == a0, "zoomed, not turned: view {} -> {}, angle {}", view, session.view(), session.angle);
     let f = |s: &mut Session, w: &mut Frame, u: &mut Frame| s.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip], ..Default::default() }, 0.0, w, u);
     let held = |s: &Session, kind: Kind| Pose { kind, span: 0, x: 0.0, y: 0.0, dx: s.angle.cos(), dy: s.angle.sin(), mirror: s.mirror };
     let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1) < 1e-3;
@@ -3575,6 +3608,58 @@ fn the_wheel_zooms_and_f_flips() {
     assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
     assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
+}
+
+/// Zooming out keeps as many pixels as the screen has: the frame's pixels
+/// shrink first - 4, 2, then 1 screen pixel - and only then does each stand
+/// for more of the world; each step shows twice the world across, the spot
+/// under the mouse stays under it, and a change of the pixel-size setting
+/// or of the finest allowed keeps the step.
+#[test]
+fn zooming_out_keeps_the_pixels() {
+    use final_defense::render::{view_ladder, Frame};
+    use final_defense::ui::{Input, Session};
+    assert_eq!(view_ladder(4, 1), [(4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8)]);
+    assert_eq!(view_ladder(4, 2), [(4, 1), (2, 1), (2, 2), (2, 4), (2, 8), (2, 16)]);
+    assert_eq!(view_ladder(5, 1), [(5, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8)]);
+    let mut session = Session::new(2048, 67);
+    // A 1920 x 1080 screen; the mouse at (880, 500) on it (near enough the
+    // middle that the camera stays on the map).
+    let mut view = session.view();
+    for step in 1..6 {
+        let s = session.scale as i32;
+        let (mut world, mut ui) = (Frame::new(1920 / s as usize, 1080 / s as usize), Frame::layer(480, 270, UI_DETAIL));
+        let mouse = |s: i32| Some((880 / s, 500 / s));
+        let under = session.cam.to_world(world.w, world.h, 880 / s, 500 / s);
+        session.frame(&Input { mx: 220, my: 125, world_mouse: mouse(s), wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!((session.scale, session.cam.zoom), view_ladder(4, 1)[step], "step {step}");
+        assert_eq!(session.view(), 2.0 * view, "twice the world across");
+        view = session.view();
+        let s = session.scale as i32;
+        let now = session.cam.to_world(1920 / s as usize, 1080 / s as usize, 880 / s, 500 / s);
+        assert!((now.0 - under.0).abs() <= 2.0 * session.cam.zoom as f32 && (now.1 - under.1).abs() <= 2.0 * session.cam.zoom as f32, "step {step}: {under:?} stays under the mouse: {now:?}");
+    }
+    // Three steps in, then the finest allowed doubles: the same view, coarser.
+    for _ in 0..3 {
+        let s = session.scale as usize;
+        let (mut world, mut ui) = (Frame::new(1920 / s, 1080 / s), Frame::layer(480, 270, UI_DETAIL));
+        session.frame(&Input { mx: 220, my: 125, wheel: 1, ..Default::default() }, 0.0, &mut world, &mut ui);
+    }
+    assert_eq!((session.scale, session.cam.zoom, session.view()), (1, 1, 4.0));
+    session.set_view(4, 2);
+    assert_eq!((session.scale, session.cam.zoom, session.view()), (2, 2, 4.0));
+}
+
+/// The top bar: every good is in exactly one place - on its own (the
+/// basics), in the food, in the arms, or among the other goods.
+#[test]
+fn every_good_has_one_place_in_the_top_bar() {
+    use final_defense::ui::{TOP_ARMS, TOP_BASICS, TOP_OTHERS};
+    for c in Cargo::ALL {
+        let places = [TOP_BASICS.contains(&c), Cargo::EDIBLE.contains(&c), TOP_ARMS.contains(&c), TOP_OTHERS.contains(&c)].iter().filter(|&&p| p).count();
+        assert_eq!(places, 1, "{} is in {places} places", c.name());
+    }
+    assert!(Cargo::ARMS.iter().all(|c| TOP_ARMS.contains(c)), "the arms are the arms");
 }
 
 /// The builders cheer only for the first building of its kind finished:

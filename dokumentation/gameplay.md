@@ -116,7 +116,7 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
   middle of the map) and runs downhill to the sea or off the map's edge. Wherever enough of it
   gathers there is a river: streams rise in the mountains and hills, join, and grow wider
   toward their mouths, wandering in meanders. Water runs round the middle, so no river comes
-  through where the old roads cross. Fishing docks stand on rivers' banks, or on a lake's; the
+  through where the old roads cross. Fisheries stand on rivers' banks, or on a lake's; the
   villagers found one only on water of at least 2,000 pixels in one body. No pond is smaller
   than a house: water in a patch under 400 pixels is marsh, and so is its sand shore.
 - **Streams** (since 2026-11-18): above each river runs its stream, from a trickle one or two
@@ -262,7 +262,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour Before its shed a sack bay: the millers carry grain from it in at the door, are out of sight a while at the stones, and come out with the flour. Its bay shows the grain sacks waiting and the flour sacks ground, side by side. |
 | Drain mill | menu | A windmill like the mill, its sails turning; a dike of raw earth round the marsh and ditches of water fanning out from it through it | 3 | 30 | Built by the river (it must touch the water), at a marsh (within 40 px) - it may stand in the marsh itself. It takes the marsh joined to it within 360 px (across any road over it, a causeway). Its crew of three first throws up a dike all round that marsh, a pixel at a time, then digs six ditches out through it, spread over the way the marsh lies, and one down to the river - never across a road. Only then does the marsh dry, the far edge first and its own ground last: 80,000 pixels take a year, a smaller marsh less (never under a season), while the crew fells the trees standing on it (wood for the village). Drained ground is polder for good: the richest farmland, for farms alone. The mill stays a drain mill; its crew is let go once the earthworks and the felling are done |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves Its oven stands beside the bakehouse with a work floor before its mouth: firewood stacked by the oven, a kneading table and a cooling rack. The bakers set loaves on the rack, feed the oven, work the peel at its mouth and knead at the table. Loaves made stand on the rack, flour sacks by the oven. |
-| Fishing dock | `O` | Hut with a deck of planks behind it toward the water and a short pier out from the deck, its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water Before the hut, nets hang drying on poles and the year's catch fills the drying racks; in winter the racks are bare and the boats lie upturned on the shore beside the hut. Where there is dry ground beside the hut, it may have a smokehouse there (chosen when placed), smoking while there is a catch, outside winter. |
+| Fishery (a fishing dock before 2026-11-18) | `O` | Hut on the bank, a short pier out from it into the water, and a deck of planks along the water's edge both ways from the pier, about 25 px each way, following the bends of the bank (two planks wide, railed on the water side, laid when it is finished and walked like a bridge); its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water. It turns itself to the water when placed, the player's as the villagers': the pier out the way with the most water, the door to the land Before the hut, nets hang drying on poles and the year's catch fills the drying racks; in winter the racks are bare and the boats lie upturned on the shore beside the hut. Where there is dry ground beside the hut, it may have a smokehouse there (chosen when placed), smoking while there is a catch, outside winter. |
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes to a mine short of its pair, and stays there Its pen has a gate toward the stable. The breeders go round: hay from the stack before the stable, round the stable's side and in by the gate to fork it onto a bale, a horse groomed, and back out for water at the trough. |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first Its vats stand on a work floor that reaches out before the brewhouse: the brewers fetch barrels from the store by it and stir the vats from their far side. Two vats, or three in a row on a longer floor where there is room. Its barrel store shows the empty barrels waiting and the full ones brewed. |
@@ -355,7 +355,7 @@ still a site (two, for houses). In order of urgency:
 |---|---|
 | Wood running short | A forester at the forest's edge (costs nothing, always allowed) |
 | Food will not last to the harvest | A hunter's lodge where there is game, or a forager's hut - whichever there are fewer of, the lodge first; in winter only the lodge |
-| 20 people (and every 20 more) | A fishing dock on a bank within 700 px, its pier straight out into the water |
+| 20 people (and every 20 more) | A fishery on a bank within 700 px, its pier straight out into the water |
 | More people than farms, docks, lodges and foragers can feed | A farm where the soil is good, else a hunter's lodge or a forager's hut |
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | A mine with no store within 90 px | A small yard 24-50 px from it |
@@ -1032,9 +1032,16 @@ The top bar is three plaques with the world between them, each figure a picture 
 The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
 work, the travellers and who is on the way), those without work (and what they do instead),
 free beds, and - only when there are any - the homeless, houses with no water, soldiers and the
-dead on the map. The second holds the gold (pointing at it gives the taxes a day) and every good
-in store; pointing at a good shows a table: the good, how much is in store, and how that
-changed yesterday - green up, red down; the food lists the whole larder. The third, at the
+dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
+stores, sorted (since 2026-11-18, the owner: "basic resources show like wood/coal/iron but rest
+we should hide behind its own menu like food"): all the food as one figure; the arms (a shield)
+and the other goods (a barrel), each a group shown by its icon alone, with an amber "!" when one
+of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
+figure or a group shows a table: each good, how much is in store, and how that changed yesterday
+- green up, red down. A group lists all its goods, even those at 0: the food the whole larder;
+the arms swords, spears, bows, shields, leather and iron armour, arrows, wooden arrows and bolts;
+the other goods water, hemp, hops, barley, hay, hides and iron ore, then leather, yarn, ale,
+tools, barrels, carts and horse carts. A table too tall for the screen is laid out in two columns. The third, at the
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). Placing a building shows
 no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go. A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
@@ -1042,7 +1049,7 @@ categories along the bottom; clicking one opens a list rising from it, a row to 
 its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
 employs and what it makes, beside the list. After each building's name, how many of it stand, built or going up ("Smithy (2)").
 
-Clicking a good in the top bar (wood, coal, the food, ...) opens a list at the left of where it is made: every building that made some this year, most first, with how much and how far and which way from the middle of the village (the kitchen gardens together as one row); a row clicked shows that building; `Esc` closes it.
+Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) opens a list at the left of where it is made: every building that made some this year, most first, with how much and how far and which way from the middle of the village (the kitchen gardens together as one row); a row clicked shows that building; `Esc` closes it.
 
 A workshop that makes several things (the carpenter's: barrels, carts, horse carts; the weaponsmith's; the arrowsmith's) shows each of them on its pinned card; clicking one switches it off there - it is crossed out and not made there - or on again.
 

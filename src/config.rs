@@ -142,6 +142,9 @@ pub const FAR_REFRESH_TICKS: u64 = 1800;
 pub const FAR_INSTALL_DELAY: u64 = 1200;
 /// Most windowed fields rebuilt per refresh round.
 pub const HUB_FIELDS_PER_ROUND: usize = 96;
+/// Of those, at most HUB_FIELDS_IN_TURN a round that only feet have changed since (roads worn):
+/// those whose ground changed (a building placed) come first and are not limited by it.
+pub const HUB_FIELDS_IN_TURN: usize = 8;
 /// A straight chord replaces a grid path when it costs at most this factor more.
 pub const CHORD_SLACK: f32 = 1.05;
 
@@ -573,6 +576,9 @@ pub const CAMP_HAY: u32 = 30;
 /// each WATCH_EVERY soldiers (at least WATCH_LEAST) in a ring round it,
 /// facing out; in a smaller one, WATCH_SMALL by the fire.
 pub const TENT_SLEEPS: usize = 4;
+/// A fishery's deck reaches DECK_REACH pixels each way along the water's
+/// edge from where its pier meets the water.
+pub const DECK_REACH: u32 = 25;
 /// The homeless's tent cities (`sim::tents`): TENT_PEOPLE to a tent, laid
 /// out as a company's camp round its fire; a city goes on open ground with
 /// nothing of the town within TENT_CITY_CLEAR, from TENT_CITY_FROM out to
@@ -1237,6 +1243,10 @@ pub const PEOPLE_PER_HUNTER: usize = 8;
 pub const TRAIL_LENGTH: usize = 40;
 
 // --- Rendering -------------------------------------------------------------
+/// If drawing the world at the finest pixels the screen allows takes more
+/// than DRAW_SLOW_MS a frame (on average), the window doubles its pixels;
+/// once it takes less than a fifth of that, it halves them again.
+pub const DRAW_SLOW_MS: f32 = 20.0;
 /// Screen pixels per world framebuffer pixel (F2 cycles).
 pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
 /// Screen pixels per UI pixel, whatever F2 is set to; each UI pixel holds
@@ -1251,3 +1261,11 @@ pub const MAX_SMOKE: usize = 4000;
 /// Q and E turn a building in hand smoothly, TURN_SPEED radians a second
 /// (about a quarter turn).
 pub const TURN_SPEED: f32 = 1.6;
+
+/// Of each frame, at most this many milliseconds are spent ticking the game; when more are owed
+/// the game runs slower instead of the frame rate dropping.
+pub const TICK_BUDGET_MS: f32 = 8.0;
+
+/// A farm looks at its calendar every FARM_CALENDAR_SPREAD rounds of 20 ticks, at its own turn,
+/// so a new day's sweeps are spread out rather than all begun in one tick.
+pub const FARM_CALENDAR_SPREAD: u64 = 4;

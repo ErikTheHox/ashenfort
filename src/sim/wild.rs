@@ -329,19 +329,25 @@ impl Game {
                     if world.chunk_stones[c] == 0 {
                         continue;
                     }
-                    let (x0, y0) = (kx as usize * CHUNK, ky as usize * CHUNK);
-                    let mut any = false;
-                    for y in y0..y0 + CHUNK {
-                        for x in x0..x0 + CHUNK {
-                            if world.cover[world.idx(x, y)] != C_STONES {
-                                continue;
-                            }
-                            any = true;
-                            let spot = (x as f32 + 0.5, y as f32 + 0.5);
-                            let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
-                            if best.is_none_or(|(best_d, _)| d < best_d) && field.reaches(spot.0, spot.1) {
-                                best = Some((d, spot));
-                            }
+                    // The chunk's stones, listed once (then kept up to date).
+                    if world.stone_lists.len() != world.chunk_stones.len() {
+                        world.stone_lists = vec![None; world.chunk_stones.len()];
+                    }
+                    if world.stone_lists[c].is_none() {
+                        let (x0, y0) = (kx as usize * CHUNK, ky as usize * CHUNK);
+                        let list = (y0..y0 + CHUNK).flat_map(|y| (x0..x0 + CHUNK).map(move |x| (x, y))).filter(|&(x, y)| world.cover[world.idx(x, y)] == C_STONES).map(|(x, y)| (x as u16, y as u16)).collect();
+                        world.stone_lists[c] = Some(list);
+                    }
+                    let cover = &world.cover;
+                    let size = world.size;
+                    let list = world.stone_lists[c].as_mut().unwrap();
+                    list.retain(|&(x, y)| cover[y as usize * size + x as usize] == C_STONES);
+                    let any = !list.is_empty();
+                    for &(x, y) in list.iter() {
+                        let spot = (x as f32 + 0.5, y as f32 + 0.5);
+                        let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
+                        if best.is_none_or(|(best_d, _)| d < best_d) && field.reaches(spot.0, spot.1) {
+                            best = Some((d, spot));
                         }
                     }
                     if !any {

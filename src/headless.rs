@@ -1813,6 +1813,8 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
 
     // Paced like real play at the top speed, so background work has the same
     // time to finish as it would in the game.
+    // (And, as in the window, a tick never waits for the background fields.)
+    game.never_wait = true;
     let total = if args.ticks == 0 { DAY_TICKS as u64 } else { args.ticks };
     let pace = std::time::Duration::from_secs_f64(1.0 / (TICKS_PER_SEC * SPEEDS[SPEEDS.len() - 1]) as f64);
     let mut times: Vec<f64> = Vec::with_capacity(total as usize);
@@ -1857,16 +1859,19 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
         game.starved
     );
 
-    for zoom in ZOOMS {
-        let mut frame = Frame::new(480, 270);
+    // Each step of the wheel on a 1920 x 1080 screen at pixel size 4: the
+    // frame finer as it zooms out (`view_ladder`).
+    for (scale, zoom) in crate::render::view_ladder(4, 1) {
+        let (w, h) = (1920 / scale as usize, 1080 / scale as usize);
+        let mut frame = Frame::new(w, h);
         let cam = Camera { x: cx, y: cy, zoom };
         renderer.warm_up(game, &cam, &frame);
         let t = Instant::now();
         for _ in 0..30 {
             renderer.render(game, &cam, &mut frame, 1.0 / 60.0);
         }
-        println!("render ms at zoom 1:{zoom}: {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
-        save_png(&frame, &Path::new(&args.out).join(format!("bench_z{zoom}.png")), 2);
+        println!("render ms at {w}x{h}, 1:{zoom}: {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
+        save_png(&frame, &Path::new(&args.out).join(format!("bench_{w}_z{zoom}.png")), 1);
     }
 }
 
@@ -1905,6 +1910,21 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
+    // The arms and the other goods: each a group in the top bar, pointed at
+    // (found by moving the mouse along the bar).
+    let (mut probe, mut probe_ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    let mut groups: Vec<(i32, Vec<Cargo>)> = Vec::new();
+    for mx in (100..400).step_by(3) {
+        session.frame(&Input { mx, my: 8, ..Default::default() }, 0.0, &mut probe, &mut probe_ui);
+        if let Some(goods) = session.top_goods.borrow().clone().filter(|g| g.len() > 1 && g[0] != Cargo::Food)
+            && !groups.iter().any(|(_, g)| *g == goods)
+        {
+            groups.push((mx, goods));
+        }
+    }
+    for ((mx, _), name) in groups.iter().zip(["top_arms", "top_goods"]) {
+        snap(&mut session, Input { mx: *mx, my: 8, ..Default::default() }, name);
+    }
     // The town plan under the hall's pinned card, even and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");
@@ -2210,7 +2230,7 @@ fn gallery(args: &Args) {
         }
     }
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
-        println!("  could not place FISHING DOCK: {e}");
+        println!("  could not place FISHERY: {e}");
     }
     // A farm, a warehouse, the tavern and the workshops (the carpenter last), facing south and turned.
     let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5), (Kind::Carpenter, 1030.5)];

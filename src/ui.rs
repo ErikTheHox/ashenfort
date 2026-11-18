@@ -6,7 +6,7 @@ mod card;
 pub mod menu;
 use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
-use crate::render::{art, Camera, Frame, Renderer};
+use crate::render::{art, view_ladder, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
 use crate::sim::npc::{recipe, Cargo};
@@ -134,7 +134,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             (". FARM", Tool::Build(Kind::Farm)),
             ("U FORAGER", Tool::Build(Kind::Forager)),
             ("9 HUNTER", Tool::Build(Kind::Hunter)),
-            ("O DOCK", Tool::Build(Kind::Dock)),
+            ("O FISHERY", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
             ("DRAIN MILL", Tool::Build(Kind::DrainMill)),
             ("B BAKERY", Tool::Build(Kind::Bakery)),
@@ -1285,7 +1285,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
-        Kind::Storehouse => &["A THIRD OF A BARN: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR DOCKS, FORAGERS AND WORKSHOPS"],
+        Kind::Storehouse => &["A THIRD OF A BARN: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR FISHERIES, FORAGERS AND WORKSHOPS"],
         Kind::SmallYard => &["TWO SQUARES OF A STORAGE YARD: FOR A MINE OR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS CLOSE BY EVERY MINE THAT HAS NO STORE NEAR"],
         Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -1413,6 +1413,29 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
     (fw - 10 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1), 2 + (PLAQUE_H - 8) / 2, SPEED_W, 8)
 }
 
+/// The goods the top bar shows one by one, always; the food is one figure
+/// (`Cargo::EDIBLE`), and the arms and the other goods are a group each, in
+/// the order their tables list them: weapons, armour, then what is shot;
+/// water and what is grown or dug, then what is made of it.
+pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
+pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
+pub const TOP_OTHERS: [Cargo; 14] = [
+    Cargo::Water,
+    Cargo::Hemp,
+    Cargo::Hops,
+    Cargo::Barley,
+    Cargo::Hay,
+    Cargo::Hides,
+    Cargo::IronOre,
+    Cargo::Leather,
+    Cargo::Yarn,
+    Cargo::Ale,
+    Cargo::Tools,
+    Cargo::Barrels,
+    Cargo::Carts,
+    Cargo::HorseCarts,
+];
+
 /// A top bar figure's picture: one of its own, or a good's.
 #[derive(Clone, Copy)]
 enum TopPic {
@@ -1434,7 +1457,7 @@ const HELP: [&str; 22] = [
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
     "BOTTOM ROW                   BUILD MENU BY CATEGORY - OR THE KEYS:",
     "H V P K ,                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
-    ". U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
+    ". U O N B                    FARM, FORAGER, FISHERY, MILL, BAKERY",
     "L / C I Y                    FORESTER, STONE, COAL, IRON MINE, SMITHY",
     "G Z                          BARN, BRIDGE",
     "X                            REMOVE A BUILDING OR SITE",
@@ -1515,6 +1538,14 @@ pub struct Session {
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
     /// twice as large; the menus and the top bar stay as they are.
     pub magnified: bool,
+    /// Screen pixels to a frame pixel: at the pixel-size setting (`pixel`),
+    /// for the view as it is (`scale`), and the fewest the screen allows
+    /// (`finest`) - zoomed out, the world is drawn finer (`view_ladder`).
+    pub pixel: u32,
+    pub scale: u32,
+    finest: u32,
+    /// Milliseconds the world took to draw, last frame.
+    pub drawn_ms: f32,
     /// Where the world is drawn while magnified.
     zoomed: Frame,
     /// Whether a house in hand settles into the plot beside a house (J toggles).
@@ -1533,7 +1564,7 @@ pub struct Session {
     /// as last drawn, the goods under the mouse in the top bar and the
     /// list's rows (where on the screen, which building).
     pub detail: Option<Vec<Cargo>>,
-    top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
+    pub(crate) top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
     /// Whether the top bar's dry houses were under the mouse as last drawn,
     /// and how many times they were clicked (each click shows the next).
     top_dry: std::cell::Cell<bool>,
@@ -1662,6 +1693,10 @@ impl Session {
             game_menu: false,
             keys: Vec::new(),
             magnified: false,
+            pixel: PIXEL_SCALES[0],
+            scale: PIXEL_SCALES[0],
+            finest: 1,
+            drawn_ms: 0.0,
             zoomed: Frame::new(1, 1),
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
@@ -1959,7 +1994,7 @@ impl Session {
                     .flatten()
                     .and_then(|i| self.game.line_of(i))
                     .filter(|&l| self.game.lines[l as usize].as_ref().is_some_and(|l| l.kind.wall_line()));
-                let grab = 4.0 * self.cam.zoom.max(1) as f32;
+                let grab = 4.0 * self.view().max(1.0);
                 let confirm = input.keys.contains(&Key::Confirm);
                 // The cursor snaps to a remembered end of a wall near it.
                 let (px, py) = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab)).unwrap_or((wx, wy));
@@ -2037,7 +2072,7 @@ impl Session {
                 // was last given - it is never turned for the player.
                 let (x, y) = self.anchor.unwrap_or((wx, wy));
                 let (ax, ay) = (wx - x, wy - y);
-                if ax * ax + ay * ay > (3 * self.cam.zoom).pow(2) as f32 {
+                if ax * ax + ay * ay > (3.0 * self.view()).powi(2) {
                     self.angle = ay.atan2(ax);
                 } else {
                     self.angle += input.rotate * TURN_SPEED * dt;
@@ -2050,12 +2085,14 @@ impl Session {
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower => self.game.fit_tower(free),
+                    // A fishery turns its pier to the water.
+                    Kind::Dock => self.game.fit_dock(free),
                     // A farm in hand is its barn alone: its silo and shed are
                     // set where there is room once it is placed.
                     Kind::Farm => free,
                     _ => self.game.fit_layout(free),
                 };
-                let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3 * self.cam.zoom).pow(2) as f32) {
+                let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3.0 * self.view()).powi(2)) {
                     self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
                 } else {
                     free
@@ -2149,8 +2186,15 @@ impl Session {
         // Simulation.
         if !self.paused {
             self.ticks_owed += dt * TICKS_PER_SEC as f32 * SPEEDS[self.speed] as f32;
+            // As many ticks as are owed - but only as long as the frame has
+            // time for them (TICK_BUDGET_MS): past that the game runs slower
+            // rather than the picture stuttering.
             let n = (self.ticks_owed as u32).min(40);
-            for _ in 0..n {
+            let start = std::time::Instant::now();
+            for k in 0..n {
+                if k > 0 && start.elapsed().as_secs_f32() * 1000.0 > TICK_BUDGET_MS {
+                    break;
+                }
                 self.game.tick();
             }
             // If the machine cannot keep up, slow the game rather than fall behind.
@@ -2182,7 +2226,9 @@ impl Session {
             } else {
                 &mut *world
             };
+            let drawing = std::time::Instant::now();
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
+            self.drawn_ms = drawing.elapsed().as_secs_f32() * 1000.0;
             if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Tower)) {
                 self.draw_dead_route(target);
             }
@@ -2213,15 +2259,15 @@ impl Session {
             // In wall mode, the remembered ends of walls, to snap to: a small
             // square on each, the one the cursor snaps to filled.
             if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Moat)) {
-                let grab = 4.0 * self.cam.zoom.max(1) as f32;
+                let grab = 4.0 * self.view().max(1.0);
                 let snapped = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab));
                 for &p in &self.game.wall_nodes {
-                    let (fx, fy) = self.cam.to_frame(target.w, target.h, p.0, p.1);
+                    let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
                     let full = snapped == Some(p);
                     for dy in -1i32..=1 {
                         for dx in -1i32..=1 {
                             if full || dx != 0 || dy != 0 {
-                                target.blend(fx + dx, fy + dy, [150, 220, 250], 230);
+                                self.mark(target, at, (dx, dy), [150, 220, 250], 230);
                             }
                         }
                     }
@@ -2233,12 +2279,12 @@ impl Session {
                 let b = d.b.unwrap();
                 let mid = d.handle.unwrap_or(((d.a.0 + b.0) / 2.0, (d.a.1 + b.1) / 2.0));
                 for (p, diamond) in [(d.a, false), (b, false), (mid, true)] {
-                    let (fx, fy) = self.cam.to_frame(target.w, target.h, p.0, p.1);
+                    let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
                     for dy in -2i32..=2 {
                         for dx in -2i32..=2 {
                             let on = if diamond { dx.abs() + dy.abs() == 2 } else { dx.abs().max(dy.abs()) == 2 };
                             if on {
-                                target.put(fx + dx, fy + dy, [250, 230, 150]);
+                                self.mark(target, at, (dx, dy), [250, 230, 150], 256);
                             }
                         }
                     }
@@ -2258,9 +2304,9 @@ impl Session {
                 } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter) {
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
-                        let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
-                        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
-                            target.blend(fx + dx, fy + dy, [250, 220, 120], 200);
+                        let at = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
+                        for d in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                            self.mark(target, at, d, [250, 220, 120], 200);
                         }
                     }
                 }
@@ -2312,9 +2358,9 @@ impl Session {
                         target.blend(fx, fy, [120, 220, 120], 220);
                     }
                 }
-                let (fx, fy) = self.cam.to_frame(target.w, target.h, n.x, n.y);
-                for (ox, oy) in [(-3, -3), (3, -3), (-3, 3), (3, 3)] {
-                    target.blend(fx + ox, fy + oy, [250, 220, 120], 230);
+                let at = self.cam.to_frame(target.w, target.h, n.x, n.y);
+                for d in [(-3, -3), (3, -3), (-3, 3), (3, 3)] {
+                    self.mark(target, at, d, [250, 220, 120], 230);
                 }
             }
             // The rally flags and the spawn point; and a flag in hand.
@@ -2410,12 +2456,52 @@ impl Session {
         self.draw_detail(ui);
     }
 
+    /// The pixel-size setting and the fewest screen pixels a frame pixel may
+    /// be: when either changes, the view keeps its step on the ladder.
+    pub fn set_view(&mut self, pixel: u32, finest: u32) {
+        if (pixel, finest) != (self.pixel, self.finest) {
+            let i = self.level();
+            (self.pixel, self.finest) = (pixel, finest);
+            (self.scale, self.cam.zoom) = view_ladder(pixel, finest)[i];
+        }
+    }
+
+    /// The view's step on the ladder (`view_ladder`): the one it is on, or
+    /// the nearest at least as far out.
+    fn level(&self) -> usize {
+        let ladder = view_ladder(self.pixel, self.finest);
+        let view = self.cam.zoom as f32 / self.scale as f32;
+        ladder.iter().position(|&step| step == (self.scale, self.cam.zoom)).unwrap_or_else(|| ladder.iter().position(|&(s, z)| z as f32 / s as f32 >= view * 0.99).unwrap_or(ladder.len() - 1))
+    }
+
+    /// World pixels to a pixel of the setting's size on screen: how far out
+    /// the view is, whatever the frame's pixels.
+    pub fn view(&self) -> f32 {
+        self.cam.zoom as f32 * self.pixel as f32 / self.scale as f32
+    }
+
+    /// Frame pixels to a pixel of the setting's size.
+    fn fine(&self) -> i32 {
+        (self.pixel / self.scale).max(1) as i32
+    }
+
+    /// One pixel of a marker drawn over the world, `(dx, dy)` from `(fx,
+    /// fy)` in pixels of the setting's size: a block of `fine()` frame
+    /// pixels, so markers keep their size on screen when the world is drawn
+    /// finer. (`a` 256: opaque.)
+    pub(crate) fn mark(&self, frame: &mut Frame, (fx, fy): (i32, i32), (dx, dy): (i32, i32), c: [u8; 3], a: u32) {
+        let k = self.fine();
+        frame.rect_blend(fx + dx * k - k / 2, fy + dy * k - k / 2, k, k, c, a);
+    }
+
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
     fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), wheel: i32, dt: f32, fw: usize, fh: usize) {
-        // World pixels per screen pixel: half a pixel each when magnified.
+        // World pixels per frame pixel: half a pixel each when magnified.
+        // (The keys pan as fast on screen however fine the frame.)
         let z = self.cam.zoom as f32 / if self.magnified { 2.0 } else { 1.0 };
-        self.cam.x += input.pan.0 * 260.0 * z * dt;
-        self.cam.y += input.pan.1 * 260.0 * z * dt;
+        let pan = z * self.pixel as f32 / self.scale as f32;
+        self.cam.x += input.pan.0 * 260.0 * pan * dt;
+        self.cam.y += input.pan.1 * 260.0 * pan * dt;
 
         // Drag with the right or middle button. A right click that did not drag
         // puts the current tool away.
@@ -2440,18 +2526,24 @@ impl Session {
         }
         self.right_was_down = input.right_down;
 
-        // One step in past 1:1 doubles the pixels on screen; one step out undoes it.
-        if wheel > 0 && self.cam.zoom == ZOOMS[0] {
+        // A step on the ladder (`view_ladder`), the world under the mouse
+        // kept under it. One step in past the nearest doubles the pixels on
+        // screen; one step out undoes it.
+        let i = self.level();
+        if wheel > 0 && i == 0 {
             self.magnified = true;
         } else if wheel < 0 && self.magnified {
             self.magnified = false;
         } else if wheel != 0 {
-            let i = ZOOMS.iter().position(|&z| z == self.cam.zoom).unwrap_or(0) as i32;
-            let j = (i - wheel).clamp(0, ZOOMS.len() as i32 - 1);
+            let j = (i as i32 - wheel).clamp(0, ZOOMS.len() as i32 - 1) as usize;
             if j != i {
                 let before = self.cam.to_world(fw, fh, mx, my);
-                self.cam.zoom = ZOOMS[j as usize];
-                let after = self.cam.to_world(fw, fh, mx, my);
+                let (scale, zoom) = view_ladder(self.pixel, self.finest)[j];
+                // (The frame the window makes next, and the mouse on it.)
+                let (was, now) = (self.scale as i32, scale as i32);
+                let (nfw, nfh, nmx, nmy) = (fw as i32 * was / now, fh as i32 * was / now, mx * was / now, my * was / now);
+                (self.scale, self.cam.zoom) = (scale, zoom);
+                let after = self.cam.to_world(nfw as usize, nfh as usize, nmx, nmy);
                 self.cam.x += before.0 - after.0;
                 self.cam.y += before.1 - after.1;
             }
@@ -3000,16 +3092,16 @@ impl Session {
     fn draw_flags(&self, frame: &mut Frame, in_hand: Option<(f32, f32)>) {
         const BLUE: [u8; 3] = [60, 110, 220];
         let flag = |frame: &mut Frame, (x, y): (f32, f32), big: bool, cloth: [u8; 3]| {
-            let (fx, fy) = self.cam.to_frame(frame.w, frame.h, x, y);
+            let at = self.cam.to_frame(frame.w, frame.h, x, y);
             let tall = if big { 9 } else { 6 };
             for dy in 0..tall {
-                frame.put(fx, fy - dy, [60, 46, 36]);
+                self.mark(frame, at, (0, -dy), [60, 46, 36], 256);
             }
             let (w, h) = if big { (5, 4) } else { (3, 3) };
             for dy in 0..h {
                 for dx in 1..=w {
                     let colour = if big && (dx + dy) % 2 == 0 { [236, 236, 240] } else { cloth };
-                    frame.put(fx + dx, fy - tall + 1 + dy, colour);
+                    self.mark(frame, at, (dx, -tall + 1 + dy), colour, 256);
                 }
             }
         };
@@ -3174,25 +3266,34 @@ impl Session {
         let markets = |m: u32| if m > 0 { format!("+{m} AT MARKETS") } else { String::new() };
         let market_w = rows.iter().map(|r| text_width(&markets(r.3))).max().unwrap_or(0);
         let gap = 2 * CHAR_W;
-        // Columns: icon, name, held (to the right), change (to the right), markets.
+        // Columns: icon, name, held (to the right), change (to the right),
+        // markets. Too many rows for the screen: two such columns side by side.
         let name_x = art::ICON + 4;
         let have_x = name_x + name_w + gap;
         let change_x = have_x + have_w + gap;
-        // (Room on the right too for the frame, thicker than the pad.)
-        let w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 } + 2 * NOTE_PAD + 3;
+        let col_w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 };
         let row_h = art::ICON + 2;
+        let ty = TOP_BAR + 3;
+        let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
+        let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
+        let per = rows.len().div_ceil(cols);
+        // (Room on the right too for the frame, thicker than the pad.)
+        let w = cols as i32 * col_w + (cols as i32 - 1) * gap + 2 * NOTE_PAD + 3;
         let hint = "CLICK: WHERE IT IS MADE";
         let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3);
-        let h = LINE + rows.len() as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
+        let h = height(per);
         let fw = frame.w as i32;
         let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
-        let ty = TOP_BAR + 3;
         art::note_box(frame, tx, ty, w, h);
-        let (x0, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
-        text(frame, x0 + have_x + have_w - text_width(heads[0]), y0, heads[0], ink(DIM));
-        text(frame, x0 + change_x + change_w - text_width(heads[1]), y0, heads[1], ink(DIM));
+        let (left, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
+        for c in 0..cols as i32 {
+            let x0 = left + c * (col_w + gap);
+            text(frame, x0 + have_x + have_w - text_width(heads[0]), y0, heads[0], ink(DIM));
+            text(frame, x0 + change_x + change_w - text_width(heads[1]), y0, heads[1], ink(DIM));
+        }
         for (k, (cargo, have, d, m)) in rows.iter().enumerate() {
-            let y = y0 + LINE + k as i32 * row_h;
+            let x0 = left + (k / per) as i32 * (col_w + gap);
+            let y = y0 + LINE + (k % per) as i32 * row_h;
             let ty = y + (art::ICON - CHAR_H) / 2;
             let held = if have == "0" { DIM } else { INK };
             draw_icon(frame, *cargo as usize, x0, y);
@@ -3202,7 +3303,7 @@ impl Session {
             text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, ink(colour));
             text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), ink(DIM));
         }
-        text(frame, x0, y0 + LINE + rows.len() as i32 * row_h, hint, ink(DIM));
+        text(frame, left, y0 + LINE + per as i32 * row_h, hint, ink(DIM));
     }
 
     /// The buildings that make these goods, those that made most this year
@@ -3313,26 +3414,29 @@ impl Session {
         if g.the_dead() > 0 {
             people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead())])));
         }
-        // The stores: only what the village has (and always food and wood). A
-        // figure turns amber when the store for it is nearly full.
+        // The stores: the gold; all the food as one figure; the arms and the
+        // other goods, each group as its icon alone - pointing at one lists
+        // all its goods; then the basics (TOP_BASICS), always. (The groups
+        // before the basics, so a narrow screen never cuts them off.) A
+        // figure turns amber when the store for it is nearly full; a group
+        // shows an amber "!" when one of its goods is.
         let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), INK, Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY", g.coin, g.taxed), "SOLDIERS AND GUARDS ARE PAID FROM IT".to_string()]))];
-        for (i, cargo) in Cargo::ALL.iter().enumerate() {
-            let food = *cargo == Cargo::Food;
-            if !food && Cargo::EDIBLE.contains(cargo) {
-                continue;
-            }
-            let (have, room) = if food { (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum()) } else { (g.stock(*cargo), g.capacity(*cargo)) };
-            if have == 0 && i > 1 {
-                continue;
-            }
-            let tip = Tip::Goods(if food { Cargo::EDIBLE.to_vec() } else { vec![*cargo] });
-            goods.push((TopPic::Good(i), have.to_string(), if have * 10 >= room * 9 { WARN } else { INK }, tip));
+        let full = |have: u32, room: u32| have * 10 >= room * 9;
+        let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
+        goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { INK }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        // (A shield reads as the arms at the bar's size; a sword is a line.)
+        for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
+            let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));
+            goods.push((TopPic::Good(icon as usize), if warn { "!" } else { "" }.to_string(), WARN, Tip::Goods(group)));
+        }
+        for c in TOP_BASICS {
+            goods.push((TopPic::Good(c as usize), g.stock(c).to_string(), if full(g.stock(c), g.capacity(c)) { WARN } else { INK }, Tip::Goods(vec![c])));
         }
 
         // Right: the date, pause, and four arrows - as many filled as the speed.
         let hours = g.clock.day_frac() * 24.0;
-        let date = format!("Y{} {} {}  {:02}:{:02}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32);
-        let date_w = text_width("Y00 AUTUMN 0  00:00");
+        let date = format!("Y{} {} {} {:02}:{:02}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32);
+        let date_w = text_width("Y00 AUTUMN 0 00:00");
         let (px, ..) = speed_button(fw, 0);
         let clock_x = px - 6 - date_w - 8;
         art::button_box(frame, clock_x, 2, fw - 2 - clock_x, PLAQUE_H, art::Tone::Pressed);
@@ -3349,7 +3453,7 @@ impl Session {
         let mut dry_hover = false;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
-            let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 6;
+            let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
             // (Clear of the plank's iron bands at each end.)
             let mut w = 2 * 8;
             let mut shown = 0;

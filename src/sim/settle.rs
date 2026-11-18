@@ -507,32 +507,44 @@ impl Game {
             if docks.iter().any(|d| (d.0 - x).powi(2) + (d.1 - y).powi(2) < DOCK_SPACING * DOCK_SPACING) {
                 continue;
             }
-            // Pier straight out from the shore: the way with the most water
-            // along it, door turned to the land - onto water wide enough to fish.
-            let mut ways: Vec<(usize, f32, f32)> = DIRS
-                .iter()
-                .map(|&(dx, dy)| {
-                    let len = ((dx * dx + dy * dy) as f32).sqrt();
-                    let (ux, uy) = (dx as f32 / len, dy as f32 / len);
-                    let at = |r: i32| ((x + ux * r as f32) as i32, (y + uy * r as f32) as i32);
-                    let wet = |&r: &i32| {
-                        let (px, py) = at(r);
-                        self.world.inside(px, py) && is_water(self.world.ground[self.world.idx(px as usize, py as usize)])
-                    };
-                    let count = (4..22).filter(wet).count();
-                    let wide = (4..22).find(wet).is_some_and(|r| self.water_at_least(at(r), DOCK_WATER));
-                    (if wide { count } else { 0 }, ux, uy)
-                })
-                .collect();
-            ways.sort_by_key(|w| std::cmp::Reverse(w.0));
-            for (wet, ux, uy) in ways {
-                let pose = Pose { mirror: false, span: 0, kind: Kind::Dock, x, y, dx: -ux, dy: -uy };
-                if wet > 0 && self.free_ground(&pose) {
-                    return self.place(pose).is_ok();
-                }
+            let pose = self.fit_dock(Pose { mirror: false, span: 0, kind: Kind::Dock, x, y, dx: 0.0, dy: 1.0 });
+            if self.dock_water(&pose) > 0 && self.free_ground(&pose) {
+                return self.place(pose).is_ok();
             }
         }
         false
+    }
+
+    /// How much water a fishery's pier would stand over, on water wide
+    /// enough to fish (0 if none).
+    fn dock_water(&self, pose: &Pose) -> usize {
+        let (ux, uy) = (-pose.dx, -pose.dy);
+        let at = |r: i32| ((pose.x + ux * r as f32) as i32, (pose.y + uy * r as f32) as i32);
+        let wet = |&r: &i32| {
+            let (px, py) = at(r);
+            self.world.inside(px, py) && is_water(self.world.ground[self.world.idx(px as usize, py as usize)])
+        };
+        let count = (4..22).filter(wet).count();
+        let wide = (4..22).find(wet).is_some_and(|r| self.water_at_least(at(r), DOCK_WATER));
+        if wide { count } else { 0 }
+    }
+
+    /// A fishery turned to the water - for the player as for the villagers:
+    /// its pier straight out from the shore the way with the most water,
+    /// the first way of those where it can stand; its door to the land.
+    pub fn fit_dock(&self, pose: Pose) -> Pose {
+        let mut ways: Vec<(usize, Pose)> = DIRS
+            .iter()
+            .map(|&(dx, dy)| {
+                let len = ((dx * dx + dy * dy) as f32).sqrt();
+                let turned = Pose { dx: -dx as f32 / len, dy: -dy as f32 / len, ..pose };
+                (self.dock_water(&turned), turned)
+            })
+            .filter(|w| w.0 > 0)
+            .collect();
+        ways.sort_by_key(|w| std::cmp::Reverse(w.0));
+        let best = ways.iter().find(|w| self.check_place(&w.1).is_ok()).or(ways.first()).map_or(pose, |w| w.1);
+        self.fit_layout(best)
     }
 
     /// Is the water at a pixel one body of at least `least` pixels?

@@ -506,9 +506,10 @@ const BAKERY: [Part; 3] = [rect(0.0, 0.0, 10.5, 8.5), disc(18.0, -3.0, 6.5), rec
 // A market stall: one, minded by one; the villagers set them up in pairs,
 // side by side.
 const MARKET: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
-// A hut on the bank, a deck of planks behind it toward the water, and a
-// short pier out from the deck.
-const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
+// A fishery: a hut on the bank, a landing of planks behind it toward the
+// water, and a short pier out from it. Its deck along the water's edge is
+// laid to the bank when it is finished (`Pose::shore_deck`).
+const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 2.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
 // Or with a smokehouse on the bank beside the hut, where it stands on dry
 // ground.
 const DOCK_SMOKE: [Part; 4] = [DOCK[0], DOCK[1], DOCK[2], rect(SMOKEHOUSE.0, SMOKEHOUSE.1, 4.0, 4.0)];
@@ -637,7 +638,7 @@ impl Kind {
             Kind::DrainMill => "DRAIN MILL",
             Kind::Bakery => "BAKERY",
             Kind::Market => "MARKET",
-            Kind::Dock => "FISHING DOCK",
+            Kind::Dock => "FISHERY",
             Kind::Smithy => "SMITHY",
             Kind::Well => "WELL",
             Kind::Bridge => "BRIDGE",
@@ -2805,6 +2806,55 @@ impl Pose {
         self.world(PIER_TIP.0, PIER_TIP.1)
     }
 
+    /// A fishery's deck: planks over the water along its edge, DECK_REACH
+    /// each way (along the bank, following its bends) from where the pier
+    /// meets the water - two planks wide, railed on the water side, never
+    /// onto the far bank. Each pixel with its cover.
+    pub fn shore_deck(&self, world: &World) -> Vec<(u16, u16, u8)> {
+        let open_water = |x: i32, y: i32| world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)]) && world.cover[world.idx(x as usize, y as usize)] == C_NONE;
+        let bank = |x: i32, y: i32| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| world.inside(x + dx, y + dy) && !is_water(world.ground[world.idx((x + dx) as usize, (y + dy) as usize)]));
+        // Where the pier meets the water, and the water's edge nearest it.
+        let Some(root) = (7..30).map(|v| self.world(0.0, -(v as f32))).find(|&(x, y)| world.inside(x as i32, y as i32) && is_water(world.ground[world.idx(x as usize, y as usize)])) else {
+            return Vec::new();
+        };
+        // (From both sides of the pier, which parts the edge.)
+        let (rx, ry) = (root.0 as i32, root.1 as i32);
+        let starts: Vec<(i32, i32)> = (-6..=6).flat_map(|dy| (-6..=6).map(move |dx| (rx + dx, ry + dy))).filter(|&(x, y)| open_water(x, y) && bank(x, y)).collect();
+        // Along the edge, step by step (diagonals too), as far as it reaches.
+        let mut planks: std::collections::HashMap<(i32, i32), u32> = starts.iter().map(|&p| (p, 0)).collect();
+        let mut queue: std::collections::VecDeque<(i32, i32)> = starts.into_iter().collect();
+        while let Some((x, y)) = queue.pop_front() {
+            let d = planks[&(x, y)];
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let p = (x + dx, y + dy);
+                if d < DECK_REACH && !planks.contains_key(&p) && open_water(p.0, p.1) && bank(p.0, p.1) {
+                    planks.insert(p, d + 1);
+                    queue.push_back(p);
+                }
+            }
+        }
+        // A second plank beside each, then the rail - out over the water, not
+        // onto the edge of the far bank.
+        let mut deck: Vec<(u16, u16, u8)> = planks.keys().map(|&(x, y)| (x as u16, y as u16, C_BRIDGE)).collect();
+        let mut taken: std::collections::HashSet<(i32, i32)> = planks.keys().copied().collect();
+        let mut layer: Vec<(i32, i32)> = planks.keys().copied().collect();
+        for cover in [C_BRIDGE, C_RAIL] {
+            let mut next = Vec::new();
+            for &(x, y) in &layer {
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let p = (x + dx, y + dy);
+                    if open_water(p.0, p.1) && !bank(p.0, p.1) && taken.insert(p) {
+                        next.push(p);
+                        deck.push((p.0 as u16, p.1 as u16, cover));
+                    }
+                }
+            }
+            layer = next;
+        }
+        deck.sort_unstable();
+        deck
+    }
+
     /// A cottage's shape, from where it stands: 1 an L with a garden bed in
     /// its front corner, 2 a narrow gabled house with a bed all down one side,
     /// 4 a T - a gabled house across the back and a wing down to the door -
@@ -2991,6 +3041,9 @@ pub struct Building {
     pub drain: Option<Box<super::drain::Drain>>,
     /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
     pub line: Option<Box<super::wall::Piece>>,
+    /// A fishery's deck along the water's edge, laid when it is finished:
+    /// each pixel and its cover (`Pose::shore_deck`).
+    pub deck: Vec<(u16, u16, u8)>,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.

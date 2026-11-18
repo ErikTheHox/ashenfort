@@ -1154,6 +1154,21 @@ go extra high, think one more time please
 2026-11-18 21:13 UTC
 changesd your rule on previous message, rethinkl
 
+2026-11-18 21:36 UTC
+Answered:
+  Determinism: Allow it in the game (Recommended)
+  Target: 100k at x8, 60 fps, 16 cores (Recommended)
+  Order: 1 quick fixes, 2 sleepers, 3 off-screen, 4 all cores (Recommended)
+
+2026-11-18 21:39 UTC
+the goal is to use all corse, just to note the WM are running on 4 cores, but the is like 2x this machine bu still they are limited, tey technicaly run on an ideal machine, but thereis like 30+ WM machines running there. try to lie to imprve frame rate, sacriface accuracy for framrate, if the user does not see it it is fine. lie! lie to the user! this is a core ideal if they dont see how the magic tric is performed then they dont care. just dont make it obvious!!!
+
+2026-11-18 21:46 UTC
+One thing to note, i want the game to scale as fast as possible, if you thing the parameters are to slow to scal the game then say so! this is why the player is the comander in chief. his goal is to place defenses! he shall build the army but the city shall build it self! this is the driving goal of the game! can we get him to get overwhelmed by the city constuctions he will not question it, it just is!!! therfore if faster insert of imigrants will solve it fine! imigrants waves of large is fine! this gamae shall scale to my computers limit as fast as possible it is like 6 years old any way. so if we max this pc then fine. this is the goal! scale , make the player lose himself in defefending a self growin sucity! this is the purpose of life! and you goal!. make the game scale faste then the player can udnerstand. i nthe end that i why the walls and defenses need to be mallable, fast placable, it is for large scale defenses, massive defenses!
+
+2026-11-18 21:51 UTC
+offscreen can we let the npcs be on tables, can we on high zoom decrease the update rate! this is the questions we need answers to!
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
@@ -1875,6 +1890,14 @@ Answered:
   Flip axis: Front to back (Recommended)
   Zoom pixels: Yes, 1 pixel, speed it up (Recommended)
 
+2026-11-18 22:27 UTC
+pull latest and continue wihh: We need ro rework the resource menu. basic resources show like wood/coal/iron but rest we should hide behind its onw mnu like food. so all reources alisted in one place. on place for war resoruces like spears/swords/armors/shuields/learher armors/ arrows/bolts and so one. to make it more sorted.
+
+Answered:
+  On the bar: Wood, stone, coal, iron (Recommended)
+  Groups: Food, War, Goods (Recommended)
+  Group figure: Icon only (Recommended)
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -2090,3 +2113,7 @@ Do "foresters" plant trees, they used to be called wood cuters, unless that has 
 2026-11-18 21:55 UTC  PR #107: Groups near each other camp together
 2026-11-18 22:03 UTC  PR #108: Tent cities: the homeless pitch free tents beyond the town and sleep in them
 2026-11-18 22:04 UTC  PR #109: Logistics center: the jobless and homeless fill it, its haulers carry first
+2026-11-18 22:14 UTC  PR #110: Fishery: the deck follows the shore, and it turns itself to the water
+2026-11-18 22:17 UTC  PR #111: Zoomed out, the world keeps its pixels
+2026-11-18 22:27 UTC  PR #112: Performance phase 1: no stalls, figures once a tick, a frame budget; the game's purpose in CLAUDE.md
+2026-11-18 22:37 UTC  PR #113: Top bar sorted: basics, and food, arms and goods as groups
