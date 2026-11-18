@@ -1130,6 +1130,9 @@ Answered:
   Town life: Ambience + work (Recommended)
   Order: Ambience first, then music (Recommended)
 
+2026-11-18 19:56 UTC
+Lets change the interface, scroll will only zoom, no other button can use it. "R" rotates but for houese we want a sligth increase in angels for the buildings, there is little to few.
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC

@@ -77,8 +77,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Input | Action |
 |---|---|
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
-| Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size); with a building in hand, turn it |
-| `Ctrl` + mouse wheel | Zoom while a building is in hand |
+| Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size) - nothing else |
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
 | Click a garrison or war stable | Its panel at the top left: `-` `+` set a new company's size five at a time, `HIRE` raises it; its companies (a click picks one out); its rally point. Its store's card at the right |
 | Click a company's soldiers, or its flag | Picks it out: its soldiers marked, its order menu at the bottom left - `HOLD`, `GUARD`, `ATTACK`, `MOVE` (then click the map), `HOME`, `JOIN` (then click another company); `Esc` lets it go |
@@ -106,9 +105,9 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
-| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with the wheel in quarter turns; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
+| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with `R` and `F`; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, to any angle |
-| `R` `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead, `R` one way and `F` the other |
+| `R` `F` | Turn the building being placed 15 degrees, `R` one way and `F` the other, onto those steps; with `Shift`, flip it side to side instead (its parts and yard things change sides) |
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
