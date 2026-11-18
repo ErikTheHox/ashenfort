@@ -590,7 +590,8 @@ fn farms_side_by_side_share_the_land() {
         game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
     }
     let a = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
-    let b = game.place_built(pose(Kind::Farm, 360.0, 256.0, -1.0, 0.0)).unwrap();
+    // (Far enough apart for a silo or shed behind the first.)
+    let b = game.place_built(pose(Kind::Farm, 370.0, 256.0, -1.0, 0.0)).unwrap();
     let (_, radius) = game.farm_land(330.0, 256.0, Some(a));
     assert!(radius > FIELD_RADIUS, "a farm with a neighbour reaches further ({radius})");
     game.add_settlers(16);
@@ -3391,3 +3392,21 @@ fn soldiers_are_not_lost_among_houses() {
     }
 }
 
+
+/// A farm's silo and shed go where there is room: with a warehouse close on
+/// one side, neither is put on that side - and the farm stands whole.
+#[test]
+fn a_farms_silo_and_shed_go_where_there_is_room() {
+    let mut game = bare_game(12);
+    game.place_built(pose(Kind::TownHall, 400.0, 420.0, 0.0, 1.0)).unwrap();
+    // (Facing south, the farm's +u side is to the west.)
+    game.place_built(pose(Kind::Warehouse, 214.5, 256.5, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 256.5, 256.5, 0.0, 1.0)).unwrap();
+    let p = game.buildings[farm as usize].as_ref().unwrap().pose;
+    let parts = p.parts();
+    assert!(parts[1].u < 14.0 && parts[2].u < 14.0, "silo and shed kept off the warehouse's side: layout {}", p.span);
+    // Elsewhere, on open ground, farms come in more than one layout.
+    let placed: Vec<u16> = (0..6).filter_map(|k| game.place_built(pose(Kind::Farm, 100.5 + k as f32 * 60.0, 120.5, 0.0, 1.0)).ok()).collect();
+    let layouts: std::collections::HashSet<u8> = placed.iter().map(|&i| game.buildings[i as usize].as_ref().unwrap().pose.span).collect();
+    assert!(layouts.len() >= 2, "farms not all alike: {layouts:?}");
+}

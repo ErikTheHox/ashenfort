@@ -115,13 +115,22 @@ pub struct Part {
 impl Part {
     /// Does the piece, grown by `margin`, hold the local point?
     #[inline]
-    fn holds(&self, u: f32, v: f32, margin: f32) -> bool {
+    pub fn holds(&self, u: f32, v: f32, margin: f32) -> bool {
         let (du, dv) = (u - self.u, v - self.v);
         match self.shape {
             Shape::Rect(hw, hd) => du.abs() <= hw + margin && dv.abs() <= hd + margin,
             Shape::Disc(r) => r + margin > 0.0 && du * du + dv * dv <= (r + margin) * (r + margin),
         }
     }
+}
+
+/// How far a footprint reaches from its middle.
+fn reach(parts: &[Part]) -> f32 {
+    let one = |p: &Part| match p.shape {
+        Shape::Rect(hw, hd) => ((p.u.abs() + hw).powi(2) + (p.v.abs() + hd).powi(2)).sqrt(),
+        Shape::Disc(r) => (p.u * p.u + p.v * p.v).sqrt() + r,
+    };
+    parts.iter().map(one).fold(0.0, f32::max)
 }
 
 const fn rect(u: f32, v: f32, hw: f32, hd: f32) -> Part {
@@ -138,7 +147,18 @@ const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 10.5, 20.5), rect(0.0, 0.0, 28.5, 1
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 // Two storeys of stone and timber, as wide as two cottages.
 const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 22.5, 12.0)];
-const FARM: [Part; 2] = [rect(0.0, 0.0, 14.5, 8.5), disc(20.0, -2.0, 7.0)];
+const FARM: [Part; 3] = FARM_LAYOUTS[0];
+/// A farm's layouts (`Pose::span`): the barn, then its silo and its shed,
+/// set where there is room for them (`Game::fit_layout`) - the silo at
+/// one side or behind, the shed at the other side or behind.
+pub const FARM_LAYOUTS: [[Part; 3]; 6] = [
+    [rect(0.0, 0.0, 14.5, 8.5), disc(21.0, -2.0, 7.0), rect(-20.0, 1.0, 5.5, 4.5)],
+    [rect(0.0, 0.0, 14.5, 8.5), disc(-21.0, -2.0, 7.0), rect(20.0, 1.0, 5.5, 4.5)],
+    [rect(0.0, 0.0, 14.5, 8.5), disc(21.0, -2.0, 7.0), rect(0.0, -13.0, 6.5, 4.5)],
+    [rect(0.0, 0.0, 14.5, 8.5), disc(-21.0, -2.0, 7.0), rect(0.0, -13.0, 6.5, 4.5)],
+    [rect(0.0, 0.0, 14.5, 8.5), disc(10.5, -15.5, 7.0), rect(-20.0, 1.0, 5.5, 4.5)],
+    [rect(0.0, 0.0, 14.5, 8.5), disc(-10.5, -15.5, 7.0), rect(20.0, 1.0, 5.5, 4.5)],
+];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 7.0)];
 const WELL: [Part; 1] = [disc(0.0, 0.0, 6.0)];
 // A round stone watchtower.
@@ -468,12 +488,17 @@ impl Kind {
     }
 
     /// Radius of a circle around the centre that holds the whole footprint.
+    /// How far it reaches from its middle - in its largest layout.
     pub fn radius(self) -> f32 {
-        let reach = |p: &Part| match p.shape {
-            Shape::Rect(hw, hd) => ((p.u.abs() + hw).powi(2) + (p.v.abs() + hd).powi(2)).sqrt(),
-            Shape::Disc(r) => (p.u * p.u + p.v * p.v).sqrt() + r,
-        };
-        self.parts().iter().map(reach).fold(0.0, f32::max)
+        (0..self.layouts()).map(|k| reach(Pose { mirror: false, span: k, kind: self, x: 0.0, y: 0.0, dx: 1.0, dy: 0.0 }.parts())).fold(0.0, f32::max)
+    }
+
+    /// How many layouts it has to choose from (`Pose::span`, `Game::fit_layout`).
+    pub fn layouts(self) -> u8 {
+        match self {
+            Kind::Farm => FARM_LAYOUTS.len() as u8,
+            _ => 1,
+        }
     }
 
     /// Where its smoke rises, in local coordinates, if it has a fire.
@@ -758,6 +783,8 @@ impl Pose {
     pub fn parts(&self) -> &'static [Part] {
         if self.kind == Kind::Bridge && self.span >= BRIDGE_SHORTEST {
             &BRIDGES[(self.span.min(BRIDGE_LONGEST) - BRIDGE_SHORTEST) as usize]
+        } else if self.kind == Kind::Farm {
+            &FARM_LAYOUTS[(self.span as usize) % FARM_LAYOUTS.len()]
         } else {
             self.kind.parts()
         }
@@ -773,7 +800,7 @@ impl Pose {
 
     /// Radius of a circle around the centre that holds the whole footprint.
     pub fn radius(&self) -> f32 {
-        if self.kind == Kind::Bridge { self.front() + 5.0 } else { self.kind.radius() }
+        if self.kind == Kind::Bridge { self.front() + 5.0 } else { reach(self.parts()) }
     }
 
     /// Local coordinates of a world point: u runs along the front edge, v toward the door.
@@ -1104,6 +1131,11 @@ impl Pose {
             // The barn under planks, and beside it the silo: its golden cap
             // within a dark rim, the wall lit on one side.
             (Kind::Farm, 0) => gable_u(3),
+            // The shed, under shingles, its ridge along its length.
+            (Kind::Farm, 2) => {
+                let Shape::Rect(hw, hd) = parts[2].shape else { return M_FRAME };
+                if hw >= hd { gable_u(1) } else { gable_v(1) }
+            }
             (Kind::Farm, _) => {
                 let r = (pu * pu + pv * pv).sqrt();
                 if r < 2.5 {
@@ -1851,6 +1883,38 @@ impl Pose {
                 for u in [-12.0, -8.0, -4.0] {
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.0, 2.0), (1.0, 2.0)] {
                         put(u + du, front + dv, if dv == 2.0 { M_SILO + 1 } else { M_HAY });
+                    }
+                }
+                // By the shed, what a farm keeps about it: a water barrel
+                // always, and crates and barrels, a few or more, in an order
+                // of their own - before a shed at the side, beside one behind.
+                let shed = self.parts()[2];
+                let Shape::Rect(hw, hd) = shed.shape else { return };
+                let behind = shed.v < -hd;
+                let side = if hash2(self.x as u32, self.y as u32, 0x46) % 2 == 0 { 1.0 } else { -1.0 };
+                let spots: [(f32, f32); 4] = if behind {
+                    [(side * (hw + 2.0), -3.0), (side * (hw + 2.0), 1.0), (side * (hw + 5.0), -3.0), (side * (hw + 5.0), 1.0)]
+                } else {
+                    [(-4.0, hd + 2.0), (0.0, hd + 2.0), (3.0, hd + 2.0), (-4.0, hd + 5.0)]
+                };
+                let things = 2 + (h % 3) as usize;
+                let water = (h / 3 % things as u32) as usize;
+                for (k, &(du, dv)) in spots.iter().take(things).enumerate() {
+                    let (u, v) = (shed.u + du, shed.v + dv);
+                    if k == water {
+                        // A water barrel: a ring of staves round dark water.
+                        for (a, b) in [(-1.0, -1.0), (0.0, -1.0), (1.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (-1.0, 1.0), (0.0, 1.0), (1.0, 1.0)] {
+                            put(u + a + 1.0, v + b + 1.0, M_BARREL);
+                        }
+                        put(u + 1.0, v + 1.0, M_WELL);
+                    } else if (h >> (4 + k)) & 1 == 0 {
+                        for (du, dv, m) in CRATE {
+                            put(u + du, v + dv, m);
+                        }
+                    } else {
+                        for (du, dv, m) in BARREL {
+                            put(u + du, v + dv, m);
+                        }
                     }
                 }
             }

@@ -188,6 +188,15 @@ A small state machine per villager (`sim/npc.rs`), driven by three phases of the
 sunrise and sunset. `decide` picks what to do and can be called at any time: if the villager is
 already doing the right thing, nothing changes.
 
+**Layouts.** A kind with several layouts (`Kind::layouts`; for now the farm, `FARM_LAYOUTS`)
+keeps its choice in `Pose::span`, and `Pose::parts` returns that layout's parts (main part first,
+so `material`'s `(kind, part)` match holds). `Pose::radius` is taken from the parts of its own
+layout, `Kind::radius` from the largest. `Game::fit_layout` chooses: of the layouts that pass
+`check_place`, the one with fewest pixels in the way (built over, not buildable, road) under and
+within 3 px of its parts beyond the main one, ties broken by a hash of the position. `place_with`
+calls it for everything placed (not a wall's sections), the build tool calls it for the ghost,
+and `found_farm` before its free-ground test, so all three agree.
+
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
 footprint part, a work yard before the forge, furnace, lean-to or frame (`Kind::work_floor`): its floor is `M_YARD` (walkable by those who
 work there, `COST_YARD` to cross, nothing else may stand on it), its things (anvil, trough, coal,

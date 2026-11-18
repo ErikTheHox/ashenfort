@@ -1535,3 +1535,4 @@ go ahead with phase 3 layouts
 2026-11-18 04:00 UTC  (no PR) 3d2ee2a pushed straight to main by mistake: mines keep their own horse cart and a third horse; tests passed
 2026-11-18 04:19 UTC  PR #32: Livelier buildings, phase 1: smithy and weaponsmith work yards
 2026-11-18 04:27 UTC  PR #33: Livelier buildings, phase 2 (part): smelter, carpenter, leatherworker work floors
+2026-11-18 04:35 UTC  PR #34: Army as companies: hire in garrisons, orders, chamber of war list, no more stuck soldiers

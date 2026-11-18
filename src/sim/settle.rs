@@ -593,7 +593,7 @@ impl Game {
                 continue;
             }
             let (dx, dy) = self.face_path(x, y);
-            let pose = Pose { mirror: false, span: 0, kind: Kind::Farm, x, y, dx, dy };
+            let pose = self.fit_layout(Pose { mirror: false, span: 0, kind: Kind::Farm, x, y, dx, dy });
             if !self.free_ground(&pose) {
                 continue;
             }
