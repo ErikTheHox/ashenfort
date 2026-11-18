@@ -3065,7 +3065,7 @@ fn a_miner_drives_the_mines_own_horse_cart() {
 #[test]
 fn work_yard_spots_and_legs_are_open() {
     use final_defense::sim::building::Labour;
-    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery, Kind::Stable];
+    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery, Kind::Stable, Kind::Mine, Kind::CoalMine, Kind::IronMine];
     for (kind, span) in kinds.into_iter().flat_map(|k| (0..k.layouts()).map(move |s| (k, s))) {
         for mirror in [false, true] {
             for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
@@ -3074,6 +3074,10 @@ fn work_yard_spots_and_legs_are_open() {
                 // (A building's middle on a pixel's middle, as the villagers
                 // place them, and on a pixel's corner.)
                 let at = if mirror { 300.0 } else { 300.5 };
+                // (A mine stands on a node of its ore.)
+                if let Some(ore) = kind.quarries() {
+                    game.world.nodes.push((at, at, ore));
+                }
                 // (A span past its layouts, so the layout is kept as given.)
                 let i = game.place_built(Pose { mirror, span: span + kind.layouts(), ..pose(kind, at, at, dx, dy) }).unwrap();
                 assert_eq!(game.buildings[i as usize].as_ref().unwrap().pose.layout(), span, "{} kept its layout", kind.name());
