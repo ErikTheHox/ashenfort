@@ -161,6 +161,12 @@ pub enum Labour {
     Quench,
     /// At the grindstone.
     Grind,
+    /// Sawing a log on the sawhorse, or planing at the bench.
+    Saw,
+    /// Stirring a vat or a pit.
+    Stir,
+    /// Scraping a hide on the beam.
+    Scrape,
 }
 
 /// A work spot: where to stand and where to look, in the work yard's own
@@ -193,6 +199,28 @@ pub const ARMS_SPOTS: [Spot; 5] = [
     spot((-4.0, -1.0), (-4.0, -4.0), Labour::Grind),
     Spot { stand: (0.0, -2.0), look: (-0.5, 0.0), labour: Labour::Hammer, striker: Some((2.0, -1.0)) },
     spot((2.0, 2.0), (4.0, 2.0), Labour::Quench),
+];
+/// The smelter's: ore from the heap, the bellows, coal from its heap, the
+/// bellows again.
+pub const SMELTER_SPOTS: [Spot; 4] = [
+    spot((-2.0, 2.0), (-4.5, 3.5), Labour::Fetch),
+    spot((0.0, -3.0), (0.0, -6.0), Labour::Pump),
+    spot((2.0, -1.0), (4.5, -2.5), Labour::Fetch),
+    spot((0.0, -3.0), (0.0, -6.0), Labour::Pump),
+];
+/// The carpenter's: the log on the sawhorse, the plane at the bench, the
+/// hammer at the cart.
+pub const CARPENTER_SPOTS: [Spot; 3] = [
+    spot((-1.0, -1.0), (-1.0, -3.0), Labour::Saw),
+    spot((-4.0, 1.0), (-4.0, 3.0), Labour::Saw),
+    spot((1.0, 0.0), (3.0, 3.0), Labour::Hammer),
+];
+/// The leatherworker's: a hide from the frame, the beam, the pits.
+pub const TANNER_SPOTS: [Spot; 4] = [
+    spot((-2.0, -3.0), (-2.0, -6.0), Labour::Fetch),
+    spot((-3.0, 0.0), (-3.0, 2.0), Labour::Scrape),
+    spot((0.0, 0.0), (2.5, -1.5), Labour::Stir),
+    spot((0.0, 2.0), (2.5, 2.5), Labour::Stir),
 ];
 pub const STABLE_PEN: (f32, f32) = (0.0, -33.0);
 pub const STABLE_PEN_RADIUS: f32 = 22.5;
@@ -265,7 +293,8 @@ const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), re
 // (`FORGE_SPOTS`).
 const SMITHY: [Part; 3] = [rect(0.0, 0.0, 10.5, 8.5), rect(17.0, 0.0, 6.0, 6.0), rect(17.0, 12.0, 6.5, 6.0)];
 // A smelter: a workshop, and the round stone furnace at its side.
-const SMELTER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.5), disc(15.5, 0.0, 6.0)];
+// (And before the furnace its work floor, as a smithy's.)
+const SMELTER: [Part; 3] = [rect(0.0, 0.0, 9.5, 7.5), disc(15.5, 0.0, 6.0), rect(15.5, 11.5, 6.5, 5.5)];
 // A charcoal burner's camp: a square tent, and behind it the kiln - a wide
 // circle of bare earth where the wood is stacked and burned.
 const CHARCOAL_BURNER: [Part; 2] = [rect(0.0, 0.0, 5.5, 5.5), disc(0.0, -17.0, 10.0)];
@@ -289,7 +318,8 @@ pub const CART_YARD_U: f32 = 31.0;
 pub const RAIL_SPOTS: [f32; 4] = [-12.0, -7.0, 7.0, 12.0];
 pub const RAIL_OUT: f32 = 9.0;
 // A carpenter's workshop under planks, with an open lean-to for the sawing.
-const CARPENTER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5)];
+// Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
+const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 // A weaponsmith's: a forge-workshop with its hearth at the side.
 const WEAPONSMITH: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 6.0), rect(18.0, 12.0, 6.5, 6.0)];
 // An arrowsmith's: a thatched workshop, and a lean-to where the shafts dry.
@@ -306,7 +336,8 @@ const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // the spearmen's drill yard.
 const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.0)];
 // A leatherworker's: a workshop, and a frame where hides are stretched.
-const LEATHERWORKER: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5)];
+// Before the frame, the work floor: two tanning pits and the scraping beam.
+const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
 // A wall's or moat's section has its own pixels along its line (`wall.rs`);
@@ -569,6 +600,11 @@ impl Kind {
     }
 
     /// Trades whose work goes faster with tools.
+    /// Whether its third part is a work floor (a smithy's yard and the like).
+    pub fn work_floor(self) -> bool {
+        matches!(self, Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker)
+    }
+
     pub fn uses_tools(self) -> bool {
         matches!(self, Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine)
     }
@@ -754,11 +790,15 @@ impl Pose {
         (self.x - u * self.dy + v * self.dx, self.y + u * self.dx + v * self.dy)
     }
 
-    /// The work spots of its work yard, in the order walked, if it has one.
+    /// The work spots of its work yard (`parts()[2]`), in the order walked,
+    /// if it has one.
     pub fn work_spots(&self) -> &'static [Spot] {
         match self.kind {
             Kind::Smithy => &FORGE_SPOTS,
             Kind::Weaponsmith => &ARMS_SPOTS,
+            Kind::Smelter => &SMELTER_SPOTS,
+            Kind::Carpenter => &CARPENTER_SPOTS,
+            Kind::Leatherworker => &TANNER_SPOTS,
             _ => &[],
         }
     }
@@ -910,13 +950,15 @@ impl Pose {
                 // No fence: a post at each corner, open all round.
                 let (hu, hv) = if self.kind == Kind::SmallYard { (7.0, 3.0) } else { (11.0, 7.0) };
                 if u.abs() > hu && v.abs() > hv { M_FRAME } else { M_YARD }
-            } else if matches!(self.kind, Kind::Smithy | Kind::Weaponsmith) && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) && !parts[1].holds(u, v, 0.0) {
+            } else if self.kind.work_floor() && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) && !parts[1].holds(u, v, 0.0) {
                 // The work yard: a low rail on its outer sides, open toward
-                // the door; a post at each far corner.
+                // the door and toward the part it is before; a post at each
+                // far corner.
                 let (yu, yv) = (u - parts[2].u, v - parts[2].v);
-                if yu < -5.5 || yv < -4.5 {
+                let toward_door = yu * parts[2].u.signum();
+                if toward_door < -5.5 || yv < -4.5 {
                     M_YARD
-                } else if yu > 5.5 && yv > 4.5 {
+                } else if toward_door > 5.5 && yv > 4.5 {
                     M_LOGS
                 } else {
                     M_FRAME
@@ -1202,6 +1244,31 @@ impl Pose {
                     _ => M_YARD,
                 }
             }
+            // The smelter's floor before the furnace: a heap of ore, one of
+            // coal, the slag thrown aside.
+            (Kind::Smelter, 2) => match (pu.round() as i32, pv.round() as i32) {
+                (-5..=-4, 3..=4) => M_ORE,
+                (4..=5, -3..=-2) => M_ASH,
+                (4..=5, 2..=3) => M_SPOIL,
+                _ => M_YARD,
+            },
+            // The carpenter's: a log on the sawhorse at the back, a bench, and
+            // a cart's frame being built.
+            (Kind::Carpenter, 2) => match (pu.round() as i32, pv.round() as i32) {
+                (-4..=2, -3) => M_LOGS,
+                (-3 | 1, -4..=-2) => M_FRAME,
+                (-5..=-3, 3..=4) => M_FRAME,
+                (3..=4, 3) => M_BARREL,
+                (2..=5, 2..=4) => M_FRAME,
+                _ => M_YARD,
+            },
+            // The leatherworker's: two tanning pits of dark liquor, and the
+            // scraping beam.
+            (Kind::Leatherworker, 2) => match (pu.round() as i32, pv.round() as i32) {
+                (2..=3, -2..=-1) | (2..=3, 2..=3) => M_WELL,
+                (-4..=-2, 2) => M_LOGS,
+                _ => M_YARD,
+            },
             (Kind::Smithy, 0) => {
                 if (pu.round() as i32).rem_euclid(6) < 2 {
                     M_ASH
@@ -1949,11 +2016,6 @@ impl Pose {
                 for u in [3.0, 6.0] {
                     for (du, dv, m) in BARREL {
                         put(u + du, front + dv, m);
-                    }
-                }
-                for du in 0..5 {
-                    for dv in 0..3 {
-                        put(-9.0 + du as f32, front + dv as f32, if dv == 1 && (1..4).contains(&du) { M_BARREL } else { M_FRAME });
                     }
                 }
                 for k in 0..10 {

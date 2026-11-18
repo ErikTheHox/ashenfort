@@ -386,9 +386,10 @@ pub fn run(args: &Args) {
             let _ = hall;
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
-        "smiths" => {
-            // A smithy and a weaponsmith at work: the smiths on their rounds
-            // of the work yards; one turned and mirrored.
+        "workshops" => {
+            // The workshops with work yards at work - smithy, weaponsmith,
+            // smelter, carpenter, leatherworker - the workers on their rounds;
+            // a smithy turned and mirrored.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 150.5, dx: 0.0, dy: 1.0 });
@@ -405,6 +406,9 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 0, kind: Kind::Smithy, x: 200.5, y: 300.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Weaponsmith, x: 290.5, y: 300.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: true, span: 0, kind: Kind::Smithy, x: 250.5, y: 380.5, dx: 1.0, dy: 0.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Smelter, x: 200.5, y: 450.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Carpenter, x: 300.5, y: 450.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Leatherworker, x: 380.5, y: 450.5, dx: 0.0, dy: 1.0 },
             ];
             let mut placed = Vec::new();
             for p in shops {
@@ -421,6 +425,7 @@ pub fn run(args: &Args) {
                 if let Some(b) = game.buildings[i as usize].as_mut() {
                     b.input = 20;
                     b.goods[Cargo::Iron as usize] = 20;
+                    b.goods[Cargo::Wood as usize] = 20;
                     b.goods[Cargo::Coal as usize] = 10;
                 }
             }
@@ -449,6 +454,8 @@ pub fn run(args: &Args) {
                 }
                 renderer.render(&game, &Camera { x: 255.0, y: 330.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
                 save_png(&frame, &Path::new(&args.out).join(format!("smiths_{k}.png")), 6);
+                renderer.render(&game, &Camera { x: 295.0, y: 440.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
+                save_png(&frame, &Path::new(&args.out).join(format!("workshops_{k}.png")), 6);
             }
         }
         "market" => {

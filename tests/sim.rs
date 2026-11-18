@@ -2931,13 +2931,14 @@ fn a_miner_drives_the_mines_own_horse_cart() {
     assert!(parked, "and the cart came back to the mine");
 }
 
-/// A smithy's and a weaponsmith's work yard: every work spot stands on open
+/// A workshop's work yard (smithy, weaponsmith, smelter, carpenter,
+/// leatherworker): every work spot stands on open
 /// ground of the yard, and every leg of the round - and from the door to
 /// the first spot - is a straight walk on open ground, mirrored or not, at
 /// every turn.
 #[test]
 fn work_yard_spots_and_legs_are_open() {
-    for kind in [Kind::Smithy, Kind::Weaponsmith] {
+    for kind in [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker] {
         for mirror in [false, true] {
             for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
                 let mut game = bare_game(5);
