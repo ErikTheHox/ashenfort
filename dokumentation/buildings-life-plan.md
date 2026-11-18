@@ -1,6 +1,6 @@
 # Buildings with more life (research and plan)
 
-Status: plan, 2026-11-17; the owner's first answers are at the end. Nothing built. Research of the code on `main` (b1134e4), then
+Status: plan, 2026-11-17; the owner's first answers are at the end. Built: the smoke and glow fixes of phase 0 (2026-11-18: `Pose::chimney_point`, the weaponsmith and brewery smoke, forge glow for the weaponsmith and smelter); the logistics cart jump was fixed earlier (its door in its cart yard). Research of the code on `main` (b1134e4), then
 principles, building by building, the shared machinery, phases and open questions.
 
 The owner's ask: the reworked houses gave the world life; plan which other buildings can be made

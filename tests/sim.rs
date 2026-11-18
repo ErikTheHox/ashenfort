@@ -2853,3 +2853,23 @@ fn a_product_switched_off_is_not_made() {
     game.apply(Command::Product(carpenter, Cargo::Barrels, true)).unwrap();
     assert_eq!(game.recipe_of(carpenter).map(|r| r.1), Some(Cargo::Barrels), "and on again");
 }
+
+/// Smoke rises from a building's own chimney: on a cottage of any shape,
+/// mirrored or not, the point it rises from is a chimney pixel.
+#[test]
+fn smoke_rises_from_the_chimney() {
+    let mut game = bare_game(66);
+    game.place_built(pose(Kind::TownHall, 256.0, 460.0, 0.0, -1.0)).unwrap();
+    let mut shapes = std::collections::HashSet::new();
+    for k in 0..12 {
+        let (x, y) = (60.0 + (k % 6) as f32 * 70.0, 120.0 + (k / 6) as f32 * 120.0);
+        let p = Pose { mirror: k % 4 == 1, ..pose(Kind::House, x, y, 0.0, 1.0) };
+        let Ok(i) = game.place_built(p) else { continue };
+        let b = game.buildings[i as usize].as_ref().unwrap().pose;
+        shapes.insert(b.house_shape());
+        let (cx, cy) = b.chimney_point().unwrap();
+        let c = game.world.cover[game.world.idx(cx as usize, cy as usize)];
+        assert_eq!(c, M_CHIMNEY, "house {k} ({:?}, mirror {}): smoke at {cx:.1},{cy:.1} is not on its chimney", b.house_shape(), b.mirror);
+    }
+    assert!(shapes.len() >= 3, "several shapes tried: {shapes:?}");
+}
