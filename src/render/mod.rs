@@ -426,6 +426,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 } else if g == G_MARSH && (h >> 16) & 31 < 3 {
                     // Standing water.
                     pal.ground[G_WATER as usize][0]
+                } else if g == G_WATER && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().filter(|&&(dx, dy)| {
+                    let (px, py) = (x as i32 + dx, y as i32 + dy);
+                    w.inside(px, py) && w.ground[py as usize * w.size + px as usize] == G_MOUNTAIN
+                }).count() >= 2 {
+                    // A trickle down a mountainside: white water, foaming as it runs.
+                    palette::mix(pal.ground[g as usize][0], [214, 228, 238], if hash2(x as u32, y as u32, flicker / 4) & 3 == 0 { 0.8 } else { 0.55 })
                 } else if g == G_WATER && scene.ruts && hash2(x as u32, y as u32, flicker / 4) & 3 == 0 && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
                     let (px, py) = (x as i32 + dx, y as i32 + dy);
                     w.inside(px, py) && !is_water(w.ground[py as usize * w.size + px as usize])
@@ -481,9 +487,12 @@ fn mountain_pixel(scene: &Scene, x: usize, y: usize, f: &mut u32, snow: Rgb, rol
     // The light on the faces in a few steps, dithered between them.
     let light = ((slope * 7.0).clamp(-0.45, 0.45) * 5.0 + BAYER[(y & 3) * 4 + (x & 3)] / 16.0).floor() / 5.0;
     *f = (*f as f32 * (1.0 + light)) as u32;
+    // (Not beside a trickle running down it: mountain again just beyond the water.)
+    let at = |px: i32, py: i32| if w.inside(px, py) { w.ground[py as usize * w.size + px as usize] } else { G_MOUNTAIN };
     let cliff = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
         let (px, py) = (x as i32 + dx, y as i32 + dy);
-        w.inside(px, py) && w.ground[py as usize * w.size + px as usize] != G_MOUNTAIN
+        let g = at(px, py);
+        g != G_MOUNTAIN && !(g == G_WATER && (at(px + dx, py + dy) == G_MOUNTAIN || at(px + 2 * dx, py + 2 * dy) == G_MOUNTAIN))
     });
     // Crevices and the lines of the strata in the rock.
     let h = hash2(x as u32, y as u32, 0x6B);

@@ -87,7 +87,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 
 | Scenario | What it does |
 |---|---|
-| `map` | The whole map as an atlas (`map_atlas.png`, a pixel for each 16 px square), the map at every zoom and in every season, the old roads' two longest bridges close up, the highest peak and the first two fjords' heads at midsummer |
+| `map` | The whole map as an atlas (`map_atlas.png`, a pixel for each 16 px square), the map at every zoom and in every season, the old roads' two longest bridges close up, the highest peak, the wadeable stream and the mountain trickle nearest the start, and the first two fjords' heads at midsummer |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and hires in each a company of a sixth of the villagers, raised as the village grows |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
@@ -115,7 +115,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 102 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: three old roads, none from the sea, few and short bridges on two maps - 17 bridges over 350 px of water on the current generator) and `tests/land.rs` (about 19 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; and the fjord coast: at least one fjord, the sea under 15% of the map and never within 1,000 px of the start):
+`cargo test` runs 102 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: three old roads, none from the sea, few and short bridges on two maps - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 23 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; the fjord coast: at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and streams: a wadeable stretch is walkable, none spans more than 340 px, and two maps have some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
