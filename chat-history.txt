@@ -1654,6 +1654,9 @@ install it youself
 2026-11-18 18:12 UTC
 but document what other bots need to install for ubuntu/wsl
 
+2026-11-18 18:21 UTC
+the color vats for the  tannerymake the collored vats barrels instead with colors only white and red and brown, 6 of them will do.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC

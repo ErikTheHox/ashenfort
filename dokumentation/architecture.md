@@ -488,9 +488,9 @@ upturned on the shore in winter are drawn in `boats_pass`, the same way.
 
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
 footprint part, a work yard before the forge, furnace, lean-to or frame; a brewery has a fourth,
-the floor round its vats; a tannery a sixth, the floor along its three vats (each vat a disc
-part listed before the floor, so it is drawn and blocks; its route point leads round the last
-vat to the floor); a mill its sack bay; an arrowsmith's lean-to is its floor
+the floor round its vats; a tannery a third, the floor, with its six barrels drawn on it
+(`TANNERY_BARRELS`: three pairs, lime white, then red and brown; they block as any building
+pixel; its route point leads round the last pair to the floor); a mill its sack bay; an arrowsmith's lean-to is its floor
 (`Kind::floor_part` names the part): its floor is `M_YARD` (walkable by those who
 work there, `COST_YARD` to cross, nothing else may stand on it), its things (anvil, trough, coal,
 rack, grindstone) are blocking pixels drawn in `material` at `(kind, 2)`, and its rim a low rail

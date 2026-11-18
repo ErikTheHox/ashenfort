@@ -128,6 +128,8 @@ pub const M_SILO: u8 = 82;
 /// The living go round it as round a site; the dead walk through.
 pub const M_TRENCH: u8 = 83;
 pub const M_SPOIL: u8 = 84;
+/// Lime water in a tannery's barrel: white.
+pub const M_LIME: u8 = 85;
 pub const M_RUST: u8 = 86;
 /// Bee hives: the box, and its lid.
 pub const M_HIVE: u8 = 88;
