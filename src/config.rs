@@ -1228,6 +1228,10 @@ pub const PEOPLE_PER_HUNTER: usize = 8;
 pub const TRAIL_LENGTH: usize = 40;
 
 // --- Rendering -------------------------------------------------------------
+/// If drawing the world at the finest pixels the screen allows takes more
+/// than DRAW_SLOW_MS a frame (on average), the window doubles its pixels;
+/// once it takes less than a fifth of that, it halves them again.
+pub const DRAW_SLOW_MS: f32 = 20.0;
 /// Screen pixels per world framebuffer pixel (F2 cycles).
 pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
 /// Screen pixels per UI pixel, whatever F2 is set to; each UI pixel holds

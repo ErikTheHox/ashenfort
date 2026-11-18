@@ -77,7 +77,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Input | Action |
 |---|---|
 | `W` `A` `S` `D`, arrows, right-drag | Move the view |
-| Mouse wheel | Zoom (2:1 in to 1:32 out; the menus keep their size) - nothing else |
+| Mouse wheel | Zoom - nothing else. In to 2:1; out, each step shows twice the world across, drawn with as many pixels as the screen has: first 2, then 1 screen pixel to a world pixel, then 1:2, 1:4, 1:8 at one screen pixel each (the menus keep their size) |
 | `Tab`, or click the town hall | The town screen: who does what, and the outlook (a click also opens the hall's goods). Its "WAR" line opens the war panel |
 | Click a garrison or war stable | Its panel at the top left: `-` `+` set a new company's size five at a time, `HIRE` raises it; its companies (a click picks one out); its rally point. Its store's card at the right |
 | Click a company's soldiers, or its flag | Picks it out: its soldiers marked, its order menu at the bottom left - `HOLD`, `GUARD`, `ATTACK`, `MOVE` (then click the map), `HOME`, `JOIN` (then click another company); `Esc` lets it go |
@@ -116,7 +116,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
 | `F1` | Help |
-| `F2` | Pixel size of the world (the menus keep theirs) |
+| `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
 | `F11` | Fullscreen |
 
 Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the title menu or
@@ -182,7 +182,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 144 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 145 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -310,6 +310,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 119. The jobless and the homeless fill the logistics center's six places.
 120. The logistics center's haulers bring wood in all day on foot with no carts, by hand cart with six, by horse cart with six, by both with three of each - nearly every load by what there is - and carts bring more in.
 121. A fishery set down by a lake facing away from it turns its pier to the water, lays its deck over the water along the edge both ways from the pier, and lifts it when pulled down.
+122. Zooming out keeps the pixels: the wheel steps 4, 2, 1 screen pixels to a world pixel, then 1:2 to 1:8, each step twice the world across, the spot under the mouse kept; a change of the pixel size or the finest allowed keeps the step.
 
 ## Measured performance
 
@@ -321,5 +322,6 @@ paced at speed ×8:
 | Simulation tick | mean 1.05 ms, 99th percentile 4.2 ms, worst 65 ms (once, at set-up) |
 | Needed at ×8 and 60 fps | 2.7 ticks per frame |
 | Frame at 480×270 | 5–7 ms depending on zoom (smoke is the largest part) |
+| Frame at each wheel step, 1080p (2026-11-18, the Linux VM's 4 threads) | 4 ms at 480×270 (in), 9 ms at 960×540, 32 / 30 / 27 / 36 ms at 1920×1080, 1:1 to 1:8 (the ground pass is most of it, on all cores) |
 | Map generation | about 2 s |
 | Map-wide flow field | about 450 ms, on a background thread, every 30 s of game time |
