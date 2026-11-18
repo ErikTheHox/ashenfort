@@ -3555,3 +3555,71 @@ fn soldiers_on_foot_go_by_the_gatehouse() {
     assert!(by_gate, "through the gatehouse");
     assert!(game.soldiers.iter().all(|s| s.y < 290.0), "all beyond the wall");
 }
+
+/// A company out at its post: at nightfall its soldiers pitch a camp behind
+/// the line - a tent for every four facing a fire, a kitchen tent and a
+/// wood pile - and by night all but the watch are asleep in the tents; at
+/// dawn they are back in the line. Nobody jumps.
+#[test]
+fn a_company_makes_camp_at_nightfall() {
+    use final_defense::sim::war::Duty;
+    let mut game = Game::with_world(World::blank(2048), 91);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 10)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let n = game.soldiers.len();
+    assert!(n >= 8, "the company raised: {n}");
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    let mut slept = 0;
+    // On through the night to the next morning.
+    let day = game.clock.day();
+    while game.clock.day() == day || game.clock.day_frac() < 0.35 {
+        game.tick();
+        for s in &game.soldiers {
+            if let Some(&(px, py)) = last.get(&s.id) {
+                assert!((s.x - px).hypot(s.y - py) <= s.speed() + 0.01, "soldier {} jumped", s.id);
+            }
+            last.insert(s.id, (s.x, s.y));
+        }
+        slept = slept.max(game.soldiers.iter().filter(|s| s.duty == Duty::Asleep).count());
+        if game.clock.day() > day && game.clock.day_frac() < 0.1 && game.clock.tick % 600 == 0 {
+            let camp = game.war_camps.first().expect("a camp");
+            assert!(camp.pitched(), "pitched by midnight");
+        }
+    }
+    let camp = game.war_camps.first().expect("a camp");
+    let c = &game.companies[0];
+    let tents: Vec<u16> = camp.built(Kind::Tent).collect();
+    let fires: Vec<u16> = camp.built(Kind::CampFire).collect();
+    assert_eq!(tents.len(), n.div_ceil(4), "a tent for every four");
+    assert!(!fires.is_empty() && camp.built(Kind::FieldCamp).count() == 1 && camp.built(Kind::WoodPile).count() == 1, "fires, a kitchen tent and a wood pile");
+    let at = |i: u16| { let b = game.buildings[i as usize].as_ref().unwrap(); (b.pose.x, b.pose.y, b.pose.dx, b.pose.dy) };
+    for &t in &tents {
+        let (x, y, dx, dy) = at(t);
+        let f = fires.iter().map(|&f| at(f)).min_by(|a, b| (a.0 - x).hypot(a.1 - y).total_cmp(&(b.0 - x).hypot(b.1 - y))).unwrap();
+        let (fx, fy) = (f.0 - x, f.1 - y);
+        let d = fx.hypot(fy);
+        assert!((fx * dx + fy * dy) / d > 0.9, "tent {t} faces its fire");
+    }
+    let (cx, cy) = camp.centre;
+    assert!((cx - c.post.0) * c.facing.0 + (cy - c.post.1) * c.facing.1 < 0.0, "behind the line");
+    assert_eq!(slept, n - 2, "all but the watch of two asleep in the night");
+    assert!(game.soldiers.iter().all(|s| s.duty == Duty::Line), "up in the morning");
+    for (p, id) in c.members.iter().enumerate() {
+        let s = game.soldiers.iter().find(|s| s.id == *id).unwrap();
+        let at = game.place_in(0, p);
+        assert!((s.x - at.0).hypot(s.y - at.1) < 3.0, "soldier {id} back in its place in the line");
+    }
+}

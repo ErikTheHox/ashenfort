@@ -19,6 +19,7 @@ pub mod war;
 pub mod drain;
 pub mod wall;
 pub mod walkway;
+pub mod camp;
 mod wild;
 
 use crate::config::*;
@@ -191,6 +192,8 @@ pub struct Game {
     /// Marshes drained by drain mills, all told.
     /// Walls and moats as lines (`wall.rs`): each its sections and gatehouses.
     pub lines: Vec<Option<wall::Line>>,
+    /// The companies' camps, and those left behind still standing.
+    pub war_camps: Vec<camp::Camp>,
     pub drained: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
@@ -395,6 +398,7 @@ impl Game {
             raids_sent: 0,
             drained: 0,
             lines: Vec::new(),
+            war_camps: Vec::new(),
             next_skeleton: 0,
             raids: false,
             killed: 0,

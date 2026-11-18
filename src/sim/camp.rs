@@ -1,0 +1,515 @@
+//! A company's camp. From the evening a company out at its post, with none
+//! of the dead in reach, plans a camp behind its line - tents round camp
+//! fires, a kitchen tent (`Kind::FieldCamp`, its store) and a wood pile -
+//! and its soldiers pitch it piece by piece, felling the trees on its ground
+//! first. At night all but the watch sleep in the tents; the watch stands
+//! round the camp, facing out. The company does not move off its post while
+//! tents stand: it strikes them first. Left behind, its kitchen tent and
+//! wood pile are emptied by the haulers and then taken down.
+
+use super::Game;
+use super::building::{Flow, Kind, Pose};
+use super::npc::Cargo;
+use super::war::{Duty, NO_COMPANY, Order, Soldier};
+use crate::config::*;
+use crate::world::*;
+
+/// Sixteen ways round, for laying things out in a ring (no sin or cos in
+/// the sim).
+const ROUND: [(f32, f32); 16] = [
+    (1.0, 0.0),
+    (0.923_879_5, 0.382_683_43),
+    (0.707_106_77, 0.707_106_77),
+    (0.382_683_43, 0.923_879_5),
+    (0.0, 1.0),
+    (-0.382_683_43, 0.923_879_5),
+    (-0.707_106_77, 0.707_106_77),
+    (-0.923_879_5, 0.382_683_43),
+    (-1.0, 0.0),
+    (-0.923_879_5, -0.382_683_43),
+    (-0.707_106_77, -0.707_106_77),
+    (-0.382_683_43, -0.923_879_5),
+    (0.0, -1.0),
+    (0.382_683_43, -0.923_879_5),
+    (0.707_106_77, -0.707_106_77),
+    (0.923_879_5, -0.382_683_43),
+];
+
+/// One thing a camp is to have: where it stands, the building once pitched,
+/// whether it is done with (struck, or found blocked), and the tick till
+/// which a soldier has it in hand.
+#[derive(Clone, Copy)]
+pub struct Pitch {
+    pub pose: Pose,
+    pub built: Option<u16>,
+    pub done: bool,
+    pub taken: u64,
+}
+
+/// A company's camp.
+pub struct Camp {
+    /// The company's id; NO_COMPANY once it is left behind.
+    pub company: u32,
+    pub centre: (f32, f32),
+    /// The day it was pitched.
+    pub day: u32,
+    /// The kitchen tent and wood pile first, then the fires, then the tents.
+    pub pieces: Vec<Pitch>,
+    /// The watch's posts, and the way each faces.
+    pub posts: Vec<((f32, f32), (f32, f32))>,
+    /// Coming down: the tents and fires are being struck.
+    pub striking: bool,
+    /// The night its fires were last lit (the day it began).
+    pub lit: u32,
+}
+
+impl Camp {
+    /// Is every piece up (or done with)?
+    pub fn pitched(&self) -> bool {
+        self.pieces.iter().all(|p| p.built.is_some() || p.done)
+    }
+
+    /// Does a tent or fire of it stand?
+    pub fn standing(&self) -> bool {
+        self.pieces.iter().any(|p| p.built.is_some() && matches!(p.pose.kind, Kind::Tent | Kind::CampFire))
+    }
+
+    /// Its pitched buildings of one kind.
+    pub fn built(&self, kind: Kind) -> impl Iterator<Item = u16> + '_ {
+        self.pieces.iter().filter(move |p| p.pose.kind == kind).filter_map(|p| p.built)
+    }
+}
+
+/// What a soldier is doing for the camp.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Work {
+    Pitch(u16),
+    Strike(u16),
+    Wood,
+}
+
+/// Where to stand to work on a piece: before its front.
+fn stand_at(pose: &Pose) -> (f32, f32) {
+    pose.world(0.0, pose.kind.front() + 2.0)
+}
+
+impl Game {
+    /// The camp of company `id`, if it has one.
+    pub fn camp_of(&self, id: u32) -> Option<usize> {
+        self.war_camps.iter().position(|c| c.company == id && id != NO_COMPANY)
+    }
+
+    /// The kitchen tent of company `id`'s camp, pitched.
+    pub(super) fn kitchen_of(&self, id: u32) -> Option<u16> {
+        self.camp_of(id).and_then(|c| self.war_camps[c].built(Kind::FieldCamp).next())
+    }
+
+    /// The soldiers' night: from SOLDIER_LATE after the villagers' evening
+    /// to SOLDIER_EARLY before their morning.
+    pub(super) fn soldiers_night(&self) -> bool {
+        let t = self.clock.day_frac();
+        let (wake, evening, _) = self.clock.schedule();
+        t >= evening + SOLDIER_LATE || t < wake - SOLDIER_EARLY
+    }
+
+    /// From the villagers' evening to their morning: time to make camp.
+    fn camp_time(&self) -> bool {
+        let t = self.clock.day_frac();
+        let (wake, evening, _) = self.clock.schedule();
+        t >= evening || t < wake
+    }
+
+    /// The dead are near company `id`'s camp: the soldiers wake.
+    pub(super) fn camp_alarm(&self, ci: usize) -> bool {
+        let c = self.war_camps[ci].centre;
+        self.dead_near(c.0, c.1, GUARD_REACH)
+    }
+
+    /// May company `k` make camp: out and standing at its post, done
+    /// mustering, and none of the dead in reach (on attack, none at all).
+    fn may_camp(&self, k: usize) -> bool {
+        let c = &self.companies[k];
+        let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
+        let clear = match c.order {
+            Order::Attack => self.skeletons.is_empty(),
+            Order::Hold | Order::Guard => !self.dead_near(c.post.0, c.post.1, GUARD_REACH),
+        };
+        c.formed && c.out && !c.members.is_empty() && at_post && c.mustering.is_none() && clear
+    }
+
+    /// In the evening, every company that may make camp and has none plans
+    /// one, for its soldiers to pitch.
+    pub(super) fn plan_camps(&mut self) {
+        if !self.camp_time() {
+            return;
+        }
+        for k in 0..self.companies.len() {
+            if self.camp_of(self.companies[k].id).is_none() && self.may_camp(k)
+                && let Some(camp) = self.plan_camp(k)
+            {
+                self.war_camps.push(camp);
+            }
+        }
+    }
+
+    /// A camp for company `k`: within CAMP_REACH behind its line (on a wall,
+    /// on the inside), where the fewest trees stand, then the nearest. None
+    /// if nowhere fits.
+    fn plan_camp(&self, k: usize) -> Option<Camp> {
+        let c = &self.companies[k];
+        let (post, n) = (c.post, c.members.len());
+        let back = (-c.facing.0, -c.facing.1);
+        let side = (-back.1, back.0);
+        let mut best: Option<(f32, (f32, f32), Vec<Pose>, Vec<((f32, f32), (f32, f32))>)> = None;
+        for d in [40.0f32, 52.0, 64.0, 76.0, CAMP_REACH] {
+            // Straight behind, and turned up to 45 degrees either side.
+            for (ca, sa) in [(1.0f32, 0.0f32), (0.923_879_5, 0.382_683_43), (0.923_879_5, -0.382_683_43), (0.707_106_77, 0.707_106_77), (0.707_106_77, -0.707_106_77)] {
+                let dir = (back.0 * ca + side.0 * sa, back.1 * ca + side.1 * sa);
+                let centre = ((post.0 + dir.0 * d).floor() + 0.5, (post.1 + dir.1 * d).floor() + 0.5);
+                let Some((poses, posts, trees)) = self.lay_camp(centre, back, n) else { continue };
+                let score = trees as f32 * 4.0 + d;
+                if best.as_ref().is_none_or(|b| score < b.0) {
+                    best = Some((score, centre, poses, posts));
+                }
+            }
+        }
+        let (_, centre, poses, posts) = best?;
+        let pieces = poses.into_iter().map(|pose| Pitch { pose, built: None, done: false, taken: 0 }).collect();
+        Some(Camp { company: c.id, centre, day: self.clock.day(), pieces, posts, striking: false, lit: u32::MAX })
+    }
+
+    /// A camp laid out round `centre` for `n` soldiers: the kitchen tent and
+    /// wood pile beyond it, away from the post, the fires in a row across, up to CAMP_RING
+    /// tents round each facing it; and the watch's posts. With how many tree
+    /// pixels stand on and round it; None if a piece cannot stand there.
+    fn lay_camp(&self, centre: (f32, f32), back: (f32, f32), n: usize) -> Option<(Vec<Pose>, Vec<((f32, f32), (f32, f32))>, u32)> {
+        let w = &self.world;
+        let side = (-back.1, back.0);
+        let tents = n.div_ceil(TENT_SLEEPS);
+        let fires = tents.div_ceil(CAMP_RING).max(1);
+        let snap = |p: (f32, f32)| (p.0.floor() + 0.5, p.1.floor() + 0.5);
+        let pose = |kind: Kind, at: (f32, f32), face: (f32, f32)| {
+            let at = snap(at);
+            Pose { mirror: false, span: 0, kind, x: at.0, y: at.1, dx: face.0, dy: face.1 }
+        };
+        let mut poses = Vec::new();
+        // Beyond the fires, away from the line: the kitchen tent, facing the
+        // camp, and the wood pile beside it.
+        let reach = CAMP_RING_R + 15.0;
+        let rear = snap((centre.0 + back.0 * reach, centre.1 + back.1 * reach));
+        poses.push(pose(Kind::FieldCamp, rear, (-back.0, -back.1)));
+        poses.push(pose(Kind::WoodPile, (rear.0 + side.0 * 14.0, rear.1 + side.1 * 14.0), (-back.0, -back.1)));
+        let fire_at: Vec<(f32, f32)> = (0..fires).map(|i| snap((centre.0 + side.0 * (i as f32 - (fires - 1) as f32 / 2.0) * CAMP_FIRES_APART, centre.1 + side.1 * (i as f32 - (fires - 1) as f32 / 2.0) * CAMP_FIRES_APART))).collect();
+        for &f in &fire_at {
+            poses.push(pose(Kind::CampFire, f, back));
+        }
+        // Round each fire, spread evenly.
+        let mut left = tents;
+        for &f in &fire_at {
+            let here = left.min(CAMP_RING);
+            left -= here;
+            for j in 0..here {
+                let (ux, uy) = ROUND[j * 16 / here];
+                let dir = (ux * back.0 - uy * side.0, ux * back.1 - uy * side.1);
+                poses.push(pose(Kind::Tent, (f.0 + dir.0 * CAMP_RING_R, f.1 + dir.1 * CAMP_RING_R), (-dir.0, -dir.1)));
+            }
+        }
+        // Each piece on open ground, none on another, none on an old road.
+        let mut taken = std::collections::HashSet::new();
+        let mut ok = true;
+        for p in &poses {
+            ok &= p.can_place(w, &self.buildings).is_ok();
+            p.pixels(0.0, |x, y, _, _| {
+                ok &= w.inside(x, y) && w.ground[w.idx(x as usize, y as usize)] != G_ROAD && taken.insert((x, y));
+            });
+            if !ok {
+                return None;
+            }
+        }
+        // How wooded it is, on and round it.
+        let span = (fires as f32 - 1.0) * CAMP_FIRES_APART / 2.0 + CAMP_RING_R + 8.0;
+        let r = span.max(reach + 8.0) as i32;
+        let mut trees = 0;
+        for dy in (-r..=r).step_by(2) {
+            for dx in (-r..=r).step_by(2) {
+                let (x, y) = (centre.0 as i32 + dx, centre.1 as i32 + dy);
+                if dx * dx + dy * dy <= r * r && w.inside(x, y) && w.canopy[w.idx(x as usize, y as usize)] != 0 {
+                    trees += 1;
+                }
+            }
+        }
+        // The watch: in a ring round a big camp, facing out; two by the fire
+        // in a small one.
+        let mut posts = Vec::new();
+        if n > WATCH_RING_FROM {
+            let count = (n / WATCH_EVERY).clamp(WATCH_LEAST, 16);
+            for k in 0..count {
+                let (ux, uy) = ROUND[k * 16 / count];
+                posts.push(((centre.0 + ux * (r as f32), centre.1 + uy * (r as f32)), (ux, uy)));
+            }
+        } else {
+            let f = fire_at[0];
+            for s in [-1.0f32, 1.0] {
+                let out = (side.0 * s, side.1 * s);
+                posts.push(((f.0 + out.0 * 5.0, f.1 + out.1 * 5.0), out));
+            }
+        }
+        Some((poses, posts, trees))
+    }
+
+    /// How many of company `k`'s soldiers keep the watch: the last of its
+    /// roll.
+    pub(super) fn watch_size(&self, k: usize) -> usize {
+        let n = self.companies[k].members.len();
+        if n > WATCH_RING_FROM { (n / WATCH_EVERY).clamp(WATCH_LEAST, 16) } else { WATCH_SMALL.min(n) }
+    }
+
+    /// A soldier's work for their company's camp, a step of it: striking
+    /// the tents, pitching what is not up yet, or fetching firewood. False
+    /// when there is nothing for them to do.
+    pub(super) fn camp_work(&mut self, s: &mut Soldier, ci: usize, place: usize) -> bool {
+        let tick = self.clock.tick;
+        if s.work.is_none() {
+            s.work = self.camp_job(s, ci, place);
+            s.timer = 0;
+        }
+        let Some(work) = s.work else { return false };
+        match work {
+            Work::Pitch(p) | Work::Strike(p) => {
+                let piece = self.war_camps[ci].pieces[p as usize];
+                let striking = matches!(work, Work::Strike(_));
+                let wanted = if striking { piece.built.is_some() && self.war_camps[ci].striking } else { piece.built.is_none() && !piece.done && !self.war_camps[ci].striking };
+                if !wanted {
+                    s.work = None;
+                    return false;
+                }
+                self.war_camps[ci].pieces[p as usize].taken = tick + 2;
+                let at = stand_at(&piece.pose);
+                if (s.x - at.0).hypot(s.y - at.1) > 1.5 {
+                    self.go_to(s, at);
+                    return true;
+                }
+                s.look = (piece.pose.x, piece.pose.y);
+                if s.timer == 0 {
+                    s.timer = (if striking { UNPITCH_TICKS } else { PITCH_TICKS }) as u16;
+                    return true;
+                }
+                s.timer -= 1;
+                if s.timer > 0 {
+                    return true;
+                }
+                if striking {
+                    let _ = self.bulldoze(piece.pose.x, piece.pose.y);
+                    let pc = &mut self.war_camps[ci].pieces[p as usize];
+                    (pc.built, pc.done) = (None, true);
+                    s.work = None;
+                    return true;
+                }
+                // The trees on its ground first, a tree at a time.
+                let mut tree = None;
+                piece.pose.pixels(0.0, |x, y, _, _| {
+                    if tree.is_none() && self.world.canopy[self.world.idx(x as usize, y as usize)] != 0 {
+                        tree = Some((x as f32 + 0.5, y as f32 + 0.5));
+                    }
+                });
+                if let Some((x, y)) = tree {
+                    s.wood = s.wood.saturating_add(self.fell(x, y, false));
+                    return true;
+                }
+                match self.place_built(piece.pose) {
+                    Ok(b) => self.war_camps[ci].pieces[p as usize].built = Some(b),
+                    Err(_) => self.war_camps[ci].pieces[p as usize].done = true,
+                }
+                // Wood from the trees felled goes to the pile.
+                s.work = (s.wood > 0).then_some(Work::Wood);
+                true
+            }
+            Work::Wood => self.fetch_wood(s, ci),
+        }
+    }
+
+    /// What a soldier of camp `ci` should do for it, if anything: strike a
+    /// tent or fire while the camp comes down; pitch the next piece while it
+    /// goes up (the kitchen tent and wood pile first); after dark, the first
+    /// two of the roll fetch firewood while the pile is short of a night's.
+    pub(super) fn camp_job(&self, s: &Soldier, ci: usize, place: usize) -> Option<Work> {
+        let camp = &self.war_camps[ci];
+        let tick = self.clock.tick;
+        let near = |p: &Pitch| {
+            let at = stand_at(&p.pose);
+            (at.0 - s.x).hypot(at.1 - s.y)
+        };
+        let free = |p: &&Pitch| p.taken < tick;
+        let pick = |want: &dyn Fn(&Pitch) -> bool| {
+            camp.pieces.iter().enumerate().filter(|(_, p)| want(p)).filter(|(_, p)| free(p)).min_by(|a, b| {
+                let rank = |p: &Pitch| matches!(p.pose.kind, Kind::Tent) as u8 + matches!(p.pose.kind, Kind::CampFire) as u8;
+                rank(a.1).cmp(&rank(b.1)).then(near(a.1).total_cmp(&near(b.1)))
+            }).map(|(i, _)| i as u16)
+        };
+        if camp.striking {
+            return pick(&|p| p.built.is_some() && matches!(p.pose.kind, Kind::Tent | Kind::CampFire)).map(Work::Strike);
+        }
+        if !camp.pitched() {
+            return pick(&|p| p.built.is_none() && !p.done).map(Work::Pitch);
+        }
+        let fires = camp.built(Kind::CampFire).count() as u32;
+        let pile = camp.built(Kind::WoodPile).next()?;
+        let short = self.buildings[pile as usize].as_ref().is_some_and(|b| b.goods[Cargo::Wood as usize] < fires);
+        (place < 2 && self.camp_time() && camp.lit != self.night() && short).then_some(Work::Wood)
+    }
+
+    /// The night now (the day it began on).
+    fn night(&self) -> u32 {
+        let (_, evening, _) = self.clock.schedule();
+        if self.clock.day_frac() >= evening { self.clock.day() } else { self.clock.day().saturating_sub(1) }
+    }
+
+    /// Firewood: felled near the camp till they have enough for a night,
+    /// then carried to the pile and stacked there.
+    fn fetch_wood(&mut self, s: &mut Soldier, ci: usize) -> bool {
+        let fires = self.war_camps[ci].built(Kind::CampFire).count().max(1) as u8;
+        let pile = self.war_camps[ci].built(Kind::WoodPile).next();
+        let tree = if s.wood < fires { self.tree_near(s.x, s.y, true).or_else(|| self.tree_near(self.war_camps[ci].centre.0, self.war_camps[ci].centre.1, true)) } else { None };
+        match (tree, pile) {
+            (Some(t), _) => {
+                if (s.x - t.0).hypot(s.y - t.1) > 2.0 {
+                    self.go_to(s, t);
+                    return true;
+                }
+                s.look = t;
+                if s.timer == 0 {
+                    s.timer = PITCH_TICKS as u16;
+                    return true;
+                }
+                s.timer -= 1;
+                if s.timer == 0 {
+                    s.wood = s.wood.saturating_add(self.fell(t.0, t.1, false).max(1));
+                }
+                true
+            }
+            (None, Some(pile)) if s.wood > 0 => {
+                let Some(door) = self.buildings[pile as usize].as_ref().map(|b| b.door_px()) else { return false };
+                if (s.x - door.0).hypot(s.y - door.1) > 2.0 {
+                    self.go_to(s, door);
+                    return true;
+                }
+                self.put(pile, Cargo::Wood, s.wood as u32);
+                (s.wood, s.work) = (0, None);
+                true
+            }
+            _ => {
+                s.work = None;
+                false
+            }
+        }
+    }
+
+    /// Every so often: each camp's fires lit for the night from its wood
+    /// pile (and out by day); a camp whose company is gone left behind; a
+    /// camp left behind loses its tents and fires at once, its kitchen tent
+    /// and wood pile are emptied by the haulers and taken down when empty,
+    /// and once nothing of it stands it is forgotten.
+    pub(super) fn keep_camps(&mut self) {
+        let night = self.night();
+        let dark = self.soldiers_night();
+        for ci in 0..self.war_camps.len() {
+            let id = self.war_camps[ci].company;
+            if id != NO_COMPANY && self.company(id).is_none_or(|c| !c.formed || c.members.is_empty()) {
+                self.leave_camp(ci);
+            }
+            if self.war_camps[ci].company == NO_COMPANY {
+                for p in 0..self.war_camps[ci].pieces.len() {
+                    let pc = self.war_camps[ci].pieces[p];
+                    let Some(b) = pc.built else { continue };
+                    let empty = self.buildings[b as usize].as_ref().is_none_or(|b| b.goods.iter().all(|&g| g == 0));
+                    if matches!(pc.pose.kind, Kind::Tent | Kind::CampFire) || empty {
+                        let _ = self.bulldoze(pc.pose.x, pc.pose.y);
+                        self.war_camps[ci].pieces[p].built = None;
+                    }
+                }
+                continue;
+            }
+            // The fires: lit for the night, a log each from the pile.
+            let lit_tonight = self.war_camps[ci].lit == night;
+            if dark && !lit_tonight && self.war_camps[ci].pitched() {
+                let pile = self.war_camps[ci].built(Kind::WoodPile).next();
+                let fires: Vec<u16> = self.war_camps[ci].built(Kind::CampFire).collect();
+                let wood = pile.and_then(|p| self.buildings[p as usize].as_ref()).map_or(0, |b| b.goods[Cargo::Wood as usize]);
+                if wood >= fires.len() as u32
+                    && let Some(p) = pile
+                {
+                    self.take(p, Cargo::Wood, fires.len() as u32);
+                    for f in fires {
+                        if let Some(b) = self.buildings[f as usize].as_mut() {
+                            b.heat = 1;
+                        }
+                    }
+                    self.war_camps[ci].lit = night;
+                }
+            } else if !dark {
+                for f in self.war_camps[ci].built(Kind::CampFire).collect::<Vec<_>>() {
+                    if let Some(b) = self.buildings[f as usize].as_mut() {
+                        b.heat = 0;
+                    }
+                }
+            }
+        }
+        self.war_camps.retain(|c| c.company != NO_COMPANY || c.pieces.iter().any(|p| p.built.is_some()));
+    }
+
+    /// The company leaves camp `ci`: its kitchen tent and wood pile are to
+    /// be emptied by the haulers.
+    pub(super) fn leave_camp(&mut self, ci: usize) {
+        self.war_camps[ci].company = NO_COMPANY;
+        for p in self.war_camps[ci].pieces.clone() {
+            if let Some(b) = p.built.and_then(|b| self.buildings[b as usize].as_mut()) {
+                b.policy = [Flow::Empty; GOODS];
+            }
+        }
+    }
+
+    /// Company `k` wants to move off its post: with tents of its camp still
+    /// standing it strikes them first (true: wait); with none standing the
+    /// camp is left behind.
+    pub(super) fn strike_camp(&mut self, k: usize) -> bool {
+        let Some(ci) = self.camp_of(self.companies[k].id) else { return false };
+        if self.war_camps[ci].standing() {
+            self.war_camps[ci].striking = true;
+            return true;
+        }
+        self.leave_camp(ci);
+        false
+    }
+
+    /// Where a soldier of company `k` in `place` spends the night in camp
+    /// `ci`: on watch at a post (and which way they face), or in a tent
+    /// (its index).
+    pub(super) fn night_place(&self, k: usize, ci: usize, place: usize) -> Result<((f32, f32), (f32, f32)), Option<u16>> {
+        let n = self.companies[k].members.len();
+        let watch = self.watch_size(k);
+        let camp = &self.war_camps[ci];
+        if place + watch >= n && !camp.posts.is_empty() {
+            let (at, look) = camp.posts[(place + watch - n) % camp.posts.len()];
+            return Ok((at, look));
+        }
+        Err(camp.built(Kind::Tent).nth(place / TENT_SLEEPS))
+    }
+
+    /// A soldier asleep wakes: at dawn, when the dead come near, when the
+    /// camp comes down or is gone.
+    pub(super) fn wakes(&self, s: &Soldier) -> bool {
+        let Some(ci) = self.camp_of(s.company) else { return true };
+        !self.soldiers_night() || self.war_camps[ci].striking || self.camp_alarm(ci)
+    }
+
+    /// Into the tent: asleep, out of sight, at its door.
+    pub(super) fn turn_in(&self, s: &mut Soldier, tent: u16) -> bool {
+        let Some(door) = self.buildings[tent as usize].as_ref().map(|b| stand_at(&b.pose)) else { return false };
+        if (s.x - door.0).hypot(s.y - door.1) > s.speed() {
+            self.go_to(s, door);
+            return false;
+        }
+        (s.x, s.y, s.duty) = (door.0, door.1, Duty::Asleep);
+        true
+    }
+}
