@@ -297,7 +297,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
         let cov = w.cover[i];
-        if stands_up(cov) {
+        // (A work floor is trodden ground, drawn below as the paths are.)
+        if stands_up(cov) && cov != M_YARD {
             if cov == M_EMBER {
                 // A fire with no wood is cold ash.
                 if w.wear[i] == 0 {
@@ -390,8 +391,9 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             mountain_pixel(scene, x, y, &mut f, snow, snow_roll)
         } else {
             let g = w.ground[i];
-            // An old road looks as worn as roads get, whatever the traffic.
-            let wear = if g == G_ROAD { wear.max(WEAR_PACKED) } else { wear };
+            // An old road looks as worn as roads get, whatever the traffic;
+            // so does a work floor (under it the wear layer holds warmth).
+            let wear = if cov == M_YARD { WEAR_PACKED } else if g == G_ROAD { wear.max(WEAR_PACKED) } else { wear };
             // Wheel ruts, in broken lines, deeper in some places than others:
             // the deeper, the more of a line.
             let rut = if scene.ruts && !is_water(g) { (rut_depth(w, x, y, g) as u32 * (128 + patch) >> 8) as u8 } else { 0 };
@@ -461,13 +463,14 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.
-    if can == 0 && !stands_up(w.cover[i]) && w.ground[i] != G_MOUNTAIN {
+    if can == 0 && (!stands_up(w.cover[i]) || w.cover[i] == M_YARD) && w.ground[i] != G_MOUNTAIN {
         let shaded = shadow.iter().take_while(|s| s.0 != 0 || s.1 != 0).enumerate().any(|(k, &(dx, dy))| {
             let (sx, sy) = (x as i32 + dx, y as i32 + dy);
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
-                // (A site's bare earth lies flat.)
-                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_TRENCH | M_MOAT)) || w.ground[j] == G_MOUNTAIN || (k == 0 && w.canopy[j] != 0)
+                // (A site's bare earth lies flat, and so does a work floor;
+                // a low rail, like a tree, casts only a short shadow.)
+                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_TRENCH | M_MOAT | M_YARD | M_RAIL)) || w.ground[j] == G_MOUNTAIN || (k == 0 && (w.canopy[j] != 0 || w.cover[j] == M_RAIL))
             }
         });
         if shaded {

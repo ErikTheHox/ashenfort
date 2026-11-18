@@ -202,6 +202,7 @@ impl Pal {
         mat[M_VAT as usize] = [184, 110, 64];
         mat[M_PADDOCK as usize] = [112, 104, 64];
         mat[M_YARD as usize] = [112, 104, 64];
+        mat[M_RAIL as usize] = [150, 120, 78];
         mat[M_BARREL as usize] = [92, 66, 44];
         mat[M_BARREL as usize + 1] = [146, 110, 70];
         mat[M_LINE as usize] = [150, 146, 136];
