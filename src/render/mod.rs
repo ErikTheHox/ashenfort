@@ -738,6 +738,27 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
+    // A mine's track from the shaft door to the ore yard: two rails on
+    // sleepers.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some()) {
+        let [a, z] = crate::sim::building::MINE_TRACK;
+        let len = (z.0 - a.0).hypot(z.1 - a.1);
+        let (tu, tv) = ((z.0 - a.0) / len, (z.1 - a.1) / len);
+        for k in 0..=(len * 2.0) as i32 {
+            let s = k as f32 * 0.5;
+            let (u, v) = (a.0 + tu * s, a.1 + tv * s);
+            for side in [-1.0f32, 1.0] {
+                let (x, y) = b.pose.world(u - tv * side, v + tu * side);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, [78, 72, 66]);
+            }
+            if k % 4 == 0 {
+                let (x, y) = b.pose.world(u, v);
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, [96, 70, 44]);
+            }
+        }
+    }
     // Felled wood lying at a building, waiting to be fetched (or for its
     // builders): logs stacked beside the door, a row for every three.
     for b in game.buildings.iter().flatten().filter(|b| b.felled > 0) {
@@ -1129,8 +1150,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                         Labour::Shoot => Act::Shoot,
                         Labour::Peel => Act::Peel,
                         Labour::Knead => Act::Knead,
-                        Labour::Pitch => Act::Pitch,
+                        Labour::Pitch | Labour::Tip => Act::Pitch,
                         Labour::Groom => Act::Scrape,
+                        Labour::Pick => Act::Chop,
                         Labour::Fetch | Labour::Quench | Labour::Inside => Act::Stand,
                     };
                     (act, Some(n.look))
@@ -1195,6 +1217,17 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
+            // A miner on the way to tip the ore cart pushes it ahead along the track.
+            if yard_work.is_some_and(|(l, at)| l == Labour::Tip && !at) {
+                let (dx, dy) = (n.tx - n.x, n.ty - n.y);
+                let d = dx.hypot(dy).max(0.01);
+                let ore = match trade {
+                    Some(Kind::CoalMine) => Cargo::Coal,
+                    Some(Kind::IronMine) => Cargo::Iron,
+                    _ => Cargo::Stone,
+                };
+                sprite(frame, cam, n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx), 5.0, |u, v| hand_cart(u, v, false, Some(ore)));
+            }
             // Sparks off the anvil as the hammer comes down, and off the grindstone.
             if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith)) && yard_work.is_some_and(|(l, at)| at && matches!(l, Labour::Hammer | Labour::Grind)) && step % 2 == 1 {
                 let (sx, sy) = cam.to_frame(frame.w, frame.h, n.look.0, n.look.1);

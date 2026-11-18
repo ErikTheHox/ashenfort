@@ -290,6 +290,8 @@ pub const HORSES_PER_MINE: u32 = 2;
 pub const WORK_ROUND_MIN: u32 = 160;
 /// A breeder's round of the horse farm takes STABLE_ROUND ticks.
 pub const STABLE_ROUND: u32 = 600;
+/// A miner's round (down the shaft, the ore cart, the pick) takes MINE_ROUND ticks.
+pub const MINE_ROUND: u32 = 480;
 /// A mine also keeps a horse cart of its own and MINE_CART_HORSES more horse
 /// to draw it: once MINE_CART_LOAD of its stone, coal or ore waits, its
 /// first miner drives it to the nearest store with room and brings the
