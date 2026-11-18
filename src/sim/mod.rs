@@ -248,6 +248,10 @@ pub struct Game {
     /// Villagers without a woodcutter's job out felling trees, recounted
     /// every 20 ticks: at most a quarter of the village fells at once.
     pub fellers: usize,
+    /// Logistics haulers waiting for a load, recounted every 20 ticks: while
+    /// any wait, the jobless leave the loads to them (`claim_errand`).
+    #[serde(skip)]
+    pub haulers_free: usize,
     /// What the village has in store. The town hall and the warehouses set how
     /// much of each can be kept (`capacity`).
     pub food: u32,
@@ -477,6 +481,7 @@ impl Game {
             camping: true,
             start: false,
             fellers: 0,
+            haulers_free: 0,
             food: 0,
             wood: 0,
             stone: 0,
@@ -612,6 +617,7 @@ impl Game {
             self.update_farms();
             // (Not builders clearing a site: that is building.)
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
+            self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
         }
@@ -2646,14 +2652,13 @@ impl Game {
                     }
                 }
             }
-            let Some(Some(home)) = self.buildings.get(n.home as usize) else {
-                // Homeless: sit by the nearest fire.
-                if n.pit == NONE && looking {
-                    n.pit = nearest(&pits, &self.buildings, &self.fields, (n.x, n.y)).map_or(NONE, |(_, p)| p);
-                }
-                continue;
+            // From the door of home - or, with no home yet, from where they
+            // are: the homeless sit by the nearest fire, and since 2026-11-18
+            // take work as logistics haulers (any other work waits for a home).
+            let (door, homeless) = match self.buildings.get(n.home as usize) {
+                Some(Some(home)) => (home.door_px(), false),
+                _ => ((n.x, n.y), true),
             };
-            let door = home.door_px();
             let trade = kind_at(&self.buildings, n.job);
             if grown && trade == Some(Kind::Market) && farm_children > 0 {
                 // A grown-up at the stall goes back to work once there is a child for it.
@@ -2662,7 +2667,7 @@ impl Game {
                 stall = n.job;
                 n.job = NONE;
             } else if stall != NONE
-                && (if grown { trade == Some(Kind::Farm) && farm_children == 0 && self.market.is_none() } else { n.job == NONE && farm_home[n.home as usize] })
+                && (if grown { trade == Some(Kind::Farm) && farm_children == 0 && self.market.is_none() } else { n.job == NONE && farm_home.get(n.home as usize) == Some(&true) })
             {
                 if let Some(Some(farm)) = self.buildings.get_mut(n.job as usize) {
                     farm.workers = farm.workers.saturating_sub(1);
@@ -2687,8 +2692,12 @@ impl Game {
             let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.kind().jobs());
             let found = if looking && grown && !afloat {
                 jobs[..below].iter().enumerate().find_map(|(r, list)| {
-                    if employed {
-                        let open: Vec<u16> = list.iter().copied().filter(|&j| !helping(&self.buildings, j)).collect();
+                    if employed || homeless {
+                        let open: Vec<u16> = list
+                            .iter()
+                            .copied()
+                            .filter(|&j| (!employed || !helping(&self.buildings, j)) && (!homeless || kind_at(&self.buildings, j) == Some(Kind::Logistics)))
+                            .collect();
                         nearest(&open, &self.buildings, &self.fields, door).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
                     } else {
                         nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))
