@@ -151,7 +151,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and hires in each a company of a sixth of the villagers, raised as the village grows |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
-| `ui` | The player's view: HUD, the help, the build menu's storage, arms and military tabs (`menu_storage`, `menu_arms`, `menu_military`), farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
+| `ui` | The player's view: HUD, the help, a building site pointed at and pinned with its star (`pinned_site`), a pinned house with the lines to where its people work (`pinned_house`), the build menu's storage, arms and military tabs (`menu_storage`, `menu_arms`, `menu_military`), farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `farmyards` | Eight farms at different angles by a wood and two houses, each with its silo and shed set where there was room, and the water barrel, crates and barrels by the shed: `farmyards_north.png`, `farmyards_south.png` (`dokumentation/farmyards/`) |
@@ -181,7 +181,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 135 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 137 integration tests (`tests/sim.rs`), 2 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -211,7 +211,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 21. Loose stones are picked up, and do not come back.
 22. A forester far from the stores gets a storage yard.
 23. Every store keeps its own goods; the village totals are their sum; the hall among houses pulls wood and bread from a store standing alone.
-24. Horses eat hay, then grain; unfed, they do not work the mine; in spring they graze their pen.
+24. Horses eat only hay: with grain but no hay they go unfed and do not work the mine; in spring they graze their pen.
 25. Farms make hay while there are horses to feed.
 26. A brewery fills a barrel with every batch and brews nothing without; barrels add room for food.
 27. A carpenter's makes barrels and carts from wood.
@@ -302,6 +302,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 112. A baker leaving the bakery of an evening, with bread there and room in the home pantry, carries a load home, and it goes into the pantry.
 113. Villagers put town buildings where they belong: a carpenter and an armory by the smithy, the first smithy just past the houses toward the forester, a bakery and a barn by the houses and farm - never by a far-off lumber yard.
 114. A house marked in a patch of forest keeps its trees: its builders fell them first, nothing goes up till the site is clear, then it is built with no crown over it.
+115. A starred site is built before the rest: with two free hands, a far site starred stands sooner than unstarred, though the near site has its wood on hand; its star goes once it stands, and a building that stands cannot be starred.
 
 ## Measured performance
 

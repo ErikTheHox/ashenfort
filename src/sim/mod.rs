@@ -121,6 +121,9 @@ pub enum Command {
     Product(u16, Cargo, bool),
     /// The town plan's shares, one per group, adding up to 100.
     Plan([u8; plan::GROUPS]),
+    /// Stars a building site - free hands build it, and bring it what it
+    /// lacks, before anything else - or takes its star away.
+    Star(u16),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -224,6 +227,9 @@ pub struct Game {
     pub hall: Option<u16>,
     /// Buildings still under construction.
     pub sites: Vec<u16>,
+    /// Sites the player starred, in the order starred: built before any
+    /// other, the first of them first (`Command::Star`).
+    pub starred: Vec<u16>,
     /// Whether villagers found buildings on their own when they lack something.
     pub autonomy: bool,
     /// Whether companies out make camp at night (`sim::camp`; off in tests of
@@ -457,6 +463,7 @@ impl Game {
             smashed: 0,
             hall: None,
             sites: Vec::new(),
+            starred: Vec::new(),
             autonomy: true,
             camping: true,
             start: false,
@@ -928,18 +935,12 @@ impl Game {
         for i in 0..self.buildings.len() {
             let Some((kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| (b.kind(), b.horses as u32)) else { continue };
             // In spring and summer they graze their pen while it is grass
-            // (a horse farm's or a mine's, or a farm's pasture); else hay - or
-            // grain - kept where they stand, carried there.
+            // (a horse farm's or a mine's, or a farm's pasture); else hay -
+            // their only feed - kept where they stand, carried there.
             let grazing = matches!(self.clock.season(), SPRING | SUMMER) && self.buildings[i].as_ref().is_some_and(|b| self.grazes(b));
-            let (hay, grain) = if grazing {
-                (0, 0)
-            } else {
-                let hay = self.take_here(i as u16, Cargo::Hay, horses);
-                (hay, self.take_here(i as u16, Cargo::Grain, horses - hay))
-            };
+            let hay = if grazing { 0 } else { self.take_here(i as u16, Cargo::Hay, horses) };
             self.tally(Cargo::Hay, 0, hay);
-            self.tally(Cargo::Grain, 0, grain);
-            let fed = grazing || hay + grain == horses;
+            let fed = grazing || hay == horses;
             total += horses;
             if fed && kind.own_cart().is_none() && kind != Kind::WarStable {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
@@ -1271,6 +1272,16 @@ impl Game {
                     return Err("THE PLAN'S SHARES MUST ADD UP TO 100");
                 }
                 self.plan = shares;
+                Ok(())
+            }
+            Command::Star(site) => {
+                if let Some(k) = self.starred.iter().position(|&s| s == site) {
+                    self.starred.remove(k);
+                } else if self.sites.contains(&site) {
+                    self.starred.push(site);
+                } else {
+                    return Err("ONLY A BUILDING SITE CAN BE STARRED");
+                }
                 Ok(())
             }
             Command::Product(i, cargo, on) => {
@@ -1703,6 +1714,7 @@ impl Game {
             self.rebuild_nav_around(&pose);
         }
         self.sites.retain(|&s| s != idx);
+        self.starred.retain(|&s| s != idx);
         for n in self.npcs.iter_mut() {
             if n.site == idx {
                 n.site = NONE;
@@ -1764,6 +1776,7 @@ impl Game {
         }
         self.fields[idx as usize] = None;
         self.sites.retain(|&s| s != idx);
+        self.starred.retain(|&s| s != idx);
         self.garrison_gone(idx);
         match b.line.as_deref() {
             Some(p) => p.unstamp(&mut self.world),

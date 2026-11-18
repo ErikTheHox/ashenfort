@@ -155,7 +155,7 @@ other castle-building games; the rules are our own.
       night; and two crates or barrels a day among the tents, up to 12. Left behind, these rot
       away over 6 days, each piece in its own time, and then the camp is gone.
   - **Riders** (from a war stable) go twice a soldier's pace while their horse is fed: a bale of
-    hay, or grain, at midnight from the stable's store - or the kitchen tent, when out. Unfed, the
+    hay at midnight from the stable's store - or the kitchen tent, when out. Unfed, the
     horse goes at a walk. Horse and rider take two more blows to fell; a cavalry lance strikes
     for 3, a horse archer shoots as a bowman.
   - **Raiders and horse archers keep their distance:** they never ride into the dead. They halt

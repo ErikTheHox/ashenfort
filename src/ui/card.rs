@@ -57,12 +57,16 @@ pub(super) struct Card {
     pub cells: Vec<Cell>,
     pub per_row: usize,
     pub pinned: bool,
+    /// A site's star, on its pinned card (true: starred - built first).
+    pub star: Option<bool>,
 }
 
 /// A cell's size: the icon, its figure beside it, a fill bar under that.
 const CELL_W: i32 = art::ICON + 2 + 4 * CHAR_W + 3;
 const CELL_H: i32 = art::ICON + 3;
 
+/// A site's star, seven pixels square.
+const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
 /// Ink for the bars and marks on the parchment.
 const BAR_BACK: [u8; 3] = [178, 150, 108];
 const BAR_FILL: [u8; 3] = [86, 112, 58];
@@ -97,12 +101,26 @@ impl Card {
 
     /// The card's width and height, its frame included.
     pub fn size(&self) -> (i32, i32) {
-        let text = std::iter::once(text_width(&self.title)).chain(self.rows.iter().map(Row::width)).max().unwrap_or(0);
+        // (The title centred, with room for the star either side.)
+        let star = if self.star.is_some() { 2 * (STAR.len() as i32 + CHAR_W) } else { 0 };
+        let text = std::iter::once(text_width(&self.title) + star).chain(self.rows.iter().map(Row::width)).max().unwrap_or(0);
         let grid = self.per_row.min(self.cells.len()) as i32 * CELL_W;
         // (A pinned card with goods keeps a line under them for what the one pointed at is.)
         let footer = if self.pinned && !self.cells.is_empty() { LINE + 2 } else { 0 };
         let w = text.max(grid).max(if self.pinned { 22 * CHAR_W } else { 0 });
         (w + 2 * self.pad(), self.cells_top() + self.rows() * CELL_H + footer + 2 * self.pad() - 3)
+    }
+
+    /// Where the star is drawn, for a card drawn at (x, y): its top left.
+    fn star_spot(&self, x: i32, y: i32) -> (i32, i32) {
+        (x + self.size().0 - self.pad() - STAR.len() as i32, y + self.pad())
+    }
+
+    /// Is (mx, my) on the star (with a pixel or two round it), for a card drawn at (x, y)?
+    pub fn star_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
+        let (sx, sy) = self.star_spot(x, y);
+        let n = STAR.len() as i32;
+        self.star.is_some() && (sx - 2..sx + n + 2).contains(&mx) && (sy - 2..sy + n + 2).contains(&my)
     }
 
     /// The cell at (mx, my), for a card drawn at (x, y).
@@ -165,7 +183,9 @@ impl Session {
         } else {
             self.work_card(b, i)
         };
-        let card = Card { pinned, ..card };
+        // A pinned site has a star to click: starred, it is built before the rest.
+        let star = (!b.built && pinned).then(|| self.game.starred.contains(&i));
+        let card = Card { pinned, star, ..card };
         Some(if pinned { card } else { card.glance() })
     }
 
@@ -202,7 +222,7 @@ impl Session {
         rows.push(Row::Rule);
         // (A garrison's pinned card leaves room at the left for its panel.)
         let per_row = if !pinned { 5 } else if crate::sim::war::is_garrison(b.kind()) { 4 } else { 6 };
-        Card { title: self.card_title(b, i), rows, cells, per_row, pinned }
+        Card { title: self.card_title(b, i), rows, cells, per_row, pinned, star: None }
     }
 
     /// A house: who lives there; its food, water and fuel.
@@ -232,7 +252,7 @@ impl Session {
             cells.push(Cell { cargo: Cargo::Water, have: b.goods[Cargo::Water as usize], room: HOUSE_WATER, flow: None, off: None, of: false });
         }
         cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false });
-        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false }
+        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None }
     }
 
     /// A building site: who is building it, how far along, and what it still
@@ -241,11 +261,15 @@ impl Session {
         let kind = b.kind();
         let work = kind.build_work().max(1);
         let builders = self.game.npcs.iter().filter(|n| matches!(n.state, crate::sim::npc::State::Build | crate::sim::npc::State::ToBuild) && n.site == i).count();
+        let rank = self.game.starred.iter().position(|&s| s == i);
         let mut rows = vec![
             Row::Line("UNDER CONSTRUCTION".to_string(), INK),
             Row::Pair("BUILDERS".to_string(), format!("{builders}/{}", kind.max_builders()), INK),
             Row::Pair("BUILT".to_string(), format!("{}%", b.progress * 100 / work), INK),
         ];
+        if let Some(k) = rank {
+            rows.push(Row::Pair("PRIORITY".to_string(), (k + 1).to_string(), GOOD));
+        }
         let left = |cost: u32| cost - b.progress.min(work) * cost / work;
         let mut cells = Vec::new();
         for (c, cost) in [(Cargo::Wood, kind.wood_cost()), (Cargo::Stone, kind.stone_cost())] {
@@ -264,7 +288,7 @@ impl Session {
         if !cells.is_empty() {
             rows.push(Row::Heading("NEEDED".to_string()));
         }
-        Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false }
+        Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None }
     }
 
     /// Any other building at work: its workers, what it made this year, a
@@ -345,7 +369,7 @@ impl Session {
             rows.push(Row::Rule);
             rows.push(Row::Heading("STOCK".to_string()));
         }
-        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false }
+        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None }
     }
 
     /// Where the pinned card is drawn: at the right, under the top bar.
@@ -369,6 +393,18 @@ impl Session {
         // The name, centred, and a rule under it.
         text(frame, px + (inner - text_width(&card.title)) / 2, py, &card.title, ink(INK));
         py += LINE;
+        // A site's star: gold when starred, faded when not.
+        if let Some(on) = card.star {
+            let (sx, sy) = card.star_spot(x, y);
+            let colour = if on { [222, 168, 48] } else { [176, 148, 108] };
+            for (r, row) in STAR.iter().enumerate() {
+                for (c, ch) in row.chars().enumerate() {
+                    if ch == '#' {
+                        frame.put(sx + c as i32, sy + r as i32, colour);
+                    }
+                }
+            }
+        }
         frame.rect(px, py + 1, inner, 1, BAR_BACK);
         py += 5;
         for row in &card.rows {
