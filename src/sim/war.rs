@@ -976,7 +976,8 @@ impl Game {
     /// company posted by it? (Then the town guards leave it to them.)
     pub fn manned_by_soldiers(&self, t: u16) -> bool {
         let Some(b) = self.buildings.get(t as usize).and_then(|b| b.as_ref()) else { return false };
-        self.crewed(t) || self.companies.iter().any(|c| c.formed && c.out && c.wall.is_none() && c.front < c.members.len() && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
+        let at_post = |c: &Company| (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
+        self.crewed(t) || self.companies.iter().any(|c| c.formed && c.out && at_post(c) && c.wall.is_none() && c.front < c.members.len() && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
     }
 
     /// Is this point up on a tower?

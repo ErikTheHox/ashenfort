@@ -284,6 +284,22 @@ other castle-building games; the rules are our own.
      their rounds. The first 4 at a tower go up and shoot the dead with the tower's own bows and
      arrows. Elsewhere the guards carry spears. They do not join the lances, and do not run from the
      dead while up a tower.
+   - *Tower crews done* (2026-11-18, [camps-plan.md](camps-plan.md) phase 4). Who mans a tower,
+     first to last:
+     - **Its own crew:** a click on a tower opens its panel. `STAFF TOWER` raises a crew of 4
+       bowmen for it, enlisted from the villagers like any company, each taking a bow from the
+       tower's store (which now keeps 4 bows besides its arrows, gathered by the haulers). They
+       live in the tower and stand at its corners, shooting half as far again as from the ground
+       with arrows from its store. They take no orders ("A TOWER'S CREW STAYS ON ITS TOWER");
+       `DISBAND` on the panel lets them go.
+     - **Bowmen posted by it:** with no crew, the first 4 bowmen of a company standing at its
+       post within 60 px of the tower go in by its door and up to its corners, shooting from
+       there as far as a crew. They come down when the company moves on.
+     - **The town guards** on duty, as before, when no soldiers man it.
+   - *Towers on walls done* (2026-11-18): a tower set down within its own size of a wall goes onto
+     it - over the wall's middle where it is nearest, its door on the inside. The wall under it
+     is cut away (and a stair there with it), as for a gatehouse; the way through stays shut, and
+     the walkway runs on through the tower, so soldiers walk the wall past it.
    - *Swords done:*
      - The weaponsmith makes swords from 2 iron and 1 coal.
      - Swordsmen stand in the front line with the spearmen.

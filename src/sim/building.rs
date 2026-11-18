@@ -1737,7 +1737,7 @@ impl Pose {
         let c = CELL as i32;
         for b in buildings.iter().flatten() {
             // (A wall's "door" is only where its builders stand.)
-            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || ((fort || self.kind == Kind::Tower) && b.kind() == Kind::Wall) || (fort && b.kind().laid()) {
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind == Kind::Tower && b.kind() == Kind::Wall) {
                 continue;
             }
             let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);

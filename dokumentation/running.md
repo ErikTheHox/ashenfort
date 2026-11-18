@@ -101,7 +101,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
 | `warcamp` | Six raiders and a company of 24 spearmen, the spearmen posted at the edge of a wood: pitching its camp at dusk (`warcamp_pitching`), asleep round the fire at night with the watch in a ring (`warcamp_night`); the raiders' camp the same night, its fire lit and their horses in its pen (`warcamp_riders`); the spearmen back in their line in the morning with the camp behind it (`warcamp_morning`); on its fifth day, fenced, with watchtowers and clutter (`warcamp_day5`); left behind, half rotted away (`warcamp_left`) |
-| `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; a spearmen's and a bowmen's company sent up on the straight one, on the stair (`walls_stairs`) and stood along the walkway (`walls_walkway`); the straight one by night |
+| `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it, and a tower set on it with its own crew; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; a spearmen's and a bowmen's company sent up on the straight one, on the stair (`walls_stairs`) and stood along the walkway (`walls_walkway`); the straight one by night |
 | `war` | Two garrisons' companies hired and met at a rally flag: the soldiers in formation by day, their camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
 | `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker - two workers at each going round: `smiths_0.png` to `smiths_3.png` and `workshops_0.png` to `workshops_3.png`, a few seconds apart (`dokumentation/workshops/`) |
@@ -115,7 +115,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 103 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: three old roads, none from the sea, few and short bridges on two maps - 17 bridges over 350 px of water on the current generator) and `tests/land.rs` (about 19 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; and the fjord coast: at least one fjord, the sea under 15% of the map and never within 1,000 px of the start):
+`cargo test` runs 105 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: three old roads, none from the sea, few and short bridges on two maps - 17 bridges over 350 px of water on the current generator) and `tests/land.rs` (about 19 s: on three 8192 maps every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; and the fjord coast: at least one fjord, the sea under 15% of the map and never within 1,000 px of the start):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -212,6 +212,8 @@ screen and quits. It proves the window path works on a given machine.
 93. A company posted on a wall camps on the wall's inside, every piece of it.
 94. A camp that stays grows a fence on its third day, watchtowers on its fifth and crates and barrels two a day up to twelve; left behind, it is half rotted halfway through six days and then gone.
 95. Riders camp with a horse pen beside the kitchen tent; haulers bring it hay and the camp's firewood (no trees near), the fire is lit and the horses are fed.
+96. A tower has its own crew: staffed, four bowmen raised for it stand at its corners and shoot past `BOW_RANGE`; they take no orders and, disbanded, are let go. A tower with no crew is manned by four bowmen of a company posted by it, and no guard goes up.
+97. A tower set down by a wall goes onto it, facing in with its door inside; no wall section keeps a pixel under it, the way through stays shut, and the walkway runs on through it.
 
 ## Measured performance
 
