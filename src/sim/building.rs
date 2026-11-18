@@ -277,6 +277,20 @@ pub const BREWERY_SPOTS: [Spot; 6] = [
 ];
 /// The arrowsmith's: shafts from the drying racks, fletched at the bench.
 pub const ARROW_SPOTS: [Spot; 3] = [spot((-1.0, -3.0), (-1.0, -6.0), Labour::Fetch), spot((-1.0, 1.0), (-3.0, 1.0), Labour::Whittle), spot((-1.0, 3.5), (-3.0, 3.5), Labour::Whittle)];
+/// A round fence of `n` posts' worth about `(pu, pv)`, open at a gate on
+/// the side toward the building (+v), a post either side of it.
+fn gated_ring((pu, pv): (f32, f32), r: f32, n: u32, put: &mut impl FnMut(f32, f32, u8)) {
+    for k in 0..n {
+        let a = k as f32 / n as f32 * std::f32::consts::TAU;
+        let (u, v) = (pu + a.cos() * r, pv + a.sin() * r);
+        if v > pv && u.abs() < GATE_HALF {
+            continue;
+        }
+        let post = v > pv && u.abs() < GATE_HALF + 1.5;
+        put(u, v, if post { M_FRAME } else { C_FENCE });
+    }
+}
+
 /// The breeder's: hay from the stack before the stable, round by the gate
 /// in the pen's fence to a bale (the fork), a horse groomed, and back out
 /// for water at the trough.
@@ -2333,17 +2347,9 @@ impl Pose {
             }
             Kind::Stable => {
                 // The pen behind the stable, fenced, with hay set out in it.
-                // (A gate in it toward the stable, a post either side.)
+                // (A gate in it toward the stable.)
                 let (pu, pv) = STABLE_PEN;
-                for k in 0..144 {
-                    let a = k as f32 / 144.0 * std::f32::consts::TAU;
-                    let (u, v) = (pu + a.cos() * STABLE_PEN_RADIUS, pv + a.sin() * STABLE_PEN_RADIUS);
-                    if v > pv && u.abs() < GATE_HALF {
-                        continue;
-                    }
-                    let post = v > pv && u.abs() < GATE_HALF + 1.5;
-                    put(u, v, if post { M_FRAME } else { C_FENCE });
-                }
+                gated_ring(STABLE_PEN, STABLE_PEN_RADIUS, 144, &mut put);
                 for &(bu, bv) in &BALES {
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
                         put(pu + bu + du, pv + bv + dv, M_HAY);
@@ -2377,16 +2383,7 @@ impl Pose {
             Kind::Graveyard => {
                 // A round fence behind the stone, open at the gate, a post
                 // either side of it.
-                let (pu, pv) = GRAVE_PEN;
-                for k in 0..160 {
-                    let a = k as f32 / 160.0 * std::f32::consts::TAU;
-                    let (u, v) = (pu + a.cos() * GRAVE_PEN_RADIUS, pv + a.sin() * GRAVE_PEN_RADIUS);
-                    if v > pv && u.abs() < GATE_HALF {
-                        continue;
-                    }
-                    let post = v > pv && u.abs() < GATE_HALF + 1.5;
-                    put(u, v, if post { M_FRAME } else { C_FENCE });
-                }
+                gated_ring(GRAVE_PEN, GRAVE_PEN_RADIUS, 160, &mut put);
             }
             Kind::Logistics => {
                 // The hitching rail, on posts, with a gap at the door; and hay
