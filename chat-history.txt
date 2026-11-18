@@ -6,7 +6,7 @@ it, one section per session; sessions on other machines are added there.
 Private details (keys, addresses) are left out. At the end, what came of
 it: the pull requests merged into main, and when.
 
-== Session 52ae4a4a (2026-11-15 to 2026-11-17) ==
+== Session 52ae4a4a (2026-11-15 to 2026-11-18) ==
 
 2026-11-15 11:26 UTC
 Lets have fun. I want to create a new game from scratch. it can be written in rust.
@@ -996,6 +996,112 @@ yes push everything now another agent is takeing over work for some time
 2026-11-17 17:42 UTC
 update the token usage and chat history to the git as well
 
+
+2026-11-17 20:01 UTC
+pull latest and build it
+
+2026-11-17 20:07 UTC
+merge with you changes
+
+2026-11-17 20:08 UTC
+also make townhall insta build. no need to wait for that just wrong
+
+2026-11-17 20:12 UTC
+Why are builder building, when they cant continue because no one hauld wood to the starting houses?
+
+2026-11-17 20:16 UTC
+do the proposals
+
+2026-11-17 20:36 UTC
+build it
+
+2026-11-17 20:38 UTC
+push it and merge
+
+2026-11-18 06:46 UTC
+what is next
+
+2026-11-18 15:04 UTC
+pull the latest and build it
+
+2026-11-18 15:59 UTC
+Farmers can be blocked when trying to till, because of the farm house
+
+2026-11-18 16:01 UTC
+there is a lot of small lakes around wetlands, smaller than houses, can we skip these the are in the way, and they built fishers i the lakes where the bridge is half the lake
+
+2026-11-18 16:04 UTC
+if i shop down a tree in the middle of a forest can we rerender that forest area, loooks like we miss tree parts sometimes when cuttong down
+
+2026-11-18 16:13 UTC
+we should not generate small lakes under 400px. yes do that for the fishing docs of 2000px. and do that for trees.
+
+2026-11-18 16:16 UTC
+Also add debug option so i can see the range of selected buildings, and troops on guard mode.
+
+2026-11-18 16:21 UTC
+Answered:
+  Debug key: Apostrophe (')
+  Ranges: Its main reach (Recommended)
+
+2026-11-18 16:28 UTC
+lets rename woodcutter to forester, remove the hourse cart, and just have a cart available instead
+
+2026-11-18 16:31 UTC
+Answered:
+  Horse cart: Only the forester's (Recommended)
+
+2026-11-18 16:32 UTC
+also dont allow bridges for small lakes where you cant fish on 2000px size, at least not auto bridges
+
+2026-11-18 16:36 UTC
+Outside mines we want the default building to be full size yards. we can rename store to barn, and the small version small barn.
+
+2026-11-18 16:37 UTC
+On house went dry message at the top, it would be nice to see the house if i click on it on top
+
+2026-11-18 16:37 UTC
+continue anything i may have canceled
+
+2026-11-18 16:39 UTC
+farms are blinking now when trying to place them, just add the side building dynamically when build where there is space
+
+2026-11-18 16:41 UTC
+THe coal mine need to produce 50% more coal
+
+2026-11-18 16:47 UTC
+Smelters realy need to imprmove the supply of matterial, this building realy needs to go out and get the materials themself, if the stock is empty, probably same for other buildings. I also have 12 none working and my logistic center is empty of employes, but the smelter should realy need to be supplied and the charcol burner is full(can this supply be used as if it is a storage?).
+
+2026-11-18 16:49 UTC
+Water mills should also preferably only be able to be created by rivers/streams of waters
+
+2026-11-18 16:51 UTC
+Hay production is also quite bad in this willage, it was depleted(or did it produce) before mid fall.
+
+2026-11-18 16:57 UTC
+yes do all 6
+
+2026-11-18 17:20 UTC
+push and merge it all
+
+2026-11-18 17:24 UTC
+i had an horse fly over the sky to the coal mine
+
+2026-11-18 17:26 UTC
+The leather taners can be a set of baths of different colors. [a photo of a tannery's dye pits]
+
+2026-11-18 18:03 UTC
+I want to finish a garison even if like 7 of 10 been hired on there row, right now it locks it down. also no other garrison can be created while one is filling.
+
+2026-11-18 18:05 UTC
+WHen a garison i selected, on right click allow to drag out a formation like total war
+
+2026-11-18 18:05 UTC
+actually stop hiring is not an issue
+
+2026-11-18 18:06 UTC
+right click to move, dont have a button for it, have a "disband" button instead. dont have a home button.
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
@@ -1777,7 +1883,9 @@ try to solve the 2 problems
 2026-11-18 13:16 UTC  PR #71: Camps in clearings: an hour's search, felling to fit, logs left lying
 2026-11-18 14:09 UTC  PR #72: Ballistas staffed like towers; tower and ballista crews fed
 2026-11-18 14:19 UTC  PR #73: Headless: bench builds its town on ground; life sees the snowball fight
+2026-11-18 17:20 UTC  PR #74: Farmers round the barn, small lakes gone, forester's hand cart, barns, self-supplying workshops, winter hay, river watermills, debug view
 2026-11-18 17:23 UTC  PR #75: Music and sound: research and plan
 2026-11-18 18:09 UTC  PR #76: Sound effects: the sim's moments heard where they happen
 2026-11-18 18:12 UTC  PR #78: Docs: setting up an Ubuntu or WSL machine
 2026-11-18 18:21 UTC  PR #80: Tannery: six coloured barrels instead of the vats
+2026-11-18 18:21 UTC  PR #79: Horses never fly; companies moved by right click and drawn out in a line

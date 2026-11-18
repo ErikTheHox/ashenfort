@@ -19,8 +19,6 @@ pub(super) enum ArmyAct {
     RallyClear(u16),
     Troop(u16),
     Order(u32, Order),
-    Move(u32),
-    Home(u32),
     Join(u32),
     /// A tower's own crew let go.
     Disband(u32),
@@ -317,7 +315,8 @@ impl Session {
         let under = |o: Order| c.formed && c.out && c.order == o;
         let orders = [Order::Hold, Order::Guard, Order::Attack].map(|o| (o.name().to_string(), w, ArmyAct::Order(c.id, o), under(o)));
         p.planks(&mut y, &orders);
-        p.planks(&mut y, &[("MOVE".to_string(), w, ArmyAct::Move(c.id), self.tool == Tool::Move(c.id)), ("HOME".to_string(), w, ArmyAct::Home(c.id), !c.formed), ("JOIN".to_string(), w, ArmyAct::Join(c.id), self.tool == Tool::Join(c.id))]);
+        // (Moved with the right button: a click, or a line drawn out.)
+        p.planks(&mut y, &[("JOIN".to_string(), w, ArmyAct::Join(c.id), self.tool == Tool::Join(c.id)), ("DISBAND".to_string(), w, ArmyAct::Disband(c.id), false)]);
         p.w = p.w.max(p.pieces.iter().map(|q| q.w).max().unwrap_or(0) + 2 * PANEL_PAD);
         p.h = y + PANEL_PAD - GAP;
         (p.x, p.y) = (2, bottom - p.h);
@@ -400,7 +399,10 @@ impl Session {
                     self.say(&format!("{name} HIRED - THEY MEET AT THE RALLY POINT"));
                 }
             }),
-            ArmyAct::Disband(c) => self.game.apply(Command::Disband(c)).map(|()| self.say("ITS CREW IS LET GO")),
+            ArmyAct::Disband(c) => self.game.apply(Command::Disband(c)).map(|()| {
+                self.picked = None;
+                self.say("LET GO - THEY GO HOME AND ARE VILLAGERS AGAIN");
+            }),
             ArmyAct::Share(g, to) => self.game.apply(Command::Plan(reshare(self.game.plan, g as usize, to))),
             ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
             ArmyAct::Pick(c) => {
@@ -418,12 +420,6 @@ impl Session {
                 None => Ok(()),
             },
             ArmyAct::Order(c, order) => self.game.apply(Command::Order(c, order)),
-            ArmyAct::Home(c) => self.game.apply(Command::Home(c)),
-            ArmyAct::Move(c) => {
-                self.tool = if self.tool == Tool::Move(c) { Tool::None } else { Tool::Move(c) };
-                self.say("CLICK THE MAP WHERE THEY ARE TO GO");
-                Ok(())
-            }
             ArmyAct::Join(c) => {
                 self.tool = if self.tool == Tool::Join(c) { Tool::None } else { Tool::Join(c) };
                 self.say("CLICK ANOTHER COMPANY: ITS SOLDIERS JOIN THESE");

@@ -112,6 +112,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
+| Right click or right drag, a company picked | Move it there; dragged, the line is its new front: as many across as the line is long, facing to the line's left |
 | `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT`. `Esc` closes it (or goes back from a page in it) |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |

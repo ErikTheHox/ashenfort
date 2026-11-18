@@ -1071,6 +1071,42 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     assert_eq!(held(&game, Cargo::Spears), 20, "their spears back in the garrison");
 }
 
+/// A company drawn out in a line with the right button (`Command::Form`)
+/// marches there, stands as many across as the line was long, and faces the
+/// way it was drawn - not the way it came.
+#[test]
+fn a_company_drawn_out_in_a_line() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 256.0, 150.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 100.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    for c in [Cargo::Spears, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.coin = 1_000;
+    game.apply(Command::Hire(g, 10)).unwrap();
+    let id = game.companies[0].id;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+        if game.company(id).unwrap().members.len() == 10 {
+            break;
+        }
+    }
+    // Sent east, drawn out facing north: five across, two deep.
+    game.apply(Command::Form(id, (380.0, 300.0), (0.0, -1.0), 5)).unwrap();
+    run(&mut game, DAY_TICKS / 4);
+    let k = game.companies.iter().position(|c| c.id == id).unwrap();
+    let c = &game.companies[k];
+    assert!((c.anchor.0 - 380.0).hypot(c.anchor.1 - 300.0) < 2.0, "it stands where it was sent");
+    assert!(c.facing.1 < -0.99, "facing north as drawn, not east the way it came ({:?})", c.facing);
+    let places: Vec<(f32, f32)> = (0..10).map(|p| game.place_in(k, p)).collect();
+    assert!(places[..5].iter().all(|p| (p.1 - places[0].1).abs() < 1.0) && places[5].1 > places[0].1 + 3.0, "five across, the second rank behind: {places:?}");
+}
+
 /// With the dead at the door and too few soldiers, travellers are hired into
 /// the garrison - with their own arms - and walk on when it is over.
 #[test]
@@ -3394,13 +3430,25 @@ fn companies_are_hired_and_ordered_from_their_panels() {
     let hold = button(&session, "HOLD");
     click(&mut session, hold);
     assert_eq!(session.game.company(first).unwrap().order, Order::Hold);
-    // Move, to a point on the map.
-    let mv = button(&session, "MOVE");
-    click(&mut session, mv);
+    // Moved with the right button: a click sends it to a point on the map...
+    let right = |s: &mut Session, from: (i32, i32), to: (i32, i32)| {
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+        s.frame(&Input { mx: from.0, my: from.1, right_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: to.0, my: to.1, right_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: to.0, my: to.1, ..Default::default() }, 0.0, &mut world, &mut ui);
+    };
+    let (cam_x, cam_y) = (session.cam.x, session.cam.y);
     let to = on_map(&session, 300.0, 330.0);
-    click(&mut session, to);
+    right(&mut session, to, to);
     let post = session.game.company(first).unwrap().post;
-    assert!((post.0 - 300.0).abs() < 1.5 && (post.1 - 330.0).abs() < 1.5, "sent where the map was clicked: {post:?}");
+    assert!((post.0 - 300.0).abs() < 1.5 && (post.1 - 330.0).abs() < 1.5, "sent where the map was right-clicked: {post:?}");
+    // ...and a drag draws out its front: there, as many across, facing up.
+    let (a, b) = (on_map(&session, 280.0, 330.0), on_map(&session, 320.0, 330.0));
+    right(&mut session, a, b);
+    let c = session.game.company(first).unwrap();
+    assert!((c.post.0 - 300.0).abs() < 1.5 && (c.rank, c.stand) == (9, Some((0.0, -1.0))), "drawn out: {:?} {} {:?}", c.post, c.rank, c.stand);
+    assert_eq!((session.cam.x, session.cam.y), (cam_x, cam_y), "the view does not move while a line is drawn");
+    assert!(session.army_button(w as i32, h as i32, "MOVE").is_none() && session.army_button(w as i32, h as i32, "HOME").is_none(), "no MOVE or HOME buttons");
     run_to(&mut session, 400);
     // Join: the second company's soldiers into the first.
     let join = button(&session, "JOIN");
