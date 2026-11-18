@@ -170,7 +170,13 @@ children's chores, graves (walked round) and carts keeping to their ruts.
    range round three sides (a new ground nobody crosses, shaded rock with snowy crests), the
    sea along the fourth, three ways in (two passes and a gap by the shore) that the old roads
    come through; the river runs from the range to the sea; larger lakes outside. The dead come
-   in through one way in, and their route shows while a wall is in hand. *(done)*
+   in through one way in, and their route shows while a wall is in hand. *(done; dropped
+   2026-11-18, see 10)*
+10. An open, varied world (decided 2026-11-18): no valley; mountain ranges anywhere, with
+   saddles, clear of the start and the old roads; a fjord coast from the south or west on some
+   maps; thinner streams, wadeable at their thin tops; marsh only where it can drain into water;
+   four map types (Fjord coast, Highlands, Lake land, River plains). *(phase 1 of 4 done:
+   [world-generation-plan.md](world-generation-plan.md))*
 
 Not done: mourners at the graves and funerals; empty houses falling
 into ruin; stumps where trees were felled; ruins and a stone circle in the wild.

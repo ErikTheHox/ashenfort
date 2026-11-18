@@ -39,56 +39,48 @@ differently.
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
 | Sand | Nothing grows | Slow | Beaches and lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
-| Marsh | Nothing grows | Very slow | Too wet to build on. In a few wide wetlands (fewer and larger since 2026-11-17: on a full map about a hundred, the largest a quarter of a million pixels): along the rivers, within 110 px of a bank, and in hollows too shallow to hold a lake; trees grow on it, a quarter as thick as on grass. A drain mill dries it into lush grass for good |
+| Marsh | Nothing grows | Very slow | Too wet to build on. In a few wide wetlands (fewer and larger since 2026-11-17: on a full map about a hundred, the largest a quarter of a million pixels): along the rivers, within 110 px of a bank, and in hollows too shallow to hold a lake. Every wetland touches open water - a lake, a river or the sea - so a drain mill can drain it (since 2026-11-18); trees grow on it, a quarter as thick as on grass. A drain mill dries it into lush grass for good |
 | Ditch | Nothing grows | Slow, as marsh | A drain mill's ditch: a thin stream two pixels wide, never built on; it stays when the marsh is gone |
 | Dike | Nothing grows | A little slower | The earth bank a drain mill's crew throws up round a marsh before it is drained; never built on |
 | Polder | The richest (125, against lush 100) | Normal | Drained marsh: dark rich soil. Only a farm may be built on it |
 | Water | — | Impassable | Lakes and rivers: crossed only by bridge |
-| Mountain | - | Impassable | The range round the valley: nobody crosses it, nothing is built on it |
-| Sea | - | Impassable | A bay at the valley's mouth; it never freezes |
+| Mountain | - | Impassable | The crests and peaks of the ranges: nobody crosses them, nothing is built on them |
+| Sea | - | Impassable | Never freezes |
 
 There is always an outcrop with coal and one with iron a short walk from the start.
 
-### The valley
+### Mountains
 
-On a map large enough (16384 and 8192 across; not on the small maps tests use), the start lies
-in a valley. The point is that it can be shut with a few short walls rather than a ring round
-the town:
+Since 2026-11-18 the start no longer lies in a walled-in valley: mountain ranges can rise anywhere
+on the map.
 
-- **The sea** is a bay with the valley at its head: its shore runs some 1750 px out from the
-  start across the valley's mouth, with a beach before it, and beyond the range's ends the coast
-  turns away toward the map's edge in long points and bays. It takes about 15% of the map (39%
-  before 2026-11-17). It never freezes, and docks fish it.
-- **A mountain range** runs round the other three sides some 1650 px out, wandering in long
-  sweeps and kinks, its corners rounded. It is a broad massif, 560 to 1100 px across, rising
-  from foothills to peaks and spurs, worn into gullies. Only its crest and its highest peaks are
-  mountain (impassable): about 1.3% of the full map. Below them its sides are bare rock, scree
-  and dry grass above a treeline, then forest; they can be built on, and stone mines find rock
-  there. On one side the range runs out into the sea as a headland; on the other it stops some
-  260 px short of the shore.
-- **Three ways in:** a pass through the range at the back and one through the side that meets
-  the sea, each about 70 px wide where the crest is cut, the massif sinking to a saddle around it;
-  and the gap between the shore and the end of the range on the open side. Wall those three and
-  the valley is shut.
-- **Rivers and lakes** follow the land (*The land*, below). Rivers in the valley hold the dead
-  back until bridges are built over them.
-- **The mountains look the part:** cold grey rock lit strongly on the faces turned toward the
-  light and dark on the others; crevices and strata; a dark line of cliff where they meet the
-  land; snow on the highest sunlit peaks all year and further down in winter; no trees above the
-  treeline; shadows thrown across the valley floor when the sun is low. Placing a building on
-  them is refused: "CANNOT BUILD ON MOUNTAINS". Surf breaks on the shores.
+- **Where:** the ranges stand where the land is lifted, in patches across the map. Each winds
+  along a crest line with peaks and spurs on it, and here and there dips to a saddle, a pass
+  across it, so no range closes into a ring: walled off by mountains alone is under 0.1% of the
+  land. On the maps of seeds 1 to 3 (8192 across) the mountains take 0.4% to 3.1% of the map.
+- **Never near the start** (none within 900 px, rising over the next 450), and **never on an
+  old road's line:** the mountains leave a pass about 240 px wide for each road, so the old roads
+  always lead from the start out to the map's edges.
+- **Only the crests are mountain** (impassable). Below them the sides are bare rock, scree and dry
+  grass above a treeline, then forest; they can be built on, and stone mines find rock there.
+  Lakes lie in the troughs between ranges, but none high up in the mountains.
+- **The look:** cold grey rock lit strongly on the faces turned toward the light and dark on the
+  others; crevices and strata; a dark line of cliff where they meet the land; snow on the highest
+  sunlit peaks all year and further down in winter; no trees above the treeline; shadows thrown
+  across the land when the sun is low. Placing a building on them is refused: "CANNOT BUILD ON
+  MOUNTAINS".
 
-The dead come from out in the forest beyond one of the ways in (which one is the map's),
-700 px out, and walk in through it. With a wall, gate or tower in hand, their way to the town
-hall shows as a dotted red line; it moves when walls change it.
+The dead come from deep in the forest on the side of this raid, as far out as there is a way in
+(up to the raid distance from the town hall). With a wall, gate or tower in hand, their way to
+the town hall shows as a dotted red line; it moves when walls change it.
 
 ### The land
 
 The land has a height everywhere, and everything else follows it (since 2026-11-17):
 
-- **Lie of the land:** rolling hills on broad swells, rising gently in from the sea and the
-  map's edges, a little higher at the start; in a valley, up the range's massif. Slopes are
-  shaded, faintly on the lowland and strongly high up.
+- **Lie of the land:** rolling hills on broad swells, rising gently toward the map's edges, a
+  little higher at the start; the mountain ranges on that. Slopes are shaded, faintly on the
+  lowland and strongly high up.
 - **Rivers** are where the rain runs. It falls everywhere (more on the heights, none on the
   starting glade) and runs downhill to the sea or off the map's edge. Wherever enough of it
   gathers there is a river: streams rise in the mountains and hills, join, and grow wider
@@ -96,13 +88,13 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
   through the starting glade. There are no fords: water is crossed by bridge or not at all.
   Fishing docks stand on rivers' banks, or on a lake's.
 - **Lakes** lie in the hollows where water pools, filled to the brim with a sandy shore; a river
-  runs out of each at its lowest point, and may run in. None lies near the start, in a way into
-  the valley, or on the line an old road takes.
+  runs out of each at its lowest point, and may run in. None lies near the start, high up in the
+  mountains, or on the line an old road takes.
 - **Ground:** low ground near water is wetter and greener, the heights drier; steep land is bare
-  rock; marsh lies along the rivers and in hollows too shallow for a lake.
+  rock; marsh lies along the rivers and in hollows too shallow for a lake, but only where it
+  touches open water.
 
-On a smaller map (under 5200 px across) there is no valley: the land, its rivers and lakes are
-made the same way, the water running off at the map's edges.
+On a small map (the tests use 512 px) there are no mountains: the start's clear ground covers it.
 
 ## Water
 
@@ -148,12 +140,13 @@ fisher out in the boat is not called to other work until back ashore. Pointing a
 left in its waters.
 
 Old roads run from gates at the map's edges, winding in wide sweeps and tighter bends, in to the
-edge of the starting glade: in a valley three, one through each way in, running straight through
-a pass; on a map without one, four, one from each side.
+edge of the starting glade: four, one from each side, each through the pass the mountains leave
+along its line.
 They were laid long ago: they never fade, are 60% quicker to walk than grass, no tree grows on
 them, and nothing is built or sown on them. An old road is six pixels across. Roads never run
 through water, and they bridge it as little as they can:
-- Of 24 ways each road could wind, it takes the one with least water to cross. Each bridge counts
+- Of 24 ways each road could wind, it takes the one with least water to cross, and never one over
+  a mountain. Each bridge counts
   as much as 225 px of extra road, and a long one more than in proportion to its length, so a
   road would rather wind round, and would rather bridge a stream twice than a lake once.
 - Where it meets water it first looks for a way round on dry land within 320 px. It goes round
@@ -161,8 +154,9 @@ through water, and they bridge it as little as they can:
 - Where it must cross, it looks up to 90 px along both banks for the narrowest place, and an
   old wooden bridge, thirteen pixels wide, carries it straight across there.
 
-On the valley maps of seeds 1 and 2 that is 14 bridges over 265 px of water, the longest 27 px, with rivers that follow the land (5 over 106 px with the two rivers of the first valley); before the valley,
-four roads made 14 bridges over 732 px, and before these rules six made 63 over 5,177 px. Travellers come in by one road and leave by another,
+On the maps of seeds 1 and 2 that is 26 bridges over 579 px of water, the longest 31 px, now that
+every river runs out to a map edge across the roads (14 over 265 px in the valley with its bay,
+2026-11-17); before these rules six roads made 63 bridges over 5,177 px. Travellers come in by one road and leave by another,
 and newcomers arrive by them too, so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been

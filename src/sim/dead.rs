@@ -107,28 +107,15 @@ impl Game {
 
     /// Where this raid comes from: the first RAIDS_EAST from the east, then
     /// from the south or the north until RAIDS_SIDES, then from any side -
-    /// so the first defences can be planned. In the valley, out in the
-    /// forest beyond the way in that lies nearest that side, RAID_OUT from
-    /// it; else as far out as there is a way in, up to RAID_DISTANCE from
-    /// the town hall. Somewhere the town hall can be walked to from.
+    /// so the first defences can be planned: as far out as there is a way
+    /// in, up to RAID_DISTANCE from the town hall. Somewhere the town hall
+    /// can be walked to from.
     fn find_raid_from(&self) -> Option<(f32, f32)> {
-        use std::f32::consts::{PI, TAU};
         let (cx, cy) = self.centre();
         // (Their own way: walls and moats are climbed, not gone round.)
         let far = self.dead_far.as_ref()?;
         let (toward, spread) = self.raid_bearing(self.raids_sent);
         let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && far.reaches(x, y) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
-        let ways = &self.world.ways_in;
-        if !ways.is_empty() {
-            let off = |w: &&((f32, f32), (f32, f32))| (((w.0.1 - cy).atan2(w.0.0 - cx) - toward + PI).rem_euclid(TAU) - PI).abs();
-            let mut order: Vec<&((f32, f32), (f32, f32))> = ways.iter().collect();
-            order.sort_by(|a, b| off(a).total_cmp(&off(b)));
-            for &((mx, my), (ox, oy)) in order {
-                if let Some(r) = [1.0, 0.7, 1.3, 0.4].map(|f| f * RAID_OUT).into_iter().find(|&r| open(mx + ox * r, my + oy * r)) {
-                    return Some((mx + ox * r, my + oy * r));
-                }
-            }
-        }
         for r in [1.0, 0.75, 0.5, 0.25, 0.15].map(|f| f * RAID_DISTANCE) {
             for k in 0..24 {
                 // Out from the middle of that side, then either side of it.
