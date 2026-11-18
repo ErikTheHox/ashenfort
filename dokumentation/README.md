@@ -26,6 +26,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [world-types/](world-types/README.md) | Screenshots of the generated maps: the four kinds of map, fjords, peaks, trickles and fords |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |
+| [hunting/](hunting/README.md) | Screenshots of the hunter's lodge beside the forager's hut, the tannery's vats at work, and the leatherworker's cutting table |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |

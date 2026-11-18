@@ -1167,6 +1167,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 Cargo::Food => [176, 128, 74],
                 Cargo::Meat => [150, 62, 52],
                 Cargo::Fish => [170, 184, 192],
+                Cargo::Leather => [150, 96, 56],
                 Cargo::Stone => [140, 138, 132],
                 _ => [222, 200, 140],
             }));
@@ -1824,6 +1825,7 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         Cargo::Hay => lump([214, 178, 84], [176, 144, 66]),
         Cargo::Water | Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
         Cargo::Meat | Cargo::Fish => lump([150, 62, 52], [170, 184, 192]),
+        Cargo::Leather => lump([150, 96, 56], [118, 72, 42]),
         _ => lump([206, 186, 140], [170, 150, 108]),
     }
 }

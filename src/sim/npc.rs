@@ -165,7 +165,7 @@ pub enum Cargo {
     Arrows,
     Spears,
     Shields,
-    Leather,
+    LeatherArmour,
     Mail,
     Swords,
     /// Arrows of wood alone, fire-hardened: made with no iron, and poorer.
@@ -173,6 +173,8 @@ pub enum Cargo {
     /// What an iron mine brings up, for the smelter to make into iron ingots
     /// (`Iron`), which is what everything else uses.
     IronOre,
+    /// Hides tanned at a tannery, for the leatherworker.
+    Leather,
 }
 
 impl Cargo {
@@ -206,15 +208,16 @@ impl Cargo {
         Cargo::Arrows,
         Cargo::Spears,
         Cargo::Shields,
-        Cargo::Leather,
+        Cargo::LeatherArmour,
         Cargo::Mail,
         Cargo::Swords,
         Cargo::WoodArrows,
         Cargo::IronOre,
+        Cargo::Leather,
     ];
 
     /// Arms and armour, kept in the armory.
-    pub const ARMS: [Cargo; 8] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::Leather, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows];
+    pub const ARMS: [Cargo; 8] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows];
 
     /// Arrows of either kind, iron-headed first.
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
@@ -226,7 +229,7 @@ impl Cargo {
     pub fn name(self) -> &'static str {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
-            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE",
+            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
         ][self as usize]
     }
 }
@@ -446,7 +449,8 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Well => Some(Cargo::Water),
         Kind::Brewery => Some(Cargo::Ale),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => Some(b.making),
-        Kind::Leatherworker => Some(Cargo::Leather),
+        Kind::Leatherworker => Some(Cargo::LeatherArmour),
+        Kind::Tannery => Some(Cargo::Leather),
         Kind::Smelter => Some(Cargo::Iron),
         Kind::CharcoalBurner => Some(Cargo::Coal),
         _ => None,
@@ -475,7 +479,9 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
         // (And a unit of coal for each, brought to it.)
         Kind::Smelter => Some((Cargo::IronOre, Cargo::Iron, 1, 1, SMELT_TICKS)),
-        Kind::Leatherworker => Some((Cargo::Hides, Cargo::Leather, 2, 1, LEATHER_TICKS)),
+        Kind::Leatherworker => Some((Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS)),
+        // (And a unit of wood for each batch, brought to it: the bark.)
+        Kind::Tannery => Some((Cargo::Hides, Cargo::Leather, 3, 3, TAN_TICKS)),
         // A well needs nothing brought to it.
         Kind::Well => Some((Cargo::Water, Cargo::Water, 0, 1, WELL_TICKS)),
         _ => None,
@@ -1035,6 +1041,8 @@ impl Game {
             // The smithy forges only as many tools as there are hands to use them.
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
             Kind::Mill | Kind::Bakery | Kind::Well | Kind::Smelter => self.can_process(b, recipe(b.kind())),
+            // A tannery tans while the stores are short of leather.
+            Kind::Tannery => self.stock(Cargo::Leather) < LEATHER_KEEP && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A drain mill's crew has its dike, its ditches and the trees on the drying marsh.
@@ -2022,7 +2030,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard => {
                         n.path.clear();
@@ -2100,8 +2108,10 @@ impl Game {
             let metal: &[(Cargo, u32)] = match to {
                 Cargo::Spears | Cargo::Arrows => &[(Cargo::Iron, 1)],
                 Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
-                // An ingot from the smelter's furnace takes a unit of coal.
+                // An ingot from the smelter's furnace takes a unit of coal;
+                // a tannery's batch a unit of wood, its bark for the liquor.
                 Cargo::Iron => &[(Cargo::Coal, 1)],
+                Cargo::Leather => &[(Cargo::Wood, 1)],
                 _ => &[],
             };
             // (Iron and coal carried to the smithy.)
@@ -2631,7 +2641,7 @@ impl Game {
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),

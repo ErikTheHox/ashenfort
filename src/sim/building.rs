@@ -83,6 +83,8 @@ pub enum Kind {
     /// A hunter's lodge: its people range far out after small game, and bring
     /// back meat and hides.
     Hunter,
+    /// Tans hides into leather in great vats, with wood for the bark.
+    Tannery,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -106,7 +108,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 50;
+pub const KINDS: usize = 51;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -346,12 +348,31 @@ pub const BAKERY_SPOTS: [Spot; 5] = [
     spot((2.5, -0.5), (5.0, -0.5), Labour::Knead),
     spot((0.0, -3.0), (0.0, -7.0), Labour::Peel),
 ];
-/// The leatherworker's: a hide from the frame, the beam, the pits.
-pub const TANNER_SPOTS: [Spot; 4] = [
+/// The leatherworker's: leather from the rack, cut at the table, then sewn
+/// at the bench - for two shares of the round, the longest part.
+pub const LEATHER_SPOTS: [Spot; 4] = [
     spot((-2.0, -3.0), (-2.0, -6.0), Labour::Fetch),
-    spot((-3.0, 0.0), (-3.0, 2.0), Labour::Scrape),
-    spot((0.0, 0.0), (2.5, -1.5), Labour::Stir),
-    spot((0.0, 2.0), (2.5, 2.5), Labour::Stir),
+    spot((0.0, -2.0), (3.0, -2.0), Labour::Knead),
+    spot((-3.0, 0.0), (-3.0, 2.0), Labour::Whittle),
+    spot((-3.0, 0.0), (-3.0, 2.0), Labour::Whittle),
+];
+/// The tanners': a hide from the pile, into the lime vat, the hair scraped
+/// off on the beam, into one tan vat and the other, stirring, and the
+/// leather stacked - along the open side of the vats.
+pub const TANNERY_SPOTS: [Spot; 6] = [
+    spot((3.5, -12.5), (5.0, -14.5), Labour::Fetch),
+    spot((3.0, -10.5), (-3.0, -10.5), Labour::Stir),
+    spot((3.5, -6.5), (6.5, -5.0), Labour::Scrape),
+    spot((3.0, 0.0), (-3.0, 0.0), Labour::Stir),
+    spot((3.0, 10.5), (-3.0, 10.5), Labour::Stir),
+    spot((3.5, 12.5), (5.0, 14.5), Labour::Fetch),
+];
+/// The tannery's stock: hides waiting by the lime vat, the leather made by
+/// the last vat, and the wood for the bark between.
+const TANNERY_PILES: [Pile; 3] = [
+    pile((3.0, -15.0), 5, 2, Count::Input, 1, Cargo::Hides),
+    pile((3.0, 14.0), 5, 2, Count::Stored, 2, Cargo::Leather),
+    pile((6.0, 5.0), 2, 2, Count::Goods(Cargo::Wood), 1, Cargo::Wood),
 ];
 pub const STABLE_PEN: (f32, f32) = (0.0, -33.0);
 pub const STABLE_PEN_RADIUS: f32 = 22.5;
@@ -489,6 +510,17 @@ const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.0)];
 // A leatherworker's: a workshop, and a frame where hides are stretched.
 // Before the frame, the work floor: two tanning pits and the scraping beam.
+// The tannery: a long plank shed; three great vats in a row on the work
+// floor - the lime vat first, then two of tan liquor; and across the shed a
+// frame of hides stretched to dry.
+const TANNERY: [Part; 6] = [
+    rect(0.0, 0.0, 10.5, 7.5),
+    disc(17.0, -9.5, 5.0),
+    disc(17.0, 1.0, 5.0),
+    disc(17.0, 11.5, 5.0),
+    rect(-15.5, 0.0, 4.5, 6.5),
+    rect(20.0, 1.0, 9.0, 16.5),
+];
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -519,6 +551,7 @@ impl Kind {
             Kind::Woodcutter => "WOODCUTTER",
             Kind::Forager => "FORAGER",
             Kind::Hunter => "HUNTER'S LODGE",
+            Kind::Tannery => "TANNERY",
             Kind::Mine => "STONE MINE",
             Kind::CoalMine => "COAL MINE",
             Kind::IronMine => "IRON MINE",
@@ -580,6 +613,7 @@ impl Kind {
             Kind::Woodcutter => &WOODCUTTER,
             Kind::Forager => &FORAGER,
             Kind::Hunter => &HUNTER,
+            Kind::Tannery => &TANNERY,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
@@ -680,7 +714,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tower | Kind::ChamberOfWar => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar => 9600,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
@@ -703,7 +737,7 @@ impl Kind {
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => 10,
             Kind::Smelter => 25,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker | Kind::Tannery => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
@@ -761,7 +795,7 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery => 2,
             Kind::Well | Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
@@ -774,6 +808,7 @@ impl Kind {
         match self {
             Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker | Kind::Mill | Kind::Bakery => Some(2),
             Kind::Brewery => Some(3),
+            Kind::Tannery => Some(5),
             Kind::Arrowsmith => Some(1),
             _ => None,
         }
@@ -802,6 +837,8 @@ impl Kind {
             Kind::Bakery | Kind::Brewery => Some(5.0),
             Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
             Kind::Carpenter => Some(8.0),
+            // (On the side away from the vats: the way round to them stays clear.)
+            Kind::Tannery => Some(-8.0),
             _ => None,
         }
     }
@@ -881,8 +918,8 @@ impl Kind {
                 use super::npc::Cargo;
                 let c = Cargo::ALL[cargo];
                 let kit = match self {
-                    Kind::WarStable => matches!(c, Cargo::Swords | Cargo::Spears | Cargo::Shields | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Mail | Cargo::Leather | Cargo::Hay),
-                    Kind::Archery => matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Leather),
+                    Kind::WarStable => matches!(c, Cargo::Swords | Cargo::Spears | Cargo::Shields | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Mail | Cargo::LeatherArmour | Cargo::Hay),
+                    Kind::Archery => matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour),
                     Kind::Swordsmen => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail),
                     _ => matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Mail),
                 };
@@ -977,6 +1014,8 @@ impl Pose {
     pub fn route(&self) -> &'static [(f32, f32)] {
         match (self.kind, self.layout()) {
             (Kind::Arrowsmith, _) => &[(-12.0, 9.0)],
+            // Round the last vat to the tannery's floor.
+            (Kind::Tannery, _) => &[(24.0, 21.0)],
             (Kind::Smithy, 1) => &[(24.0, 9.5)],
             _ => &[],
         }
@@ -1018,7 +1057,8 @@ impl Pose {
             (Kind::Weaponsmith, _) => &ARMS_SPOTS,
             (Kind::Smelter, _) => &SMELTER_SPOTS,
             (Kind::Carpenter, _) => &CARPENTER_SPOTS,
-            (Kind::Leatherworker, _) => &TANNER_SPOTS,
+            (Kind::Leatherworker, _) => &LEATHER_SPOTS,
+            (Kind::Tannery, _) => &TANNERY_SPOTS,
             (Kind::Well, _) => &WELL_SPOTS,
             (Kind::Mill, _) => &MILL_SPOTS,
             (Kind::Brewery, 1) => &BREWERY3_SPOTS,
@@ -1039,6 +1079,7 @@ impl Pose {
             (Kind::Brewery, _) => &BREWERY_PILES,
             (Kind::Smithy | Kind::Weaponsmith, _) => &FORGE_PILES,
             (Kind::Smelter, _) => &SMELTER_PILES,
+            (Kind::Tannery, _) => &TANNERY_PILES,
             (Kind::Well, _) => &WELL_PILES,
             (Kind::Warehouse, _) => &WAREHOUSE_PILES,
             (Kind::Storehouse, _) => &STOREHOUSE_PILES,
@@ -1537,13 +1578,11 @@ impl Pose {
                 (2..=5, 2..=4) => M_FRAME,
                 _ => M_YARD,
             },
-            // The leatherworker's: two tanning pits of dark liquor, and the
-            // scraping beam.
+            // The leatherworker's: a cutting table with leather laid out on
+            // it, and the bench where the pieces are sewn.
             (Kind::Leatherworker, 2) => match (pu.round() as i32, pv.round() as i32) {
-                (2..=3, -2..=-1) | (2..=3, 2..=3) => M_WELL,
-                // A third pit, and a fourth, at some (by hash).
-                (5, -4..=-3) if hash2(self.x as u32, self.y as u32, 71) % 3 != 0 => M_WELL,
-                (5, 4..=5) if hash2(self.x as u32, self.y as u32, 72) % 3 == 0 => M_WELL,
+                (3, -2) => M_RUST,
+                (2..=4, -3..=-1) => M_FRAME,
                 (-4..=-2, 2) => M_LOGS,
                 _ => M_YARD,
             },
@@ -1758,11 +1797,32 @@ impl Pose {
             (Kind::Archery | Kind::Barracks | Kind::Swordsmen, 0) => {
                 if pu.abs() > 15.5 { masonry } else { gable_u(1) }
             }
-            // The leatherworker's under shingles; a frame of poles with hides stretched on it.
+            // The leatherworker's under shingles; a rack of poles with cut leather hung on it.
             (Kind::Leatherworker, 0) => gable_u(1),
             (Kind::Leatherworker, _) => {
+                if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_RUST }
+            }
+            // The tannery: a plank shed; the great vats, wooden tubs lit on
+            // the side toward the light, the lime in the first pale, the tan
+            // liquor in the others dark; a frame of hides drying; the floor,
+            // with the scraping beam.
+            (Kind::Tannery, 0) => gable_u(3),
+            (Kind::Tannery, 1..=3) => {
+                if pu * pu + pv * pv < 9.0 {
+                    if part == 1 { M_SPOIL } else { M_RUST + 1 }
+                } else if lit {
+                    M_BARREL + 1
+                } else {
+                    M_BARREL
+                }
+            }
+            (Kind::Tannery, 4) => {
                 if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_HIDE }
             }
+            (Kind::Tannery, _) => match (pu.round() as i32, pv.round() as i32) {
+                (5..=8, -5) => M_LOGS,
+                _ => M_YARD,
+            },
             // The bowmen's range: trodden earth, three straw targets at the back.
             (Kind::Archery, _) => {
                 let ring = ((pu - (pu / 12.0).round() * 12.0).powi(2) + (pv + 5.0).powi(2)).sqrt();

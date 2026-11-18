@@ -308,10 +308,14 @@ impl Game {
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
         for (kind, garrison) in [(Kind::Weaponsmith, Kind::Barracks), (Kind::Weaponsmith, Kind::Swordsmen), (Kind::Arrowsmith, Kind::Archery), (Kind::Leatherworker, Kind::Archery)] {
-            let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.hides > 0);
+            let wanted = of(garrison) > 0 && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.found_at(kind, &stores, (48.0, 120.0)) {
                 return;
             }
+        }
+        // A tannery once there is a leatherworker, and hides to tan.
+        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && of(Kind::Leatherworker) > 0 && self.hides > 0 && self.found_at(Kind::Tannery, &stores, (48.0, 120.0)) {
+            return;
         }
         if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_at(Kind::Armory, &stores, (48.0, 120.0)) {
             return;

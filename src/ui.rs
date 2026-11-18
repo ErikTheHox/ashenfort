@@ -148,6 +148,7 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
             ("Y SMITHY", Tool::Build(Kind::Smithy)),
             ("SMELTER", Tool::Build(Kind::Smelter)),
             ("CHARCOAL", Tool::Build(Kind::CharcoalBurner)),
+            ("TANNERY", Tool::Build(Kind::Tannery)),
             ("8 HORSES", Tool::Build(Kind::Stable)),
         ],
     ),
@@ -883,6 +884,24 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'a', [56, 50, 54]), (b'r', [176, 92, 48]), (b'b', [150, 150, 166]), (b'c', [30, 28, 32])],
     ),
+    // Leather: a tanned roll, tied twice, its rolled end showing.
+    (
+        [
+            "............",
+            "............",
+            "............",
+            "..ooooooooo.",
+            ".odobbtbbtbo",
+            "odcdbbtbbtbo",
+            "odcdbbtbbtbo",
+            ".odobbtbbtbo",
+            "..ooooooooo.",
+            "............",
+            "............",
+            "............",
+        ],
+        &[(b'b', [150, 96, 56]), (b'c', [96, 58, 32]), (b'd', [190, 140, 92]), (b't', [70, 50, 34])],
+    ),
 ];
 
 /// A horse's head, for the horse farm.
@@ -1209,6 +1228,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Well => format!("ENOUGH FOR {WELL_HOUSES} HOUSES - {} AT THE WATER'S EDGE", WELL_HOUSES * SOURCE_FACTOR as usize),
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
+            Kind::Tannery => format!("AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - WHILE THE STORES HOLD UNDER {LEATHER_KEEP} LEATHER"),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
@@ -1318,7 +1338,8 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
         Some(Kind::ChamberOfWar) => &ICONS[Cargo::Swords as usize],
         Some(Kind::WarStable) => &ICONS[Cargo::Hay as usize],
-        Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
+        Some(Kind::Leatherworker) => &ICONS[Cargo::LeatherArmour as usize],
+        Some(Kind::Tannery) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
         Some(Kind::Moat | Kind::DrainMill) => &ICONS[Cargo::Water as usize],
@@ -2322,7 +2343,8 @@ impl Session {
                 Some(arms) => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", arms.name(), b.input),
                 None => format!("{workers} - NOTHING WANTED - {} WOOD TO WORK ON{held}", b.input),
             },
-            Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
+            Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
+            Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),

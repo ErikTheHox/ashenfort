@@ -58,7 +58,9 @@ Not yet: sound, save and load.
 ## Milestone 2 — economy
 
 - Blacksmith turning iron and coal into weapons and tools, in a set proportion.
-- Ropewalk or weaver (hemp), tanner (hides): the first uses for those goods. Hops for the brewery.
+- Ropewalk or weaver (hemp): the first use for it. Hops for the brewery. *(The tanner for
+  hides is done, 2026-11-18: hunter's lodges bring in meat and hides, the tannery tans them
+  into leather, and the leatherworker makes its armour from that.)*
 - Alcohol as a morale good for soldiers and traders; it lowers what trades cost by about 5%.
 - Traders: arrive at the end of spring, leave once about 80% of their stock is sold, or at the
   end of summer at the latest. Barter or coin is still to be decided.

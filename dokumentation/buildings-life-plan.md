@@ -183,6 +183,9 @@ Today: thatched workshop and a lean-to of drying racks (`ARROWSMITH`), a bench.
 
 ### Leatherworker
 
+*2026-11-18: the tanning pits moved to the new tannery (great vats, `TANNERY_SPOTS`); the
+leatherworker's floor is now a cutting table and a sewing bench, and it works leather, not hides.*
+
 Today: shingled workshop and a frame of poles with hides stretched on it (`LEATHERWORKER[1]`),
 a bench.
 

@@ -314,12 +314,14 @@ world's layers are not touched.
 
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
 footprint part, a work yard before the forge, furnace, lean-to or frame; a brewery has a fourth,
-the floor round its vats; a mill its sack bay; an arrowsmith's lean-to is its floor
+the floor round its vats; a tannery a sixth, the floor along its three vats (each vat a disc
+part listed before the floor, so it is drawn and blocks; its route point leads round the last
+vat to the floor); a mill its sack bay; an arrowsmith's lean-to is its floor
 (`Kind::floor_part` names the part): its floor is `M_YARD` (walkable by those who
 work there, `COST_YARD` to cross, nothing else may stand on it), its things (anvil, trough, coal,
 rack, grindstone) are blocking pixels drawn in `material` at `(kind, 2)`, and its rim a low rail
 open toward the door. `Pose::work_spots` lists the spots of a round (`FORGE_SPOTS`,
-`ARMS_SPOTS`, `SMELTER_SPOTS`, `CARPENTER_SPOTS`, `TANNER_SPOTS`, `BREWERY_SPOTS`,
+`ARMS_SPOTS`, `SMELTER_SPOTS`, `CARPENTER_SPOTS`, `LEATHER_SPOTS`, `TANNERY_SPOTS`, `BREWERY_SPOTS`,
 `ARROW_SPOTS`, `MILL_SPOTS`, and `WELL_SPOTS` round a well, which has no floor): where to stand
 and look, in the yard's own terms, and a `Labour`; `Pose::yard_point`
 turns one into the world, mirror and turn included. In `process` (`walk_spots`) a worker heads for
