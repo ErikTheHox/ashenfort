@@ -336,19 +336,21 @@ impl Game {
             }
         }
         // Each building's supply on hand, topped up from the nearest store
-        // holding it once it is down to half - urgently, when it is out.
+        // holding it once it is down to half - urgently, when it is out. A
+        // starred site is kept full, always urgently.
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| !(b.kind().is_store() && (b.built || self.hall == Some(i as u16)))) else { continue };
+            let starred = self.starred.contains(&(i as u16));
             for (c, keep) in supplies(b) {
                 let felled = if c == Cargo::Wood && !b.built { b.felled as u32 } else { 0 };
                 let have = b.goods[c as usize] + felled + coming(i as u16, c);
-                if have * 2 > keep {
+                if have >= keep || (have * 2 > keep && !starred) {
                     continue;
                 }
                 let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0;
                 if let Some(&(s, _)) = stores.iter().filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
                     let loads = (keep - have).div_ceil(load).clamp(1, 3);
-                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: b.goods[c as usize] + felled == 0 });
+                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || b.goods[c as usize] + felled == 0 });
                 }
             }
         }

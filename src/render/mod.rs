@@ -2140,8 +2140,9 @@ pub(crate) fn wagon(u: f32, v: f32, cloth: bool, load: Option<Cargo>) -> Option<
 
 /// Carts behind their haulers, solid at any angle and following the road:
 /// a hand cart on two wheels with its shafts in the hauler's hands; a horse
-/// cart or a settlers' wagon on four, its horse before it and the driver
-/// leading. What is carried lies in the cart; a wagon goes under canvas.
+/// cart or a settlers' wagon on four, its horse before it with the driver
+/// riding it (the horse drawn under them). What is carried lies in the cart;
+/// a wagon goes under canvas.
 fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
@@ -2154,8 +2155,8 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             sprite(frame, cam, x, y, a, 4.5, |u, v| hand_cart(u, v, cloth, load));
             continue;
         }
-        let (hx, hy, ha) = trail(n, 6.5);
-        let (x, y, a) = trail(n, 17.5);
+        let (hx, hy, ha) = trail(n, 0.0);
+        let (x, y, a) = trail(n, 11.0);
         sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
         horse(frame, cam, hx, hy, ha, 9.0);
     }
