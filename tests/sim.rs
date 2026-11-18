@@ -3973,3 +3973,42 @@ fn a_tower_stands_on_a_wall() {
     let (lo, hi) = game.stretch(line, 20.0).unwrap();
     assert!(lo < 1.0 && hi > 380.0, "the walkway runs on through the tower: {lo}..{hi}");
 }
+
+/// Stock you can see: a mill's bay shows its grain sacks and flour sacks as
+/// it holds them (no more than the bay has room for), a warehouse's crates
+/// as full as it is; and every pile lies on the building or just before
+/// it, in every layout, mirrored or not, at every turn.
+#[test]
+fn piles_show_the_stock() {
+    let mut game = bare_game(110);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let m = game.place_built(pose(Kind::Mill, 300.5, 300.5, 0.0, 1.0)).unwrap();
+    let b = game.buildings[m as usize].as_mut().unwrap();
+    (b.input, b.stored) = (3, 5);
+    let piles = b.pose.piles();
+    assert_eq!((b.pile_cells(&piles[0]), b.pile_cells(&piles[1])), (3, 5), "three grain sacks, five of flour");
+    b.input = 50;
+    assert_eq!(b.pile_cells(&piles[0]), 8, "no more than the bay has room for");
+    let w = game.place_built(pose(Kind::Warehouse, 300.5, 420.5, 0.0, 1.0)).unwrap();
+    let b = game.buildings[w as usize].as_mut().unwrap();
+    let room: u32 = (0..GOODS).map(|g| Kind::Warehouse.store_room(g)).sum();
+    b.goods[Cargo::Grain as usize] = room / 2;
+    let p = b.pose.piles()[0];
+    assert_eq!(b.pile_cells(&p), (p.cols as usize * p.rows as usize) / 2, "a half-full warehouse, half its crates");
+    for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Well, Kind::Warehouse, Kind::Storehouse] {
+        for span in 0..kind.layouts() {
+            for mirror in [false, true] {
+                for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
+                    let p = Pose { mirror, span: span + kind.layouts(), ..pose(kind, 300.5, 300.5, dx, dy) };
+                    for pile in p.piles() {
+                        for k in 0..pile.cols as usize * pile.rows as usize {
+                            let (u, v) = (pile.at.0 + (k % pile.cols as usize) as f32, pile.at.1 + (k / pile.cols as usize) as f32);
+                            let (x, y) = p.yard_point((u, v));
+                            assert!(p.contains(x, y, 4.0), "{} {span}: pile cell {u},{v} off the building (mirror {mirror}, {dx},{dy})", kind.name());
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

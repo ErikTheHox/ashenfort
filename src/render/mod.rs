@@ -230,6 +230,7 @@ impl Renderer {
         carts_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);
+        piles_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
@@ -679,6 +680,45 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
 }
 
 /// Logs felled and lying at a building; a storage yard's crates.
+/// Stock you can see (`Pose::piles`): each pile's cells filled by what it
+/// counts, back row first, in the colour of what is in it - a store's in the
+/// colours of the goods it holds, by their shares.
+fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    use crate::sim::building::Count;
+    if cam.zoom > 2 {
+        return;
+    }
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.pose.piles().is_empty()) {
+        let (bx, by) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
+        if bx < -60 || by < -60 || bx > frame.w as i32 + 60 || by > frame.h as i32 + 60 {
+            continue;
+        }
+        // (A store's goods by their shares, the most first.)
+        let mut held: Vec<(u32, Cargo)> = Cargo::ALL.iter().map(|&c| (b.goods[c as usize], c)).filter(|&(n, _)| n > 0).collect();
+        held.sort_by(|a, b| b.0.cmp(&a.0));
+        let total: u32 = held.iter().map(|&(n, _)| n).sum();
+        for p in b.pose.piles() {
+            let n = b.pile_cells(p);
+            for k in 0..n {
+                let (u, v) = (p.at.0 + (k % p.cols as usize) as f32, p.at.1 + (k / p.cols as usize) as f32);
+                let cargo = if p.count == Count::Fill {
+                    let mut share = ((k as u32 * 2 + 1) * total).div_ceil(n as u32 * 2);
+                    held.iter().find(|&&(h, _)| {
+                        let here = share <= h;
+                        share = share.saturating_sub(h);
+                        here
+                    }).map_or(p.cargo, |&(_, c)| c)
+                } else {
+                    p.cargo
+                };
+                let (x, y) = b.pose.yard_point((u, v));
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+                frame.put(fx, fy, load_colour(cargo, u, v));
+            }
+        }
+    }
+}
+
 fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
