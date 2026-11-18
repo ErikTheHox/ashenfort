@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 7,403 |
-| Input, uncached | 15,802 |
-| Input, written to cache | 24,575,652 |
-| Input, read from cache | 3,260,324,682 |
-| **Input, all** | **3,284,916,136** |
-| **Output** (including thinking) | **7,981,770** |
-| of which thinking | 3,226,003 |
-| **Input + output** | **3,292,897,906** |
+| Model requests | 7,413 |
+| Input, uncached | 15,824 |
+| Input, written to cache | 24,602,620 |
+| Input, read from cache | 3,267,150,949 |
+| **Input, all** | **3,291,769,393** |
+| **Output** (including thinking) | **7,987,761** |
+| of which thinking | 3,227,448 |
+| **Input + output** | **3,299,757,154** |
 
 ## By day
 
@@ -26,13 +26,13 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | 2026-11-15 | 619 | 347,290,628 | 1,464,252 |
 | 2026-11-16 | 1,676 | 640,583,110 | 1,698,054 |
 | 2026-11-17 | 2,076 | 852,470,313 | 2,029,783 |
-| 2026-11-18 | 3,032 | 1,444,572,085 | 2,789,681 |
+| 2026-11-18 | 3,042 | 1,451,425,342 | 2,795,672 |
 
 ## By agent
 
 | Agent | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| main | 7,403 | 3,284,916,136 | 7,981,770 |
+| main | 7,413 | 3,291,769,393 | 7,987,761 |
 
 ## By model
 
@@ -40,7 +40,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 |---|---:|---:|---:|
 | claude-fable-5-2 | 496 | 221,813,667 | 1,234,473 |
 | claude-haiku-5-5 | 14 | 485,508 | 28,972 |
-| claude-opus-5-5 | 6,893 | 3,062,616,961 | 6,718,325 |
+| claude-opus-5-5 | 6,903 | 3,069,470,218 | 6,724,316 |
 
 ## By transcript
 
@@ -64,5 +64,5 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/b1c600d5-5f62-4608-b15f-3a3d686120ed/subagents/agent-a8d5a659aa2dcf40a.jsonl` | 5 | 215,450 | 11,090 |
 | `-home-claude-dev/b1c600d5-5f62-4608-b15f-3a3d686120ed/subagents/agent-ac3499402ce48ac95.jsonl` | 175 | 60,268,221 | 251,132 |
 | `-home-claude-dev/b1c600d5-5f62-4608-b15f-3a3d686120ed/subagents/agent-ad20866ea6b13e1c3.jsonl` | 62 | 11,948,195 | 71,224 |
-| `-mnt-f-dev-final-defense/52ae4a4a-ef45-4f5a-b57b-129bbe9215b8.jsonl` | 2,019 | 784,961,474 | 2,443,929 |
+| `-mnt-f-dev-final-defense/52ae4a4a-ef45-4f5a-b57b-129bbe9215b8.jsonl` | 2,029 | 791,814,731 | 2,449,920 |
 | `-mnt-f-dev-final-defense/52ae4a4a-ef45-4f5a-b57b-129bbe9215b8/subagents/agent-ae6d8a4a5050d9878.jsonl` | 17 | 852,748 | 50,884 |
