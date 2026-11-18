@@ -124,6 +124,18 @@ impl Audio {
 mod tests {
     use super::*;
 
+    /// Every sound built in reads as Ogg, and every noise has a take to play.
+    #[test]
+    fn every_noise_has_a_sound() {
+        for &(name, bytes) in SFX {
+            assert!(StaticSoundData::from_cursor(Cursor::new(bytes)).is_ok(), "{name}.ogg does not read");
+        }
+        let takes = |n: Noise| SFX.iter().filter(|(f, _)| *f == file_of(n) || f.strip_prefix(file_of(n)).is_some_and(|r| r.starts_with('_'))).count();
+        for n in Noise::ALL {
+            assert!(takes(n) > 0, "no sound for {n:?} ({}.ogg)", file_of(n));
+        }
+    }
+
     /// A sound in the middle of the screen is heard at full loudness and
     /// centred; one at the right edge quieter and to the right; one off screen
     /// not at all; zoomed out, quieter; a horn everywhere, at full loudness.

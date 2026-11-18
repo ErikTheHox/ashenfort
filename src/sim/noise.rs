@@ -36,6 +36,27 @@ pub enum Noise {
     Finished,
 }
 
+impl Noise {
+    pub const ALL: [Noise; 16] = [
+        Noise::Horn,
+        Noise::Blade,
+        Noise::Club,
+        Noise::Bow,
+        Noise::ArrowHit,
+        Noise::Ballista,
+        Noise::BoltHit,
+        Noise::Sword,
+        Noise::Spear,
+        Noise::Bones,
+        Noise::GiantFalls,
+        Noise::Falls,
+        Noise::WallFalls,
+        Noise::Smash,
+        Noise::Alight,
+        Noise::Finished,
+    ];
+}
+
 /// A sound heard at (x, y) on the map - or everywhere.
 #[derive(Clone, Copy, Debug)]
 pub struct Heard {

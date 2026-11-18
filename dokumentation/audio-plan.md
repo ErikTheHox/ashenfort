@@ -1,6 +1,10 @@
 # Music and sound (research and plan)
 
-Status: research 2026-11-18; the owner's choices in (end of this file); phase 1 under way.
+Status: research 2026-11-18; the owner's choices in (end of this file). Phase 1 built
+2026-11-18: kira, the effects track and its volume, `Game::sounds`, and 24 effects (16 noises,
+most in two takes) generated with ElevenLabs. The work sounds (axe, hammer, saw at the
+animation's beat) move to phase 2, with the ambience. The key is restricted to sound effects
+and music, so `tools/elevenlabs.py balance` is refused (it needs `user_read`).
 
 The owner's ask (2026-11-18): research how to add music and sound effects to the game; paying
 for AI APIs is fine.

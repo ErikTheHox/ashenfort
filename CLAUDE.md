@@ -49,6 +49,7 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
 
 ## Build, run, test
 
+- Linux builds need `libasound2-dev` (the sound, `kira` over `cpal`); the Windows build does not.
 - `cargo build --release`; `cargo test --release` (sim tests in `tests/sim.rs`, plus
   `tests/old_roads.rs` and `tests/land.rs` on generated maps, about 25 and 10 s).
 - Windows build: `cargo xwin build --release --target x86_64-pc-windows-msvc` (only on the
@@ -86,3 +87,6 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
 
 UI art and goods icons are made with PixelLab: see `.claude/skills/pixellab/SKILL.md`. Images
 still to be generated (stand-ins in the game today) are listed in `dokumentation/art-todo.md`.
+Sounds are made with ElevenLabs: `tools/elevenlabs.py` (the key in `ELEVENLABS_API_KEY`, never
+printed), the list in `tools/sounds.txt`; `python3 tools/elevenlabs.py batch` makes those not
+made yet. Look at a new sound's levels and spectrogram (`ffmpeg`) before committing it.

@@ -8,7 +8,7 @@ edition = "2024"
 macroquad = "0.4.16"
 # Sound and music (the window only, `app/audio.rs`): mixer tracks, tweens, streaming, panning.
 # Built on cpal: WASAPI on Windows; on Linux it needs libasound2-dev to build.
-kira = { version = "0.12", default-features = false, features = ["cpal", "ogg"] }
+kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", "vorbis"] }
 rayon = "1"
 # Same major version macroquad already builds, so this adds no compile time.
 image = { version = "0.24", default-features = false, features = ["png"] }

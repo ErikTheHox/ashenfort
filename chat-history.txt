@@ -1642,6 +1642,12 @@ Answered:
   Music feel: Sparse, cold medieval folk (Recommended)
   Start: Effects and ambience first (Recommended)
 
+2026-11-18 17:40 UTC
+how to add the key for elevenlabs topped it up with some credits to try it
+
+2026-11-18 17:52 UTC
+it is now set
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
