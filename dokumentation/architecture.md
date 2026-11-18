@@ -323,7 +323,8 @@ work there, `COST_YARD` to cross, nothing else may stand on it), its things (anv
 rack, grindstone) are blocking pixels drawn in `material` at `(kind, 2)`, and its rim a low rail
 open toward the door. `Pose::work_spots` lists the spots of a round (`FORGE_SPOTS`,
 `ARMS_SPOTS`, `SMELTER_SPOTS`, `CARPENTER_SPOTS`, `TANNER_SPOTS`, `BREWERY_SPOTS`,
-`ARROW_SPOTS`, `MILL_SPOTS`, and `WELL_SPOTS` round a well, which has no floor): where to stand
+`ARROW_SPOTS`, `MILL_SPOTS`; and with no floor, round them, `WELL_SPOTS`, `STABLE_SPOTS`
+and `MINE_SPOTS`): where to stand
 and look, in the yard's own terms, and a `Labour`; `Pose::yard_point`
 turns one into the world, mirror and turn included. In `process` (`walk_spots`) a worker heads for
 the spot `n.work` points at - one round per batch, never quicker than `WORK_ROUND_MIN` - and

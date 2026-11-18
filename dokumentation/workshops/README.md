@@ -32,6 +32,9 @@ From the `workfloors` scenario, kept in stock:
   upturned on the shore either side of the hut.
 - `floors_stable.png` - a horse farm: the pen behind the stable with a gate toward it (the gap
   in the fence by the stable), a horse among the bales.
+- `mines.png` - from the `gallery` scenario: the three mines, each turned two ways, with the ore
+  yard at one side of the front before the tool shed, a track to it from the shaft door, the
+  spoil heap and the horse cart parked at the other side, the headframe, the gin and its pen.
 - `floors_bakery.png` - the bakery: the oven beside the bakehouse (no longer behind it), its floor
   with the firewood, the kneading table and the cooling rack, a baker at work.
 
