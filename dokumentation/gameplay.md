@@ -596,7 +596,7 @@ delivered to (any store with room for carts).
 
 A hand cart is a planked bed four pixels square on two wheels, its shafts in the hauler's hands.
 A horse cart's bed is nine long and five wide on four wheels, its horse nine long before it, the
-driver leading. The load shows in the bed: logs, lumps of stone, coal or ore, sacks. Carts are
+driver riding it (since 2026-11-18; settlers' wagons the same). The load shows in the bed: logs, lumps of stone, coal or ore, sacks. Carts are
 drawn at any angle and follow the road round its bends. Carts in a store stand beside it, two
 hand carts on one side and a horse cart on the other, where there is room.
 
