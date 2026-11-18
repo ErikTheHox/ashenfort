@@ -168,6 +168,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `docks` | A fishing dock with its smokehouse on a pond: in summer nets drying before the hut, the smokehouse smoking, the catch on its racks, the boats moored or out (`dock_summer.png`); in winter the boats upturned on the shore (`dock_winter.png`) (`dokumentation/workshops/`) |
 | `workfloors` | The later work floors and layouts at work, kept in stock: the brewery's floor round its vats (two, and three: `brewery3`), the arrowsmith's lean-to with racks and bench (and with a test lane: `lane`), the mill's sack bay (the miller in and out of the door), the well's windlass, the smithy's yard beyond its forge (`smithy_beyond`), the bakery's oven at its side with its floor, the horse farm's pen with its gate (`stable`): `floors_<kind>_0.png` to `_2.png` (`dokumentation/workshops/`) |
 | `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker (a bowmen's garrison wants its armour), a tannery - two workers at each going round: `smiths_0.png` to `smiths_3.png`, `workshops_0.png` to `workshops_3.png` and `tannery_0.png` to `tannery_3.png`, a few seconds apart (`dokumentation/workshops/`, `dokumentation/hunting/`) |
+| `logistics` | The logistics center at work. First in a village of the villagers' own with more people than places, a center put up by the player: each hour of two days, its workers against those without work (and how many of those are homeless). Then in a small town four times over - its haulers on foot, with six hand carts, with six horse carts, with three of each - bringing wood in from a yard far out all day: each hour its workers and the wood brought in, and the loads on foot, by hand cart and by horse cart; a shot of its haulers on the way (`logistics_people`, `_carts`, `_horses`, `_all`) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
@@ -181,7 +182,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 139 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 141 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -304,6 +305,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 114. A house marked in a patch of forest keeps its trees: its builders fell them first, nothing goes up till the site is clear, then it is built with no crown over it.
 115. A starred site is built before the rest: with two free hands, a far site starred stands sooner than unstarred, though the near site has its wood on hand; its star goes once it stands, and a building that stands cannot be starred.
 116. A drain mill far out gets neither a house nor a barn beside it: its crew is there for a while only.
+117. The jobless and the homeless fill the logistics center's six places.
+118. The logistics center's haulers bring wood in all day on foot with no carts, by hand cart with six, by horse cart with six, by both with three of each - nearly every load by what there is - and carts bring more in.
 
 ## Measured performance
 

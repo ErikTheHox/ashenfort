@@ -599,14 +599,15 @@ impl Game {
         n.rank as usize
     }
 
-    /// Takes a cart from a store for the hauler: a horse cart while one of
-    /// the spare horses fed today is free to draw it, else a hand cart.
-    fn take_cart(&mut self, n: &mut Npc, store: u16) {
+    /// Takes a cart from a store for the hauler: a horse cart, if `horses`,
+    /// while one of the spare horses fed today is free to draw it, else a
+    /// hand cart.
+    fn take_cart(&mut self, n: &mut Npc, store: u16, horses: bool) {
         if n.cart > 0 {
             return;
         }
         // A horse cart only where a horse is kept to draw it, fed today.
-        let horse = self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
+        let horse = horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
         let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
         if self.take(store, cargo, 1) == 1 {
             n.cart = kind;
@@ -632,6 +633,24 @@ impl Game {
             b.horses = b.horses.saturating_add(1);
         }
         n.cart = 0;
+    }
+
+    /// Where a logistics hauler with no cart gets one: its center while that
+    /// has any, else the nearest store with a hand cart (one taken off by a
+    /// hauler gone to other work and left where its load was delivered).
+    fn cart_for(&self, n: &Npc) -> Option<u16> {
+        let has = |i: u16, c: Cargo| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.goods[c as usize] > 0);
+        if has(n.job, Cargo::Carts) || has(n.job, Cargo::HorseCarts) {
+            return Some(n.job);
+        }
+        let d = |i: u16| self.buildings[i as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).hypot(b.pose.y - n.y));
+        self.stores.iter().copied().filter(|&s| has(s, Cargo::Carts)).min_by(|&a, &b| d(a).total_cmp(&d(b)))
+    }
+
+    /// Whether a store has room for a cart of this kind (1 hand, 2 horse).
+    fn shed_room(&self, store: u16, cart: u8) -> bool {
+        let c = if cart == 2 { Cargo::HorseCarts } else { Cargo::Carts } as usize;
+        self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.goods[c] < b.room(c))
     }
 
     /// The nearest logistics center with room for another horse cart.
@@ -1276,13 +1295,16 @@ impl Game {
                 self.unload(n);
             }
             // A cart goes back into store once its load is delivered - a
-            // logistics hauler's only at the end of the day; and a logistics
-            // hauler sets out with one from the center.
+            // logistics hauler's only at the end of the day, into its own
+            // center while that has room (at night, wherever it is); and a
+            // logistics hauler sets out with one from the center.
             let dedicated = self.kind_of(n.job) == Some(Kind::Logistics);
-            if n.cart > 0 && n.carry == 0 && (!dedicated || phase != Phase::Day) {
+            let back = !dedicated || (phase != Phase::Day && (n.at == n.job || phase == Phase::Night || !self.shed_room(n.job, n.cart)));
+            if n.cart > 0 && n.carry == 0 && back {
                 self.return_cart(n, n.at);
-            } else if dedicated && n.cart == 0 && phase == Phase::Day && n.at == n.job {
-                self.take_cart(n, n.at);
+            } else if dedicated && n.cart == 0 && phase == Phase::Day && self.cart_for(n) == Some(n.at) {
+                // (Away from its center, only a hand cart.)
+                self.take_cart(n, n.at, n.at == n.job);
             }
             self.eat(n, phase, day);
             // Of an evening, a load of fuel to carry home - or of food for
@@ -1455,7 +1477,10 @@ impl Game {
         // of the day, anyone else's as soon as its load is delivered.
         // A mine's own cart goes back to the mine, and a forester's hand cart
         // to the hut.
-        let cart_back = if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) {
+        let cart_back = if dedicated && n.cart > 0 && n.carry == 0 && n.drop == NONE && phase == Phase::Evening && self.shed_room(n.job, n.cart) {
+            // A logistics hauler's cart, at the end of the day, to its own center.
+            Some(n.job)
+        } else if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) {
             if n.mine_cart != NONE { Some(n.mine_cart) } else { self.cart_shed(n) }
         } else if n.cart == 1 && n.mine_cart != NONE && n.carry == 0 && n.drop == NONE {
             Some(n.mine_cart)
@@ -1496,9 +1521,10 @@ impl Game {
                     Want::Loiter(self.rounds(n, hall, false))
                 } else if resting {
                     Want::Home
-                } else if dedicated && n.cart == 0 && n.at != n.job && self.buildings[n.job as usize].as_ref().is_some_and(|b| b.goods[Cargo::Carts as usize] + b.goods[Cargo::HorseCarts as usize] > 0) {
-                    // A logistics hauler sets out with a cart from the center.
-                    Want::Hub(n.job, State::ToStore)
+                } else if let Some(shed) = (dedicated && n.cart == 0 && n.at != n.job).then(|| self.cart_for(n)).flatten() {
+                    // A logistics hauler sets out with a cart from the center
+                    // - or, with none there, a hand cart left at another store.
+                    Want::Hub(shed, State::ToStore)
                 } else if errand != NONE {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
                     Want::Hub(errand, if built { State::ToFetch } else { State::ToBuild })
@@ -1670,9 +1696,13 @@ impl Game {
     }
 
     fn claim_errand(&mut self, n: &mut Npc) -> u16 {
+        // A logistics hauler only carries; while one waits for a load, the
+        // jobless leave the loads to it and build, fell or forage instead.
+        let dedicated = self.kind_of(n.job) == Some(Kind::Logistics);
+        let loads = dedicated || self.haulers_free == 0;
         // A starred site calls before anything - even away from another
         // errand, unless that is a starred site already.
-        let star = self.star_errand(n);
+        let star = self.star_errand(n).filter(|&(_, load)| if dedicated { load.is_some() } else { loads || load.is_none() });
         if (star.is_none_or(|(s, _)| s == n.site) || self.starred.contains(&n.site))
             && let Some(Some(b)) = self.buildings.get(n.site as usize)
             && ((!b.built && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
@@ -1699,14 +1729,14 @@ impl Game {
         }
         // A workplace or a site that has run out of what it works with comes
         // before any building: the nearest urgent load into one.
-        if best == NONE {
+        if best == NONE && loads {
             let into_work = |h: &Haul| h.urgent && h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| !b.kind().is_store() && !b.kind().is_home() && b.kind() != Kind::Market);
             let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b)));
             if let Some((k, from, d)) = self.hauls.iter().enumerate().filter(|(_, h)| into_work(h)).filter_map(from).min_by(|a, b| a.2.total_cmp(&b.2)) {
                 (best, best_d, haul) = (from, d, Some(k));
             }
         }
-        for &s in self.sites.iter().filter(|_| haul.is_none()) {
+        for &s in self.sites.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
             // A well, and a woodcutter's hut, are wanted before anything: they
             // count as four times as near; a wall a giant broke, eight times.
@@ -1728,7 +1758,7 @@ impl Game {
             let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b)));
             self.hauls.iter().enumerate().filter(|(_, h)| h.loads > 0 && h.urgent == urgent).filter_map(from).filter(|&(.., d)| d < within).min_by(|a, b| a.2.total_cmp(&b.2))
         };
-        if best == NONE {
+        if best == NONE && loads {
             for &p in &self.pickups {
                 let Some(b) = self.buildings[p as usize].as_ref() else { continue };
                 // One carrier per load waiting.
@@ -1743,6 +1773,7 @@ impl Game {
         }
         // Else any other load of the haulers'.
         if best == NONE
+            && loads
             && let Some((k, from, _)) = nearest_haul(false, f32::MAX)
         {
             (best, haul) = (from, Some(k));
@@ -1755,6 +1786,7 @@ impl Game {
         if let Some(Some(b)) = self.buildings.get_mut(best as usize) {
             b.builders += 1;
             n.site = best;
+            self.haulers_free -= (dedicated && self.haulers_free > 0) as usize;
         }
         best
     }
@@ -2171,7 +2203,7 @@ impl Game {
                     (n.cargo, n.carry) = (cargo, take);
                 } else if n.dest == n.site && n.drop != NONE {
                     // A load to carry on: with a cart from here, if there is one.
-                    self.take_cart(n, n.dest);
+                    self.take_cart(n, n.dest, true);
                     n.carry = self.take(n.dest, n.cargo, n.capacity()) as u8;
                     if n.carry == 0 {
                         n.drop = NONE;

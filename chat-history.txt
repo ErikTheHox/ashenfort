@@ -1944,6 +1944,12 @@ Answered:
 pull latest then continue. dont build houses or storages around "drain mill" they dont do anything yeat, they are secondary. O indystry or farm's "heat maps" whetever you calll it they shall never count! they are temporarily and therfore of no consequence right now! that ios key!
 The chopping of trees still looks somewhat bad, maybe wee need a map of all trees so we can rerender sections, grow new trees from the "foresters". please think on this, how much will it cost to have the location and render order of every tre, because if it looks better then i want it unless it kilsl the frame rate and i dont think it will as it only changes and should re render a small area! this is key small arare. if not tell me i want to rerender athe square it is in! or hw9o is the render system based? i mean npcs moves?
 
+2026-11-18 21:28 UTC
+Why does the "logistic center" still have 0 workers during the day when people are "without work" check this out. i rather have them in that building than not working, create another test scenario jsut for this building to make usre it works!!
+
+2026-11-18 21:30 UTC
+Test it with only carts, test  it only with hourses with carts, test it only with people, and all at the same time. if not all of this is suppoerted then implement it. this building should move items, if some one is now "working" then they should be in this building this is a key feature building, probalbty the most imprtant one of all as it should relive "unemployed" from some work. so refrasing this is a key building! test it as such!
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
