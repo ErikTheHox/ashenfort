@@ -1,0 +1,121 @@
+# Music and sound (research and plan)
+
+Status: research 2026-11-18; waiting on the owner's choices (end of this file).
+
+The owner's ask (2026-11-18): research how to add music and sound effects to the game; paying
+for AI APIs is fine.
+
+## Where the game stands
+
+- No audio at all. macroquad's `audio` feature is off (`Cargo.toml`). Even on, macroquad's
+  audio is minimal: load a whole file, play it (looped or not) at a volume, stop it. No panning,
+  no pitch, no crossfades, no streaming.
+- The window (`app.rs`) is the only code that touches the platform, and it already has a
+  settings file (`settings.rs`) and a settings page, where volume sliders would go.
+- The sim has no event queue: the renderer reads the game's state each frame. Sounds that come
+  from moments (a blow, an arrow loosed, a wall falling) need the sim to note them.
+
+## The AI services
+
+| Service | Music | Sound effects | Price | Licence for a game | Notes |
+|---|---|---|---|---|---|
+| **ElevenLabs** (Eleven Music, Sound Effects) | Yes, instrumental or with vocals, 3 s to 5 min a track; *composition plans* (up to 30 sections, each with its own text, length and styles); *inpainting* (reuse a slice of a stored track, e.g. to make a seamless loop); stem separation (2, 4 or 6 stems) | Yes, 0.5 to 22-30 s, a `loop` option for ambience | API: music $0.15 a minute, sound effects $0.12 a minute (pay as you go) | Commercial use on paid plans; trained on licensed music; film, TV and *large studio* games need Enterprise | One account and one key for both; the strongest tools for game music (sections, loops, stems) |
+| **Google Lyria 2** (Vertex AI) | Instrumental only, 30 s clips, 48 kHz WAV | No | $0.06 per 30 s | Google Cloud generative AI terms; SynthID watermark | Clips too short for whole tracks; needs a Google Cloud project |
+| **Stable Audio 2.5** (Stability AI) | Yes, up to about 3 min | Yes, good at sound design | Roughly $0.08-0.20 a generation (reports differ) | Commercial use under the API terms | A strong second choice for effects |
+| **Mubert** | Generated streams and loops, a loop mode | No | Subscription | For products | Built for live adaptive music, which needs a connection at run time: not for us |
+| **Suno** | The best-known for songs | - | No public API (partner program only, by invitation) | Unclear for games | Out |
+| **Udio** | - | - | - | - | Out: downloads and stems disabled since its 2025 settlement |
+
+**Recommendation: ElevenLabs for both.** It is the only one with a self-serve API that covers
+both, it has the tools game music needs (sections, loops, stems), and it costs little at our
+scale (below). Stable Audio is the fallback for an effect ElevenLabs does badly.
+
+**Nothing is generated while playing.** Every track and effect is generated once, by a script,
+listened to, and committed - as the art is with PixelLab. The game ships the files and needs no
+connection or key.
+
+## What it would cost
+
+| What | Amount | Generated (with retries) | Cost |
+|---|---|---|---|
+| Music: about 10 tracks of 2-3 min | ~25 min kept | ~100 min | ~$15 |
+| Effects and ambience: about 70 sounds, 3 variants each | ~210 clips, ~5 s | ~20 min | ~$3 |
+
+Under $25 for the whole first set; a paid ElevenLabs plan (from $6 a month) covers the commercial
+licence.
+
+## How it would work in the game
+
+- **The player:** [`kira`](https://docs.rs/kira) (0.12) in place of macroquad's audio. Mixer
+  tracks (music, effects, ambience) with their own volumes; tweens for crossfades; streaming
+  for music (not decoded into memory whole); a spatial track for panning by where on screen a
+  sound comes from. Built on `cpal`: WASAPI on Windows (pure Rust, so the Windows cross-build
+  needs nothing more); on Linux it needs `libasound2-dev` to build - on the VM and in WSL. With
+  no sound device (the headless runs, the tests) the game runs silent.
+- **The files:** Ogg Vorbis, loudness-matched (`ffmpeg` with `loudnorm`), built into the exe as
+  the art is (`include_bytes!`): about 25-30 MB of music at 96-128 kbps, a few MB of effects.
+  Descriptions kept in `tools/sounds.txt` and `tools/music.txt`, a `tools/elevenlabs.py` like
+  `tools/pixellab.py`, the key in `ELEVENLABS_API_KEY` (never printed).
+- **Sounds from moments:** the sim notes them in `Game::sounds` (where, what; not saved, emptied
+  every frame): a blow, an arrow loosed, a bolt, a hit, a wall section falling, a building
+  finished (the cheers already noted), a fire catching, a raid setting out (a horn), a giant's
+  club. The window plays those on screen, louder the nearer the camera is (zoom), panned by
+  where they are.
+- **Sounds from what is seen:** each frame the window samples the villagers in view at work and
+  plays the work's sound on the animation's beat - an axe, a hammer, a saw, the anvil, a scythe -
+  at most a few at once, the nearest first.
+- **Ambience** from the camera and the world: forest birds by day and crickets by night where
+  trees fill the view, water near rivers and the sea, the bustle of the town where people are,
+  wind, rain and thunder with the weather, fire where buildings burn. Layers faded in and out.
+- **Music by state:** title; peace by season (four tracks) and by night; *threat* when a raid
+  is due today or the dead are on the map; *battle* while soldiers fight; *giants* when one is
+  near the wall. Crossfades of a few seconds, never cut mid-phrase.
+- **Settings:** music, effects and ambience volumes, and mute, on the settings page and in
+  `settings.txt`.
+
+## A first sound list
+
+- **Work:** axe on wood, tree falling, hammer on timber, saw, anvil, bellows, grindstone,
+  scythe, spade, well rope, millstone, bread oven, hay fork, cart wheels and a horse's hooves.
+- **Town:** a building finished (a small cheer), a door, a bell for the start of a raid, the
+  tavern's murmur at night, children playing, cattle, sheep, a horse.
+- **War:** bowstring and arrow, arrow striking bone or wood, sword on bone, spear thrust, a
+  skeleton's rattle and its blow, a soldier falling, the company's horn, the ballista's wind and
+  thump, a bolt striking, a giant's step, roar, club on a palisade, a wall section falling,
+  a building smashed, fire catching and burning.
+- **Ambience loops:** forest day, forest night, river, sea, wind, rain, storm, town by day,
+  town by night, a burning building.
+- **Interface:** a button, a panel opening, a building placed, a refusal, saving.
+
+## Phases (one PR each)
+
+1. **The player and effects:** `kira`, the mixer and volumes, the settings, `Game::sounds`, the
+   moments above, and the first effects generated.
+2. **Ambience and work sounds:** the layers from the camera and the world, the work at the
+   animation's beat.
+3. **Music:** the tracks, the states and crossfades, the title menu's theme.
+
+## For the owner to choose
+
+1. **Service:** ElevenLabs for both (recommended), or a mix.
+2. **The music's feel:** for example sparse, cold medieval folk - a fiddle, a drone, a frame drum,
+   low strings - turning to drums and brass for raids; or dark ambient; or full orchestral.
+3. **Where to start:** effects and ambience first (recommended: the game feels alive at once,
+   and the plumbing is the same), or music first.
+4. **A key:** an ElevenLabs API key in `ELEVENLABS_API_KEY` on the VM (and WSL if generated
+   there), set as `PIXELLAB_SECRET` was.
+
+## Sources
+
+- ElevenLabs: [API pricing](https://elevenlabs.io/pricing/api),
+  [Music API](https://elevenlabs.io/eleven-music-api),
+  [composition plans](https://elevenlabs.io/docs/eleven-api/guides/how-to/music/composition-plans),
+  [inpainting](https://elevenlabs.io/docs/eleven-api/guides/how-to/music/inpainting),
+  [stems and loops](https://elevenlabs.io/blog/eleven-music-new-tools-for-exploring-editing-and-producing-music-with-ai),
+  [sound effects](https://elevenlabs.io/docs/overview/capabilities/sound-effects).
+- Google: [Lyria 2 on Vertex AI](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-reference/lyria-music-generation).
+- Stability AI: [Stable Audio 2.5](https://stability.ai/news/stability-ai-introduces-stable-audio-25-the-first-audio-model-built-for-enterprise-sound-production-at-scale),
+  [pricing report](https://www.usagepricing.com/blueprint/activity/stability-ai-2026-10-23-stable-audio-api-price-cut).
+- Suno: [partner program](https://www.digitalmusicnews.com/2026/07/03/suno-is-opening-an-api-partner-program/).
+- Game music services compared: [cinevva](https://app.cinevva.com/guides/ai-music-generators-games).
+- Kira: [docs.rs](https://docs.rs/kira/).

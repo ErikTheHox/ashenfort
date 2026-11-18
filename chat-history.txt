@@ -1630,6 +1630,12 @@ no npc will repair if the enemy is close to the repair site
 2026-11-18 14:03 UTC
 lets make is so that it can be staffed like the archer towers, and archeres/soldiers can take up work in the balista tower. guards will never take up duty.
 
+2026-11-18 14:12 UTC
+is it all merged
+
+2026-11-18 17:23 UTC
+pull the latest version fo the game, then start to reserch how we can add music and audio effect to the game, paying for AI apis is fine
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
