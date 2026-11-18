@@ -96,6 +96,8 @@ pub enum Command {
     MoatAlong(u16),
     /// A gatehouse cut into a wall where the point is on it.
     CutGate(f32, f32),
+    /// Switches a good a workshop makes off, or on again (`Building::off`).
+    Product(u16, Cargo, bool),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -1000,6 +1002,11 @@ impl Game {
     /// first BARRELS_COUNTED in every store that keeps food, and a few for each brewery),
     /// carts and horse carts (for the people), whichever falls furthest short.
     pub fn carpentry(&self) -> Option<Cargo> {
+        self.carpentry_but(0)
+    }
+
+    /// As `carpentry`, leaving out the goods switched off (`Building::off`).
+    pub fn carpentry_but(&self, off: u64) -> Option<Cargo> {
         let breweries = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Brewery).count() as u32;
         let larders = self.store_list().iter().filter(|&&s| self.buildings[s as usize].as_ref().is_some_and(|b| b.kind().store_room(Cargo::Food as usize) > 0)).count() as u32;
         let pop = self.pop as u32;
@@ -1009,7 +1016,7 @@ impl Game {
             (Cargo::HorseCarts, self.horse_carts + self.carts_out[1], pop / HORSE_CART_PEOPLE),
         ]
         .into_iter()
-        .filter(|&(c, have, want)| have < want && self.stock(c) < self.capacity(c))
+        .filter(|&(c, have, want)| have < want && self.stock(c) < self.capacity(c) && off & (1 << c as u64) == 0)
         .max_by(|a, b| (1.0 - a.1 as f32 / a.2 as f32).total_cmp(&(1.0 - b.1 as f32 / b.2 as f32)))
         .map(|(c, ..)| c)
     }
@@ -1021,6 +1028,11 @@ impl Game {
     /// without (iron for spearmen, leather for bowmen) - but nothing with
     /// iron in it while there is not the iron, or the coal, for it.
     pub fn armament(&self, smith: Kind) -> Option<Cargo> {
+        self.armament_but(smith, 0)
+    }
+
+    /// As `armament`, leaving out the goods switched off (`Building::off`).
+    pub fn armament_but(&self, smith: Kind, off: u64) -> Option<Cargo> {
         let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
         let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
         // War stables, by the troop each trains: room for riders, as a garrison's.
@@ -1052,7 +1064,7 @@ impl Game {
                     Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
                     _ => true,
                 };
-                have(c) < want && self.stock(c) < self.capacity(c) && metal
+                have(c) < want && self.stock(c) < self.capacity(c) && metal && off & (1 << c as u64) == 0
             })
             .max_by(|a, b| short(a).total_cmp(&short(b)))
             .map(|(c, _)| c)
@@ -1181,6 +1193,12 @@ impl Game {
                 self.place_line(plan, false).map(|_| ())
             }
             Command::CutGate(x, y) => self.cut_gate(x, y).map(|_| ()),
+            Command::Product(i, cargo, on) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                let bit = 1u64 << cargo as u64;
+                b.off = if on { b.off & !bit } else { b.off | bit };
+                Ok(())
+            }
             Command::Place(pose) => {
                 let idx = self.place(pose)?;
                 if pose.kind == Kind::TownHall {
@@ -1291,6 +1309,7 @@ impl Game {
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
             making: Cargo::Barrels,
             pantry_due: 0,
+            off: 0,
             kiln: 0,
             drain: None,
             line: piece,

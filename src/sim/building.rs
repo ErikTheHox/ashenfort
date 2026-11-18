@@ -2256,6 +2256,9 @@ pub struct Building {
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.
     pub pantry_due: u32,
+    /// The goods a workshop that makes several is not to make (a bit for
+    /// each `Cargo`), switched off by the player on its card.
+    pub off: u64,
     /// A charcoal kiln: ticks left to burn (0: not burning).
     pub kiln: u32,
     /// Where a woodcutter's or forager's people have worked lately.

@@ -1162,6 +1162,12 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
+    // Where the wood is made, and the food.
+    session.detail = Some(vec![Cargo::Wood]);
+    snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_wood");
+    session.detail = Some(Cargo::EDIBLE.to_vec());
+    snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_food");
+    session.detail = None;
     // The build menu's arms tab.
     session.menu = Some(4);
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_arms");

@@ -855,7 +855,11 @@ speed (three filled is x4). Placing a building shows
 no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go. A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
 its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
-employs and what it makes, beside the list.
+employs and what it makes, beside the list. After each building's name, how many of it stand, built or going up ("Smithy (2)").
+
+Clicking a good in the top bar (wood, coal, the food, ...) opens a list at the left of where it is made: every building that made some this year, most first, with how much and how far and which way from the middle of the village (the kitchen gardens together as one row); a row clicked shows that building; `Esc` closes it.
+
+A workshop that makes several things (the carpenter's: barrels, carts, horse carts; the weaponsmith's; the arrowsmith's) shows each of them on its pinned card; clicking one switches it off there - it is crossed out and not made there - or on again.
 
 `Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
 trades from the one filled first to the one filled last, each with its hands at work out of the
