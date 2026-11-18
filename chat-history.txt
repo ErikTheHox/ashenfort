@@ -2111,3 +2111,4 @@ Test it with only carts, test  it only with hourses with carts, test it only wit
 2026-11-18 22:14 UTC  PR #110: Fishery: the deck follows the shore, and it turns itself to the water
 2026-11-18 22:17 UTC  PR #111: Zoomed out, the world keeps its pixels
 2026-11-18 22:27 UTC  PR #112: Performance phase 1: no stalls, figures once a tick, a frame budget; the game's purpose in CLAUDE.md
+2026-11-18 22:37 UTC  PR #113: Top bar sorted: basics, and food, arms and goods as groups
