@@ -9,8 +9,16 @@ id, using the last usage record written for it.
 Each machine only sees its own transcripts, so the requests are kept in
 token-usage.csv: a run adds this machine's requests to it, and token-usage.md
 is built from the whole file. Run on every machine that works on the project.
-Run: python3 token-usage.py
+
+Agents working side by side: each row carries the agent that counted it
+(`--agent NAME`, `main` if not given). Run from inside a Claude Code session
+(CLAUDE_CODE_SESSION_ID set), a run counts only that session's transcripts -
+its own and its subagents' - so two agents on one machine never both write
+each other's requests. The rows are kept in one block per agent (`main` last),
+each in time order, so two agents' commits add lines in different places.
+Run: python3 token-usage.py [--agent NAME]
 """
+import argparse
 import csv
 import datetime
 import glob
@@ -23,8 +31,12 @@ NAME = os.path.basename(HERE)
 ROOT = os.path.expanduser("~/.claude/projects")
 LEDGER = os.path.join(HERE, "token-usage.csv")
 OUT = os.path.join(HERE, "token-usage.md")
-FIELDS = ["id", "timestamp", "model", "transcript", "input", "cache_write", "cache_read", "output", "thinking"]
-NUMBERS = FIELDS[4:]
+FIELDS = ["id", "timestamp", "model", "transcript", "input", "cache_write", "cache_read", "output", "thinking", "agent"]
+NUMBERS = FIELDS[4:9]
+ARGS = argparse.ArgumentParser(description="Count this project's Claude Code tokens.")
+ARGS.add_argument("--agent", default="main", help="the agent counting (default: main)")
+AGENT = ARGS.parse_args().agent
+MINE = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
 CWD = re.compile(r'"cwd":"[^"]*' + re.escape(NAME))
 
 
@@ -45,10 +57,10 @@ requests = {}  # message id -> row
 if os.path.exists(LEDGER):
     with open(LEDGER, encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
-            requests[row["id"]] = {k: int(row[k]) if k in NUMBERS else row[k] for k in FIELDS}
+            requests[row["id"]] = {k: int(row[k]) if k in NUMBERS else row.get(k) or "main" for k in FIELDS}
 
 for path in files:
-    if session(path) not in ours:
+    if session(path) not in ours or MINE and not session(path).endswith("/" + MINE):
         continue
     name = os.path.relpath(path, ROOT)
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -63,6 +75,8 @@ for path in files:
             if m.get("model") == "<synthetic>":
                 continue
             u = m["usage"]
+            # (A request already counted keeps the agent that counted it.)
+            agent = requests.get(m["id"], {}).get("agent", AGENT)
             requests[m["id"]] = {
                 "id": m["id"],
                 "timestamp": d.get("timestamp", ""),
@@ -73,9 +87,10 @@ for path in files:
                 "cache_read": u.get("cache_read_input_tokens", 0),
                 "output": u.get("output_tokens", 0),
                 "thinking": (u.get("output_tokens_details") or {}).get("thinking_tokens", 0),
+                "agent": agent,
             }
 
-rows = sorted(requests.values(), key=lambda r: (r["timestamp"], r["id"]))
+rows = sorted(requests.values(), key=lambda r: (r["agent"] == "main", r["agent"], r["timestamp"], r["id"]))
 with open(LEDGER, "w", encoding="utf-8", newline="") as f:
     w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
     w.writeheader()
@@ -130,6 +145,7 @@ def table(title, key):
 
 
 lines += table("By day", lambda r: r["timestamp"][:10] or "?")
+lines += table("By agent", lambda r: r["agent"])
 lines += table("By model", lambda r: r["model"])
 lines += table("By transcript", lambda r: f"`{r['transcript']}`")
 

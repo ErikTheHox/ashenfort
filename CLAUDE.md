@@ -11,12 +11,28 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
   work is done - tests pass, docs and logs updated - push, open the PR and merge it without
   waiting to be asked. Then delete branches, local and remote, that are merged and hold nothing
   more (check `gh pr list --state open` first: another session may be using one).
-- **Every commit** includes the refreshed token count: run `python3 token-usage.py` right before
-  committing and stage `token-usage.md` and `token-usage.csv`. On a merge conflict in the csv,
-  join both sides' rows by id and rerun the script.
+- **Every commit** includes the refreshed token count: run `python3 token-usage.py --agent NAME`
+  right before committing and stage `token-usage.md` and `token-usage.csv`. NAME is the name
+  the owner gave the agent when starting it (`main` if none was given; `--agent` may then be
+  left out). On a merge conflict in the csv, join both sides' rows by id, keeping each row's
+  `agent`, and rerun the script; on one in `token-usage.md`, take either side and rerun.
 - **`chat-history.txt`** keeps the owner's prompts and answers, per session, oldest first, and at
   the end a dated list of merged PRs. Add new prompts verbatim (leave out keys, addresses and
   emails) and each merged PR.
+- **Agents side by side.** The owner may run more than one agent on the project at once, each
+  in its own session on its own branch.
+  - **Token count:** each row of `token-usage.csv` carries the agent that counted it (the
+    `agent` column, shown in the "By agent" table of `token-usage.md`). Run inside a session,
+    the script counts only that session's own transcripts (by `CLAUDE_CODE_SESSION_ID`), so
+    agents never write each other's rows. The rows are kept in one block per agent, `main`
+    last, so two agents' commits add lines in different places of the file.
+  - **Chat history:** each agent writes the owner's prompts to it under its own
+    `== Session <first 8 characters of its session id> ==` heading, a new one placed just before
+    the list of merged PRs, and adds its own PRs to that list. On a merge conflict there,
+    keep both sides' lines, in time order.
+  - **Branches and PRs:** never delete or merge another agent's branch or PR; check
+    `gh pr list --state open` before deleting branches. Merge `main` into the branch before the
+    PR when another agent has merged since.
 - **Document behaviour** in `dokumentation/`: `gameplay.md` (rules of the world, building table,
   what villagers found), `architecture.md` (how the code works), `running.md` (controls, the
   headless scenarios, the test list), plans as `*-plan.md`. Update them in the same commit as the
