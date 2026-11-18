@@ -230,8 +230,10 @@ house is most of a day's work for three people, and the trades' buildings, store
 take two to four times as long.
 
 The bottom of the screen is the build menu, on a panel of its own: a row of categories (homes,
-food, industry, town, arms - the weapon makers, leatherworker, armory and arrow supply - and
-military), each with a picture; every building is shown by a picture of what it is
+food, industry, storage - barns, small barns, yards, small yards, the logistics center, the armory
+and the arrow supply - town, arms - the weapon makers and the leatherworker - and military), each
+with a picture; when the screen is too narrow for them all at full width, each tab is only as
+wide as its picture and name; every building is shown by a picture of what it is
 for - a bucket for the well, a mug for the tavern, a fish for the dock, an anvil for the smithy; clicking one opens its
 buildings above it. A building the woodpile cannot pay for is dimmed. Pointing at one opens its
 card: its cost in wood and in hours of labour, how many it houses or employs, what it makes and
