@@ -196,6 +196,41 @@ fn trades_bring_in_wood_game_and_stone() {
     assert!(game.stock(Cargo::Hides) + yard[2] as u32 > 0, "and hides");
 }
 
+/// Hunters walk from a lodge in the open out to the forest and hunt only
+/// under the trees, never twice at a spot the lodge has hunted lately: every
+/// spot on its list stands under trees, and none close by another.
+#[test]
+fn hunters_hunt_under_trees_and_not_twice_in_one_spot() {
+    let mut world = World::blank(512);
+    for y in (20..490).step_by(6) {
+        for x in (340..500).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 9);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    // In the town, a long walk from the wood.
+    let lodge = game.place_built(pose(Kind::Hunter, 220.0, 256.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 20);
+    run(&mut game, 2 * DAY_TICKS);
+    let trail = game.buildings[lodge as usize].as_ref().unwrap().trail.clone();
+    assert!(trail.len() >= 4, "the hunters should have hunted ({} spots)", trail.len());
+    for &(x, y) in &trail {
+        assert!(game.world.canopy[game.world.idx(x as usize, y as usize)] != 0, "hunted at {x},{y}, not under trees");
+    }
+    for (i, a) in trail.iter().enumerate() {
+        for b in &trail[i + 1..] {
+            let d = (a.0 as f32 - b.0 as f32).hypot(a.1 as f32 - b.1 as f32);
+            assert!(d >= HUNT_SPACING, "two spots {d:.0} px apart: {a:?} and {b:?}");
+        }
+    }
+}
+
 /// Grain is carried to the mill, flour to the bakery, and bread comes back to
 /// the stores; fishers bring in food from the pier; the hall keeps a watch.
 #[test]

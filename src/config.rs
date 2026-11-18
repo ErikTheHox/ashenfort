@@ -1028,6 +1028,9 @@ pub const GAME_MEAT: u8 = 3;
 pub const HIDE_ODDS: u32 = 2;
 /// A lodge's hunters stop while this much meat waits there to be fetched.
 pub const LODGE_YARD: u8 = 36;
+/// Hunters hunt only under trees, and never pick a spot within HUNT_SPACING
+/// pixels of one on their lodge's list (the last TRAIL_LENGTH picked).
+pub const HUNT_SPACING: f32 = 32.0;
 /// The woods also give mushrooms, berries and roots: at most FORAGE_MAX
 /// gatherings per region where it is all trees, growing back by
 /// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.
