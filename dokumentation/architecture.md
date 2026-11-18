@@ -148,6 +148,20 @@ refreshed with `far`), climbing a wall at `WALL_CLIMB_PACE` and wading a moat at
 `MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
 
+**Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
+a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
+`place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
+reaching under it going too) and records the tower in `Line::towers`; `walkway::on_wall` counts a
+built tower of the line as walkway.
+
+**Tower crews** (`war.rs`). A tower is a garrison (`is_garrison`) holding `TOWER_ARCHERS`
+bowmen (`holds`); its company is never called out (`hire`), `step_companies` passes it by, and
+orders to it are refused (`CREW_STAYS`). Its soldiers at home man it (`man_tower`): at a corner,
+in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`. With no crew
+(`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
+the door and up to the corners. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
+`man_towers`) off a tower soldiers man.
+
 **The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
 `stair_pixels` on the inside, kept only where steps and foot are on open ground); their pixels
 join the section they stand in, and `Line::stairs` keeps where they are. A soldier up on a wall

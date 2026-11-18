@@ -21,6 +21,8 @@ pub(super) enum ArmyAct {
     Move(u32),
     Home(u32),
     Join(u32),
+    /// A tower's own crew let go.
+    Disband(u32),
 }
 
 /// How a piece of a panel looks.
@@ -192,6 +194,23 @@ impl Session {
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
+        // A tower: staffed with its own crew of bowmen, or let go.
+        if b.kind() == Kind::Tower {
+            p.line(&mut y, "TOWER".to_string(), INK);
+            p.line(&mut y, format!("ITS OWN CREW: {} OF {TOWER_ARCHERS} BOWMEN", b.residents), DIM);
+            let bows = b.goods[Cargo::Bows as usize];
+            let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
+            p.line(&mut y, format!("{bows} BOWS AND {arrows} ARROWS IN ITS STORE"), DIM);
+            p.line(&mut y, "WITHOUT A CREW: BOWMEN POSTED BY IT, OR THE GUARDS".to_string(), DIM);
+            p.rule(&mut y);
+            match game.companies.iter().find(|c| c.home == g) {
+                Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
+                None => p.planks(&mut y, &[("STAFF TOWER".to_string(), 0, ArmyAct::Hire(g), false)]),
+            }
+            p.h = y + PANEL_PAD - GAP;
+            (p.x, p.y) = (2, TOP_BAR + 2);
+            return Some(p);
+        }
         let title = if b.kind() == Kind::WarStable { format!("WAR STABLE - {}", arm.name()) } else { b.kind().name().to_string() };
         p.line(&mut y, title, INK);
         p.line(&mut y, format!("{} OF {} HOUSED - ROOM FOR {room}", b.residents, arm.most()), DIM);
@@ -304,11 +323,14 @@ impl Session {
                 Ok(())
             }
             ArmyAct::Hire(g) => self.game.apply(Command::Hire(g, self.hire_size)).map(|()| {
-                if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
+                if self.game.buildings[g as usize].as_ref().is_some_and(|b| b.kind() == Kind::Tower) {
+                    self.say("THE TOWER IS STAFFED - ITS CREW IS ON THE WAY");
+                } else if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
                     self.picked = Some(id);
                     self.say(&format!("{name} HIRED - THEY MEET AT THE RALLY POINT"));
                 }
             }),
+            ArmyAct::Disband(c) => self.game.apply(Command::Disband(c)).map(|()| self.say("ITS CREW IS LET GO")),
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == Some(c) { None } else { Some(c) };
                 Ok(())

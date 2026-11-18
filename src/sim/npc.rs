@@ -1400,9 +1400,11 @@ impl Game {
     /// By day: a walk between the gathering places. By night: between the
     /// taverns and the fire pits.
     fn rounds(&self, n: &Npc, hall: u16, night: bool) -> u16 {
-        // With towers to man, the guards on duty man them, day and night.
-        if !self.towers.is_empty() {
-            return self.towers[n.id as usize % self.towers.len()];
+        // With towers to man, the guards on duty man them, day and night
+        // (those soldiers do not).
+        let towers: Vec<u16> = self.towers.iter().copied().filter(|&t| !self.manned_by_soldiers(t)).collect();
+        if !towers.is_empty() {
+            return towers[n.id as usize % towers.len()];
         }
         let roll = hash2(n.id, self.clock.tick as u32 / 20, 9);
         let linger = if night { 5 } else { 9 };

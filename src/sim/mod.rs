@@ -1259,6 +1259,11 @@ impl Game {
         // A cottage's kitchen garden goes on the side with the most free
         // ground that grows: behind it, or beside it.
         let pose = if pose.kind == Kind::House { self.garden_side(pose) } else { pose };
+        // A tower set on a wall: the wall under it is cut away first.
+        let on_wall = if pose.kind == Kind::Tower { self.wall_under(&pose) } else { None };
+        if let Some(line) = on_wall {
+            self.cut_wall(line, &pose);
+        }
         let style = (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8;
         // The trees that stood on the site are the first of its timber.
         let timber = match &piece {
@@ -1336,6 +1341,9 @@ impl Game {
                 self.buildings.len() - 1
             }
         };
+        if let Some(l) = on_wall.and_then(|l| self.lines[l as usize].as_mut()) {
+            l.towers.push(idx as u16);
+        }
         self.rebuild_nav_around(&pose);
         if pose.kind.is_hub() {
             self.fields[idx] = Some(self.hub_field(idx));
@@ -1607,6 +1615,7 @@ impl Game {
         let Some(mut b) = self.buildings[idx as usize].take() else { return Ok(()) };
         for l in self.lines.iter_mut().flatten() {
             l.sections.retain(|&i| i != idx);
+            l.towers.retain(|&i| i != idx);
             if let Some(k) = l.gates.iter().position(|&i| i == idx) {
                 l.gates.remove(k);
                 l.gate_s.remove(k);
