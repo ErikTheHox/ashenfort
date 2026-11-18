@@ -20,6 +20,7 @@ pub mod drain;
 pub mod wall;
 pub mod walkway;
 pub mod camp;
+pub mod tents;
 pub mod noise;
 pub mod plan;
 mod wild;
@@ -76,6 +77,8 @@ pub struct Camp {
     /// wood felled there.
     pub trees: u32,
     pub logs: u8,
+    /// Other groups camped here with it (0: none), `CAMP_JOIN`.
+    pub guests: [u32; 3],
 }
 
 pub enum Command {
@@ -216,6 +219,10 @@ pub struct Game {
     pub lines: Vec<Option<wall::Line>>,
     /// The companies' camps, and those left behind still standing.
     pub war_camps: Vec<camp::Camp>,
+    /// The homeless's tent cities (`tents.rs`), and the night no ground was
+    /// found for a new one (none is sought again that night).
+    pub tent_cities: Vec<tents::TentCity>,
+    pub no_tent_ground: u32,
     pub drained: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
@@ -243,6 +250,10 @@ pub struct Game {
     /// Villagers without a woodcutter's job out felling trees, recounted
     /// every 20 ticks: at most a quarter of the village fells at once.
     pub fellers: usize,
+    /// Logistics haulers waiting for a load, recounted every 20 ticks: while
+    /// any wait, the jobless leave the loads to them (`claim_errand`).
+    #[serde(skip)]
+    pub haulers_free: usize,
     /// What the village has in store. The town hall and the warehouses set how
     /// much of each can be kept (`capacity`).
     pub food: u32,
@@ -468,6 +479,8 @@ impl Game {
             drained: 0,
             lines: Vec::new(),
             war_camps: Vec::new(),
+            tent_cities: Vec::new(),
+            no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
             killed: 0,
@@ -481,6 +494,7 @@ impl Game {
             camping: true,
             start: false,
             fellers: 0,
+            haulers_free: 0,
             food: 0,
             wood: 0,
             stone: 0,
@@ -623,6 +637,7 @@ impl Game {
             self.update_farms();
             // (Not builders clearing a site: that is building.)
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
+            self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
         }
@@ -664,6 +679,9 @@ impl Game {
         }
         if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
             self.raise_dead();
+        }
+        if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 2 {
+            self.keep_tent_cities();
         }
         self.celebrate();
         self.walk_horses();
@@ -1504,6 +1522,7 @@ impl Game {
             kiln: 0,
             drain: None,
             line: piece,
+            deck: Vec::new(),
             seat_next: 0,
             rally: None,
             troop: war::Arm::Raider,
@@ -1793,6 +1812,14 @@ impl Game {
         if kind == Kind::Bridge {
             self.rebuild_nav_around(&pose);
         }
+        // A fishery's deck is laid along the water's edge.
+        if kind == Kind::Dock {
+            let deck = pose.shore_deck(&self.world);
+            self.stamp_deck(&deck, true);
+            if let Some(b) = self.buildings[idx as usize].as_mut() {
+                b.deck = deck;
+            }
+        }
         self.sites.retain(|&s| s != idx);
         self.starred.retain(|&s| s != idx);
         for n in self.npcs.iter_mut() {
@@ -1862,6 +1889,7 @@ impl Game {
             Some(p) => p.unstamp(&mut self.world),
             None => b.pose.unstamp(&mut self.world),
         }
+        self.stamp_deck(&b.deck, false);
         self.rebuild_nav_around(&b.pose);
         for n in self.npcs.iter_mut() {
             let walking_there = n.dest == idx && !matches!(n.state, State::Home | State::Work | State::Loiter | State::Wait);
@@ -2012,6 +2040,26 @@ impl Game {
             h = (h ^ n.x.to_bits() as u64 ^ ((n.y.to_bits() as u64) << 32)).wrapping_mul(0x0100_0000_01B3);
         }
         h
+    }
+
+    /// Lays a fishery's deck on the water, or lifts it, and opens or closes
+    /// the way along it.
+    fn stamp_deck(&mut self, deck: &[(u16, u16, u8)], lay: bool) {
+        if deck.is_empty() {
+            return;
+        }
+        for &(x, y, cover) in deck {
+            let i = self.world.idx(x as usize, y as usize);
+            // (Lifted only where it still lies.)
+            if lay || self.world.cover[i] == cover {
+                self.world.cover[i] = if lay { cover } else { C_NONE };
+                self.world.touch(x as usize, y as usize);
+            }
+        }
+        let (x0, x1) = deck.iter().fold((u16::MAX, 0), |(a, b), p| (a.min(p.0), b.max(p.0)));
+        let (y0, y1) = deck.iter().fold((u16::MAX, 0), |(a, b), p| (a.min(p.1), b.max(p.1)));
+        self.nav.rebuild_rect(&self.world, x0 as i32 - 4, y0 as i32 - 4, x1 as i32 + 4, y1 as i32 + 4);
+        self.nav_dirty = true;
     }
 
     fn rebuild_nav_around(&mut self, pose: &Pose) {
@@ -2397,8 +2445,8 @@ impl Game {
         let mut npcs = std::mem::take(&mut self.npcs);
         npcs.retain_mut(|n| {
             let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref());
-            // The homeless who spent the night in the hall or a tavern were warm.
-            let sheltered = home.is_none() && self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern));
+            // The homeless who spent the night in the hall, a tavern or a tent were warm.
+            let sheltered = home.is_none() && (n.state == State::Tent || self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern)));
             if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
             } else if !n.on_the_way() && !n.guest {
@@ -2717,14 +2765,13 @@ impl Game {
                     }
                 }
             }
-            let Some(Some(home)) = self.buildings.get(n.home as usize) else {
-                // Homeless: sit by the nearest fire.
-                if n.pit == NONE && looking {
-                    n.pit = nearest(&pits, &self.buildings, &self.fields, (n.x, n.y)).map_or(NONE, |(_, p)| p);
-                }
-                continue;
+            // From the door of home - or, with no home yet, from where they
+            // are: the homeless sit by the nearest fire, and since 2026-11-18
+            // take work as logistics haulers (any other work waits for a home).
+            let (door, homeless) = match self.buildings.get(n.home as usize) {
+                Some(Some(home)) => (home.door_px(), false),
+                _ => ((n.x, n.y), true),
             };
-            let door = home.door_px();
             let trade = kind_at(&self.buildings, n.job);
             if grown && trade == Some(Kind::Market) && farm_children > 0 {
                 // A grown-up at the stall goes back to work once there is a child for it.
@@ -2733,7 +2780,7 @@ impl Game {
                 stall = n.job;
                 n.job = NONE;
             } else if stall != NONE
-                && (if grown { trade == Some(Kind::Farm) && farm_children == 0 && self.market.is_none() } else { n.job == NONE && farm_home[n.home as usize] })
+                && (if grown { trade == Some(Kind::Farm) && farm_children == 0 && self.market.is_none() } else { n.job == NONE && farm_home.get(n.home as usize) == Some(&true) })
             {
                 if let Some(Some(farm)) = self.buildings.get_mut(n.job as usize) {
                     farm.workers = farm.workers.saturating_sub(1);
@@ -2758,8 +2805,12 @@ impl Game {
             let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.kind().jobs());
             let found = if looking && grown && !afloat {
                 jobs[..below].iter().enumerate().find_map(|(r, list)| {
-                    if employed {
-                        let open: Vec<u16> = list.iter().copied().filter(|&j| !helping(&self.buildings, j)).collect();
+                    if employed || homeless {
+                        let open: Vec<u16> = list
+                            .iter()
+                            .copied()
+                            .filter(|&j| (!employed || !helping(&self.buildings, j)) && (!homeless || kind_at(&self.buildings, j) == Some(Kind::Logistics)))
+                            .collect();
                         nearest(&open, &self.buildings, &self.fields, door).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
                     } else {
                         nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))

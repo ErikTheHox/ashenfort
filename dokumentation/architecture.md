@@ -732,8 +732,8 @@ own path ahead (every third point, out to `CAMP_LOOK_REACH`), on the road and 20
 px either side, walkable straight from the road, a spot is scored by `trees_on` (crown pixels in
 `CAMP_ROOM`, every other pixel); the first with none becomes the group's `Camp` (`people` 0, not
 drawn till someone is in it), and each stops on coming within `CAMP_STOP` of it. At dark
-`make_camp` joins the group's camp within `CAMP_STOP` (`party_camp`), else starts one where they
-are, at the spot with fewest trees within `CAMP_ASIDE` (`camp::ROUND`, no sin or cos) - so
+`make_camp` joins the group's camp within `CAMP_STOP` (`party_camp`), else another group's
+(`join_camp`, below), else starts one where they are, at the spot with fewest trees within `CAMP_ASIDE` (`camp::ROUND`, no sin or cos) - so
 nobody drifts far to a camp (2026-11-18: the first version kept the best spot seen anywhere
 within 150 px of the search, behind or aside, and members drifted up to 360 px to it in a straight
 line, a rider gliding over the forest). `fell_for_camp` sets grown-ups on foot (not a rider) felling
@@ -742,6 +742,44 @@ the wood counted in `Camp::logs`; `break_camp` leaves what the fire did not take
 `remember::Logs` in `Game::logs_lying` (drawn as a stack, pruned after `LOGS_DAYS`). A chosen
 spot nobody came to is forgotten by day.
 `Npc::on_the_way` covers both walking in and camped on the way in, for the head counts.
+
+**Groups camp together** (2026-11-18, `CAMP_JOIN` 140 px, twenty minutes' walk). `Now::road`
+lists those of groups on the road far enough from the town to camp. It is gathered before the
+step, because `Game::npcs` is taken out while villagers step. `group_ahead` is true when a member
+of another group is within `CAMP_JOIN` and further from the map's edge (`edge_room`). Such a
+group skips its own `look_for_camp` at dusk, and at dark `make_camp` waits (they walk on) until
+that group has camped. `join_camp` runs first in `look_for_camp` and before a new camp in
+`make_camp`. It takes the nearest other group's camp within `CAMP_JOIN` that is further from the
+edge and walkable straight, unless the group has camped already, and adds the group to
+`Camp::guests` (three slots). `party_camp` matches guests too, so felling, the shared `people`
+count and `break_camp` work unchanged. In camp, those more than `CAMP_ROOM` from their place by
+the fire walk to it at `NPC_SPEED`.
+
+**A fishery's deck** (`Pose::shore_deck`, 2026-11-18): when a `Kind::Dock` is finished, `finish`
+lays planks over open water along the edge: from the edge pixels within 6 px of where the pier
+meets the water (both sides of the pier, which parts the edge), a breadth-first walk along edge
+water (touching land, diagonals too) out to `DECK_REACH` steps, then one more plank and a rail
+(`C_BRIDGE`, `C_RAIL`) outward but never onto an edge pixel - the far bank of a narrow river
+stays open. The pixels and their cover are kept in `Building::deck`; `stamp_deck` lays them (or
+lifts those still lying, from `bulldoze`) and rebuilds the nav cells over them. The fixed deck part
+is now a landing as wide as the pier. `fit_dock` (settle.rs) turns a fishery to the water - the
+pier out the way with the most water, wide enough to fish, among the eight - for the villagers'
+`found_dock` and for the player's ghost alike; then `fit_layout`. It shows as FISHERY; the code
+keeps `Kind::Dock`.
+
+**Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
+`CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by
+`npc::night_of`). A homeless villager's `Npc::tent` is city * `CAMP_RING` + place. At night
+`decide` asks `tent_for` (a tent with room, else a pitchable place, else `found_tent_city`, sought
+once a night - `Game::no_tent_ground`), routes to the place's door from the hub they stand at
+(`route_door`, as `route_home`) in `State::ToTent`, and on arrival `turn_in_tent` pitches the
+tent with `place_built` if it is not standing, lays the fire, records the night: `State::Tent`,
+not drawn, counted sheltered from the cold. `keep_tent_cities` at noon bulldozes tents not slept
+in last night, recounts sleepers from the villagers (dropping those with a home), and takes down
+an empty city's fire. A city goes beyond the furthest home within 45 degrees of its way out
+from the hall (`TENT_CITY_FROM`, `TENT_CITY_CLEAR`), off farm land (`FIELD_RADIUS_MAX`). Tents
+and camp fires are not hubs (`Kind::is_hub`): nobody routes to them by a field, and dozens of
+fields refreshed in turn made the tests three times slower.
 
 ## Hauling (`sim/haul.rs`)
 
@@ -757,7 +795,10 @@ Every 20 ticks `plan_hauls` lists the loads to move (`Game::hauls`, a `Haul` eac
 loads, urgent) by the rules in `gameplay.md`. It counts what is already on its way to a place
 (`Npc::drop` set) and what someone has set out to fetch from a store (`Npc::site` with nothing
 carried yet), so a load is not promised twice. `claim_errand` hands the nearest haul to whoever is
-free and takes a load off its count. Starred sites come first (`Game::starred`, set by
+free and takes a load off its count. A logistics hauler is never handed a site to build; while
+`Game::haulers_free` (recounted with `fellers` every 20 ticks, less one for each hauler handed a
+load) is above 0, nobody else is handed a haul or a pickup, so the jobless build, fell or forage.
+`assign` lets the homeless take logistics places only, looking from where they stand. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
@@ -771,7 +812,10 @@ A hauler's cart is `Npc::cart` (0 none, 1 hand cart, 2 horse cart); `Npc::capaci
 carry. `take_cart` takes one at the source store as a load is fetched (a horse cart only while
 `Game::carts_out[1] < Game::spare_horses`, the spare horses fed that morning by `feed_horses`), and
 `return_cart` puts it into the store where the load is delivered - or, for a logistics hauler, at
-the end of the day. While a cart is out it is in no store: `carts_out` holds it, and the
+the end of the day into its own center while that has room (`shed_room`; at night wherever it
+is). A logistics hauler with no cart goes for one to `cart_for`: its center while it holds any,
+else the nearest store with a hand cart; away from the center `take_cart` is told not to take a
+horse cart. While a cart is out it is in no store: `carts_out` holds it, and the
 carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
 many loads as the cart carries.
 
@@ -932,7 +976,33 @@ soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the m
 ## Renderer
 
 The world's framebuffer is the window divided by the pixel size (`PIXEL_SCALES`, F2; default 4:
-480×270 at 1080p). The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
+480×270 at 1080p) - zoomed all the way in.
+
+**Zoomed out, finer** (2026-11-18, the owner: "when we zoom out i want to keep as much pixels as
+possible"). The wheel steps along `render::view_ladder(pixel, finest)`: six steps of (screen pixels
+to a frame pixel, world pixels to a frame pixel), each showing twice the world across, as
+`ZOOMS` did at the setting. The frame's pixels shrink first, then each stands for more of the
+world. At pixel size 4 the steps are (4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8).
+- **State:** `Session::scale` is the frame's scale for the view and `Session::pixel` the
+  setting's. `finest` is the fewest screen pixels allowed: enough to keep the frame within 2048
+  across, or more on a slow machine (below). The window calls `Session::set_view` every frame, and
+  a change of setting or of `finest` keeps the step (`level`). The window sizes the frame by
+  `Session::scale`. The wheel keeps the world under the mouse in the new frame's pixels.
+- **`cam.zoom`** is still world pixels to a frame pixel, so the passes' detail (`z == 1`, and so
+  on) shows at the finer steps too.
+- **`Session::view()`** is world pixels to a pixel of the setting's size. It is what a step
+  "looks like", and is used where the screen size matters: grab radii, drag thresholds, key
+  panning speed, the sound's distance (`audio::heard_as`) and where cattle are heard.
+- **`Session::mark`** draws an overlay pixel as a `fine()` x `fine()` block. Wall ends, wall
+  markers, flags, a picked company's points, a woodcutter's trail and a watched carter's corners
+  keep their size on screen.
+- **A slow machine:** while the view is at the finest, the window averages `Session::drawn_ms`
+  (the renderer's time, without the sim). Over `DRAW_SLOW_MS` (20 ms) the finest doubles; under a
+  fifth of that it halves again.
+- **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. The light pass's last loop
+  and the zoomed-out wear check are on all cores and in one pass, for it. Measured with
+  `--scenario bench` on the VM's 4 threads: 4 ms at 480×270, 9 ms at 960×540, and 27-36 ms at
+  1920×1080. The ground pass is most of it, and it scales with cores. The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
 always `UI_SCALE` (4) screen pixels to a pixel whatever F2 is, with `UI_DETAIL` (4) finer pixels to
 each: the UI lays out in its pixels as before (`put`, `rect`, text and the painted pieces fill the
 whole block), and the goods icons draw into the finer ones (`Frame::paint_fine`), one icon pixel to a screen

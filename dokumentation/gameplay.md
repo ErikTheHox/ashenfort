@@ -116,7 +116,7 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
   middle of the map) and runs downhill to the sea or off the map's edge. Wherever enough of it
   gathers there is a river: streams rise in the mountains and hills, join, and grow wider
   toward their mouths, wandering in meanders. Water runs round the middle, so no river comes
-  through where the old roads cross. Fishing docks stand on rivers' banks, or on a lake's; the
+  through where the old roads cross. Fisheries stand on rivers' banks, or on a lake's; the
   villagers found one only on water of at least 2,000 pixels in one body. No pond is smaller
   than a house: water in a patch under 400 pixels is marsh, and so is its sand shore.
 - **Streams** (since 2026-11-18): above each river runs its stream, from a trickle one or two
@@ -226,8 +226,8 @@ midday, none at night.
 ## Buildings
 
 You mark a site at any position and any angle: `Q`/`E` turn the building in hand smoothly
-(about a quarter turn a second; the mouse wheel only zooms), `F` flips it side to side (or, if it
-looks the same flipped, turns it a quarter), and pressing and dragging aims the door.
+(about a quarter turn a second; the mouse wheel only zooms), `F` flips it front to back (its door
+to the other side, mirrored), and pressing and dragging aims the door.
 Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
 the work stops. Trees felled to clear a site count toward its timber. Building takes time: a
 house is most of a day's work for three people, and the trades' buildings, stores and bridges
@@ -260,7 +260,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour Before its shed a sack bay: the millers carry grain from it in at the door, are out of sight a while at the stones, and come out with the flour. Its bay shows the grain sacks waiting and the flour sacks ground, side by side. |
 | Drain mill | menu | A windmill like the mill, its sails turning; a dike of raw earth round the marsh and ditches of water fanning out from it through it | 3 | 30 | Built by the river (it must touch the water), at a marsh (within 40 px) - it may stand in the marsh itself. It takes the marsh joined to it within 360 px (across any road over it, a causeway). Its crew of three first throws up a dike all round that marsh, a pixel at a time, then digs six ditches out through it, spread over the way the marsh lies, and one down to the river - never across a road. Only then does the marsh dry, the far edge first and its own ground last: 80,000 pixels take a year, a smaller marsh less (never under a season), while the crew fells the trees standing on it (wood for the village). Drained ground is polder for good: the richest farmland, for farms alone. The mill stays a drain mill; its crew is let go once the earthworks and the felling are done |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves Its oven stands beside the bakehouse with a work floor before its mouth: firewood stacked by the oven, a kneading table and a cooling rack. The bakers set loaves on the rack, feed the oven, work the peel at its mouth and knead at the table. Loaves made stand on the rack, flour sacks by the oven. |
-| Fishing dock | `O` | Hut with a deck of planks behind it toward the water and a short pier out from the deck, its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water Before the hut, nets hang drying on poles and the year's catch fills the drying racks; in winter the racks are bare and the boats lie upturned on the shore beside the hut. Where there is dry ground beside the hut, it may have a smokehouse there (chosen when placed), smoking while there is a catch, outside winter. |
+| Fishery (a fishing dock before 2026-11-18) | `O` | Hut on the bank, a short pier out from it into the water, and a deck of planks along the water's edge both ways from the pier, about 25 px each way, following the bends of the bank (two planks wide, railed on the water side, laid when it is finished and walked like a bridge); its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water. It turns itself to the water when placed, the player's as the villagers': the pier out the way with the most water, the door to the land Before the hut, nets hang drying on poles and the year's catch fills the drying racks; in winter the racks are bare and the boats lie upturned on the shore beside the hut. Where there is dry ground beside the hut, it may have a smokehouse there (chosen when placed), smoking while there is a catch, outside winter. |
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes to a mine short of its pair, and stays there Its pen has a gate toward the stable. The breeders go round: hay from the stack before the stable, round the stable's side and in by the gate to fork it onto a bale, a horse groomed, and back out for water at the trough. |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first Its vats stand on a work floor that reaches out before the brewhouse: the brewers fetch barrels from the store by it and stir the vats from their far side. Two vats, or three in a row on a longer floor where there is room. Its barrel store shows the empty barrels waiting and the full ones brewed. |
@@ -287,7 +287,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Camp fire | - | Embers on ash in a ring of loose stones | - | 0 | Lit at night with a log from the camp's wood pile; the tents of a camp stand round it, facing it. Not yours to place |
 | Wood pile | - | One square of stacked firewood | - | 0 | Keeps 10 wood for a camp's fires, felled by its soldiers and brought by haulers. Not yours to place |
 | Horse pen | - | Stakes round trodden ground, a hay rack along the back | - | 0 | A camp's pen for its riders' horses, one for every 12; keeps 40 hay brought by haulers, which the horses eat; they stand in it at night. Not yours to place |
-| Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there (up to eight); at its side the cart yard, open ground where its horse carts stand in rows, each with its horse in the shafts; its door is in the cart yard, so its haulers take up and set down their carts where they stand | 6 | 25 | Six haulers (three before 2026-11-18) who do nothing but carry, each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them). Every empty horse cart comes back here: anyone else's as soon as its load is delivered, its own haulers' at the end of the day Its hay for the horses is stacked in a corner of the cart yard. |
+| Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there (up to eight); at its side the cart yard, open ground where its horse carts stand in rows, each with its horse in the shafts; its door is in the cart yard, so its haulers take up and set down their carts where they stand | 6 | 25 | Six haulers (three before 2026-11-18) who do nothing but carry - never build - each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them). While any of them waits for a load, villagers without work leave the loads to them and build, fell or forage instead. The homeless take its places too, though no other work till they have a home (both since 2026-11-18). A hauler with no cart when the center has none takes a hand cart left at another store (one carried off by a hauler drawn to other work); away from the center, never a horse cart. Every empty cart comes back here: anyone else's horse cart as soon as its load is delivered, its own haulers' carts of both kinds at the end of the day while it has room Its hay for the horses is stacked in a corner of the cart yard. |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, and before the forge a work yard of trodden earth with a low rail, open toward the door: the anvil in the middle, the quenching trough at the far side, coal by the forge, the rack for bars and tools along the front. The smiths go round it - a bar from the rack, the bellows, the anvil (sparks fly), the trough, the rack - the second half a round behind, striking at the anvil's other side. The walking is only to look at: tools are made as fast as ever | 2 | 25 | Forges two tools from an iron ingot Its work yard stands before the forge, or beyond it where there is room (chosen by free ground when placed). Bars of iron to work and tools made lie on the rack. |
 | Smelter | menu | A soot-banded plank workshop and a round furnace of coursed stone at its side, the glow at its mouth; before the furnace a railed work floor with heaps of ore, coal and slag. The smelters go round it: ore from its heap, the bellows, coal from its heap, the bellows | 2 | 25 wood, 15 stone | Smelts an iron ingot from a unit of iron ore and one of coal (the coal carried to it). Out of either, its smelters fetch it themselves from the nearest store - or straight from a mine's yard or a charcoal burner's kiln, as do all workshops for their input and supplies (iron for the smiths, wood for the tannery). Ingots are the iron every smith works Ingots made are stacked by the slag. |
 | Charcoal burner | menu | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
@@ -353,7 +353,7 @@ still a site (two, for houses). In order of urgency:
 |---|---|
 | Wood running short | A forester at the forest's edge (costs nothing, always allowed) |
 | Food will not last to the harvest | A hunter's lodge where there is game, or a forager's hut - whichever there are fewer of, the lodge first; in winter only the lodge |
-| 20 people (and every 20 more) | A fishing dock on a bank within 700 px, its pier straight out into the water |
+| 20 people (and every 20 more) | A fishery on a bank within 700 px, its pier straight out into the water |
 | More people than farms, docks, lodges and foragers can feed | A farm where the soil is good, else a hunter's lodge or a forager's hut |
 | More homeless adults than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
 | A mine with no store within 90 px | A small yard 24-50 px from it |
@@ -912,7 +912,7 @@ None of this changes what anyone does.
 
 The village starts with 32 adults and 6 children, wood for ten houses (200), and water for the first days (120).
 
-- **Routine:** by day their job, else building or carrying goods, else felling trees or
+- **Routine:** by day their job (the homeless only as logistics haulers), else building or carrying goods - the carrying left to the logistics haulers while any wait for a load - else felling trees or
   foraging if wood or food is short, else sitting by a fire or standing about the market. In the evening they eat at the
   nearest store and gather at their fire pit - a third of them at the tavern. From there they
   may wander over to a neighbouring fire, tavern or market: it is these walks between
@@ -983,9 +983,17 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   their own. They go in dyed tunics: red, ochre, green or blue.
 - **Old age** takes villagers after five to seven years.
 - **Hunger:** four days with nothing to eat kills.
-- **Cold:** on winter nights the homeless take shelter in the tavern or the town hall, where it
-  is warm; out in the open, winter nights kill a grown villager after four; in a house with no fuel
-  the cold builds slowly — a winter without fuel takes the children and the old.
+- **Tent cities** (since 2026-11-18): the homeless sleep in tents of their own, two to a tent,
+  six tents round a fire, on open ground beyond the town's last house that way (at least
+  120 px from the town hall, nothing built, sown or fenced within 40 px, off any farm's land and
+  off busy paths). At bedtime each walks to their place; the first there pitches the tent (and lays
+  the fire, lit with what they find lying about - no wood from the stores). A tent is free and
+  keeps out the cold like the hall. A tent nobody slept in last night is taken down at noon, and
+  with a city's last tent its fire. Those in tents still count as homeless, so houses are still
+  built for them; whoever gets a house gives up their place.
+- **Cold:** on winter nights the homeless with no tent take shelter in the tavern or the town
+  hall, where it is warm; out in the open, winter nights kill a grown villager after four; in a
+  house with no fuel the cold builds slowly — a winter without fuel takes the children and the old.
 - **Newcomers** come to stay in groups, not one by one:
   - While there is food to see everyone through to the next harvest, about twelve more people a
     day make up their minds to come (three in ten of that in winter), up to 48 waiting.
@@ -1007,8 +1015,12 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   each of the group stops there on coming within 50 px of it. At dark, with none found, they camp
   where they are (the spot with fewest trees within 40 px), and the grown-ups on foot fell trees
   there - each the nearest, a felling's work apiece - until nine tenths of the ground is clear; a
-  rider stays with the horse. Nobody goes more than 50 px to a camp: one further along the road
-  at dark camps where they are. Of the wood, two logs feed the
+  rider stays with the horse. Nobody goes more than 50 px to their own group's camp: one further
+  along the road at dark camps where they are.
+- **Groups camp together** (since 2026-11-18): two groups on the road within 140 px of each other
+  (twenty minutes' walk) camp as one. The group nearer the map's edge does not look for a
+  clearing of its own; it walks on until the other has camped, then walks to its fire, if the way
+  there is clear. Up to three groups can join one camp, which is struck when the last leaves. Of the wood, two logs feed the
   fire; the rest is left lying in a stack where they camped, greying, gone after 60 days. The
   clearing stays.
 

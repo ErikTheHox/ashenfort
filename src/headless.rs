@@ -318,6 +318,7 @@ pub fn run(args: &Args) {
             shot(&game, &mut renderer, c, c, 4, "look_winter_noon_z4", &args.out);
         }
         "life" => life(&mut renderer, args),
+        "logistics" => logistics(&mut renderer, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
         "menus" => {
@@ -1311,6 +1312,111 @@ fn close(game: &Game, renderer: &mut Renderer, x: f32, y: f32, name: &str, out: 
 /// The village's life up close: carts on the roads and the ruts they leave,
 /// children at play and at their chores, the clutter of yards and animals,
 /// the weather, and what the village remembers.
+/// The logistics center at work: first in a village the villagers run, with
+/// more people than places; then in a small town four times over - its
+/// haulers on foot, with hand carts only, with horse carts only, and with
+/// both - each hour how many work there and how many are without work, and
+/// what its haulers carry and with what.
+fn logistics(renderer: &mut Renderer, args: &Args) {
+    let hour = DAY_TICKS / 24;
+    // A village of the villagers' own, a center put up by the player.
+    let mut game = Game::with_world(World::blank(1024), args.seed);
+    game.stand_in = true;
+    build_village(&mut game, 512.0, 512.0);
+    while game.clock.day() < 3 {
+        game.tick();
+    }
+    game.add_settlers(16);
+    let center = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: 600.5, y: 470.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE);
+    println!("village: logistics center {center}");
+    for h in 0..48 {
+        for _ in 0..hour {
+            game.tick();
+        }
+        let c = game.census();
+        let b = game.buildings.get(center as usize).and_then(|b| b.as_ref());
+        let day = game.clock.day();
+        let homeless = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE && n.home == NONE).count();
+        let away = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE && n.on_the_way()).count();
+        println!(
+            "  day {} {:02}:00  center workers {}/{}  without work {} (building {}, carrying {}, homeless {homeless}, on the way in {away})",
+            day,
+            (h + 1) % 24,
+            b.map_or(0, |b| b.workers),
+            Kind::Logistics.jobs(),
+            c.no_job,
+            c.building,
+            c.carrying
+        );
+    }
+
+    // A small town: wood waits in a yard far out; the center brings it in.
+    for (mode, carts, horse_carts) in [("people", 0, 0), ("carts", 6, 0), ("horses", 0, 6), ("all", 3, 3)] {
+        let mut game = Game::with_world(World::blank(768), args.seed);
+        game.autonomy = false;
+        let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.5, y: 384.5, dx: 1.0, dy: 0.0 });
+        for y in [250.5, 280.5, 310.5, 460.5, 490.5, 520.5] {
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 140.5, y, dx: 1.0, dy: 0.0 });
+        }
+        let center = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: 330.5, y: 480.5, dx: 0.0, dy: -1.0 }).unwrap_or(0);
+        let yard = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 600.5, y: 384.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+        // (A forester by the yard: what is made near it, it sends away.)
+        let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodcutter, x: 640.5, y: 430.5, dx: -1.0, dy: 0.0 });
+        game.npcs.clear();
+        game.add_settlers(10);
+        game.set_stock(Cargo::Food, 2_000);
+        game.set_stock(Cargo::Wood, 0);
+        game.set_stock(Cargo::Carts, 0);
+        game.set_stock(Cargo::HorseCarts, 0);
+        game.set_stock(Cargo::Hay, if horse_carts > 0 { 100 } else { 0 });
+        game.put(center, Cargo::Carts, carts);
+        game.put(center, Cargo::HorseCarts, horse_carts);
+        if let Some(b) = game.buildings[center as usize].as_mut() {
+            b.horses = if horse_carts > 0 { 8 } else { 0 };
+        }
+        // (The horses are first fed the next morning.)
+        while game.clock.day() < 1 || game.clock.tick % DAY_TICKS as u64 != DAY_TICKS as u64 / 4 {
+            game.tick();
+        }
+        // The yard kept full all day, and what reaches the town used at once,
+        // so there is always more to bring in.
+        game.put(yard, Cargo::Wood, 400);
+        let in_yard = |game: &Game| game.buildings[yard as usize].as_ref().map_or(0, |b| b.goods[Cargo::Wood as usize]);
+        let mut brought = 0;
+        // Loads picked up by the center's haulers: on foot, by hand cart, by horse cart.
+        let (mut loads, mut carrying) = ([0u32; 3], vec![0u8; 64]);
+        let mut shot = false;
+        println!("{mode}: {carts} hand carts, {horse_carts} horse carts");
+        for h in 6..20 {
+            for _ in 0..hour {
+                if game.clock.tick % 20 == 0 {
+                    let left = in_yard(&game);
+                    brought += game.stock(Cargo::Wood) - left;
+                    game.set_stock(Cargo::Wood, 0);
+                    game.put(yard, Cargo::Wood, 400);
+                }
+                game.tick();
+                for (k, n) in game.npcs.iter().enumerate().take(carrying.len()) {
+                    if n.job == center && n.carry > 0 && carrying[k] == 0 {
+                        loads[n.cart.min(2) as usize] += 1;
+                    }
+                    carrying[k] = n.carry;
+                }
+                if !shot && let Some(n) = game.npcs.iter().find(|n| n.job == center && n.carry > 0 && n.x < 520.0) {
+                    let mut frame = Frame::new(320, 180);
+                    renderer.render(&game, &Camera { x: n.x, y: n.y, zoom: 1 }, &mut frame, 0.0);
+                    save_png(&frame, &Path::new(&args.out).join(format!("logistics_{mode}.png")), 4);
+                    shot = true;
+                }
+            }
+            let c = game.census();
+            let workers = game.buildings[center as usize].as_ref().map_or(0, |b| b.workers);
+            println!("  {:02}:00  center workers {workers}/{}  without work {}  wood brought in {brought}", h + 1, Kind::Logistics.jobs(), c.no_job);
+        }
+        println!("  loads: {} on foot, {} by hand cart, {} by horse cart; brought in {brought} wood in the day", loads[0], loads[1], loads[2]);
+    }
+}
+
 fn life(renderer: &mut Renderer, args: &Args) {
     // Every kind of cart at nine headings, each just round a bend in its road:
     // a hand cart empty and loaded, a horse cart, a settlers' wagon.
@@ -1733,16 +1839,19 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
         game.starved
     );
 
-    for zoom in ZOOMS {
-        let mut frame = Frame::new(480, 270);
+    // Each step of the wheel on a 1920 x 1080 screen at pixel size 4: the
+    // frame finer as it zooms out (`view_ladder`).
+    for (scale, zoom) in crate::render::view_ladder(4, 1) {
+        let (w, h) = (1920 / scale as usize, 1080 / scale as usize);
+        let mut frame = Frame::new(w, h);
         let cam = Camera { x: cx, y: cy, zoom };
         renderer.warm_up(game, &cam, &frame);
         let t = Instant::now();
         for _ in 0..30 {
             renderer.render(game, &cam, &mut frame, 1.0 / 60.0);
         }
-        println!("render ms at zoom 1:{zoom}: {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
-        save_png(&frame, &Path::new(&args.out).join(format!("bench_z{zoom}.png")), 2);
+        println!("render ms at {w}x{h}, 1:{zoom}: {:.2}", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
+        save_png(&frame, &Path::new(&args.out).join(format!("bench_{w}_z{zoom}.png")), 1);
     }
 }
 
@@ -2086,7 +2195,7 @@ fn gallery(args: &Args) {
         }
     }
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
-        println!("  could not place FISHING DOCK: {e}");
+        println!("  could not place FISHERY: {e}");
     }
     // A farm, a warehouse, the tavern and the workshops (the carpenter last), facing south and turned.
     let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5), (Kind::Carpenter, 1030.5)];

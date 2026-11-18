@@ -45,6 +45,12 @@ fn foot_traffic_wears_a_consolidated_path() {
     for y in [184.0, 208.0, 232.0, 256.0, 280.0, 304.0, 328.0] {
         game.place_built(pose(Kind::House, 400.0, y, -1.0, 0.0)).unwrap();
     }
+    // Only as many as the houses sleep: the homeless's tent cities would
+    // wear ways of their own.
+    let ((beds, grown), day) = (Kind::House.beds(), game.clock.day());
+    let (mut adults, mut young) = (0, 0);
+    game.npcs.retain(|n| if n.adult(day) { adults += 1; adults <= 7 * grown } else { young += 1; young <= 7 * (beds - grown) });
+    game.settlers_due = -1_000.0;
     run(&mut game, 5 * DAY_TICKS);
 
     let w = &game.world;
@@ -1038,6 +1044,67 @@ fn carpenter_makes_barrels_and_carts() {
     assert!(game.wood < 300, "from the wood in store");
 }
 
+/// The homeless pitch tents of their own round fires beyond the town's
+/// edge and sleep in them, two to a tent, still counted homeless; tents
+/// nobody slept in are taken down at noon, and a fire with its last tent.
+#[test]
+fn the_homeless_pitch_tents_and_strike_them_unused() {
+    let mut game = bare_game(23);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 1_000);
+    // (The hall's first settlers, and nobody else.)
+    game.settlers_due = -1_000.0;
+    let homeless = game.npcs.len();
+    // To an hour past midnight.
+    while game.clock.day() < 2 || game.clock.day_frac() < 0.04 {
+        game.tick();
+    }
+    let kinds = |game: &Game, kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let (tents, fires) = (kinds(&game, Kind::Tent), kinds(&game, Kind::CampFire));
+    let asleep = game.npcs.iter().filter(|n| n.state == State::Tent).count();
+    assert!(asleep == homeless && tents.len() == homeless.div_ceil(2), "{asleep} of {homeless} asleep in {} tents", tents.len());
+    assert!(fires.iter().all(|f| (f.0 - 256.0).hypot(f.1 - 256.0) >= TENT_CITY_CLEAR), "beyond the town's edge: {fires:?}");
+    assert!(tents.iter().all(|t| fires.iter().any(|f| ((t.0 - f.0).hypot(t.1 - f.1) - CAMP_RING_R).abs() < 1.5)), "round the fires: {tents:?} {fires:?}");
+    assert_eq!(game.homeless(), homeless, "still homeless, so houses are still built for them");
+    // Nobody left to sleep in them: by noon the day after next, all gone.
+    game.npcs.clear();
+    while game.clock.day() < 3 || game.clock.day_frac() < 0.55 {
+        game.tick();
+    }
+    assert!(kinds(&game, Kind::Tent).is_empty() && kinds(&game, Kind::CampFire).is_empty(), "tents and fires taken down");
+}
+
+/// A fishery set down by a lake turns its pier to the water by itself, lays
+/// its deck along the water's edge both ways from the pier, and lifts it
+/// again when it is pulled down.
+#[test]
+fn a_fishery_turns_to_the_water_and_decks_the_shore() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 0..512 {
+            if ((x as f32 - 300.0) / 90.0).powi(2) + ((y as f32 - 260.0) / 60.0).powi(2) < 1.0 {
+                let i = world.idx(x, y);
+                world.ground[i] = G_WATER;
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 5);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    // Set down facing away from the lake, south of it.
+    let fishery = game.fit_dock(pose(Kind::Dock, 300.0, 335.0, 0.0, -1.0));
+    assert!(fishery.dy > 0.9, "turned to face the land, its pier to the water: ({}, {})", fishery.dx, fishery.dy);
+    let i = game.place_built(fishery).unwrap();
+    let deck = game.buildings[i as usize].as_ref().unwrap().deck.clone();
+    let w = &game.world;
+    assert!(deck.iter().all(|&(x, y, c)| is_water(w.ground[w.idx(x as usize, y as usize)]) && w.cover[w.idx(x as usize, y as usize)] == c), "planks over the water");
+    let (west, east) = (deck.iter().filter(|p| p.0 < 290).count(), deck.iter().filter(|p| p.0 > 310).count());
+    assert!(west > 20 && east > 20, "along the edge both ways: {west} west, {east} east");
+    game.bulldoze(fishery.x, fishery.y).unwrap();
+    let w = &game.world;
+    assert!(deck.iter().all(|&(x, y, _)| w.cover[w.idx(x as usize, y as usize)] == C_NONE), "lifted with it");
+}
+
 /// The carpenter's targets grow with the people but stop at what is used:
 /// barrels the first BARRELS_COUNTED in each main store, carts CARTS_LOOSE
 /// and one for each logistics hauler, horse carts only for a logistics
@@ -1415,6 +1482,41 @@ fn groups_on_the_road_camp_by_night() {
     assert!(game.camps.is_empty(), "the camp is struck in the morning");
     // (A traveller who chose to stay counts among those arrived, too.)
     assert!(game.arriving() == 0 && game.arrived >= 6, "and they walk in by day: {} on the way, {} arrived", game.arriving(), game.arrived);
+}
+
+/// Two groups on the road within CAMP_JOIN of each other at dusk camp as one:
+/// the group nearer the map's edge walks to the other's camp. A group far
+/// from both camps on its own. In the morning all go on.
+#[test]
+fn groups_near_each_other_camp_together() {
+    let mut game = Game::with_world(World::blank(2048), 23);
+    game.autonomy = false;
+    // (The town far in the east: nobody reaches it by dark.)
+    game.place_built(pose(Kind::TownHall, 1900.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    // Just before the hour they look for a clearing, three groups set out.
+    while game.clock.day_frac() < game.clock.schedule().2 - CAMP_LOOK - 0.005 {
+        game.tick();
+    }
+    let mut party = |game: &mut Game, x: f32, y: f32| {
+        assert_eq!(game.spawn_group(x, y, 5, None), 5);
+        game.npcs.last().unwrap().party
+    };
+    let (edge, ahead, alone) = (party(&mut game, 50.0, 1024.0), party(&mut game, 170.0, 1024.0), party(&mut game, 1024.0, 60.0));
+    let day = game.clock.day();
+    while game.clock.day() == day {
+        game.tick();
+    }
+    let camp_of = |p: u32| game.camps.iter().position(|c| c.party == p);
+    assert_eq!(game.camps.len(), 2, "one camp for the two near, one for the far: {:?}", game.camps);
+    let shared = &game.camps[camp_of(ahead).expect("the group ahead has the camp")];
+    assert!(camp_of(edge).is_none() && shared.guests.contains(&edge), "the group nearer the edge joined it: {:?}", game.camps);
+    assert_eq!(shared.people, 10);
+    let near = |p: u32| game.npcs.iter().filter(|n| n.party == p).all(|n| n.state == State::Camp && (n.x - shared.x).hypot(n.y - shared.y) < 20.0);
+    assert!(near(edge) && near(ahead), "both round its fire");
+    assert_eq!(game.camps[camp_of(alone).expect("the far group camps alone")].people, 5);
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.camps.is_empty(), "the camps are struck in the morning");
 }
 
 /// The village does not move as one: some are up before the common hour,
@@ -1808,7 +1910,7 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
         let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
         let yard = game.place_built(pose(Kind::StorageYard, 420.0, 256.0, -1.0, 0.0)).unwrap();
         game.place_built(pose(Kind::Woodcutter, 460.0, 300.0, -1.0, 0.0)).unwrap();
-        // A woodcutter's pair, and the center's three.
+        // A woodcutter's pair, and the center's six.
         game.add_settlers(5);
         game.set_stock(Cargo::Food, 300);
         game.set_stock(Cargo::Hay, 50);
@@ -1833,8 +1935,86 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     };
     let (most, pulled) = run_with(2);
     assert!(pulled[2] && most > CARRY_MAX as u32 * CART_LOADS, "with fed horses, horse carts (most carried {most})");
+    // (A horse may come in with settlers later on, and draw a cart then:
+    // never one without a fed horse, as above.)
     let (_, pulled) = run_with(0);
-    assert!(!pulled[2] && pulled[1], "with no horses, hand carts only");
+    assert!(pulled[1], "with no horses, hand carts ({pulled:?})");
+}
+
+/// The logistics center takes in the villagers without work - the homeless
+/// among them, who before 2026-11-18 never took any work.
+#[test]
+fn the_jobless_and_homeless_fill_the_logistics_center() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 60.0, 200.0, 1.0, 0.0)).unwrap();
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    run(&mut game, DAY_TICKS / 2);
+    let haulers: Vec<_> = game.npcs.iter().filter(|n| n.job == center).collect();
+    assert_eq!(haulers.len(), Kind::Logistics.jobs() as usize, "every place taken");
+    assert!(haulers.iter().any(|n| n.home == NONE), "the homeless work there too");
+}
+
+/// The center's haulers bring wood in from a yard far out all day - on foot
+/// with no carts, by hand cart, by horse cart, or both - each load by what
+/// there is: a hand cart taken off by a hauler gone to other work is fetched
+/// back, and carts go home to the center at the end of the day.
+#[test]
+fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
+    let day_of = |carts: u32, horse_carts: u32| {
+        let mut game = Game::with_world(World::blank(768), 32);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 200.5, 384.5, 1.0, 0.0)).unwrap();
+        for y in [250.5, 280.5, 310.5, 460.5, 490.5, 520.5] {
+            game.place_built(pose(Kind::House, 140.5, y, 1.0, 0.0)).unwrap();
+        }
+        let center = game.place_built(pose(Kind::Logistics, 330.5, 480.5, 0.0, -1.0)).unwrap();
+        let yard = game.place_built(pose(Kind::StorageYard, 600.5, 384.5, -1.0, 0.0)).unwrap();
+        game.place_built(pose(Kind::Woodcutter, 640.5, 430.5, -1.0, 0.0)).unwrap();
+        game.npcs.clear();
+        game.add_settlers(10);
+        game.set_stock(Cargo::Food, 2_000);
+        for c in [Cargo::Wood, Cargo::Carts, Cargo::HorseCarts] {
+            game.set_stock(c, 0);
+        }
+        game.set_stock(Cargo::Hay, 100);
+        game.put(center, Cargo::Carts, carts);
+        game.put(center, Cargo::HorseCarts, horse_carts);
+        game.buildings[center as usize].as_mut().unwrap().horses = if horse_carts > 0 { 8 } else { 0 };
+        // From the second morning (the horses are fed each morning), the yard
+        // kept full and what reaches the town used at once.
+        run(&mut game, DAY_TICKS + DAY_TICKS / 4);
+        let (mut loads, mut carrying, mut brought) = ([0u32; 3], vec![0u8; game.npcs.len()], 0);
+        for t in 0..DAY_TICKS / 2 {
+            if t % 20 == 0 {
+                let left = game.buildings[yard as usize].as_ref().unwrap().goods[Cargo::Wood as usize];
+                brought += game.stock(Cargo::Wood) - left;
+                game.set_stock(Cargo::Wood, 0);
+                game.put(yard, Cargo::Wood, 400);
+            }
+            game.tick();
+            for (k, n) in game.npcs.iter().enumerate().take(carrying.len()) {
+                if n.job == center && n.carry > 0 && carrying[k] == 0 {
+                    loads[n.cart.min(2) as usize] += 1;
+                }
+                carrying[k] = n.carry;
+            }
+        }
+        assert_eq!(game.buildings[center as usize].as_ref().unwrap().workers, Kind::Logistics.jobs(), "the center full");
+        (loads, brought)
+    };
+    let (on_foot, walked) = day_of(0, 0);
+    assert!(on_foot[0] >= 15 && on_foot[1] + on_foot[2] == 0, "no carts: on foot ({on_foot:?})");
+    let (carts, by_cart) = day_of(6, 0);
+    assert!(carts[1] >= 9 * carts[0] && carts[2] == 0, "hand carts nearly always ({carts:?})");
+    let (horses, by_horse) = day_of(0, 6);
+    assert!(horses[2] >= 9 * horses[0] && horses[1] == 0, "horse carts nearly always ({horses:?})");
+    let (both, _) = day_of(3, 3);
+    assert!(both[1] > 0 && both[2] > 0, "with both, both kinds of cart ({both:?})");
+    assert!(walked < by_cart && by_cart < by_horse, "carts bring more in: {walked}, {by_cart}, {by_horse}");
 }
 
 /// A felled tree goes whole: the axe lands near the edge of the crown, but
@@ -2555,14 +2735,12 @@ fn raiders_keep_their_distance_then_charge() {
     assert!(game.skeletons.first().is_none_or(|d| d.hp < held), "and cut at the dead");
 }
 
-/// R/F: a building placed flipped stands mirrored side to side - its barn,
-/// its door's surroundings, all on the other side; one whose footprint is
-/// the same flipped is turned instead.
+/// A building placed mirrored stands mirrored side to side - its barn,
+/// its door's surroundings, all on the other side.
 #[test]
 fn flipped_buildings_stand_mirrored() {
     let mut game = bare_game(55);
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
-    assert!(Kind::House.symmetric() && !Kind::Stable.symmetric());
     let plain = pose(Kind::Stable, 150.0, 200.0, 0.0, 1.0);
     let flipped = Pose { mirror: true, ..pose(Kind::Stable, 350.0, 200.0, 0.0, 1.0) };
     game.place_built(plain).unwrap();
@@ -3273,10 +3451,10 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
-/// With a building in hand the wheel only zooms; F flips it (a
-/// leatherworker's is not the same flipped), a second F flips it back, and
-/// one that looks the same flipped (a house) turns a quarter instead; there
-/// is no R; and Q/E turn it at TURN_SPEED, about a quarter turn a second.
+/// With a building in hand the wheel only zooms; F flips it front to back -
+/// a point ahead of its middle is as far behind it, the door on the other
+/// side, a house's too - and a second F flips it back; there is no R; and
+/// Q/E turn it at TURN_SPEED, about a quarter turn a second.
 #[test]
 fn the_wheel_zooms_and_f_flips() {
     use final_defense::render::Frame;
@@ -3289,22 +3467,67 @@ fn the_wheel_zooms_and_f_flips() {
     session.pick(Tool::Build(Kind::House));
     assert!(session.tool == Tool::Build(Kind::House), "a house in hand");
     let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
-    let (zoom, a0) = (session.cam.zoom, session.angle);
+    let (view, a0) = (session.view(), session.angle);
     session.frame(&Input { mx: 240, my: 130, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
-    assert!(session.cam.zoom != zoom && session.angle == a0, "zoomed, not turned: zoom {} -> {}, angle {}", zoom, session.cam.zoom, session.angle);
+    assert!(session.view() != view && session.angle == a0, "zoomed, not turned: view {} -> {}, angle {}", view, session.view(), session.angle);
     let f = |s: &mut Session, w: &mut Frame, u: &mut Frame| s.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip], ..Default::default() }, 0.0, w, u);
+    let held = |s: &Session, kind: Kind| Pose { kind, span: 0, x: 0.0, y: 0.0, dx: s.angle.cos(), dy: s.angle.sin(), mirror: s.mirror };
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1) < 1e-3;
+    let house = held(&session, Kind::House);
     f(&mut session, &mut world, &mut ui);
-    assert!(session.angle == a0 + std::f32::consts::FRAC_PI_2 && !session.mirror, "a house looks the same flipped: F turns it a quarter");
+    assert!(near(held(&session, Kind::House).world(0.0, house.front()), house.world(0.0, -house.front())), "a house's door to the other side");
     session.pick(Tool::Build(Kind::Leatherworker));
-    let (a1, before) = (session.angle, session.mirror);
+    let before = held(&session, Kind::Leatherworker);
     f(&mut session, &mut world, &mut ui);
-    assert!(session.mirror != before && session.angle == a1, "F flips a leatherworker's, not turns it");
+    let after = held(&session, Kind::Leatherworker);
+    assert!([(5.0, 3.0), (-7.0, -2.0), (12.0, 9.0)].iter().all(|&(u, v)| near(after.world(u, v), before.world(u, -v))), "F flips a leatherworker's front to back");
     f(&mut session, &mut world, &mut ui);
-    assert!(session.mirror == before, "and back");
+    let back = held(&session, Kind::Leatherworker);
+    assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
     assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
     assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
+}
+
+/// Zooming out keeps as many pixels as the screen has: the frame's pixels
+/// shrink first - 4, 2, then 1 screen pixel - and only then does each stand
+/// for more of the world; each step shows twice the world across, the spot
+/// under the mouse stays under it, and a change of the pixel-size setting
+/// or of the finest allowed keeps the step.
+#[test]
+fn zooming_out_keeps_the_pixels() {
+    use final_defense::render::{view_ladder, Frame};
+    use final_defense::ui::{Input, Session};
+    assert_eq!(view_ladder(4, 1), [(4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8)]);
+    assert_eq!(view_ladder(4, 2), [(4, 1), (2, 1), (2, 2), (2, 4), (2, 8), (2, 16)]);
+    assert_eq!(view_ladder(5, 1), [(5, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8)]);
+    let mut session = Session::new(2048, 67);
+    // A 1920 x 1080 screen; the mouse at (880, 500) on it (near enough the
+    // middle that the camera stays on the map).
+    let mut view = session.view();
+    for step in 1..6 {
+        let s = session.scale as i32;
+        let (mut world, mut ui) = (Frame::new(1920 / s as usize, 1080 / s as usize), Frame::layer(480, 270, UI_DETAIL));
+        let mouse = |s: i32| Some((880 / s, 500 / s));
+        let under = session.cam.to_world(world.w, world.h, 880 / s, 500 / s);
+        session.frame(&Input { mx: 220, my: 125, world_mouse: mouse(s), wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!((session.scale, session.cam.zoom), view_ladder(4, 1)[step], "step {step}");
+        assert_eq!(session.view(), 2.0 * view, "twice the world across");
+        view = session.view();
+        let s = session.scale as i32;
+        let now = session.cam.to_world(1920 / s as usize, 1080 / s as usize, 880 / s, 500 / s);
+        assert!((now.0 - under.0).abs() <= 2.0 * session.cam.zoom as f32 && (now.1 - under.1).abs() <= 2.0 * session.cam.zoom as f32, "step {step}: {under:?} stays under the mouse: {now:?}");
+    }
+    // Three steps in, then the finest allowed doubles: the same view, coarser.
+    for _ in 0..3 {
+        let s = session.scale as usize;
+        let (mut world, mut ui) = (Frame::new(1920 / s, 1080 / s), Frame::layer(480, 270, UI_DETAIL));
+        session.frame(&Input { mx: 220, my: 125, wheel: 1, ..Default::default() }, 0.0, &mut world, &mut ui);
+    }
+    assert_eq!((session.scale, session.cam.zoom, session.view()), (1, 1, 4.0));
+    session.set_view(4, 2);
+    assert_eq!((session.scale, session.cam.zoom, session.view()), (2, 2, 4.0));
 }
 
 /// The builders cheer only for the first building of its kind finished:

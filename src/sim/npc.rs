@@ -44,6 +44,10 @@ pub enum State {
     ToFetch,
     /// In camp for the night, on the road (`Npc::back` is what comes after).
     Camp,
+    /// On the way to their tent in a tent city (`Npc::tent`), and asleep in
+    /// it, not drawn.
+    ToTent,
+    Tent,
     /// Walking out along a dock's pier to the boat.
     ToPier,
     /// Stopped to talk with someone met on the way (till `Npc::chat_until`,
@@ -254,6 +258,10 @@ pub(super) struct Now {
     /// When people leave their porches and go in for the night.
     bed: f32,
     deep_snow: bool,
+    /// Those of groups on the road far enough from the town to camp: their
+    /// group, and where they are (`group_ahead`; the villagers are out of
+    /// `Game::npcs` while they step).
+    road: Vec<(u32, f32, f32)>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -311,6 +319,9 @@ pub struct Npc {
     pub cart: u8,
     /// The mine whose own horse cart this is, if it is (NONE: a store's).
     pub mine_cart: u16,
+    /// The homeless's place in a tent city: city * CAMP_RING + place
+    /// (`tents.rs`), NONE if none.
+    pub tent: u16,
     /// Their place among those who work at the same place, by who came
     /// first (0 the first): set at the start of each tick.
     pub rank: u8,
@@ -375,6 +386,7 @@ impl Npc {
             bundle: false,
             cart: 0,
             mine_cart: NONE,
+            tent: NONE,
             rank: 0,
             horse: 0,
             exit: (x, y),
@@ -390,7 +402,7 @@ impl Npc {
     }
 
     pub fn visible(&self) -> bool {
-        !matches!(self.state, State::Home | State::Hide)
+        !matches!(self.state, State::Home | State::Hide | State::Tent)
     }
 
     /// Children do not work; they grow up after CHILD_DAYS.
@@ -515,6 +527,7 @@ impl Game {
             sleep,
             bed: (sleep + PORCH_TIME).min(0.97),
             deep_snow: self.clock.snow() > 0.5,
+            road: self.npcs.iter().filter(|m| m.party > 0 && matches!(m.state, State::Arrive | State::Leave) && self.far_from_town(m)).map(|m| (m.party, m.x, m.y)).collect(),
         };
         self.pantry_spare = self.edible() > self.npcs.len() as u32 * PANTRY_DAYS;
         // By day, a spot chosen for a camp nobody came to is forgotten.
@@ -599,14 +612,15 @@ impl Game {
         n.rank as usize
     }
 
-    /// Takes a cart from a store for the hauler: a horse cart while one of
-    /// the spare horses fed today is free to draw it, else a hand cart.
-    fn take_cart(&mut self, n: &mut Npc, store: u16) {
+    /// Takes a cart from a store for the hauler: a horse cart, if `horses`,
+    /// while one of the spare horses fed today is free to draw it, else a
+    /// hand cart.
+    fn take_cart(&mut self, n: &mut Npc, store: u16, horses: bool) {
         if n.cart > 0 {
             return;
         }
         // A horse cart only where a horse is kept to draw it, fed today.
-        let horse = self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
+        let horse = horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
         let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
         if self.take(store, cargo, 1) == 1 {
             n.cart = kind;
@@ -634,6 +648,24 @@ impl Game {
         n.cart = 0;
     }
 
+    /// Where a logistics hauler with no cart gets one: its center while that
+    /// has any, else the nearest store with a hand cart (one taken off by a
+    /// hauler gone to other work and left where its load was delivered).
+    fn cart_for(&self, n: &Npc) -> Option<u16> {
+        let has = |i: u16, c: Cargo| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.goods[c as usize] > 0);
+        if has(n.job, Cargo::Carts) || has(n.job, Cargo::HorseCarts) {
+            return Some(n.job);
+        }
+        let d = |i: u16| self.buildings[i as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).hypot(b.pose.y - n.y));
+        self.stores.iter().copied().filter(|&s| has(s, Cargo::Carts)).min_by(|&a, &b| d(a).total_cmp(&d(b)))
+    }
+
+    /// Whether a store has room for a cart of this kind (1 hand, 2 horse).
+    fn shed_room(&self, store: u16, cart: u8) -> bool {
+        let c = if cart == 2 { Cargo::HorseCarts } else { Cargo::Carts } as usize;
+        self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.goods[c] < b.room(c))
+    }
+
     /// The nearest logistics center with room for another horse cart.
     fn cart_shed(&self, n: &Npc) -> Option<u16> {
         let room = |b: &Building| b.built && b.kind() == Kind::Logistics && b.goods[Cargo::HorseCarts as usize] < b.room(Cargo::HorseCarts as usize);
@@ -655,7 +687,45 @@ impl Game {
     /// CAMP_STOP: nobody walks far to it - those further on at dark camp
     /// where they are.
     fn party_camp(&self, n: &Npc) -> Option<usize> {
-        self.camps.iter().position(|c| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP)
+        self.camps.iter().position(|c| (c.party == n.party || (n.party > 0 && c.guests.contains(&n.party))) && (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP)
+    }
+
+    /// How far a point is from the map's nearest edge.
+    fn edge_room(&self, x: f32, y: f32) -> f32 {
+        let size = self.world.size as f32;
+        x.min(y).min(size - x).min(size - y)
+    }
+
+    /// Another group's camp within CAMP_JOIN that is further from the map's
+    /// edge than this one of a group is, and that they can walk straight to
+    /// (the nearest such): they join it, as its guests - unless their own
+    /// group has camped already.
+    fn join_camp(&mut self, n: &Npc) -> Option<usize> {
+        if n.party == 0 || self.camps.iter().any(|c| c.party == n.party && c.people > 0) {
+            return None;
+        }
+        let edge = self.edge_room(n.x, n.y);
+        let away = |c: &Camp| (c.x - n.x).hypot(c.y - n.y);
+        let k = (0..self.camps.len())
+            .filter(|&k| {
+                let c = &self.camps[k];
+                c.party != n.party && away(c) < CAMP_JOIN && self.edge_room(c.x, c.y) > edge && (c.guests.contains(&n.party) || c.guests.contains(&0)) && self.clear_walk((n.x, n.y), (c.x, c.y))
+            })
+            .min_by(|&a, &b| away(&self.camps[a]).total_cmp(&away(&self.camps[b])))?;
+        let c = &mut self.camps[k];
+        if !c.guests.contains(&n.party) {
+            let free = c.guests.iter().position(|&g| g == 0)?;
+            c.guests[free] = n.party;
+        }
+        Some(k)
+    }
+
+    /// Another group on the road (`Now::road`) within CAMP_JOIN, further
+    /// from the map's edge: this one's will join its camp rather than look
+    /// for a clearing of its own.
+    fn group_ahead(&self, n: &Npc, road: &[(u32, f32, f32)]) -> bool {
+        let edge = self.edge_room(n.x, n.y);
+        n.party > 0 && road.iter().any(|&(party, x, y)| party != n.party && (x - n.x).hypot(y - n.y) < CAMP_JOIN && self.edge_room(x, y) > edge)
     }
 
     /// Crown pixels on the ground a camp at (x, y) would take, counted every
@@ -679,7 +749,16 @@ impl Game {
     /// either side of it, where it can walk straight to from the road. The
     /// first found is the group's camp. True once this one of it is within
     /// CAMP_STOP of it: they stop there, the others as they come by.
-    fn look_for_camp(&mut self, n: &Npc) -> bool {
+    fn look_for_camp(&mut self, n: &Npc, road: &[(u32, f32, f32)]) -> bool {
+        // Another group's camp near, further from the edge: they go to it;
+        // another group near, further from the edge, not camped yet: they
+        // wait for it to.
+        if self.join_camp(n).is_some() {
+            return true;
+        }
+        if self.group_ahead(n, road) {
+            return false;
+        }
         if let Some(c) = self.camps.iter().find(|c| c.party == n.party && c.trees == 0) {
             return (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP;
         }
@@ -700,7 +779,7 @@ impl Game {
             for off in [0.0, 20.0, -20.0, CAMP_ASIDE, -CAMP_ASIDE] {
                 let spot = (p.0 + side.0 * off, p.1 + side.1 * off);
                 if self.open_px(spot.0, spot.1) && self.clear_walk(p, spot) && self.trees_on(spot.0, spot.1) == 0 {
-                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0 });
+                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3] });
                     return (spot.0 - n.x).hypot(spot.1 - n.y) < CAMP_STOP;
                 }
             }
@@ -744,10 +823,16 @@ impl Game {
     }
 
     /// Stops for the night: at the group's camp - or the clearing found for
-    /// it - if there is one near, else a new one where they are: the spot
-    /// with fewest trees within CAMP_ASIDE that they can walk straight to.
-    fn make_camp(&mut self, n: &mut Npc) {
-        let k = self.party_camp(n).unwrap_or_else(|| {
+    /// it - if there is one near, else at another group's to join
+    /// (`join_camp`), else a new one where they are: the spot with fewest
+    /// trees within CAMP_ASIDE that they can walk straight to. With a group
+    /// ahead not camped yet (`group_ahead`), they walk on until it has.
+    fn make_camp(&mut self, n: &mut Npc, road: &[(u32, f32, f32)]) {
+        let joined = self.party_camp(n).or_else(|| self.join_camp(n));
+        if joined.is_none() && self.group_ahead(n, road) {
+            return;
+        }
+        let k = joined.unwrap_or_else(|| {
             let mut best = (self.trees_on(n.x, n.y), n.x, n.y);
             for r in [CAMP_ASIDE / 2.0, CAMP_ASIDE] {
                 for &(ux, uy) in super::camp::ROUND.iter().step_by(2) {
@@ -760,7 +845,7 @@ impl Game {
                     }
                 }
             }
-            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0 });
+            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0, guests: [0; 3] });
             self.camps.len() - 1
         });
         let camp = &mut self.camps[k];
@@ -837,14 +922,16 @@ impl Game {
         // In the hour before dark they look for a clearing, and stop at the
         // first found; at dark, they camp at the clearest spot they saw.
         let dusk = !dark && now.t >= now.sleep - CAMP_LOOK;
-        if matches!(n.state, State::Arrive | State::Leave) && self.far_from_town(n) && (dark || (dusk && my_turn && self.look_for_camp(n))) {
-            self.make_camp(n);
+        if matches!(n.state, State::Arrive | State::Leave) && self.far_from_town(n) && (dark || (dusk && my_turn && self.look_for_camp(n, &now.road))) {
+            self.make_camp(n, &now.road);
         }
         match n.state {
             State::Camp => {
                 // Trees on the camp's ground are felled by the grown-ups first.
+                // (Those joining another group's camp walk to it at a walk.)
                 if !(n.adult(now.day) && self.fell_for_camp(n)) {
-                    self.drift(n, 0.6);
+                    let pace = if (n.tx - n.x).hypot(n.ty - n.y) > CAMP_ROOM { NPC_SPEED } else { 0.6 };
+                    self.drift(n, pace);
                 }
                 if !(dark || dusk) {
                     self.break_camp(n);
@@ -865,6 +952,11 @@ impl Game {
             }
             State::Home => {
                 if (phase != Phase::Night || watch) && my_turn {
+                    self.decide(n, phase, now.day);
+                }
+            }
+            State::Tent => {
+                if phase != Phase::Night && my_turn {
                     self.decide(n, phase, now.day);
                 }
             }
@@ -1276,13 +1368,16 @@ impl Game {
                 self.unload(n);
             }
             // A cart goes back into store once its load is delivered - a
-            // logistics hauler's only at the end of the day; and a logistics
-            // hauler sets out with one from the center.
+            // logistics hauler's only at the end of the day, into its own
+            // center while that has room (at night, wherever it is); and a
+            // logistics hauler sets out with one from the center.
             let dedicated = self.kind_of(n.job) == Some(Kind::Logistics);
-            if n.cart > 0 && n.carry == 0 && (!dedicated || phase != Phase::Day) {
+            let back = !dedicated || (phase != Phase::Day && (n.at == n.job || phase == Phase::Night || !self.shed_room(n.job, n.cart)));
+            if n.cart > 0 && n.carry == 0 && back {
                 self.return_cart(n, n.at);
-            } else if dedicated && n.cart == 0 && phase == Phase::Day && n.at == n.job {
-                self.take_cart(n, n.at);
+            } else if dedicated && n.cart == 0 && phase == Phase::Day && self.cart_for(n) == Some(n.at) {
+                // (Away from its center, only a hand cart.)
+                self.take_cart(n, n.at, n.at == n.job);
             }
             self.eat(n, phase, day);
             // Of an evening, a load of fuel to carry home - or of food for
@@ -1334,6 +1429,7 @@ impl Game {
             Hub(u16, State),
             Loiter(u16),
             Home,
+            Tent(u16),
         }
         let adult = n.adult(day);
         let trade = self.kind_of(n.job);
@@ -1455,7 +1551,10 @@ impl Game {
         // of the day, anyone else's as soon as its load is delivered.
         // A mine's own cart goes back to the mine, and a forester's hand cart
         // to the hut.
-        let cart_back = if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) {
+        let cart_back = if dedicated && n.cart > 0 && n.carry == 0 && n.drop == NONE && phase == Phase::Evening && self.shed_room(n.job, n.cart) {
+            // A logistics hauler's cart, at the end of the day, to its own center.
+            Some(n.job)
+        } else if n.cart == 2 && n.carry == 0 && n.drop == NONE && phase != Phase::Night && (!dedicated || phase != Phase::Day) {
             if n.mine_cart != NONE { Some(n.mine_cart) } else { self.cart_shed(n) }
         } else if n.cart == 1 && n.mine_cart != NONE && n.carry == 0 && n.drop == NONE {
             Some(n.mine_cart)
@@ -1496,9 +1595,10 @@ impl Game {
                     Want::Loiter(self.rounds(n, hall, false))
                 } else if resting {
                     Want::Home
-                } else if dedicated && n.cart == 0 && n.at != n.job && self.buildings[n.job as usize].as_ref().is_some_and(|b| b.goods[Cargo::Carts as usize] + b.goods[Cargo::HorseCarts as usize] > 0) {
-                    // A logistics hauler sets out with a cart from the center.
-                    Want::Hub(n.job, State::ToStore)
+                } else if let Some(shed) = (dedicated && n.cart == 0 && n.at != n.job).then(|| self.cart_for(n)).flatten() {
+                    // A logistics hauler sets out with a cart from the center
+                    // - or, with none there, a hand cart left at another store.
+                    Want::Hub(shed, State::ToStore)
                 } else if errand != NONE {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
                     Want::Hub(errand, if built { State::ToFetch } else { State::ToBuild })
@@ -1546,6 +1646,9 @@ impl Game {
                     Want::Loiter(self.rounds(n, hall, true))
                 } else if n.home != NONE {
                     Want::Home
+                } else if let Some(t) = self.tent_for(n) {
+                    // No roof of their own: their tent, in a tent city.
+                    Want::Tent(t)
                 } else if self.clock.season() == WINTER {
                     // No roof of their own: on a winter night, in out of the
                     // cold - the tavern, or else the town hall.
@@ -1564,6 +1667,20 @@ impl Game {
                     n.state = State::ToHome;
                 } else if n.at != hall && self.route_hub(n, hall) {
                     // Out in the open, or home is beyond this hub's reach: go by the hall.
+                    n.state = State::ToStore;
+                } else {
+                    self.wait(n);
+                }
+            }
+            Want::Tent(t) => {
+                if n.state == State::Tent {
+                    return;
+                }
+                let door = self.tent_door(t);
+                if n.at != NONE && door.is_some_and(|d| self.route_door(n, d)) {
+                    (n.state, n.dest) = (State::ToTent, NONE);
+                } else if n.at != hall && self.route_hub(n, hall) {
+                    // Out in the open, or the tent is beyond this hub's reach: go by the hall.
                     n.state = State::ToStore;
                 } else {
                     self.wait(n);
@@ -1670,9 +1787,13 @@ impl Game {
     }
 
     fn claim_errand(&mut self, n: &mut Npc) -> u16 {
+        // A logistics hauler only carries; while one waits for a load, the
+        // jobless leave the loads to it and build, fell or forage instead.
+        let dedicated = self.kind_of(n.job) == Some(Kind::Logistics);
+        let loads = dedicated || self.haulers_free == 0;
         // A starred site calls before anything - even away from another
         // errand, unless that is a starred site already.
-        let star = self.star_errand(n);
+        let star = self.star_errand(n).filter(|&(_, load)| if dedicated { load.is_some() } else { loads || load.is_none() });
         if (star.is_none_or(|(s, _)| s == n.site) || self.starred.contains(&n.site))
             && let Some(Some(b)) = self.buildings.get(n.site as usize)
             && ((!b.built && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
@@ -1699,14 +1820,14 @@ impl Game {
         }
         // A workplace or a site that has run out of what it works with comes
         // before any building: the nearest urgent load into one.
-        if best == NONE {
+        if best == NONE && loads {
             let into_work = |h: &Haul| h.urgent && h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| !b.kind().is_store() && !b.kind().is_home() && b.kind() != Kind::Market);
             let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b)));
             if let Some((k, from, d)) = self.hauls.iter().enumerate().filter(|(_, h)| into_work(h)).filter_map(from).min_by(|a, b| a.2.total_cmp(&b.2)) {
                 (best, best_d, haul) = (from, d, Some(k));
             }
         }
-        for &s in self.sites.iter().filter(|_| haul.is_none()) {
+        for &s in self.sites.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
             // A well, and a woodcutter's hut, are wanted before anything: they
             // count as four times as near; a wall a giant broke, eight times.
@@ -1728,7 +1849,7 @@ impl Game {
             let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b)));
             self.hauls.iter().enumerate().filter(|(_, h)| h.loads > 0 && h.urgent == urgent).filter_map(from).filter(|&(.., d)| d < within).min_by(|a, b| a.2.total_cmp(&b.2))
         };
-        if best == NONE {
+        if best == NONE && loads {
             for &p in &self.pickups {
                 let Some(b) = self.buildings[p as usize].as_ref() else { continue };
                 // One carrier per load waiting.
@@ -1743,6 +1864,7 @@ impl Game {
         }
         // Else any other load of the haulers'.
         if best == NONE
+            && loads
             && let Some((k, from, _)) = nearest_haul(false, f32::MAX)
         {
             (best, haul) = (from, Some(k));
@@ -1755,6 +1877,7 @@ impl Game {
         if let Some(Some(b)) = self.buildings.get_mut(best as usize) {
             b.builders += 1;
             n.site = best;
+            self.haulers_free -= (dedicated && self.haulers_free > 0) as usize;
         }
         best
     }
@@ -2007,13 +2130,23 @@ impl Game {
     fn route_home(&mut self, n: &mut Npc) -> bool {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
         let door = home.door_px();
+        let ok = self.route_door(n, door);
+        if ok {
+            n.dest = n.home;
+        }
+        ok
+    }
+
+    /// Plans the walk from the hub the villager stands at (or the hall, by
+    /// the map-wide field) to a door: the way from it to the hub, walked
+    /// backwards.
+    fn route_door(&mut self, n: &mut Npc, door: (f32, f32)) -> bool {
         let seed = hash2(n.id, self.clock.tick as u32, 6);
         let stood_at = self.fields.get(n.at as usize).and_then(|f| f.as_ref());
         let far = if self.hall == Some(n.at) { self.far.as_ref() } else { None };
         let ok = stood_at.is_some_and(|f| self.nav.route(f, door, door, true, seed, STRAY, &mut n.path))
             || far.is_some_and(|f| self.nav.route(f, door, door, true, seed, STRAY, &mut n.path));
         if ok {
-            n.dest = n.home;
             n.at = NONE;
             n.next = 0;
         }
@@ -2130,6 +2263,14 @@ impl Game {
                 n.state = State::Loiter;
                 self.pick_loiter_spot(n);
             }
+            State::ToTent => {
+                n.at = NONE;
+                if self.turn_in_tent(n) {
+                    n.state = State::Tent;
+                } else {
+                    (n.state, n.timer) = (State::Wait, 0);
+                }
+            }
             State::ToBuild => {
                 // A house site is no hub; the others are.
                 n.at = if self.fields.get(n.dest as usize).is_some_and(|f| f.is_some()) { n.dest } else { NONE };
@@ -2171,7 +2312,7 @@ impl Game {
                     (n.cargo, n.carry) = (cargo, take);
                 } else if n.dest == n.site && n.drop != NONE {
                     // A load to carry on: with a cart from here, if there is one.
-                    self.take_cart(n, n.dest);
+                    self.take_cart(n, n.dest, true);
                     n.carry = self.take(n.dest, n.cargo, n.capacity()) as u8;
                     if n.carry == 0 {
                         n.drop = NONE;

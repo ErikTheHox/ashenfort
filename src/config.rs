@@ -229,6 +229,11 @@ pub const CAMP_STOP: f32 = 50.0;
 pub const CAMP_ROOM: f32 = 20.0;
 pub const CAMP_FIRE_LOGS: u8 = 2;
 pub const CAMP_TREES_LEFT: u32 = 30;
+/// Groups on the road within CAMP_JOIN of each other at dusk camp together -
+/// twenty minutes' walk (100 ticks at NPC_SPEED): the group nearer the map's
+/// edge holds off looking for a clearing and joins the other's camp, as one
+/// of its guests (`Camp::guests`, up to three groups besides its own).
+pub const CAMP_JOIN: f32 = 140.0;
 pub const LOGS_DAYS: u32 = 60;
 
 // --- Old roads -------------------------------------------------------------------
@@ -567,6 +572,17 @@ pub const CAMP_HAY: u32 = 30;
 /// each WATCH_EVERY soldiers (at least WATCH_LEAST) in a ring round it,
 /// facing out; in a smaller one, WATCH_SMALL by the fire.
 pub const TENT_SLEEPS: usize = 4;
+/// A fishery's deck reaches DECK_REACH pixels each way along the water's
+/// edge from where its pier meets the water.
+pub const DECK_REACH: u32 = 25;
+/// The homeless's tent cities (`sim::tents`): TENT_PEOPLE to a tent, laid
+/// out as a company's camp round its fire; a city goes on open ground with
+/// nothing of the town within TENT_CITY_CLEAR, from TENT_CITY_FROM out to
+/// TENT_CITY_REACH from the town hall.
+pub const TENT_PEOPLE: u8 = 2;
+pub const TENT_CITY_CLEAR: f32 = 40.0;
+pub const TENT_CITY_FROM: f32 = 120.0;
+pub const TENT_CITY_REACH: f32 = 700.0;
 pub const CAMP_RING: usize = 6;
 pub const CAMP_RING_R: f32 = 14.0;
 pub const CAMP_FIRES_APART: f32 = 34.0;
@@ -1215,6 +1231,10 @@ pub const PEOPLE_PER_HUNTER: usize = 8;
 pub const TRAIL_LENGTH: usize = 40;
 
 // --- Rendering -------------------------------------------------------------
+/// If drawing the world at the finest pixels the screen allows takes more
+/// than DRAW_SLOW_MS a frame (on average), the window doubles its pixels;
+/// once it takes less than a fifth of that, it halves them again.
+pub const DRAW_SLOW_MS: f32 = 20.0;
 /// Screen pixels per world framebuffer pixel (F2 cycles).
 pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
 /// Screen pixels per UI pixel, whatever F2 is set to; each UI pixel holds

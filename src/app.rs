@@ -256,6 +256,9 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
     let mut texture: Option<Texture2D> = None;
     let mut ui_texture: Option<Texture2D> = None;
     let mut frames = 0u32;
+    // The fewest screen pixels a world pixel may be on this machine, and how
+    // long the world takes to draw at it (`DRAW_SLOW_MS`).
+    let (mut coarse, mut slow) = (1u32, 0.0f32);
     loop {
         let started = Instant::now();
         let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_)), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_))), .. });
@@ -273,9 +276,18 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
             }
         }
 
-        // The framebuffer covers the window at `scale` screen pixels per pixel.
+        // The framebuffer covers the window at `scale` screen pixels per pixel:
+        // the setting's, or in a game the view's - finer zoomed out (down to
+        // one, or as few as keep the frame within 2048 across).
         let dpi = screen_dpi_scale();
-        let scale = PIXEL_SCALES[settings.pixel] as f32;
+        let finest = ((screen_width().max(screen_height()) * dpi / 2048.0).ceil() as u32).max(1).max(coarse);
+        let scale = match &mut screen {
+            Screen::Playing { session, .. } => {
+                session.set_view(PIXEL_SCALES[settings.pixel], finest);
+                session.scale
+            }
+            _ => PIXEL_SCALES[settings.pixel],
+        } as f32;
         let fw = ((screen_width() * dpi / scale).ceil() as usize).clamp(160, 2048);
         let fh = ((screen_height() * dpi / scale).ceil() as usize).clamp(90, 2048);
         if frame.w != fw || frame.h != fh {
@@ -350,8 +362,20 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                 // (In the window a tick never waits for the background work.)
                 session.game.never_wait = true;
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
-                audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h);
-                audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, get_frame_time().min(0.1));
+                // Too slow a machine for the finest pixels: they double
+                // (DRAW_SLOW_MS) - judged only while the view is at the
+                // finest, so zooming in and out does not undo it.
+                if session.scale == finest {
+                    slow = slow * 0.95 + session.drawn_ms * 0.05;
+                    if slow > DRAW_SLOW_MS && coarse < session.pixel {
+                        (coarse, slow) = (coarse * 2, slow / 4.0);
+                    } else if slow < DRAW_SLOW_MS / 5.0 && coarse > 1 {
+                        (coarse, slow) = (coarse / 2, slow * 4.0);
+                    }
+                }
+                let view = session.view();
+                audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h, view);
+                audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, view, get_frame_time().min(0.1));
                 frames += 1;
                 // Esc found nothing to close: the game menu, the game paused behind it.
                 if session.game_menu {

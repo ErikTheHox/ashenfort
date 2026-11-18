@@ -6,12 +6,11 @@ pub mod font;
 mod font_glyphs;
 mod bubbles;
 mod life;
-pub use life::house_animals;
 mod light;
 pub mod palette;
 mod particles;
 
-use crate::config::{HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
+use crate::config::{ZOOMS, HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, Labour, NONE};
 use crate::sim::npc::{Cargo, State};
@@ -194,6 +193,27 @@ impl Camera {
         let (ox, oy) = self.origin(fw, fh);
         (((wx - ox as f32) / self.zoom as f32).floor() as i32, ((wy - oy as f32) / self.zoom as f32).floor() as i32)
     }
+}
+
+/// The views the mouse wheel steps through, nearest first, as (screen
+/// pixels to a frame pixel, world pixels to a frame pixel). Each step out
+/// shows twice the world across, as the pixel-size setting (`pixel`) with
+/// `ZOOMS` once did - but with as many pixels as the screen has: the
+/// frame's pixels shrink first, down to `finest` (one screen pixel, or more
+/// on a screen too wide for the largest frame), and only then does each
+/// stand for more of the world.
+pub fn view_ladder(pixel: u32, finest: u32) -> [(u32, i32); ZOOMS.len()] {
+    let (mut scale, mut zoom) = (pixel, 1);
+    std::array::from_fn(|k| {
+        if k > 0 {
+            if scale / 2 >= finest.max(1) {
+                scale /= 2;
+            } else {
+                zoom *= 2;
+            }
+        }
+        (scale, zoom)
+    })
 }
 
 /// Edge of the tiling noise texture; a power of two.
@@ -641,15 +661,17 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, sh
                 // From very far out every other row (or every fourth) is enough.
                 let (x0, x1) = (wx.max(0) as usize, (wx + z).min(size) as usize);
                 let mut m = 0u8;
+                // (One pass over the wear and the ground together.) An old
+                // road shows from afar like a worn one.
+                let mut road = false;
                 for yy in (wy.max(0)..(wy + z).min(size)).step_by((z as usize / 8).max(1)) {
                     let r = yy as usize * w.size + x0..yy as usize * w.size + x1;
-                    m = m.max(*w.wear[r.clone()].iter().max().unwrap_or(&0));
-                    // An old road shows from afar like a worn one.
-                    if w.ground[r].contains(&G_ROAD) {
-                        m = m.max(crate::config::WEAR_PACKED);
+                    for (&wear, &ground) in w.wear[r.clone()].iter().zip(&w.ground[r]) {
+                        m = m.max(wear);
+                        road |= ground == G_ROAD;
                     }
                 }
-                m
+                if road { m.max(crate::config::WEAR_PACKED) } else { m }
             };
             *px = world_pixel(&scene, sx as usize, sy as usize, wear);
         }

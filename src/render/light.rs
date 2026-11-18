@@ -3,6 +3,7 @@
 //! multiplied into the picture together with the ambient light and a vignette.
 
 use super::palette::Pal;
+use rayon::prelude::*;
 use super::{Camera, Frame, EMISSIVE};
 use crate::rng::hash2;
 use crate::sim::building::Kind;
@@ -155,15 +156,15 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
     }
 
     let (hx, hy) = (fw as f32 / 2.0, fh as f32 / 2.0);
-    for y in 0..fh {
-        for x in 0..fw {
-            let p = &mut frame.px[y * fw + x];
+    // (Row by row on every core: a frame one screen pixel to a pixel is big.)
+    frame.px.par_chunks_mut(fw).zip(buf.par_chunks(fw)).enumerate().for_each(|(y, (row, light))| {
+        for (x, p) in row.iter_mut().enumerate() {
             if p[3] == EMISSIVE {
                 p[3] = 255;
                 continue;
             }
             let dither = BAYER[(y & 3) * 4 + (x & 3)] / 16.0;
-            let glow = ((buf[y * fw + x].min(1.2) * BANDS + dither).floor() / BANDS).max(0.0);
+            let glow = ((light[x].min(1.2) * BANDS + dither).floor() / BANDS).max(0.0);
             // Vignette: the corners fall away into murk.
             let (dx, dy) = ((x as f32 - hx) / hx, (y as f32 - hy) / hy);
             let edge = ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0);
@@ -173,5 +174,5 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 p[k] = (p[k] as f32 * m).min(255.0) as u8;
             }
         }
-    }
+    });
 }
