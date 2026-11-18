@@ -482,10 +482,14 @@ gates, moats and bridges keep their line of text).
 - **A house**: tags - "Warm" or "Cold" (in the cold seasons with no fire), "No water", "Pantry
   empty", "Nobody lives here" - the grown-ups and children against its beds, the pantry against
   its fill, and as icons its fuel (with a bar to its fill), its water carried home (if it is far
-  from open water) and each food in its pantry.
+  from open water) and each food in its pantry. Pinned, thin green lines run from its door to where
+  each of its people works (since 2026-11-18).
 - **A building site**: "Built 40%", what holds it up in red ("Waiting for wood"), how many are
   building, what it still takes, the wood felled on the site; its wood and stone on hand as icons
-  with bars to what its next stretch takes.
+  with bars to what its next stretch takes. Pinned, a star at its top right (since 2026-11-18):
+  clicked, the site is starred and its card tags it "Priority 1", 2, ... in the order starred;
+  clicked again, the star goes. Free hands build the starred sites before any other, the first
+  starred first, and bring them what they lack before any other load (see below).
 - **Any other building**: tags - "At work 1/2" (green: those at work there just now, against its
   places; since 2026-11-18 nobody counts at night or at supper, which shows "Off work 0/2"),
   "Idle 0/2", "Not needed now 0/2" (the town plan let its people go), "Nobody works here", "Short of
@@ -575,8 +579,12 @@ holds less stone than its target. In a village built by the headless `ui` scenar
 days 34 of 94 villagers are free (21 of 97 before), with wood at 450 against a target of about 376
 (751 before).
 
-Whoever has free hands takes the nearest urgent load into a workplace or a site that has run out
-before any building work; otherwise the nearest load, an urgent one counting as four times as near; at
+A starred site (its card's star) comes before everything: whoever has free hands builds the first
+starred site that has room for another builder and wood or stone to build with, else carries it
+the nearest load it waits for - then the next starred site - and a builder at an unstarred site
+leaves it while one calls; a starred site's wood and stone are kept full, always urgently. Its
+star goes once it stands. People at their jobs keep working. Otherwise, whoever has free hands
+takes the nearest urgent load into a workplace or a site that has run out before any building work; otherwise the nearest load, an urgent one counting as four times as near; at
 most four loads are set out at a time between two stores. Free hands are the villagers without a
 trade, the logistics center's haulers, and the crew of any workplace that has nothing to do - its production target met, its yard
 full, or nothing to work on - until the town plan lets them go. Such a crew carries out what its own workplace has made before it
@@ -597,7 +605,7 @@ delivered to (any store with room for carts).
 
 A hand cart is a planked bed four pixels square on two wheels, its shafts in the hauler's hands.
 A horse cart's bed is nine long and five wide on four wheels, its horse nine long before it, the
-driver leading. The load shows in the bed: logs, lumps of stone, coal or ore, sacks. Carts are
+driver riding it (since 2026-11-18; settlers' wagons the same). The load shows in the bed: logs, lumps of stone, coal or ore, sacks. Carts are
 drawn at any angle and follow the road round its bends. Carts in a store stand beside it, two
 hand carts on one side and a horse cart on the other, where there is room.
 

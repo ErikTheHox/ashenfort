@@ -28,12 +28,16 @@ pub(super) struct Card {
     pub per_row: usize,
     pub footer: String,
     pub pinned: bool,
+    /// A site's star, on its pinned card (true: starred - built first).
+    pub star: Option<bool>,
 }
 
 /// A cell's size: the icon, its figure beside it, a fill bar under that.
 const CELL_W: i32 = art::ICON + 2 + 4 * CHAR_W + 3;
 const CELL_H: i32 = art::ICON + 3;
 
+/// A site's star, seven pixels square.
+const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
 /// Ink for the bars and marks on the parchment.
 const BAR_BACK: [u8; 3] = [178, 150, 108];
 const BAR_FILL: [u8; 3] = [86, 112, 58];
@@ -59,10 +63,23 @@ impl Card {
     /// The card's width and height, its frame included.
     pub fn size(&self) -> (i32, i32) {
         let tags = self.tags.iter().map(|(t, _)| text_width(t) + 2 * CHAR_W).sum::<i32>();
-        let text = [text_width(&self.title), tags, text_width(&self.footer)].into_iter().chain(self.lines.iter().map(|(l, _)| text_width(l))).max().unwrap_or(0);
+        let star = if self.star.is_some() { STAR.len() as i32 + 2 * CHAR_W } else { 0 };
+        let text = [text_width(&self.title) + star, tags, text_width(&self.footer)].into_iter().chain(self.lines.iter().map(|(l, _)| text_width(l))).max().unwrap_or(0);
         let grid = self.per_row.min(self.cells.len()) as i32 * CELL_W;
         let footer = if self.footer.is_empty() { 0 } else { LINE + 2 };
         (text.max(grid) + 2 * self.pad(), self.cells_top() + self.rows() * CELL_H + footer + 2 * self.pad() - 3)
+    }
+
+    /// Where the star is drawn, for a card drawn at (x, y): its top left.
+    fn star_spot(&self, x: i32, y: i32) -> (i32, i32) {
+        (x + self.size().0 - self.pad() - STAR.len() as i32, y + self.pad())
+    }
+
+    /// Is (mx, my) on the star (with a pixel or two round it), for a card drawn at (x, y)?
+    pub fn star_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
+        let (sx, sy) = self.star_spot(x, y);
+        let n = STAR.len() as i32;
+        self.star.is_some() && (sx - 2..sx + n + 2).contains(&mx) && (sy - 2..sy + n + 2).contains(&my)
     }
 
     /// The cell at (mx, my), for a card drawn at (x, y).
@@ -154,7 +171,7 @@ impl Session {
             }
             // (A garrison's pinned card leaves room at the left for its panel.)
             let per_row = if !pinned { 5 } else if crate::sim::war::is_garrison(kind) { 4 } else { 6 };
-            return Some(Card { title: title.to_string(), tags, lines, cells, per_row, footer: footer.to_string(), pinned });
+            return Some(Card { title: title.to_string(), tags, lines, cells, per_row, footer: footer.to_string(), pinned, star: None });
         }
         if kind.is_home() {
             let (beds, grown) = kind.beds();
@@ -195,7 +212,7 @@ impl Session {
             }
             cells.extend(Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None }));
             let footer = if pinned { "CLICK AGAIN TO CLOSE" } else { "CLICK TO PIN" };
-            return Some(Card { title: kind.name().to_string(), tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned });
+            return Some(Card { title: kind.name().to_string(), tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned, star: None });
         }
         Some(self.work_card(b, i, tags, pinned))
     }
@@ -227,8 +244,13 @@ impl Session {
         if b.felled > 0 {
             lines.push((format!("{} WOOD FELLED ON THE SITE", b.felled), DIM));
         }
+        // Pinned, a star to click: starred, it is built before the rest.
+        let rank = self.game.starred.iter().position(|&s| s == i);
         let footer = if pinned { "CLICK AGAIN TO CLOSE" } else { "CLICK TO PIN" };
-        Card { title: format!("{} SITE", kind.name()), tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned }
+        if let Some(k) = rank {
+            tags.insert(0, (format!("PRIORITY {}", k + 1), GOOD));
+        }
+        Card { title: format!("{} SITE", kind.name()), tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned, star: pinned.then_some(rank.is_some()) }
     }
 
     /// Any other building at work: who works there, what it has to work on,
@@ -311,7 +333,7 @@ impl Session {
         let footer = if pinned { "CLICK AGAIN TO CLOSE" } else { "CLICK TO PIN" };
         // The title as the line has it (a watermill, a water source).
         let title = title.split(' ').take_while(|w| !w.contains('/')).collect::<Vec<_>>().join(" ");
-        Card { title, tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned }
+        Card { title, tags, lines, cells, per_row: 5, footer: footer.to_string(), pinned, star: None }
     }
 
     /// Where the pinned card is drawn: at the right, under the top bar.
@@ -332,6 +354,18 @@ impl Session {
         }
         let (px, mut py) = (x + card.pad(), y + card.pad());
         text(frame, px, py, &card.title, ink(INK));
+        // A site's star: gold when starred, faded when not.
+        if let Some(on) = card.star {
+            let (sx, sy) = card.star_spot(x, y);
+            let colour = if on { [222, 168, 48] } else { [176, 148, 108] };
+            for (r, row) in STAR.iter().enumerate() {
+                for (c, ch) in row.chars().enumerate() {
+                    if ch == '#' {
+                        frame.put(sx + c as i32, sy + r as i32, colour);
+                    }
+                }
+            }
+        }
         py += LINE;
         if !card.tags.is_empty() {
             let mut tx = px;
