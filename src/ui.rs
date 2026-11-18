@@ -1303,7 +1303,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["MANNED BY ITS OWN CREW (STAFF TOWER), BOWMEN POSTED BY IT, OR THE GUARDS", "4 BOWS ON TOP, HALF AS FAR AGAIN - SET BY A WALL, IT GOES ONTO IT"],
-        Kind::Ballista => &["TWO GUARDS WORK IT: A BOLT AT THE NEAREST GIANT, ELSE AT THE NEAREST OF THE DEAD - TWICE A BOW'S REACH", "A BOLT STRIKES FOR 10 (A GIANT TAKES 40) - BOLTS FROM THE ARROWSMITH, CARRIED TO IT"],
+        Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, TWICE A BOW'S REACH: 10 (A GIANT TAKES 40)"],
         _ => &[],
     };
     lines.iter().map(|l| l.to_string()).collect()
@@ -2399,7 +2399,11 @@ impl Session {
             },
             Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
-            Kind::Ballista => format!("BALLISTA - {} OF {BALLISTA_CREW} GUARDS AT IT{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(BALLISTA_CREW)),
+            Kind::Ballista => {
+                let at = g.soldiers.iter().filter(|s| s.visible() && g.ballista_at(s.x, s.y) == index).count();
+                let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
+                format!("BALLISTA - {by}, {at} OF {BALLISTA_CREW} AT IT{held}")
+            }
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),

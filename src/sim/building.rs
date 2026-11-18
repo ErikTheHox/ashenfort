@@ -978,6 +978,10 @@ impl Kind {
             // (And bows for a crew of its own.)
             Kind::Tower if cargo == super::npc::Cargo::Bows as usize => TOWER_ARCHERS as u32,
             Kind::Ballista if cargo == super::npc::Cargo::Bolts as usize => BALLISTA_BOLTS,
+            // (And two days' meals for a crew of its own, who eat from it.)
+            Kind::Tower | Kind::Ballista if matches!(super::npc::Cargo::ALL[cargo], super::npc::Cargo::Food | super::npc::Cargo::Bread | super::npc::Cargo::Fish | super::npc::Cargo::Meat) => {
+                2 * if self == Kind::Tower { TOWER_ARCHERS } else { BALLISTA_CREW } as u32
+            }
             // A camp's wood pile keeps a little firewood.
             Kind::WoodPile if cargo == super::npc::Cargo::Wood as usize => CAMP_WOOD,
             // A camp's horse pen keeps hay for its riders' horses.
