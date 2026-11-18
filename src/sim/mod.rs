@@ -207,10 +207,12 @@ pub struct Game {
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
     pub raids: bool,
-    /// Villagers and soldiers the dead have killed, and buildings burnt down.
+    /// Villagers and soldiers the dead have killed, buildings burnt down,
+    /// and buildings and wall sections giants have smashed.
     pub killed: u32,
     pub fallen: u32,
     pub burnt: u32,
+    pub smashed: u32,
     pub hall: Option<u16>,
     /// Buildings still under construction.
     pub sites: Vec<u16>,
@@ -435,6 +437,7 @@ impl Game {
             killed: 0,
             fallen: 0,
             burnt: 0,
+            smashed: 0,
             hall: None,
             sites: Vec::new(),
             autonomy: true,
@@ -1343,6 +1346,7 @@ impl Game {
             serial: self.next_serial,
             style,
             built: false,
+            broken: false,
             progress: 0,
             builders: 0,
             heat: 0,
@@ -1607,6 +1611,7 @@ impl Game {
     pub fn finish(&mut self, idx: u16) {
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
         b.built = true;
+        b.broken = false;
         b.progress = b.kind().build_work();
         b.builders = 0;
         b.since = self.clock.day();

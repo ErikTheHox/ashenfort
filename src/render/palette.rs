@@ -184,6 +184,7 @@ impl Pal {
         mat[M_BANNER as usize] = [150, 40, 38];
         mat[M_ASH as usize] = [44, 40, 40];
         mat[M_SITE as usize] = [104, 86, 62];
+        mat[M_TRENCH as usize] = [92, 74, 54];
         mat[M_FRAME as usize] = [150, 120, 78];
         mat[M_LOGS as usize] = [136, 100, 62];
         mat[M_HIDE as usize] = [188, 166, 132];

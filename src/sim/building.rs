@@ -2193,7 +2193,7 @@ impl Pose {
             } else if self.kind.laid() {
                 // A wall going up: a trench dug along its line, the stakes
                 // set in it one by one - no frame round it.
-                M_SITE
+                M_TRENCH
             } else if rim {
                 M_FRAME
             } else {
@@ -2880,6 +2880,9 @@ pub struct Building {
     /// Ticks it has been on fire (0: not burning), and what the bucket line
     /// has thrown on the fire so far.
     pub burning: u32,
+    /// A wall's section or a gatehouse a giant knocked down: a site again,
+    /// raised before any other (`Game::batter`).
+    pub broken: bool,
     pub quench: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).

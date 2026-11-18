@@ -1611,6 +1611,22 @@ Answered:
   Old saves: Refused (Recommended)
   Start-up: Title menu first (Recommended)
 
+2026-11-18 12:31 UTC
+what is next
+
+2026-11-18 12:34 UTC
+lets continue with the wall breaking enemy, maybe a giant, that clubs the wall. balistas to kill it, all damage types still works
+
+2026-11-18 12:38 UTC
+Answered:
+  Giant raids: make them part of the composition from the 4th, can just be a percentage so its not garanteed on the next, but multiple will be able to spawn and every wave after a white.
+  Ballista: Its own small building (Recommended)
+  Bolts: Bolts made by the arrowsmith (Recommended)
+  Repairs: Builders by themselves (Recommended)
+
+2026-11-18 12:38 UTC
+no npc will repair if the enemy is close to the repair site
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -1710,3 +1726,4 @@ Answered:
 2026-11-18 12:27 UTC  PR #64: The game menu on Esc, settings and key bindings
 2026-11-18 12:35 UTC  PR #65: Town plan, phase 4: the nearer worker takes over
 2026-11-18 12:50 UTC  PR #66: Carts, phase 1: a bigger logistics center
+2026-11-18 12:58 UTC  PR #67: Giants: wall-breakers among the dead; broken walls raised again
