@@ -373,6 +373,17 @@ sorted by home-to-work distance - for every kind but the hall and the market.
   each is left). `plan_places` scales each industry's places to its group's share before handing
   them to its buildings. `free_hands` keeps out workers at unplanned trades ranked ahead of every
   planned trade in the work order, so promoting a trade still draws people to it.
+- **What arms take:** `plan_places` first works out `Game::plan_extra` (`war_inputs`): for each
+  arm the weaponsmiths' and arrowsmiths' wants (`arm_wants`, already times the war focus) are
+  short of, its wood, iron and coal, and for that iron its ore and coal; `target` adds it to
+  those aims. Worked out once a pass, not per call: `arm_wants` walks the garrisons.
+- **Founding:** `plan_short` lists the kinds to found another of - an aim held under half its
+  target with every one of its makers built and full (food: the hunters' lodges and foragers'
+  huts, docks not counted, as they freeze; coal: the coal mines, as a burning kiln lets its burner
+  go - a charcoal burner is founded if no mine can be), and the smiths whose arms are under half
+  their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
+  villagers with a home for its places and wood (and stone) for it, with the usual founders
+  (`found_lodge`, `found_mine`, `found_at` the iron mines or the stores).
 - **Forecast:** `Game::forecast` gives each group's `Outlook` (holds, target, yesterday's change
   from `flow_yesterday`, working, wanted, got) from the shares as set now. The panel
   (`Session::plan_panel` in `ui/army.rs`, drawn with the garrison panel's pieces) shows it while
