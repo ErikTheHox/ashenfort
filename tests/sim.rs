@@ -2046,7 +2046,11 @@ fn villagers_set_up_market_stalls_in_pairs_among_the_houses() {
     let at: Vec<(f32, f32)> = stalls.iter().map(|b| (b.pose.x, b.pose.y)).collect();
     assert!(side_by_side, "two side by side: {at:?}");
     let homes: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
-    assert!(stalls.iter().all(|b| homes.iter().any(|h| (h.0 - b.pose.x).hypot(h.1 - b.pose.y) < 45.0)), "close among the houses");
+    // (Each stall close to a house - or beside its pair, which is: a pair
+    // stands side by side, so the second can be a stall's width further out.)
+    let near_home = |p: (f32, f32)| homes.iter().any(|h| (h.0 - p.0).hypot(h.1 - p.1) < 45.0);
+    let by_pair = |p: (f32, f32)| at.iter().any(|&q| q != p && (q.0 - p.0).hypot(q.1 - p.1) < 17.0 && near_home(q));
+    assert!(at.iter().all(|&p| near_home(p) || by_pair(p)), "close among the houses: {at:?}");
 }
 
 /// Nothing in the village teleports: from one tick to the next nobody -
