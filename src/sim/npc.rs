@@ -2122,7 +2122,7 @@ impl Game {
             (x, y)
         } else {
             let earlier = spots[..si].iter().rev().map(|s| pose.yard_point(place(s)));
-            let route = pose.kind.route().iter().rev().map(|&(u, v)| pose.world(u, v));
+            let route = pose.route().iter().rev().map(|&(u, v)| pose.world(u, v));
             earlier.chain(route).find(|&p| self.clear_walk((n.x, n.y), p)).unwrap_or((x, y))
         };
         (n.tx, n.ty) = (x, y);

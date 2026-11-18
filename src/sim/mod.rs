@@ -1251,7 +1251,8 @@ impl Game {
     /// section with its own pixels (`piece`).
     pub(crate) fn place_with(&mut self, pose: Pose, door: Option<(u16, u16)>, piece: Option<Box<wall::Piece>>) -> Result<u16, &'static str> {
         // (Its layout, where it has several, by the ground.)
-        let pose = if door.is_none() { self.fit_layout(pose) } else { pose };
+        // (A layout already chosen - the ghost's, a span set - is kept.)
+        let pose = if door.is_none() && pose.span == 0 { self.fit_layout(pose) } else { pose };
         let door = match door {
             Some(d) => d,
             None => self.check_place(&pose)?,

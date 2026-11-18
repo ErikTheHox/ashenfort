@@ -39,6 +39,10 @@ pub enum Act {
     Dig,
     /// A knife drawn in short strokes toward the body: fletching.
     Whittle,
+    /// A long paddle pushed in and drawn out: a baker's peel at the oven.
+    Peel,
+    /// Both hands pressed down and drawn back: kneading.
+    Knead,
 }
 
 /// What a soldier carries: nothing, a spear with a shield on the left arm,
@@ -71,6 +75,8 @@ impl Act {
             Act::Scrape => (SCRAPE.len() as u32, 6.0),
             Act::Dig => (DIG.len() as u32, 3.0),
             Act::Whittle => (WHITTLE.len() as u32, 5.0),
+            Act::Peel => (PEEL.len() as u32, 2.0),
+            Act::Knead => (KNEAD.len() as u32, 4.0),
         }
     }
 }
@@ -114,6 +120,8 @@ const STIR: [(i32, i32, i32); 4] = [(1, 1, 3), (0, 1, 3), (-1, 1, 3), (0, 1, 2)]
 const SCRAPE: [(i32, i32, i32); 2] = [(1, 1, 2), (-1, 1, 2)];
 const DIG: [(i32, i32, i32); 3] = [(0, 1, 3), (0, 1, 2), (1, 0, 3)];
 const WHITTLE: [(i32, i32, i32); 2] = [(0, 1, 2), (0, 1, 1)];
+const PEEL: [(i32, i32, i32); 2] = [(0, 1, 5), (0, 1, 3)];
+const KNEAD: [(i32, i32, i32); 2] = [(0, 1, 1), (0, 1, 2)];
 
 const SKIN: Rgb = [204, 164, 124];
 const SHIELD: Rgb = [150, 44, 40];
@@ -157,6 +165,8 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
         Act::Scrape => Some(SCRAPE[f.step as usize % SCRAPE.len()]),
         Act::Dig => Some(DIG[f.step as usize % DIG.len()]),
         Act::Whittle => Some(WHITTLE[f.step as usize % WHITTLE.len()]),
+        Act::Peel => Some(PEEL[f.step as usize % PEEL.len()]),
+        Act::Knead => Some(KNEAD[f.step as usize % KNEAD.len()]),
         _ => None,
     };
     // Walking empty-handed, the arms swing in turn: one hand forward and the
@@ -197,7 +207,8 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
                 // The hand, and the seed flying from it.
                 Act::Sow if tip => SEED,
                 Act::Sow => SKIN,
-                Act::Pump | Act::Crank | Act::Stir => SHAFT,
+                Act::Pump | Act::Crank | Act::Stir | Act::Peel => SHAFT,
+                Act::Knead => SKIN,
                 Act::Saw | Act::Scrape => STEEL,
                 _ if tip => STEEL,
                 _ => SHAFT,
