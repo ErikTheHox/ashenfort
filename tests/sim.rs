@@ -2183,6 +2183,7 @@ fn a_war_stable_raises_mounted_raiders() {
     use final_defense::sim::war::{Arm, Duty, Order};
     let mut game = Game::with_world(World::blank(2048), 52);
     game.autonomy = false;
+    game.camping = false;
     let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
     for y in [960.0, 990.0, 1060.0, 1090.0] {
         game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
@@ -3817,4 +3818,45 @@ fn a_camp_that_stays_grows_and_rots_when_left() {
     assert!(half > 0.3 && half < 0.7, "half rotted halfway: {half}");
     run(&mut game, DAY_TICKS * CAMP_ROT_DAYS / 2 + DAY_TICKS);
     assert_eq!(old(&game), None, "rotted away and gone");
+}
+
+/// Riders make camp with a horse pen beside the kitchen tent; haulers bring
+/// it hay, and their horses are fed from it.
+#[test]
+fn riders_camp_with_a_horse_pen() {
+    use final_defense::sim::war::Arm;
+    let mut game = Game::with_world(World::blank(2048), 98);
+    game.autonomy = false;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Hay, 200);
+    game.set_stock(Cargo::Wood, 200);
+    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20)] {
+        game.put(g, c, n);
+    }
+    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
+    game.coin = 2_000;
+    game.apply(Command::Rally(g, Some((950.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 4)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.soldiers.len() == 4 && game.soldiers.iter().all(|s| s.arm == Arm::Raider), "four raiders out");
+    to_midnight(&mut game);
+    run(&mut game, DAY_TICKS / 4);
+    let camp = game.war_camps.first().expect("a camp");
+    let pens: Vec<u16> = camp.built(Kind::HorsePen).collect();
+    assert_eq!(pens.len(), 1, "a horse pen");
+    to_midnight(&mut game);
+    run(&mut game, 10);
+    let hay = game.buildings[pens[0] as usize].as_ref().unwrap().goods[Cargo::Hay as usize];
+    assert!(hay > 0, "hay hauled out to the pen");
+    // (No trees here: the firewood came by hauler.)
+    let camp = game.war_camps.first().unwrap();
+    assert!(camp.built(Kind::CampFire).all(|f| game.buildings[f as usize].as_ref().unwrap().heat > 0), "the fire lit with wood hauled out");
+    assert!(game.soldiers.iter().all(|s| s.horse_fed), "the horses fed");
 }

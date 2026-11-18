@@ -118,7 +118,14 @@ other castle-building games; the rules are our own.
         on it - a meal and water a day, or they go hungry, and starve after four days - and
         riders' horses eat its hay. It is the only place a bowman out with the company refills
         their quiver: they never walk off to a store elsewhere.
-      - The **wood pile** keeps 8 wood. Each fire burns one a night, lit when the soldiers turn in.
+      - The **wood pile** keeps 10 wood (a hauler's load). Each fire burns one a night, lit when
+        the soldiers turn in.
+      - A company with riders also gets a **horse pen** beside the kitchen tent for every 12 of
+        them: stakes round trodden ground and a hay rack. It keeps 40 hay, which haulers bring;
+        the horses eat from it (then from the kitchen tent), and stand in it while their riders
+        sleep.
+    - **Growing:** a company that has grown past its camp's tents (recruits still coming in)
+      strikes it the next evening and pitches a bigger one.
     - **Pitching:** the soldiers pitch it themselves, piece by piece, the kitchen tent and wood
       pile first: a soldier walks to a piece, fells the trees on its ground first (40 ticks a
       tree), then pitches it (40 ticks), and carries the wood felled to the pile. No villager

@@ -1,6 +1,6 @@
 # Camps and towers (plan)
 
-Status: planned 2026-11-18; phases 1 (the camp) and 2 (a camp that stays) built 2026-11-18; phases 3 and 4 to come.
+Status: planned 2026-11-18; phases 1 (the camp), 2 (a camp that stays) and 3 (horse pens) built 2026-11-18; phase 4 to come.
 
 The owner's ask (2026-11-18, verbatim in `chat-history.txt`): soldiers stay with their company
 till the player dismisses them, and at night the company makes a camp - tents round camp fires,
@@ -43,7 +43,7 @@ group.
     fire, none on another.
   - **Kitchen tent:** the store (the old field camp, with a new look). It holds food, water,
     arrows and hay, which haulers bring.
-  - **Wood pile:** one square, keeping 8 wood for the fires.
+  - **Wood pile:** one square, keeping 10 wood for the fires (a hauler's load).
   - **Camp fires:** small rings of stones, not the town's fire pits, lit at night while there is
     wood.
 - **Pitching.** Each soldier takes a piece, walks to it and pitches it in moments

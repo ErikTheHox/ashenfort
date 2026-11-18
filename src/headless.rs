@@ -864,16 +864,38 @@ pub fn run(args: &Args) {
                 game.put(g, c, 30);
             }
             game.coin = 3000;
+            // Six raiders from a war stable, posted to the south (raised
+            // first), and the spearmen.
+            let stable = game.place_built(Pose { mirror: false, span: 0, kind: Kind::WarStable, x: 680.5, y: 1300.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
+            if let Some(h) = game.hall.and_then(|h| game.buildings[h as usize].as_mut()) {
+                h.horses = 8;
+            }
+            game.set_stock(Cargo::Hay, 200);
+            game.set_stock(Cargo::Wood, 300);
+            for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20)] {
+                game.put(stable, c, n);
+            }
+            let _ = game.apply(crate::sim::Command::Rally(stable, Some((950.0, 1300.0))));
+            let _ = game.apply(crate::sim::Command::Hire(stable, 6));
+            for _ in 0..3 * DAY_TICKS {
+                if game.soldiers.len() >= 6 {
+                    break;
+                }
+                game.tick();
+            }
+            while game.clock.day_frac() < 0.3 || game.clock.day_frac() > 0.35 {
+                game.tick();
+            }
             let _ = game.apply(crate::sim::Command::Rally(g, Some((900.0, 1024.0))));
             let _ = game.apply(crate::sim::Command::Hire(g, 24));
             let mut frame = Frame::new(240, 135);
-            let cam = |game: &Game| {
-                let c = game.war_camps.first().map_or((860.0, 1024.0), |c| c.centre);
-                Camera { x: (c.0 + 900.0) / 2.0, y: c.1, zoom: 1 }
-            };
-            let mut shot = |game: &Game, name: &str, frame: &mut Frame| {
+            // The spearmen's company and its camp (the raiders' is elsewhere).
+            let spears = game.companies.iter().find(|c| c.home == g).map_or(0, |c| c.id);
+            let site = |game: &Game| game.camp_of(spears).map(|k| game.war_camps[k].centre);
+            let cam = |c: (f32, f32)| Camera { x: (c.0 + 900.0) / 2.0, y: c.1, zoom: 1 };
+            let mut shot = |game: &Game, cam: Camera, name: &str, frame: &mut Frame| {
                 for _ in 0..10 {
-                    renderer.render(game, &cam(game), frame, 0.1);
+                    renderer.render(game, &cam, frame, 0.1);
                 }
                 save_png(frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
             };
@@ -881,34 +903,35 @@ pub fn run(args: &Args) {
             let day = game.clock.day();
             while game.clock.day() == day {
                 game.tick();
-                let built = game.war_camps.first().map_or(0, |c| c.pieces.iter().filter(|p| p.built.is_some()).count());
+                let built = game.camp_of(spears).map_or(0, |k| game.war_camps[k].pieces.iter().filter(|p| p.built.is_some()).count());
                 if !pitching && built >= 3 {
                     pitching = true;
-                    shot(&game, "warcamp_pitching", &mut frame);
+                    shot(&game, cam(site(&game).unwrap_or((860.0, 1024.0))), "warcamp_pitching", &mut frame);
                 }
             }
-            shot(&game, "warcamp_night", &mut frame);
+            let at = site(&game).unwrap_or((860.0, 1024.0));
+            shot(&game, cam(at), "warcamp_night", &mut frame);
+            // The raiders' camp the same night, their horses in its pen.
+            if let Some(c) = game.war_camps.iter().find(|c| game.company(c.company).is_some_and(|k| k.home == stable)) {
+                shot(&game, Camera { x: c.centre.0, y: c.centre.1, zoom: 1 }, "warcamp_riders", &mut frame);
+            }
             while game.clock.day_frac() < 0.4 {
                 game.tick();
             }
-            shot(&game, "warcamp_morning", &mut frame);
+            shot(&game, cam(at), "warcamp_morning", &mut frame);
             // Its fifth day: fenced, its watchtowers up, clutter about.
-            let day0 = game.war_camps.first().map_or(0, |c| c.day);
+            let day0 = game.camp_of(spears).map_or(0, |k| game.war_camps[k].day);
             while game.clock.day() < day0 + CAMP_TOWER_DAY || game.clock.day_frac() < 0.5 {
                 game.tick();
             }
-            shot(&game, "warcamp_day5", &mut frame);
+            shot(&game, cam(at), "warcamp_day5", &mut frame);
             // Moved off, the camp left behind, half rotted away.
-            if let Some(c) = game.companies.first().map(|c| c.id) {
-                let _ = game.apply(crate::sim::Command::Move(c, (1000.0, 1250.0)));
-            }
+            let _ = game.apply(crate::sim::Command::Move(spears, (1000.0, 1250.0)));
             for _ in 0..DAY_TICKS * CAMP_ROT_DAYS / 2 {
                 game.tick();
             }
-            shot(&game, "warcamp_left", &mut frame);
-            if let Some(c) = game.war_camps.first() {
-                println!("  {} soldiers; camp of {} pieces, {} standing, {} watch posts", game.soldiers.len(), c.pieces.len(), c.pieces.iter().filter(|p| p.built.is_some()).count(), c.posts.len());
-            }
+            shot(&game, cam(at), "warcamp_left", &mut frame);
+            println!("  {} soldiers; {} camps", game.soldiers.len(), game.war_camps.len());
         }
         "camp" => {
             // Ten settlers with their wagon on the road by day; and a group

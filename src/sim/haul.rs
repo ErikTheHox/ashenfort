@@ -179,7 +179,7 @@ impl Game {
         // A logistics center gathers carts, horse carts and hay for its
         // haulers; an armory arms and armour, an arrow supply arrows, and a
         // garrison its soldiers' kit and food.
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile)) {
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)) {
             for g in 0..GOODS {
                 // A war stable gathers only the kit of the troop it trains.
                 let other_kit = b.kind() == Kind::WarStable && !super::war::stable_wants(b.troop, Cargo::ALL[g]);
@@ -252,7 +252,7 @@ impl Game {
                 let empty = due[t] < load && !READY_FOOD.contains(&c);
                 // Soldiers live on their store alone: theirs is filled from
                 // any store with plenty, not only once it is empty.
-                let military = matches!(tb.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp | Kind::Tower | Kind::WoodPile);
+                let military = matches!(tb.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp | Kind::Tower | Kind::WoodPile | Kind::HorsePen);
                 if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
                     continue;
                 }
@@ -274,7 +274,7 @@ impl Game {
             for s in 0..stores.len() {
                 let (si, sb) = stores[s];
                 // (A camp left behind is emptied to the last, to be taken down.)
-                let least = if matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile) { 1 } else { SLOT_UNITS as u32 };
+                let least = if matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile | Kind::HorsePen) { 1 } else { SLOT_UNITS as u32 };
                 if sb.flow[g] != Flow::Empty || left[s] < least {
                     continue;
                 }
