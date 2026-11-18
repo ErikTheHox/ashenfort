@@ -1656,3 +1656,4 @@ Answered:
 2026-11-18 11:05 UTC  PR #54: Buildings life: a dock's smokehouse
 2026-11-18 11:14 UTC  PR #56: Fix a slow tick: errands looked at every unfetchable load
 2026-11-18 11:25 UTC  PR #57: Town plan, phase 1: soft targets, workers let go, present workers on the cards
+2026-11-18 11:41 UTC  PR #58: Hunting and leather: the hunter's lodge, the tannery, leather armour from leather
