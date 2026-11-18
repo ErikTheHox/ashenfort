@@ -1570,3 +1570,4 @@ Soldiers in a garisson, shall never ever leav the garison unless dismissed by th
 2026-11-18 08:02 UTC  PR #38: Chat history: session 531b34f1 up to date
 2026-11-18 08:23 UTC  PR #39: Camps, phase 1: companies make camp at night
 2026-11-18 08:33 UTC  PR #41: World gen phase 1: mountains anywhere, the valley dropped
+2026-11-18 08:46 UTC  PR #42: World gen phase 2: fjord coast
