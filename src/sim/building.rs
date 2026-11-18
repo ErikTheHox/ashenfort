@@ -3053,8 +3053,11 @@ pub struct Building {
     pub off: u64,
     /// A charcoal kiln: ticks left to burn (0: not burning).
     pub kiln: u32,
-    /// Where a woodcutter's or forager's people have worked lately.
+    /// Where a woodcutter's or forager's people have worked lately (for a
+    /// forester's hut, the spots felled and not yet planted again).
     pub trail: Vec<(u16, u16)>,
+    /// A forester's hut plants today rather than fells (`Game::plan_forestry`).
+    pub planting: bool,
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: milk, meat, hides, honey, yarn.
     pub yard: [u8; 6],

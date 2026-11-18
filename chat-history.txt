@@ -1997,6 +1997,11 @@ Why does the "logistic center" still have 0 workers during the day when people a
 2026-11-18 21:30 UTC
 Test it with only carts, test  it only with hourses with carts, test it only with people, and all at the same time. if not all of this is suppoerted then implement it. this building should move items, if some one is now "working" then they should be in this building this is a key feature building, probalbty the most imprtant one of all as it should relive "unemployed" from some work. so refrasing this is a key building! test it as such!
 
+2026-11-18 22:11 UTC
+comit push and continue with this: If ther is only a spear / sword garison then those should be targeted first, weapns always before armor 10 wapons in storage befor any armor is produced, unless ther si already soldiers and multiple producers.
+still the haulers does not work, create a test for the haulers or logistic building they are key. if ther is no test alrady. why cant they work!
+Do "foresters" plant trees, they used to be called wood cuters, unless that has been lsot. foresetsd shoukld cut, then plant after doing some larger areas, one job per day, either cut on day or plant. Think on this 2 cutting days on planting , unless some rule on global wood storage or local wood storage rules are meet. plan, decide how can we make this feal natural.
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2112,3 +2117,4 @@ Test it with only carts, test  it only with hourses with carts, test it only wit
 2026-11-18 22:17 UTC  PR #111: Zoomed out, the world keeps its pixels
 2026-11-18 22:27 UTC  PR #112: Performance phase 1: no stalls, figures once a tick, a frame budget; the game's purpose in CLAUDE.md
 2026-11-18 22:37 UTC  PR #113: Top bar sorted: basics, and food, arms and goods as groups
+2026-11-18 22:43 UTC  PR #114: Haulers stop circling for horseless carts; weapons before armour; foresters plant on their own days

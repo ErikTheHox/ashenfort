@@ -1179,7 +1179,11 @@ impl Game {
     /// kit for every place free in them, up to KIT_STOCK a garrison, the
     /// arrows to fill every bowman's quiver, and armour for every soldier
     /// without (iron for spearmen, leather for bowmen) - but nothing with
-    /// iron in it while there is not the iron, or the coal, for it.
+    /// iron in it while there is not the iron, or the coal, for it. Weapons
+    /// come before armour: on a tie a weapon before a shield, a shield before
+    /// armour; and no armour at all till the stores hold ARMOUR_AFTER_WEAPONS
+    /// weapons, unless there are soldiers already and more than one workshop
+    /// making weapons.
     pub fn armament(&self, smith: Kind) -> Option<Cargo> {
         self.armament_but(smith, 0)
     }
@@ -1188,6 +1192,11 @@ impl Game {
     pub fn armament_but(&self, smith: Kind, off: u64) -> Option<Cargo> {
         let wants = self.arm_wants(smith);
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
+        let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
+        let rank = |c: Cargo| if armour(c) { 0 } else if c == Cargo::Shields { 1 } else { 2 };
+        let weapons: u32 = [Cargo::Spears, Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
+        let makers = self.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Weaponsmith | Kind::Arrowsmith)).count();
+        let armour_now = weapons >= ARMOUR_AFTER_WEAPONS || (!self.soldiers.is_empty() && makers > 1);
         wants
             .into_iter()
             .filter(|&(c, want)| {
@@ -1196,9 +1205,9 @@ impl Game {
                     Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
                     _ => true,
                 };
-                self.arm_held(c) < want && self.stock(c) < self.rooms[c as usize] && metal && off & (1 << c as u64) == 0
+                self.arm_held(c) < want && self.stock(c) < self.rooms[c as usize] && metal && off & (1 << c as u64) == 0 && (armour_now || !armour(c))
             })
-            .max_by(|a, b| short(a).total_cmp(&short(b)))
+            .max_by(|a, b| short(a).total_cmp(&short(b)).then(rank(a.0).cmp(&rank(b.0))))
             .map(|(c, _)| c)
     }
 
@@ -1538,6 +1547,7 @@ impl Game {
             flow: [Flow::Keep; GOODS],
             goods: [0; GOODS],
             trail: Vec::new(),
+            planting: false,
             yard: [0; 6],
             felled: 0,
             sweep: match pose.kind {
@@ -2501,6 +2511,7 @@ impl Game {
         self.tend_herds(day);
         self.feed_horses();
         self.gather_settlers();
+        self.plan_forestry();
         self.grow_saplings();
         self.world.fill_ruts();
         if self.clock.snow() < 0.2 {
@@ -2830,6 +2841,17 @@ impl Game {
                         n.at = NONE;
                         n.path.clear();
                     }
+                } else if matches!(n.state, State::Build | State::ToBuild | State::Chop) {
+                    // One of the jobless building or clearing a site leaves it
+                    // for the work taken up.
+                    if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
+                        b.builders = b.builders.saturating_sub(1);
+                    }
+                    n.site = NONE;
+                    n.state = State::Wait;
+                    n.timer = 0;
+                    n.at = NONE;
+                    n.path.clear();
                 }
                 let b = self.buildings[j as usize].as_mut().unwrap();
                 b.workers += 1;

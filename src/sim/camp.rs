@@ -355,7 +355,7 @@ impl Game {
                     }
                 });
                 if let Some((x, y)) = tree {
-                    s.wood = s.wood.saturating_add(self.fell(x, y, false));
+                    s.wood = s.wood.saturating_add(self.fell(x, y));
                     return true;
                 }
                 match self.place_built(piece.pose) {
@@ -425,7 +425,7 @@ impl Game {
                 }
                 s.timer -= 1;
                 if s.timer == 0 {
-                    s.wood = s.wood.saturating_add(self.fell(t.0, t.1, false).max(1));
+                    s.wood = s.wood.saturating_add(self.fell(t.0, t.1).max(1));
                 }
                 true
             }
