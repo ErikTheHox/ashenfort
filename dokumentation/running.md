@@ -99,7 +99,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
 | `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; the straight one by night |
 | `war` | Two garrisons levied and sent to a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
-| `market` | A market the villagers set up between two rows of houses, full: its stalls set out where there was room |
+| `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores, clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
@@ -153,7 +153,7 @@ screen and quits. It proves the window path works on a given machine.
 39. A new mine in the forest clears its horse gin and pen first, for wood, and then digs.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
 41. Travellers tie their horses at the rail behind the tavern, with hay from the stores if there is any, and all the same with none.
-42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
+42. Villagers set up market stalls in pairs: single stalls minded by one, side by side, close among the houses.
 43. A cart's wheels wear ruts; feet alone wear none.
 44. Children take up several games, and do chores that bring something in.
 45. The dead lie where they died; the gravedigger fetches them and buries each in the graveyard under a mound with a cross; two years on the graves sink and are gone, their plots free again.

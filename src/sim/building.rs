@@ -207,12 +207,9 @@ const TAVERN: [Part; 3] = [rect(0.0, 0.0, 26.5, 10.0), rect(-15.0, -16.0, 11.5, 
 const MILL: [Part; 2] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0)];
 // A house with a round oven behind it.
 const BAKERY: [Part; 2] = [rect(0.0, 0.0, 10.5, 8.5), disc(0.0, -15.0, 7.0)];
-// Three stalls in a row.
-const MARKET: [Part; 3] = [rect(0.0, 0.0, 6.0, 4.5), rect(-15.0, 0.0, 6.0, 4.5), rect(15.0, 0.0, 6.0, 4.5)];
-/// A market the villagers set up themselves (`Pose::span` 1): one stall to
-/// begin with, the others set out about it where there is room
-/// (`Building::stalls`).
-const MARKET_LOOSE: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
+// A market stall: one, minded by one; the villagers set them up in pairs,
+// side by side.
+const MARKET: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A hut on the bank, a deck of planks behind it toward the water, and a
 // short pier out from the deck.
 const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
@@ -515,8 +512,8 @@ impl Kind {
         match self {
             Kind::Farm => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Logistics => 3,
-            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Market | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
-            Kind::Well | Kind::Graveyard | Kind::CharcoalBurner => 1,
+            Kind::Woodcutter | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => 2,
+            Kind::Well | Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
         }
@@ -675,8 +672,6 @@ impl Pose {
     pub fn parts(&self) -> &'static [Part] {
         if self.kind == Kind::Bridge && self.span >= BRIDGE_SHORTEST {
             &BRIDGES[(self.span.min(BRIDGE_LONGEST) - BRIDGE_SHORTEST) as usize]
-        } else if self.kind == Kind::Market && self.span == 1 {
-            &MARKET_LOOSE
         } else {
             self.kind.parts()
         }
@@ -1104,12 +1099,12 @@ impl Pose {
                     masonry
                 }
             }
-            // Striped awnings, each stall its own colour, the stripes two pixels wide.
-            (Kind::Market, stall) => {
+            // A striped awning, the stall's own colour, the stripes two pixels wide.
+            (Kind::Market, _) => {
                 if ((pu / 2.0).floor() as i32).rem_euclid(2) == 0 {
                     M_HIDE
                 } else {
-                    [M_BANNER, M_HAY, M_RUST][stall]
+                    [M_BANNER, M_HAY, M_RUST][(hash2(self.x as u32, self.y as u32, 0x6D) % 3) as usize]
                 }
             }
             // A dark-roofed workshop, its planks sooted in bands, and the forge
@@ -1740,17 +1735,18 @@ impl Pose {
                 }
             }
             Kind::Market => {
-                // Crates and barrels of stock behind the stalls (behind the
-                // one, at a market set up by the villagers).
+                // Stock behind the stall, a row no wider than it (so two
+                // stand side by side): two crates between two barrels, one
+                // of them pushed back a little at some.
                 let back = -(self.front() + 4.0).floor();
-                for u in if self.span == 1 { [-4.0, 1.0] } else { [-10.0, 7.0] } {
+                for u in [-4.0, 1.0] {
                     for (du, dv, m) in CRATE {
                         put(u + du, back + dv, m);
                     }
                 }
-                if self.span != 1 {
-                    for (du, dv, m) in BARREL {
-                        put(-1.0 + du, back + dv, m);
+                for (u, dv) in [(-7.0, if h % 2 == 0 { 0.0 } else { -1.0 }), (5.0, if h % 3 == 0 { -1.0 } else { 1.0 })] {
+                    for (du, ddv, m) in BARREL {
+                        put(u + du, back + dv + ddv, m);
                     }
                 }
             }
@@ -2240,9 +2236,6 @@ pub struct Building {
     /// The tick at which villagers finished building it (0: it was not
     /// built by them): a flag flies from it for a while after.
     pub raised: u64,
-    /// Where a market the villagers set up sets out its other stalls, as it
-    /// fills: the middle of each, and its heading.
-    pub stalls: Vec<(f32, f32, f32)>,
     /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
     pub tied: u8,
     /// A garrison: the soldiers the player wants it to hold, and whether it

@@ -222,11 +222,16 @@ impl Game {
             return;
         }
         // A market for every so many people, in a neighbourhood that has none.
-        if afford(Kind::Market) && pop >= (of(Kind::Market) + 1) * MARKET_PEOPLE {
+        // (Stalls go up in pairs, side by side, tight among the houses - on
+        // a kitchen garden if need be.)
+        if afford(Kind::Market) && pop >= (of(Kind::Market) / 2 + 1) * MARKET_PEOPLE {
             let markets: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(at).collect();
             let far = |h: &&(f32, f32)| markets.iter().all(|m| (m.0 - h.0).powi(2) + (m.1 - h.1).powi(2) > MARKET_SPACING * MARKET_SPACING);
             let unserved: Vec<(f32, f32)> = homes.iter().filter(far).copied().collect();
-            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (48.0, 180.0)) {
+            if !unserved.is_empty() && self.found_at(Kind::Market, &unserved, (16.0, 40.0)) {
+                if let Some(first) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Market).map(|b| b.pose) {
+                    self.stall_beside(first);
+                }
                 return;
             }
         }
@@ -328,10 +333,7 @@ impl Game {
             let r = self.rng.range(reach.0, reach.1);
             let (x, y) = ((ax + ux * r).floor() + 0.5, (ay + uy * r).floor() + 0.5);
             let (dx, dy) = self.face_path(x, y);
-            // A market the villagers set up is one stall to begin with, the
-            // rest set out about it where there is room.
-            let span = (kind == Kind::Market) as u8;
-            let pose = Pose { mirror: false, span, kind, x, y, dx, dy };
+            let pose = Pose { mirror: false, span: 0, kind, x, y, dx, dy };
             // On the same bank as what it is put by.
             if self.over_water((ax, ay), (x, y)) {
                 continue;
@@ -353,6 +355,18 @@ impl Game {
             }
         }
         best.is_some_and(|(_, pose)| self.place(pose).is_ok())
+    }
+
+    /// A second market stall beside the first, side by side, facing the same
+    /// way - to one side, else the other.
+    fn stall_beside(&mut self, first: Pose) {
+        for side in [1.0, -1.0] {
+            let (x, y) = first.world(side * 15.0, 0.0);
+            let pose = Pose { x: x.floor() + 0.5, y: y.floor() + 0.5, ..first };
+            if self.free_ground(&pose) && self.place(pose).is_ok() {
+                return;
+            }
+        }
     }
 
     /// A mine on a seam within a walk of the hall, if one can be found.
@@ -904,12 +918,16 @@ impl Game {
         }
         let mut free = true;
         // Houses may stand close: a neighbour's porch, woodbox or garden can
-        // be a step away. Everything else keeps a wider berth.
-        let margin = if pose.kind.is_home() { 0.5 } else { 5.0 };
+        // be a step away; so may market stalls, which take a kitchen garden
+        // if need be. Everything else keeps a wider berth.
+        let stall = pose.kind == Kind::Market;
+        let margin = if pose.kind.is_home() || stall { 0.5 } else { 5.0 };
         pose.pixels(margin, |x, y, _, _| {
             if self.world.inside(x, y) {
                 let i = self.world.idx(x as usize, y as usize);
-                free &= self.world.cover[i] == C_NONE && self.world.wear[i] < 2 * WEAR_TRAMPLED;
+                let c = self.world.cover[i];
+                let open = c == C_NONE || (stall && (c == C_GARDEN || c == C_FIELD_FENCE));
+                free &= open && self.world.wear[i] < 2 * WEAR_TRAMPLED;
             } else {
                 free = false;
             }
