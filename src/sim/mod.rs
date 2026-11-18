@@ -121,6 +121,9 @@ pub enum Command {
     Product(u16, Cargo, bool),
     /// The town plan's shares, one per group, adding up to 100.
     Plan([u8; plan::GROUPS]),
+    /// Stars a building site - free hands build it, and bring it what it
+    /// lacks, before anything else - or takes its star away.
+    Star(u16),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -224,6 +227,9 @@ pub struct Game {
     pub hall: Option<u16>,
     /// Buildings still under construction.
     pub sites: Vec<u16>,
+    /// Sites the player starred, in the order starred: built before any
+    /// other, the first of them first (`Command::Star`).
+    pub starred: Vec<u16>,
     /// Whether villagers found buildings on their own when they lack something.
     pub autonomy: bool,
     /// Whether companies out make camp at night (`sim::camp`; off in tests of
@@ -457,6 +463,7 @@ impl Game {
             smashed: 0,
             hall: None,
             sites: Vec::new(),
+            starred: Vec::new(),
             autonomy: true,
             camping: true,
             start: false,
@@ -1273,6 +1280,16 @@ impl Game {
                 self.plan = shares;
                 Ok(())
             }
+            Command::Star(site) => {
+                if let Some(k) = self.starred.iter().position(|&s| s == site) {
+                    self.starred.remove(k);
+                } else if self.sites.contains(&site) {
+                    self.starred.push(site);
+                } else {
+                    return Err("ONLY A BUILDING SITE CAN BE STARRED");
+                }
+                Ok(())
+            }
             Command::Product(i, cargo, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let bit = 1u64 << cargo as u64;
@@ -1703,6 +1720,7 @@ impl Game {
             self.rebuild_nav_around(&pose);
         }
         self.sites.retain(|&s| s != idx);
+        self.starred.retain(|&s| s != idx);
         for n in self.npcs.iter_mut() {
             if n.site == idx {
                 n.site = NONE;
@@ -1764,6 +1782,7 @@ impl Game {
         }
         self.fields[idx as usize] = None;
         self.sites.retain(|&s| s != idx);
+        self.starred.retain(|&s| s != idx);
         self.garrison_gone(idx);
         match b.line.as_deref() {
             Some(p) => p.unstamp(&mut self.world),

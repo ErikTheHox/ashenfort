@@ -279,6 +279,44 @@ fn town_buildings_go_to_their_quarter() {
     }
 }
 
+/// A starred site is built before the rest: free hands go to it first, and
+/// bring its wood first - though another site is nearer, with its wood on
+/// hand - so it stands sooner than it would without its star. Its star goes once it stands; a
+/// building that stands cannot be starred.
+#[test]
+fn a_starred_site_is_built_first() {
+    // Ticks till the far site stands, starred or not.
+    let build = |star: bool| {
+        let mut game = bare_game(71);
+        let hall = game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        for x in [180.0, 210.0, 300.0, 330.0] {
+            game.place_built(pose(Kind::House, x, 190.0, 0.0, 1.0)).unwrap();
+        }
+        // Hands for one site at a time: three.
+        game.npcs.clear();
+        game.add_settlers(3);
+        game.set_stock(Cargo::Food, 3_000);
+        game.set_stock(Cargo::Wood, 300);
+        let near = game.place(pose(Kind::Warehouse, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        let far = game.place(pose(Kind::Carpenter, 420.0, 400.0, -1.0, 0.0)).unwrap();
+        // The near site has its wood on hand already; the far one waits for its.
+        game.buildings[near as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = Kind::Warehouse.wood_cost();
+        assert!(game.apply(Command::Star(hall)).is_err(), "a building that stands cannot be starred");
+        if star {
+            game.apply(Command::Star(far)).unwrap();
+        }
+        let built = |game: &Game| game.buildings[far as usize].as_ref().is_none_or(|b| b.built);
+        while !built(&game) && game.clock.tick < 4 * DAY_TICKS as u64 {
+            run(&mut game, 20);
+        }
+        assert!(built(&game) && game.buildings[near as usize].is_some(), "the far site stands");
+        assert!(game.starred.is_empty(), "and no star is left on it");
+        game.clock.tick
+    };
+    let (plain, starred) = (build(false), build(true));
+    assert!(starred < plain, "starred, it stands sooner: at tick {starred}, against {plain}");
+}
+
 /// Grain is carried to the mill, flour to the bakery, and bread comes back to
 /// the stores; fishers bring in food from the pier; the hall keeps a watch.
 #[test]

@@ -1799,6 +1799,7 @@ impl Session {
         // The pinned card: the good under the mouse, and whether it is over the card.
         let pinned = self.pinned_card(fw as i32);
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, input.mx, input.my).map(|cell| cell.cargo));
+        let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, input.mx, input.my));
         let on_card = pinned.as_ref().is_some_and(|(x, y, card)| {
             let (w, h) = card.size();
             (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)
@@ -1855,6 +1856,10 @@ impl Session {
                 self.moving = Some((Panel::War, input.mx - x, input.my - y));
             } else if let (true, false, Some((x, y, ..))) = (on_people && town_row != WAR_LINE, order_hit, town.as_ref()) {
                 self.moving = Some((Panel::Town, input.mx - x, input.my - y));
+            }
+            // A site's star clicked: starred - built first - or not.
+            if let (true, Some(site)) = (star_hit, self.pinned) {
+                let _ = self.game.apply(Command::Star(site));
             }
             // A workshop's product clicked: switched off, or on again.
             if let (Some(shop), Some(cargo)) = (self.pinned, card_hit)

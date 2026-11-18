@@ -744,7 +744,12 @@ Every 20 ticks `plan_hauls` lists the loads to move (`Game::hauls`, a `Haul` eac
 loads, urgent) by the rules in `gameplay.md`. It counts what is already on its way to a place
 (`Npc::drop` set) and what someone has set out to fetch from a store (`Npc::site` with nothing
 carried yet), so a load is not promised twice. `claim_errand` hands the nearest haul to whoever is
-free and takes a load off its count. The carrier fetches at `site`, carries to `drop` - a store,
+free and takes a load off its count. Starred sites come first (`Game::starred`, set by
+`Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`
+gives the first one with room for a builder and something to build with, else the nearest haul
+into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
+gives up an unstarred site while one calls. `plan_hauls` tops a starred site's supply up to full,
+urgently. The carrier fetches at `site`, carries to `drop` - a store,
 where the load is put without counting as made again; a workshop, where it goes into
 `Building::input`; or a minded market, where it goes on the stalls (`Building::goods`). Markets
 have no carters of their own any more.
