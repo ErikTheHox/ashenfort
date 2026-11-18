@@ -205,6 +205,16 @@ fn key_and_name(label: &str) -> (&str, &str) {
     }
 }
 
+/// The key shown beside a build menu entry: the one it is bound to
+/// (`Session::keys`), else the label's own.
+fn menu_key<'a>(keys: &'a [(Key, String)], label: &'a str, button: Button) -> &'a str {
+    let bound = match button {
+        Button::Pick(tool) => keys.iter().find(|(k, _)| *k == Key::Tool(tool)),
+        Button::Tab(_) => None,
+    };
+    bound.map_or(key_and_name(label).0, |(_, name)| name.as_str())
+}
+
 /// The panels that can be dragged about.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Panel {
@@ -1463,6 +1473,12 @@ pub struct Session {
     war_page: usize,
     /// The build menu's open category, if any.
     pub menu: Option<usize>,
+    /// Esc found nothing left to close: the window opens its game menu
+    /// (`app.rs`) and clears this.
+    pub game_menu: bool,
+    /// The key each game action is bound to, as shown (`settings::shown`):
+    /// the build menu shows them. Empty: the menu's own letters.
+    pub keys: Vec<(Key, String)>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
     /// twice as large; the menus and the top bar stay as they are.
     pub magnified: bool,
@@ -1534,11 +1550,11 @@ impl Layout {
 /// The open category's buildings: a list rising from its tab (or, before
 /// there are tabs, from the middle of the bottom edge), wide enough for the
 /// longest name and its key.
-fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw: i32, fh: i32) -> Layout {
+fn list_layout(items: &[(&str, Button)], keys: &[(Key, String)], tabs: &Layout, open: Option<usize>, fw: i32, fh: i32) -> Layout {
     let w = items
         .iter()
-        .map(|(label, _)| {
-            let (key, name) = key_and_name(label);
+        .map(|&(label, button)| {
+            let (key, name) = (menu_key(keys, label, button), key_and_name(label).1);
             // (Room for how many stand: "SMITHY (2)".)
             17 + text_width(name) + text_width(" (99)") + 2 * CHAR_W + text_width(key) + 10
         })
@@ -1577,6 +1593,8 @@ impl Session {
             disbanding: None,
             war_page: 0,
             menu: None,
+            game_menu: false,
+            keys: Vec::new(),
             magnified: false,
             zoomed: Frame::new(1, 1),
             snap: true,
@@ -1642,17 +1660,21 @@ impl Session {
                     self.paused = false;
                 }
                 Key::Tool(t) => self.pick(t),
+                // Esc closes one thing at a time; with nothing left to
+                // close it asks for the game menu.
                 Key::Cancel if self.help => self.help = false,
                 Key::Cancel if self.tool == Tool::None && self.watched.is_some() => self.watched = None,
                 Key::Cancel if self.tool == Tool::None && self.picked.is_some() => self.picked = None,
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
-                Key::Cancel if self.tool == Tool::None => self.menu = None,
+                Key::Cancel if self.tool == Tool::None && self.people && self.game.hall.is_some() => self.people = false,
+                Key::Cancel if self.tool == Tool::None && self.menu.is_some() => self.menu = None,
                 Key::Cancel if self.draft.is_some() => self.draft = None,
                 Key::Cancel if self.detail.is_some() => self.detail = None,
+                Key::Cancel if self.tool != Tool::None => self.tool = Tool::None,
+                Key::Cancel => self.game_menu = true,
                 // (Taken up by the wall tool, below.)
                 Key::Confirm => {}
-                Key::Cancel => self.tool = Tool::None,
                 Key::Help => self.help = !self.help,
                 Key::People => self.people = !self.people,
                 Key::Snap => {
@@ -1675,7 +1697,7 @@ impl Session {
         // Clicks on the build menu and on the speed buttons.
         let rows = self.menu_rows();
         let tabs = Layout::new(rows[1].len(), fw as i32, fh as i32, (BUTTON_W, BUTTON_H));
-        let items = list_layout(&rows[0], &tabs, self.menu, fw as i32, fh as i32);
+        let items = list_layout(&rows[0], &self.keys, &tabs, self.menu, fw as i32, fh as i32);
         let layouts = [&items, &tabs];
         let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
         let menu_top = if rows[0].is_empty() { tabs.y } else { items.y };
@@ -3160,7 +3182,7 @@ impl Session {
                             Tool::Build(kind) => Some(kind),
                             _ => None,
                         };
-                        let (key, name) = key_and_name(label);
+                        let (key, name) = (menu_key(&self.keys, label, *button), key_and_name(label).1);
                         draw_picture(frame, building_icon(kind), bx + 2, by + 2, 1);
                         text(frame, bx + 17, by + (h - CHAR_H) / 2, name, colour);
                         // How many of it stand (built or going up), after its name.

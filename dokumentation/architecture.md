@@ -19,6 +19,23 @@ UI layer, the same way as the game's panels. Loading a save goes the same way: t
 sends `save::read`'s result, and a refused save puts the title menu back with the reason under
 its title.
 
+`Esc` in the game (`Key::Cancel` in `Session::frame`) closes one thing at a time: the help, a
+watched cart, a picked company, a pinned card, the war panel, the town screen, the build list,
+a wall draft, the goods overlay, the tool. With nothing left it sets `Session::game_menu`, and
+the window opens the game menu (`Screen::Playing`'s `menu`), pausing the game and drawing it
+still and dimmed (`menu::dim`) under the menu. The load list, the settings and the key list are
+`Page`s the title and the game menu share (`shared_page`).
+
+## Settings and key bindings (`settings.rs`)
+
+`Settings`: the pixel size, fullscreen, the autosave, and every rebindable action (`Action`: a
+game `Key`, or one the window reads - pixel size, fullscreen, moving the view, turning) with the
+name of its key ("H", "F4", "SPACE", "PERIOD"). The window turns names into key codes
+(`app.rs` `KEY_NAMES`) and reads the input by them; `Esc` and the arrows are fixed. `rebind`
+swaps keys so none does two things. `settings.txt` holds `name = value` lines (`to_text`,
+`from_text`): what it does not say, or says wrongly, stays as the game comes. The build menu shows
+the bound keys (`Session::keys`).
+
 ## Saves (`save.rs`)
 
 One save and one autosave (`Slot`), each a file: `FDSAVE` and a short bincode `Header` (the

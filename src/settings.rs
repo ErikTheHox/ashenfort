@@ -1,0 +1,202 @@
+//! The player's settings and key bindings, kept in `settings.txt` beside the
+//! saves (`save::folder`). Keys go by name ("H", "F4", "SPACE", "PERIOD"):
+//! the window turns names into its own key codes (`app.rs`). Esc is not
+//! listed: it puts the tool away, closes what is open, and then opens the
+//! game menu.
+
+use crate::config::{PIXEL_SCALES, SPEEDS};
+use crate::sim::building::Kind;
+use crate::ui::{Key, Tool};
+
+/// Something a key does: a key the game reads, or one the window reads.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Game(Key),
+    PixelSize,
+    Fullscreen,
+    /// Moves the view: up, down, left, right (the arrow keys always do too).
+    Pan(u8),
+    /// Turns the building in hand: anticlockwise (-1) or clockwise (1).
+    Turn(i8),
+}
+
+impl Action {
+    /// Its name in the key list and in `settings.txt`.
+    pub fn label(self) -> String {
+        match self {
+            Action::Game(Key::Pause) => "PAUSE".into(),
+            Action::Game(Key::Speed(i)) => format!("SPEED X{}", SPEEDS[i]),
+            Action::Game(Key::Tool(Tool::Build(kind))) => format!("BUILD {}", kind.name()),
+            Action::Game(Key::Tool(Tool::Bulldoze)) => "REMOVE A BUILDING".into(),
+            Action::Game(Key::Flip(1)) => "FLIP, OR TURN A QUARTER".into(),
+            Action::Game(Key::Flip(_)) => "FLIP, OR TURN BACK A QUARTER".into(),
+            Action::Game(Key::Confirm) => "CONFIRM".into(),
+            Action::Game(Key::Help) => "HELP".into(),
+            Action::Game(Key::People) => "TOWN SCREEN".into(),
+            Action::Game(Key::Snap) => "HOUSES SNAP INTO ROWS".into(),
+            Action::Game(Key::WarMap) => "WAR MAP".into(),
+            Action::Game(_) => "?".into(),
+            Action::PixelSize => "PIXEL SIZE".into(),
+            Action::Fullscreen => "FULLSCREEN".into(),
+            Action::Pan(d) => format!("MOVE THE VIEW {}", ["UP", "DOWN", "LEFT", "RIGHT"][d as usize & 3]),
+            Action::Turn(-1) => "TURN ANTICLOCKWISE".into(),
+            Action::Turn(_) => "TURN CLOCKWISE".into(),
+        }
+    }
+}
+
+/// The keys as the game comes.
+pub fn default_keys() -> Vec<(Action, String)> {
+    let build = |k: Kind| Action::Game(Key::Tool(Tool::Build(k)));
+    let list = [
+        (Action::Game(Key::Pause), "SPACE"),
+        (Action::Game(Key::Speed(0)), "1"),
+        (Action::Game(Key::Speed(1)), "2"),
+        (Action::Game(Key::Speed(2)), "3"),
+        (Action::Game(Key::Speed(3)), "4"),
+        (Action::Pan(0), "W"),
+        (Action::Pan(1), "S"),
+        (Action::Pan(2), "A"),
+        (Action::Pan(3), "D"),
+        (Action::Turn(-1), "Q"),
+        (Action::Turn(1), "E"),
+        (Action::Game(Key::Flip(1)), "R"),
+        (Action::Game(Key::Flip(-1)), "F"),
+        (Action::Game(Key::Tool(Tool::Bulldoze)), "X"),
+        (Action::Game(Key::Confirm), "ENTER"),
+        (Action::Game(Key::Help), "F1"),
+        (Action::Game(Key::People), "TAB"),
+        (Action::Game(Key::Snap), "J"),
+        (Action::Game(Key::WarMap), "M"),
+        (Action::PixelSize, "F2"),
+        (Action::Fullscreen, "F11"),
+        (build(Kind::TownHall), "T"),
+        (build(Kind::House), "H"),
+        (build(Kind::TownHouse), "7"),
+        (build(Kind::Well), "V"),
+        (build(Kind::FirePit), "P"),
+        (build(Kind::Tavern), "K"),
+        (build(Kind::Market), "COMMA"),
+        (build(Kind::Farm), "PERIOD"),
+        (build(Kind::Forager), "U"),
+        (build(Kind::Hunter), "9"),
+        (build(Kind::Dock), "O"),
+        (build(Kind::Mill), "N"),
+        (build(Kind::Bakery), "B"),
+        (build(Kind::Brewery), "6"),
+        (build(Kind::Stable), "8"),
+        (build(Kind::Woodcutter), "L"),
+        (build(Kind::Mine), "SLASH"),
+        (build(Kind::CoalMine), "C"),
+        (build(Kind::IronMine), "I"),
+        (build(Kind::Smithy), "Y"),
+        (build(Kind::Carpenter), "0"),
+        (build(Kind::Leatherworker), "F10"),
+        (build(Kind::Warehouse), "G"),
+        (build(Kind::StorageYard), "5"),
+        (build(Kind::Logistics), "F3"),
+        (build(Kind::Bridge), "Z"),
+        (build(Kind::Weaponsmith), "F4"),
+        (build(Kind::Arrowsmith), "F5"),
+        (build(Kind::Armory), "F6"),
+        (build(Kind::ArrowSupply), "F9"),
+        (build(Kind::Archery), "F7"),
+        (build(Kind::Barracks), "F8"),
+        (build(Kind::Swordsmen), "F12"),
+    ];
+    list.iter().map(|&(a, k)| (a, k.to_string())).collect()
+}
+
+/// A key's name as the menus show it: one character where it has one.
+pub fn shown(name: &str) -> &str {
+    match name {
+        "PERIOD" => ".",
+        "COMMA" => ",",
+        "SLASH" => "/",
+        "MINUS" => "-",
+        "EQUAL" => "=",
+        "SEMICOLON" => ";",
+        "APOSTROPHE" => "'",
+        _ => name,
+    }
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Settings {
+    /// Which of `PIXEL_SCALES` the world is drawn at.
+    pub pixel: usize,
+    pub fullscreen: bool,
+    pub autosave: bool,
+    /// Each action and the name of its key.
+    pub keys: Vec<(Action, String)>,
+}
+
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings { pixel: 0, fullscreen: false, autosave: true, keys: default_keys() }
+    }
+}
+
+impl Settings {
+    /// The key `action` is bound to, if any.
+    pub fn key(&self, action: Action) -> Option<&str> {
+        self.keys.iter().find(|(a, _)| *a == action).map(|(_, k)| k.as_str())
+    }
+
+    /// Binds row `row` of the key list to `name`; an action that had that key
+    /// takes the row's old key instead.
+    pub fn rebind(&mut self, row: usize, name: &str) {
+        let old = std::mem::replace(&mut self.keys[row].1, name.to_string());
+        for (k, (_, key)) in self.keys.iter_mut().enumerate() {
+            if k != row && key == name {
+                *key = old.clone();
+            }
+        }
+    }
+
+    /// As `settings.txt` keeps them: one `name = value` a line.
+    pub fn to_text(&self) -> String {
+        let on = |b: bool| if b { "on" } else { "off" };
+        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave));
+        for (action, key) in &self.keys {
+            out += &format!("key {} = {key}\n", action.label());
+        }
+        out
+    }
+
+    /// From `settings.txt`: what it does not say, or says wrongly, stays as
+    /// the game comes.
+    pub fn from_text(text: &str) -> Settings {
+        let mut s = Settings::default();
+        for line in text.lines() {
+            let Some((name, value)) = line.split_once('=').map(|(n, v)| (n.trim(), v.trim())) else { continue };
+            match name {
+                "pixel size" => s.pixel = PIXEL_SCALES.iter().position(|p| p.to_string() == value).unwrap_or(s.pixel),
+                "fullscreen" => s.fullscreen = value == "on",
+                "autosave" => s.autosave = value != "off",
+                _ => {
+                    if let Some(row) = name.strip_prefix("key ").and_then(|label| s.keys.iter().position(|(a, _)| a.label() == label))
+                        && !value.is_empty()
+                    {
+                        s.keys[row].1 = value.to_string();
+                    }
+                }
+            }
+        }
+        s
+    }
+
+    fn path() -> std::path::PathBuf {
+        crate::save::folder().join("settings.txt")
+    }
+
+    /// The player's settings, or the game's own if there are none.
+    pub fn load() -> Settings {
+        std::fs::read_to_string(Settings::path()).map(|t| Settings::from_text(&t)).unwrap_or_default()
+    }
+
+    pub fn store(&self) -> std::io::Result<()> {
+        std::fs::create_dir_all(crate::save::folder())?;
+        std::fs::write(Settings::path(), self.to_text())
+    }
+}

@@ -1,18 +1,20 @@
 //! The window: the only code that touches macroquad. It turns keyboard and
-//! mouse into an `Input`, lets the `Session` draw the world into a small
-//! framebuffer and the UI into a layer over it, and shows both enlarged with
-//! hard pixel edges: the world by the pixel size F2 picks, the UI always by
-//! UI_SCALE, with twice the detail.
+//! mouse into an `Input` by the player's key bindings (`settings`), lets the
+//! `Session` draw the world into a small framebuffer and the UI into a layer
+//! over it, and shows both enlarged with hard pixel edges: the world by the
+//! pixel size the settings pick, the UI always by UI_SCALE, with twice the
+//! detail. It also runs the menus: the title menu, the loading screen, and
+//! the game menu Esc opens when it has nothing else to close.
 
 use final_defense::config::*;
 use final_defense::headless::build_village;
 use final_defense::render::Frame;
-use final_defense::sim::building::Kind;
 use final_defense::save::{self, Header, Slot};
-use final_defense::ui::menu::{draw_backdrop, draw_loading, load_menu, newest, title_menu, BACK, CONTINUE, LOAD, NEW_GAME, QUIT};
-use final_defense::ui::{Input, Key, Session, Tool};
+use final_defense::settings::{shown, Action, Settings};
+use final_defense::ui::menu::*;
+use final_defense::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
-use macroquad::input::{is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
+use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
 use macroquad::math::vec2;
 use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams, FilterMode, Texture2D};
 use macroquad::time::get_frame_time;
@@ -34,70 +36,46 @@ pub fn run(size: usize, seed: u64, selftest: Option<String>) {
     macroquad::Window::from_config(conf, main_loop(size, seed, selftest));
 }
 
+/// The keys that can be bound, by the names `settings.txt` uses. (Esc and
+/// the arrow keys are not: Esc opens the menus, the arrows always move the view.)
+const KEY_NAMES: [(KeyCode, &str); 58] = [
+    (KeyCode::A, "A"), (KeyCode::B, "B"), (KeyCode::C, "C"), (KeyCode::D, "D"), (KeyCode::E, "E"), (KeyCode::F, "F"),
+    (KeyCode::G, "G"), (KeyCode::H, "H"), (KeyCode::I, "I"), (KeyCode::J, "J"), (KeyCode::K, "K"), (KeyCode::L, "L"),
+    (KeyCode::M, "M"), (KeyCode::N, "N"), (KeyCode::O, "O"), (KeyCode::P, "P"), (KeyCode::Q, "Q"), (KeyCode::R, "R"),
+    (KeyCode::S, "S"), (KeyCode::T, "T"), (KeyCode::U, "U"), (KeyCode::V, "V"), (KeyCode::W, "W"), (KeyCode::X, "X"),
+    (KeyCode::Y, "Y"), (KeyCode::Z, "Z"),
+    (KeyCode::Key0, "0"), (KeyCode::Key1, "1"), (KeyCode::Key2, "2"), (KeyCode::Key3, "3"), (KeyCode::Key4, "4"),
+    (KeyCode::Key5, "5"), (KeyCode::Key6, "6"), (KeyCode::Key7, "7"), (KeyCode::Key8, "8"), (KeyCode::Key9, "9"),
+    (KeyCode::F1, "F1"), (KeyCode::F2, "F2"), (KeyCode::F3, "F3"), (KeyCode::F4, "F4"), (KeyCode::F5, "F5"), (KeyCode::F6, "F6"),
+    (KeyCode::F7, "F7"), (KeyCode::F8, "F8"), (KeyCode::F9, "F9"), (KeyCode::F10, "F10"), (KeyCode::F11, "F11"), (KeyCode::F12, "F12"),
+    (KeyCode::Space, "SPACE"), (KeyCode::Enter, "ENTER"), (KeyCode::Tab, "TAB"), (KeyCode::Period, "PERIOD"),
+    (KeyCode::Comma, "COMMA"), (KeyCode::Slash, "SLASH"), (KeyCode::Minus, "MINUS"), (KeyCode::Equal, "EQUAL"),
+    (KeyCode::Semicolon, "SEMICOLON"), (KeyCode::Apostrophe, "APOSTROPHE"),
+];
+
+fn code(name: &str) -> Option<KeyCode> {
+    KEY_NAMES.iter().find(|(_, n)| *n == name).map(|(c, _)| *c)
+}
+
 fn held(a: KeyCode, b: KeyCode) -> bool {
     is_key_down(a) || is_key_down(b)
 }
 
+/// Whether the key bound to `action` was pressed this frame.
+fn pressed(s: &Settings, action: Action) -> bool {
+    s.key(action).and_then(code).is_some_and(is_key_pressed)
+}
+
 /// `scale`: screen pixels per world frame pixel.
-fn read_input(scale: f32) -> Input {
+fn read_input(scale: f32, s: &Settings) -> Input {
     let dpi = screen_dpi_scale();
     let (mx, my) = mouse_position();
     let wheel = mouse_wheel().1;
     let axis = |neg: bool, pos: bool| pos as i32 as f32 - neg as i32 as f32;
-    let mut keys = Vec::new();
-    let bindings = [
-        (KeyCode::Space, Key::Pause),
-        (KeyCode::Key1, Key::Speed(0)),
-        (KeyCode::Key2, Key::Speed(1)),
-        (KeyCode::Key3, Key::Speed(2)),
-        (KeyCode::Key4, Key::Speed(3)),
-        (KeyCode::T, Key::Tool(Tool::Build(Kind::TownHall))),
-        (KeyCode::H, Key::Tool(Tool::Build(Kind::House))),
-        (KeyCode::Period, Key::Tool(Tool::Build(Kind::Farm))),
-        (KeyCode::R, Key::Flip(1)),
-        (KeyCode::F, Key::Flip(-1)),
-        (KeyCode::P, Key::Tool(Tool::Build(Kind::FirePit))),
-        (KeyCode::L, Key::Tool(Tool::Build(Kind::Woodcutter))),
-        (KeyCode::U, Key::Tool(Tool::Build(Kind::Forager))),
-        (KeyCode::Key9, Key::Tool(Tool::Build(Kind::Hunter))),
-        (KeyCode::Slash, Key::Tool(Tool::Build(Kind::Mine))),
-        (KeyCode::C, Key::Tool(Tool::Build(Kind::CoalMine))),
-        (KeyCode::I, Key::Tool(Tool::Build(Kind::IronMine))),
-        (KeyCode::G, Key::Tool(Tool::Build(Kind::Warehouse))),
-        (KeyCode::K, Key::Tool(Tool::Build(Kind::Tavern))),
-        (KeyCode::Comma, Key::Tool(Tool::Build(Kind::Market))),
-        (KeyCode::N, Key::Tool(Tool::Build(Kind::Mill))),
-        (KeyCode::B, Key::Tool(Tool::Build(Kind::Bakery))),
-        (KeyCode::O, Key::Tool(Tool::Build(Kind::Dock))),
-        (KeyCode::Y, Key::Tool(Tool::Build(Kind::Smithy))),
-        (KeyCode::V, Key::Tool(Tool::Build(Kind::Well))),
-        (KeyCode::Z, Key::Tool(Tool::Build(Kind::Bridge))),
-        (KeyCode::Key5, Key::Tool(Tool::Build(Kind::StorageYard))),
-        (KeyCode::Key0, Key::Tool(Tool::Build(Kind::Carpenter))),
-        (KeyCode::F4, Key::Tool(Tool::Build(Kind::Weaponsmith))),
-        (KeyCode::F5, Key::Tool(Tool::Build(Kind::Arrowsmith))),
-        (KeyCode::F6, Key::Tool(Tool::Build(Kind::Armory))),
-        (KeyCode::F9, Key::Tool(Tool::Build(Kind::ArrowSupply))),
-        (KeyCode::F7, Key::Tool(Tool::Build(Kind::Archery))),
-        (KeyCode::F8, Key::Tool(Tool::Build(Kind::Barracks))),
-        (KeyCode::F10, Key::Tool(Tool::Build(Kind::Leatherworker))),
-        (KeyCode::F12, Key::Tool(Tool::Build(Kind::Swordsmen))),
-        (KeyCode::F3, Key::Tool(Tool::Build(Kind::Logistics))),
-        (KeyCode::Key6, Key::Tool(Tool::Build(Kind::Brewery))),
-        (KeyCode::Key7, Key::Tool(Tool::Build(Kind::TownHouse))),
-        (KeyCode::Key8, Key::Tool(Tool::Build(Kind::Stable))),
-        (KeyCode::X, Key::Tool(Tool::Bulldoze)),
-        (KeyCode::Escape, Key::Cancel),
-        (KeyCode::Enter, Key::Confirm),
-        (KeyCode::F1, Key::Help),
-        (KeyCode::Tab, Key::People),
-        (KeyCode::J, Key::Snap),
-        (KeyCode::M, Key::WarMap),
-    ];
-    for (code, key) in bindings {
-        if is_key_pressed(code) {
-            keys.push(key);
-        }
+    let down = |action: Action| s.key(action).and_then(code).is_some_and(is_key_down);
+    let mut keys: Vec<Key> = s.keys.iter().filter_map(|&(a, ref name)| if let Action::Game(k) = a { code(name).is_some_and(is_key_pressed).then_some(k) } else { None }).collect();
+    if is_key_pressed(KeyCode::Escape) {
+        keys.push(Key::Cancel);
     }
     Input {
         mx: (mx * dpi / UI_SCALE as f32) as i32,
@@ -111,25 +89,46 @@ fn read_input(scale: f32) -> Input {
         shift: held(KeyCode::LeftShift, KeyCode::RightShift),
         // One step per notch: the raw value is +-1 on Linux and +-120 on Windows.
         wheel: (wheel > 0.0) as i32 - (wheel < 0.0) as i32,
-        pan: (axis(held(KeyCode::A, KeyCode::Left), held(KeyCode::D, KeyCode::Right)), axis(held(KeyCode::W, KeyCode::Up), held(KeyCode::S, KeyCode::Down))),
-        rotate: axis(is_key_down(KeyCode::Q), is_key_down(KeyCode::E)),
+        pan: (
+            axis(down(Action::Pan(2)) || is_key_down(KeyCode::Left), down(Action::Pan(3)) || is_key_down(KeyCode::Right)),
+            axis(down(Action::Pan(0)) || is_key_down(KeyCode::Up), down(Action::Pan(1)) || is_key_down(KeyCode::Down)),
+        ),
+        rotate: axis(down(Action::Turn(-1)), down(Action::Turn(1))),
         keys,
     }
 }
 
-/// What the window shows: the title menu (or the list LOAD opens), the
-/// loading screen while a world is made or a save loaded, or the game.
+/// The game's keys as the build menu shows them.
+fn game_keys(s: &Settings) -> Vec<(Key, String)> {
+    s.keys.iter().filter_map(|(a, name)| if let Action::Game(k) = a { Some((*k, shown(name).to_string())) } else { None }).collect()
+}
+
+/// A page of the menus, over the title or the game.
+enum Page {
+    Main,
+    Load([Option<Header>; 2]),
+    Settings,
+    /// The key list: its first row shown, and the row waiting for a key.
+    Keys(usize, Option<usize>),
+}
+
+/// What the window shows: the title menu, the loading screen while a world
+/// is made or a save loaded, or the game.
 enum Screen {
-    /// The saves there are, a line under the title (why a load failed), and
-    /// whether the load list is open.
-    Title { saves: [Option<Header>; 2], note: String, list: bool },
+    /// The saves there are, a line under the title (why a load failed), and the page open.
+    Title { saves: [Option<Header>; 2], note: String, page: Page },
     Loading(std::sync::mpsc::Receiver<Result<Session, String>>),
-    /// The game, and the day it was last autosaved on.
-    Playing(Box<Session>, u32),
+    /// The game; the day it was last autosaved on; the game menu's page and
+    /// its note, if it is open; and whether the game was paused before.
+    Playing { session: Box<Session>, saved_day: u32, menu: Option<Page>, note: String, was_paused: bool },
+}
+
+fn saves() -> [Option<Header>; 2] {
+    [save::peek(Slot::Save), save::peek(Slot::Autosave)]
 }
 
 fn title(note: &str) -> Screen {
-    Screen::Title { saves: [save::peek(Slot::Save), save::peek(Slot::Autosave)], note: note.to_string(), list: false }
+    Screen::Title { saves: saves(), note: note.to_string(), page: Page::Main }
 }
 
 /// A session made on a thread of its own (a new world, or a save loaded)
@@ -143,29 +142,125 @@ fn loading(make: impl FnOnce() -> Result<Session, String> + Send + 'static) -> S
     Screen::Loading(rx)
 }
 
+/// What a page asks of the window, beyond changing itself.
+enum Ask {
+    Nothing,
+    /// Back to the main page (or out of the game menu).
+    Back,
+    Load(Slot),
+}
+
+/// The pages the title and the game menu share: the load list, the
+/// settings and the key list. Draws `page` and acts on the input.
+fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Settings, store: bool) -> Ask {
+    let esc = input.keys.contains(&Key::Cancel);
+    let click = input.left_pressed;
+    let changed = |s: &Settings| {
+        if store && let Err(e) = s.store() {
+            eprintln!("settings not kept: {e}");
+        }
+    };
+    match page {
+        Page::Main => Ask::Nothing,
+        Page::Load(saves) => {
+            let menu = load_menu(saves);
+            let over = menu.hit(ui, input.mx, input.my);
+            menu.draw(ui, over);
+            match (esc, click.then_some(over).flatten()) {
+                (true, _) | (_, Some(BACK)) => Ask::Back,
+                (_, Some(k)) => Ask::Load([Slot::Save, Slot::Autosave][k]),
+                _ => Ask::Nothing,
+            }
+        }
+        Page::Settings => {
+            let menu = settings_menu(settings);
+            let over = menu.hit(ui, input.mx, input.my);
+            menu.draw(ui, over);
+            match (esc, click.then_some(over).flatten()) {
+                (true, _) | (_, Some(SETTINGS_BACK)) => return Ask::Back,
+                (_, Some(PIXEL)) => settings.pixel = (settings.pixel + 1) % PIXEL_SCALES.len(),
+                (_, Some(FULLSCREEN)) => {
+                    settings.fullscreen = !settings.fullscreen;
+                    set_fullscreen(settings.fullscreen);
+                }
+                (_, Some(AUTOSAVE)) => settings.autosave = !settings.autosave,
+                _ => return Ask::Nothing,
+            }
+            changed(settings);
+            Ask::Nothing
+        }
+        Page::Keys(scroll, picking) => {
+            let list = KeyList::new(settings, *scroll, *picking);
+            let over = list.hit(ui, input.mx, input.my);
+            list.draw(ui, over);
+            if let Some(row) = *picking {
+                // Esc keeps the key it has; another key the game knows is bound.
+                match get_last_key_pressed() {
+                    Some(KeyCode::Escape) => *picking = None,
+                    Some(c) => {
+                        if let Some(&(_, name)) = KEY_NAMES.iter().find(|(k, _)| *k == c) {
+                            settings.rebind(row, name);
+                            *picking = None;
+                            changed(settings);
+                        }
+                    }
+                    None => {}
+                }
+                return Ask::Nothing;
+            }
+            let room = list.shown(ui.h);
+            *scroll = (*scroll as i32 - input.wheel).clamp(0, list.rows.len().saturating_sub(room) as i32) as usize;
+            match (esc, click.then_some(over).flatten()) {
+                (true, _) | (_, Some(KeyHit::Back)) => Ask::Back,
+                (_, Some(KeyHit::Reset)) => {
+                    settings.keys = Settings::default().keys;
+                    changed(settings);
+                    Ask::Nothing
+                }
+                (_, Some(KeyHit::Row(r))) => {
+                    *picking = Some(r);
+                    Ask::Nothing
+                }
+                _ => Ask::Nothing,
+            }
+        }
+    }
+}
+
 async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
+    // A selftest leaves the player's settings and saves alone.
+    let store = selftest.is_none();
+    let mut settings = if store { Settings::load() } else { Settings::default() };
+    if settings.fullscreen {
+        set_fullscreen(true);
+    }
     let new_game = || loading(move || Ok(Session::new(size, seed)));
     let mut screen = if selftest.is_some() { new_game() } else { title("") };
     let mut frame = Frame::new(1, 1);
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
     let mut texture: Option<Texture2D> = None;
     let mut ui_texture: Option<Texture2D> = None;
-    let mut scale_ix = 0;
-    let mut fullscreen = false;
     let mut frames = 0u32;
     loop {
         let started = Instant::now();
-        if is_key_pressed(KeyCode::F2) {
-            scale_ix = (scale_ix + 1) % PIXEL_SCALES.len();
+        let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_)), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_))), .. });
+        if !picking && pressed(&settings, Action::PixelSize) {
+            settings.pixel = (settings.pixel + 1) % PIXEL_SCALES.len();
+            if store {
+                let _ = settings.store();
+            }
         }
-        if is_key_pressed(KeyCode::F11) {
-            fullscreen = !fullscreen;
-            set_fullscreen(fullscreen);
+        if !picking && pressed(&settings, Action::Fullscreen) {
+            settings.fullscreen = !settings.fullscreen;
+            set_fullscreen(settings.fullscreen);
+            if store {
+                let _ = settings.store();
+            }
         }
 
         // The framebuffer covers the window at `scale` screen pixels per pixel.
         let dpi = screen_dpi_scale();
-        let scale = PIXEL_SCALES[scale_ix] as f32;
+        let scale = PIXEL_SCALES[settings.pixel] as f32;
         let fw = ((screen_width() * dpi / scale).ceil() as usize).clamp(160, 2048);
         let fh = ((screen_height() * dpi / scale).ceil() as usize).clamp(90, 2048);
         if frame.w != fw || frame.h != fh {
@@ -180,25 +275,34 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
             ui_texture = None;
         }
 
-        let mut next = None;
+        let input = read_input(scale, &settings);
+        // `Some(Some(s))`: on to another screen; `Some(None)`: the game menu closes.
+        let mut next: Option<Option<Screen>> = None;
+        let mut open_menu = false;
         match &mut screen {
-            Screen::Title { saves, note, list } => {
+            Screen::Title { saves, note, page } => {
                 draw_backdrop(&mut frame);
                 ui.clear();
-                let menu = if *list { load_menu(saves) } else { title_menu(saves, note) };
-                let input = read_input(scale);
-                let over = menu.hit(&ui, input.mx, input.my);
-                menu.draw(&mut ui, over);
                 let load = |slot: Slot| loading(move || save::read(slot));
-                match (*list, input.left_pressed.then_some(over).flatten()) {
-                    (false, Some(CONTINUE)) => next = newest(saves).map(load),
-                    (false, Some(NEW_GAME)) => next = Some(new_game()),
-                    (false, Some(LOAD)) => *list = true,
-                    (false, Some(QUIT)) => return,
-                    (true, Some(BACK)) => *list = false,
-                    (true, Some(k)) => next = Some(load([Slot::Save, Slot::Autosave][k])),
-                    (true, None) if input.keys.contains(&Key::Cancel) => *list = false,
-                    _ => {}
+                if let Page::Main = page {
+                    let menu = title_menu(saves, note);
+                    let over = menu.hit(&ui, input.mx, input.my);
+                    menu.draw(&mut ui, over);
+                    match input.left_pressed.then_some(over).flatten() {
+                        Some(CONTINUE) => next = newest(saves).map(|slot| Some(load(slot))),
+                        Some(NEW_GAME) => next = Some(Some(new_game())),
+                        Some(LOAD) => *page = Page::Load(saves.clone()),
+                        Some(SETTINGS) => *page = Page::Settings,
+                        Some(KEYS) => *page = Page::Keys(0, None),
+                        Some(QUIT) => return,
+                        _ => {}
+                    }
+                } else {
+                    match shared_page(page, &mut ui, &input, &mut settings, store) {
+                        Ask::Back => *page = Page::Main,
+                        Ask::Load(slot) => next = Some(Some(load(slot))),
+                        Ask::Nothing => {}
+                    }
                 }
             }
             Screen::Loading(rx) => {
@@ -213,30 +317,92 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                             build_village(&mut session.game, c, c);
                             session.speed = SPEEDS.len() - 1;
                         }
-                        let day = session.game.clock.day();
-                        next = Some(Screen::Playing(Box::new(session), day));
+                        session.keys = game_keys(&settings);
+                        let saved_day = session.game.clock.day();
+                        next = Some(Some(Screen::Playing { session: Box::new(session), saved_day, menu: None, note: String::new(), was_paused: false }));
                     }
-                    Ok(Err(why)) => next = Some(title(&why)),
+                    Ok(Err(why)) => next = Some(Some(title(&why))),
                     // Making the world failed: back to the title rather than waiting forever.
-                    Err(std::sync::mpsc::TryRecvError::Disconnected) => next = Some(title("THE WORLD COULD NOT BE MADE")),
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => next = Some(Some(title("THE WORLD COULD NOT BE MADE"))),
                     Err(std::sync::mpsc::TryRecvError::Empty) => {}
                 }
             }
-            Screen::Playing(session, saved_day) => {
-                session.frame(&read_input(scale), get_frame_time().min(0.1), &mut frame, &mut ui);
+            Screen::Playing { session, saved_day, menu: None, note, was_paused } => {
+                session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
                 frames += 1;
-                // The autosave, as each new day begins (not in a selftest).
-                let day = session.game.clock.day();
-                if day != *saved_day && selftest.is_none() {
-                    *saved_day = day;
-                    if let Err(e) = save::write(Slot::Autosave, session) {
-                        eprintln!("autosave failed: {e}");
+                // Esc found nothing to close: the game menu, the game paused behind it.
+                if session.game_menu {
+                    session.game_menu = false;
+                    *was_paused = session.paused;
+                    session.paused = true;
+                    note.clear();
+                    open_menu = true;
+                } else {
+                    // The autosave, as each new day begins.
+                    let day = session.game.clock.day();
+                    if day != *saved_day {
+                        *saved_day = day;
+                        if store
+                            && settings.autosave
+                            && let Err(e) = save::write(Slot::Autosave, session)
+                        {
+                            eprintln!("autosave failed: {e}");
+                        }
+                    }
+                }
+            }
+            Screen::Playing { session, menu: Some(page), note, was_paused, .. } => {
+                // The game drawn, still, under the menu (no input reaches it).
+                let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
+                session.frame(&still, 0.0, &mut frame, &mut ui);
+                dim(&mut ui);
+                let close = |session: &mut Session, was_paused: bool| session.paused = was_paused;
+                if let Page::Main = page {
+                    let menu = game_menu(note);
+                    let over = menu.hit(&ui, input.mx, input.my);
+                    menu.draw(&mut ui, over);
+                    if input.keys.contains(&Key::Cancel) {
+                        close(session, *was_paused);
+                        next = Some(None);
+                    }
+                    match input.left_pressed.then_some(over).flatten() {
+                        Some(RESUME) => {
+                            close(session, *was_paused);
+                            next = Some(None);
+                        }
+                        Some(SAVE) => match save::write(Slot::Save, session) {
+                            Ok(()) => *note = format!("SAVED: {}", save::peek(Slot::Save).map_or(String::new(), |h| h.label)),
+                            Err(_) => *note = "COULD NOT SAVE".to_string(),
+                        },
+                        Some(LOAD) => *page = Page::Load(saves()),
+                        Some(SETTINGS) => *page = Page::Settings,
+                        Some(KEYS) => *page = Page::Keys(0, None),
+                        Some(TO_TITLE) => next = Some(Some(title(""))),
+                        Some(QUIT_GAME) => return,
+                        _ => {}
+                    }
+                } else {
+                    let ask = shared_page(page, &mut ui, &input, &mut settings, store);
+                    session.keys = game_keys(&settings);
+                    match ask {
+                        Ask::Back => *page = Page::Main,
+                        Ask::Load(slot) => next = Some(Some(loading(move || save::read(slot)))),
+                        Ask::Nothing => {}
                     }
                 }
             }
         }
-        if let Some(s) = next {
-            screen = s;
+        match next {
+            Some(Some(s)) => screen = s,
+            Some(None) | None => {
+                if let Screen::Playing { menu, .. } = &mut screen {
+                    if open_menu {
+                        *menu = Some(Page::Main);
+                    } else if next.is_some() {
+                        *menu = None;
+                    }
+                }
+            }
         }
 
         let tex = texture.get_or_insert_with(|| {
@@ -260,7 +426,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
 
         if let Some(path) = &selftest
             && frames == 240
-            && let Screen::Playing(session, _) = &screen
+            && let Screen::Playing { session, .. } = &screen
         {
             get_screen_data().export_png(path);
             println!("selftest: {} frames, {} villagers, wrote {path}", frames, session.game.npcs.len());

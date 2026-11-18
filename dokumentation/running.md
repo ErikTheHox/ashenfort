@@ -15,10 +15,11 @@ The game opens on a title menu: NEW GAME makes a world behind a loading screen (
 the full size; the bar moves with the work and names the stage in hand), CONTINUE loads the
 newer of the save and the autosave, LOAD lists both with their day and people, QUIT closes it.
 Loading a save takes about as long as a new game: the map is made again from its seed. SETTINGS
-and KEY BINDINGS are greyed until they are built ([save-load-plan.md](save-load-plan.md)).
+and KEY BINDINGS open the same pages as in the game menu (below, under Controls).
 
-The game saves itself (`autosave.fd`) as each new day begins, at midnight: about 0.2 s and
-12 MB for a small village. Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
+The game saves itself (`autosave.fd`) as each new day begins, at midnight, unless the settings
+turn it off: about 0.2 s and 12 MB for a small village. `SAVE` in the game menu writes
+`save.fd`. Saves are kept in `%APPDATA%\FinalDefense` on Windows, elsewhere in
 `$XDG_DATA_HOME/final-defense` or `~/.local/share/final-defense`. A save made by a build whose
 saved types differ is listed as ANOTHER VERSION and cannot be loaded.
 
@@ -80,11 +81,19 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `R` `F` | Flip the building being placed side to side (its parts and yard things change sides); one whose footprint is the same flipped turns a quarter instead, `R` one way and `F` the other |
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
+| `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT`. `Esc` closes it (or goes back from a page in it) |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
 | `F1` | Help |
 | `F2` | Pixel size of the world (the menus keep theirs) |
 | `F11` | Fullscreen |
+
+Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the title menu or
+the game menu lists them all. Click one and press a key; an action that had that key takes the
+old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
+shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
+`SETTINGS` holds the pixel size, fullscreen and the autosave (on or off). Both are kept in
+`settings.txt` beside the saves, read at start and written on every change.
 
 Start by marking the town hall; a well is marked with it, against its wall. Thirty-two settlers and six children arrive, and build them. From then on they found
 what they need themselves; anything you mark is built first. Point at a building to see who
@@ -125,7 +134,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores, clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
 | `bench` | A ready-made town of about 10,000; prints tick and frame times |
-| `menus` | The title menu, the load list and the loading screen (`title.png`, `load.png`, `loading.png`; see `dokumentation/menus/`) |
+| `menus` | The title menu, the load list, the loading screen, and over a game the game menu, the settings and the key list (see `dokumentation/menus/`) |
 
 `final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
@@ -137,7 +146,9 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 `cargo test` runs 115 integration tests (`tests/sim.rs`), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
-version is refused), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
+version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
+build list away one at a time before it asks for the game menu; a rebound key swaps with the
+action that had it, and is written to and read back from `settings.txt`'s text), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.

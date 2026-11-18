@@ -1,15 +1,18 @@
 //! The menus outside the game's own panels: the title menu, the loading
-//! screen, and (later) the Esc menu with settings and key bindings. A menu is
+//! screen, the game menu Esc opens, the settings and the key list. A menu is
 //! a panel of plank buttons under a title, drawn into the UI layer; `hit`
-//! says which button is under the mouse.
+//! says which button is under the mouse. What the buttons do is the
+//! window's business (`app.rs`).
 
 use crate::render::font::{text, text_width, CHAR_H, LINE};
 use crate::render::{art, Frame};
+use crate::config::PIXEL_SCALES;
 use crate::save::{Header, Slot};
+use crate::settings::{shown, Settings};
 
 const PAD: i32 = 14;
 const PLANK_H: i32 = 15;
-const GAP: i32 = 4;
+const GAP: i32 = 3;
 const WIDE: i32 = 150;
 /// Labels on the planks, and on planks that cannot be pressed now.
 const INK: [u8; 3] = [222, 214, 196];
@@ -63,14 +66,15 @@ impl Menu {
 pub const CONTINUE: usize = 0;
 pub const NEW_GAME: usize = 1;
 pub const LOAD: usize = 2;
+pub const SETTINGS: usize = 3;
+pub const KEYS: usize = 4;
 pub const QUIT: usize = 5;
 
 /// The title menu: CONTINUE and LOAD live when there is a save to load;
 /// `note` under the title (why a load failed), or the game's line.
-/// (Settings and Key bindings come with the Esc menu.)
 pub fn title_menu(saves: &[Option<Header>; 2], note: &str) -> Menu {
     let any = saves.iter().flatten().any(Header::fits);
-    let items = [("CONTINUE", any), ("NEW GAME", true), ("LOAD", saves.iter().any(Option::is_some)), ("SETTINGS", false), ("KEY BINDINGS", false), ("QUIT", true)];
+    let items = [("CONTINUE", any), ("NEW GAME", true), ("LOAD", saves.iter().any(Option::is_some)), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT", true)];
     let note = if note.is_empty() { "THE END OF THE WORLD, AND A TOWN" } else { note };
     Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect() }
 }
@@ -101,6 +105,119 @@ pub fn load_menu(saves: &[Option<Header>; 2]) -> Menu {
 /// The load list's BACK button.
 pub const BACK: usize = 2;
 
+/// The game menu's buttons, by place (LOAD, SETTINGS and KEYS as on the title menu).
+pub const RESUME: usize = 0;
+pub const SAVE: usize = 1;
+pub const TO_TITLE: usize = 5;
+pub const QUIT_GAME: usize = 6;
+
+/// The menu Esc opens in the game, the game paused behind it; `note` under
+/// its title (what saving did).
+pub fn game_menu(note: &str) -> Menu {
+    let items = ["RESUME", "SAVE", "LOAD", "SETTINGS", "KEY BINDINGS", "QUIT TO THE TITLE", "QUIT"];
+    let note = if note.is_empty() { "THE GAME IS PAUSED" } else { note };
+    Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect() }
+}
+
+/// The settings page's buttons, by place: each click changes what it shows.
+pub const PIXEL: usize = 0;
+pub const FULLSCREEN: usize = 1;
+pub const AUTOSAVE: usize = 2;
+pub const SETTINGS_BACK: usize = 3;
+
+pub fn settings_menu(s: &Settings) -> Menu {
+    let on = |b: bool| if b { "ON" } else { "OFF" };
+    let items = vec![
+        (format!("PIXEL SIZE: {}", PIXEL_SCALES[s.pixel]), true),
+        (format!("FULLSCREEN: {}", on(s.fullscreen)), true),
+        (format!("AUTOSAVE EACH MIDNIGHT: {}", on(s.autosave)), true),
+        ("BACK".to_string(), true),
+    ];
+    Menu { title: "SETTINGS".to_string(), note: "CLICK ONE TO CHANGE IT".to_string(), items }
+}
+
+/// What is under the mouse on the key list.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum KeyHit {
+    Row(usize),
+    Reset,
+    Back,
+}
+
+/// The key list: every action and its key, as many rows as the screen has
+/// room for from `scroll` on; the row `picking` waits for a key.
+pub struct KeyList {
+    pub rows: Vec<(String, String)>,
+    pub scroll: usize,
+    pub picking: Option<usize>,
+}
+
+const ROW: i32 = LINE + 1;
+
+impl KeyList {
+    pub fn new(s: &Settings, scroll: usize, picking: Option<usize>) -> KeyList {
+        KeyList { rows: s.keys.iter().map(|(a, k)| (a.label(), shown(k).to_string())).collect(), scroll, picking }
+    }
+
+    /// The panel, how many rows show, the first row's top, and the two buttons.
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), usize, i32, [(i32, i32, i32, i32); 2]) {
+        let label = self.rows.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0);
+        let pw = label + text_width("PRESS A KEY") + 22 + 2 * PAD;
+        let room = h - 2 * PAD - 2 * LINE - 2 * GAP - PLANK_H - 32;
+        let shown = ((room / ROW).max(3) as usize).min(self.rows.len());
+        let ph = 2 * PAD + 2 * LINE + 2 * GAP + shown as i32 * ROW + PLANK_H;
+        let (px, py) = ((w - pw) / 2, (h - ph) / 2);
+        let bw = (pw - 2 * PAD - GAP) / 2;
+        let by = py + ph - PAD - PLANK_H;
+        ((px, py, pw, ph), shown, py + PAD + 2 * LINE + GAP, [(px + PAD, by, bw, PLANK_H), (px + PAD + bw + GAP, by, bw, PLANK_H)])
+    }
+
+    /// How many rows show at once in a frame this high.
+    pub fn shown(&self, h: usize) -> usize {
+        self.layout(0, h as i32).1
+    }
+
+    pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<KeyHit> {
+        let ((px, _, pw, _), shown, top, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        let inside = |(x, y, w, h): (i32, i32, i32, i32)| mx >= x && my >= y && mx < x + w && my < y + h;
+        if inside(buttons[0]) {
+            return Some(KeyHit::Reset);
+        }
+        if inside(buttons[1]) {
+            return Some(KeyHit::Back);
+        }
+        let k = (my - top).div_euclid(ROW);
+        (mx >= px + PAD && mx < px + pw - PAD && my >= top && (k as usize) < shown).then(|| KeyHit::Row(self.scroll + k as usize)).filter(|h| matches!(h, KeyHit::Row(r) if *r < self.rows.len()))
+    }
+
+    pub fn draw(&self, frame: &mut Frame, over: Option<KeyHit>) {
+        let ((px, py, pw, ph), shown, top, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        art::panel_box(frame, px, py, pw, ph);
+        let title = "KEY BINDINGS";
+        let note = match self.picking {
+            Some(_) => "PRESS A KEY - ESC KEEPS THE ONE IT HAS",
+            None if self.rows.len() > shown => "CLICK ONE TO CHANGE IT - THE WHEEL SCROLLS",
+            None => "CLICK ONE TO CHANGE IT",
+        };
+        text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, PAPER_INK);
+        text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, PAPER_DIM);
+        for (k, (label, key)) in self.rows.iter().enumerate().skip(self.scroll).take(shown) {
+            let y = top + (k - self.scroll) as i32 * ROW;
+            if over == Some(KeyHit::Row(k)) || self.picking == Some(k) {
+                frame.rect_blend(px + PAD - 2, y - 1, pw - 2 * PAD + 4, ROW, [120, 70, 30], 60);
+            }
+            text(frame, px + PAD, y, label, PAPER_INK);
+            let (key, colour) = if self.picking == Some(k) { ("PRESS A KEY", [150, 46, 26]) } else { (key.as_str(), PAPER_INK) };
+            text(frame, px + pw - PAD - 6 - text_width(key), y, key, colour);
+        }
+        for (b, (label, hit)) in buttons.iter().zip([("RESET ALL", KeyHit::Reset), ("BACK", KeyHit::Back)]) {
+            let (x, y, w, h) = *b;
+            art::button_box(frame, x, y, w, h, if over == Some(hit) { art::Tone::Lit } else { art::Tone::Plain });
+            text(frame, x + (w - text_width(label)) / 2, y + (h - CHAR_H) / 2, label, INK);
+        }
+    }
+}
+
 /// The loading screen: what is being made and a bar as full as the work
 /// done (0 to 1), in the middle of the frame.
 pub fn draw_loading(frame: &mut Frame, done: f32, what: &str) {
@@ -115,6 +232,16 @@ pub fn draw_loading(frame: &mut Frame, done: f32, what: &str) {
     art::slot_box(frame, bx, by, bw, PLANK_H - 4, art::Tone::Plain);
     let fill = ((bw - 4) as f32 * done.clamp(0.0, 1.0)) as i32;
     frame.rect(bx + 2, by + 2, fill, PLANK_H - 8, [196, 150, 72]);
+}
+
+/// Darkens all of a layer, the game's panels and what shows through it
+/// alike, for a menu to stand out over the game.
+pub fn dim(layer: &mut Frame) {
+    for y in 0..layer.h as i32 {
+        for x in 0..layer.w as i32 {
+            layer.paint(x, y, [0, 0, 0, 120]);
+        }
+    }
 }
 
 /// The ground behind the title and loading screens: dark earth, a little
