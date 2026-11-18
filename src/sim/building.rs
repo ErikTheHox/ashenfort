@@ -969,7 +969,7 @@ impl Kind {
         matches!(self, Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat)
     }
 
-    /// Is its footprint the same flipped side to side? (Then R/F turn it.)
+    /// Is its footprint the same flipped side to side? (Then F turns it a quarter.)
     pub fn symmetric(self) -> bool {
         self.parts().iter().all(|p| p.u == 0.0)
     }

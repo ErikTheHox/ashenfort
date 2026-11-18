@@ -2008,3 +2008,4 @@ Answered:
 2026-11-18 20:23 UTC  PR #93: The wheel only zooms; R and F turn in 15 degree steps
 2026-11-18 20:41 UTC  PR #95: Horses eat only hay
 2026-11-18 20:44 UTC  PR #96: Starred building sites; work lines from a pinned house; drivers ride their horses
+2026-11-18 20:57 UTC  PR #98: Calmer sound, town music, F flips and slower Q/E
