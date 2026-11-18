@@ -2076,3 +2076,4 @@ The chopping of trees still looks somewhat bad, maybe wee need a map of all tree
 2026-11-18 21:28 UTC  PR #104: Performance plan: 100,000 villagers on 16+ cores
 2026-11-18 21:44 UTC  PR #105: Night sounds: no hens or dogs, quieter at night
 2026-11-18 21:48 UTC  PR #106: F flips a building front to back
+2026-11-18 21:55 UTC  PR #107: Groups near each other camp together
