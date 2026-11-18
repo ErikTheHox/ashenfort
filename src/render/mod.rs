@@ -1524,12 +1524,14 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (tx, ty) = h.path.get(h.next).copied().unwrap_or((h.x + 1.0, h.y));
         horse(frame, h.x, h.y, (ty - h.y).atan2(tx - h.x));
     }
-    // A traveller's horse, led behind them.
+    // A traveller rides their horse (drawn under them); a settler leads
+    // theirs, behind them.
     for n in game.npcs.iter().filter(|n| n.horse == 1 && n.visible() && n.state != State::Home) {
         let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
         let d = (tx - n.x).hypot(ty - n.y).max(0.001);
         let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
-        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux));
+        let back = if n.guest { 0.0 } else { 6.0 };
+        horse(frame, n.x - ux * back, n.y - uy * back, uy.atan2(ux));
     }
     // Horses kept at a logistics center stand at its rail, nose to the hay,
     // four at most (those out with a horse cart are drawn with it).

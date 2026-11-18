@@ -1770,8 +1770,9 @@ fn horse_farms_deliver_horses_to_mines() {
     assert_eq!(game.horses, s.horses as u32 + m.horses as u32, "every horse is somewhere");
 }
 
-/// Travellers resting at the tavern tie their horses at its rail - one to
-/// every two of them - with hay from the stores; with no hay, none.
+/// Travellers resting at the tavern tie their horses at the rail behind it -
+/// one to every two of them - with hay from the stores if there is any;
+/// with none, tied all the same (unfed), and none of the hay used.
 #[test]
 fn travellers_tie_horses_at_the_tavern_with_hay() {
     let village = |hay: u32| {
@@ -1795,7 +1796,7 @@ fn travellers_tie_horses_at_the_tavern_with_hay() {
     let (tied, visitors) = village(50);
     assert!(visitors > 0 && tied > 0, "with hay in store, travellers' horses at the rail ({visitors} visitors, at most {tied} tied)");
     let (tied, _) = village(0);
-    assert_eq!(tied, 0, "no hay, no horses tied");
+    assert!(tied > 0, "no hay, tied all the same");
 }
 
 /// A market the villagers set up is a single stall; its others are set out

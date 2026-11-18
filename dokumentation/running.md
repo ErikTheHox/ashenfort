@@ -152,7 +152,7 @@ screen and quits. It proves the window path works on a given machine.
 38. A farm founded mid-spring sows a full field at once with no wood for its pen, and harvests; a farm in the forest sows its first spring.
 39. A new mine in the forest clears its horse gin and pen first, for wood, and then digs.
 40. A horse farm clears its pen, breeds, and delivers horses to a mine short of its pair, keeping its own breeding pair.
-41. Travellers tie their horses at the tavern's rail with hay from the stores; with no hay, none.
+41. Travellers tie their horses at the rail behind the tavern, with hay from the stores if there is any, and all the same with none.
 42. A market the villagers set up is one stall, its others set out on open ground about it, apart and turned different ways.
 43. A cart's wheels wear ruts; feet alone wear none.
 44. Children take up several games, and do chores that bring something in.
