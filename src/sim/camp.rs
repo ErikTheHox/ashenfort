@@ -51,6 +51,11 @@ pub struct Camp {
     /// The company's id; NO_COMPANY once it is left behind.
     pub company: u32,
     pub centre: (f32, f32),
+    /// The day it was pitched; the radius of the fence it gets on its
+    /// third day, and the way to its gap (toward the post).
+    pub day: u32,
+    pub ring: f32,
+    pub gap: (f32, f32),
     /// The kitchen tent and wood pile first, then the fires, then the tents.
     pub pieces: Vec<Pitch>,
     /// The watch's posts, and the way each faces.
@@ -61,6 +66,15 @@ pub struct Camp {
     pub lit: u32,
     /// The day it was left behind (u32::MAX while its company keeps it).
     pub left: u32,
+    /// What has grown up round it while it stood (only for the look, drawn
+    /// by `render::life::camp_pass`): a fence from its third day, a little
+    /// watchtower at each watch post from its fifth, and crates and barrels
+    /// collecting, a couple a day. And how far that has rotted away since it
+    /// was left: 0 whole, 1 gone.
+    pub fence: bool,
+    pub towers: bool,
+    pub clutter: u8,
+    pub rot: f32,
 }
 
 impl Camp {
@@ -166,29 +180,32 @@ impl Game {
         let (post, n) = (c.post, c.members.len());
         let back = (-c.facing.0, -c.facing.1);
         let side = (-back.1, back.0);
-        let mut best: Option<(f32, (f32, f32), Vec<Pose>, Vec<((f32, f32), (f32, f32))>)> = None;
+        let mut best: Option<(f32, (f32, f32), Vec<Pose>, Vec<((f32, f32), (f32, f32))>, f32)> = None;
         for d in [40.0f32, 52.0, 64.0, 76.0, CAMP_REACH] {
             // Straight behind, and turned up to 45 degrees either side.
             for (ca, sa) in [0, 1, 15, 2, 14].map(|i| ROUND[i]) {
                 let dir = (back.0 * ca + side.0 * sa, back.1 * ca + side.1 * sa);
                 let centre = ((post.0 + dir.0 * d).floor() + 0.5, (post.1 + dir.1 * d).floor() + 0.5);
-                let Some((poses, posts, trees)) = self.lay_camp(centre, back, n) else { continue };
+                let Some((poses, posts, trees, ring)) = self.lay_camp(centre, back, n) else { continue };
                 let score = trees as f32 * 4.0 + d;
                 if best.as_ref().is_none_or(|b| score < b.0) {
-                    best = Some((score, centre, poses, posts));
+                    best = Some((score, centre, poses, posts, ring));
                 }
             }
         }
-        let (_, centre, poses, posts) = best?;
+        let (_, centre, poses, posts, ring) = best?;
         let pieces = poses.into_iter().map(|pose| Pitch { pose, built: None, done: false, taken: 0 }).collect();
-        Some(Camp { company: c.id, centre, pieces, posts, striking: false, lit: u32::MAX, left: u32::MAX })
+        let (gx, gy) = (post.0 - centre.0, post.1 - centre.1);
+        let gl = gx.hypot(gy).max(0.01);
+        Some(Camp { company: c.id, centre, day: self.clock.day(), ring, gap: (gx / gl, gy / gl), pieces, posts, striking: false, lit: u32::MAX, left: u32::MAX, fence: false, towers: false, clutter: 0, rot: 0.0 })
     }
 
     /// A camp laid out round `centre` for `n` soldiers: the kitchen tent and
     /// wood pile beyond it, away from the post, the fires in a row across, up to CAMP_RING
     /// tents round each facing it; and the watch's posts. With how many tree
-    /// pixels stand on and round it; None if a piece cannot stand there.
-    fn lay_camp(&self, centre: (f32, f32), back: (f32, f32), n: usize) -> Option<(Vec<Pose>, Vec<((f32, f32), (f32, f32))>, u32)> {
+    /// pixels stand on and round it, and the radius of its fence; None if a
+    /// piece cannot stand there.
+    fn lay_camp(&self, centre: (f32, f32), back: (f32, f32), n: usize) -> Option<(Vec<Pose>, Vec<((f32, f32), (f32, f32))>, u32, f32)> {
         let w = &self.world;
         let side = (-back.1, back.0);
         let tents = n.div_ceil(TENT_SLEEPS);
@@ -260,7 +277,7 @@ impl Game {
                 posts.push(((f.0 + out.0 * 5.0, f.1 + out.1 * 5.0), out));
             }
         }
-        Some((poses, posts, trees))
+        Some((poses, posts, trees, r as f32 + 5.0))
     }
 
     /// A soldier's work for their company's camp, a step of it: striking
@@ -418,6 +435,9 @@ impl Game {
                 self.leave_camp(ci);
             }
             if self.war_camps[ci].company == NO_COMPANY {
+                // Its fence, watchtowers and clutter rot away over CAMP_ROT_DAYS.
+                let k = &mut self.war_camps[ci];
+                k.rot = (k.rot + 100.0 / (CAMP_ROT_DAYS * DAY_TICKS) as f32).min(1.0);
                 for p in 0..self.war_camps[ci].pieces.len() {
                     let pc = self.war_camps[ci].pieces[p];
                     let Some(b) = pc.built else { continue };
@@ -430,6 +450,15 @@ impl Game {
                     }
                 }
                 continue;
+            }
+            // What grows up round a camp that stays.
+            let today = self.clock.day();
+            let k = &mut self.war_camps[ci];
+            if k.pitched() {
+                let days = today.saturating_sub(k.day);
+                k.fence |= days >= CAMP_FENCE_DAY;
+                k.towers |= days >= CAMP_TOWER_DAY;
+                k.clutter = k.clutter.max((days * CAMP_CLUTTER_A_DAY).min(CAMP_CLUTTER_MOST) as u8);
             }
             // The fires: lit for the night, a log each from the pile.
             let lit_tonight = self.war_camps[ci].lit == night;
@@ -458,7 +487,7 @@ impl Game {
                 }
             }
         }
-        self.war_camps.retain(|c| c.company != NO_COMPANY || c.pieces.iter().any(|p| p.built.is_some()));
+        self.war_camps.retain(|c| c.company != NO_COMPANY || c.pieces.iter().any(|p| p.built.is_some()) || c.rot < 1.0 && (c.fence || c.clutter > 0));
     }
 
     /// The company leaves camp `ci`: its kitchen tent and wood pile are to

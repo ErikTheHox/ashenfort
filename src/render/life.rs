@@ -402,3 +402,72 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
         }
     }
 }
+
+/// What grows up round a company's camp that stays (`sim::camp`), only for
+/// the look: a fence of stakes round it with a gap toward the post, a little
+/// watchtower at each watch post, crates and barrels among the tents - and,
+/// once it is left, each piece of it rotting away in its own time.
+pub fn camp_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    let w = &game.world;
+    for c in &game.war_camps {
+        let ((cx, cy), r) = (c.centre, c.ring);
+        if seen(cam, frame, cx, cy, ((r + 8.0) / cam.zoom as f32) as i32).is_none() {
+            continue;
+        }
+        let seed = hash2(cx as u32, cy as u32, 0xCA);
+        // A piece is gone once the rot passes its own mark.
+        let gone = |h: u32| (h & 1023) as f32 / 1023.0 < c.rot;
+        let mut put = |x: f32, y: f32, colour: Rgb| {
+            if bare(w, x, y)
+                && let Some((fx, fy)) = seen(cam, frame, x, y, 0)
+            {
+                frame.put(fx, fy, colour);
+            }
+        };
+        if c.fence {
+            let steps = (r * TAU * 2.0) as u32;
+            for k in 0..steps {
+                let a = k as f32 / steps as f32 * TAU;
+                let (dx, dy) = (a.cos(), a.sin());
+                let (x, y) = (cx + dx * r, cy + dy * r);
+                // (A gap toward the post.)
+                if dx * c.gap.0 + dy * c.gap.1 > 0.97 || gone(hash2(x as u32, y as u32, seed)) {
+                    continue;
+                }
+                put(x, y, if k % 4 < 2 { [112, 80, 50] } else { [146, 108, 66] });
+            }
+        }
+        if c.towers {
+            for (i, &((x, y), _)) in c.posts.iter().enumerate() {
+                if gone(hash2(i as u32, seed, 0x70)) {
+                    continue;
+                }
+                // Four posts, a platform of planks between.
+                for dy in -2..=1 {
+                    for dx in -2..=1 {
+                        let corner = (dx == -2 || dx == 1) && (dy == -2 || dy == 1);
+                        let colour = if corner { [70, 50, 32] } else if dy % 2 == 0 { [124, 92, 58] } else { [150, 112, 70] };
+                        put(x + dx as f32, y + dy as f32, colour);
+                    }
+                }
+            }
+        }
+        for k in 0..c.clutter as u32 {
+            let h = hash2(k, seed, 0xC1);
+            if gone(h >> 12) {
+                continue;
+            }
+            let a = (h & 1023) as f32 / 1023.0 * TAU;
+            let d = (r - 6.0) * (0.35 + 0.6 * ((h >> 10) & 255) as f32 / 255.0);
+            let (x, y) = ((cx + a.cos() * d).floor(), (cy + a.sin() * d).floor());
+            // A crate, or a barrel with its hoop.
+            let (lit, dark) = if h >> 31 == 0 { ([136, 102, 62], [96, 70, 44]) } else { ([118, 82, 50], [74, 52, 34]) };
+            for (dx, dy, colour) in [(0.0, 0.0, lit), (1.0, 0.0, lit), (0.0, 1.0, dark), (1.0, 1.0, dark)] {
+                put(x + dx, y + dy, colour);
+            }
+        }
+    }
+}
