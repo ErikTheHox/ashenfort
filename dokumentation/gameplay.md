@@ -1030,9 +1030,16 @@ The top bar is three plaques with the world between them, each figure a picture 
 The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
 work, the travellers and who is on the way), those without work (and what they do instead),
 free beds, and - only when there are any - the homeless, houses with no water, soldiers and the
-dead on the map. The second holds the gold (pointing at it gives the taxes a day) and every good
-in store; pointing at a good shows a table: the good, how much is in store, and how that
-changed yesterday - green up, red down; the food lists the whole larder. The third, at the
+dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
+stores, sorted (since 2026-11-18, the owner: "basic resources show like wood/coal/iron but rest
+we should hide behind its own menu like food"): all the food as one figure; the arms (a shield)
+and the other goods (a barrel), each a group shown by its icon alone, with an amber "!" when one
+of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
+figure or a group shows a table: each good, how much is in store, and how that changed yesterday
+- green up, red down. A group lists all its goods, even those at 0: the food the whole larder;
+the arms swords, spears, bows, shields, leather and iron armour, arrows, wooden arrows and bolts;
+the other goods water, hemp, hops, barley, hay, hides and iron ore, then leather, yarn, ale,
+tools, barrels, carts and horse carts. A table too tall for the screen is laid out in two columns. The third, at the
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). Placing a building shows
 no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go. A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
@@ -1040,7 +1047,7 @@ categories along the bottom; clicking one opens a list rising from it, a row to 
 its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
 employs and what it makes, beside the list. After each building's name, how many of it stand, built or going up ("Smithy (2)").
 
-Clicking a good in the top bar (wood, coal, the food, ...) opens a list at the left of where it is made: every building that made some this year, most first, with how much and how far and which way from the middle of the village (the kitchen gardens together as one row); a row clicked shows that building; `Esc` closes it.
+Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) opens a list at the left of where it is made: every building that made some this year, most first, with how much and how far and which way from the middle of the village (the kitchen gardens together as one row); a row clicked shows that building; `Esc` closes it.
 
 A workshop that makes several things (the carpenter's: barrels, carts, horse carts; the weaponsmith's; the arrowsmith's) shows each of them on its pinned card; clicking one switches it off there - it is crossed out and not made there - or on again.
 

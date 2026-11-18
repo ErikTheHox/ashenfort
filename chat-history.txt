@@ -1875,6 +1875,14 @@ Answered:
   Flip axis: Front to back (Recommended)
   Zoom pixels: Yes, 1 pixel, speed it up (Recommended)
 
+2026-11-18 22:27 UTC
+pull latest and continue wihh: We need ro rework the resource menu. basic resources show like wood/coal/iron but rest we should hide behind its onw mnu like food. so all reources alisted in one place. on place for war resoruces like spears/swords/armors/shuields/learher armors/ arrows/bolts and so one. to make it more sorted.
+
+Answered:
+  On the bar: Wood, stone, coal, iron (Recommended)
+  Groups: Food, War, Goods (Recommended)
+  Group figure: Icon only (Recommended)
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
