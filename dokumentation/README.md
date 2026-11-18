@@ -33,6 +33,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, phases 1-3 of 4 built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |
 | [camps-plan.md](camps-plan.md) | Plan (2026-11-18): companies' camps at night, camps that grow and rot, horse pens, towers on walls with their own crews |
+| [giants-plan.md](giants-plan.md) | Plan (2026-11-18): giants that break walls, ballistas and their bolts, repairs |
 | [save-load-plan.md](save-load-plan.md) | Plan (2026-11-18): save and load (one save, one autosave), the Esc menu with settings and key bindings, the title menu and the loading screen |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |
 | [buildings-life-plan.md](buildings-life-plan.md) | Research and plan (2026-11-17): workshops in several parts, outdoor work spots their people walk between, stock that shows |
