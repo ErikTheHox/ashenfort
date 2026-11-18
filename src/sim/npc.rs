@@ -883,11 +883,13 @@ impl Game {
             b.residents += 1;
             self.coin += TAVERN_NIGHT;
             n.state = State::Home;
-            // The horse is tied at the rail for the night, with hay set out
-            // from the inn's own - if there is any, and room at the rail.
+            // The horse is tied at the rail behind the inn for the night, if
+            // there is room there - with hay set out from the inn's own, if
+            // there is any.
             let room = (b.tied as usize) < crate::sim::building::TAVERN_HORSES.len();
-            if n.horse == 1 && room && self.take_here(inn, Cargo::Hay, 1) == 1 {
-                self.tally(Cargo::Hay, 0, 1);
+            if n.horse == 1 && room {
+                let hay = self.take_here(inn, Cargo::Hay, 1);
+                self.tally(Cargo::Hay, 0, hay);
                 n.horse = 2;
                 if let Some(Some(b)) = self.buildings.get_mut(inn as usize) {
                     b.tied += 1;
