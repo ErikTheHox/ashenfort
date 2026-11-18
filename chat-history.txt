@@ -1527,6 +1527,16 @@ go ahead with the wall walkway
 2026-11-18 07:54 UTC
 Soldiers in a garisson, shall never ever leav the garison unless dismissed by the player. THey shall create a camp at night. THe camp will be tents rotated like houses in the close visinity(none blocking), there should be a "small warehouse" that should now have the texture of a kitchen tent. a small storage yard for small enough wood(should not be filled to the brim even a singe square wood storage would be fine, just that there is wood for camp fires for the night. camp fires should be build (not as forever looking like the ones in town) around the campfires tent should be buildfacing the fires. guard duties in a circkle around the tent should be mounted if the garison is larger then 16, then place guards standing in all directions. when setting camp, soldiers will close to instabuild tents, and storages, then if no wood in the yard(like the first night), they will shop down trees, if the camp is located in a forest, then they chop down trees before setting tent. soldiers dont hav the same night syckle as normal, they are more active for longer and always active untill camp is set. thy can set camp if in hold/guard mode and no enemies are in range, if on attack mode then only if no enemy is on the map. camptents will be close to instant unbuilt once they decide to move but htey should always remove the tent before merging up into actions. kitchen tent and stock yards will be removed by haulers when the last item is removed from them when the camp is no longer active. THe camp site can be a little distans away from where the soliders are posted. if a clearing is close they should prefer that over middle of the forest. if posted on wall, camp is down the ramp art. not on the enemy side of the wall. gurd towers should be able to be placed on the wall and connect to the wall but have there own entrence. towers can wither be filled by closeby archers if "none" are hired in the tower. towers should hold there own dedicated group. to hire a tower, the player needs to click on it, then click staff tower, when staffed the user have the ability to disband the hired soldiers. THe longer a camp sits, the more will be built, 3rd day a fence around will be built(does nothing, jsut visual), 5th day small towers for a single guard duty personal will be build where they are posted. then some clutter items like boxes, barrels, will be scatter over time, to a max count to make it more lived. these fences and towers will rot away by themself when the "camp" is not longer used ot they garison where moved. horse garisons will also set up a pen area for the horses as well, this can be filled with hay by the haulers. Before you do this commit and merge everything you have, another agent will also start, type out in CLAUDE how agents can have different lines in the token-usage.csv file and update it for it. also if something is needed for the logs, report this first when done so i can start him up
 
+2026-11-18 07:58 UTC
+Answered:
+  Never leave: Stay with the company (Recommended)
+  Camp night: Sleep, a watch stays up (Recommended)
+  Tower crew: Own, else nearby, else guards (Recommended)
+  2nd agent: Buildings life plan
+
+2026-11-18 09:28 UTC
+Guard is what i think is the best as default. what is next
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -1574,4 +1584,5 @@ Soldiers in a garisson, shall never ever leav the garison unless dismissed by th
 2026-11-18 08:46 UTC  PR #42: World gen phase 2: fjord coast
 2026-11-18 08:52 UTC  PR #43: Camps, phase 3: horse pens; outgrown camps re-pitched; wood piles filled
 2026-11-18 09:00 UTC  PR #44: World gen phase 3: streams, mountain trickles, wadeable fords
+2026-11-18 09:08 UTC  PR #45: Towers, phase 4: a tower's own crew, bowmen posted by it, towers on walls
 2026-11-18 09:14 UTC  PR #46: World gen phase 4: four kinds of map
