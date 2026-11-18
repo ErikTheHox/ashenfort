@@ -380,7 +380,11 @@ impl Game {
                 continue;
             }
             // A mill, and a well, go on the water if they can.
-            let wheel = matches!(kind, Kind::Mill | Kind::Well) && self.water_distance(x, y, MILL_WATER + 1.0) <= MILL_WATER.min(WELL_SOURCE);
+            let wheel = match kind {
+                Kind::Mill => self.world.river_near(x, y, MILL_WATER),
+                Kind::Well => self.water_distance(x, y, WELL_SOURCE + 1.0) <= WELL_SOURCE,
+                _ => false,
+            };
             let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
             // Workshops and warehouses are built tight against a neighbour,
             // side or back to it - most square to it, some a little askew.

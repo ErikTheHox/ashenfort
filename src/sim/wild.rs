@@ -363,8 +363,24 @@ impl Game {
     pub(super) fn hay_short(&self) -> bool {
         self.horses > 0
             && self.clock.season() != WINTER
-            && self.stock(super::npc::Cargo::Hay) < (self.horses * HAY_DAYS).min(self.capacity(super::npc::Cargo::Hay))
+            && self.stock(super::npc::Cargo::Hay) < self.hay_target()
             && !self.buildings.iter().flatten().any(|b| b.built && b.kind() == super::building::Kind::Farm)
+    }
+
+    /// How much hay the village wants in store: HAY_DAYS a horse in spring;
+    /// from summer on, enough for every horse until the next summer's
+    /// mowing - autumn, winter and spring have none to cut. No more than the
+    /// stores can hold.
+    pub(super) fn hay_target(&self) -> u32 {
+        let season = self.clock.season();
+        let days = if season == crate::time::SPRING {
+            HAY_DAYS
+        } else {
+            // Seasons until the next summer: 4 from the start of this one, 3 from autumn's, 2 from winter's.
+            let seasons = (crate::time::SUMMER + 4 - season - 1) % 4 + 1;
+            seasons as u32 * SEASON_DAYS - self.clock.day_of_season() + HAY_DAYS
+        };
+        (self.horses * days).min(self.capacity(super::npc::Cargo::Hay))
     }
 
     /// A pixel of grass that can be mown: open, unworn ground that grows

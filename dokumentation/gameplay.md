@@ -147,7 +147,7 @@ house says so.
 Water helps the fields: a farm near water gives up to 25% more, falling to nothing 200 pixels
 out, and one with no water within 400 pixels gives 10% less.
 
-A mill within 30 pixels of water is a watermill and grinds twice as fast, steadily. Any other
+A mill within 30 pixels of a river or stream (not a lake or the sea) is a watermill and grinds twice as fast, steadily. Any other
 mill is a windmill: its sails turn with the wind, facing into it, and it grinds from less than
 half as fast in a calm to over half as fast again in a gale. Villagers put a mill on the water
 when they can.
@@ -282,7 +282,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Horse pen | - | Stakes round trodden ground, a hay rack along the back | - | 0 | A camp's pen for its riders' horses, one for every 12; keeps 40 hay brought by haulers, which the horses eat; they stand in it at night. Not yours to place |
 | Logistics center | `F3` | A long cart shed under planks with a stable behind, a hitching rail on posts before it with hay set out under it, spare horses tied there (up to eight); at its side the cart yard, open ground where its horse carts stand in rows, each with its horse in the shafts; its door is in the cart yard, so its haulers take up and set down their carts where they stand | 6 | 25 | Six haulers (three before 2026-11-18) who do nothing but carry, each setting out with a cart or a horse cart from here; keeps carts, horse carts and hay (and gathers them). Every empty horse cart comes back here: anyone else's as soon as its load is delivered, its own haulers' at the end of the day Its hay for the horses is stacked in a corner of the cart yard. |
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, and before the forge a work yard of trodden earth with a low rail, open toward the door: the anvil in the middle, the quenching trough at the far side, coal by the forge, the rack for bars and tools along the front. The smiths go round it - a bar from the rack, the bellows, the anvil (sparks fly), the trough, the rack - the second half a round behind, striking at the anvil's other side. The walking is only to look at: tools are made as fast as ever | 2 | 25 | Forges two tools from an iron ingot Its work yard stands before the forge, or beyond it where there is room (chosen by free ground when placed). Bars of iron to work and tools made lie on the rack. |
-| Smelter | menu | A soot-banded plank workshop and a round furnace of coursed stone at its side, the glow at its mouth; before the furnace a railed work floor with heaps of ore, coal and slag. The smelters go round it: ore from its heap, the bellows, coal from its heap, the bellows | 2 | 25 wood, 15 stone | Smelts an iron ingot from a unit of iron ore and one of coal (the coal carried to it). Ingots are the iron every smith works Ingots made are stacked by the slag. |
+| Smelter | menu | A soot-banded plank workshop and a round furnace of coursed stone at its side, the glow at its mouth; before the furnace a railed work floor with heaps of ore, coal and slag. The smelters go round it: ore from its heap, the bellows, coal from its heap, the bellows | 2 | 25 wood, 15 stone | Smelts an iron ingot from a unit of iron ore and one of coal (the coal carried to it). Out of either, its smelters fetch it themselves from the nearest store - or straight from a mine's yard or a charcoal burner's kiln, as do all workshops for their input and supplies (iron for the smiths, wood for the tannery). Ingots are the iron every smith works Ingots made are stacked by the slag. |
 | Charcoal burner | menu | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast Its keeper winds the windlass and empties the bucket into the barrel beside it. Full water barrels stand beside it. |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
@@ -390,7 +390,8 @@ A new village does not all crowd round the hall. Once the settlers know the lie 
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
 fire pit and a forester's. The hall itself stands the moment it is placed; the settlers build
 those and a few fell trees. A hall put up whole, as in the test scenarios, skips this. A farm that is sowing or
-reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields;
+reaping takes four more hands than its jobs, so in the busy seasons the jobless work the fields
+(only the jobless: nobody leaves other work for a helper's place);
 when the work is done it lets them go again, to fetch and carry or take other work.
 Marking a site fells the trees close around it, which are its first timber. Builders go to a
 well or a forester's site before any other. A site out of the wood or stone its next step
@@ -556,7 +557,8 @@ holds less stone than its target. In a village built by the headless `ui` scenar
 days 34 of 94 villagers are free (21 of 97 before), with wood at 450 against a target of about 376
 (751 before).
 
-Whoever has free hands takes the nearest load, an urgent one counting as four times as near; at
+Whoever has free hands takes the nearest urgent load into a workplace or a site that has run out
+before any building work; otherwise the nearest load, an urgent one counting as four times as near; at
 most four loads are set out at a time between two stores. Free hands are the villagers without a
 trade, the logistics center's haulers, and the crew of any workplace that has nothing to do - its production target met, its yard
 full, or nothing to work on - until the town plan lets them go. Such a crew carries out what its own workplace has made before it
@@ -625,12 +627,13 @@ mine digs half again as fast - but only on a day both were fed; otherwise they r
 mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the
 hay; it raises more only while its herd is fed and horses are wanted. Fed horses beyond the
 farms' breeding pairs, and wagon horses, are the spare ones that draw horse carts. Hay comes from the farms: while the stores hold less
-than eight days of it per horse, a farm mows the grass on its land in summer once the day's
-reaping is done (up to 300 pixels a day, 20 to a unit of hay; the mown grass grows back as
+than the horses need - eight days a horse in spring; from summer on enough for every horse
+until next summer, as far as the stores have room - a farm mows the grass on its land in summer
+and autumn once the day's reaping is done (up to 300 pixels a day, 20 to a unit of hay; the mown grass grows back as
 stubble that can be mown again), and every second unit of wheat reaped leaves one of straw. The
 hay waits at the farm for someone to carry it in; storage yards hold it too. The first settlers
-bring 40 hay to the town hall, and until a farm stands, whenever the stores hold less than eight
-days of hay per horse (and the grass is not under snow), villagers with nothing else to do mow
+bring 40 hay to the town hall, and until a farm stands, whenever the stores hold less hay than
+the horses need (and the grass is not under snow), villagers with nothing else to do mow
 the grass 25 to 140 px from the hall with a scythe, 20 pixels to a unit, five units to a load
 carried back to a store.
 
