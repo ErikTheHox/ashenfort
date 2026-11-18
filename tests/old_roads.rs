@@ -1,4 +1,4 @@
-//! The old roads laid with the map: one in from each side, through the passes
+//! The old roads laid with the map: one in from each side but the sea's, through the passes
 //! the mountains leave them, crossing water as seldom as they can - going
 //! round where it is not far - and where they must, by a short bridge at a
 //! narrow place.
@@ -32,7 +32,7 @@ fn old_roads_bridge_seldom_and_short() {
     let (mut count, mut total, mut longest) = (0, 0, 0);
     for seed in 1..=2 {
         let w = World::generate(16384, seed);
-        assert_eq!(w.roads(), OLD_ROADS, "one old road from each side");
+        assert_eq!(w.roads(), OLD_ROADS - 1, "one old road from each side but the sea's");
         let s = spans(&w);
         count += s.len();
         total += s.iter().sum::<usize>();
