@@ -188,6 +188,21 @@ A small state machine per villager (`sim/npc.rs`), driven by three phases of the
 sunrise and sunset. `decide` picks what to do and can be called at any time: if the villager is
 already doing the right thing, nothing changes.
 
+**Work yards.** A smithy and a weaponsmith have a third footprint part, a work yard before the
+forge (`SMITHY`/`WEAPONSMITH` in `building.rs`): its floor is `M_YARD` (walkable by those who
+work there, `COST_YARD` to cross, nothing else may stand on it), its things (anvil, trough, coal,
+rack, grindstone) are blocking pixels drawn in `material` at `(kind, 2)`, and its rim a low rail
+open toward the door. `Pose::work_spots` lists the spots of a round (`FORGE_SPOTS`,
+`ARMS_SPOTS`): where to stand and look, in the yard's own terms, and a `Labour`; `Pose::yard_point`
+turns one into the world, mirror and turn included. In `process` (`walk_spots`) a worker heads for
+the spot `n.work` points at - one round per batch, never quicker than `WORK_ROUND_MIN` - and
+drifts there at 0.6 px a tick; the second worker (`Npc::rank` 1) is half a round behind and at
+the anvil takes the striker's place. The walking is for the eye: the work counts every tick
+wherever they are. The renderer finds the spot from the target and shows `Labour` as an act
+(`Hammer`, `Pump`, `Crank`), with sparks at the anvil and grindstone. `Npc::rank`, a villager's
+place among their workmates by id, is set at the start of each tick (while `self.npcs` can still
+be seen; during the update of each villager it is taken out), and is what `boat_of` returns.
+
 Jobs are of two kinds. Farmers work a **sweep** (`sim/sweep.rs`): a best-first flood outward
 from the barn, ordered by distance bent with noise, so the worked ground grows as a ragged shape
 that flows around obstacles and stops at paths. Sowing, reaping and clearing forest are the same

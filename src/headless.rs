@@ -386,6 +386,71 @@ pub fn run(args: &Args) {
             let _ = hall;
             println!("{} hand carts and {} horse carts out, {} spare horses", game.carts_out[0], game.carts_out[1], game.spare_horses);
         }
+        "smiths" => {
+            // A smithy and a weaponsmith at work: the smiths on their rounds
+            // of the work yards; one turned and mirrored.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 150.5, dx: 0.0, dy: 1.0 });
+            for (k, x) in [150.5, 180.5, 330.5, 360.5].into_iter().enumerate() {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 90.5 + (k % 2) as f32 * 4.0, dx: 0.0, dy: 1.0 });
+            }
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 256.5, y: 220.5, dx: 0.0, dy: 1.0 });
+            // (Woodcutters, so that tools are wanted; a garrison, so that arms are.)
+            for x in [60.5, 100.5] {
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodcutter, x, y: 420.5, dx: 0.0, dy: -1.0 });
+            }
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Barracks, x: 430.5, y: 200.5, dx: 0.0, dy: 1.0 });
+            let shops = [
+                Pose { mirror: false, span: 0, kind: Kind::Smithy, x: 200.5, y: 300.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Weaponsmith, x: 290.5, y: 300.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: true, span: 0, kind: Kind::Smithy, x: 250.5, y: 380.5, dx: 1.0, dy: 0.0 },
+            ];
+            let mut placed = Vec::new();
+            for p in shops {
+                match game.place_built(p) {
+                    Ok(i) => placed.push(i),
+                    Err(e) => println!("  could not place {}: {e}", p.kind.name()),
+                }
+            }
+            game.add_settlers(30);
+            game.set_stock(Cargo::Food, 2_000);
+            game.set_stock(Cargo::Iron, 60);
+            game.set_stock(Cargo::Coal, 30);
+            for &i in &placed {
+                if let Some(b) = game.buildings[i as usize].as_mut() {
+                    b.input = 20;
+                    b.goods[Cargo::Iron as usize] = 20;
+                    b.goods[Cargo::Coal as usize] = 10;
+                }
+            }
+            // Into the working day, until the smiths are at their yards.
+            // Midday on the second day, two smiths at work at each, from their doors.
+            while game.clock.tick < DAY_TICKS as u64 * 3 / 2 {
+                game.tick();
+            }
+            for &i in &placed {
+                let door = game.buildings[i as usize].as_ref().map(|b| b.door_px()).unwrap();
+                for k in 0..2 {
+                    if let Some(n) = game.npcs.iter_mut().find(|n| !placed.contains(&n.job) && n.adult(0) && !n.guest) {
+                        (n.job, n.at, n.state, n.x, n.y, n.tx, n.ty) = (i, i, State::Work, door.0 + k as f32, door.1, door.0 + k as f32, door.1);
+                        n.path.clear();
+                        n.work = 0;
+                    }
+                }
+                if let Some(b) = game.buildings[i as usize].as_mut() {
+                    b.workers = 2;
+                }
+            }
+            let mut frame = Frame::new(240, 135);
+            for k in 0..4 {
+                for _ in 0..40 {
+                    game.tick();
+                }
+                renderer.render(&game, &Camera { x: 255.0, y: 330.0, zoom: 1 }, &mut frame, k as f32 * 0.7);
+                save_png(&frame, &Path::new(&args.out).join(format!("smiths_{k}.png")), 6);
+            }
+        }
         "market" => {
             // A market the villagers set up between two rows of houses, full
             // of goods: its stalls set out where there was room.

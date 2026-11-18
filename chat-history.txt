@@ -1528,3 +1528,5 @@ Answered:
 2026-11-18 03:41 UTC  PR #28: Menu counts, where a good is made, workshop product switches
 2026-11-18 03:42 UTC  PR #29: Smoke and forge glow from the right place
 2026-11-18 03:44 UTC  PR #30: Travellers ride their horses; horses always tied behind the tavern
+2026-11-18 03:50 UTC  PR #31: Market stalls: single, in pairs, among the houses
+2026-11-18 04:00 UTC  (no PR) 3d2ee2a pushed straight to main by mistake: mines keep their own horse cart and a third horse; tests passed

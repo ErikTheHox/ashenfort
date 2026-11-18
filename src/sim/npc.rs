@@ -305,6 +305,9 @@ pub struct Npc {
     pub cart: u8,
     /// The mine whose own horse cart this is, if it is (NONE: a store's).
     pub mine_cart: u16,
+    /// Their place among those who work at the same place, by who came
+    /// first (0 the first): set at the start of each tick.
+    pub rank: u8,
     /// A traveller's horse: 0 none, 1 led along, 2 tied at the inn's rail.
     pub horse: u8,
     pub exit: (f32, f32),
@@ -366,6 +369,7 @@ impl Npc {
             bundle: false,
             cart: 0,
             mine_cart: NONE,
+            rank: 0,
             horse: 0,
             exit: (x, y),
             stroll: NONE,
@@ -502,6 +506,13 @@ impl Game {
             deep_snow: self.clock.snow() > 0.5,
         };
         self.pantry_spare = self.edible() > self.npcs.len() as u32 * PANTRY_DAYS;
+        // (Each one's place among their workmates, while they can all be seen.)
+        let mut staff: Vec<(u16, u32, usize)> = self.npcs.iter().enumerate().filter(|(_, n)| n.job != NONE).map(|(i, n)| (n.job, n.id, i)).collect();
+        staff.sort_unstable();
+        for k in 0..staff.len() {
+            let rank = if k > 0 && staff[k - 1].0 == staff[k].0 { self.npcs[staff[k - 1].2].rank.saturating_add(1) } else { 0 };
+            self.npcs[staff[k].2].rank = rank;
+        }
         let mut npcs = std::mem::take(&mut self.npcs);
         let mut i = 0;
         while i < npcs.len() {
@@ -570,7 +581,7 @@ impl Game {
     /// Which of its dock's boats is a fisher's: by their order among the
     /// dock's fishers, so each keeps their own.
     pub(super) fn boat_of(&self, n: &Npc) -> usize {
-        self.npcs.iter().filter(|o| o.job == n.job && o.id < n.id).count()
+        n.rank as usize
     }
 
     /// Takes a cart from a store for the hauler: a horse cart while one of
@@ -2074,6 +2085,35 @@ impl Game {
             b.made[0] += gives as u32;
             b.making = to;
         }
+        self.walk_spots(n, ticks);
+    }
+
+    /// A worker's round of a work yard: each spot in turn, a share of the
+    /// batch at each, drifting between them (a second worker half a round
+    /// behind, and at the anvil on the other side).
+    fn walk_spots(&mut self, n: &mut Npc, ticks: u32) {
+        let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
+        let pose = b.pose;
+        let spots = pose.work_spots();
+        if spots.is_empty() {
+            return;
+        }
+        let round = ticks.max(WORK_ROUND_MIN);
+        let second = self.boat_of(n) % 2 == 1;
+        let t = (n.work + if second { round / 2 } else { 0 }) % round;
+        let s = spots[(t as usize * spots.len()) / round as usize];
+        let stand = if second { s.striker.unwrap_or(s.stand) } else { s.stand };
+        let (x, y) = pose.yard_point(stand);
+        // (Turned at an odd angle, a spot may fall on the anvil's edge: the
+        // open pixel beside it, then.)
+        let (x, y) = [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0)]
+            .into_iter()
+            .map(|(dx, dy)| (x + dx, y + dy))
+            .find(|&(x, y)| self.open_px(x, y))
+            .unwrap_or((x, y));
+        (n.tx, n.ty) = (x, y);
+        n.look = pose.yard_point(s.look);
+        self.drift(n, 0.6);
     }
 
     /// One tick down a mine: a unit brought up every so often - less often as
