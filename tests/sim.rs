@@ -1415,6 +1415,41 @@ fn groups_on_the_road_camp_by_night() {
     assert!(game.arriving() == 0 && game.arrived >= 6, "and they walk in by day: {} on the way, {} arrived", game.arriving(), game.arrived);
 }
 
+/// Two groups on the road within CAMP_JOIN of each other at dusk camp as one:
+/// the group nearer the map's edge walks to the other's camp. A group far
+/// from both camps on its own. In the morning all go on.
+#[test]
+fn groups_near_each_other_camp_together() {
+    let mut game = Game::with_world(World::blank(2048), 23);
+    game.autonomy = false;
+    // (The town far in the east: nobody reaches it by dark.)
+    game.place_built(pose(Kind::TownHall, 1900.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    // Just before the hour they look for a clearing, three groups set out.
+    while game.clock.day_frac() < game.clock.schedule().2 - CAMP_LOOK - 0.005 {
+        game.tick();
+    }
+    let mut party = |game: &mut Game, x: f32, y: f32| {
+        assert_eq!(game.spawn_group(x, y, 5, None), 5);
+        game.npcs.last().unwrap().party
+    };
+    let (edge, ahead, alone) = (party(&mut game, 50.0, 1024.0), party(&mut game, 170.0, 1024.0), party(&mut game, 1024.0, 60.0));
+    let day = game.clock.day();
+    while game.clock.day() == day {
+        game.tick();
+    }
+    let camp_of = |p: u32| game.camps.iter().position(|c| c.party == p);
+    assert_eq!(game.camps.len(), 2, "one camp for the two near, one for the far: {:?}", game.camps);
+    let shared = &game.camps[camp_of(ahead).expect("the group ahead has the camp")];
+    assert!(camp_of(edge).is_none() && shared.guests.contains(&edge), "the group nearer the edge joined it: {:?}", game.camps);
+    assert_eq!(shared.people, 10);
+    let near = |p: u32| game.npcs.iter().filter(|n| n.party == p).all(|n| n.state == State::Camp && (n.x - shared.x).hypot(n.y - shared.y) < 20.0);
+    assert!(near(edge) && near(ahead), "both round its fire");
+    assert_eq!(game.camps[camp_of(alone).expect("the far group camps alone")].people, 5);
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.camps.is_empty(), "the camps are struck in the morning");
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.
