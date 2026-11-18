@@ -146,9 +146,12 @@ impl Game {
 
     /// Where a hunter (`hunting`) or a forager at (x, y) goes next: the best
     /// of the regions around (most game, or most to gather), if any is worth
-    /// the walk and still within reach of the hut.
+    /// the walk and still within reach of the hut. A hunter hunts only under
+    /// trees, and never near a spot on its lodge's list (`trail`).
     pub(super) fn roam(&self, x: f32, y: f32, hut: u16, id: u32, hunting: bool) -> Option<(f32, f32)> {
-        let home = self.buildings.get(hut as usize)?.as_ref().map(|b| (b.pose.x, b.pose.y))?;
+        let lodge = self.buildings.get(hut as usize)?.as_ref()?;
+        let home = (lodge.pose.x, lodge.pose.y);
+        let field = self.fields.get(hut as usize).and_then(|f| f.as_ref());
         let per_row = (self.world.size / GAME_REGION) as i32;
         let (cx, cy) = (x as i32 / GAME_REGION as i32, y as i32 / GAME_REGION as i32);
         let reach = (LODGE_RADIUS * CELL) as f32 - GAME_REGION as f32;
@@ -165,10 +168,19 @@ impl Game {
                 // of them do not shadow each other.
                 let worth = if hunting { self.game[r].floor() } else { self.forage[r].floor() };
                 let luck = (hash2(id, r as u32, tick) & 255) as f32 / 256.0;
-                let h = hash2(r as u32, id, tick);
-                let spot = ((rx as usize * GAME_REGION + (h as usize & 127)) as f32, (ry as usize * GAME_REGION + ((h >> 8) as usize & 127)) as f32);
+                let spot = if hunting {
+                    let Some(spot) = field.and_then(|f| self.spot_under_trees(rx as usize, ry as usize, f, &lodge.trail)) else { continue };
+                    spot
+                } else {
+                    let h = hash2(r as u32, id, tick);
+                    let spot = ((rx as usize * GAME_REGION + (h as usize & 127)) as f32, (ry as usize * GAME_REGION + ((h >> 8) as usize & 127)) as f32);
+                    if !self.open_px(spot.0, spot.1) {
+                        continue;
+                    }
+                    spot
+                };
                 let near_home = (spot.0 - home.0).powi(2) + (spot.1 - home.1).powi(2) < reach * reach;
-                if worth >= 1.0 && near_home && self.open_px(spot.0, spot.1) && best.is_none_or(|(most, _)| worth + luck > most) {
+                if worth >= 1.0 && near_home && best.is_none_or(|(most, _)| worth + luck > most) {
                     best = Some((worth + luck, spot));
                 }
             }
@@ -216,6 +228,8 @@ impl Game {
     /// the trees to walk to.
     pub(super) fn find_forage(&self, from: (f32, f32), hut: u16, hunting: bool) -> Option<(f32, f32)> {
         let field = self.fields.get(hut as usize)?.as_ref()?;
+        // (A hunter keeps away from where its lodge has hunted lately.)
+        let hunted: &[(u16, u16)] = if hunting { self.buildings.get(hut as usize)?.as_ref().map_or(&[], |b| &b.trail) } else { &[] };
         let per_row = (self.world.size / GAME_REGION) as i32;
         let (cx, cy) = (from.0 as i32 / GAME_REGION as i32, from.1 as i32 / GAME_REGION as i32);
         let reach = (LODGE_RADIUS * CELL / GAME_REGION) as i32;
@@ -232,7 +246,7 @@ impl Game {
                     if (if hunting { self.game[r] } else { self.forage[r] }) < 1.0 {
                         continue;
                     }
-                    let Some(spot) = self.spot_under_trees(rx as usize, ry as usize, field) else { continue };
+                    let Some(spot) = self.spot_under_trees(rx as usize, ry as usize, field, hunted) else { continue };
                     let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
                     if best.is_none_or(|(best_d, _)| d < best_d) {
                         best = Some((d, spot));
@@ -246,14 +260,16 @@ impl Game {
         None
     }
 
-    /// A reachable point under trees somewhere in a region.
-    fn spot_under_trees(&self, rx: usize, ry: usize, field: &Field) -> Option<(f32, f32)> {
+    /// A reachable point under trees somewhere in a region, none within
+    /// HUNT_SPACING of a spot in `hunted`.
+    fn spot_under_trees(&self, rx: usize, ry: usize, field: &Field, hunted: &[(u16, u16)]) -> Option<(f32, f32)> {
         let tick = self.clock.tick as u32;
         (0..8u32).find_map(|k| {
             let h = hash2(rx as u32 * 64 + k, ry as u32, tick);
             let (x, y) = (rx * GAME_REGION + (h as usize & 127), ry * GAME_REGION + ((h >> 8) as usize & 127));
             let under_trees = self.world.canopy[self.world.idx(x, y)] != 0;
-            (under_trees && field.reaches(x as f32, y as f32)).then_some((x as f32 + 0.5, y as f32 + 0.5))
+            let fresh = hunted.iter().all(|&(hx, hy)| (hx as f32 - x as f32).powi(2) + (hy as f32 - y as f32).powi(2) >= HUNT_SPACING * HUNT_SPACING);
+            (under_trees && fresh && field.reaches(x as f32, y as f32)).then_some((x as f32 + 0.5, y as f32 + 0.5))
         })
     }
 

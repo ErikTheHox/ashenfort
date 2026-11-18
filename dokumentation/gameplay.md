@@ -1018,7 +1018,12 @@ berries and roots (3 food) at every spot, and heads for where there is most to g
 back fastest - twice as fast in autumn, the mushroom season; in winter there is nothing to gather.
 A hunter from a lodge takes an animal at every spot that has one - 3 meat, and about every other
 kill a hide - and heads for where there is most game, out as far as the lodge's reach (the same as
-a woodcutter's); near the village the game is soon gone, so hunters range ever further. With a
+a woodcutter's); near the village the game is soon gone, so hunters range ever further. They hunt
+only under the trees: a lodge in the town means a long walk out to the forest before the first
+kill. A lodge keeps a list of its last 40 spots, each put on it as a hunter picks it, and its
+hunters never pick a spot within 32 px of one on the list - so they do not hunt the same spot
+twice, nor both make for one, but spread through the forest; with nothing fresh near by, a
+hunter walks back to the lodge and out to the nearest forest that still has game. With a
 pack of 12 meat, or at the end of the day, a hunter carries the kills home to the lodge. Idle
 hands that go foraging when food is short only gather; hunting is the hunters' trade. What
 villagers carry shows: logs, a basket, meat, fish, stone.

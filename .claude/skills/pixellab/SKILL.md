@@ -50,6 +50,11 @@ needs the API.
   (`art::nine`); the owner chose clean oak with round iron bolts, and parchment with dark ink.
   Generate new pieces with `--palette assets/ui/panel.png` so the colours match.
 
+## Images waiting to be generated
+
+Stand-ins made where there was no key are listed in `dokumentation/art-todo.md`, each with its
+description and command. Generate them, then take the entry off that list in the same commit.
+
 ## Checklist
 
 1. Write or edit the description; generate; **look at the PNG** (Read it) before using it.

@@ -2047,9 +2047,22 @@ impl Game {
             }
         };
         match spot {
-            Some(spot) if self.route_spot(n, n.job, spot) => n.state = if matches!(kind, Kind::Forager | Kind::Hunter) { State::ToForage } else { State::ToSpot },
+            Some(spot) if self.route_spot(n, n.job, spot) => {
+                n.state = if matches!(kind, Kind::Forager | Kind::Hunter) { State::ToForage } else { State::ToSpot };
+                if kind == Kind::Hunter {
+                    self.claim_hunt(n.job, spot);
+                }
+            }
             // Nothing within reach just now.
             _ => self.wait(n),
+        }
+    }
+
+    /// Puts a spot a hunter is making for on its lodge's list, so that
+    /// neither it nor the other hunter of the lodge picks one near it soon.
+    fn claim_hunt(&mut self, lodge: u16, spot: (f32, f32)) {
+        if let Some(Some(b)) = self.buildings.get_mut(lodge as usize) {
+            b.note_work(spot.0, spot.1);
         }
     }
 
@@ -2901,7 +2914,10 @@ impl Game {
             n.carry += found;
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.made[0] += found as u32;
-                b.note_work(n.x, n.y);
+                // (A hunter's spots go on the list as they are picked.)
+                if !hunting {
+                    b.note_work(n.x, n.y);
+                }
             }
         }
         // On to wherever there is more to find.
@@ -2909,6 +2925,9 @@ impl Game {
             Some(spot) => {
                 (n.tx, n.ty) = spot;
                 n.timer = FORAGE_TICKS;
+                if hunting {
+                    self.claim_hunt(n.job, spot);
+                }
             }
             None => self.rethink(n, phase, day),
         }
