@@ -1,6 +1,6 @@
 # Walls as lines (research and plan)
 
-Status: phases 1-3 built 2026-11-17 (the geometry; walls, gatehouses and moats in the sim; the placement tool with its markers); the dead climbing walls and wading moats (section 8) built too; the walkway (phase 4) to come. The owner's answers are in section 8. Research of the code as it stands on branch
+Status: phases 1-3 built 2026-11-17 (the geometry; walls, gatehouses and moats in the sim; the placement tool with its markers); the dead climbing walls and wading moats (section 8) built too; the walkway (phase 4) built 2026-11-18, adapted to companies (section 9). The owner's answers are in section 8. Research of the code as it stands on branch
 `fields-hay-guardposts`, then a plan in shippable phases, then the open questions.
 
 The owner's ask: walls are no longer square pieces but generated along a curve. Press at one
@@ -572,3 +572,24 @@ headless `walls` scenario re-shot.
   for gatehouses and the stairs to its walkway) and a slow climb for the dead, and a town walled
   in with no gatehouse still gets its raid.
 - Everything else as recommended in section 7.
+
+## 9. Phase 4 as built (2026-11-18)
+
+The plan predates companies. What changed in building it:
+
+- **How soldiers are put up:** a company's `MOVE` order onto a built wall, not a garrison's rally
+  flag. The company marches to the foot of the nearest stair on that stretch, then its soldiers
+  go up.
+- **The dead and soldiers up:** the dead below cannot strike them (question 5), but since the
+  dead now climb walls (section 8), one on the wall's stakes can. Otherwise soldiers up would be
+  untouchable by the dead climbing past them.
+- **Riders** are refused: horses do not go up stairs.
+- **Joins are not walked:** each line has its own stairs (near both ends whatever the end), so
+  soldiers never cross from one line to another along the top.
+- **Gatehouses cut by hand** take out a stair where they go and get none of their own; only
+  gatehouses put in as the wall is laid get a stair each side.
+- **Stairs are left out** over old roads (`G_ROAD`), not over worn paths, so a busy town still
+  gets them.
+- **Fallback:** a soldier up whose stretch has no stair left climbs down the inner face where
+  they stand.
+

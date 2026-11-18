@@ -719,6 +719,19 @@ pub fn run(args: &Args) {
             lay(&mut game, (280.0, 120.0), None, (450.0, 260.0), true);
             game.add_settlers(20);
             game.set_stock(Cargo::Food, 1000);
+            game.coin = 3000;
+            // A spearmen's and a bowmen's company, to go up on the first wall.
+            for (kind, x, kit) in [(Kind::Barracks, 100.5, [Cargo::Spears, Cargo::Shields]), (Kind::Archery, 200.5, [Cargo::Bows, Cargo::Arrows])] {
+                match game.place_built(Pose { mirror: false, span: 0, kind, x, y: 252.5, dx: 0.0, dy: -1.0 }) {
+                    Ok(g) => {
+                        for c in kit {
+                            game.put(g, c, 20);
+                        }
+                        let _ = game.apply(crate::sim::Command::Hire(g, 6));
+                    }
+                    Err(e) => println!("  no garrison: {e}"),
+                }
+            }
             for _ in 0..DAY_TICKS / 2 {
                 game.tick();
             }
@@ -740,6 +753,30 @@ pub fn run(args: &Args) {
             for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0), ("walls_site", 155.0, 310.0), ("walls_curve", 400.0, 390.0)] {
                 renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            }
+            // The two companies, joined, sent up on the first wall west of
+            // its gatehouse: halfway up the stair, and stood along the walkway.
+            if game.companies.len() >= 2 {
+                let (a, b) = (game.companies[0].id, game.companies[1].id);
+                let _ = game.apply(crate::sim::Command::Join(a, b));
+                if let Err(e) = game.apply(crate::sim::Command::Move(a, (100.0, 196.0))) {
+                    println!("  could not send them up the wall: {e}");
+                }
+                let mut climbing = false;
+                for _ in 0..2000 {
+                    game.tick();
+                    if !climbing && game.soldiers.iter().filter(|s| s.up.is_some()).count() >= 4 {
+                        climbing = true;
+                        renderer.render(&game, &Camera { x: 100.0, y: 215.0, zoom: 1 }, &mut frame, 0.0);
+                        save_png(&frame, &Path::new(&args.out).join("walls_stairs.png"), 6);
+                    }
+                    if game.soldiers.iter().all(|s| s.up.is_some_and(|u| !u.moving)) {
+                        break;
+                    }
+                }
+                renderer.render(&game, &Camera { x: 100.0, y: 215.0, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join("walls_walkway.png"), 6);
+                println!("  {} of {} soldiers up on the wall", game.soldiers.iter().filter(|s| s.up.is_some()).count(), game.soldiers.len());
             }
             while game.clock.day_frac() < 0.9 {
                 game.tick();

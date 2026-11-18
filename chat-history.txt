@@ -1499,6 +1499,9 @@ Answered:
 2026-11-18 04:35 UTC
 go ahead with phase 3 layouts
 
+2026-11-18 06:29 UTC
+go ahead with the wall walkway
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -1536,3 +1539,4 @@ go ahead with phase 3 layouts
 2026-11-18 04:19 UTC  PR #32: Livelier buildings, phase 1: smithy and weaponsmith work yards
 2026-11-18 04:27 UTC  PR #33: Livelier buildings, phase 2 (part): smelter, carpenter, leatherworker work floors
 2026-11-18 04:35 UTC  PR #34: Army as companies: hire in garrisons, orders, chamber of war list, no more stuck soldiers
+2026-11-18 04:43 UTC  PR #35: Layouts: farms with a silo and a shed where there is room

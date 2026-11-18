@@ -100,7 +100,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
-| `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; the straight one by night |
+| `walls` | Walls as lines: a straight one with a gatehouse cut in and villagers passing, a moat along it; a slanting one across a road with its gatehouse put in by itself; a bent one sealed against a rock face; a length going up; a spearmen's and a bowmen's company sent up on the straight one, on the stair (`walls_stairs`) and stood along the walkway (`walls_walkway`); the straight one by night |
 | `war` | Two garrisons' companies hired and met at a rally flag: the soldiers in formation by day, their field camp by night; a war stable's raiders at drill; zoomed out, the default map and the war map (autumn, winter, night) with a raid party coming |
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
 | `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker - two workers at each going round: `smiths_0.png` to `smiths_3.png` and `workshops_0.png` to `workshops_3.png`, a few seconds apart (`dokumentation/workshops/`) |
@@ -114,7 +114,7 @@ screen and quits. It proves the window path works on a given machine.
 
 ## Tests
 
-`cargo test` runs 93 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
+`cargo test` runs 96 integration tests (`tests/sim.rs`), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) and two on map generation: `tests/old_roads.rs` (about 33 s: in the valley three old roads, few and short bridges on two maps - 14 bridges over 265 px of water on the current generator) and `tests/valley.rs` (about 13 s: on three 8192 maps, walled at its three ways in the valley is shut, any one left open is a way out, and the mountains take under 8% of the map - the range is the same size on any map, about 1.3% of the full 16384 map):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
@@ -201,6 +201,9 @@ screen and quits. It proves the window path works on a given machine.
 83. The chamber of war's list: a click on a company's name takes the view to it and picks it out; `REHIRE` fills a company that lost two back to its size; `DISBAND` asks, and on a second click the company is gone and its soldiers are villagers again.
 84. Soldiers are not lost among houses: a company two ranks deep with bowmen, marched through a crowded village of houses with kitchen gardens to a point beyond it, into its midst and back out, has every soldier in their place each time and none on a building or a garden, and nobody jumps.
 85. A farm's silo and shed go where there is room: with a warehouse close on one side neither is put there; on open ground farms come in more than one layout.
+86. Soldiers take the stairs onto the wall: a company of spearmen and bowmen moved onto a wall goes up by a stair and stands on the walkway round the point, spearmen on the outer half and bowmen on the inner; no step longer than their pace, the faces crossed only at a stair, nobody on the wall but by it. No stair is left under a gatehouse cut in by hand.
+87. Up on the wall, out of reach: one of the dead held at the foot of the outer face within a blow of a spearman strikes nobody in 600 ticks; a bowman up there shoots at the dead 1.15 times `BOW_RANGE` off.
+88. Soldiers on foot go by the gatehouse: a company sent to a point beyond a wall never stands on it, goes through the gatehouse and gets there.
 
 ## Measured performance
 

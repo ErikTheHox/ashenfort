@@ -1,0 +1,15 @@
+# Walls: screenshots
+
+From the headless `walls` scenario (`--scenario walls`), 2026-11-18, 6x.
+
+- `walls_straight.png` - a straight wall with a gatehouse cut in by hand, a moat dug along its
+  outside (north) with a gap before the gatehouse, villagers passing through.
+- `walls_stairs.png` - a company of spearmen and bowmen sent up on that wall: at the foot of the
+  stair near its west end (the plank steps standing out on the inside face), the first of them
+  on the stair.
+- `walls_walkway.png` - the same company stood along the walkway at dusk, four deep, the
+  spearmen on the outer half and the bowmen on the inner; their field camp pitched behind the
+  stair's foot.
+
+See [military.md](../military.md) (Orders: `MOVE` onto a wall) and
+[walls-plan.md](../walls-plan.md).

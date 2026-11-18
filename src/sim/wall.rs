@@ -725,12 +725,12 @@ impl Game {
                     passable(g) && g != G_ROAD && c < C_BUILDING && c != C_FENCE && !is_bridge(c) && !laid(c) && c != M_GATE
                 }
             };
+            let in_gate = |x: f32, y: f32| plan.gates.iter().any(|(gp, _)| gp.contains(x, y, 1.0));
             for st in stair_spots(len, &gate_s) {
                 let steps: Vec<(u16, u16, u8)> = stair_pixels(&samples, st, inside, wid).into_iter().filter(|&(x, y, _)| !laid_px.contains(&(x, y))).collect();
                 let p = at_s(&samples, st);
                 let (nx, ny) = p.normal();
                 let fd = inside * (half + STAIR_DEPTH + 2.0);
-                let in_gate = |x: f32, y: f32| plan.gates.iter().any(|(gp, _)| gp.contains(x, y, 1.0));
                 let clear = steps.iter().all(|&(x, y, _)| open(x as f32 + 0.5, y as f32 + 0.5) && !in_gate(x as f32 + 0.5, y as f32 + 0.5));
                 if !clear || !open(p.x + nx * fd, p.y + ny * fd) {
                     continue;

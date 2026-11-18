@@ -3454,8 +3454,7 @@ fn soldiers_take_the_stairs_onto_the_wall() {
     let stairs = game.lines[line as usize].as_ref().unwrap().stairs.clone();
     assert!(stairs.len() >= 4, "stairs near each end and between: {stairs:?}");
     assert!(stairs.iter().all(|&st| (st - 250.0).abs() > 16.0), "none left under the gatehouse: {stairs:?}");
-    let refused = game.apply(Command::Move(c, (300.0, 292.0))).err();
-    assert_eq!(refused, None, "moved onto the wall");
+    game.apply(Command::Move(c, (300.0, 292.0))).unwrap();
     let half = WALL_WIDTH / 2.0;
     let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
     for _ in 0..2500 {

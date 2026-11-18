@@ -1017,8 +1017,6 @@ impl Game {
         // Attacking, down off a wall and after the dead; else they stay up.
         if order == Order::Attack {
             c.wall = None;
-        } else if c.wall.is_some() {
-            c.mustering = None;
         }
         Ok(())
     }

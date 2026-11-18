@@ -61,7 +61,7 @@ impl Game {
 
     /// Is `(x, y)` on the standing wall of `line`: its built stakes, planks
     /// and stairs, or one of its gatehouses, built?
-    pub fn on_wall(&self, line: u16, x: f32, y: f32) -> bool {
+    pub(super) fn on_wall(&self, line: u16, x: f32, y: f32) -> bool {
         let w = &self.world;
         if !w.inside(x as i32, y as i32) {
             return false;
@@ -71,7 +71,7 @@ impl Game {
     }
 
     /// Can the walkway be walked at `s`?
-    pub fn walkable(&self, line: u16, s: f32) -> bool {
+    pub(super) fn walkable(&self, line: u16, s: f32) -> bool {
         self.wall_line(line).is_some_and(|l| {
             let p = l.point(s, 0.0);
             self.on_wall(line, p.0, p.1)
@@ -87,7 +87,7 @@ impl Game {
 
     /// The stretch of standing walkway round `s`, from end to end or to a
     /// gap.
-    pub fn stretch(&self, line: u16, s: f32) -> Option<(f32, f32)> {
+    pub(super) fn stretch(&self, line: u16, s: f32) -> Option<(f32, f32)> {
         let l = self.wall_line(line)?;
         if !self.walkable(line, s) {
             return None;
@@ -111,14 +111,19 @@ impl Game {
     }
 
     /// The standing stair nearest `s` on its stretch of walkway.
-    pub fn stair_for(&self, line: u16, s: f32) -> Option<f32> {
+    pub(super) fn stair_for(&self, line: u16, s: f32) -> Option<f32> {
         let (lo, hi) = self.stretch(line, s)?;
+        self.stair_on(line, s, lo, hi)
+    }
+
+    /// The standing stair nearest `s` between `lo` and `hi`.
+    fn stair_on(&self, line: u16, s: f32, lo: f32, hi: f32) -> Option<f32> {
         let l = self.wall_line(line)?;
         l.stairs.iter().copied().filter(|&st| st >= lo && st <= hi && self.stair_open(line, st)).min_by(|a, b| (a - s).abs().total_cmp(&(b - s).abs()))
     }
 
     /// The foot of the stair at `st`.
-    pub fn stair_foot(&self, line: u16, st: f32) -> Option<(f32, f32)> {
+    pub(super) fn stair_foot(&self, line: u16, st: f32) -> Option<(f32, f32)> {
         self.wall_line(line).map(|l| l.point(st, l.foot_d()))
     }
 
@@ -229,18 +234,15 @@ impl Game {
     /// stretch; none, or the post itself gone, None.
     pub(super) fn keep_post(&self, post: WallPost) -> Option<WallPost> {
         let (lo, hi) = self.stretch(post.line, post.s)?;
-        let stair = if post.stair >= lo && post.stair <= hi && self.stair_open(post.line, post.stair) { post.stair } else { self.stair_for(post.line, post.s)? };
+        let stair = if post.stair >= lo && post.stair <= hi && self.stair_open(post.line, post.stair) { post.stair } else { self.stair_on(post.line, post.s, lo, hi)? };
         Some(WallPost { stair, lo, hi, ..post })
     }
 
     /// A company's post on the wall at `(line, s)`: refused for riders, or
     /// where no stair goes up to that stretch.
     pub(super) fn post_on_wall(&self, line: u16, s: f32) -> Result<WallPost, &'static str> {
-        if !self.walkable(line, s) {
-            return Err("THAT PART OF THE WALL IS NOT BUILT");
-        }
-        let stair = self.stair_for(line, s).ok_or("NO STAIR UP TO THAT PART OF THE WALL")?;
         let (lo, hi) = self.stretch(line, s).ok_or("THAT PART OF THE WALL IS NOT BUILT")?;
+        let stair = self.stair_on(line, s, lo, hi).ok_or("NO STAIR UP TO THAT PART OF THE WALL")?;
         Ok(WallPost { line, s, stair, lo, hi })
     }
 }
