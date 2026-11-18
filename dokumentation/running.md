@@ -125,8 +125,8 @@ the game menu lists them all. Click one and press a key; an action that had that
 old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
 `SETTINGS` holds the pixel size, fullscreen, the autosave (on or off), the sound effects'
-volume and the ambience's (the town, forest and river beds, work and animals) - a click steps
-each 0, 2, 4 ... 10; 0 is off. Both are kept in `settings.txt` beside the
+volume, the ambience's (the town, forest and river beds, work and animals) and the music's - a
+click steps each 0, 2, 4 ... 10; 0 is off (music starts at 6, the others at 8). Both are kept in `settings.txt` beside the
 saves, read at start and written on every change.
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
