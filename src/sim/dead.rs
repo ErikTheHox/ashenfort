@@ -429,15 +429,11 @@ impl Game {
     /// standing, or anything that would burn - near or at the club's reach,
     /// all round.
     fn building_beside(&self, x: f32, y: f32, giant: bool) -> Option<u16> {
-        let probes: Vec<(f32, f32)> = if giant {
-            (0..8).flat_map(|k| [3.0, GIANT_REACH].map(move |r| (r * [1.0, 0.7, 0.0, -0.7, -1.0, -0.7, 0.0, 0.7][k], r * [0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7][k]))).collect()
-        } else {
-            let r = STRIKE_REACH + 1.0;
-            vec![(r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)]
-        };
+        const WAYS: [(f32, f32); 8] = [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)];
+        let (reaches, ways): (&[f32], &[(f32, f32)]) = if giant { (&[3.0, GIANT_REACH], &WAYS) } else { (&[STRIKE_REACH + 1.0], &[WAYS[0], WAYS[2], WAYS[4], WAYS[6]]) };
         let breaks = |b: &Building| if giant { b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || burns(b.kind())) } else { b.burning == 0 && burns(b.kind()) };
-        probes
-            .into_iter()
+        ways.iter()
+            .flat_map(|&(ux, uy)| reaches.iter().map(move |&r| (ux * r, uy * r)))
             .filter(|&(dx, dy)| self.world.inside((x + dx) as i32, (y + dy) as i32) && self.blocked(giant, x + dx, y + dy))
             .filter_map(|(dx, dy)| self.building_at(x + dx, y + dy))
             .find(|&b| self.buildings[b as usize].as_ref().is_some_and(breaks))

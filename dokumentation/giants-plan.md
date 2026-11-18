@@ -1,6 +1,8 @@
 # Giants and ballistas (plan)
 
-Status: planned 2026-11-18 with the owner's answers; building in three phases.
+Status: planned 2026-11-18 with the owner's answers; phase 1 (giants) built 2026-11-18, with
+GIANT_BLOW an eighth (eight blows a section, about 40 s at speed 1) rather than a quarter;
+phases 2 and 3 next.
 
 The owner's ask (2026-11-18): "the wall breaking enemy, maybe a giant, that clubs the wall.
 balistas to kill it, all damage types still works". And: "no npc will repair if the enemy is

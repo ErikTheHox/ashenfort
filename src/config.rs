@@ -657,7 +657,7 @@ pub const GIANT_SPEED: f32 = 0.18;
 pub const GIANT_SWING: u16 = 100;
 pub const GIANT_REACH: f32 = 7.0;
 /// The share of a building's build work one blow knocks off.
-pub const GIANT_BLOW: f32 = 0.25;
+pub const GIANT_BLOW: f32 = 0.125;
 /// Wounds one blow gives a soldier (a skeleton's gives one).
 pub const GIANT_WOUNDS: u8 = 2;
 /// No one works on a site with one of the dead within this of it.

@@ -24,7 +24,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Spearmen's garrison | Raises companies of spearmen (spear and shield) and houses up to 60 |
 | Swordsmen's garrison | Raises companies of swordsmen (sword and shield) and houses up to 60 |
 | War stable | Trains one troop of riders at a time: up to 10 raiders (a bow and a sword), or up to 60 cavalry (lance and shield), or up to 60 horse archers (a bow). A new one trains raiders; the troop can be changed in its panel (`TROOP`) only while it has no company and no riders. Each recruit needs a horse standing at the stable: it asks for one for every rider still to be raised, and they are walked over from the horse farms, farms, logistics centers and the hall. A store of its troop's kit, armour, food and hay |
-| Wooden wall | A palisade 16 px across (stakes on both faces, a walkway between) laid along a smooth curve: press where it starts and drag (or click) to where it ends, then drag its end markers or the one halfway along, which bends it through that point; Enter or a click on it builds it. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the palisade rising along it. The dead climb it at a crawl (6% of their pace) - so they rather go by a gatehouse near by, and strike that - but a town walled in with no gatehouse is still raided, over its walls. See [walls-plan.md](walls-plan.md) |
+| Wooden wall | A palisade 16 px across (stakes on both faces, a walkway between) laid along a smooth curve: press where it starts and drag (or click) to where it ends, then drag its end markers or the one halfway along, which bends it through that point; Enter or a click on it builds it. Each length is cut into sections about 32 px long, each owning its own pixels. Its ends join another wall within 12 px, or are carried into rock or water within 24 px so no gap is left. A gatehouse goes in by itself wherever a road crosses it. While it goes up each section is a trench with the palisade rising along it. The dead climb it at a crawl (6% of their pace) - so they rather go by a gatehouse near by, and strike that - but a town walled in with no gatehouse is still raided, over its walls. A giant clubs a section down to its trench and walks through; the builders raise it again once the dead are gone. See [walls-plan.md](walls-plan.md) |
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
 | Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, the dead stop at it and strike it till it burns |
 | Wooden tower | A platform as big as a house, 60 wood. The guards on duty man it - 4 bows on top, shooting half as far again as from the ground. Holds 5 times the arrows its archers carry (1200) and pulls arrows by default |
@@ -186,7 +186,7 @@ other castle-building games; the rules are our own.
   the side it comes from (the east, then the south or north, then any side) - or that one is
   due today; what is on the map (the dead, our soldiers out, companies out); the soldiers under
   arms by kind; and so far, on two rows: raids and the dead slain; soldiers fallen, villagers
-  killed and buildings burnt.
+  killed, buildings burnt, and buildings and wall sections giants smashed.
 - **War map:** `M`, or `MAP` on the war panel, turns it on and off. The picture is greyed
   toward a narrow middle band - so summer green, snow and night all come out alike - and over
   it our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
@@ -225,6 +225,20 @@ other castle-building games; the rules are our own.
   - One blow kills an ordinary villager.
   - Soldiers take several, fewer with armour.
   - A house they strike catches fire and burns slowly down.
+- **Giants** walk with the raids from the fourth on, by chance: each raid has two chances of
+  one (a third every six raids), the chance growing from a quarter by a twentieth a raid up to
+  nine in ten; several may come at once, and from the sixteenth raid on there is always at
+  least one. The same map always gets the same giants. See [giants-plan.md](giants-plan.md).
+  - A giant takes 40 blows (a skeleton 3): every weapon hurts it as it hurts a skeleton.
+  - It walks at half a skeleton's pace and does not climb a wall: where its way leads into a wall
+    or a gatehouse it stops and clubs it, every 5 seconds, each blow knocking an eighth of the
+    section's building off. A section with nothing left falls to its trench all at once; the
+    giant walks through the gap, and so do the dead behind it.
+  - It smashes the timber buildings it passes, an eighth a blow, till they fall to ruins; stone
+    (the town hall, the armory) it cannot break. Its blow kills a villager and wounds a soldier
+    twice over.
+  - A broken section is a site again and goes up before any other. No one works on a site - any
+    site - with one of the dead within 64 px of it: the builders wait till they are gone.
 
 ## Phases
 

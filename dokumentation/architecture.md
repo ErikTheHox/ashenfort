@@ -181,6 +181,24 @@ walks each marsh patch (a flood fill over pixels, marked in the ground layer as 
 turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
+## Giants
+
+`Skeleton::giant` (`sim/dead.rs`): one of the dead, so whatever finds and hurts the dead finds
+and hurts it. `Game::giants_in(wave)` gives a raid's giants by hash of the map's seed and the
+raid. A giant moves as a skeleton does but slower (`pace`), and `blocked` adds wall pixels to
+what stops it. Each tick `building_beside` probes eight ways at 3 px and at its reach for a
+building it can break - a wall section or gatehouse with progress left, or anything that burns -
+and while there is one it stands and clubs it (`batter`): `progress` falls by GIANT_BLOW of
+`build_work` a blow. Another building at none is bulldozed to a ruin. A wall section or
+gatehouse stays standing while it has any progress left, then falls all at once: `built` false,
+`broken` true, stamped at its progress (all trench), pushed onto `sites`, the nav grid rebuilt
+around it, and anyone up on its walkway set down. `finish` clears `broken`; builders count a
+broken site as eight times nearer, and `safe_to_build` keeps everyone off a site with the dead
+within REPAIR_SAFE. The trench (`M_TRENCH`, which `Piece::stamp` and a laid kind's
+`Pose::stamp` lay where nothing stands yet) stands up for the living, as a site does, but the
+dead walk through it (`walled`), and the nav grid marks a cell shut only by it as climbable for
+them (`scan_cell`'s `climb`).
+
 ## Walls as lines
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the

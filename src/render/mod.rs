@@ -946,60 +946,89 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-/// A giant seen from straight above, about three times a villager: broad
-/// grey shoulders and a bald head, the left arm swinging as it walks, a club
-/// in the right hand - held up over the shoulder, and brought down in front
-/// as `down` goes from 0 to 1. Further out, a grey blot.
+/// A giant seen from straight above, about three times a villager: a
+/// shadow, broad grey shoulders edged dark, a bald head, the left arm
+/// swinging as it walks, and a club in the right hand - held up over the
+/// shoulder, and brought down in front as `down` goes from 0 to 1. Further
+/// out, a grey blot.
 fn draw_giant(frame: &mut Frame, x: i32, y: i32, face: u8, down: f32, step: u32, z: i32) {
-    const SKIN: Rgb = [128, 126, 110];
-    const LIT: Rgb = [156, 152, 132];
-    const DARK: Rgb = [92, 90, 78];
-    const CLUB: Rgb = [104, 74, 46];
-    const KNOB: Rgb = [76, 54, 34];
+    const SKIN: Rgb = [130, 128, 112];
+    const BACK: Rgb = [104, 102, 90];
+    const EDGE: Rgb = [58, 56, 50];
+    const HEAD: Rgb = [176, 168, 144];
+    const CLUB: Rgb = [110, 78, 48];
+    const KNOB: Rgb = [70, 50, 32];
     if z >= 2 {
         let r = (6 / z).max(1);
         for v in -r / 2..=r / 2 {
             for u in -r..=r {
-                frame.put(x + u, y + v, if v < 0 { LIT } else { SKIN });
+                frame.put(x + u, y + v, if v < 0 { HEAD } else { SKIN });
             }
         }
         return;
+    }
+    // Its shadow on the ground, a little to the south-east.
+    for v in -3..=4 {
+        for u in -6..=7 {
+            if (u * u * 12 + v * v * 36) as f32 <= 440.0 {
+                frame.blend(x + u + 1, y + v + 2, [0, 0, 0], 90);
+            }
+        }
     }
     let (fx, fy) = figure::forward(face);
     // (Its right hand: to the left of the way it faces, seen from above.)
     let (rx, ry) = (-fy, fx);
     let mut put = |u: i32, v: i32, c: Rgb| frame.put(x + u * rx + v * fx, y + u * ry + v * fy, c);
-    // Shoulders and back, the front edge lit.
-    for v in -3..=3 {
-        for u in -5..=5 {
-            if u * u * 9 + v * v * 25 <= 250 {
-                put(u, v, if v >= 2 { LIT } else if v <= -2 { DARK } else { SKIN });
+    // The arms first, under the shoulders: the left swinging as it walks,
+    // the right forward to the club.
+    let swing = if step % 2 == 0 { 1 } else { -1 };
+    for v in -1..=1 {
+        put(-7, v + swing, SKIN);
+        put(-8, v + swing, EDGE);
+        put(7, v, SKIN);
+        put(8, v, EDGE);
+    }
+    // Shoulders and back, edged dark, darker behind.
+    for v in -4..=4 {
+        for u in -7..=7 {
+            let inside = |u: i32, v: i32| u * u * 12 + v * v * 36 <= 440;
+            if !inside(u, v) {
+                continue;
+            }
+            let edge = !inside(u + 1, v) || !inside(u - 1, v) || !inside(u, v + 1) || !inside(u, v - 1);
+            put(u, v, if edge { EDGE } else if v < 0 { BACK } else { SKIN });
+        }
+    }
+    // The bald head, ringed in shadow, a little forward of the middle.
+    for v in -2..=4 {
+        for u in -3..=3 {
+            let d = u * u + (v - 1) * (v - 1);
+            if d <= 3 {
+                put(u, v, HEAD);
+            } else if d <= 6 {
+                put(u, v, EDGE);
             }
         }
     }
-    // The bald head, a little forward.
-    for (u, v) in [(-1, 1), (0, 1), (1, 1), (-1, 2), (0, 2), (1, 2), (0, 3)] {
-        put(u, v, LIT);
-    }
-    put(0, 2, SKIN);
-    // The left arm, swinging as it walks.
-    let reach = if step % 2 == 0 { 2 } else { 0 };
-    for v in -1..=reach {
-        put(-6, v, SKIN);
-    }
-    // The club: from the right hand up over the shoulder and back, swung
-    // down in an arc to lie on the ground in front.
-    let (hu, hv) = (6, 0);
+    // The club: from the right hand, back over the shoulder at rest, swung
+    // over in an arc to lie on the ground in front - two pixels thick, a
+    // heavy knob at the end.
     let angle = std::f32::consts::PI * down;
     let (ca, sa) = (angle.cos(), angle.sin());
+    let (hu, hv) = (7.0, 0.0);
+    let at = |k: f32| ((hu + sa * k * 0.35).round() as i32, (hv - ca * k).round() as i32);
     for k in 1..=7 {
-        let (u, v) = ((hu as f32 + sa * k as f32 * 0.3).round() as i32, (hv as f32 - ca * k as f32).round() as i32);
-        put(u, v, if k >= 6 { KNOB } else { CLUB });
-        if k >= 6 {
-            put(u - 1, v, KNOB);
+        let (u, v) = at(k as f32);
+        put(u, v, CLUB);
+        put(u + 1, v, CLUB);
+    }
+    let (ku, kv) = at(9.0);
+    for dv in -1..=1 {
+        for du in -1..=1 {
+            put(ku + du, kv + dv, if du == 0 && dv == 0 { CLUB } else { KNOB });
         }
     }
-    put(hu, hv, SKIN);
+    put(7, 0, HEAD);
 }
 
 /// Arrows in flight: a dark shaft and a pale head, along the way they fly.
