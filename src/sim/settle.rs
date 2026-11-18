@@ -205,12 +205,12 @@ impl Game {
         if afford(Kind::SmallYard) && !waiting(Kind::SmallYard) && !lonely_mines.is_empty() && self.found_at(Kind::SmallYard, &lonely_mines, (24.0, 50.0)) {
             return;
         }
-        // Woodcutters and charcoal kilns far off get a small yard beside
+        // Foresters and charcoal kilns far off get a storage yard beside
         // them - one does for all that it brings within reach; anything else
-        // far off, a storehouse.
+        // far off, a small barn. (Only a mine's own yard is a small one.)
         let bulk = |b: &&Building| matches!(b.kind(), Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner);
         let remote_bulk: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(bulk).map(at).filter(far_off).collect();
-        if afford(Kind::SmallYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::SmallYard, &remote_bulk, (30.0, 70.0)) {
+        if afford(Kind::StorageYard) && yards_coming == 0 && !remote_bulk.is_empty() && self.found_at(Kind::StorageYard, &remote_bulk, (30.0, 70.0)) {
             return;
         }
         let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().jobs() > 0 && b.kind() != Kind::Market && !bulk(b)).map(at).filter(far_off).collect();
@@ -285,7 +285,7 @@ impl Game {
         let iron_mines: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::IronMine).map(at).collect();
         if afford(Kind::Smelter) && of(Kind::Smelter) == 0 && self.iron_ore >= SMITHY_MIN_IRON && !iron_mines.is_empty() && self.found_at(Kind::Smelter, &iron_mines, (40.0, 100.0)) {
             if let Some(s) = self.sites.last().and_then(|&s| self.buildings[s as usize].as_ref()).filter(|b| b.kind() == Kind::Smelter).map(at) {
-                self.found_at(Kind::SmallYard, &[s], (24.0, 46.0));
+                self.found_at(Kind::StorageYard, &[s], (30.0, 60.0));
             }
             return;
         }
