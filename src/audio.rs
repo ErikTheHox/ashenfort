@@ -11,6 +11,8 @@ use final_defense::sim::building::Kind;
 use final_defense::sim::Game;
 use final_defense::world::{is_water, CATTLE, SHEEP};
 use kira::sound::static_sound::StaticSoundHandle;
+use kira::sound::streaming::{StreamingSoundData, StreamingSoundHandle};
+use kira::sound::{FromFileError, PlaybackState};
 use final_defense::settings::Settings;
 use final_defense::sim::noise::{Heard, Noise};
 use kira::sound::static_sound::StaticSoundData;
@@ -70,6 +72,10 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize) -> Option<(f32, f
 
 /// The ambience beds, looped all the time and faded to what is on screen.
 const BEDS: [&str; 5] = ["amb_town_day", "amb_town_night", "amb_forest_day", "amb_forest_night", "amb_river"];
+/// Seconds of quiet after a tune before it plays again, and of a fade
+/// from one tune to the other when the hour turns.
+const MUSIC_QUIET: f32 = 25.0;
+const MUSIC_FADE: f32 = 6.0;
 /// Of the strokes of work drawn in a frame, at most this many are heard.
 const BEATS_AT_ONCE: usize = 3;
 
@@ -83,6 +89,11 @@ pub struct Audio {
     beds: Vec<(StaticSoundHandle, f32)>,
     /// Seconds to the next animal heard.
     animal_in: f32,
+    /// The music: its track, the tune playing (its place in MUSIC) and
+    /// seconds of quiet left before the next.
+    music_track: Option<TrackHandle>,
+    tune: Option<(usize, StreamingSoundHandle<FromFileError>)>,
+    quiet: f32,
     /// Every sound effect built in, by name.
     sounds: Vec<(&'static str, StaticSoundData)>,
     /// Which take of each comes next, and a little randomness.
@@ -96,6 +107,7 @@ impl Audio {
         let mut manager = AudioManager::<DefaultBackend>::new(AudioManagerSettings::default()).ok();
         let effects = manager.as_mut().and_then(|m| m.add_sub_track(TrackBuilder::new()).ok());
         let mut ambience = manager.as_mut().and_then(|m| m.add_sub_track(TrackBuilder::new()).ok());
+        let music_track = manager.as_mut().and_then(|m| m.add_sub_track(TrackBuilder::new()).ok());
         let sounds: Vec<(&'static str, StaticSoundData)> = SFX.iter().filter_map(|&(name, bytes)| Some((name, StaticSoundData::from_cursor(Cursor::new(bytes)).ok()?))).collect();
         // The beds start at once, silent, looped, each at its own point so they never line up.
         let mut beds = Vec::new();
@@ -108,7 +120,7 @@ impl Audio {
                 }
             }
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, sounds, turn: 0, seed: 0x9E37_79B9 };
+        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, music_track, tune: None, quiet: 3.0, sounds, turn: 0, seed: 0x9E37_79B9 };
         audio.set_volumes(settings);
         audio
     }
@@ -122,11 +134,43 @@ impl Audio {
         if let Some(t) = self.ambience.as_mut() {
             t.set_volume(db(settings.ambience), Tween::default());
         }
+        if let Some(t) = self.music_track.as_mut() {
+            t.set_volume(db(settings.music), Tween::default());
+        }
+    }
+
+    /// The music for the hour: the day's tune by day, the night's by night,
+    /// each played through, then MUSIC_QUIET seconds of quiet, then again;
+    /// when the hour turns, the tune playing fades out over MUSIC_FADE and
+    /// the other comes in. None wanted: whatever plays fades out.
+    fn music(&mut self, want: Option<&str>, dt: f32) {
+        let fade = |s: f32| Tween { duration: std::time::Duration::from_secs_f32(s), ..Default::default() };
+        let want = want.and_then(|w| MUSIC.iter().position(|&(n, _)| n == w));
+        if let Some((k, h)) = self.tune.as_mut() {
+            if h.state() == PlaybackState::Stopped {
+                self.tune = None;
+                self.quiet = MUSIC_QUIET;
+            } else if want != Some(*k) {
+                h.stop(fade(MUSIC_FADE));
+                self.tune = None;
+                self.quiet = MUSIC_FADE * 0.6;
+            }
+        }
+        if self.tune.is_some() {
+            return;
+        }
+        self.quiet -= dt;
+        let (Some(k), true, Some(track)) = (want, self.quiet <= 0.0, self.music_track.as_mut()) else { return };
+        let Ok(data) = StreamingSoundData::from_cursor(Cursor::new(MUSIC[k].1)) else { return };
+        if let Ok(h) = track.play(data.fade_in_tween(Some(fade(4.0)))) {
+            self.tune = Some((k, h));
+        }
     }
 
     /// Out of a game: the beds fade out.
     pub fn hush(&mut self) {
         self.fade(&[0.0; BEDS.len()]);
+        self.music(None, 0.0);
     }
 
     /// Fades each bed toward its level (0 to 1) over a second, if it has moved.
@@ -155,6 +199,7 @@ impl Audio {
         let town = town * far;
         let wild = (forest * far).max(0.08 * (1.0 - town));
         self.fade(&[town * day, town * (1.0 - day), wild * day, wild * (1.0 - day), water * far]);
+        self.music(Some(if day >= 0.5 { "town_day" } else { "town_night" }), dt);
         // The strokes of work: those nearest the middle of the screen first.
         let centre = (cam.x, cam.y);
         let mut near: Vec<&(Act, Option<Kind>, f32, f32)> = beats.iter().collect();
@@ -270,6 +315,15 @@ mod tests {
         let takes = |n: Noise| SFX.iter().filter(|(f, _)| *f == file_of(n) || f.strip_prefix(file_of(n)).is_some_and(|r| r.starts_with('_'))).count();
         for n in Noise::ALL {
             assert!(takes(n) > 0, "no sound for {n:?} ({}.ogg)", file_of(n));
+        }
+    }
+
+    /// The day's and the night's tunes are built in, and open as streams.
+    #[test]
+    fn the_town_has_its_tunes() {
+        for name in ["town_day", "town_night"] {
+            let (_, bytes) = MUSIC.iter().find(|(n, _)| *n == name).unwrap_or_else(|| panic!("no {name}.ogg"));
+            assert!(StreamingSoundData::from_cursor(Cursor::new(*bytes)).is_ok(), "{name}.ogg does not open");
         }
     }
 

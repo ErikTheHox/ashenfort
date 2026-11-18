@@ -200,19 +200,22 @@ pub const FARM_HORSES: u8 = 2;
 pub const WAGON_FOOD: u32 = 60;
 /// Nobody walks the roads by night: whoever is still more than CAMP_FAR from
 /// the town hall at bedtime makes camp - a fire, and a tent for every two -
-/// with those of their group within CAMP_NEAR, and goes on in the morning.
+/// with those of their group within CAMP_STOP, and goes on in the morning.
 pub const CAMP_FAR: f32 = 400.0;
-pub const CAMP_NEAR: f32 = 60.0;
 /// From CAMP_LOOK of the day (an hour) before dark, a group far from the
-/// town looks about it, up to CAMP_LOOK_REACH, for a clearing CAMP_ROOM across
-/// (from its middle) to camp in; the first with no tree is its camp. At dark,
-/// with none found, the spot with the fewest trees seen, and its grown-ups
+/// town looks along its road ahead, up to CAMP_LOOK_REACH, and up to
+/// CAMP_ASIDE either side of it, for a clearing CAMP_ROOM across (from its
+/// middle) to camp in; the first with no tree is its camp, where each stops
+/// on coming within CAMP_STOP of it. At dark, with none found, they camp
+/// where they are - the spot with fewest trees within CAMP_ASIDE - and its grown-ups
 /// fell trees on it until no more than CAMP_TREES_LEFT of its ground (in
 /// pixels counted every other one, of about 310) is under them - room
 /// enough. Of the logs, CAMP_FIRE_LOGS feed the fire; the rest are left
 /// lying, rotting away in LOGS_DAYS.
 pub const CAMP_LOOK: f32 = 1.0 / 24.0;
 pub const CAMP_LOOK_REACH: f32 = 150.0;
+pub const CAMP_ASIDE: f32 = 40.0;
+pub const CAMP_STOP: f32 = 50.0;
 pub const CAMP_ROOM: f32 = 20.0;
 pub const CAMP_FIRE_LOGS: u8 = 2;
 pub const CAMP_TREES_LEFT: u32 = 30;
