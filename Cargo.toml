@@ -4,8 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-# Shell only: window, input, upscaling. Audio feature stays off for now.
+# Shell only: window, input, upscaling. (Its own audio is too plain: kira plays the sound.)
 macroquad = "0.4.16"
+# Sound and music (the window only, `app/audio.rs`): mixer tracks, tweens, streaming, panning.
+# Built on cpal: WASAPI on Windows; on Linux it needs libasound2-dev to build.
+kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", "vorbis"] }
 rayon = "1"
 # Same major version macroquad already builds, so this adds no compile time.
 image = { version = "0.24", default-features = false, features = ["png"] }

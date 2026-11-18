@@ -20,6 +20,7 @@ pub mod drain;
 pub mod wall;
 pub mod walkway;
 pub mod camp;
+pub mod noise;
 pub mod plan;
 mod wild;
 
@@ -385,6 +386,9 @@ pub struct Game {
     pub(crate) haunts: Vec<u16>,
     /// The towers, which the guards on duty man.
     pub towers: Vec<u16>,
+    /// What there was to hear since the window last listened (`noise`).
+    #[serde(skip)]
+    pub sounds: Vec<noise::Heard>,
     pub(crate) night_beat: Vec<u16>,
     /// A market with someone minding a stall.
     pub(crate) market: Option<u16>,
@@ -546,6 +550,7 @@ impl Game {
             graveyards: Vec::new(),
             haunts: Vec::new(),
             towers: Vec::new(),
+            sounds: Vec::new(),
             night_beat: Vec::new(),
             market: None,
             next_id: 0,

@@ -1,6 +1,10 @@
 # Music and sound (research and plan)
 
-Status: research 2026-11-18; waiting on the owner's choices (end of this file).
+Status: research 2026-11-18; the owner's choices in (end of this file). Phase 1 built
+2026-11-18: kira, the effects track and its volume, `Game::sounds`, and 24 effects (16 noises,
+most in two takes) generated with ElevenLabs. The work sounds (axe, hammer, saw at the
+animation's beat) move to phase 2, with the ambience. The key is restricted to sound effects
+and music, so `tools/elevenlabs.py balance` is refused (it needs `user_read`).
 
 The owner's ask (2026-11-18): research how to add music and sound effects to the game; paying
 for AI APIs is fine.
@@ -95,7 +99,14 @@ licence.
    animation's beat.
 3. **Music:** the tracks, the states and crossfades, the title menu's theme.
 
-## For the owner to choose
+## The owner's answers (2026-11-18)
+
+- **Service:** ElevenLabs for both.
+- **The music's feel:** sparse, cold medieval folk - a fiddle, a drone, a frame drum, low
+  strings - turning to drums and brass for raids.
+- **Where to start:** effects and ambience first; music after.
+
+## The questions as asked
 
 1. **Service:** ElevenLabs for both (recommended), or a mix.
 2. **The music's feel:** for example sparse, cold medieval folk - a fiddle, a drone, a frame drum,

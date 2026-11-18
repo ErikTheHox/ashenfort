@@ -2,6 +2,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+mod audio;
 
 use final_defense::config::WORLD_SIZE;
 use final_defense::world::MapKind;

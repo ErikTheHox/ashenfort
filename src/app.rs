@@ -6,6 +6,7 @@
 //! detail. It also runs the menus: the title menu, the loading screen, and
 //! the game menu Esc opens when it has nothing else to close.
 
+use crate::audio::Audio;
 use final_defense::config::*;
 use final_defense::headless::build_village;
 use final_defense::render::Frame;
@@ -152,7 +153,7 @@ enum Ask {
 
 /// The pages the title and the game menu share: the load list, the
 /// settings and the key list. Draws `page` and acts on the input.
-fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Settings, store: bool) -> Ask {
+fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Settings, audio: &mut Audio, store: bool) -> Ask {
     let esc = input.keys.contains(&Key::Cancel);
     let click = input.left_pressed;
     let changed = |s: &Settings| {
@@ -184,6 +185,11 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     set_fullscreen(settings.fullscreen);
                 }
                 (_, Some(AUTOSAVE)) => settings.autosave = !settings.autosave,
+                // Up in twos, round to off.
+                (_, Some(EFFECTS)) => {
+                    settings.effects = (settings.effects / 2 + 1) % 6 * 2;
+                    audio.set_volumes(settings);
+                }
                 _ => return Ask::Nothing,
             }
             changed(settings);
@@ -231,6 +237,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
     // A selftest leaves the player's settings and saves alone.
     let store = selftest.is_none();
     let mut settings = if store { Settings::load() } else { Settings::default() };
+    let mut audio = Audio::new(&settings);
     if settings.fullscreen {
         set_fullscreen(true);
     }
@@ -298,7 +305,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                         _ => {}
                     }
                 } else {
-                    match shared_page(page, &mut ui, &input, &mut settings, store) {
+                    match shared_page(page, &mut ui, &input, &mut settings, &mut audio, store) {
                         Ask::Back => *page = Page::Main,
                         Ask::Load(slot) => next = Some(Some(load(slot))),
                         Ask::Nothing => {}
@@ -329,6 +336,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
             }
             Screen::Playing { session, saved_day, menu: None, note, was_paused } => {
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
+                audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h);
                 frames += 1;
                 // Esc found nothing to close: the game menu, the game paused behind it.
                 if session.game_menu {
@@ -355,6 +363,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                 // The game drawn, still, under the menu (no input reaches it).
                 let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
                 session.frame(&still, 0.0, &mut frame, &mut ui);
+                session.game.sounds.clear();
                 dim(&mut ui);
                 let close = |session: &mut Session, was_paused: bool| session.paused = was_paused;
                 if let Page::Main = page {
@@ -382,7 +391,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                         _ => {}
                     }
                 } else {
-                    let ask = shared_page(page, &mut ui, &input, &mut settings, store);
+                    let ask = shared_page(page, &mut ui, &input, &mut settings, &mut audio, store);
                     session.keys = game_keys(&settings);
                     match ask {
                         Ask::Back => *page = Page::Main,

@@ -129,13 +129,15 @@ pub struct Settings {
     pub pixel: usize,
     pub fullscreen: bool,
     pub autosave: bool,
+    /// The sound effects' volume, 0 (off) to 10.
+    pub effects: u8,
     /// Each action and the name of its key.
     pub keys: Vec<(Action, String)>,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { pixel: 0, fullscreen: false, autosave: true, keys: default_keys() }
+        Settings { pixel: 0, fullscreen: false, autosave: true, effects: 8, keys: default_keys() }
     }
 }
 
@@ -159,7 +161,7 @@ impl Settings {
     /// As `settings.txt` keeps them: one `name = value` a line.
     pub fn to_text(&self) -> String {
         let on = |b: bool| if b { "on" } else { "off" };
-        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave));
+        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\neffects volume = {}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.effects);
         for (action, key) in &self.keys {
             out += &format!("key {} = {key}\n", action.label());
         }
@@ -176,6 +178,7 @@ impl Settings {
                 "pixel size" => s.pixel = PIXEL_SCALES.iter().position(|p| p.to_string() == value).unwrap_or(s.pixel),
                 "fullscreen" => s.fullscreen = value == "on",
                 "autosave" => s.autosave = value != "off",
+                "effects volume" => s.effects = value.parse::<u8>().map_or(s.effects, |v| v.min(10)),
                 _ => {
                     if let Some(row) = name.strip_prefix("key ").and_then(|label| s.keys.iter().position(|(a, _)| a.label() == label))
                         && !value.is_empty()

@@ -1,0 +1,27 @@
+# The game's sound effects: name|seconds|loop|description (tools/elevenlabs.py batch).
+# A name ending in _1, _2 ... is one of several takes; the game picks one each time.
+# Moments in the sim (sim/noise.rs):
+horn|4|0|a distant medieval war horn blown once outdoors, one long low mournful note with a slight echo
+blade_1|0.8|0|a rusty iron blade hacking into a person, a short dull gritty hit
+blade_2|0.8|0|a rusty old sword striking flesh and cloth, short heavy thwack
+club_1|1.5|0|a huge wooden club slamming down hard on timber, very heavy deep thud with wood creaking
+club_2|1.5|0|a giant's tree-trunk club smashing into a wooden palisade, deep heavy boom and splintering
+bow_1|0.6|0|a wooden longbow released, bowstring twang and a quick arrow whoosh
+bow_2|0.6|0|an arrow loosed from a hunting bow, short string snap and swish
+arrow_hit_1|0.5|0|an arrow thudding into dry bones, a short sharp crack
+arrow_hit_2|0.5|0|an arrow striking bone and dry earth, short clack and thud
+ballista|1.5|0|a heavy siege ballista firing, a thick rope snapping forward, deep wooden twang and creak
+bolt_hit|0.8|0|a heavy ballista bolt slamming into a huge body, deep meaty thump with a bone crack
+sword_1|0.6|0|a steel sword striking old bones, sharp bright clack
+sword_2|0.6|0|a sword blade cutting through a skeleton, crack and clatter
+spear_1|0.6|0|a spear thrust crunching into bones, short hard crunch
+spear_2|0.6|0|a lance driving into a skeleton, crack and thud
+bones_1|1.2|0|a skeleton collapsing in a heap, dry bones clattering on the ground
+bones_2|1.2|0|old bones falling apart and rattling onto earth
+giant_falls|2.5|0|a huge giant collapsing to the ground, massive body thud and low rumble
+falls_1|1.0|0|a person falling dead to the ground, cloth rustle and body thud
+falls_2|1.0|0|a soldier collapsing in armour, a clank and a heavy thud
+wall_falls|3|0|a wooden palisade wall section collapsing, timber cracking and heavy stakes crashing down
+smash|2.5|0|a small wooden house smashed apart, splintering timber and a collapsing roof
+alight|2|0|fire catching on a wooden building, a whoosh of flames igniting and crackling
+finished|2.5|0|a small group of medieval villagers giving a short cheer outdoors

@@ -26,6 +26,27 @@ the window opens the game menu (`Screen::Playing`'s `menu`), pausing the game an
 still and dimmed (`menu::dim`) under the menu. The load list, the settings and the key list are
 `Page`s the title and the game menu share (`shared_page`).
 
+## Sound (`sim/noise.rs`, `src/audio.rs`)
+
+The sim notes what there is to hear as it happens: `Game::hear(noise, x, y)` or `hear_all`
+(a raid's horn) push a `Heard` onto `Game::sounds` - a blow, a club, a bow loosed, an arrow or a
+bolt striking, a ballista loosed, a sword or spear on bone, the dead or a giant falling, a soldier
+or villager falling, a wall section clubbed down, a building smashed or catching fire, a building
+finished. Not saved; with no window to empty it only the latest 512 are kept. The window
+(`app.rs`) hands them to `Audio::hear` after each frame and clears them while a menu is open.
+
+`src/audio.rs` (the binary's, beside `app.rs`) plays them with `kira`: an `AudioManager` and an
+effects track whose volume is the settings' `effects` (0 to 10: 0 silence, else -30 dB to 0).
+`heard_as` places a sound from the camera: off screen (10% margin) not at all; 4 dB down for each
+zoom step out, up to 6 dB toward the screen's edge, panned 0.8 of the way to its side. At most 3
+of one noise and 8 in all start in a frame. Each noise plays from `assets/audio/sfx/NAME.ogg` or
+its takes `NAME_1.ogg`, `NAME_2.ogg` in turn, its loudness varied by up to 1 dB and its pitch by
+4%. `build.rs` lists whatever Ogg files there are (`$OUT_DIR/sounds.rs`, `include_bytes!`), so
+the game builds with any or none of them; a test checks each reads and each noise has a take.
+With no sound device (the headless runs, Xvfb) the manager is not made and the game runs silent.
+The sounds are made with ElevenLabs (`tools/elevenlabs.py`, the list in `tools/sounds.txt`):
+see [audio-plan.md](audio-plan.md).
+
 ## Settings and key bindings (`settings.rs`)
 
 `Settings`: the pixel size, fullscreen, the autosave, and every rebindable action (`Action`: a
