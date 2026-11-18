@@ -1940,3 +1940,4 @@ try to solve the 2 problems
 2026-11-18 19:12 UTC  PR #85: Walls, phase 3: snap to remembered wall ends
 2026-11-18 19:25 UTC  PR #86: Walls, phase 4: towers stand proud, with bastions
 2026-11-18 19:56 UTC  PR #87: Town life sounds: ambience, work and animals; the cheer only for the first of a kind
+2026-11-18 20:04 UTC  PR #89: Camps: no more flying horses
