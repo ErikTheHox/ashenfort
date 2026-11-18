@@ -1413,6 +1413,29 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
     (fw - 10 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1), 2 + (PLAQUE_H - 8) / 2, SPEED_W, 8)
 }
 
+/// The goods the top bar shows one by one, always; the food is one figure
+/// (`Cargo::EDIBLE`), and the arms and the other goods are a group each, in
+/// the order their tables list them: weapons, armour, then what is shot;
+/// water and what is grown or dug, then what is made of it.
+pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
+pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
+pub const TOP_OTHERS: [Cargo; 14] = [
+    Cargo::Water,
+    Cargo::Hemp,
+    Cargo::Hops,
+    Cargo::Barley,
+    Cargo::Hay,
+    Cargo::Hides,
+    Cargo::IronOre,
+    Cargo::Leather,
+    Cargo::Yarn,
+    Cargo::Ale,
+    Cargo::Tools,
+    Cargo::Barrels,
+    Cargo::Carts,
+    Cargo::HorseCarts,
+];
+
 /// A top bar figure's picture: one of its own, or a good's.
 #[derive(Clone, Copy)]
 enum TopPic {
@@ -1541,7 +1564,7 @@ pub struct Session {
     /// as last drawn, the goods under the mouse in the top bar and the
     /// list's rows (where on the screen, which building).
     pub detail: Option<Vec<Cargo>>,
-    top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
+    pub(crate) top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
     /// Whether the top bar's dry houses were under the mouse as last drawn,
     /// and how many times they were clicked (each click shows the next).
     top_dry: std::cell::Cell<bool>,
@@ -3246,25 +3269,34 @@ impl Session {
         let markets = |m: u32| if m > 0 { format!("+{m} AT MARKETS") } else { String::new() };
         let market_w = rows.iter().map(|r| text_width(&markets(r.3))).max().unwrap_or(0);
         let gap = 2 * CHAR_W;
-        // Columns: icon, name, held (to the right), change (to the right), markets.
+        // Columns: icon, name, held (to the right), change (to the right),
+        // markets. Too many rows for the screen: two such columns side by side.
         let name_x = art::ICON + 4;
         let have_x = name_x + name_w + gap;
         let change_x = have_x + have_w + gap;
-        // (Room on the right too for the frame, thicker than the pad.)
-        let w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 } + 2 * NOTE_PAD + 3;
+        let col_w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 };
         let row_h = art::ICON + 2;
+        let ty = TOP_BAR + 3;
+        let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
+        let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
+        let per = rows.len().div_ceil(cols);
+        // (Room on the right too for the frame, thicker than the pad.)
+        let w = cols as i32 * col_w + (cols as i32 - 1) * gap + 2 * NOTE_PAD + 3;
         let hint = "CLICK: WHERE IT IS MADE";
         let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3);
-        let h = LINE + rows.len() as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
+        let h = height(per);
         let fw = frame.w as i32;
         let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
-        let ty = TOP_BAR + 3;
         art::note_box(frame, tx, ty, w, h);
-        let (x0, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
-        text(frame, x0 + have_x + have_w - text_width(heads[0]), y0, heads[0], ink(DIM));
-        text(frame, x0 + change_x + change_w - text_width(heads[1]), y0, heads[1], ink(DIM));
+        let (left, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
+        for c in 0..cols as i32 {
+            let x0 = left + c * (col_w + gap);
+            text(frame, x0 + have_x + have_w - text_width(heads[0]), y0, heads[0], ink(DIM));
+            text(frame, x0 + change_x + change_w - text_width(heads[1]), y0, heads[1], ink(DIM));
+        }
         for (k, (cargo, have, d, m)) in rows.iter().enumerate() {
-            let y = y0 + LINE + k as i32 * row_h;
+            let x0 = left + (k / per) as i32 * (col_w + gap);
+            let y = y0 + LINE + (k % per) as i32 * row_h;
             let ty = y + (art::ICON - CHAR_H) / 2;
             let held = if have == "0" { DIM } else { INK };
             draw_icon(frame, *cargo as usize, x0, y);
@@ -3274,7 +3306,7 @@ impl Session {
             text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, ink(colour));
             text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), ink(DIM));
         }
-        text(frame, x0, y0 + LINE + rows.len() as i32 * row_h, hint, ink(DIM));
+        text(frame, left, y0 + LINE + per as i32 * row_h, hint, ink(DIM));
     }
 
     /// The buildings that make these goods, those that made most this year
@@ -3385,26 +3417,29 @@ impl Session {
         if g.the_dead() > 0 {
             people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead())])));
         }
-        // The stores: only what the village has (and always food and wood). A
-        // figure turns amber when the store for it is nearly full.
+        // The stores: the gold; all the food as one figure; the arms and the
+        // other goods, each group as its icon alone - pointing at one lists
+        // all its goods; then the basics (TOP_BASICS), always. (The groups
+        // before the basics, so a narrow screen never cuts them off.) A
+        // figure turns amber when the store for it is nearly full; a group
+        // shows an amber "!" when one of its goods is.
         let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), INK, Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY", g.coin, g.taxed), "SOLDIERS AND GUARDS ARE PAID FROM IT".to_string()]))];
-        for (i, cargo) in Cargo::ALL.iter().enumerate() {
-            let food = *cargo == Cargo::Food;
-            if !food && Cargo::EDIBLE.contains(cargo) {
-                continue;
-            }
-            let (have, room) = if food { (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum()) } else { (g.stock(*cargo), g.capacity(*cargo)) };
-            if have == 0 && i > 1 {
-                continue;
-            }
-            let tip = Tip::Goods(if food { Cargo::EDIBLE.to_vec() } else { vec![*cargo] });
-            goods.push((TopPic::Good(i), have.to_string(), if have * 10 >= room * 9 { WARN } else { INK }, tip));
+        let full = |have: u32, room: u32| have * 10 >= room * 9;
+        let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
+        goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { INK }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        // (A shield reads as the arms at the bar's size; a sword is a line.)
+        for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
+            let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));
+            goods.push((TopPic::Good(icon as usize), if warn { "!" } else { "" }.to_string(), WARN, Tip::Goods(group)));
+        }
+        for c in TOP_BASICS {
+            goods.push((TopPic::Good(c as usize), g.stock(c).to_string(), if full(g.stock(c), g.capacity(c)) { WARN } else { INK }, Tip::Goods(vec![c])));
         }
 
         // Right: the date, pause, and four arrows - as many filled as the speed.
         let hours = g.clock.day_frac() * 24.0;
-        let date = format!("Y{} {} {}  {:02}:{:02}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32);
-        let date_w = text_width("Y00 AUTUMN 0  00:00");
+        let date = format!("Y{} {} {} {:02}:{:02}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32);
+        let date_w = text_width("Y00 AUTUMN 0 00:00");
         let (px, ..) = speed_button(fw, 0);
         let clock_x = px - 6 - date_w - 8;
         art::button_box(frame, clock_x, 2, fw - 2 - clock_x, PLAQUE_H, art::Tone::Pressed);
@@ -3421,7 +3456,7 @@ impl Session {
         let mut dry_hover = false;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
-            let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 6;
+            let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
             // (Clear of the plank's iron bands at each end.)
             let mut w = 2 * 8;
             let mut shown = 0;

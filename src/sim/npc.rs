@@ -672,11 +672,15 @@ impl Game {
     }
 
     /// Where a logistics hauler with no cart gets one: its center while that
-    /// has any, else the nearest store with a hand cart (one taken off by a
-    /// hauler gone to other work and left where its load was delivered).
+    /// has one to take - a hand cart, or a horse cart with a horse fed today
+    /// to draw it (a horse cart with no horse would bring the hauler back for
+    /// it again and again) - else the nearest store with a hand cart (one
+    /// taken off by a hauler gone to other work and left where its load was
+    /// delivered).
     fn cart_for(&self, n: &Npc) -> Option<u16> {
         let has = |i: u16, c: Cargo| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.goods[c as usize] > 0);
-        if has(n.job, Cargo::Carts) || has(n.job, Cargo::HorseCarts) {
+        let drawn = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed);
+        if has(n.job, Cargo::Carts) || (drawn && has(n.job, Cargo::HorseCarts)) {
             return Some(n.job);
         }
         let d = |i: u16| self.buildings[i as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).hypot(b.pose.y - n.y));
@@ -837,7 +841,7 @@ impl Game {
         }
         n.timer -= 1;
         if n.timer == 0 {
-            let wood = self.fell(n.tx, n.ty, false);
+            let wood = self.fell(n.tx, n.ty);
             let trees = self.trees_on(cx, cy);
             let c = &mut self.camps[k];
             (c.logs, c.trees) = (c.logs.saturating_add(wood), trees);
@@ -1336,7 +1340,7 @@ impl Game {
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
-            Kind::Woodcutter => self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood)),
+            Kind::Woodcutter => b.planting || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
             // Hunters hunt all year - and stop while the lodge has more meat
@@ -1840,9 +1844,10 @@ impl Game {
         // A starred site calls before anything - even away from another
         // errand, unless that is a starred site already.
         let star = self.star_errand(n).filter(|&(_, load)| if dedicated { load.is_some() } else { loads || load.is_none() });
+        // (A hauler hired from building leaves the site.)
         if (star.is_none_or(|(s, _)| s == n.site) || self.starred.contains(&n.site))
             && let Some(Some(b)) = self.buildings.get(n.site as usize)
-            && ((!b.built && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
+            && ((!b.built && !dedicated && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
         {
             return n.site;
         }
@@ -2525,6 +2530,7 @@ impl Game {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.wait(n) };
         let (kind, from, pose) = (b.kind(), (b.pose.x, b.pose.y), b.pose);
         let spot = match kind {
+            Kind::Woodcutter if b.planting => self.plant_spot(n.job, (n.x, n.y)),
             Kind::Woodcutter | Kind::CharcoalBurner => self.find_tree(from, n.job, false),
             Kind::Forager => self.find_forage(from, n.job, false),
             Kind::Hunter => self.find_forage(from, n.job, true),
@@ -3281,6 +3287,9 @@ impl Game {
         }
         // A woodcutter cuts while the village wants wood; anyone else only while it is short.
         let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
+        if cutter && self.buildings[n.job as usize].as_ref().is_some_and(|b| b.planting) {
+            return self.plant(n, phase, day);
+        }
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && n.state == State::Chop && self.has_work(n.job);
         let wanted = if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
         if phase != Phase::Day || !wanted {
@@ -3297,9 +3306,9 @@ impl Game {
             n.timer -= 1;
             return;
         }
-        let mut planting = 0;
-        // Only a forester leaves a sapling at the stump.
-        let wood = self.fell(n.tx, n.ty, cutter);
+        // (A forester's felling days leave the ground bare; its hut notes
+        // each spot, and they are planted again on its planting day.)
+        let wood = self.fell(n.tx, n.ty);
         if wood > 0 {
             n.cargo = Cargo::Wood;
             n.carry = n.carry.saturating_add(wood);
@@ -3307,24 +3316,50 @@ impl Game {
                 b.made[0] += wood as u32;
                 b.note_work(n.tx, n.ty);
             }
-            // A woodcutter is a forester too: besides the sapling left at the
-            // stump, one is set on bare ground near by, so the forest spreads
-            // onto land that had none.
-            for _ in 0..if cutter { 6 } else { 0 } {
-                let (ux, uy) = self.unit();
-                let r = self.rng.range(10.0, 36.0);
-                if self.plant_sapling((n.x + ux * r) as i32, (n.y + uy * r) as i32) {
-                    planting = PLANT_TICKS;
-                    break;
-                }
-            }
         }
         match self.tree_near(n.x, n.y, !cutter) {
             Some(spot) if n.carry < WOOD_CARRY => {
                 (n.tx, n.ty) = spot;
-                n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32 + planting;
+                n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32;
             }
             // A full load goes to a store; with no tree close by, back to the hut to look again.
+            _ => self.rethink(n, phase, day),
+        }
+    }
+
+    /// One tick of a forester on its hut's planting day: at each spot felled
+    /// lately, PLANT_CLUSTER saplings round the stump, the spot then off the
+    /// hut's list; on to the nearest other spot, or back to the hut when the
+    /// nearest is far or there is none.
+    fn plant(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if phase != Phase::Day {
+            return self.rethink(n, phase, day);
+        }
+        if !self.drift(n, 1.0) {
+            return;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            return;
+        }
+        let (sx, sy) = (n.tx, n.ty);
+        let mut set = 0;
+        for _ in 0..4 * PLANT_CLUSTER {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(1.0, 7.0);
+            set += self.plant_sapling((sx + ux * r) as i32, (sy + uy * r) as i32) as u32;
+            if set >= PLANT_CLUSTER {
+                break;
+            }
+        }
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            b.trail.retain(|&(x, y)| (x as f32 - sx).hypot(y as f32 - sy) > 4.0);
+        }
+        match self.plant_spot(n.job, (n.x, n.y)) {
+            Some(spot) if (spot.0 - n.x).hypot(spot.1 - n.y) < PLANT_HOP => {
+                (n.tx, n.ty) = spot;
+                n.timer = PLANT_TICKS;
+            }
             _ => self.rethink(n, phase, day),
         }
     }
@@ -3567,7 +3602,7 @@ impl Game {
             n.timer -= 1;
             return;
         }
-        let wood = self.fell(tree.0, tree.1, false) as u32;
+        let wood = self.fell(tree.0, tree.1) as u32;
         // (A wisp of canopy no crown was found for goes all the same.)
         let i = self.world.idx(tree.0 as usize, tree.1 as usize);
         self.world.canopy[i] = 0;

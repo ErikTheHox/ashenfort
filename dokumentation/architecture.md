@@ -202,6 +202,19 @@ walks each marsh patch (a flood fill over pixels, marked in the ground layer as 
 turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
+## Forestry
+
+Each morning `Game::plan_forestry` sets `Building::planting` on every forester's hut: true one
+day in `FELL_DAYS + 1` (`(day + serial)` decides, so huts are staggered), or while the stores -
+all of them, or those within `STORE_REACH` of the hut - are full of wood; never while the town
+holds under half its wood aim, or the hut's `trail` (its last `TRAIL_LENGTH` spots felled, noted
+by `chop`) is empty. On a planting day `start_work` sends the forester to `plant_spot`, the
+trail spot nearest, and `chop` hands over to `plant`: after `PLANT_TICKS` it sets
+`PLANT_CLUSTER` saplings within 7 px (`plant_sapling`: no canopy or cover, wear under
+`WEAR_TRAMPLED`), takes the spot off the trail, and walks on to the next within `PLANT_HOP`, or
+goes by the hut. `has_work` counts a planting day as work. `fell` sets no sapling; saplings die
+in `grow_saplings` once their pixel's wear passes `WEAR_DIRT`.
+
 ## Clearance
 
 A site keeps its trees when it is marked (`Pose::clear_ground` only wears the way in; a wall's
@@ -807,7 +820,9 @@ carried yet), so a load is not promised twice. `claim_errand` hands the nearest 
 free and takes a load off its count. A logistics hauler is never handed a site to build; while
 `Game::haulers_free` (recounted with `fellers` every 20 ticks, less one for each hauler handed a
 load) is above 0, nobody else is handed a haul or a pickup, so the jobless build, fell or forage.
-`assign` lets the homeless take logistics places only, looking from where they stand. Starred sites come first (`Game::starred`, set by
+`assign` lets the homeless take logistics places only, looking from where they stand; one of the
+jobless hired while building or clearing a site leaves it (`builders` less one), and
+`claim_errand` never keeps a hauler on a site to build. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
@@ -822,8 +837,9 @@ carry. `take_cart` takes one at the source store as a load is fetched (a horse c
 `Game::carts_out[1] < Game::spare_horses`, the spare horses fed that morning by `feed_horses`), and
 `return_cart` puts it into the store where the load is delivered - or, for a logistics hauler, at
 the end of the day into its own center while that has room (`shed_room`; at night wherever it
-is). A logistics hauler with no cart goes for one to `cart_for`: its center while it holds any,
-else the nearest store with a hand cart; away from the center `take_cart` is told not to take a
+is). A logistics hauler with no cart goes for one to `cart_for`: its center while it holds one it can
+take (a hand cart, or a horse cart with a horse there fed today), else the nearest store with a
+hand cart; away from the center `take_cart` is told not to take a
 horse cart. While a cart is out it is in no store: `carts_out` holds it, and the
 carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
 many loads as the cart carries.
