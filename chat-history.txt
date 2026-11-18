@@ -1573,3 +1573,4 @@ Soldiers in a garisson, shall never ever leav the garison unless dismissed by th
 2026-11-18 08:33 UTC  PR #41: World gen phase 1: mountains anywhere, the valley dropped
 2026-11-18 08:46 UTC  PR #42: World gen phase 2: fjord coast
 2026-11-18 08:52 UTC  PR #43: Camps, phase 3: horse pens; outgrown camps re-pitched; wood piles filled
+2026-11-18 09:00 UTC  PR #44: World gen phase 3: streams, mountain trickles, wadeable fords

@@ -100,12 +100,20 @@ Travellers always use the old roads' gates at the map's edges (`World::gate`, `W
 4. `lake_grid`: hollows deeper than `LAKE_DEPTH` over at least `LAKE_SQUARES` squares, wholly
    clear of the start and the old roads' lines and below `LAKE_HIGH` (a breadth-first fill per
    hollow).
-5. `terrain::rivers` and `river_courses`: squares with at least `RIVER_FLOW` running through;
-   a chain from each source runs on while it is the larger stream at each join, so every square
-   is in one chain and joins are on both. Each chain is smoothed (`terrain::smooth`, Catmull-Rom
-   through every third square and every join) and wiggled by the same noise for all, so joins
-   still meet; its half width grows with the root of the flow. `World::lay_river` stamps it after
-   the per-pixel pass, never over mountain or sea.
+5. `terrain::rivers` and `river_courses`: squares with at least `TRICKLE_FLOW` running through,
+   kept only for chains whose last square (their join or mouth) carries `RIVER_FLOW`; a chain from
+   each source runs on while it is the larger stream at each join, so every square is in one
+   chain and joins are on both. A chain whose source lies within `CREEP_WALK` squares below a
+   mountain is lengthened up the way the most water comes down until a few squares onto it. Each
+   chain is smoothed (`terrain::smooth`, Catmull-Rom through every third square and every join)
+   and wiggled by the same noise for all, so joins still meet. Its half width runs from
+   `STREAM_HW` (trickle to brook) up to `RIVER_FLOW`, then from `RIVER_HW`'s least growing with
+   the root of the flow. `World::lay_river` stamps it after the per-pixel pass, never over the
+   sea: from the mouth up it allows a trickle (`TRICKLE_HW`) `MOUNT_CREEP` px onto a mountain,
+   as water, and nothing above; below the mountain or from the source, the first `FORD_LEN` px
+   no wider than `FORD_HW` is `G_DITCH` (passable, slow), the rest water. Only river-wide points
+   stamp the bank grid, so marsh stays along rivers. The renderer draws water between mountain
+   pixels as white water and leaves out the mountain's cliff line beside it.
 
 Per pixel: peaks above `MOUNT_T` (with a ragged foot); then lakes (the lake grid plus ragged
 noise), then ground from height, steepness (`ROCK_STEEP`), distance to a river's bank (a grid

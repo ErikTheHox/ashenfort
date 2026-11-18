@@ -263,6 +263,10 @@ several versions of the generator.
   of the map; seed 4 along the west. On three 8192 maps 4 to 6 fjords (arms counted), the sea
   5-6 % of the map, the nearest 1,580 px from the start. Old roads on seeds 1 and 2: 17 bridges
   over 350 px. Generation 13.2-14.0 s.
+- Phase 3: streams. Thinner tops above every river (`TRICKLE_FLOW` 1600, two fifths of a
+  river's); 7 of 33 streams on an 8192 map start up a mountainside; 240 wadeable stretches on two
+  8192 maps; old roads on seeds 1 and 2: 24 bridges over 340 px, the extra ones over thin
+  streams. Generation 12.6-12.8 s.
 
 ### Sources (second round)
 

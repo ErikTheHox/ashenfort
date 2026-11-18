@@ -32,6 +32,18 @@ shore below the mountain walls.
 
 ![Fjord, further out](fjord_z4.png)
 
+## Streams (phase 3)
+
+A trickle running down a mountainside on seed 1, white water between the rock, meeting the brook
+below:
+
+![Trickle](trickle.png)
+
+The wadeable stretch of a stream nearest the start on seed 2: a thin brook through the forest,
+no crown over it.
+
+![Ford](ford.png)
+
 The highest peak of seed 2 at midsummer, and from further out:
 
 ![Peak](peak.png)

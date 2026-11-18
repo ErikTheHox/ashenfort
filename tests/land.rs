@@ -77,3 +77,43 @@ fn the_fjords_end_away_from_the_start() {
         assert_eq!(w.roads(), 3, "seed {seed}: no old road from the sea");
     }
 }
+
+/// Streams: the thin tops below the mountains can be waded - everyone can
+/// walk a stream's shallow stretch - and each wadeable stretch is short (two
+/// may meet where streams join, so up to about twice the 150 px cap).
+#[test]
+fn streams_are_wadeable_only_at_their_thin_tops() {
+    assert!(passable(G_DITCH) && pace(G_DITCH) > 0.0, "a shallow stream can be waded");
+    let mut stretches = 0;
+    for seed in 1..=2 {
+        let w = World::generate(8192, seed);
+        let n = w.size;
+        let mut seen = vec![false; n * n];
+        for start in 0..n * n {
+            if seen[start] || w.ground[start] != G_DITCH {
+                continue;
+            }
+            seen[start] = true;
+            let (mut queue, mut k) = (vec![start], 0);
+            let (mut lo, mut hi) = ((start % n, start / n), (start % n, start / n));
+            while k < queue.len() {
+                let i = queue[k];
+                k += 1;
+                let (x, y) = (i % n, i / n);
+                lo = (lo.0.min(x), lo.1.min(y));
+                hi = (hi.0.max(x), hi.1.max(y));
+                for j in [(x > 0).then(|| i - 1), (x + 1 < n).then(|| i + 1), (y > 0).then(|| i - n), (y + 1 < n).then(|| i + n)].into_iter().flatten() {
+                    if !seen[j] && w.ground[j] == G_DITCH {
+                        seen[j] = true;
+                        queue.push(j);
+                    }
+                }
+            }
+            let span = ((hi.0 - lo.0) as f32).hypot((hi.1 - lo.1) as f32);
+            assert!(span < 340.0, "seed {seed}: a wadeable stretch {span:.0} px across at ({}, {})", lo.0, lo.1);
+            stretches += 1;
+        }
+    }
+    eprintln!("{stretches} wadeable stretches on two maps");
+    assert!(stretches > 0, "no stream can be waded anywhere");
+}

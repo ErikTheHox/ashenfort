@@ -40,7 +40,7 @@ differently.
 | Sand | Nothing grows | Slow | Beaches and lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
 | Marsh | Nothing grows | Very slow | Too wet to build on. In a few wide wetlands (fewer and larger since 2026-11-17: on a full map about a hundred, the largest a quarter of a million pixels): along the rivers, within 110 px of a bank, and in hollows too shallow to hold a lake. Every wetland touches open water - a lake, a river or the sea - so a drain mill can drain it (since 2026-11-18); trees grow on it, a quarter as thick as on grass. A drain mill dries it into lush grass for good |
-| Ditch | Nothing grows | Slow, as marsh | A drain mill's ditch: a thin stream two pixels wide, never built on; it stays when the marsh is gone |
+| Ditch | Nothing grows | Slow, as marsh | A thin stream that can be waded: a drain mill's ditch, two pixels wide, which stays when the marsh is gone; and the shallow top of a stream (since 2026-11-18). Never built on; no tree's crown hangs over it |
 | Dike | Nothing grows | A little slower | The earth bank a drain mill's crew throws up round a marsh before it is drained; never built on |
 | Polder | The richest (125, against lush 100) | Normal | Drained marsh: dark rich soil. Only a farm may be built on it |
 | Water | — | Impassable | Lakes and rivers: crossed only by bridge |
@@ -102,8 +102,14 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
   starting glade) and runs downhill to the sea or off the map's edge. Wherever enough of it
   gathers there is a river: streams rise in the mountains and hills, join, and grow wider
   toward their mouths, wandering in meanders. Water runs round the start, so no river comes
-  through the starting glade. There are no fords: water is crossed by bridge or not at all.
-  Fishing docks stand on rivers' banks, or on a lake's.
+  through the starting glade. Fishing docks stand on rivers' banks, or on a lake's.
+- **Streams** (since 2026-11-18): above each river runs its stream, from a trickle one or two
+  pixels wide to a brook four or five wide, widening into the river. A stream rising below a
+  mountain starts up its side: up to 80 px of white water running down between the rock
+  (impassable, as the mountain is). Below the mountain, or from its source, the first 150 px of
+  a stream no more than four pixels wide is shallow enough to wade - everyone crosses it, the
+  dead too, at half pace, as a ditch; after that it is water, crossed only by bridge. On two
+  8192 maps there are some 240 such fords. Big rivers can never be waded.
 - **Lakes** lie in the hollows where water pools, filled to the brim with a sandy shore; a river
   runs out of each at its lowest point, and may run in. None lies near the start, high up in the
   mountains, or on the line an old road takes.
@@ -171,8 +177,8 @@ through water, and they bridge it as little as they can:
 - Where it must cross, it looks up to 90 px along both banks for the narrowest place, and an
   old wooden bridge, thirteen pixels wide, carries it straight across there.
 
-On the maps of seeds 1 and 2 that is 17 bridges over 350 px of water, the longest 26 px (14 over
-265 px in the valley with its bay, 2026-11-17); before these rules six roads made 63 bridges over
+On the maps of seeds 1 and 2 that is 24 bridges over 340 px of water, the longest 28 px, many of
+them over thin streams (14 over 265 px in the valley with its bay, 2026-11-17); before these rules six roads made 63 bridges over
 5,177 px. Travellers come in by one road and leave by another,
 and newcomers arrive by them too, so the town's paths join them early.
 

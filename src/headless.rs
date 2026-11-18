@@ -120,6 +120,20 @@ pub fn run(args: &Args) {
             let (x, y) = (((top % cells) as f32 + 0.5) * crate::world::RELIEF_CELL as f32, ((top / cells) as f32 + 0.5) * crate::world::RELIEF_CELL as f32);
             shot(&game, &mut renderer, x, y, 1, "map_peak", &args.out);
             shot(&game, &mut renderer, x, y, 4, "map_peak_z4", &args.out);
+            // The wadeable stretch of stream nearest the start.
+            let w = &game.world;
+            let ford = (0..w.size).step_by(4).flat_map(|y| (0..w.size).step_by(4).map(move |x| (x, y))).filter(|&(x, y)| w.ground[w.idx(x, y)] == crate::world::G_DITCH).min_by_key(|&(x, y)| (x as i64 - c as i64).pow(2) + (y as i64 - c as i64).pow(2));
+            if let Some((x, y)) = ford {
+                shot(&game, &mut renderer, x as f32, y as f32, 1, "map_ford", &args.out);
+            }
+            // The trickle running up a mountainside nearest the start.
+            let trickle = (1..w.size - 1).step_by(2).flat_map(|y| (1..w.size - 1).step_by(2).map(move |x| (x, y))).filter(|&(x, y)| {
+                let i = w.idx(x, y);
+                w.ground[i] == crate::world::G_WATER && [i - 1, i + 1, i - w.size, i + w.size].iter().filter(|&&j| w.ground[j] == crate::world::G_MOUNTAIN).count() >= 2
+            });
+            if let Some((x, y)) = trickle.min_by_key(|&(x, y)| (x as i64 - c as i64).pow(2) + (y as i64 - c as i64).pow(2)) {
+                shot(&game, &mut renderer, x as f32, y as f32, 1, "map_trickle", &args.out);
+            }
             // The heads of the first two fjords, where each ends in a point.
             for (k, &(x, y)) in game.world.fjord_heads.clone().iter().take(2).enumerate() {
                 shot(&game, &mut renderer, x, y, 1, &format!("map_fjord_{k}"), &args.out);
