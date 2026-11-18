@@ -61,6 +61,8 @@ pub struct Camp {
     pub striking: bool,
     /// The night its fires were last lit (the day it began).
     pub lit: u32,
+    /// The day it was left behind (u32::MAX while its company keeps it).
+    pub left: u32,
 }
 
 impl Camp {
@@ -140,7 +142,7 @@ impl Game {
     /// In the evening, every company that may make camp and has none plans
     /// one, for its soldiers to pitch.
     pub(super) fn plan_camps(&mut self) {
-        if !self.camp_time() {
+        if !self.camping || !self.camp_time() {
             return;
         }
         for k in 0..self.companies.len() {
@@ -175,7 +177,7 @@ impl Game {
         }
         let (_, centre, poses, posts) = best?;
         let pieces = poses.into_iter().map(|pose| Pitch { pose, built: None, done: false, taken: 0 }).collect();
-        Some(Camp { company: c.id, centre, day: self.clock.day(), pieces, posts, striking: false, lit: u32::MAX })
+        Some(Camp { company: c.id, centre, day: self.clock.day(), pieces, posts, striking: false, lit: u32::MAX, left: u32::MAX })
     }
 
     /// A camp laid out round `centre` for `n` soldiers: the kitchen tent and
@@ -407,7 +409,8 @@ impl Game {
     /// Every so often: each camp's fires lit for the night from its wood
     /// pile (and out by day); a camp whose company is gone left behind; a
     /// camp left behind loses its tents and fires at once, its kitchen tent
-    /// and wood pile are emptied by the haulers and taken down when empty,
+    /// and wood pile are emptied by the haulers and taken down when empty
+    /// (or after CAMP_LEFT_DAYS, what is left in them lost),
     /// and once nothing of it stands it is forgotten.
     pub(super) fn keep_camps(&mut self) {
         let night = self.night();
@@ -421,8 +424,10 @@ impl Game {
                 for p in 0..self.war_camps[ci].pieces.len() {
                     let pc = self.war_camps[ci].pieces[p];
                     let Some(b) = pc.built else { continue };
+                    // (What no store has room for is lost after CAMP_LEFT_DAYS.)
                     let empty = self.buildings[b as usize].as_ref().is_none_or(|b| b.goods.iter().all(|&g| g == 0));
-                    if matches!(pc.pose.kind, Kind::Tent | Kind::CampFire) || empty {
+                    let late = self.clock.day() >= self.war_camps[ci].left.saturating_add(CAMP_LEFT_DAYS);
+                    if matches!(pc.pose.kind, Kind::Tent | Kind::CampFire) || empty || late {
                         let _ = self.bulldoze(pc.pose.x, pc.pose.y);
                         self.war_camps[ci].pieces[p].built = None;
                     }
@@ -461,6 +466,7 @@ impl Game {
     /// be emptied by the haulers.
     pub(super) fn leave_camp(&mut self, ci: usize) {
         self.war_camps[ci].company = NO_COMPANY;
+        self.war_camps[ci].left = self.clock.day();
         for p in self.war_camps[ci].pieces.clone() {
             if let Some(b) = p.built.and_then(|b| self.buildings[b as usize].as_mut()) {
                 b.policy = [Flow::Empty; GOODS];

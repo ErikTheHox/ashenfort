@@ -534,6 +534,9 @@ pub const WATCH_RING_FROM: usize = 16;
 pub const WATCH_EVERY: usize = 8;
 pub const WATCH_LEAST: usize = 4;
 pub const WATCH_SMALL: usize = 2;
+/// A camp left behind: its kitchen tent and wood pile are emptied by the
+/// haulers, and taken down when empty or after CAMP_LEFT_DAYS.
+pub const CAMP_LEFT_DAYS: u32 = 2;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
 /// them - what keeps the soldiers and the guards.
 pub const TAX_ADULTS: u32 = 5;

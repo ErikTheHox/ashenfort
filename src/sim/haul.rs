@@ -273,7 +273,9 @@ impl Game {
             }
             for s in 0..stores.len() {
                 let (si, sb) = stores[s];
-                if sb.flow[g] != Flow::Empty || left[s] < SLOT_UNITS as u32 {
+                // (A camp left behind is emptied to the last, to be taken down.)
+                let least = if matches!(sb.kind(), Kind::FieldCamp | Kind::WoodPile) { 1 } else { SLOT_UNITS as u32 };
+                if sb.flow[g] != Flow::Empty || left[s] < least {
                     continue;
                 }
                 let nearest = |flow: Flow| {

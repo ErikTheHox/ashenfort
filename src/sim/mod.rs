@@ -207,6 +207,9 @@ pub struct Game {
     pub sites: Vec<u16>,
     /// Whether villagers found buildings on their own when they lack something.
     pub autonomy: bool,
+    /// Whether companies out make camp at night (`sim::camp`; off in tests of
+    /// other things).
+    pub camping: bool,
     /// The hall has just been marked out and the first settlers have yet to
     /// mark out a start of their own beside it (`Game::found_start`).
     pub start: bool,
@@ -407,6 +410,7 @@ impl Game {
             hall: None,
             sites: Vec::new(),
             autonomy: true,
+            camping: true,
             start: false,
             fellers: 0,
             food: 0,

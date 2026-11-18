@@ -968,6 +968,7 @@ fn wooden_arrows_without_iron() {
 fn a_company_is_hired_and_meets_at_its_rally_point() {
     use final_defense::sim::war::{Duty, Order};
     let mut game = bare_game(33);
+    game.camping = false;
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
@@ -1956,6 +1957,7 @@ fn a_company_keeps_its_order() {
     let setup = || {
         let mut game = Game::with_world(World::blank(2048), 47);
         game.autonomy = false;
+        game.camping = false;
         game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
         for y in [960.0, 990.0, 1060.0, 1090.0] {
             game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
@@ -2031,6 +2033,7 @@ fn companies_join_and_are_rehired() {
     use final_defense::sim::war::Duty;
     let mut game = Game::with_world(World::blank(1024), 49);
     game.autonomy = false;
+    game.camping = false;
     game.place_built(pose(Kind::TownHall, 400.0, 512.0, 0.0, 1.0)).unwrap();
     for y in [450.0, 480.0, 550.0, 580.0] {
         game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
@@ -2103,19 +2106,20 @@ fn stationed_soldiers_camp_and_are_supplied() {
     for _ in 0..2 * DAY_TICKS {
         game.tick();
         if pitched.is_none() && let Some(c) = camp(&game) {
-            let (_, evening, _) = game.clock.schedule();
-            assert!(game.clock.day_frac() >= evening, "the camp is pitched at nightfall");
+            let (wake, evening, _) = game.clock.schedule();
+            let t = game.clock.day_frac();
+            assert!(t >= evening || t < wake, "the camp is pitched between nightfall and morning");
             pitched = Some(c);
         }
     }
-    let c = pitched.expect("a field camp should have been pitched") as u16;
+    let c = pitched.expect("a kitchen tent should have been pitched") as u16;
     let b = game.buildings[c as usize].as_ref().unwrap();
-    assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < 60.0, "by the rally point");
+    assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < CAMP_REACH + 40.0, "near the rally point");
     assert!(b.goods[Cargo::Water as usize] > 0 || game.flow[Cargo::Water as usize][1] > 0, "water hauled out to it");
     assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
     game.apply(Command::Home(game.companies[0].id)).unwrap();
-    run(&mut game, DAY_TICKS + 10);
-    assert!(camp(&game).is_none(), "sent home, the camp is struck");
+    run(&mut game, DAY_TICKS * CAMP_LEFT_DAYS + 10);
+    assert!(camp(&game).is_none() && game.war_camps.is_empty(), "sent home, the camp is struck, its kitchen tent emptied and taken down");
 }
 
 /// With the stand-in for the player on, a village nobody plays raises a
@@ -3417,6 +3421,7 @@ fn a_farms_silo_and_shed_go_where_there_is_room() {
 fn walled_company(seed: u64) -> (Game, u16, u32) {
     let mut game = Game::with_world(World::blank(1024), seed);
     game.autonomy = false;
+    game.camping = false;
     game.place_built(pose(Kind::TownHall, 400.0, 600.0, 0.0, 1.0)).unwrap();
     for y in [540.0, 570.0, 640.0, 670.0] {
         game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
