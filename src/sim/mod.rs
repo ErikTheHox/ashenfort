@@ -20,6 +20,7 @@ pub mod drain;
 pub mod wall;
 pub mod walkway;
 pub mod camp;
+pub mod tents;
 pub mod noise;
 pub mod plan;
 mod wild;
@@ -216,6 +217,10 @@ pub struct Game {
     pub lines: Vec<Option<wall::Line>>,
     /// The companies' camps, and those left behind still standing.
     pub war_camps: Vec<camp::Camp>,
+    /// The homeless's tent cities (`tents.rs`), and the night no ground was
+    /// found for a new one (none is sought again that night).
+    pub tent_cities: Vec<tents::TentCity>,
+    pub no_tent_ground: u32,
     pub drained: u32,
     pub next_skeleton: u32,
     /// Whether the dead come at all (not in tests that do not want them).
@@ -457,6 +462,8 @@ impl Game {
             drained: 0,
             lines: Vec::new(),
             war_camps: Vec::new(),
+            tent_cities: Vec::new(),
+            no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
             killed: 0,
@@ -646,6 +653,9 @@ impl Game {
         }
         if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
             self.raise_dead();
+        }
+        if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 2 {
+            self.keep_tent_cities();
         }
         self.celebrate();
         self.walk_horses();
@@ -2286,8 +2296,8 @@ impl Game {
         let mut npcs = std::mem::take(&mut self.npcs);
         npcs.retain_mut(|n| {
             let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref());
-            // The homeless who spent the night in the hall or a tavern were warm.
-            let sheltered = home.is_none() && self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern));
+            // The homeless who spent the night in the hall, a tavern or a tent were warm.
+            let sheltered = home.is_none() && (n.state == State::Tent || self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern)));
             if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
             } else if !n.on_the_way() && !n.guest {

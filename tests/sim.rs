@@ -45,6 +45,12 @@ fn foot_traffic_wears_a_consolidated_path() {
     for y in [184.0, 208.0, 232.0, 256.0, 280.0, 304.0, 328.0] {
         game.place_built(pose(Kind::House, 400.0, y, -1.0, 0.0)).unwrap();
     }
+    // Only as many as the houses sleep: the homeless's tent cities would
+    // wear ways of their own.
+    let ((beds, grown), day) = (Kind::House.beds(), game.clock.day());
+    let (mut adults, mut young) = (0, 0);
+    game.npcs.retain(|n| if n.adult(day) { adults += 1; adults <= 7 * grown } else { young += 1; young <= 7 * (beds - grown) });
+    game.settlers_due = -1_000.0;
     run(&mut game, 5 * DAY_TICKS);
 
     let w = &game.world;
@@ -1034,6 +1040,36 @@ fn carpenter_makes_barrels_and_carts() {
     run(&mut game, 4 * DAY_TICKS);
     assert!(game.barrels > 0 && game.carts > 0, "barrels {} and carts {} should have been made", game.barrels, game.carts);
     assert!(game.wood < 300, "from the wood in store");
+}
+
+/// The homeless pitch tents of their own round fires beyond the town's
+/// edge and sleep in them, two to a tent, still counted homeless; tents
+/// nobody slept in are taken down at noon, and a fire with its last tent.
+#[test]
+fn the_homeless_pitch_tents_and_strike_them_unused() {
+    let mut game = bare_game(23);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 1_000);
+    // (The hall's first settlers, and nobody else.)
+    game.settlers_due = -1_000.0;
+    let homeless = game.npcs.len();
+    // To an hour past midnight.
+    while game.clock.day() < 2 || game.clock.day_frac() < 0.04 {
+        game.tick();
+    }
+    let kinds = |game: &Game, kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
+    let (tents, fires) = (kinds(&game, Kind::Tent), kinds(&game, Kind::CampFire));
+    let asleep = game.npcs.iter().filter(|n| n.state == State::Tent).count();
+    assert!(asleep == homeless && tents.len() == homeless.div_ceil(2), "{asleep} of {homeless} asleep in {} tents", tents.len());
+    assert!(fires.iter().all(|f| (f.0 - 256.0).hypot(f.1 - 256.0) >= TENT_CITY_CLEAR), "beyond the town's edge: {fires:?}");
+    assert!(tents.iter().all(|t| fires.iter().any(|f| ((t.0 - f.0).hypot(t.1 - f.1) - CAMP_RING_R).abs() < 1.5)), "round the fires: {tents:?} {fires:?}");
+    assert_eq!(game.homeless(), homeless, "still homeless, so houses are still built for them");
+    // Nobody left to sleep in them: by noon the day after next, all gone.
+    game.npcs.clear();
+    while game.clock.day() < 3 || game.clock.day_frac() < 0.55 {
+        game.tick();
+    }
+    assert!(kinds(&game, Kind::Tent).is_empty() && kinds(&game, Kind::CampFire).is_empty(), "tents and fires taken down");
 }
 
 /// The carpenter's targets grow with the people but stop at what is used:

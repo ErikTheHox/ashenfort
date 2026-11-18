@@ -1039,7 +1039,9 @@ impl Kind {
 
     /// Hubs are destinations many villagers share; each gets a flow field.
     pub fn is_hub(self) -> bool {
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat)
+        // (Nobody is routed to a tent or a camp fire by its field: soldiers
+        // walk to theirs, the homeless from the hub they stand at.)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Tent | Kind::CampFire)
     }
 
     /// How far (in cells) a hub's flow field reaches.
