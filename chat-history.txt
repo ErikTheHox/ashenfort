@@ -1115,6 +1115,21 @@ Answered:
   Snap points: Every end and joint (Recommended)
   Phases: Yes, in this order (Recommended)
 
+2026-11-18 19:35 UTC
+pull latest and build
+
+2026-11-18 19:40 UTC
+lets create some basic town ambiance music, and some basic town life sounds
+
+2026-11-18 19:41 UTC
+and we should not shoute the wow sound for every construction only new building types, so the first completed construction for anything
+
+2026-11-18 19:42 UTC
+Answered:
+  Music: Day and night tracks (Recommended)
+  Town life: Ambience + work (Recommended)
+  Order: Ambience first, then music (Recommended)
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
@@ -1918,3 +1933,4 @@ try to solve the 2 problems
 2026-11-18 19:08 UTC  PR #84: Food goes home from where it is made
 2026-11-18 19:12 UTC  PR #85: Walls, phase 3: snap to remembered wall ends
 2026-11-18 19:25 UTC  PR #86: Walls, phase 4: towers stand proud, with bastions
+2026-11-18 19:56 UTC  PR #87: Town life sounds: ambience, work and animals; the cheer only for the first of a kind
