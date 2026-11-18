@@ -1,7 +1,9 @@
 //! The town plan: how much of each good the town aims to hold, and how many
 //! of each industry's places that wants filled. A soft target: around it the
 //! places wanted fall away smoothly rather than all at once, and one worker
-//! stays on until the town has twice as much (dokumentation/town-plan-plan.md).
+//! stays on until the town has twice as much. The player sets each group's
+//! share of the plan; when there are fewer free hands than places wanted,
+//! they are shared out by those shares (dokumentation/town-plan-plan.md).
 
 use super::building::Kind;
 use super::npc::Cargo;
@@ -9,15 +11,102 @@ use super::*;
 use crate::rng::smoothstep;
 
 /// The groups of goods the town plans for; `PLAN_PER_HEAD`, `PLAN_FLOOR`
-/// and `Game::focus` are in this order.
+/// and `Game::plan` are in this order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group {
     Food,
     Wood,
     Stone,
     Metal,
+    War,
 }
-pub const GROUPS: usize = 4;
+pub const GROUPS: usize = 5;
+pub const GROUP_LIST: [Group; GROUPS] = [Group::Food, Group::Wood, Group::Stone, Group::Metal, Group::War];
+pub const GROUP_NAMES: [&str; GROUPS] = ["FOOD", "WOOD", "STONE", "METAL", "WAR"];
+
+/// Every group an even share.
+pub const EVEN: [u8; GROUPS] = [20; GROUPS];
+
+/// Ready-made plans: shares for food, wood, stone, metal and war.
+pub const PRESETS: [(&str, [u8; GROUPS]); 3] = [("PEACE", [30, 25, 20, 15, 10]), ("GROWTH", [25, 30, 25, 15, 5]), ("AT WAR", [20, 15, 10, 20, 35])];
+
+/// The group a kind of workplace works for, if the plan steers it.
+pub fn group_of(kind: Kind) -> Option<Group> {
+    match kind {
+        Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(Group::War),
+        k => aim(k).map(Aim::group),
+    }
+}
+
+/// The plan's shares with one group's set to `to`: the others take what is
+/// left in proportion to their shares (evenly, if they had none), so the
+/// whole stays 100.
+pub fn reshare(shares: [u8; GROUPS], group: usize, to: u8) -> [u8; GROUPS] {
+    let to = to.min(100);
+    let left = 100 - to as u32;
+    let others: u32 = (0..GROUPS).filter(|&g| g != group).map(|g| shares[g] as u32).sum();
+    let mut out = [0u8; GROUPS];
+    out[group] = to;
+    let mut given = 0;
+    for g in (0..GROUPS).filter(|&g| g != group) {
+        let share = if others == 0 { left / (GROUPS as u32 - 1) } else { left * shares[g] as u32 / others };
+        out[g] = share as u8;
+        given += share;
+    }
+    // What rounding left over, to the others in turn, the largest first.
+    let mut order: Vec<usize> = (0..GROUPS).filter(|&g| g != group).collect();
+    order.sort_by_key(|&g| (std::cmp::Reverse(shares[g]), g));
+    for &g in order.iter().cycle().take((left - given) as usize) {
+        out[g] += 1;
+    }
+    out
+}
+
+/// Shares `hands` out among the groups' `wanted` places by their shares of
+/// the plan: if there are enough for all, each gets what it wants; else each
+/// gets up to its share, and what a group cannot use goes to the others by
+/// theirs (water-filling).
+pub fn share_out(wanted: [u32; GROUPS], shares: [u8; GROUPS], hands: u32) -> [u32; GROUPS] {
+    if wanted.iter().sum::<u32>() <= hands {
+        return wanted;
+    }
+    let mut got = [0u32; GROUPS];
+    let mut left = hands;
+    loop {
+        let open: Vec<usize> = (0..GROUPS).filter(|&g| got[g] < wanted[g] && shares[g] > 0).collect();
+        let weight: u32 = open.iter().map(|&g| shares[g] as u32).sum();
+        if open.is_empty() || left == 0 || weight == 0 {
+            return got;
+        }
+        let mut given = 0;
+        for &g in &open {
+            let give = (left * shares[g] as u32 / weight).min(wanted[g] - got[g]);
+            got[g] += give;
+            given += give;
+        }
+        if given == 0 {
+            // Less left than one to each: one at a time, the largest share first.
+            let g = *open.iter().max_by_key(|&&g| (shares[g], std::cmp::Reverse(g))).unwrap();
+            got[g] += 1;
+            given = 1;
+        }
+        left -= given;
+    }
+}
+
+/// How a group stands, for the town plan's forecast: what the town holds
+/// and aims to hold, how that changed yesterday, the places its industries
+/// want filled, how many of those the free hands would fill, and how many
+/// work there now.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Outlook {
+    pub holds: u32,
+    pub target: u32,
+    pub change: i32,
+    pub wanted: u32,
+    pub got: u32,
+    pub working: u32,
+}
 
 /// What an industry is planned by: the town's food, or one good.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -54,6 +143,11 @@ pub fn aim(kind: Kind) -> Option<Aim> {
     }
 }
 
+/// The group of a planned industry by its place in `plan_demand`'s lists.
+fn industry_group(k: usize) -> Group {
+    AIMS.get(k).map_or(Group::War, |a| a.group())
+}
+
 /// The share of an industry's places wanted with `have` against `target`:
 /// all at TARGET_SPREAD below the target, half at it, none at TARGET_SPREAD
 /// above (a smoothstep: plain arithmetic, the same on every machine).
@@ -79,11 +173,17 @@ impl Game {
     pub fn target(&self, aim: Aim) -> u32 {
         let g = aim.group() as usize;
         let per_head = if aim == Aim::Food { (self.lean_days() + 6) as f32 } else { PLAN_PER_HEAD[g] };
-        let wanted = ((per_head * self.focus[g] * self.pop as f32) as u32).max(PLAN_FLOOR[g]);
+        let wanted = ((per_head * self.focus(aim.group()) * self.pop as f32) as u32).max(PLAN_FLOOR[g]);
         match aim {
             Aim::Food => wanted,
             Aim::Good(cargo) => wanted.min(self.rooms[cargo as usize]),
         }
+    }
+
+    /// How much a group's targets are multiplied by: its share of the plan
+    /// against an even share, within PLAN_FOCUS.
+    pub fn focus(&self, group: Group) -> f32 {
+        (self.plan[group as usize] as f32 * GROUPS as f32 / 100.0).clamp(PLAN_FOCUS.0, PLAN_FOCUS.1)
     }
 
     /// Is there anything for an industry of this aim to do: while the town
@@ -101,31 +201,8 @@ impl Game {
     /// planned.
     pub(super) fn plan_places(&mut self) {
         let tick = self.clock.tick;
-        for planned in AIMS {
-            let list: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && aim(b.kind()) == Some(planned))).collect();
-            let places: u32 = list.iter().map(|&i| self.buildings[i].as_ref().map_or(0, |b| b.kind().jobs() as u32)).sum();
-            if places == 0 {
-                continue;
-            }
-            let mut left = (want(self.holds(planned), self.target(planned)) * places as f32).round() as u32;
-            if self.short_of(planned) {
-                left = left.max(1);
-            }
-            // In proportion to their places, the rest to the first of them.
-            let share = left;
-            for &i in &list {
-                let b = self.buildings[i].as_mut().unwrap();
-                let w = share * b.kind().jobs() as u32 / places;
-                b.wanted = w as u8;
-                left -= w;
-            }
-            for &i in &list {
-                let b = self.buildings[i].as_mut().unwrap();
-                let more = left.min(b.kind().jobs() as u32 - b.wanted as u32);
-                b.wanted += more as u8;
-                left -= more;
-            }
-        }
+        // Any other workplace: all its places while it has work, none once it
+        // has had nothing to do for a whole day.
         for i in 0..self.buildings.len() {
             let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && b.kind().jobs() > 0 && aim(b.kind()).is_none()) else { continue };
             if matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner | Kind::DrainMill | Kind::Market | Kind::Logistics | Kind::TownHall) {
@@ -141,6 +218,121 @@ impl Game {
                 b.wanted = if tick - b.idle_from >= DAY_TICKS as u64 { 0 } else { u8::MAX };
             }
         }
+        let (lists, wanted, demand) = self.plan_demand();
+        let got = share_out(demand, self.plan, self.free_hands());
+        // Each industry's places scaled to what its group gets, shared among
+        // its buildings in proportion to their places, the rest to the first.
+        for (k, list) in lists.iter().enumerate() {
+            let g = industry_group(k) as usize;
+            let mut left = if demand[g] == 0 { 0 } else { (wanted[k] * got[g]).div_ceil(demand[g]).min(wanted[k]) };
+            let places: u32 = list.iter().map(|&i| self.jobs_at(i)).sum();
+            let share = left;
+            for &i in list {
+                let jobs = self.jobs_at(i);
+                let w = if places == 0 { 0 } else { share * jobs / places };
+                self.buildings[i].as_mut().unwrap().wanted = w as u8;
+                left -= w;
+            }
+            for &i in list {
+                let jobs = self.jobs_at(i);
+                let b = self.buildings[i].as_mut().unwrap();
+                let more = left.min(jobs - b.wanted as u32);
+                b.wanted += more as u8;
+                left -= more;
+            }
+        }
+    }
+
+    /// The planned industries' workplaces (each of `AIMS`, and last the war
+    /// workshops not idle a whole day), the places each industry wants, and
+    /// each group's total.
+    fn plan_demand(&self) -> (Vec<Vec<usize>>, Vec<u32>, [u32; GROUPS]) {
+        let tick = self.clock.tick;
+        let mut lists = vec![Vec::new(); AIMS.len() + 1];
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
+            if let Some(k) = aim(b.kind()).and_then(|a| AIMS.iter().position(|&x| x == a)) {
+                lists[k].push(i);
+            } else if group_of(b.kind()) == Some(Group::War) && (b.idle_from == u64::MAX || tick - b.idle_from < DAY_TICKS as u64) {
+                lists[AIMS.len()].push(i);
+            }
+        }
+        let mut wanted = vec![0u32; AIMS.len() + 1];
+        for (k, list) in lists.iter().enumerate() {
+            let places: u32 = list.iter().map(|&i| self.jobs_at(i)).sum();
+            wanted[k] = match AIMS.get(k) {
+                Some(&planned) if places > 0 => {
+                    let w = (want(self.holds(planned), self.target(planned)) * places as f32).round() as u32;
+                    if self.short_of(planned) { w.max(1) } else { w }
+                }
+                _ => places,
+            };
+        }
+        let mut demand = [0u32; GROUPS];
+        for (k, &w) in wanted.iter().enumerate() {
+            demand[industry_group(k) as usize] += w;
+        }
+        (lists, wanted, demand)
+    }
+
+    fn jobs_at(&self, i: usize) -> u32 {
+        self.buildings[i].as_ref().map_or(0, |b| b.kind().jobs() as u32)
+    }
+
+    /// The hands the plan can share out: grown villagers with a home, less
+    /// those the work order keeps where the plan cannot draw them from - at
+    /// a trade it does not steer that comes before all of its trades (the
+    /// farms, at first), on the watch or at a stall.
+    pub fn free_hands(&self) -> u32 {
+        let day = self.clock.day();
+        let grown = self.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.home != NONE).count() as u32;
+        let rank = |kind: Kind| self.order.iter().position(|&k| k == kind);
+        let built = || self.buildings.iter().flatten().filter(|b| b.built);
+        let first = built().filter(|b| group_of(b.kind()).is_some()).filter_map(|b| rank(b.kind())).min().unwrap_or(usize::MAX);
+        let fixed: u32 = built().filter(|b| group_of(b.kind()).is_none() && rank(b.kind()).is_none_or(|r| r < first)).map(|b| b.workers as u32).sum();
+        grown.saturating_sub(fixed)
+    }
+
+    /// The town plan's forecast for each group (`Outlook`).
+    pub fn forecast(&self) -> [Outlook; GROUPS] {
+        let mut out = [Outlook::default(); GROUPS];
+        for &planned in &AIMS {
+            let o = &mut out[planned.group() as usize];
+            o.holds += self.holds(planned);
+            o.target += self.target(planned);
+        }
+        let quiver = |c: Cargo| Cargo::QUIVER.contains(&c);
+        for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
+            for (c, want) in self.arm_wants(smith) {
+                out[Group::War as usize].target += want;
+                out[Group::War as usize].holds += if quiver(c) { self.arrows + self.wood_arrows } else { self.stock(c) };
+            }
+        }
+        let goods = |g: Group| -> Vec<Cargo> {
+            match g {
+                Group::Food => Cargo::EDIBLE.to_vec(),
+                Group::Wood => vec![Cargo::Wood],
+                Group::Stone => vec![Cargo::Stone],
+                Group::Metal => vec![Cargo::Coal, Cargo::IronOre, Cargo::Iron],
+                Group::War => Cargo::ARMS.to_vec(),
+            }
+        };
+        for g in GROUP_LIST {
+            out[g as usize].change = goods(g).iter().map(|&c| self.flow_yesterday[c as usize][0] as i32 - self.flow_yesterday[c as usize][1] as i32).sum();
+        }
+        for b in self.buildings.iter().flatten().filter(|b| b.built) {
+            if let Some(g) = group_of(b.kind()) {
+                out[g as usize].working += b.workers as u32;
+            }
+        }
+        // The places wanted, and what the free hands would fill, shared by
+        // the plan as it is set now - before the town follows.
+        let (_, _, demand) = self.plan_demand();
+        let got = share_out(demand, self.plan, self.free_hands());
+        for g in 0..GROUPS {
+            (out[g].wanted, out[g].got) = (demand[g], got[g]);
+        }
+        out
     }
 
     /// How many are at work at a building just now: of those holding a job

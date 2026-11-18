@@ -996,15 +996,18 @@ pub const WOOD_CARRY: u8 = 6;
 /// food per head.
 pub const FOOD_SHORT_DAYS: u32 = 10;
 /// The town plan (dokumentation/town-plan-plan.md): for each group of goods
-/// (food, wood, stone, metal) what the town aims to hold per villager - for
-/// food the lean days' worth and six more - times the group's focus, and
-/// never less than its floor. The share of an industry's places wanted falls
+/// (food, wood, stone, metal, war) what the town aims to hold per villager -
+/// for food the lean days' worth and six more; for war what the garrisons
+/// want, not per head - times the group's focus, and never less than its
+/// floor. A group's focus is its share of the plan against an even share,
+/// within PLAN_FOCUS. The share of an industry's places wanted falls
 /// from all at TARGET_SPREAD below the target, through half at it, to none
 /// at TARGET_SPREAD above it; one worker stays on until the town holds
 /// TARGET_KEEP times the target. Any other workplace lets its people go once
 /// it has had nothing to do for a whole day.
-pub const PLAN_PER_HEAD: [f32; 4] = [0.0, 4.0, 1.0, 0.5];
-pub const PLAN_FLOOR: [u32; 4] = [100, 200, 80, 30];
+pub const PLAN_PER_HEAD: [f32; 5] = [0.0, 4.0, 1.0, 0.5, 0.0];
+pub const PLAN_FLOOR: [u32; 5] = [100, 200, 80, 30, 0];
+pub const PLAN_FOCUS: (f32, f32) = (0.25, 3.0);
 pub const TARGET_SPREAD: f32 = 0.5;
 pub const TARGET_KEEP: f32 = 2.0;
 /// A woodcutter's time is split between felling and planting: after each tree

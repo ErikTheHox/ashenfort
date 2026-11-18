@@ -111,6 +111,8 @@ pub enum Command {
     CutGate(f32, f32),
     /// Switches a good a workshop makes off, or on again (`Building::off`).
     Product(u16, Cargo, bool),
+    /// The town plan's shares, one per group, adding up to 100.
+    Plan([u8; plan::GROUPS]),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -268,9 +270,9 @@ pub struct Game {
     /// The work order: trades from the one filled first to the one filled
     /// last. People move to a trade higher up when it has room.
     pub order: Vec<Kind>,
-    /// The town plan's focus on each group of goods (`plan::Group`): what
-    /// the town aims to hold per villager is multiplied by it.
-    pub focus: [f32; plan::GROUPS],
+    /// The town plan: each group of goods' share, in percent, adding up to
+    /// 100 (`plan::Group`); its focus (`Game::focus`) follows from it.
+    pub plan: [u8; plan::GROUPS],
     /// How much faster farmers, woodcutters and miners work for their tools (1.0 = none).
     pub(crate) tool_pace: f32,
     /// How many tools are wanted: one for every farmer, woodcutter and miner.
@@ -465,7 +467,7 @@ impl Game {
             horses: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
-            focus: [1.0; plan::GROUPS],
+            plan: plan::EVEN,
             tool_pace: 1.0,
             tool_demand: 0,
             coin: 0,
@@ -1037,6 +1039,29 @@ impl Game {
 
     /// As `armament`, leaving out the goods switched off (`Building::off`).
     pub fn armament_but(&self, smith: Kind, off: u64) -> Option<Cargo> {
+        let wants = self.arm_wants(smith);
+        // Arrows are counted together, of whichever kind.
+        let have = |c: Cargo| if Cargo::QUIVER.contains(&c) { self.arrows + self.wood_arrows } else { self.stock(c) };
+        let short = |&(c, want): &(Cargo, u32)| 1.0 - have(c) as f32 / want.max(1) as f32;
+        wants
+            .into_iter()
+            .filter(|&(c, want)| {
+                let metal = match c {
+                    Cargo::Spears | Cargo::Arrows => self.iron > 0,
+                    Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
+                    _ => true,
+                };
+                have(c) < want && self.stock(c) < self.rooms[c as usize] && metal && off & (1 << c as u64) == 0
+            })
+            .max_by(|a, b| short(a).total_cmp(&short(b)))
+            .map(|(c, _)| c)
+    }
+
+    /// What a smith's garrisons want of each of its goods, times the town
+    /// plan's focus on war: a kit for every free place (up to KIT_STOCK a
+    /// garrison), arrows for every bowman's quiver, armour for every soldier
+    /// without.
+    pub fn arm_wants(&self, smith: Kind) -> Vec<(Cargo, u32)> {
         let garrisons = |kind: Kind| self.buildings.iter().flatten().filter(move |b| b.built && b.kind() == kind);
         let room = |kind: Kind| garrisons(kind).map(|b| GARRISON_SIZE.saturating_sub(b.residents as u32).min(KIT_STOCK)).sum::<u32>();
         // War stables, by the troop each trains: room for riders, as a garrison's.
@@ -1044,6 +1069,7 @@ impl Game {
             (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind() == Kind::WarStable && b.troop == arm)).map(|i| self.to_raise(i).min(KIT_STOCK)).sum::<u32>()
         };
         let bare = |arm: war::Arm| self.soldiers.iter().filter(|s| s.arm == arm && s.armour == 0).count() as u32;
+        let focus = self.focus(plan::Group::War);
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
                 let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + ride(war::Arm::Raider));
@@ -1057,23 +1083,9 @@ impl Game {
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
             }
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
-            _ => return None,
+            _ => Vec::new(),
         };
-        // Arrows are counted together, of whichever kind.
-        let have = |c: Cargo| if Cargo::QUIVER.contains(&c) { self.arrows + self.wood_arrows } else { self.stock(c) };
-        let short = |&(c, want): &(Cargo, u32)| 1.0 - have(c) as f32 / want.max(1) as f32;
-        wants
-            .into_iter()
-            .filter(|&(c, want)| {
-                let metal = match c {
-                    Cargo::Spears | Cargo::Arrows => self.iron > 0,
-                    Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
-                    _ => true,
-                };
-                have(c) < want && self.stock(c) < self.capacity(c) && metal && off & (1 << c as u64) == 0
-            })
-            .max_by(|a, b| short(a).total_cmp(&short(b)))
-            .map(|(c, _)| c)
+        wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()
     }
 
     /// The middle of the village: the town hall.
@@ -1198,6 +1210,13 @@ impl Game {
                 self.place_line(plan, false).map(|_| ())
             }
             Command::CutGate(x, y) => self.cut_gate(x, y).map(|_| ()),
+            Command::Plan(shares) => {
+                if shares.iter().map(|&s| s as u32).sum::<u32>() != 100 {
+                    return Err("THE PLAN'S SHARES MUST ADD UP TO 100");
+                }
+                self.plan = shares;
+                Ok(())
+            }
             Command::Product(i, cargo, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let bit = 1u64 << cargo as u64;

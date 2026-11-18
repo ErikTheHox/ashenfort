@@ -3,6 +3,7 @@
 //! oak-framed parchment with plank buttons, like the cards.
 
 use super::*;
+use crate::sim::plan::{reshare, GROUP_LIST, GROUP_NAMES, PRESETS};
 use crate::sim::war::{arm_of, is_garrison, kit, Company};
 
 /// What a click on a garrison's panel or a company's order menu does.
@@ -23,6 +24,9 @@ pub(super) enum ArmyAct {
     Join(u32),
     /// A tower's own crew let go.
     Disband(u32),
+    /// The town plan: a group's share set (group, percent), or a ready-made plan.
+    Share(u8, u8),
+    Preset(u8),
 }
 
 /// How a piece of a panel looks.
@@ -40,6 +44,9 @@ enum Look {
     Icon(Cargo),
     /// A ruled line across the panel.
     Rule,
+    /// A slider: a groove filled to the share (percent), a knob at its end;
+    /// clicked or dragged anywhere along it.
+    Slider(u8),
 }
 
 /// A piece of a panel, placed within it.
@@ -66,8 +73,9 @@ pub(super) struct ArmyPanel {
 /// A plank button's height, and the room between buttons.
 const PLANK_H: i32 = 15;
 const GAP: i32 = 3;
-/// The garrison panel's width.
+/// The garrison panel's width, and the town plan's.
 const GARRISON_W: i32 = 236;
+const PLAN_W: i32 = 186;
 
 impl ArmyPanel {
     fn new(w: i32) -> ArmyPanel {
@@ -123,7 +131,11 @@ impl ArmyPanel {
     /// What can be clicked at (mx, my).
     pub fn hit(&self, mx: i32, my: i32) -> Option<ArmyAct> {
         let (u, v) = (mx - self.x, my - self.y);
-        self.pieces.iter().filter(|p| (p.x..p.x + p.w).contains(&u) && (p.y..p.y + p.h).contains(&v)).find_map(|p| p.act)
+        // (A slider says where along it: the share the mouse is at.)
+        self.pieces.iter().filter(|p| (p.x..p.x + p.w).contains(&u) && (p.y..p.y + p.h).contains(&v)).find_map(|p| match (p.act, p.look) {
+            (Some(ArmyAct::Share(g, _)), Look::Slider(_)) => Some(ArmyAct::Share(g, ((u - p.x) * 100 / (p.w - 1).max(1)).clamp(0, 100) as u8)),
+            (act, _) => act,
+        })
     }
 
     /// Drawn, with what is under the mouse lit.
@@ -158,6 +170,13 @@ impl ArmyPanel {
                 Look::Rule => {
                     frame.rect_blend(x, y, p.w, 1, [96, 70, 46], 150);
                     frame.rect_blend(x, y + 1, p.w, 1, [255, 240, 210], 90);
+                }
+                Look::Slider(share) => {
+                    let fill = (p.w - 2) * share as i32 / 100;
+                    frame.rect_blend(x, y + 2, p.w, p.h - 4, [60, 40, 24], 170);
+                    frame.rect(x + 1, y + 3, fill, p.h - 6, if lit { [214, 150, 70] } else { [176, 120, 58] });
+                    frame.rect(x + 1 + fill - 1, y, 3, p.h, [250, 226, 170]);
+                    frame.outline(x + fill - 1, y, 4, p.h, [96, 70, 46]);
                 }
             }
         }
@@ -301,13 +320,56 @@ impl Session {
     /// screen (the menu's foot just above the build menu's tabs).
     pub(super) fn army_panels(&self, fw: i32, fh: i32) -> Vec<ArmyPanel> {
         let tabs = Layout::new(self.menu_rows()[1].len(), fw, fh, (BUTTON_W, BUTTON_H));
-        [self.garrison_panel(), self.order_menu(tabs.y - 5)].into_iter().flatten().collect()
+        [self.garrison_panel(), self.order_menu(tabs.y - 5), self.plan_panel(fw, fh)].into_iter().flatten().collect()
     }
 
     /// Where the button or row labelled `label` is on a `fw` x `fh` screen,
     /// on the garrison panel or the order menu (for tests driving them).
     pub fn army_button(&self, fw: i32, fh: i32, label: &str) -> Option<(i32, i32)> {
         self.army_panels(fw, fh).into_iter().find_map(|p| p.pieces.iter().find(|q| q.act.is_some() && q.text.starts_with(label)).map(|q| (p.x + q.x + q.w / 2, p.y + q.y + q.h / 2)))
+    }
+
+    /// The town plan, while the town hall's card is pinned, at the top left
+    /// (under the town screen when it is open): a ready-made plan to pick;
+    /// for each group its share of the work (a slider - moving one moves the
+    /// others, the whole always 100%), how much the town holds against its
+    /// aim and how that went yesterday, and how many work for it against the
+    /// places it wants and the hands the plan would give it.
+    pub(super) fn plan_panel(&self, fw: i32, fh: i32) -> Option<ArmyPanel> {
+        let game = &self.game;
+        if self.pinned.is_none() || self.pinned != game.hall {
+            return None;
+        }
+        let mut p = ArmyPanel::new(PLAN_W);
+        let inner = p.inner();
+        let mut y = PANEL_PAD;
+        p.line(&mut y, "TOWN PLAN".to_string(), INK);
+        let presets: Vec<(String, i32, ArmyAct, bool)> = PRESETS.iter().enumerate().map(|(k, (name, shares))| (name.to_string(), 0, ArmyAct::Preset(k as u8), game.plan == *shares)).collect();
+        p.planks(&mut y, &presets);
+        p.rule(&mut y);
+        let outlook = game.forecast();
+        let label_w = 10 * CHAR_W;
+        for g in GROUP_LIST {
+            let (k, o) = (g as usize, outlook[g as usize]);
+            let share = game.plan[k];
+            p.put(PANEL_PAD, y, label_w, LINE, format!("{} {share}%", GROUP_NAMES[k]), INK, None, Look::Text);
+            p.put(PANEL_PAD + label_w, y - 1, inner - label_w, LINE, String::new(), INK, Some(ArmyAct::Share(k as u8, share)), Look::Slider(share));
+            y += LINE + 1;
+            // Held of the aim, and yesterday's change; at work of the places
+            // wanted - or, short of hands, the places wanted and how many the
+            // plan can give it.
+            let change = if o.change >= 0 { format!("+{}", o.change) } else { o.change.to_string() };
+            let short = o.got < o.wanted;
+            let work = if short { format!("WANT {} GET {}", o.wanted, o.got) } else { format!("WORK {}/{}", o.working, o.wanted) };
+            p.line(&mut y, format!("{}/{} {change} {work}", o.holds, o.target), if short || o.holds < o.target / 2 { WARN } else { DIM });
+        }
+        p.rule(&mut y);
+        p.line(&mut y, format!("FREE HANDS: {}", game.free_hands()), DIM);
+        p.h = y + PANEL_PAD - GAP;
+        // At the top left, or under the town screen when it is open.
+        let y = self.town_panel(fw, fh).map_or(TOP_BAR + 2, |(_, y, _, h, _)| y + h + 4);
+        (p.x, p.y) = on_screen((2, y), p.w, p.h, fw, fh);
+        Some(p)
     }
 
     /// What a click on the garrison panel or the order menu does.
@@ -331,6 +393,8 @@ impl Session {
                 }
             }),
             ArmyAct::Disband(c) => self.game.apply(Command::Disband(c)).map(|()| self.say("ITS CREW IS LET GO")),
+            ArmyAct::Share(g, to) => self.game.apply(Command::Plan(reshare(self.game.plan, g as usize, to))),
+            ArmyAct::Preset(k) => self.game.apply(Command::Plan(PRESETS[k as usize].1)),
             ArmyAct::Pick(c) => {
                 self.picked = if self.picked == Some(c) { None } else { Some(c) };
                 Ok(())

@@ -4163,3 +4163,60 @@ fn woodcutters_ease_off_around_the_wood_target() {
     run(&mut game, DAY_TICKS);
     assert_eq!(staff(&game), 4, "short again: every place filled again");
 }
+
+/// The town plan's shares: moving one moves the others, the whole always
+/// 100; and short of hands, the places wanted are filled by the shares.
+#[test]
+fn plan_shares_move_together_and_share_out_the_hands() {
+    use final_defense::sim::plan::{reshare, share_out, EVEN, PRESETS};
+    for (_, preset) in PRESETS {
+        assert_eq!(preset.iter().map(|&s| s as u32).sum::<u32>(), 100, "a preset adds up to 100");
+    }
+    let war = reshare(EVEN, 4, 60);
+    assert_eq!(war, [10, 10, 10, 10, 60], "the others share what is left alike");
+    let more = reshare([30, 25, 20, 15, 10], 0, 50);
+    assert_eq!(more.iter().map(|&s| s as u32).sum::<u32>(), 100, "always 100: {more:?}");
+    assert!(more[1] > more[2] && more[2] > more[3] && more[3] > more[4], "in proportion to what they had: {more:?}");
+    // Enough hands: each gets what it wants; too few: by the shares.
+    assert_eq!(share_out([2, 4, 0, 0, 0], EVEN, 10), [2, 4, 0, 0, 0]);
+    assert_eq!(share_out([2, 4, 0, 0, 0], EVEN, 4), [2, 2, 0, 0, 0]);
+    assert_eq!(share_out([2, 4, 0, 0, 0], reshare(EVEN, 1, 60), 4), [0, 4, 0, 0, 0]);
+}
+
+/// Short of hands, raising wood's share of the plan moves workers from the
+/// forager to the woodcutters: in the forecast at once, then in the town.
+#[test]
+fn raising_a_share_moves_workers_to_it() {
+    use final_defense::sim::plan::{reshare, Group};
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 330.0), (256.0, 345.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    let cutters = [game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 320.0, 170.0, 0.0, 1.0)).unwrap()];
+    let forager = game.place_built(pose(Kind::Hunter, 330.0, 280.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(6);
+    let staff = |g: &Game, list: &[u16]| list.iter().map(|&b| g.buildings[b as usize].as_ref().unwrap().workers as u32).sum::<u32>();
+    let short = |g: &mut Game| {
+        g.set_stock(Cargo::Wood, 0);
+        g.set_stock(Cargo::Bread, 40);
+    };
+    short(&mut game);
+    run(&mut game, DAY_TICKS / 2);
+    short(&mut game);
+    let even = game.forecast();
+    let (wood, food) = (Group::Wood as usize, Group::Food as usize);
+    assert!(even[wood].wanted + even[food].wanted > game.free_hands(), "fewer hands than places wanted: {even:?}, {} hands", game.free_hands());
+    let (cutting, foraging) = (staff(&game, &cutters), staff(&game, &[forager]));
+
+    game.apply(Command::Plan(reshare(game.plan, wood, 60))).unwrap();
+    let raised = game.forecast();
+    assert!(raised[wood].got > even[wood].got, "the forecast gives wood more hands at once: {} -> {}", even[wood].got, raised[wood].got);
+    assert!(raised[food].got < even[food].got, "and food fewer: {} -> {}", even[food].got, raised[food].got);
+    for _ in 0..4 {
+        short(&mut game);
+        run(&mut game, DAY_TICKS / 8);
+    }
+    assert!(staff(&game, &cutters) > cutting, "more woodcutters: {cutting} -> {}", staff(&game, &cutters));
+    assert!(staff(&game, &[forager]) < foraging, "fewer foragers: {foraging} -> {}", staff(&game, &[forager]));
+}
