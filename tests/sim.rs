@@ -3065,7 +3065,7 @@ fn a_miner_drives_the_mines_own_horse_cart() {
 #[test]
 fn work_yard_spots_and_legs_are_open() {
     use final_defense::sim::building::Labour;
-    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery];
+    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery, Kind::Stable];
     for (kind, span) in kinds.into_iter().flat_map(|k| (0..k.layouts()).map(move |s| (k, s))) {
         for mirror in [false, true] {
             for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
@@ -3099,31 +3099,28 @@ fn work_yard_spots_and_legs_are_open() {
                 }
                 // From the door to every spot: straight, or by the route
                 // points round the building (the last one in sight, each time).
-                // (As `walk_spots` goes: the latest earlier spot of the round
-                // in sight, else the last route point in sight.)
-                let route: Vec<(f32, f32)> = p.route().iter().map(|&(u, v)| p.world(u, v)).collect();
-                let reach = |r: &[(f32, f32)], i: usize| {
-                    let mut at = b.door_px();
-                    for _ in 0..=r.len() + route.len() {
-                        if walk(at, r[i]) {
+                // From the door to every spot, and along every leg of the
+                // round: straight, or as `walk_spots` goes when blocked
+                // (`Pose::way_to`: by the route, or the round's earlier spots).
+                let reach = |from: (f32, f32), to: (f32, f32), earlier: &[(f32, f32)]| {
+                    let mut at = from;
+                    for _ in 0..12 {
+                        if walk(at, to) {
                             return true;
                         }
-                        match r[..i].iter().rev().chain(route.iter().rev()).find(|&&q| q != at && walk(at, q)) {
-                            Some(&q) => at = q,
-                            None => return false,
+                        let next = p.way_to(at, to, earlier, &|a, b| walk(a, b));
+                        if next == to || (next.0 - at.0).hypot(next.1 - at.1) < 0.01 {
+                            return false;
                         }
+                        at = next;
                     }
                     false
                 };
                 for r in [&round, &second] {
                     for i in 0..r.len() {
-                        assert!(reach(r, i), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);
-                    }
-                }
-                for r in [&mut round, &mut second.clone()] {
-                    r.push(r[0]);
-                    for leg in r.windows(2) {
-                        assert!(walk(leg[0], leg[1]), "{} {span}: leg {:?} -> {:?} open (mirror {mirror}, {dx},{dy})", kind.name(), leg[0], leg[1]);
+                        assert!(reach(b.door_px(), r[i], &r[..i]), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);
+                        let j = (i + 1) % r.len();
+                        assert!(reach(r[i], r[j], &r[..j]), "{} {span}: leg {i} {:?} -> {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i], r[j]);
                     }
                 }
             }

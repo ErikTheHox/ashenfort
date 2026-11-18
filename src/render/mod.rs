@@ -1129,6 +1129,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                         Labour::Shoot => Act::Shoot,
                         Labour::Peel => Act::Peel,
                         Labour::Knead => Act::Knead,
+                        Labour::Pitch => Act::Pitch,
+                        Labour::Groom => Act::Scrape,
                         Labour::Fetch | Labour::Quench | Labour::Inside => Act::Stand,
                     };
                     (act, Some(n.look))

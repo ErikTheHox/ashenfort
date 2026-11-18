@@ -1563,6 +1563,9 @@ continue with Phase 2
 Answered:
   Which phase: Item 2 of the list (Recommended)
 
+2026-11-18 10:52 UTC
+horse farm next and smokehouse, and start the mines as well
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -1617,3 +1620,4 @@ Answered:
 2026-11-18 09:52 UTC  PR #49: Town plan: research, options and decisions
 2026-11-18 09:57 UTC  PR #50: Buildings life, phase 3: layouts for smithy, brewery, arrowsmith; the bakery's side oven; tanning pits
 2026-11-18 10:03 UTC  PR #51: Buildings life, phase 4: stock you can see
+2026-11-18 10:33 UTC  PR #52: Buildings life: the dock's nets and winter boats; the last piles

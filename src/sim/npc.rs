@@ -2121,9 +2121,8 @@ impl Game {
         let (x, y) = if self.clear_walk((n.x, n.y), (x, y)) {
             (x, y)
         } else {
-            let earlier = spots[..si].iter().rev().map(|s| pose.yard_point(place(s)));
-            let route = pose.route().iter().rev().map(|&(u, v)| pose.world(u, v));
-            earlier.chain(route).find(|&p| self.clear_walk((n.x, n.y), p)).unwrap_or((x, y))
+            let earlier: Vec<(f32, f32)> = spots[..si].iter().map(|s| pose.yard_point(place(s))).collect();
+            pose.way_to((n.x, n.y), (x, y), &earlier, &|a, b| self.clear_walk(a, b))
         };
         (n.tx, n.ty) = (x, y);
         n.look = pose.yard_point(s.look);
@@ -2337,6 +2336,8 @@ impl Game {
         if self.clearing_yard(n) {
             return;
         }
+        // The breeders go round: hay to the pen, a horse groomed, water.
+        self.walk_spots(n, STABLE_ROUND);
         // The farm keeps count of the care given (in `stored`, by the 60
         // ticks), since nobody's day is long enough to raise a horse alone.
         n.work += 1;
