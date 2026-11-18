@@ -71,6 +71,12 @@ pub struct Camp {
     pub y: f32,
     pub party: u32,
     pub people: u8,
+    /// Crown pixels still on its ground (counted every other pixel); the
+    /// wood felled there; and the last time (in steps of 20 ticks) its
+    /// group looked about for a better spot.
+    pub trees: u32,
+    pub logs: u8,
+    pub searched: u64,
 }
 
 pub enum Command {
@@ -353,6 +359,8 @@ pub struct Game {
     pub bodies: Vec<remember::Body>,
     pub graves: Vec<(Pose, (f32, f32), u32)>,
     pub remains: Vec<remember::Remains>,
+    /// Logs left lying where a group felled the trees to camp.
+    pub logs_lying: Vec<remember::Logs>,
     pub ruins: Vec<(Pose, u32)>,
     /// Buildings finished this tick, for the cheer.
     pub(crate) cheers: Vec<u16>,
@@ -524,6 +532,7 @@ impl Game {
             bodies: Vec::new(),
             graves: Vec::new(),
             remains: Vec::new(),
+            logs_lying: Vec::new(),
             ruins: Vec::new(),
             cheers: Vec::new(),
             hauls: Vec::new(),

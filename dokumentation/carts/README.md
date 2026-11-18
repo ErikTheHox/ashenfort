@@ -12,3 +12,9 @@ A woodcutter's hut with its timber wagon parked before it, the horse hitched (le
 woodcutter driving a wagon load of logs to the stores (right).
 
 ![Timber wagon](timber_wagon.png)
+
+A group on the road at dark, deep in a forest with no clearing near: it camps where the trees were
+fewest, its grown-ups felling them first (left, at night); in the morning the camp is struck and
+the logs the fire did not take are left lying in the clearing (right).
+
+![A camp felled into the forest](forest_camp.png)
