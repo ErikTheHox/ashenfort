@@ -1539,6 +1539,9 @@ pub struct Session {
     drag: Option<(i32, i32)>,
     dragged: bool,
     right_was_down: bool,
+    /// Where a right-button drag drawing out the picked company's line
+    /// began, in world pixels (Total War style: the line is its front).
+    form_from: Option<(f32, f32)>,
     /// Where the mouse is, in UI pixels.
     mouse: (i32, i32),
     /// Where the town screen and the war panel were dragged to (None: where
@@ -1644,6 +1647,7 @@ impl Session {
             drag: None,
             dragged: false,
             right_was_down: false,
+            form_from: None,
             mouse: (0, 0),
             town_at: None,
             war_at: None,
@@ -1869,6 +1873,12 @@ impl Session {
             let base = if input.wheel > 0 { (a + 1e-3).floor() } else { (a - 1e-3).ceil() };
             self.angle = (base + input.wheel as f32) * step;
         }
+        // A company picked: a right press starts drawing out its line.
+        let pressed_right = input.right_down && !self.right_was_down;
+        if pressed_right && self.tool == Tool::None && !over_ui && self.picked.is_some() {
+            let m = if self.magnified { 2 } else { 1 };
+            self.form_from = Some(self.cam.to_world(vw / m, vh / m, wmx / m as i32, wmy / m as i32));
+        }
         self.move_camera(input, (wmx, wmy), if turning { 0 } else { input.wheel }, dt, vw, vh);
 
         // Tool under the cursor. Magnified, the world is drawn into a frame
@@ -1876,6 +1886,28 @@ impl Session {
         let m = if self.magnified { 2 } else { 1 };
         let (wfw, wfh) = (vw / m, vh / m);
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
+        // The right button let go: the company to where it was drawn out -
+        // a click, there as it stands; a drag, its front along the line,
+        // facing to the line's left (drawn left to right on screen: facing
+        // up), as many across as the line is long.
+        if let Some(from) = self.form_from.filter(|_| !input.right_down)
+            && let Some(c) = self.picked
+        {
+            self.form_from = None;
+            let (dx, dy) = (wx - from.0, wy - from.1);
+            let len = dx.hypot(dy);
+            let done = if len < 6.0 {
+                self.game.apply(Command::Move(c, from))
+            } else {
+                let rank = (len / 5.0).round() as u8 + 1;
+                self.game.apply(Command::Form(c, ((from.0 + wx) / 2.0, (from.1 + wy) / 2.0), (dy, -dx), rank))
+            };
+            if let Err(why) = done {
+                self.say(why);
+            }
+        } else if self.picked.is_none() {
+            self.form_from = None;
+        }
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
         // A wall or a moat in hand: the very pixels it would lay.
         let mut line_plan: Option<crate::sim::wall::Plan> = None;
@@ -2223,6 +2255,24 @@ impl Session {
             // The rally flags and the spawn point; and a flag in hand.
             self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
             self.draw_picked(target);
+            // The line being drawn out: the front, and a stub the way it will face.
+            if let Some(from) = self.form_from {
+                let (dx, dy) = (wx - from.0, wy - from.1);
+                let len = dx.hypot(dy);
+                let steps = (len / 2.0) as i32 + 1;
+                for k in 0..=steps {
+                    let t = k as f32 / steps as f32;
+                    let (fx, fy) = self.cam.to_frame(target.w, target.h, from.0 + dx * t, from.1 + dy * t);
+                    target.blend(fx, fy, [250, 226, 120], 230);
+                }
+                if len >= 6.0 {
+                    let (mx, my) = ((from.0 + wx) / 2.0, (from.1 + wy) / 2.0);
+                    for k in 1..=4 {
+                        let (fx, fy) = self.cam.to_frame(target.w, target.h, mx + dy / len * k as f32 * 2.0, my - dx / len * k as f32 * 2.0);
+                        target.blend(fx, fy, [250, 226, 120], 230);
+                    }
+                }
+            }
             if self.debug {
                 self.draw_ranges(target, hovered);
             }
@@ -2304,7 +2354,8 @@ impl Session {
 
         // Drag with the right or middle button. A right click that did not drag
         // puts the current tool away.
-        if input.right_down || input.middle_down {
+        let right = input.right_down && self.form_from.is_none();
+        if right || input.middle_down {
             if let Some((lx, ly)) = self.drag {
                 let (dx, dy) = (mx - lx, my - ly);
                 if dx != 0 || dy != 0 {
@@ -2316,7 +2367,7 @@ impl Session {
             self.drag = Some((mx, my));
         } else {
             // (While laying a wall, it ends the wall.)
-            if self.right_was_down && !self.dragged && self.draft.take().is_none() {
+            if self.right_was_down && !self.dragged && self.form_from.is_none() && self.draft.take().is_none() {
                 self.tool = Tool::None;
             }
             self.drag = None;

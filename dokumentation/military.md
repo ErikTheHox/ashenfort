@@ -62,7 +62,7 @@ other castle-building games; the rules are our own.
 - **Where they are:** a company's soldiers live in their garrison. Called out, they meet at the
   company's **post** - on hiring, the garrison's rally point, else the spawn point, else just out
   before its door - and stand there formed up together until they get an order.
-  - **At home** (sent `HOME`), a company turns out against the dead that come within 500 px of
+  - **At home**, a company turns out against the dead that come within 500 px of
     its garrison, and goes back in when they are gone.
 - **Orders** (click the company's soldiers, or its flag, for a small menu at the bottom left;
   the chamber of war lists every company):
@@ -71,15 +71,20 @@ other castle-building games; the rules are our own.
     dead within 500 px of it, then back.
   - `ATTACK` - out after the nearest of the dead anywhere on the map, then the next, until none
     are left; then hold where it stands.
-  - `MOVE` - then click the map: it marches there and keeps its order there (an attack is called
-    off: it holds there).
-  - `MOVE` onto a built wall puts the company **up on the wall**. It marches to the foot of the
+  - **Moving** (no button): with the company picked, right-click the map - it marches there and
+    keeps its order there (an attack is called off: it holds there), facing the way it came.
+    Or hold the right button and drag, Total War style: the line drawn is its new front. It
+    marches to the line's middle and stands there as many across as the line is long (one
+    every 5 px; bowmen rows a quarter wider), facing to the line's left - drawn left to right
+    on the screen, it faces up. While a company is picked the right button draws lines rather
+    than dragging the view (the middle button and the keys still move it).
+  - A move onto a built wall puts the company **up on the wall**. It marches to the foot of the
     nearest stair to where the wall was clicked (on the same unbroken stretch of wall), and its
     soldiers climb the stair one after another, at half their pace, and walk along the walkway
     to their places. They stand in files 4 px apart along the walkway, centred on the clicked
     point: the front line two deep on the outer half, bowmen two deep on the inner half (a
     company of only spearmen or only bowmen stands four deep). They hold there whatever the
-    order: they never climb down to chase. `ATTACK`, `HOME` or a `MOVE` elsewhere brings them
+    order: they never climb down to chase. `ATTACK` or a move elsewhere brings them
     down the nearest stair first. Refused for riders ("RIDERS CANNOT GO UP ON A WALL"), on a
     length still going up, and where no stair reaches that stretch.
     - **Out of reach:** the dead below cannot strike a soldier up on the wall. One of the dead
@@ -96,7 +101,7 @@ other castle-building games; the rules are our own.
       where they stand. A company whose stretch of wall loses its last stair holds where it stands.
     - Each length of wall has its own stairs: soldiers do not walk from one length to a joined one
       along the top.
-  - `HOME` - back into the garrison.
+  - `DISBAND` - its soldiers go home and are villagers again, their kit back in the store.
   - `JOIN` - then click another company: that company's soldiers join this one, which keeps its
     name, post and order and is raised to both sizes. Each soldier still lives in, and is armed
     from, their own garrison.

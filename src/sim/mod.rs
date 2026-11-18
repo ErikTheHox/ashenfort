@@ -91,6 +91,9 @@ pub enum Command {
     Order(u32, war::Order),
     /// A company to a point on the map, to stand there under its order.
     Move(u32, (f32, f32)),
+    /// A company to a point, drawn out in a line: so many across, facing
+    /// the way given once there.
+    Form(u32, (f32, f32), (f32, f32), u8),
     /// A company back into its garrisons.
     Home(u32),
     /// The second company's soldiers join the first.
@@ -1281,6 +1284,7 @@ impl Game {
             Command::Hire(garrison, size) => self.hire(garrison, size).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
+            Command::Form(company, at, facing, rank) => self.form_company(company, at, facing, rank),
             Command::Home(company) => self.call_home(company),
             Command::Join(into, from) => self.join_companies(into, from),
             Command::Rehire(company) => self.rehire(company),

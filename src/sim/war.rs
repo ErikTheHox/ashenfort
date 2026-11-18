@@ -146,6 +146,11 @@ pub struct Company {
     pub charging: bool,
     /// Posted up on a wall (`sim::walkway`): there it holds, whatever its order.
     pub wall: Option<WallPost>,
+    /// How many stand side by side in each rank (and row of bowmen), and
+    /// the way it faces once at its post, as the player drew it out
+    /// (`Command::Form`); None: the way it came.
+    pub rank: u8,
+    pub stand: Option<(f32, f32)>,
 }
 
 impl Company {
@@ -160,6 +165,8 @@ impl Company {
             hired,
             members: Vec::new(),
             front: 0,
+            rank: COMPANY_RANK as u8,
+            stand: None,
             order: Order::Guard,
             // A new company is called out to its post at once; hired swords
             // wait in the garrison for the dead to come near.
@@ -1181,6 +1188,20 @@ impl Game {
 
     /// Sends a company to `at`, to stand there under its order (an attack
     /// called off: they hold there). From home, they meet there.
+    /// A company to a point, drawn out in a line: so many across, facing
+    /// `facing` once there (`Command::Form`).
+    pub(super) fn form_company(&mut self, id: u32, at: (f32, f32), facing: (f32, f32), rank: u8) -> Result<(), &'static str> {
+        self.move_company(id, at)?;
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        let c = &mut self.companies[k];
+        let d = facing.0.hypot(facing.1);
+        if d > 0.01 && c.wall.is_none() {
+            c.stand = Some((facing.0 / d, facing.1 / d));
+        }
+        c.rank = rank.clamp(1, COMPANY_RANK as u8 * 3);
+        Ok(())
+    }
+
     pub(super) fn move_company(&mut self, id: u32, at: (f32, f32)) -> Result<(), &'static str> {
         if self.is_crew(id) {
             return Err(CREW_STAYS);
@@ -1208,7 +1229,8 @@ impl Game {
         if c.order == Order::Attack {
             c.order = Order::Hold;
         }
-        (c.out, c.post, c.wall) = (true, at, wall);
+        // (Moved without a line drawn: it faces the way it came.)
+        (c.out, c.post, c.wall, c.stand) = (true, at, wall, None);
         Ok(())
     }
 
@@ -1369,6 +1391,9 @@ impl Game {
                     let (dx, dy) = (post.0 - anchor.0, post.1 - anchor.1);
                     c.facing = (dx / away, dy / away);
                     self.advance(k, post, pace);
+                } else if out && let Some(stand) = c.stand {
+                    // At its post: facing the way it was drawn out.
+                    c.facing = stand;
                 } else if !out && !self.strike_camp(k) {
                     self.stand_down(k);
                 }
@@ -1500,16 +1525,19 @@ impl Game {
         let front = c.front.min(c.members.len());
         let (fx, fy) = c.facing;
         let (sx, sy) = (-fy, fx);
+        let wide = (c.rank as usize).max(1);
         let (back, across) = if place < front {
-            let (rank, file) = (place / COMPANY_RANK, place % COMPANY_RANK);
-            let in_rank = (front - rank * COMPANY_RANK).min(COMPANY_RANK);
+            let (rank, file) = (place / wide, place % wide);
+            let in_rank = (front - rank * wide).min(wide);
             (rank as f32 * 5.0, (file as f32 - (in_rank as f32 - 1.0) / 2.0) * 5.0)
         } else {
+            // (Bowmen stand closer: as wide a row takes a few more of them.)
+            let row = (wide * 5 / 4).max(1);
             let j = place - front;
-            let ranks = front.div_ceil(COMPANY_RANK);
+            let ranks = front.div_ceil(wide);
             let rows_from = if front > 0 { (ranks - 1) as f32 * 5.0 + 8.0 } else { 0.0 };
-            let in_row = (c.members.len() - front - j / 8 * 8).min(8);
-            (rows_from + (j / 8) as f32 * 5.0, ((j % 8) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
+            let in_row = (c.members.len() - front - j / row * row).min(row);
+            (rows_from + (j / row) as f32 * 5.0, ((j % row) as f32 - (in_row as f32 - 1.0) / 2.0) * 4.0)
         };
         self.open_ground((c.anchor.0 - fx * back + sx * across, c.anchor.1 - fy * back + sy * across))
     }
