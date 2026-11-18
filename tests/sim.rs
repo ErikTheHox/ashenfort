@@ -143,7 +143,8 @@ fn land_tells_what_a_farm_could_be() {
 }
 
 /// Woodcutters, hunters and miners go out for what the village lacks and bring
-/// it back to the town hall.
+/// it back to the town hall - the hunters by way of their lodge, where the
+/// meat and the hides wait for the haulers.
 #[test]
 fn trades_bring_in_wood_game_and_stone() {
     // A wood to the east, a slab of rock to the north-west.
@@ -168,7 +169,7 @@ fn trades_bring_in_wood_game_and_stone() {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
     game.place_built(pose(Kind::Woodcutter, 300.0, 200.0, -1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::Hunter, 330.0, 250.0, -1.0, 0.0)).unwrap();
+    let lodge = game.place_built(pose(Kind::Hunter, 330.0, 250.0, -1.0, 0.0)).unwrap();
     // The rock is a node; the mine stands on it.
     let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).expect("the rock should make a node");
     game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
@@ -190,6 +191,9 @@ fn trades_bring_in_wood_game_and_stone() {
     assert_eq!(rock(&game), rock_before, "a mine on a node never wears the rock away");
     assert!(game.stone > 0, "stone should have reached the town hall");
     assert!(game.game.iter().sum::<f32>() < game_before, "game should have been taken");
+    let yard = game.buildings[lodge as usize].as_ref().unwrap().yard;
+    assert!(game.stock(Cargo::Meat) + yard[1] as u32 > 0, "the hunters should have brought in meat");
+    assert!(game.stock(Cargo::Hides) + yard[2] as u32 > 0, "and hides");
 }
 
 /// Grain is carried to the mill, flour to the bakery, and bread comes back to
@@ -2596,6 +2600,34 @@ fn a_smelter_makes_ingots_from_ore_and_coal() {
     let _ = hall;
 }
 
+/// A tannery tans hides into leather, three at a batch, a unit of wood (its
+/// bark) carried to it for each; with no wood it makes none, and it stops
+/// once the stores hold enough leather.
+#[test]
+fn a_tannery_tans_hides_with_wood_into_leather() {
+    let mut game = bare_game(45);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let tannery = game.place_built(pose(Kind::Tannery, 300.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3000);
+    game.set_stock(Cargo::Hides, 30);
+    game.set_stock(Cargo::Wood, 0);
+    let made = |game: &Game| game.buildings[tannery as usize].as_ref().unwrap().made[0];
+    run(&mut game, DAY_TICKS);
+    assert_eq!(made(&game), 0, "no wood, no leather");
+    game.set_stock(Cargo::Wood, 40);
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(made(&game) > 0 && made(&game) % 3 == 0, "with hides and wood it tans, three at a batch ({})", made(&game));
+    assert!(game.hides < 30, "from the hides in store ({} left)", game.hides);
+    game.set_stock(Cargo::Leather, LEATHER_KEEP);
+    let before = made(&game);
+    run(&mut game, DAY_TICKS);
+    assert!(made(&game) <= before + 3, "with enough leather in store it stops (at most the batch under way)");
+}
+
 /// A charcoal burner fells wood and stacks it in the kiln; full, the kiln
 /// burns for days on its own - the burner free for other work - and leaves
 /// coal for the carts.
@@ -3065,7 +3097,7 @@ fn a_miner_drives_the_mines_own_horse_cart() {
 #[test]
 fn work_yard_spots_and_legs_are_open() {
     use final_defense::sim::building::Labour;
-    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery, Kind::Stable, Kind::Mine, Kind::CoalMine, Kind::IronMine];
+    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Tannery, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery, Kind::Stable, Kind::Mine, Kind::CoalMine, Kind::IronMine];
     for (kind, span) in kinds.into_iter().flat_map(|k| (0..k.layouts()).map(move |s| (k, s))) {
         for mirror in [false, true] {
             for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
@@ -3994,7 +4026,7 @@ fn piles_show_the_stock() {
     b.goods[Cargo::Grain as usize] = room / 2;
     let p = b.pose.piles()[0];
     assert_eq!(b.pile_cells(&p), (p.cols as usize * p.rows as usize) / 2, "a half-full warehouse, half its crates");
-    for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Well, Kind::Warehouse, Kind::Storehouse, Kind::Dock, Kind::Logistics, Kind::Market] {
+    for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Tannery, Kind::Well, Kind::Warehouse, Kind::Storehouse, Kind::Dock, Kind::Logistics, Kind::Market] {
         for span in 0..kind.layouts() {
             for mirror in [false, true] {
                 for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {

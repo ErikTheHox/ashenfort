@@ -135,7 +135,7 @@ pub fn slot_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
 }
 
 /// Each good's icon as generated (64x64), in the order of `Cargo::ALL`.
-const GOODS: [&[u8]; 34] = [
+const GOODS: [&[u8]; 35] = [
     include_bytes!("../../assets/ui/goods/bread.png"), // Food shows as bread.
     include_bytes!("../../assets/ui/goods/wood.png"),
     include_bytes!("../../assets/ui/goods/stone.png"),
@@ -170,6 +170,7 @@ const GOODS: [&[u8]; 34] = [
     include_bytes!("../../assets/ui/goods/swords.png"),
     include_bytes!("../../assets/ui/goods/wood_arrows.png"),
     include_bytes!("../../assets/ui/goods/iron.png"), // Iron ore: the lump.
+    include_bytes!("../../assets/ui/goods/tanned_leather.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its

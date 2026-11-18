@@ -45,7 +45,7 @@ impl Aim {
 pub fn aim(kind: Kind) -> Option<Aim> {
     match kind {
         Kind::Woodcutter => Some(Aim::Good(Cargo::Wood)),
-        Kind::Hunter | Kind::Dock => Some(Aim::Food),
+        Kind::Forager | Kind::Hunter | Kind::Dock => Some(Aim::Food),
         Kind::Mine => Some(Aim::Good(Cargo::Stone)),
         Kind::CoalMine => Some(Aim::Good(Cargo::Coal)),
         Kind::IronMine => Some(Aim::Good(Cargo::IronOre)),

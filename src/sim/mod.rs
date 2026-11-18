@@ -115,11 +115,12 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 22] = [
+pub const TRADES: [Kind; 24] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
     Kind::Graveyard,
+    Kind::Forager,
     Kind::Hunter,
     Kind::Dock,
     Kind::Woodcutter,
@@ -139,6 +140,7 @@ pub const TRADES: [Kind; 22] = [
     Kind::Logistics,
     Kind::Weaponsmith,
     Kind::Arrowsmith,
+    Kind::Tannery,
     Kind::Leatherworker,
 ];
 
@@ -249,11 +251,12 @@ pub struct Game {
     pub arrows: u32,
     pub spears: u32,
     pub shields: u32,
-    pub leather: u32,
+    pub leather_armour: u32,
     pub mail: u32,
     pub swords: u32,
     pub wood_arrows: u32,
     pub iron_ore: u32,
+    pub leather: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -449,11 +452,12 @@ impl Game {
             arrows: 0,
             spears: 0,
             shields: 0,
-            leather: 0,
+            leather_armour: 0,
             mail: 0,
             swords: 0,
             wood_arrows: 0,
             iron_ore: 0,
+            leather: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -674,7 +678,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather, s.mail, s.swords, s.wood_arrows, s.iron_ore][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather_armour, s.mail, s.swords, s.wood_arrows, s.iron_ore, s.leather][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -708,11 +712,12 @@ impl Game {
             Cargo::Arrows => &mut self.arrows,
             Cargo::Spears => &mut self.spears,
             Cargo::Shields => &mut self.shields,
-            Cargo::Leather => &mut self.leather,
+            Cargo::LeatherArmour => &mut self.leather_armour,
             Cargo::Mail => &mut self.mail,
             Cargo::Swords => &mut self.swords,
             Cargo::WoodArrows => &mut self.wood_arrows,
             Cargo::IronOre => &mut self.iron_ore,
+            Cargo::Leather => &mut self.leather,
         }
     }
 
@@ -1049,7 +1054,7 @@ impl Game {
                 let arrows = if self.iron > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF)]
             }
-            Kind::Leatherworker => vec![(Cargo::Leather, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
+            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::HorseArcher) + bare(war::Arm::Raider) + room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider))],
             _ => return None,
         };
         // Arrows are counted together, of whichever kind.
