@@ -501,9 +501,8 @@ pub const RAIDS_SIDES: u32 = 4;
 /// post; one at home turns out against those within GUARD_REACH of its
 /// garrison.
 pub const GUARD_REACH: f32 = 500.0;
-/// A field camp keeps CAMP_FOOD of each food, CAMP_WATER of water and
-/// CAMP_ARROWS sheaves of arrows for the soldiers stationed by it; it is
-/// struck a day after the last of them has gone.
+/// A camp's kitchen tent keeps CAMP_FOOD of each food, CAMP_WATER of water
+/// and CAMP_ARROWS sheaves of arrows for its company's soldiers.
 pub const CAMP_FOOD: u32 = 60;
 pub const CAMP_WATER: u32 = 60;
 pub const CAMP_ARROWS: u32 = 30;

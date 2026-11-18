@@ -51,8 +51,6 @@ pub struct Camp {
     /// The company's id; NO_COMPANY once it is left behind.
     pub company: u32,
     pub centre: (f32, f32),
-    /// The day it was pitched.
-    pub day: u32,
     /// The kitchen tent and wood pile first, then the fires, then the tents.
     pub pieces: Vec<Pitch>,
     /// The watch's posts, and the way each faces.
@@ -88,6 +86,12 @@ pub enum Work {
     Pitch(u16),
     Strike(u16),
     Wood,
+}
+
+/// How many of a company of `n` keep the watch in camp (the last of its
+/// roll): in a ring round a big camp, by the fire in a small one.
+fn watch_of(n: usize) -> usize {
+    if n > WATCH_RING_FROM { (n / WATCH_EVERY).clamp(WATCH_LEAST, 16) } else { WATCH_SMALL.min(n) }
 }
 
 /// Where to stand to work on a piece: before its front.
@@ -165,7 +169,7 @@ impl Game {
         let mut best: Option<(f32, (f32, f32), Vec<Pose>, Vec<((f32, f32), (f32, f32))>)> = None;
         for d in [40.0f32, 52.0, 64.0, 76.0, CAMP_REACH] {
             // Straight behind, and turned up to 45 degrees either side.
-            for (ca, sa) in [(1.0f32, 0.0f32), (0.923_879_5, 0.382_683_43), (0.923_879_5, -0.382_683_43), (0.707_106_77, 0.707_106_77), (0.707_106_77, -0.707_106_77)] {
+            for (ca, sa) in [0, 1, 15, 2, 14].map(|i| ROUND[i]) {
                 let dir = (back.0 * ca + side.0 * sa, back.1 * ca + side.1 * sa);
                 let centre = ((post.0 + dir.0 * d).floor() + 0.5, (post.1 + dir.1 * d).floor() + 0.5);
                 let Some((poses, posts, trees)) = self.lay_camp(centre, back, n) else { continue };
@@ -177,7 +181,7 @@ impl Game {
         }
         let (_, centre, poses, posts) = best?;
         let pieces = poses.into_iter().map(|pose| Pitch { pose, built: None, done: false, taken: 0 }).collect();
-        Some(Camp { company: c.id, centre, day: self.clock.day(), pieces, posts, striking: false, lit: u32::MAX, left: u32::MAX })
+        Some(Camp { company: c.id, centre, pieces, posts, striking: false, lit: u32::MAX, left: u32::MAX })
     }
 
     /// A camp laid out round `centre` for `n` soldiers: the kitchen tent and
@@ -244,7 +248,7 @@ impl Game {
         // in a small one.
         let mut posts = Vec::new();
         if n > WATCH_RING_FROM {
-            let count = (n / WATCH_EVERY).clamp(WATCH_LEAST, 16);
+            let count = watch_of(n);
             for k in 0..count {
                 let (ux, uy) = ROUND[k * 16 / count];
                 posts.push(((centre.0 + ux * (r as f32), centre.1 + uy * (r as f32)), (ux, uy)));
@@ -257,13 +261,6 @@ impl Game {
             }
         }
         Some((poses, posts, trees))
-    }
-
-    /// How many of company `k`'s soldiers keep the watch: the last of its
-    /// roll.
-    pub(super) fn watch_size(&self, k: usize) -> usize {
-        let n = self.companies[k].members.len();
-        if n > WATCH_RING_FROM { (n / WATCH_EVERY).clamp(WATCH_LEAST, 16) } else { WATCH_SMALL.min(n) }
     }
 
     /// A soldier's work for their company's camp, a step of it: striking
@@ -447,14 +444,16 @@ impl Game {
                     for f in fires {
                         if let Some(b) = self.buildings[f as usize].as_mut() {
                             b.heat = 1;
+                            b.pose.set_heat(&mut self.world, 255);
                         }
                     }
                     self.war_camps[ci].lit = night;
                 }
             } else if !dark {
                 for f in self.war_camps[ci].built(Kind::CampFire).collect::<Vec<_>>() {
-                    if let Some(b) = self.buildings[f as usize].as_mut() {
+                    if let Some(b) = self.buildings[f as usize].as_mut().filter(|b| b.heat > 0) {
                         b.heat = 0;
+                        b.pose.set_heat(&mut self.world, 0);
                     }
                 }
             }
@@ -492,7 +491,7 @@ impl Game {
     /// (its index).
     pub(super) fn night_place(&self, k: usize, ci: usize, place: usize) -> Result<((f32, f32), (f32, f32)), Option<u16>> {
         let n = self.companies[k].members.len();
-        let watch = self.watch_size(k);
+        let watch = watch_of(n);
         let camp = &self.war_camps[ci];
         if place + watch >= n && !camp.posts.is_empty() {
             let (at, look) = camp.posts[(place + watch - n) % camp.posts.len()];
@@ -508,14 +507,13 @@ impl Game {
         !self.soldiers_night() || self.war_camps[ci].striking || self.camp_alarm(ci)
     }
 
-    /// Into the tent: asleep, out of sight, at its door.
-    pub(super) fn turn_in(&self, s: &mut Soldier, tent: u16) -> bool {
-        let Some(door) = self.buildings[tent as usize].as_ref().map(|b| stand_at(&b.pose)) else { return false };
+    /// To their tent, and in: asleep, out of sight, at its door.
+    pub(super) fn turn_in(&self, s: &mut Soldier, tent: u16) {
+        let Some(door) = self.buildings[tent as usize].as_ref().map(|b| stand_at(&b.pose)) else { return };
         if (s.x - door.0).hypot(s.y - door.1) > s.speed() {
             self.go_to(s, door);
-            return false;
+        } else {
+            (s.x, s.y, s.duty) = (door.0, door.1, Duty::Asleep);
         }
-        (s.x, s.y, s.duty) = (door.0, door.1, Duty::Asleep);
-        true
     }
 }

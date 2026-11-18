@@ -1548,8 +1548,8 @@ impl Game {
             None => pose.stamp(&mut self.world, style, 1.0, 0),
         }
         // A new fire is lit at once if there is wood for it, and a baker's
-        // oven or a smith's forge is never let go cold.
-        if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy) {
+        // oven, a smith's forge or a camp's cooking fire is never let go cold.
+        if (kind == Kind::FirePit && self.wood > 0) || matches!(kind, Kind::Bakery | Kind::Smithy | Kind::FieldCamp) {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
         }

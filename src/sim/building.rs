@@ -533,7 +533,7 @@ impl Kind {
             Kind::CharcoalBurner => Some((0.0, -17.0)),
             Kind::Weaponsmith => Some((18.0, 0.0)),
             Kind::Brewery => Some((-6.0, -4.0)),
-            Kind::FirePit => Some((0.0, 0.0)),
+            Kind::FirePit | Kind::CampFire => Some((0.0, 0.0)),
             _ => None,
         }
     }
@@ -545,9 +545,8 @@ impl Kind {
             Kind::TownHall => 7200,
             Kind::House => 4000,
             Kind::TownHouse => 8000,
-            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard => 1280,
-            // (Pitched by the soldiers themselves, in moments: `sim::camp`.)
-            Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
+            // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
+            Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::Wall | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile => 1280,
             Kind::Storehouse => 4800,
             Kind::Moat => 1600,
             Kind::Gate => 2400,

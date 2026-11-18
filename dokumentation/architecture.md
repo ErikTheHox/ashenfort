@@ -157,6 +157,30 @@ by `come_down` before their duty is stepped; `fall_off` puts one on the ground w
 under them is no longer wall. The dead pick and strike a soldier up only while `climbing` (on a
 wall pixel themselves); bowmen up shoot at `BOW_RANGE * WALL_REACH`.
 
+## Camps
+
+`src/sim/camp.rs`. `Game::war_camps` holds each company's camp (`Camp`: its company, centre, the
+day pitched, its pieces, the watch's posts, whether it is being struck, the night its fires were
+last lit, the day it was left). Every 100 ticks, from the evening, `plan_camps` plans one for
+each company that may camp (`may_camp`: out, at its post, done mustering, none of the dead in
+reach) and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
+`lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires
+across, the tents round them facing in (`ROUND`, sixteen fixed directions - no sin or cos), and
+checks each footprint (`can_place`, no old road, no overlap); the fewest tree pixels round it,
+then the nearest, wins. The pieces (`Pitch`) are not buildings till pitched. In `war.rs` `fight`
+a soldier of a company with a camp first does camp work (`camp_work`: `camp_job` picks strike,
+pitch or fetch firewood, a piece held by `taken` for two ticks at a time): walk to the piece,
+fell the trees on its footprint (`fell`), then `place_built` it; then at night either stand at
+their watch post (`night_place`) or walk to their tent's door and turn in (`Duty::Asleep`,
+not drawn). `wakes` brings them out at dawn, on an alarm or when the camp comes down.
+`advance` (the only thing that moves a company's anchor), `call_home` and standing down all go
+through `strike_camp`: with tents or fires standing the camp is marked striking and the company
+waits. `keep_camps` lights the fires from the wood pile at night (`set_heat`, so the embers
+glow), and handles camps left behind (`leave_camp`: their stores' policies set to `Empty`, so
+haulers carry the goods off - `haul.rs` empties a camp store to the last unit - and taken
+down when empty or after `CAMP_LEFT_DAYS`). `Game::camping` turns it all off for tests of other
+things.
+
 ## The valley
 
 `world::Valley` (only on maps whose half is at least `VALLEY_MIN`) works in its own terms: how far

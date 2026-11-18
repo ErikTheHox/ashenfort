@@ -559,8 +559,8 @@ impl Game {
         self.coin = self.coin.saturating_sub(self.daily_pay());
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
-            // Out with their company at its post, they live on its field
-            // camp: a meal and water a day, or they go hungry.
+            // Out with their company at its post, they live on its camp's
+            // kitchen tent: a meal and water a day, or they go hungry.
             let out = (s.duty != Duty::Garrison && self.company(s.company).is_some_and(|c| c.formed && c.out)).then_some(s.company);
             // A rider's horse: hay, or grain, from the camp out there or the
             // stable's store.
