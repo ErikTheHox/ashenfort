@@ -1,7 +1,8 @@
 # The town plan: soft production targets, focus sliders and work that ends (research, 2026-11-18)
 
-Status: **decided 2026-11-18**, not built yet: option B, a wide curve with one worker kept on,
-present workers on the cards, the nearer worker takes over (*Decisions*, *Phases* at the end).
+Status: **decided 2026-11-18**; phase 1 built (*Outcome* at the end): option B, a wide curve with
+one worker kept on, present workers on the cards, the nearer worker takes over (*Decisions*,
+*Phases* at the end).
 
 Goal (owner, 2026-11-18): a resource management system in the town hall. Simple sliders that make
 the town limit production or focus on different tasks. When war production starts there should be
@@ -236,3 +237,14 @@ Option A, plus a **town plan panel** opened from the town hall:
   [conditions restart, not stop (bug tracker)](https://dwarffortressbugtracker.com/view.php?id=9972)
 - [Timberborn: per-slot job priorities (feature request)](https://timberborn.featureupvote.com/suggestions/297296/comment/697837)
 - [Idle workers into the labour pool (Crate forum)](https://forums.crateentertainment.com/t/make-idle-workers-especially-farmers-join-the-labor-pool/122161)
+
+## Outcome
+
+- Phase 1 (2026-11-18): targets for food, wood, stone and metal (coal, iron ore, ingots), the
+  smoothstep want curve, `Building::wanted` and the general release in `assign`, a day's idleness
+  letting any other workplace's people go, `Game::at_work` on the cards ("At work 1/2", "Off work
+  0/2" at night, "Not needed now 0/2"). The goods and war groups stay on their demand rules
+  (`carpentry_but`, `armament_but`) until phase 3. In the `ui` scenario's village after twelve days:
+  34 of 94 villagers free against 21 of 97 before; wood 450 against a target of about 376 (751
+  before); food and stone about as before. Test: `woodcutters_ease_off_around_the_wood_target`.
+  The 10,000-villager bench: 1.9 ms a tick, the same as main (2.1 ms).

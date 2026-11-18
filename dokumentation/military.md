@@ -17,7 +17,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 |---|---|
 | Weaponsmith | Spears (1 iron + 1 wood), shields (2 wood), iron armour (2 iron + 1 coal); swords later (2 iron + 1 coal) |
 | Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first |
-| Leatherworker | Leather armour (2 hides) |
+| Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
 | Bowmen's garrison | Raises companies of bowmen and houses up to 60 |
@@ -264,7 +264,8 @@ other castle-building games; the rules are our own.
    - **Standing down:** when the dead are gone, the lances go back to their garrisons.
 5. Armour: leatherworker, iron armour. *Done:*
    - **Iron armour:** the weaponsmith makes it from 2 iron and 1 coal drawn from the stores.
-   - **Leather armour:** the leatherworker (`F10`) makes it from 2 hides.
+   - **Leather armour:** the leatherworker (`F10`) makes it from 2 leather (since 2026-11-18;
+     before, from 2 hides). The leather comes from the tannery: 3 hides and 1 wood make 3.
    - **Putting it on:** soldiers at their garrisons without armour put some on - bowmen leather
      first, spearmen iron first.
    - **Protection:** a soldier falls to 3 blows, 4 in leather, 6 in iron.

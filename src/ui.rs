@@ -130,7 +130,8 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
         "FOOD",
         &[
             (". FARM", Tool::Build(Kind::Farm)),
-            ("U FORAGER", Tool::Build(Kind::Hunter)),
+            ("U FORAGER", Tool::Build(Kind::Forager)),
+            ("9 HUNTER", Tool::Build(Kind::Hunter)),
             ("O DOCK", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
             ("DRAIN MILL", Tool::Build(Kind::DrainMill)),
@@ -148,6 +149,7 @@ const MENU: [(&str, &[(&str, Tool)]); 6] = [
             ("Y SMITHY", Tool::Build(Kind::Smithy)),
             ("SMELTER", Tool::Build(Kind::Smelter)),
             ("CHARCOAL", Tool::Build(Kind::CharcoalBurner)),
+            ("TANNERY", Tool::Build(Kind::Tannery)),
             ("8 HORSES", Tool::Build(Kind::Stable)),
         ],
     ),
@@ -883,6 +885,24 @@ const ICONS: [Icon; GOODS] = [
         ],
         &[(b'a', [56, 50, 54]), (b'r', [176, 92, 48]), (b'b', [150, 150, 166]), (b'c', [30, 28, 32])],
     ),
+    // Leather: a tanned roll, tied twice, its rolled end showing.
+    (
+        [
+            "............",
+            "............",
+            "............",
+            "..ooooooooo.",
+            ".odobbtbbtbo",
+            "odcdbbtbbtbo",
+            "odcdbbtbbtbo",
+            ".odobbtbbtbo",
+            "..ooooooooo.",
+            "............",
+            "............",
+            "............",
+        ],
+        &[(b'b', [150, 96, 56]), (b'c', [96, 58, 32]), (b'd', [190, 140, 92]), (b't', [70, 50, 34])],
+    ),
 ];
 
 /// A horse's head, for the horse farm.
@@ -1017,7 +1037,7 @@ const BUILDING_ICONS: [(Option<Kind>, Icon); 15] = [
         &[(b'r', [170, 48, 44]), (b'w', [232, 220, 196]), (b'y', [232, 190, 80]), (b'g', [100, 160, 70]), (b'b', [140, 100, 60])],
     )),
     // A mushroom.
-    (Some(Kind::Hunter), (
+    (Some(Kind::Forager), (
         [
             "............",
             "....oooo....",
@@ -1209,6 +1229,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Well => format!("ENOUGH FOR {WELL_HOUSES} HOUSES - {} AT THE WATER'S EDGE", WELL_HOUSES * SOURCE_FACTOR as usize),
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
+            Kind::Tannery => format!("AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - WHILE THE STORES HOLD UNDER {LEATHER_KEEP} LEATHER"),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
@@ -1220,7 +1241,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MILK, MEAT AND HIDES - HONEY - YARN IN WINTER"],
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
-        Kind::Hunter => &["MAKES FOOD FROM GAME, MUSHROOMS AND BERRIES"],
+        Kind::Forager => &["MAKES FOOD FROM MUSHROOMS, BERRIES AND ROOTS - NOT IN WINTER"],
+        Kind::Hunter => &["MAKES MEAT FROM SMALL GAME, ALL YEAR - A HIDE FROM EVERY OTHER KILL", "RANGES FAR OUT: NO GAME IS LEFT WHERE THE FOREST IS CUT"],
         Kind::Dock => &["MAKES FISH - NOT IN WINTER, WHEN THE WATER IS FROZEN", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
@@ -1299,6 +1321,7 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
     match kind {
         Some(Kind::Farm) => &ICONS[Cargo::Grain as usize],
         Some(Kind::Bakery) => &ICONS[Cargo::Bread as usize],
+        Some(Kind::Hunter) => &ICONS[Cargo::Meat as usize],
         Some(Kind::TownHouse) => &BUILDING_ICONS[0].1,
         Some(Kind::Brewery) => &ICONS[Cargo::Ale as usize],
         Some(Kind::Stable) => &HORSE_ICON,
@@ -1316,7 +1339,8 @@ fn building_icon(kind: Option<Kind>) -> &'static Icon {
         Some(Kind::Armory) => &ICONS[Cargo::Shields as usize],
         Some(Kind::ChamberOfWar) => &ICONS[Cargo::Swords as usize],
         Some(Kind::WarStable) => &ICONS[Cargo::Hay as usize],
-        Some(Kind::Leatherworker) => &ICONS[Cargo::Leather as usize],
+        Some(Kind::Leatherworker) => &ICONS[Cargo::LeatherArmour as usize],
+        Some(Kind::Tannery) => &ICONS[Cargo::Leather as usize],
         Some(Kind::Swordsmen) => &ICONS[Cargo::Swords as usize],
         Some(Kind::Wall | Kind::Gate) => &ICONS[Cargo::Wood as usize],
         Some(Kind::Moat | Kind::DrainMill) => &ICONS[Cargo::Water as usize],
@@ -2076,7 +2100,7 @@ impl Session {
             } else if let Some(b) = hovered_building {
                 if self.tool == Tool::Bulldoze {
                     self.draw_ghost(&b.pose, false, target);
-                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Hunter) {
+                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter) {
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
                         let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
@@ -2253,7 +2277,8 @@ impl Session {
             Kind::Well if b.water <= WELL_SOURCE => "WATER SOURCE",
             _ => kind.name(),
         };
-        let workers = format!("{name} {}/{}", b.workers, kind.jobs());
+        // (Those at work there just now, against its places.)
+        let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), kind.jobs());
         let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {n} {}", cargo.name())).collect();
         match kind {
             _ if b.burning > 0 => {
@@ -2282,7 +2307,8 @@ impl Session {
                 None => workers,
             },
             Kind::FirePit => format!("FIRE PIT - {}", if b.heat > 0 { "BURNING" } else { "NO WOOD" }),
-            Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}", g.game_around(b.pose.x, b.pose.y)),
+            Kind::Forager => format!("{workers} - FORAGE NEARBY {:.0}", g.forage_around(b.pose.x, b.pose.y)),
+            Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
@@ -2319,7 +2345,8 @@ impl Session {
                 Some(arms) => format!("{workers} - MAKING {} - {} WOOD TO WORK ON{held}", arms.name(), b.input),
                 None => format!("{workers} - NOTHING WANTED - {} WOOD TO WORK ON{held}", b.input),
             },
-            Kind::Leatherworker => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
+            Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
+            Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
             Kind::ChamberOfWar => format!("CHAMBER OF WAR - {} SOLDIERS, {} WHO CAN BE SPARED - CLICK FOR THE WAR PANEL", g.soldiers.len(), g.reserves()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
@@ -2378,7 +2405,8 @@ impl Session {
             Kind::Farm if b.sweep.as_ref().is_some_and(|s| s.crop >= CATTLE) => "MILK, MEAT AND HIDES",
             Kind::Farm => b.sweep.as_ref().map_or("CROPS", |s| FARM_NAMES[s.crop as usize]),
             Kind::Woodcutter => "WOOD",
-            Kind::Hunter => "FORAGE",
+            Kind::Forager => "FORAGE",
+            Kind::Hunter => "MEAT",
             Kind::Dock => "FISH",
             kind => match crate::sim::npc::output_of(b) {
                 Some(c) => c.name(),
@@ -3252,7 +3280,8 @@ fn makes(g: &Game, b: &crate::sim::building::Building) -> Vec<Cargo> {
     let mut v: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().collect();
     match b.kind() {
         Kind::Woodcutter => v.push(Cargo::Wood),
-        Kind::Hunter => v.push(Cargo::Food),
+        Kind::Forager => v.push(Cargo::Food),
+        Kind::Hunter => v.extend([Cargo::Meat, Cargo::Hides]),
         Kind::Dock => v.push(Cargo::Fish),
         Kind::House => v.push(Cargo::Food),
         Kind::Farm => {

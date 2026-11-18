@@ -32,3 +32,4 @@ mail|an iron chainmail shirt
 swords|an iron sword, diagonal
 wood_arrows|a bundle of plain wooden arrows with sharpened wooden tips and no metal
 iron_ingots|a small stack of three grey iron ingot bars
+tanned_leather|a tied roll of tanned brown leather lying on its side, the spiral end showing

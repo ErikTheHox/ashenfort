@@ -252,7 +252,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -474,6 +474,10 @@ pub const SWORD_REACH: f32 = 5.0;
 pub const SWORD_HIT: u8 = 2;
 pub const SWORD_SWING: u16 = 28;
 pub const LEATHER_TICKS: u32 = 600;
+/// A tannery's batch: 3 hides and a unit of wood (the bark) make 3 leather,
+/// in TAN_TICKS; it tans while the stores hold less than LEATHER_KEEP.
+pub const TAN_TICKS: u32 = 1200;
+pub const LEATHER_KEEP: u32 = 20;
 pub const LEATHER_WOUNDS: u8 = 1;
 pub const IRON_WOUNDS: u8 = 3;
 pub const KIT_STOCK: u32 = 20;
@@ -733,17 +737,17 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 34;
+pub const GOODS: usize = 35;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour, swords, sheaves of wooden arrows, iron ore. What is brought in
+/// armour, iron armour, swords, sheaves of wooden arrows, iron ore; leather. What is brought in
 /// beyond that is lost. The town hall keeps only food (forage, fish,
 /// potatoes, grain, flour, bread, meat, milk, honey), barley, water, and the
 /// barrels the food is kept in: materials go to the yards and warehouses.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80];
 /// A storage yard holds anything but what spoils (food, meat, milk, bread,
 /// fish) and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
 /// Wood, stone, coal and iron ore each take whole squares of their own (as many
@@ -763,7 +767,7 @@ pub const REMOTE_HOME_NEAR: f32 = 120.0;
 /// A storehouse holds a third of what a warehouse does (rounded up).
 pub const STOREHOUSE_SHARE: u32 = 3;
 pub const YARD_SQUARE: u32 = 100;
-pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4];
+pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2];
 /// What one square of a yard holds of each good (0: not kept in a yard).
 pub const fn yard_room(cargo: usize) -> u32 {
     if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }
@@ -987,14 +991,25 @@ pub const CHOP_TICKS: u32 = 300;
 pub const WOOD_PER_TREE: u8 = 2;
 pub const TREE_PIXELS: u32 = 41;
 pub const WOOD_CARRY: u8 = 6;
-/// Anyone with nothing else to do fells trees while the stores have room for
-/// wood, and forages while there is less than FOOD_SHORT_DAYS of food per head.
+/// Anyone with nothing else to do fells trees while the town holds less wood
+/// than its target, and forages while there is less than FOOD_SHORT_DAYS of
+/// food per head.
 pub const FOOD_SHORT_DAYS: u32 = 10;
+/// The town plan (dokumentation/town-plan-plan.md): for each group of goods
+/// (food, wood, stone, metal) what the town aims to hold per villager - for
+/// food the lean days' worth and six more - times the group's focus, and
+/// never less than its floor. The share of an industry's places wanted falls
+/// from all at TARGET_SPREAD below the target, through half at it, to none
+/// at TARGET_SPREAD above it; one worker stays on until the town holds
+/// TARGET_KEEP times the target. Any other workplace lets its people go once
+/// it has had nothing to do for a whole day.
+pub const PLAN_PER_HEAD: [f32; 4] = [0.0, 4.0, 1.0, 0.5];
+pub const PLAN_FLOOR: [u32; 4] = [100, 200, 80, 30];
+pub const TARGET_SPREAD: f32 = 0.5;
+pub const TARGET_KEEP: f32 = 2.0;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
 pub const PLANT_TICKS: u32 = 200;
-/// Woodcutters rest while the village has this much wood per house and fire.
-pub const WOOD_PER_HEARTH: u32 = 20;
 /// Canopy pixels that make one unit of wood when land is cleared for a
 /// building site or a field.
 pub const CANOPY_PER_WOOD: u32 = 30;
@@ -1007,8 +1022,12 @@ pub const SAPLINGS_PER_MILLION: usize = 200;
 pub const GAME_REGION: usize = 128;
 pub const GAME_MAX: f32 = 4.0;
 pub const GAME_REGROWTH: f32 = 0.5;
-/// Food from one kill.
-pub const GAME_FOOD: u8 = 5;
+/// A hunter's kill is small game - hares, birds, foxes: GAME_MEAT meat each,
+/// and one kill in HIDE_ODDS gives a hide worth keeping.
+pub const GAME_MEAT: u8 = 3;
+pub const HIDE_ODDS: u32 = 2;
+/// A lodge's hunters stop while this much meat waits there to be fetched.
+pub const LODGE_YARD: u8 = 36;
 /// The woods also give mushrooms, berries and roots: at most FORAGE_MAX
 /// gatherings per region where it is all trees, growing back by
 /// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.

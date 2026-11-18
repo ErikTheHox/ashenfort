@@ -9,7 +9,7 @@
 use super::building::*;
 use super::haul::Haul;
 use super::sweep::{Step, Task};
-use super::{Camp, Game};
+use super::{plan, Camp, Game};
 use crate::config::*;
 use crate::rng::hash2;
 use crate::time::{AUTUMN, SUMMER, WINTER};
@@ -165,7 +165,7 @@ pub enum Cargo {
     Arrows,
     Spears,
     Shields,
-    Leather,
+    LeatherArmour,
     Mail,
     Swords,
     /// Arrows of wood alone, fire-hardened: made with no iron, and poorer.
@@ -173,6 +173,8 @@ pub enum Cargo {
     /// What an iron mine brings up, for the smelter to make into iron ingots
     /// (`Iron`), which is what everything else uses.
     IronOre,
+    /// Hides tanned at a tannery, for the leatherworker.
+    Leather,
 }
 
 impl Cargo {
@@ -206,15 +208,16 @@ impl Cargo {
         Cargo::Arrows,
         Cargo::Spears,
         Cargo::Shields,
-        Cargo::Leather,
+        Cargo::LeatherArmour,
         Cargo::Mail,
         Cargo::Swords,
         Cargo::WoodArrows,
         Cargo::IronOre,
+        Cargo::Leather,
     ];
 
     /// Arms and armour, kept in the armory.
-    pub const ARMS: [Cargo; 8] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::Leather, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows];
+    pub const ARMS: [Cargo; 8] = [Cargo::Bows, Cargo::Arrows, Cargo::Spears, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows];
 
     /// Arrows of either kind, iron-headed first.
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
@@ -226,7 +229,7 @@ impl Cargo {
     pub fn name(self) -> &'static str {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
-            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE",
+            "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
         ][self as usize]
     }
 }
@@ -446,7 +449,8 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Well => Some(Cargo::Water),
         Kind::Brewery => Some(Cargo::Ale),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => Some(b.making),
-        Kind::Leatherworker => Some(Cargo::Leather),
+        Kind::Leatherworker => Some(Cargo::LeatherArmour),
+        Kind::Tannery => Some(Cargo::Leather),
         Kind::Smelter => Some(Cargo::Iron),
         Kind::CharcoalBurner => Some(Cargo::Coal),
         _ => None,
@@ -475,7 +479,9 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
         // (And a unit of coal for each, brought to it.)
         Kind::Smelter => Some((Cargo::IronOre, Cargo::Iron, 1, 1, SMELT_TICKS)),
-        Kind::Leatherworker => Some((Cargo::Hides, Cargo::Leather, 2, 1, LEATHER_TICKS)),
+        Kind::Leatherworker => Some((Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS)),
+        // (And a unit of wood for each batch, brought to it: the bark.)
+        Kind::Tannery => Some((Cargo::Hides, Cargo::Leather, 3, 3, TAN_TICKS)),
         // A well needs nothing brought to it.
         Kind::Well => Some((Cargo::Water, Cargo::Water, 0, 1, WELL_TICKS)),
         _ => None,
@@ -1022,15 +1028,23 @@ impl Game {
             Kind::Farm if self.clock.season() == WINTER => self.clearing(job) || self.can_process(b, self.recipe_of(job)),
             // (A fence needs the wood lying at the farm, felled or carried there.)
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
-            // A mine never runs out; it stops only while its yard is full.
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL,
-            Kind::Woodcutter => self.wood < (self.hearths as u32 * WOOD_PER_HEARTH + 40).min(self.capacity(Cargo::Wood)),
-            Kind::Hunter => self.food < self.capacity(Cargo::Food) && self.edible() < self.pop as u32 * (self.lean_days() + 6),
+            // The planned industries work while the town is short of what they
+            // make (`plan`): a mine never runs out, but stops while its yard is full.
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            Kind::Woodcutter => self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood)),
+            // (In winter there is nothing to gather.)
+            Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
+            // Hunters hunt all year - and stop while the lodge has more meat
+            // waiting than the haulers have taken.
+            Kind::Hunter => b.yard[1] < LODGE_YARD && self.stock(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
             // The river always gives, but not in winter, when it is frozen.
-            Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish),
+            Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
             // The smithy forges only as many tools as there are hands to use them.
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
-            Kind::Mill | Kind::Bakery | Kind::Well | Kind::Smelter => self.can_process(b, recipe(b.kind())),
+            Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
+            Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
+            // A tannery tans while the stores are short of leather.
+            Kind::Tannery => self.stock(Cargo::Leather) < LEATHER_KEEP && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A drain mill's crew has its dike, its ditches and the trees on the drying marsh.
@@ -1240,12 +1254,12 @@ impl Game {
                 pick = self.find_tree(from, n.at, true).map(|spot| (spot, State::ToSpot));
             }
             if pick.is_none() && self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
-                pick = self.find_forage(from, n.at).map(|spot| (spot, State::ToForage));
+                pick = self.find_forage(from, n.at, false).map(|spot| (spot, State::ToForage));
             }
             if pick.is_none() && self.hay_short() {
                 pick = self.find_grass(from).map(|spot| (spot, State::ToMow));
             }
-            if pick.is_none() && self.stock(Cargo::Stone) < self.capacity(Cargo::Stone) {
+            if pick.is_none() && self.stock(Cargo::Stone) < self.target(plan::Aim::Good(Cargo::Stone)) {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if let Some((spot, state)) = pick
@@ -1265,7 +1279,14 @@ impl Game {
         } else {
             None
         };
-        let want = if let Some(shed) = cart_back { Want::Hub(shed, if n.mine_cart != NONE { State::ToWork } else { State::ToStore }) } else { match phase {
+        // A hunter brings the kills home to the lodge, where they are dressed:
+        // the meat and the hides wait there for the haulers.
+        let game_home = trade == Some(Kind::Hunter) && n.cargo == Cargo::Meat && n.carry > 0 && n.drop == NONE && !n.home_load && n.at != n.job;
+        let want = if let Some(shed) = cart_back {
+            Want::Hub(shed, if n.mine_cart != NONE { State::ToWork } else { State::ToStore })
+        } else if game_home {
+            Want::Hub(n.job, State::ToWork)
+        } else { match phase {
             Phase::Day => {
                 // A hauler carries a load on to where it is wanted. Else, to a
                 // store: with a load, or for a sack the workshop is out of.
@@ -1430,7 +1451,7 @@ impl Game {
     /// Is there room for wood in the stores? Then anyone with nothing else to
     /// do fells trees.
     fn wood_wanted(&self) -> bool {
-        self.wood < self.capacity(Cargo::Wood)
+        self.wood < self.target(plan::Aim::Good(Cargo::Wood))
     }
 
     /// The errand this villager should run: the one already taken on, or else
@@ -1898,6 +1919,22 @@ impl Game {
                     b.input = b.input.saturating_add(n.carry);
                     n.carry = 0;
                 }
+                // Game brought home to the lodge: its meat and hides wait in
+                // the yard to be fetched. Of an evening, that is the day done.
+                if n.dest == n.job
+                    && n.carry > 0
+                    && n.cargo == Cargo::Meat
+                    && let Some(Some(b)) = self.buildings.get_mut(n.job as usize).filter(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Hunter))
+                {
+                    b.yard[1] = b.yard[1].saturating_add(n.carry);
+                    b.yard[2] = b.yard[2].saturating_add(n.reaped as u8);
+                    (n.carry, n.reaped) = (0, 0);
+                    if phase != Phase::Day {
+                        n.state = State::Wait;
+                        n.timer = 0;
+                        return self.decide(n, phase, day);
+                    }
+                }
                 // Wood for the kiln is stacked in it.
                 if n.dest == n.job
                     && n.carry > 0
@@ -1925,6 +1962,9 @@ impl Game {
             State::ToForage => {
                 n.state = State::Forage;
                 n.timer = FORAGE_TICKS;
+                // A trip's hides are counted afresh (`reaped` also counts
+                // pixels mown or picked over).
+                n.reaped = 0;
             }
             State::ToStones => {
                 n.state = State::Stones;
@@ -1979,7 +2019,8 @@ impl Game {
         let (kind, from, pose) = (b.kind(), (b.pose.x, b.pose.y), b.pose);
         let spot = match kind {
             Kind::Woodcutter | Kind::CharcoalBurner => self.find_tree(from, n.job, false),
-            Kind::Hunter => self.find_forage(from, n.job),
+            Kind::Forager => self.find_forage(from, n.job, false),
+            Kind::Hunter => self.find_forage(from, n.job, true),
             _ => {
                 n.state = State::Work;
                 match kind {
@@ -1991,7 +2032,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard => {
                         n.path.clear();
@@ -2006,7 +2047,7 @@ impl Game {
             }
         };
         match spot {
-            Some(spot) if self.route_spot(n, n.job, spot) => n.state = if kind == Kind::Hunter { State::ToForage } else { State::ToSpot },
+            Some(spot) if self.route_spot(n, n.job, spot) => n.state = if matches!(kind, Kind::Forager | Kind::Hunter) { State::ToForage } else { State::ToSpot },
             // Nothing within reach just now.
             _ => self.wait(n),
         }
@@ -2069,8 +2110,10 @@ impl Game {
             let metal: &[(Cargo, u32)] = match to {
                 Cargo::Spears | Cargo::Arrows => &[(Cargo::Iron, 1)],
                 Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
-                // An ingot from the smelter's furnace takes a unit of coal.
+                // An ingot from the smelter's furnace takes a unit of coal;
+                // a tannery's batch a unit of wood, its bark for the liquor.
                 Cargo::Iron => &[(Cargo::Coal, 1)],
+                Cargo::Leather => &[(Cargo::Wood, 1)],
                 _ => &[],
             };
             // (Iron and coal carried to the smithy.)
@@ -2596,7 +2639,7 @@ impl Game {
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
@@ -2840,10 +2883,21 @@ impl Game {
             n.timer -= 1;
             return;
         }
-        // What this spot gave.
-        let found = self.gather(n.x, n.y) + if self.take_game(n.x, n.y) { GAME_FOOD } else { 0 };
+        // What this spot gave: a hunter out from the lodge takes small game
+        // - its meat, and now and then a hide - anyone else gathers.
+        let hunting = n.dest == n.job && self.kind_of(n.job) == Some(Kind::Hunter);
+        let found = if hunting {
+            if self.take_game(n.x, n.y) {
+                n.reaped += hash2(n.id, self.clock.tick as u32, 31).is_multiple_of(HIDE_ODDS) as u32;
+                GAME_MEAT
+            } else {
+                0
+            }
+        } else {
+            self.gather(n.x, n.y)
+        };
         if found > 0 {
-            n.cargo = Cargo::Food;
+            n.cargo = if hunting { Cargo::Meat } else { Cargo::Food };
             n.carry += found;
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.made[0] += found as u32;
@@ -2851,7 +2905,7 @@ impl Game {
             }
         }
         // On to wherever there is more to find.
-        match self.roam(n.x, n.y, n.dest, n.id) {
+        match self.roam(n.x, n.y, n.dest, n.id, hunting) {
             Some(spot) => {
                 (n.tx, n.ty) = spot;
                 n.timer = FORAGE_TICKS;
