@@ -246,11 +246,7 @@ impl Session {
         }
         // Pinned, a star to click: starred, it is built before the rest.
         let rank = self.game.starred.iter().position(|&s| s == i);
-        let footer = match (pinned, rank) {
-            (true, None) => "THE STAR BUILDS IT FIRST - CLICK AGAIN TO CLOSE",
-            (true, Some(_)) => "CLICK AGAIN TO CLOSE",
-            _ => "CLICK TO PIN",
-        };
+        let footer = if pinned { "CLICK AGAIN TO CLOSE" } else { "CLICK TO PIN" };
         if let Some(k) = rank {
             tags.insert(0, (format!("PRIORITY {}", k + 1), GOOD));
         }

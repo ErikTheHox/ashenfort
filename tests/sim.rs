@@ -3218,6 +3218,30 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
+/// With a building in hand the wheel only zooms; R and F turn it 15
+/// degrees a press, onto those steps.
+#[test]
+fn the_wheel_zooms_and_r_turns() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{Input, Key, Session, Tool};
+    let mut session = Session::new(64, 66);
+    // (With no town hall, the hall is all there is to build.)
+    let c = session.game.world.size as f32 / 2.0;
+    session.game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
+    session.pick(Tool::Build(Kind::House));
+    assert!(session.tool == Tool::Build(Kind::House), "a house in hand");
+    let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    let (zoom, a0) = (session.cam.zoom, session.angle);
+    session.frame(&Input { mx: 240, my: 130, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!(session.cam.zoom != zoom && session.angle == a0, "zoomed, not turned: zoom {} -> {}, angle {}", zoom, session.cam.zoom, session.angle);
+    for _ in 0..2 {
+        session.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip(1)], ..Default::default() }, 0.0, &mut world, &mut ui);
+    }
+    assert!((session.angle - a0 - 2.0 * TURN_STEP).abs() < 1e-4, "two steps of 15 degrees: {}", session.angle);
+    session.frame(&Input { mx: 240, my: 130, keys: vec![Key::Flip(-1)], ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!((session.angle - a0 - TURN_STEP).abs() < 1e-4, "and one back");
+}
+
 /// The builders cheer only for the first building of its kind finished:
 /// two houses built one after the other, one cheer heard.
 #[test]

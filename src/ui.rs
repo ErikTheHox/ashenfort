@@ -1426,22 +1426,21 @@ enum Tip {
     Goods(Vec<Cargo>),
 }
 
-const HELP: [&str; 23] = [
+const HELP: [&str; 22] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
-    "MOUSE WHEEL                  ZOOM - OR TURN THE BUILDING IN HAND",
-    "CTRL + MOUSE WHEEL           ZOOM WHILE PLACING A BUILDING",
+    "MOUSE WHEEL                  ZOOM",
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - CLICK A TRADE TO MOVE IT UP",
     "BOTTOM ROW                   BUILD MENU BY CATEGORY - OR THE KEYS:",
     "H V P K ,                    HOUSE, WELL, FIRE PIT, TAVERN, MARKET",
     ". U O N B                    FARM, FORAGER, FISHING DOCK, MILL, BAKERY",
-    "L / C I Y                    WOODCUTTER, STONE, COAL, IRON MINE, SMITHY",
+    "L / C I Y                    FORESTER, STONE, COAL, IRON MINE, SMITHY",
     "G Z                          BARN, BRIDGE",
     "X                            REMOVE A BUILDING OR SITE",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
-    "R  F                         FLIP IT - OR TURN A QUARTER IF IT LOOKS THE SAME",
+    "R  F                         TURN IT 15 DEGREES - WITH SHIFT, FLIP IT",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
     "CLICK A COMPANY'S SOLDIERS   ITS ORDERS: HOLD GUARD ATTACK MOVE HOME JOIN",
@@ -1522,7 +1521,7 @@ pub struct Session {
     snap: bool,
     /// Facing of the building being placed, in radians. It is the player's to
     /// set, and stays as set from one building to the next.
-    angle: f32,
+    pub angle: f32,
     /// The building in hand is flipped side to side.
     mirror: bool,
     /// Where the mouse went down with a build tool: the building goes there,
@@ -1753,12 +1752,17 @@ impl Session {
                 }
                 Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
                 Key::Debug => self.debug = !self.debug,
+                // R and F turn the building in hand a step of TURN_STEP either
+                // way, onto those steps; with Shift, or for a wall or moat
+                // (which side faces the dead), they flip it side to side.
                 Key::Flip(way) => {
                     if let Tool::Build(kind) = self.tool {
-                        if kind.symmetric() {
-                            self.angle += way as f32 * std::f32::consts::FRAC_PI_2;
-                        } else {
+                        if kind.laid() || (input.shift && !kind.symmetric()) {
                             self.mirror = !self.mirror;
+                        } else {
+                            let a = self.angle / TURN_STEP;
+                            let base = if way > 0 { (a + 1e-3).floor() } else { (a - 1e-3).ceil() };
+                            self.angle = (base + way as f32) * TURN_STEP;
                         }
                     }
                 }
@@ -1900,24 +1904,14 @@ impl Session {
             }
         }
 
-        // While a building is being placed the wheel turns it, a sixteenth of a
-        // turn a notch, onto those steps - so after Q/E or a drag one notch
-        // squares it up again; with Ctrl, or with no building in hand, it zooms.
-        let placing = matches!(self.tool, Tool::Build(_));
-        let turning = placing && !input.ctrl;
-        if turning && input.wheel != 0 {
-            let step = std::f32::consts::PI / 8.0;
-            let a = self.angle / step;
-            let base = if input.wheel > 0 { (a + 1e-3).floor() } else { (a - 1e-3).ceil() };
-            self.angle = (base + input.wheel as f32) * step;
-        }
+        // (The wheel only zooms: R and F turn a building in hand.)
         // A company picked: a right press starts drawing out its line.
         let pressed_right = input.right_down && !self.right_was_down;
         if pressed_right && self.tool == Tool::None && !over_ui && self.picked.is_some() {
             let m = if self.magnified { 2 } else { 1 };
             self.form_from = Some(self.cam.to_world(vw / m, vh / m, wmx / m as i32, wmy / m as i32));
         }
-        self.move_camera(input, (wmx, wmy), if turning { 0 } else { input.wheel }, dt, vw, vh);
+        self.move_camera(input, (wmx, wmy), input.wheel, dt, vw, vh);
 
         // Tool under the cursor. Magnified, the world is drawn into a frame
         // half the size, so its pixels and the cursor's are halved too.
