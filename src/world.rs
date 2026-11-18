@@ -128,6 +128,8 @@ pub const M_SILO: u8 = 82;
 /// The living go round it as round a site; the dead walk through.
 pub const M_TRENCH: u8 = 83;
 pub const M_SPOIL: u8 = 84;
+/// Lime water in a tannery's barrel: white.
+pub const M_LIME: u8 = 85;
 pub const M_RUST: u8 = 86;
 /// Bee hives: the box, and its lid.
 pub const M_HIVE: u8 = 88;
@@ -167,10 +169,7 @@ pub const M_MOAT: u8 = 109;
 /// A storage yard's trodden floor: open all round, stood on to fetch and
 /// stack, but dear to walk across, so nobody takes a way through it.
 pub const M_YARD: u8 = 110;
-/// A tannery's dye pits: lime white, red, ochre, brown and indigo.
-pub const M_DYE: u8 = 111;
-pub const DYES: u8 = 5;
-pub const MATERIALS: usize = 116;
+pub const MATERIALS: usize = 111;
 
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]

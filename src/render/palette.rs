@@ -193,6 +193,7 @@ impl Pal {
         mat[M_SILO as usize + 1] = [150, 130, 94];
         mat[M_SPOIL as usize] = [158, 154, 146];
         mat[M_SPOIL as usize + 1] = [108, 104, 100];
+        mat[M_LIME as usize] = [222, 218, 206];
         mat[M_RUST as usize] = [176, 104, 66];
         mat[M_RUST as usize + 1] = [124, 70, 50];
         mat[M_HIVE as usize] = [222, 190, 96];
@@ -201,9 +202,6 @@ impl Pal {
         mat[M_VAT as usize] = [184, 110, 64];
         mat[M_PADDOCK as usize] = [112, 104, 64];
         mat[M_YARD as usize] = [112, 104, 64];
-        for (k, c) in [[212, 208, 192], [158, 40, 36], [196, 148, 58], [118, 76, 46], [66, 70, 118]].into_iter().enumerate() {
-            mat[M_DYE as usize + k] = c;
-        }
         mat[M_BARREL as usize] = [92, 66, 44];
         mat[M_BARREL as usize + 1] = [146, 110, 70];
         mat[M_LINE as usize] = [150, 146, 136];

@@ -573,17 +573,14 @@ const ARROW_SUPPLY: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 const ARCHERY: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 18.5, 9.0)];
 // A leatherworker's: a workshop, and a frame where hides are stretched.
 // Before the frame, the work floor: two tanning pits and the scraping beam.
-// The tannery: a long plank shed; three great vats in a row on the work
-// floor - the lime vat first, then two of tan liquor; and across the shed a
-// frame of hides stretched to dry.
-const TANNERY: [Part; 6] = [
-    rect(0.0, 0.0, 10.5, 7.5),
-    disc(17.0, -9.5, 5.0),
-    disc(17.0, 1.0, 5.0),
-    disc(17.0, 11.5, 5.0),
-    rect(-15.5, 0.0, 4.5, 6.5),
-    rect(20.0, 1.0, 9.0, 16.5),
-];
+// The tannery: a long plank shed; on the work floor six barrels in three
+// pairs - lime water (white), then red and brown tan liquor
+// (`TANNERY_BARRELS`); and across the shed a frame of hides stretched to dry.
+const TANNERY: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(-15.5, 0.0, 4.5, 6.5), rect(20.0, 1.0, 9.0, 16.5)];
+/// The tannery's barrels on its work floor, in the floor's own terms, and
+/// what each holds: a pair of each, in the order the hides go through them.
+const TANNERY_BARRELS: [((f32, f32), u8); 6] =
+    [((-5.5, -10.5), M_LIME), ((-0.5, -10.5), M_LIME), ((-5.5, 0.0), M_BANNER), ((-0.5, 0.0), M_BANNER), ((-5.5, 10.5), M_RUST + 1), ((-0.5, 10.5), M_RUST + 1)];
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -877,7 +874,7 @@ impl Kind {
         match self {
             Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Leatherworker | Kind::Mill | Kind::Bakery => Some(2),
             Kind::Brewery => Some(3),
-            Kind::Tannery => Some(5),
+            Kind::Tannery => Some(2),
             Kind::Arrowsmith => Some(1),
             _ => None,
         }
@@ -920,7 +917,7 @@ impl Kind {
             Kind::Bakery | Kind::Brewery => Some(5.0),
             Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
             Kind::Carpenter => Some(8.0),
-            // (On the side away from the vats: the way round to them stays clear.)
+            // (On the side away from the barrels: the way round to them stays clear.)
             Kind::Tannery => Some(-8.0),
             _ => None,
         }
@@ -1103,7 +1100,7 @@ impl Pose {
     pub fn route(&self) -> &'static [(f32, f32)] {
         match (self.kind, self.layout()) {
             (Kind::Arrowsmith, _) => &[(-12.0, 9.0)],
-            // Round the last vat to the tannery's floor.
+            // Round the last barrels to the tannery's floor.
             (Kind::Tannery, _) => &[(24.0, 21.0)],
             (Kind::Smithy, 1) => &[(24.0, 9.5)],
             // Out before the door, round the stable's side and behind it to
@@ -1935,21 +1932,26 @@ impl Pose {
             (Kind::Leatherworker, _) => {
                 if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_RUST }
             }
-            // The tannery: a plank shed; a frame of hides drying; and the
-            // work floor, a honeycomb of round clay pits, each a dye of its
-            // own - lime white, red, ochre, brown, indigo.
+            // The tannery: a plank shed; a frame of hides drying; the floor,
+            // with the scraping beam and the six barrels - staves lit on the
+            // side toward the light, open at the top on what each holds.
             (Kind::Tannery, 0) => gable_u(3),
-            (Kind::Tannery, 1..=3) => {
-                let centre = [(17.0, -9.5), (17.0, 1.0), (17.0, 11.5)][part - 1];
-                tan_pit(pu + centre.0, pv + centre.1, lit, self.x as u32 ^ self.y as u32)
-            }
-            (Kind::Tannery, 4) => {
+            (Kind::Tannery, 1) => {
                 if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_HIDE }
             }
-            (Kind::Tannery, _) => match (pu.round() as i32, pv.round() as i32) {
-                (5..=8, -5) => M_LOGS,
-                _ => tan_pit(pu + 20.0, pv + 1.0, lit, self.x as u32 ^ self.y as u32),
-            },
+            (Kind::Tannery, _) => {
+                let barrel = TANNERY_BARRELS.iter().find(|((bu, bv), _)| (pu - bu).powi(2) + (pv - bv).powi(2) < 6.25);
+                match barrel {
+                    Some(&((bu, bv), _)) if (pu - bu).powi(2) + (pv - bv).powi(2) >= 2.5 => {
+                        if ((pu - bu) * right + (pv - bv) * front) > 0.0 { M_BARREL + 1 } else { M_BARREL }
+                    }
+                    Some(&(_, inside)) => inside,
+                    None => match (pu.round() as i32, pv.round() as i32) {
+                        (5..=8, -5) => M_LOGS,
+                        _ => M_YARD,
+                    },
+                }
+            }
             // The bowmen's range: trodden earth, three straw targets at the back.
             (Kind::Archery, _) => {
                 let ring = ((pu - (pu / 12.0).round() * 12.0).powi(2) + (pv + 5.0).powi(2)).sqrt();
@@ -3067,41 +3069,5 @@ impl Building {
             Some(p) => p.stamp(world, 1.0),
             None => self.pose.stamp(world, self.style, 1.0, self.slots()),
         }
-    }
-}
-
-/// A pixel of a tannery's work floor, in the building's own coordinates:
-/// along the shed's side a honeycomb of round pits 6.5 px apart in two
-/// staggered columns, each with a clay rim (lit toward the light) and a dye
-/// of its own; beyond them the walkway the tanners go round on, and the end
-/// toward the door left open, trodden floor like the ground between pits.
-fn tan_pit(u: f32, v: f32, lit: bool, seed: u32) -> u8 {
-    // Past the walkway, a smaller column against the floor's far edge.
-    if u > 24.9 {
-        let row = ((v + 11.0) / 5.0).round();
-        let cv = -11.0 + row * 5.0;
-        let d2 = if cv > 10.0 { f32::MAX } else { (u + 0.5 - 27.5).powi(2) + (v + 0.5 - cv).powi(2) };
-        return if d2 < 3.2 {
-            M_DYE + (hash2(2, row as i32 as u32, seed) % DYES as u32) as u8
-        } else if d2 < 6.0 {
-            if lit { M_VAT } else { M_RUST + 1 }
-        } else {
-            M_YARD
-        };
-    }
-    if u > 21.8 {
-        return M_YARD;
-    }
-    let col = ((u - 12.0) / 6.5).round().clamp(0.0, 1.0);
-    let shift = if col == 1.0 { 3.25 } else { 0.0 };
-    let row = ((v + 12.5 - shift) / 6.5).round();
-    let (cu, cv) = (12.0 + col * 6.5, -12.5 + shift + row * 6.5);
-    let d2 = if cv > 10.0 { f32::MAX } else { (u + 0.5 - cu).powi(2) + (v + 0.5 - cv).powi(2) };
-    if d2 < 6.0 {
-        M_DYE + (hash2(col as i32 as u32, row as i32 as u32, seed) % DYES as u32) as u8
-    } else if d2 < 10.5 {
-        if lit { M_VAT } else { M_RUST + 1 }
-    } else {
-        M_YARD
     }
 }
