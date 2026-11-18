@@ -1606,4 +1606,5 @@ lets work on the Finish the buildings-life plan.
 2026-11-18 09:08 UTC  PR #45: Towers, phase 4: a tower's own crew, bowmen posted by it, towers on walls
 2026-11-18 09:14 UTC  PR #46: World gen phase 4: four kinds of map
 2026-11-18 09:28 UTC  PR #47: Chat history: GUARD stays the default; PR #45
+2026-11-18 09:45 UTC  PR #48: Buildings life, phase 2 rest: brewery, arrowsmith, mill, well, gravedigger
 2026-11-18 09:52 UTC  PR #49: Town plan: research, options and decisions

@@ -85,7 +85,10 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
                 // The tavern is never dark.
                 Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 44.0, 1.0),
                 // A baker's oven burns through the night.
-                Kind::Bakery => (b.pose.x - b.pose.dx * 15.0, b.pose.y - b.pose.dy * 15.0, 28.0, 0.7),
+                Kind::Bakery => {
+                    let (x, y) = b.pose.chimney_point().unwrap_or((b.pose.x, b.pose.y));
+                    (x, y, 28.0, 0.7)
+                }
                 // A forge glows through the night, on its own side of the
                 // workshop (mirrored with it); and a smelter's furnace.
                 Kind::Smithy | Kind::Weaponsmith | Kind::Smelter => {

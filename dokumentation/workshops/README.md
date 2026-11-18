@@ -21,5 +21,12 @@ From the `workfloors` scenario, kept in stock:
   bench along its far side, an arrowsmith whittling.
 - `floors_mill.png` - the mill's sack bay before its shed, a miller at it; the other is indoors.
 - `floors_well.png` - the well keepers at the windlass and the barrel.
+- `floors_brewery3.png` - the brewery's other layout: three vats in a row on a longer floor.
+- `floors_lane.png` - the arrowsmith's other layout: a test lane out before the lean-to, the
+  straw butt at its end.
+- `floors_smithy_beyond.png` - the smithy's other layout: the work yard beyond the forge, turned
+  so the anvil faces the forge.
+- `floors_bakery.png` - the bakery: the oven beside the bakehouse (no longer behind it), its floor
+  with the firewood, the kneading table and the cooling rack, a baker at work.
 
 Built in phases 1 and 2 of `dokumentation/buildings-life-plan.md` (2026-11-18).

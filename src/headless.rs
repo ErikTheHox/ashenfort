@@ -484,17 +484,22 @@ pub fn run(args: &Args) {
             // going in at the door) and the well's windlass.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
-            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 120.5, dx: 0.0, dy: 1.0 });
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 100.5, dx: 0.0, dy: 1.0 });
             for (k, x) in [150.5, 180.5, 330.5, 360.5].into_iter().enumerate() {
-                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 70.5 + (k % 2) as f32 * 4.0, dx: 0.0, dy: 1.0 });
+                let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 50.5 + (k % 2) as f32 * 4.0, dx: 0.0, dy: 1.0 });
             }
             // (A bowmen's garrison, so that arrows are wanted.)
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Archery, x: 430.5, y: 200.5, dx: 0.0, dy: 1.0 });
+            // (A span past its layouts keeps the layout given: 2 is the first, 3 the second.)
             let shops = [
-                Pose { mirror: false, span: 0, kind: Kind::Brewery, x: 150.5, y: 260.5, dx: 0.0, dy: 1.0 },
-                Pose { mirror: false, span: 0, kind: Kind::Arrowsmith, x: 300.5, y: 260.5, dx: 0.0, dy: 1.0 },
-                Pose { mirror: false, span: 0, kind: Kind::Mill, x: 150.5, y: 380.5, dx: 0.0, dy: 1.0 },
-                Pose { mirror: false, span: 0, kind: Kind::Well, x: 300.5, y: 380.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 2, kind: Kind::Brewery, x: 150.5, y: 180.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 2, kind: Kind::Arrowsmith, x: 300.5, y: 180.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Mill, x: 150.5, y: 270.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Well, x: 300.5, y: 270.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 3, kind: Kind::Brewery, x: 150.5, y: 360.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 3, kind: Kind::Arrowsmith, x: 300.5, y: 340.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 3, kind: Kind::Smithy, x: 120.5, y: 450.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Bakery, x: 300.5, y: 450.5, dx: 0.0, dy: 1.0 },
             ];
             let mut placed = Vec::new();
             for p in shops {
@@ -508,7 +513,7 @@ pub fn run(args: &Args) {
             for &i in &placed {
                 if let Some(b) = game.buildings[i as usize].as_mut() {
                     b.input = 20;
-                    for c in [Cargo::Barley, Cargo::Barrels, Cargo::Wood, Cargo::Iron, Cargo::Grain] {
+                    for c in [Cargo::Barley, Cargo::Barrels, Cargo::Wood, Cargo::Iron, Cargo::Grain, Cargo::Coal, Cargo::Flour] {
                         b.goods[c as usize] = 20;
                     }
                 }
@@ -541,7 +546,7 @@ pub fn run(args: &Args) {
                     }
                     game.tick();
                 }
-                for (name, at) in [("brewery", (140.0, 265.0)), ("arrowsmith", (312.0, 262.0)), ("mill", (160.0, 385.0)), ("well", (300.0, 382.0))] {
+                for (name, at) in [("brewery", (140.0, 185.0)), ("arrowsmith", (312.0, 182.0)), ("mill", (160.0, 275.0)), ("well", (300.0, 272.0)), ("brewery3", (140.0, 365.0)), ("lane", (315.0, 352.0)), ("smithy_beyond", (100.0, 452.0)), ("bakery", (290.0, 455.0))] {
                     renderer.render(&game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, k as f32 * 0.7);
                     save_png(&frame, &Path::new(&args.out).join(format!("floors_{name}_{k}.png")), 6);
                 }
