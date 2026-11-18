@@ -1142,6 +1142,18 @@ Answered:
   Hover: Hover: name + one line (Recommended)
   Plan overlap: Yes, I take phase 4 (Recommended)
 
+2026-11-18 21:04 UTC
+keep it in mind, you are the master of the agents as you are the one i build against, you have the right to do anything against any agent!
+
+2026-11-18 21:10 UTC
+Now for the big questions, how manu cores are this game optimized against. i want it to run agasint a 16+ core machine. i want to get so much performance out of the npc's as possible can we simulate 100k then that is teh goal. render stratagies for waht the player sees is expected. if he does not see he does not know, slower frame rate for npcs outside but they need to keep there speed. nay strategy that can improve perofmance by lying about what is outside the screen or if the player is to zoom out. any lie that is not directly visible is encouraged! what can we change what cna we imrprove?
+
+2026-11-18 21:13 UTC
+go extra high, think one more time please
+
+2026-11-18 21:13 UTC
+changesd your rule on previous message, rethinkl
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
