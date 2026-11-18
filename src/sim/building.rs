@@ -460,6 +460,11 @@ const MARKET: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A hut on the bank, a deck of planks behind it toward the water, and a
 // short pier out from the deck.
 const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
+// Or with a smokehouse on the bank beside the hut, where it stands on dry
+// ground.
+const DOCK_SMOKE: [Part; 4] = [DOCK[0], DOCK[1], DOCK[2], rect(SMOKEHOUSE.0, SMOKEHOUSE.1, 4.0, 4.0)];
+/// Where a dock's smokehouse is, in its own terms.
+const SMOKEHOUSE: (f32, f32) = (16.5, 1.0);
 // A workshop with a square forge at its side.
 // The workshop, its forge at the side, and the work yard before the forge
 // (`FORGE_SPOTS`).
@@ -670,7 +675,7 @@ impl Kind {
     pub fn layouts(self) -> u8 {
         match self {
             Kind::Farm => FARM_LAYOUTS.len() as u8,
-            Kind::Brewery | Kind::Arrowsmith | Kind::Smithy => 2,
+            Kind::Brewery | Kind::Arrowsmith | Kind::Smithy | Kind::Dock => 2,
             _ => 1,
         }
     }
@@ -976,6 +981,7 @@ impl Pose {
                 (Kind::Brewery, 1) => &BREWERY_3,
                 (Kind::Arrowsmith, 1) => &ARROWSMITH_LANE,
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
+                (Kind::Dock, 1) => &DOCK_SMOKE,
                 _ => self.kind.parts(),
             }
         }
@@ -1120,6 +1126,10 @@ impl Pose {
     /// mirrored with it, and on a cottage, over its own chimney (which side
     /// that is goes by its shape).
     pub fn chimney_point(&self) -> Option<(f32, f32)> {
+        // (A dock's smoke rises from its smokehouse, if it has one.)
+        if self.kind == Kind::Dock {
+            return (self.layout() == 1).then(|| self.world(SMOKEHOUSE.0, SMOKEHOUSE.1));
+        }
         let (u, v) = self.kind.chimney()?;
         if self.kind == Kind::House {
             let (shape, flip) = self.house_shape();
@@ -1861,6 +1871,11 @@ impl Pose {
             // The fishers' hut; the deck, its planks laid along the shore;
             // and the pier, planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
+            // The smokehouse: a little shed of dark planks, its smoke hole in
+            // the middle of the roof.
+            (Kind::Dock, 3) => {
+                if pu.abs() < 1.0 && pv.abs() < 1.0 { M_CHIMNEY } else { gable_u(3) }
+            }
             // The deck and the pier: planks, walked on like a bridge's, so the
             // fishers go out along them to their boats.
             (Kind::Dock, _) => C_BRIDGE,
@@ -1940,7 +1955,8 @@ impl Pose {
             wet |= is_water(world.ground[i]);
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
-            let pier = dock && !self.parts()[0].holds(u, v, 0.0);
+            // (Its deck and pier, not its hut nor its smokehouse.)
+            let pier = dock && self.parts()[1..3].iter().any(|p| p.holds(u, v, 0.0)) && !self.parts()[0].holds(u, v, 0.0);
             // (A tower may be set on a wall: the wall under it is cut away.)
             let ours = fort && (is_wall(world.cover[i]) || world.cover[i] == M_MOAT) || self.kind == Kind::Tower && is_wall(world.cover[i]) && world.cover[i] != M_GATE;
             if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) {

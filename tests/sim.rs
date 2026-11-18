@@ -4051,3 +4051,35 @@ fn breeders_go_round_by_the_pen_gate() {
     assert!(in_pen, "into the pen");
     assert!(out_front, "and back out to the front");
 }
+
+/// A dock may have a smokehouse on the bank beside its hut - on dry ground
+/// only: where it would stand in the water, that layout is refused and the
+/// plain dock chosen. Its smoke rises from the smokehouse.
+#[test]
+fn a_dock_smokehouse_stands_on_the_bank() {
+    let shore = |seed: u64, water_beside: bool| {
+        let mut w = World::blank(512);
+        for y in 0..512usize {
+            for x in 0..512usize {
+                if y < 380 || (water_beside && x < 246 && y < 420) {
+                    w.ground[y * 512 + x] = G_WATER;
+                }
+            }
+        }
+        let mut game = Game::with_world(w, seed);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 256.0, 470.0, 0.0, 1.0)).unwrap();
+        game
+    };
+    let smoky = Pose { span: 1 + Kind::Dock.layouts(), ..pose(Kind::Dock, 256.5, 397.5, 0.0, 1.0) };
+    let mut game = shore(112, false);
+    let d = game.place_built(smoky).unwrap();
+    let p = game.buildings[d as usize].as_ref().unwrap().pose;
+    assert_eq!(p.layout(), 1, "the dock with its smokehouse");
+    let (sx, sy) = p.chimney_point().expect("a smokehouse's smoke");
+    assert!(!is_water(game.world.ground[game.world.idx(sx as usize, sy as usize)]), "on dry ground");
+    let game = shore(113, true);
+    assert!(game.check_place(&smoky).is_err(), "no smokehouse in the water");
+    let plain = game.fit_layout(pose(Kind::Dock, 256.5, 397.5, 0.0, 1.0));
+    assert!(plain.layout() == 0 && game.check_place(&plain).is_ok(), "the plain dock there");
+}

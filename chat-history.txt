@@ -1621,3 +1621,4 @@ horse farm next and smokehouse, and start the mines as well
 2026-11-18 09:57 UTC  PR #50: Buildings life, phase 3: layouts for smithy, brewery, arrowsmith; the bakery's side oven; tanning pits
 2026-11-18 10:03 UTC  PR #51: Buildings life, phase 4: stock you can see
 2026-11-18 10:33 UTC  PR #52: Buildings life: the dock's nets and winter boats; the last piles
+2026-11-18 11:01 UTC  PR #53: Buildings life: the horse farm's pen gate and the breeders' round

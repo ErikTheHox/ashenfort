@@ -100,6 +100,8 @@ impl Particles {
             let Some((x, y)) = p.chimney_point() else { continue };
             let rate = match b.kind() {
                 Kind::FirePit if b.heat > 0 => 9.0,
+                // A smokehouse smokes while there is a catch to smoke.
+                Kind::Dock if b.made[0] > 0 && game.clock.season() != crate::time::WINTER => 3.0,
                 Kind::CampFire if b.heat > 0 => 5.0,
                 Kind::TownHall | Kind::Tavern | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Brewery => 3.0,
                 // A burning kiln smoulders, thick and steady, for days.
