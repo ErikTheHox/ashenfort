@@ -1231,7 +1231,7 @@ merge this in and another bot been editing the token usage file
 2026-11-17 12:50 UTC
 update what the chat history been into this file chat-history.txt should already be some from an other agent session. its to keep track of whats been done and when, so later can create a short blog message about it
 
-== Session 531b34f1 (2026-11-17) ==
+== Session 531b34f1 (2026-11-17 to 2026-11-18) ==
 
 2026-11-17 07:55 UTC
 list game project i have in git
@@ -1320,6 +1320,12 @@ Also save down prompts i have given into a chat-history.txt just do what you hav
 
 2026-11-17 12:46 UTC
 then merge it
+
+2026-11-18 08:01 UTC
+pull in latest version of the game
+
+2026-11-18 08:01 UTC
+and then read the CLAUDE faile for instructions
 
 == Session b1c600d5 (2026-11-17) ==
 
