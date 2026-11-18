@@ -37,6 +37,47 @@ pub fn save_png(frame: &Frame, path: &Path, scale: usize) {
     println!("wrote {}", path.display());
 }
 
+/// The whole map at a glance, a pixel for each RELIEF_CELL square: its
+/// ground (water, a stream or an old road if any runs through it), darker
+/// under trees, lighter the higher the land.
+pub fn atlas(w: &World, path: &Path) {
+    use crate::world::*;
+    let c = RELIEF_CELL;
+    let n = w.size / c;
+    let mut f = Frame::new(n, n);
+    for cy in 0..n {
+        for cx in 0..n {
+            let mid = w.idx(cx * c + c / 2, cy * c + c / 2);
+            let mut g = w.ground[mid];
+            for y in cy * c..cy * c + c {
+                for x in cx * c..cx * c + c {
+                    let h = w.ground[y * w.size + x];
+                    if is_water(h) || (h == G_DITCH && !is_water(g)) || (h == G_ROAD && passable(g)) {
+                        g = h;
+                    }
+                }
+            }
+            let col: [f32; 3] = match g {
+                G_MOUNTAIN => [150.0, 150.0, 160.0],
+                G_SEA | G_DEEP => [30.0, 60.0, 100.0],
+                G_WATER => [50.0, 95.0, 145.0],
+                G_DITCH => [110.0, 160.0, 190.0],
+                G_MARSH => [85.0, 105.0, 75.0],
+                G_ROCK | G_COAL | G_IRON | G_GRAVEL => [125.0, 115.0, 105.0],
+                G_SAND => [200.0, 190.0, 140.0],
+                G_ROAD => [190.0, 130.0, 70.0],
+                G_GRASS_DRY => [140.0, 140.0, 75.0],
+                G_DIRT => [130.0, 100.0, 70.0],
+                _ => [75.0, 125.0, 55.0],
+            };
+            let tree = if w.canopy[mid] != 0 && passable(g) && g != G_ROAD { 0.75 } else { 1.0 };
+            let lit = tree * (0.75 + 0.6 * w.relief[cy * n + cx] as f32 / 255.0);
+            f.px[cy * n + cx] = [(col[0] * lit).min(255.0) as u8, (col[1] * lit).min(255.0) as u8, (col[2] * lit).min(255.0) as u8, 255];
+        }
+    }
+    save_png(&f, path, 1);
+}
+
 /// Renders one view of the game and saves it.
 pub fn shot(game: &Game, renderer: &mut Renderer, x: f32, y: f32, zoom: i32, name: &str, out: &str) {
     let mut frame = Frame::new(480, 270);
@@ -54,6 +95,7 @@ pub fn run(args: &Args) {
     let c = args.size as f32 / 2.0;
     match args.scenario.as_str() {
         "map" => {
+            atlas(&game.world, &Path::new(&args.out).join("map_atlas.png"));
             for zoom in ZOOMS {
                 shot(&game, &mut renderer, c, c, zoom, &format!("map_z{zoom}"), &args.out);
             }
@@ -70,11 +112,18 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, (ax + bx) / 2.0, (ay + by) / 2.0, 2, &format!("map_old_bridge_{k}"), &args.out);
             }
             println!("old roads: {} bridges", bridges.len());
-            // The ways into the valley, close up and from a little further out, at midsummer.
+            // The highest mountain, close up and from a little further out, at midsummer.
             game.clock.tick = (SEASON_DAYS as u64 * 3 / 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
-            for (k, &((x, y), _)) in game.world.ways_in.clone().iter().enumerate() {
-                shot(&game, &mut renderer, x, y, 1, &format!("map_way_{k}"), &args.out);
-                shot(&game, &mut renderer, x, y, 4, &format!("map_way_{k}_z4"), &args.out);
+            let w = &game.world;
+            let top = (0..w.relief.len()).max_by_key(|&c| (w.relief[c], std::cmp::Reverse(c))).unwrap_or(0);
+            let cells = w.size / crate::world::RELIEF_CELL;
+            let (x, y) = (((top % cells) as f32 + 0.5) * crate::world::RELIEF_CELL as f32, ((top / cells) as f32 + 0.5) * crate::world::RELIEF_CELL as f32);
+            shot(&game, &mut renderer, x, y, 1, "map_peak", &args.out);
+            shot(&game, &mut renderer, x, y, 4, "map_peak_z4", &args.out);
+            // The heads of the first two fjords, where each ends in a point.
+            for (k, &(x, y)) in game.world.fjord_heads.clone().iter().take(2).enumerate() {
+                shot(&game, &mut renderer, x, y, 1, &format!("map_fjord_{k}"), &args.out);
+                shot(&game, &mut renderer, x, y, 4, &format!("map_fjord_{k}_z4"), &args.out);
             }
             // How much of the land is what.
             let w = &game.world;

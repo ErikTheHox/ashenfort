@@ -6,6 +6,9 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
 
 ## Working rules (the owner's)
 
+- **Done means merged.** When an agent finishes a task it merges its branch into `main` and
+  deletes the branch (local and remote) once nothing more is on it, so work always starts from a
+  clean state.
 - **Branches.** Never commit on `main`. Work on a feature branch, commit as soon as a change is
   done (the owner's `resetRepos` script wipes uncommitted work under `~/dev`). When a piece of
   work is done - tests pass, docs and logs updated - push, open the PR and merge it without
@@ -47,7 +50,7 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
 ## Build, run, test
 
 - `cargo build --release`; `cargo test --release` (sim tests in `tests/sim.rs`, plus
-  `tests/old_roads.rs` and `tests/valley.rs` on generated maps, about 30 s each).
+  `tests/old_roads.rs` and `tests/land.rs` on generated maps, about 25 and 10 s).
 - Windows build: `cargo xwin build --release --target x86_64-pc-windows-msvc` (only on the
   owner's machine; this VM has no `xwin`).
 - Look at changes, do not guess: `./target/release/final-defense --headless --scenario NAME --out

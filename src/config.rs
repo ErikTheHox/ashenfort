@@ -615,8 +615,6 @@ pub const ARROW_HIT: f32 = 3.0;
 /// time in the second year, half in the third...).
 pub const RAID_GROUP: u32 = 4;
 pub const RAID_DISTANCE: f32 = 1500.0;
-/// In a valley the dead come from RAID_OUT beyond one of its ways in.
-pub const RAID_OUT: f32 = 700.0;
 pub const RAID_DAYS: u32 = 3;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
