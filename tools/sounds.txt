@@ -26,7 +26,7 @@ smash|2.5|0|a small wooden house smashed apart, splintering timber and a collaps
 alight|2|0|fire catching on a wooden building, a whoosh of flames igniting and crackling
 finished|2.5|0|a small group of medieval villagers giving a short cheer outdoors
 # Town life: ambience beds that loop, faded by what is on screen and the hour (audio.rs):
-amb_town_day|20|1|ambience of a small medieval village by day heard from above, distant murmuring voices, footsteps on dirt, a far cart creaking, a hen clucking now and then, no music
+amb_town_day|20|1|ambience of a small medieval village by day heard from above, distant murmuring voices, footsteps on dirt, a far cart creaking, a wooden door now and then, no animals, no birds, no music
 amb_town_night|20|1|ambience of a quiet medieval village at night, crickets, a faint murmur of voices from a distant tavern, a soft crackling fire far away, no music
 amb_forest_day|20|1|ambience of a northern forest by day, birdsong, wind softly in the leaves, no music
 amb_forest_night|20|1|ambience of a dark forest at night, crickets, a far owl now and then, light wind in the trees, no music
@@ -45,7 +45,5 @@ scythe_1|0.8|0|a single scythe swish cutting through tall dry grass
 spade_1|0.8|0|a spade driven into soft earth and a spadeful lifted, one crunchy dig
 fork_1|0.8|0|a pitchfork lifting a forkful of hay, a soft rustle
 # Animals now and then by the town:
-hen_1|1.2|0|a few hens clucking outdoors, close by
-dog_1|1.2|0|a village dog barking twice in the distance
 cow_1|2|0|a single cow mooing in a field, slightly distant
 sheep_1|1.5|0|a sheep bleating once in a field

@@ -254,6 +254,10 @@ pub(super) struct Now {
     /// When people leave their porches and go in for the night.
     bed: f32,
     deep_snow: bool,
+    /// Those of groups on the road far enough from the town to camp: their
+    /// group, and where they are (`group_ahead`; the villagers are out of
+    /// `Game::npcs` while they step).
+    road: Vec<(u32, f32, f32)>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -515,6 +519,7 @@ impl Game {
             sleep,
             bed: (sleep + PORCH_TIME).min(0.97),
             deep_snow: self.clock.snow() > 0.5,
+            road: self.npcs.iter().filter(|m| m.party > 0 && matches!(m.state, State::Arrive | State::Leave) && self.far_from_town(m)).map(|m| (m.party, m.x, m.y)).collect(),
         };
         self.pantry_spare = self.edible() > self.npcs.len() as u32 * PANTRY_DAYS;
         // By day, a spot chosen for a camp nobody came to is forgotten.
@@ -674,7 +679,45 @@ impl Game {
     /// CAMP_STOP: nobody walks far to it - those further on at dark camp
     /// where they are.
     fn party_camp(&self, n: &Npc) -> Option<usize> {
-        self.camps.iter().position(|c| c.party == n.party && (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP)
+        self.camps.iter().position(|c| (c.party == n.party || (n.party > 0 && c.guests.contains(&n.party))) && (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP)
+    }
+
+    /// How far a point is from the map's nearest edge.
+    fn edge_room(&self, x: f32, y: f32) -> f32 {
+        let size = self.world.size as f32;
+        x.min(y).min(size - x).min(size - y)
+    }
+
+    /// Another group's camp within CAMP_JOIN that is further from the map's
+    /// edge than this one of a group is, and that they can walk straight to
+    /// (the nearest such): they join it, as its guests - unless their own
+    /// group has camped already.
+    fn join_camp(&mut self, n: &Npc) -> Option<usize> {
+        if n.party == 0 || self.camps.iter().any(|c| c.party == n.party && c.people > 0) {
+            return None;
+        }
+        let edge = self.edge_room(n.x, n.y);
+        let away = |c: &Camp| (c.x - n.x).hypot(c.y - n.y);
+        let k = (0..self.camps.len())
+            .filter(|&k| {
+                let c = &self.camps[k];
+                c.party != n.party && away(c) < CAMP_JOIN && self.edge_room(c.x, c.y) > edge && (c.guests.contains(&n.party) || c.guests.contains(&0)) && self.clear_walk((n.x, n.y), (c.x, c.y))
+            })
+            .min_by(|&a, &b| away(&self.camps[a]).total_cmp(&away(&self.camps[b])))?;
+        let c = &mut self.camps[k];
+        if !c.guests.contains(&n.party) {
+            let free = c.guests.iter().position(|&g| g == 0)?;
+            c.guests[free] = n.party;
+        }
+        Some(k)
+    }
+
+    /// Another group on the road (`Now::road`) within CAMP_JOIN, further
+    /// from the map's edge: this one's will join its camp rather than look
+    /// for a clearing of its own.
+    fn group_ahead(&self, n: &Npc, road: &[(u32, f32, f32)]) -> bool {
+        let edge = self.edge_room(n.x, n.y);
+        n.party > 0 && road.iter().any(|&(party, x, y)| party != n.party && (x - n.x).hypot(y - n.y) < CAMP_JOIN && self.edge_room(x, y) > edge)
     }
 
     /// Crown pixels on the ground a camp at (x, y) would take, counted every
@@ -698,7 +741,16 @@ impl Game {
     /// either side of it, where it can walk straight to from the road. The
     /// first found is the group's camp. True once this one of it is within
     /// CAMP_STOP of it: they stop there, the others as they come by.
-    fn look_for_camp(&mut self, n: &Npc) -> bool {
+    fn look_for_camp(&mut self, n: &Npc, road: &[(u32, f32, f32)]) -> bool {
+        // Another group's camp near, further from the edge: they go to it;
+        // another group near, further from the edge, not camped yet: they
+        // wait for it to.
+        if self.join_camp(n).is_some() {
+            return true;
+        }
+        if self.group_ahead(n, road) {
+            return false;
+        }
         if let Some(c) = self.camps.iter().find(|c| c.party == n.party && c.trees == 0) {
             return (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP;
         }
@@ -719,7 +771,7 @@ impl Game {
             for off in [0.0, 20.0, -20.0, CAMP_ASIDE, -CAMP_ASIDE] {
                 let spot = (p.0 + side.0 * off, p.1 + side.1 * off);
                 if self.open_px(spot.0, spot.1) && self.clear_walk(p, spot) && self.trees_on(spot.0, spot.1) == 0 {
-                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0 });
+                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3] });
                     return (spot.0 - n.x).hypot(spot.1 - n.y) < CAMP_STOP;
                 }
             }
@@ -763,10 +815,16 @@ impl Game {
     }
 
     /// Stops for the night: at the group's camp - or the clearing found for
-    /// it - if there is one near, else a new one where they are: the spot
-    /// with fewest trees within CAMP_ASIDE that they can walk straight to.
-    fn make_camp(&mut self, n: &mut Npc) {
-        let k = self.party_camp(n).unwrap_or_else(|| {
+    /// it - if there is one near, else at another group's to join
+    /// (`join_camp`), else a new one where they are: the spot with fewest
+    /// trees within CAMP_ASIDE that they can walk straight to. With a group
+    /// ahead not camped yet (`group_ahead`), they walk on until it has.
+    fn make_camp(&mut self, n: &mut Npc, road: &[(u32, f32, f32)]) {
+        let joined = self.party_camp(n).or_else(|| self.join_camp(n));
+        if joined.is_none() && self.group_ahead(n, road) {
+            return;
+        }
+        let k = joined.unwrap_or_else(|| {
             let mut best = (self.trees_on(n.x, n.y), n.x, n.y);
             for r in [CAMP_ASIDE / 2.0, CAMP_ASIDE] {
                 for &(ux, uy) in super::camp::ROUND.iter().step_by(2) {
@@ -779,7 +837,7 @@ impl Game {
                     }
                 }
             }
-            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0 });
+            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0, guests: [0; 3] });
             self.camps.len() - 1
         });
         let camp = &mut self.camps[k];
@@ -856,14 +914,16 @@ impl Game {
         // In the hour before dark they look for a clearing, and stop at the
         // first found; at dark, they camp at the clearest spot they saw.
         let dusk = !dark && now.t >= now.sleep - CAMP_LOOK;
-        if matches!(n.state, State::Arrive | State::Leave) && self.far_from_town(n) && (dark || (dusk && my_turn && self.look_for_camp(n))) {
-            self.make_camp(n);
+        if matches!(n.state, State::Arrive | State::Leave) && self.far_from_town(n) && (dark || (dusk && my_turn && self.look_for_camp(n, &now.road))) {
+            self.make_camp(n, &now.road);
         }
         match n.state {
             State::Camp => {
                 // Trees on the camp's ground are felled by the grown-ups first.
+                // (Those joining another group's camp walk to it at a walk.)
                 if !(n.adult(now.day) && self.fell_for_camp(n)) {
-                    self.drift(n, 0.6);
+                    let pace = if (n.tx - n.x).hypot(n.ty - n.y) > CAMP_ROOM { NPC_SPEED } else { 0.6 };
+                    self.drift(n, pace);
                 }
                 if !(dark || dusk) {
                     self.break_camp(n);

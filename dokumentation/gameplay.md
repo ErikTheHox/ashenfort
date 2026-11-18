@@ -226,8 +226,8 @@ midday, none at night.
 ## Buildings
 
 You mark a site at any position and any angle: `Q`/`E` turn the building in hand smoothly
-(about a quarter turn a second; the mouse wheel only zooms), `F` flips it side to side (or, if it
-looks the same flipped, turns it a quarter), and pressing and dragging aims the door.
+(about a quarter turn a second; the mouse wheel only zooms), `F` flips it front to back (its door
+to the other side, mirrored), and pressing and dragging aims the door.
 Nothing is turned for you. Villagers build it in stages, using up wood as they go; with no wood
 the work stops. Trees felled to clear a site count toward its timber. Building takes time: a
 house is most of a day's work for three people, and the trades' buildings, stores and bridges
@@ -1007,8 +1007,12 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   each of the group stops there on coming within 50 px of it. At dark, with none found, they camp
   where they are (the spot with fewest trees within 40 px), and the grown-ups on foot fell trees
   there - each the nearest, a felling's work apiece - until nine tenths of the ground is clear; a
-  rider stays with the horse. Nobody goes more than 50 px to a camp: one further along the road
-  at dark camps where they are. Of the wood, two logs feed the
+  rider stays with the horse. Nobody goes more than 50 px to their own group's camp: one further
+  along the road at dark camps where they are.
+- **Groups camp together** (since 2026-11-18): two groups on the road within 140 px of each other
+  (twenty minutes' walk) camp as one. The group nearer the map's edge does not look for a
+  clearing of its own; it walks on until the other has camped, then walks to its fire, if the way
+  there is clear. Up to three groups can join one camp, which is struck when the last leaves. Of the wood, two logs feed the
   fire; the rest is left lying in a stack where they camped, greying, gone after 60 days. The
   clearing stays.
 

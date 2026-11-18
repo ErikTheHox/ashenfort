@@ -18,9 +18,11 @@ wanted, just medieval tunes", hammers "decrease the speed and repetitiveness"):
 - **Work:** one stroke at a time, the nearest the middle of the screen, then 0.5 to 1 s of none
   (`WORK_GAP`), 2 dB quieter; the hammer has four takes (`hammer_1` to `hammer_4`). A start of
   50 builders is a steady knocking, not a din.
-- **Animals:** only where one is drawn: cattle or sheep by a farm keeping them (zoom 1 or 2);
-  hens before a house that keeps them, by day, or a house's dog, zoomed all the way in (the same
-  houses `render::life` gives hens and dogs). At most one every 12 to 24 s (`ANIMAL_GAP`).
+- **Animals:** only where one is drawn: cattle or sheep by a farm keeping them (zoom 1 or 2), at
+  most one every 12 to 24 s (`ANIMAL_GAP`), 10 dB quieter at night (`NIGHT_ANIMAL_DB`). No hens
+  or dogs: the owner, the same day, "we don't have dogs right now, same for chickens" - `hen_1`
+  and `dog_1` are gone, and the town's day bed was made again without its hens.
+- **Night:** the town's night bed 6 dB quieter, the forest's (crickets, an owl) 12 dB.
 - **Birds:** the forest beds 6 dB quieter (`BED_DB`), and as loud as the share of trees on
   screen - no forest, no birds (the old floor of 8% is gone).
 - **Music:** three more day tunes, `town_day_2` (lute, recorder, hand drum), `town_day_3`
@@ -115,6 +117,30 @@ licence.
 - **Ambience loops:** forest day, forest night, river, sea, wind, rain, storm, town by day,
   town by night, a burning building.
 - **Interface:** a button, a panel opening, a building placed, a refusal, saving.
+
+## Building sounds (ideas, 2026-11-18)
+
+The owner asked to think about sounds for buildings. The rule as for work: heard only zoomed in,
+from a building on screen that is working now (staffed, with what it needs), one at a time, now
+and then - a town of busy buildings must not become a din.
+
+- **Mill:** the sails' slow wooden creak in the wind; a watermill's wheel splashing.
+- **Drain mill:** its wheel and a gush of water through the sluice.
+- **Mines:** a pick on rock deep down, the headframe wheel creaking, an ore cart's rumble.
+- **Smelter and charcoal burner:** the furnace's low roar and the bellows; the kiln's crackle.
+- **Smithy and weaponsmith:** the anvil (as now), plus a hiss of quenching now and then.
+- **Bakery:** the oven door and the crackle inside; at dawn, the busiest hour.
+- **Brewery:** bubbling vats, a barrel rolled.
+- **Tavern:** at night, murmur, mugs and a lone fiddle - the only music in the world itself.
+- **Market:** voices haggling by day.
+- **Well:** the rope and a bucket splashing, when someone draws water.
+- **Dock:** rope creaking, oars, water against the planks.
+- **Gate:** creak and chains as it opens and closes.
+- **Chamber of war:** a drum while it recruits.
+- **Graveyard:** a single bell toll at a burial.
+
+Recommended first: the mill, the mines, the tavern at night and the gate. Each is tied to
+something seen moving or happening, which is what makes a sound feel right.
 
 ## Phases (one PR each)
 
