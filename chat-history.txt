@@ -1374,6 +1374,18 @@ continue with the next phase
 2026-11-18 12:04 UTC
 continue with phase 3
 
+2026-11-18 12:28 UTC
+continue with phase 4
+
+2026-11-18 12:42 UTC
+what can we use the cart more for, maybe we can allow more workers in the hauling stations, horses and carts are one good visual imact for the game. Travelers and imigrants, make them spend up to an hour trying to find a "clearance" can be small where they will camp. if they camp in a forest, make them shop down some tree to fit.
+
+2026-11-18 12:45 UTC
+Answered:
+  Cart uses: Bigger logistics center (Recommended), Timber wagons (Recommended), Harvest wagons, Trader's wagon
+  Camp search: Up to an hour, on the way (Recommended)
+  Felling: Fell the trees, logs left (Recommended)
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -1712,3 +1724,5 @@ Answered:
 2026-11-18 12:13 UTC  PR #62: Save and load: CONTINUE, LOAD and the daily autosave
 2026-11-18 12:15 UTC  PR #63: Town plan, phase 3: what arms take, and more workplaces where short
 2026-11-18 12:27 UTC  PR #64: The game menu on Esc, settings and key bindings
+2026-11-18 12:35 UTC  PR #65: Town plan, phase 4: the nearer worker takes over
+2026-11-18 12:50 UTC  PR #66: Carts, phase 1: a bigger logistics center

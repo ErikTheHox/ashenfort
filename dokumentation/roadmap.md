@@ -179,6 +179,11 @@ children's chores, graves (walked round) and carts keeping to their ruts.
    maps; thinner streams, wadeable at their thin tops; marsh only where it can drain into water;
    four map types (Fjord coast, Highlands, Lake land, River plains). *(done:
    [world-generation-plan.md](world-generation-plan.md))*
+11. The town plan (decided 2026-11-18): soft targets per group of goods, growing with the town
+   and never under a floor; workers let go where none are wanted, so more are free for the army;
+   linked sliders with a forecast and ready-made plans in the town hall; war raising what arms
+   take and more workplaces founded where short; the nearer worker takes over. *(done:
+   [town-plan-plan.md](town-plan-plan.md))*
 
 Not done: mourners at the graves and funerals; empty houses falling
 into ruin; stumps where trees were felled; ruins and a stone circle in the wild.

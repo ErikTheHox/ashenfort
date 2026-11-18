@@ -1809,7 +1809,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         horse(frame, n.x - ux * back, n.y - uy * back, uy.atan2(ux));
     }
     // Horses kept at a logistics center stand at its rail, nose to the hay,
-    // four at most (those out with a horse cart are drawn with it).
+    // eight at most (those out with a horse cart are drawn with it).
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
         let here = b.horses as u32;
         let tied = here.min(crate::sim::building::RAIL_SPOTS.len() as u32);

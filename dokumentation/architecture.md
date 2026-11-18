@@ -402,6 +402,13 @@ sorted by home-to-work distance - for every kind but the hall and the market.
   their wants with every place filled (`Game::arm_held` counts the arrows together). `settle` tries them after the garrisons' first smiths, while there are jobless
   villagers with a home for its places and wood (and stone) for it, with the usual founders
   (`found_lodge`, `found_mine`, `found_at` the iron mines or the stores).
+- **Nearer hands:** `Game::nearer_hands`, right after `new_day` at midnight: per trade (not the
+  hall's watch, not a market's stall), every pair of workers at different workplaces is checked
+  and swapped when both walks shrink by `SWAP_GAIN` and each workplace's field reaches the other's
+  home door; then for each workplace whose furthest-living worker walks more than `COMMUTE_GAIN`,
+  the nearest jobless grown villager with a home takes over if they live `COMMUTE_GAIN` nearer
+  (the furthest workers found in one pass over the villagers). A worker moved mid-task drops it
+  where they are, as in `assign`. Workers per building do not change.
 - **Forecast:** `Game::forecast` gives each group's `Outlook` (holds, target, yesterday's change
   from `flow_yesterday`, working, wanted, got) from the shares as set now. The panel
   (`Session::plan_panel` in `ui/army.rs`, drawn with the garrison panel's pieces) shows it while

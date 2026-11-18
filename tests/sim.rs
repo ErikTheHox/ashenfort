@@ -4406,3 +4406,46 @@ fn spears_and_arrows_bring_a_giant_down() {
     run(&mut game, DAY_TICKS / 2);
     assert!(game.skeletons.is_empty() && game.slain == 1, "the giant should be brought down: {:?}", game.skeletons.first().map(|g| g.hp));
 }
+
+/// The nearer worker takes over: woodcutters living by each other's hut,
+/// across the village, swap huts at midnight - each walk shorter, and the
+/// whole walked less.
+#[test]
+fn workers_living_by_each_others_work_swap() {
+    let mut game = bare_game(51);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let (west, east) = (game.place_built(pose(Kind::House, 110.0, 330.0, 0.0, -1.0)).unwrap(), game.place_built(pose(Kind::House, 400.0, 330.0, 0.0, -1.0)).unwrap());
+    let cutters = [game.place_built(pose(Kind::Woodcutter, 110.0, 400.0, 0.0, -1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 400.0, 400.0, 0.0, -1.0)).unwrap()];
+    game.add_settlers(6);
+    game.set_stock(Cargo::Bread, 1_000);
+    run(&mut game, DAY_TICKS / 3);
+    // Each house's woodcutters sent to the hut by the other house.
+    let mut crossed = 0;
+    for n in game.npcs.iter_mut().filter(|n| cutters.contains(&n.job)) {
+        n.job = if n.home == west { cutters[1] } else if n.home == east { cutters[0] } else { n.job };
+        crossed += 1;
+    }
+    for &c in &cutters {
+        let staff = game.npcs.iter().filter(|n| n.job == c).count() as u8;
+        game.buildings[c as usize].as_mut().unwrap().workers = staff;
+    }
+    assert!(crossed >= 2, "woodcutters to cross: {crossed}");
+    let homes: Vec<u16> = game.npcs.iter().filter(|n| cutters.contains(&n.job)).map(|n| n.home).collect();
+    assert!(homes.contains(&west) && homes.contains(&east), "woodcutters from both houses: {homes:?}");
+    let at = |g: &Game, b: u16| g.buildings[b as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
+    let walked = |g: &Game| g.npcs.iter().filter(|n| cutters.contains(&n.job)).map(|n| {
+        let (h, j) = (at(g, n.home), at(g, n.job));
+        (h.0 - j.0).hypot(h.1 - j.1)
+    }).sum::<f32>();
+    let before = walked(&game);
+    let today = game.clock.day();
+    while game.clock.day() == today {
+        game.set_stock(Cargo::Wood, 0);
+        game.tick();
+    }
+    run(&mut game, 10);
+    // (A swap takes two: one left over, with nobody to swap with, stays.)
+    let home_hut = game.npcs.iter().filter(|n| cutters.contains(&n.job) && n.job == if n.home == west { cutters[0] } else { cutters[1] }).count();
+    assert!(home_hut >= 2, "two of them swapped to the hut by home: {home_hut}");
+    assert!(walked(&game) < before, "the whole walked less: {before} -> {}", walked(&game));
+}

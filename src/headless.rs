@@ -497,7 +497,7 @@ pub fn run(args: &Args) {
             game.put(center, Cargo::HorseCarts, 2);
             game.put(center, Cargo::Carts, 2);
             if let Some(b) = game.buildings[center as usize].as_mut() {
-                b.horses = 6;
+                b.horses = 10;
             }
             for _ in 0..DAY_TICKS + DAY_TICKS / 4 {
                 game.tick();
