@@ -31,6 +31,7 @@ pub struct Nav {
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     let (mut building, mut water, mut canopy, mut field, mut rough, mut marsh, mut wear, mut bridge, mut road, mut yard, mut wall, mut climb) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let mut stone = 0u32;
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -48,7 +49,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 // Under a building the wear layer holds warmth, not traffic.
                 building += 1;
                 wall += is_wall(c) as u32;
-                climb += ((is_wall(c) && c != M_GATE) || c == M_MOAT || c == M_TRENCH) as u32;
+                climb += ((is_wall(c) && c != M_GATE && !is_stone_wall(c)) || c == M_MOAT || c == M_TRENCH) as u32;
+                stone += is_stone_wall(c) as u32;
                 continue;
             }
             // A fence is a wall: no way, and so no road, goes through it.
@@ -97,14 +99,21 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     // A cell shut by a wall or a moat (and not by rock or water) is marked
     // by a wear of 255 - a shut cell's wear is never read otherwise: the
     // dead climb it (`Nav::dead_costs`).
-    if base == 0 && climb > 0 && water < half && building - climb < BLOCK_PIXELS {
+    if base == 0 && climb > 0 && stone == 0 && water < half && building - climb < BLOCK_PIXELS {
         return (0, CLIMB_MARK);
+    }
+    // Shut by a stone wall: the dead go by any other way, but where there is
+    // none their way leads to the wall, for a giant to club it down.
+    if base == 0 && stone > 0 && water < half && building - climb - stone < BLOCK_PIXELS {
+        return (0, STONE_MARK);
     }
     (base as u8, (wear / (CELL * CELL) as u32) as u8)
 }
 
-/// The wear that marks a shut cell the dead may climb (a wall or a moat).
+/// The wear that marks a shut cell the dead may climb (a wall or a moat),
+/// and one shut by a stone wall, which only a giant breaks.
 const CLIMB_MARK: u8 = 255;
+const STONE_MARK: u8 = 254;
 
 fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
     let b = base[cy * n + cx] as u32;
@@ -233,7 +242,15 @@ impl Nav {
     /// The costs the dead go by: as everyone's, but a cell shut only by a
     /// wall or a moat costs COST_CLIMB - they climb a wall and wade a moat.
     pub fn dead_costs(&self) -> Vec<u8> {
-        self.cost.iter().zip(self.base.iter().zip(self.wear.iter())).map(|(&c, (&b, &w))| if b == 0 && w == CLIMB_MARK { COST_CLIMB as u8 } else { c }).collect()
+        self.cost
+            .iter()
+            .zip(self.base.iter().zip(self.wear.iter()))
+            .map(|(&c, (&b, &w))| match (b, w) {
+                (0, CLIMB_MARK) => COST_CLIMB as u8,
+                (0, STONE_MARK) => COST_STONE as u8,
+                _ => c,
+            })
+            .collect()
     }
 
     #[inline]

@@ -3127,6 +3127,38 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
+/// A stone wall is not climbed: sealed into the rock at both ends, it keeps
+/// one of the dead out for good, where a wooden wall only slows it - though
+/// the dead still have a way to it, for a giant to club it down. It costs
+/// stone, not wood.
+#[test]
+fn the_dead_do_not_climb_a_stone_wall() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    assert_eq!((Kind::StoneWall.stone_cost(), Kind::StoneWall.wood_cost()), (20, 0));
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in (0..60).chain(452..512) {
+            world.ground[y * 512 + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 64);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 360.0, 0.0, -1.0)).unwrap();
+    let line = lay(&mut game, Kind::StoneWall, (70.0, 160.0), None, (442.0, 160.0));
+    assert_eq!(game.lines[line as usize].as_ref().unwrap().ends, [final_defense::sim::wall::End::Ground; 2], "sealed at both ends");
+    run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
+    assert!(game.dead_far.as_ref().unwrap().reaches(256.0, 80.0), "the dead still have a way to it, for a giant");
+    game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 100.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 100.0), striking: false, giant: false });
+    let mut deepest = 0.0f32;
+    for _ in 0..3000 {
+        game.tick();
+        if let Some(s) = game.skeletons.first() {
+            deepest = deepest.max(s.y);
+        }
+    }
+    assert!(deepest < 152.5 + 1.0, "stopped at the stone face, never on or over it (got to y {deepest:.1})");
+}
+
 /// A workshop's product switched off on its card is not made there: a
 /// carpenter told not to make barrels makes something else, or nothing.
 #[test]

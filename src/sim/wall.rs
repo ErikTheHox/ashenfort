@@ -263,8 +263,11 @@ pub fn raster(samples: &[Sample], width: f32) -> Vec<Px> {
 /// foot darker), the palisade fence of stakes along its top - every other
 /// one catching the light - the walkway, a plank across every third pixel
 /// along, and the stakes facing the inside.
-pub fn material(s: f32, d: f32, width: f32, outside: f32) -> u8 {
+pub fn material(s: f32, d: f32, width: f32, outside: f32, stone: bool) -> u8 {
     let (half, o) = (width / 2.0, d * outside);
+    if stone {
+        return stone_material(s, o, half);
+    }
     if o > half - width / 4.0 {
         if o > half - 1.5 { M_RAMPART + 1 } else { M_RAMPART }
     } else if o > half - width / 4.0 - WALL_FACE || o < -(half - WALL_FACE) {
@@ -280,6 +283,23 @@ pub fn material(s: f32, d: f32, width: f32, outside: f32) -> u8 {
 /// The tips of the stakes on the outside face, sticking out a pixel here
 /// and there so the line reads as built by hand: the extra pixels, as
 /// (s, d) with |d| past the band.
+/// What a band pixel of a stone wall is made of, `o` across from the middle
+/// toward the dead: battlements along the outer face - a merlon, lit, every
+/// other three pixels along - flagstones on the walkway, a joint every four
+/// along and down the middle, and masonry on the inner face.
+fn stone_material(s: f32, o: f32, half: f32) -> u8 {
+    let along = s.floor() as i32;
+    if o > half - 3.0 {
+        if along.rem_euclid(6) < 3 { M_MASONRY + 1 } else { M_MASONRY }
+    } else if o < -(half - 2.0) {
+        M_MASONRY
+    } else if along.rem_euclid(4) == 0 || (o - (-1.5)).abs() < 0.5 {
+        M_FLAGS + 1
+    } else {
+        M_FLAGS
+    }
+}
+
 /// (Stake tips past the band: none now the bank's slope is the outer face.)
 const WALL_TIPS: bool = false;
 
@@ -558,7 +578,7 @@ impl Game {
     /// A moat dug along the whole of a wall, on its outside, with a gap
     /// before each of its gatehouses.
     pub fn plan_moat_along(&self, line: u16) -> Option<Plan> {
-        let l = self.lines.get(line as usize)?.as_ref().filter(|l| l.kind == Kind::Wall)?;
+        let l = self.lines.get(line as usize)?.as_ref().filter(|l| l.kind.wall_line())?;
         let off = WALL_WIDTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
         let samples: Vec<Sample> = l
             .samples
@@ -578,7 +598,8 @@ impl Game {
     fn snap_end(&self, kind: Kind, p: P, end: &mut End) -> P {
         let mut best: Option<(f32, P, u16)> = None;
         for (i, l) in self.lines.iter().enumerate() {
-            let Some(l) = l.as_ref().filter(|l| l.kind == kind) else { continue };
+            // (A wooden and a stone wall join each other.)
+            let Some(l) = l.as_ref().filter(|l| l.kind == kind || (l.kind.wall_line() && kind.wall_line())) else { continue };
             for q in l.samples.iter().filter(|q| q.s >= 0.0 && q.s <= l.len) {
                 let d = (q.x - p.0).hypot(q.y - p.1);
                 // An end is taken over a point along the way at the same distance.
@@ -655,7 +676,7 @@ impl Game {
         };
         let crossing = crossings(&samples, wid, len, &road);
         let mut gaps: Vec<f32> = gaps.to_vec();
-        if kind == Kind::Wall {
+        if kind.wall_line() {
             for &s in &crossing {
                 let Some(p) = samples.iter().find(|p| p.s >= s).copied() else { continue };
                 let (nx, ny) = p.normal();
@@ -713,7 +734,7 @@ impl Game {
             let m = if kind == Kind::Moat {
                 if d.abs() < half - 1.5 { M_MOAT } else { M_SITE }
             } else {
-                material(s, d, wid, outside)
+                material(s, d, wid, outside, kind == Kind::StoneWall)
             };
             parts[k].push((x, y, m, along));
         };
@@ -727,7 +748,7 @@ impl Game {
         }
         // The stairs up to the walkway, on the inside: each where its steps
         // and its foot are on open ground off the old roads (else none there).
-        if kind == Kind::Wall {
+        if kind.wall_line() {
             let inside = -outside;
             let gate_s: Vec<f32> = plan.gates.iter().map(|g| g.1).collect();
             let laid_px: std::collections::HashSet<(u16, u16)> = parts.iter().flatten().map(|&(x, y, ..)| (x, y)).collect();
@@ -851,7 +872,7 @@ impl Game {
     /// The wall a tower at `pose` stands on, if it is one: a section of it
     /// under the tower.
     pub fn wall_under(&self, pose: &Pose) -> Option<u16> {
-        self.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind == Kind::Wall)).find_map(|(i, l)| {
+        self.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind.wall_line())).find_map(|(i, l)| {
             l.as_ref()?.sections.iter().any(|&b| self.buildings[b as usize].as_ref().and_then(|b| b.line.as_ref()).is_some_and(|p| p.px.iter().any(|&(x, y, ..)| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)))).then_some(i as u16)
         })
     }
@@ -861,7 +882,7 @@ impl Game {
     pub fn fit_tower(&self, pose: Pose) -> Pose {
         let reach = Kind::Tower.radius() + WALL_WIDTH / 2.0;
         let mut best: Option<(f32, Pose)> = None;
-        for l in self.lines.iter().flatten().filter(|l| l.kind == Kind::Wall) {
+        for l in self.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
             for p in l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len) {
                 let d = (p.x - pose.x).hypot(p.y - pose.y);
                 if d < reach && best.as_ref().is_none_or(|b| d < b.0) {
@@ -918,7 +939,7 @@ impl Game {
     /// along it, and its pose - or why it cannot.
     pub fn gate_at(&self, x: f32, y: f32) -> Result<(u16, f32, Pose), &'static str> {
         let section = (0..self.buildings.len() as u16)
-            .find(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::Wall && b.line.as_ref().is_some_and(|p| (-3..=3).any(|dy| (-3..=3).any(|dx| p.holds(x as i32 + dx, y as i32 + dy))))))
+            .find(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.kind().wall_line() && b.line.as_ref().is_some_and(|p| (-3..=3).any(|dy| (-3..=3).any(|dx| p.holds(x as i32 + dx, y as i32 + dy))))))
             .ok_or("PUT A GATEHOUSE ON A WALL")?;
         let id = self.line_of(section).ok_or("PUT A GATEHOUSE ON A WALL")?;
         let l = self.lines[id as usize].as_ref().ok_or("PUT A GATEHOUSE ON A WALL")?;

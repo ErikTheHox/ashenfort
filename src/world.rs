@@ -172,12 +172,22 @@ pub const M_YARD: u8 = 110;
 /// A wooden wall's earth bank: the slope on its outer face, where the dead
 /// climb, and its foot.
 pub const M_RAMPART: u8 = 111;
-pub const MATERIALS: usize = 113;
+/// A stone wall: its masonry faces (the battlements' merlons lit), and the
+/// flagstones of its walkway and their joints.
+pub const M_MASONRY: u8 = 113;
+pub const M_FLAGS: u8 = 115;
+pub const MATERIALS: usize = 117;
+
+/// Part of a stone wall, which the dead cannot climb?
+#[inline]
+pub fn is_stone_wall(c: u8) -> bool {
+    (M_MASONRY..M_FLAGS + 2).contains(&c)
+}
 
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]
 pub fn is_wall(c: u8) -> bool {
-    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE | M_RAMPART) || c == M_RAMPART + 1
+    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE | M_RAMPART) || c == M_RAMPART + 1 || is_stone_wall(c)
 }
 
 /// Does this cover stand up from the ground - a building, not its garden?

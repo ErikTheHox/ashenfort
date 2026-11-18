@@ -87,6 +87,9 @@ pub enum Kind {
     Tannery,
     /// A bolt-thrower on a low timber platform, manned by two town guards.
     Ballista,
+    /// A wall of stone, laid as a wooden wall is: the dead cannot climb it,
+    /// only giants club it down.
+    StoneWall,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -110,7 +113,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 52;
+pub const KINDS: usize = 53;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -649,6 +652,7 @@ impl Kind {
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Swordsmen => "SWORDSMEN'S GARRISON",
             Kind::Wall => "WOODEN WALL",
+            Kind::StoneWall => "STONE WALL",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
             Kind::ChamberOfWar => "CHAMBER OF WAR",
@@ -707,7 +711,7 @@ impl Kind {
             Kind::Archery => &ARCHERY,
             Kind::Barracks | Kind::Swordsmen => &BARRACKS,
             Kind::Leatherworker => &LEATHERWORKER,
-            Kind::Wall => &WALL,
+            Kind::Wall | Kind::StoneWall => &WALL,
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
             Kind::ChamberOfWar => &CHAMBER_OF_WAR,
@@ -769,6 +773,7 @@ impl Kind {
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::Wall => 2560,
+            Kind::StoneWall => 7680,
             Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::Storehouse => 4800,
             Kind::Moat => 1600,
@@ -792,7 +797,7 @@ impl Kind {
     pub fn wood_cost(self) -> u32 {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
-            Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp | Kind::Moat | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 0,
+            Kind::TownHall | Kind::Woodcutter | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 0,
             Kind::FirePit => 5,
             Kind::Wall => 10,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
@@ -815,10 +820,15 @@ impl Kind {
     /// Stone it takes to build one, besides the wood.
     pub fn stone_cost(self) -> u32 {
         match self {
-            Kind::TownHouse | Kind::Armory | Kind::ChamberOfWar => 20,
+            Kind::TownHouse | Kind::Armory | Kind::ChamberOfWar | Kind::StoneWall => 20,
             Kind::Smelter => 15,
             _ => 0,
         }
+    }
+
+    /// A wall, wooden or stone, laid as a line (`sim::wall`).
+    pub fn wall_line(self) -> bool {
+        matches!(self, Kind::Wall | Kind::StoneWall)
     }
 
     /// A storage yard, of either size: open all round, crates in squares.
@@ -945,7 +955,7 @@ impl Kind {
 
     /// Laid in lengths, piece by piece, with no front to it: walls, gates, moats.
     pub fn laid(self) -> bool {
-        matches!(self, Kind::Wall | Kind::Gate | Kind::Moat)
+        matches!(self, Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat)
     }
 
     /// Is its footprint the same flipped side to side? (Then R/F turn it.)
@@ -1023,7 +1033,7 @@ impl Kind {
 
     /// Hubs are destinations many villagers share; each gets a flow field.
     pub fn is_hub(self) -> bool {
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::Gate | Kind::Moat)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Moat)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -1325,7 +1335,7 @@ impl Pose {
         if self.kind == Kind::Moat {
             return M_MOAT;
         }
-        if self.kind == Kind::Wall {
+        if self.kind.wall_line() {
             return M_WALK;
         }
         // A gatehouse: a passage of trodden earth straight through, open on
@@ -1787,7 +1797,7 @@ impl Pose {
             // Trodden earth; what is stored there is drawn over it.
             (Kind::StorageYard | Kind::SmallYard, _) => M_YARD,
             // (Drawn above, before the outline.)
-            (Kind::Wall | Kind::Gate, _) => M_WALK,
+            (Kind::Wall | Kind::StoneWall | Kind::Gate, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
             // The tower's platform: planks within a parapet of stakes, a
@@ -2161,7 +2171,7 @@ impl Pose {
         let c = CELL as i32;
         for b in buildings.iter().flatten() {
             // (A wall's "door" is only where its builders stand.)
-            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind == Kind::Tower && b.kind() == Kind::Wall) {
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind == Kind::Tower && b.kind().wall_line()) {
                 continue;
             }
             let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
