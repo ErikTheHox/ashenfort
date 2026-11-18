@@ -3065,7 +3065,7 @@ fn a_miner_drives_the_mines_own_horse_cart() {
 #[test]
 fn work_yard_spots_and_legs_are_open() {
     use final_defense::sim::building::Labour;
-    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery];
+    let kinds = [Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Carpenter, Kind::Leatherworker, Kind::Brewery, Kind::Arrowsmith, Kind::Mill, Kind::Well, Kind::Bakery, Kind::Stable];
     for (kind, span) in kinds.into_iter().flat_map(|k| (0..k.layouts()).map(move |s| (k, s))) {
         for mirror in [false, true] {
             for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
@@ -3084,10 +3084,7 @@ fn work_yard_spots_and_legs_are_open() {
                     let c = w.cover[w.idx(x as usize, y as usize)];
                     c < C_BUILDING || c == M_YARD
                 };
-                let walk = |a: (f32, f32), b: (f32, f32)| (0..=40).all(|k| {
-                    let t = k as f32 / 40.0;
-                    open((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
-                });
+                let walk = |a: (f32, f32), b: (f32, f32)| w.clear_line(a, b);
                 let spots = p.work_spots();
                 let mut round: Vec<(f32, f32)> = spots.iter().map(|s| p.yard_point(s.stand)).collect();
                 // (The second smith's round, the striker's place for the anvil's.)
@@ -3099,31 +3096,28 @@ fn work_yard_spots_and_legs_are_open() {
                 }
                 // From the door to every spot: straight, or by the route
                 // points round the building (the last one in sight, each time).
-                // (As `walk_spots` goes: the latest earlier spot of the round
-                // in sight, else the last route point in sight.)
-                let route: Vec<(f32, f32)> = p.route().iter().map(|&(u, v)| p.world(u, v)).collect();
-                let reach = |r: &[(f32, f32)], i: usize| {
-                    let mut at = b.door_px();
-                    for _ in 0..=r.len() + route.len() {
-                        if walk(at, r[i]) {
+                // From the door to every spot, and along every leg of the
+                // round: straight, or as `walk_spots` goes when blocked
+                // (`Pose::way_to`: by the route, or the round's earlier spots).
+                let reach = |from: (f32, f32), to: (f32, f32), earlier: &[(f32, f32)]| {
+                    let mut at = from;
+                    for _ in 0..12 {
+                        if walk(at, to) {
                             return true;
                         }
-                        match r[..i].iter().rev().chain(route.iter().rev()).find(|&&q| q != at && walk(at, q)) {
-                            Some(&q) => at = q,
-                            None => return false,
+                        let next = p.way_to(at, to, earlier, &|a, b| walk(a, b));
+                        if next == to || (next.0 - at.0).hypot(next.1 - at.1) < 0.01 {
+                            return false;
                         }
+                        at = next;
                     }
                     false
                 };
                 for r in [&round, &second] {
                     for i in 0..r.len() {
-                        assert!(reach(r, i), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);
-                    }
-                }
-                for r in [&mut round, &mut second.clone()] {
-                    r.push(r[0]);
-                    for leg in r.windows(2) {
-                        assert!(walk(leg[0], leg[1]), "{} {span}: leg {:?} -> {:?} open (mirror {mirror}, {dx},{dy})", kind.name(), leg[0], leg[1]);
+                        assert!(reach(b.door_px(), r[i], &r[..i]), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);
+                        let j = (i + 1) % r.len();
+                        assert!(reach(r[i], r[j], &r[..j]), "{} {span}: leg {i} {:?} -> {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i], r[j]);
                     }
                 }
             }
@@ -3972,4 +3966,120 @@ fn a_tower_stands_on_a_wall() {
     assert!(!passage(&game, 60.0, 450.0), "still no way through");
     let (lo, hi) = game.stretch(line, 20.0).unwrap();
     assert!(lo < 1.0 && hi > 380.0, "the walkway runs on through the tower: {lo}..{hi}");
+}
+
+/// Stock you can see: a mill's bay shows its grain sacks and flour sacks as
+/// it holds them (no more than the bay has room for), a warehouse's crates
+/// as full as it is; and every pile lies on the building or just before
+/// it, in every layout, mirrored or not, at every turn.
+#[test]
+fn piles_show_the_stock() {
+    let mut game = bare_game(110);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let m = game.place_built(pose(Kind::Mill, 300.5, 300.5, 0.0, 1.0)).unwrap();
+    let b = game.buildings[m as usize].as_mut().unwrap();
+    (b.input, b.stored) = (3, 5);
+    let piles = b.pose.piles();
+    assert_eq!((b.pile_cells(&piles[0]), b.pile_cells(&piles[1])), (3, 5), "three grain sacks, five of flour");
+    b.input = 50;
+    assert_eq!(b.pile_cells(&piles[0]), 8, "no more than the bay has room for");
+    let w = game.place_built(pose(Kind::Warehouse, 300.5, 420.5, 0.0, 1.0)).unwrap();
+    let b = game.buildings[w as usize].as_mut().unwrap();
+    let room: u32 = (0..GOODS).map(|g| Kind::Warehouse.store_room(g)).sum();
+    b.goods[Cargo::Grain as usize] = room / 2;
+    let p = b.pose.piles()[0];
+    assert_eq!(b.pile_cells(&p), (p.cols as usize * p.rows as usize) / 2, "a half-full warehouse, half its crates");
+    for kind in [Kind::Mill, Kind::Bakery, Kind::Brewery, Kind::Smithy, Kind::Weaponsmith, Kind::Smelter, Kind::Well, Kind::Warehouse, Kind::Storehouse, Kind::Dock, Kind::Logistics, Kind::Market] {
+        for span in 0..kind.layouts() {
+            for mirror in [false, true] {
+                for (dx, dy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
+                    let p = Pose { mirror, span: span + kind.layouts(), ..pose(kind, 300.5, 300.5, dx, dy) };
+                    for pile in p.piles() {
+                        for k in 0..pile.cols as usize * pile.rows as usize {
+                            let (u, v) = (pile.at.0 + (k % pile.cols as usize) as f32, pile.at.1 + (k / pile.cols as usize) as f32);
+                            let (x, y) = p.yard_point((u, v));
+                            assert!(p.contains(x, y, 4.0), "{} {span}: pile cell {u},{v} off the building (mirror {mirror}, {dx},{dy})", kind.name());
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The breeders walk their round of the horse farm: out before the door,
+/// round the stable and in by the gate in the pen's fence to a bale and a
+/// horse, and back out to the trough - never over the fence, never jumping.
+#[test]
+fn breeders_go_round_by_the_pen_gate() {
+    let mut game = bare_game(111);
+    game.place_built(pose(Kind::TownHall, 256.0, 440.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Stable, 256.5, 300.5, 0.0, 1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 2_000);
+    game.horse_carts = 6;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    run(&mut game, 200);
+    let (door, pose) = game.buildings[farm as usize].as_ref().map(|b| (b.door_px(), b.pose)).unwrap();
+    if let Some(b) = game.buildings[farm as usize].as_mut() {
+        (b.workers, b.yard_clear, b.horsed) = (2, true, true);
+    }
+    let mut hands = Vec::new();
+    for n in game.npcs.iter_mut().filter(|n| n.adult(1) && !n.guest).take(2) {
+        (n.job, n.at, n.state, n.x, n.y, n.tx, n.ty, n.work) = (farm, farm, State::Work, door.0, door.1, door.0, door.1, 0);
+        n.path.clear();
+        hands.push(n.id);
+    }
+    use final_defense::sim::building::{STABLE_PEN, STABLE_PEN_RADIUS};
+    let pen = pose.world(STABLE_PEN.0, STABLE_PEN.1);
+    let (mut in_pen, mut out_front) = (false, false);
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    for _ in 0..STABLE_ROUND * 2 {
+        game.tick();
+        for n in game.npcs.iter().filter(|n| hands.contains(&n.id) && n.state == State::Work) {
+            if let Some(&(x, y)) = last.get(&n.id) {
+                assert!((n.x - x).hypot(n.y - y) <= 1.0, "a breeder jumped");
+            }
+            last.insert(n.id, (n.x, n.y));
+            let c = game.world.cover[game.world.idx(n.x as usize, n.y as usize)];
+            assert!(c != C_FENCE, "a breeder over the fence at {:.0},{:.0}", n.x, n.y);
+            let r = (n.x - pen.0).hypot(n.y - pen.1);
+            in_pen |= r < STABLE_PEN_RADIUS - 3.0;
+            out_front |= in_pen && (n.x - door.0).hypot(n.y - door.1) < 8.0;
+        }
+    }
+    assert!(in_pen, "into the pen");
+    assert!(out_front, "and back out to the front");
+}
+
+/// A dock may have a smokehouse on the bank beside its hut - on dry ground
+/// only: where it would stand in the water, that layout is refused and the
+/// plain dock chosen. Its smoke rises from the smokehouse.
+#[test]
+fn a_dock_smokehouse_stands_on_the_bank() {
+    let shore = |seed: u64, water_beside: bool| {
+        let mut w = World::blank(512);
+        for y in 0..512usize {
+            for x in 0..512usize {
+                if y < 380 || (water_beside && x < 246 && y < 420) {
+                    w.ground[y * 512 + x] = G_WATER;
+                }
+            }
+        }
+        let mut game = Game::with_world(w, seed);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 256.0, 470.0, 0.0, 1.0)).unwrap();
+        game
+    };
+    let smoky = Pose { span: 1 + Kind::Dock.layouts(), ..pose(Kind::Dock, 256.5, 397.5, 0.0, 1.0) };
+    let mut game = shore(112, false);
+    let d = game.place_built(smoky).unwrap();
+    let p = game.buildings[d as usize].as_ref().unwrap().pose;
+    assert_eq!(p.layout(), 1, "the dock with its smokehouse");
+    let (sx, sy) = p.chimney_point().expect("a smokehouse's smoke");
+    assert!(!is_water(game.world.ground[game.world.idx(sx as usize, sy as usize)]), "on dry ground");
+    let game = shore(113, true);
+    assert!(game.check_place(&smoky).is_err(), "no smokehouse in the water");
+    let plain = game.fit_layout(pose(Kind::Dock, 256.5, 397.5, 0.0, 1.0));
+    assert!(plain.layout() == 0 && game.check_place(&plain).is_ok(), "the plain dock there");
 }

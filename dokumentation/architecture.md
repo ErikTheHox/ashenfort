@@ -291,7 +291,8 @@ already doing the right thing, nothing changes.
 
 **Layouts.** A kind with several layouts (`Kind::layouts`: the farm's six, `FARM_LAYOUTS`; the
 brewery's three vats, `BREWERY_3`; the arrowsmith's test lane, `ARROWSMITH_LANE`; the smithy's
-yard beyond the forge, `SMITHY_BEYOND`) keeps its choice in `Pose::span` (`Pose::layout`), and
+yard beyond the forge, `SMITHY_BEYOND`; the dock's smokehouse on the bank, `DOCK_SMOKE` - only a
+dock's deck and pier may stand on water, so where the smokehouse would, that layout is refused) keeps its choice in `Pose::span` (`Pose::layout`), and
 `Pose::parts` returns that layout's parts (main part first,
 so `material`'s `(kind, part)` match holds). `Pose::radius` is taken from the parts of its own
 layout, `Kind::radius` from the largest. `Game::fit_layout` chooses: of the layouts that pass
@@ -305,6 +306,15 @@ walked parts (`Pose::walked_part`: the lane), its own spots (`work_spots`) and r
 (`Pose::yard_turned`): its spots and things are kept in the yard's own terms (a, b) = (-v, u),
 so the anvil still faces the forge.
 
+**Stock you can see.** `Pose::piles` lists a building's piles (`Pile`: a block of cells in its
+floor's own terms - so a turned yard's turn with it - what it counts, `Count::Input`, `Stored`,
+`Goods(c)`, `Fill`, `Made` (this year's, bare in winter) or `Wares` (the town's most-held foods,
+while a stall has its keeper), and how many units to a cell). `Building::pile_cells` says how many cells are
+full (a store's `Fill` by its share of its room), and `render::piles_pass` draws them, back row
+first, in `load_colour` - a store's in the colours of its goods by their shares; with snow lying,
+its top row white. Render only: the world's layers are not touched. A dock's nets and its boats
+upturned on the shore in winter are drawn in `boats_pass`, the same way.
+
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
 footprint part, a work yard before the forge, furnace, lean-to or frame; a brewery has a fourth,
 the floor round its vats; a mill its sack bay; an arrowsmith's lean-to is its floor
@@ -317,10 +327,12 @@ open toward the door. `Pose::work_spots` lists the spots of a round (`FORGE_SPOT
 and look, in the yard's own terms, and a `Labour`; `Pose::yard_point`
 turns one into the world, mirror and turn included. In `process` (`walk_spots`) a worker heads for
 the spot `n.work` points at - one round per batch, never quicker than `WORK_ROUND_MIN` - and
-drifts there at 0.6 px a tick - and when the straight walk there is blocked (`clear_walk`), to
-the latest earlier spot of the round in sight (each leg of the round is open), else to the last
-of the kind's route points in sight (`Kind::route`, the way round the building to a floor beside
-it); the second worker (`Npc::rank` 1) is half a round behind and at
+drifts there at 0.6 px a tick - and when the straight walk there is blocked (`World::clear_line`:
+open ground or a work floor, no fence, no squeezing between two pixels touching at a corner),
+`Pose::way_to` picks the next point: along the pose's route (`Pose::route`, a corridor of points
+round the building - to a floor beside it, or a horse farm's pen gate) toward the end nearest the
+target, of its points in sight the one furthest that way; else the latest earlier spot of the
+round in sight; the second worker (`Npc::rank` 1) is half a round behind and at
 the anvil takes the striker's place. The walking is for the eye: the work counts every tick
 wherever they are. The renderer finds the spot from the target and shows `Labour` as an act
 (`Hammer`, `Pump`, `Crank`, `Saw`, `Stir`, `Scrape`, `Whittle`; `Labour::Inside` is the miller

@@ -2,6 +2,7 @@
 //! world's cover layer. Every kind has its own outline, so they can be told
 //! apart at a glance.
 
+use super::npc::Cargo;
 use super::sweep::Sweep;
 use crate::config::*;
 use crate::rng::{hash01, hash2};
@@ -207,6 +208,10 @@ pub enum Labour {
     Peel,
     /// Kneading dough at the table.
     Knead,
+    /// Pitching hay with a fork.
+    Pitch,
+    /// Grooming a horse: short strokes of the brush.
+    Groom,
 }
 
 /// A work spot: where to stand and where to look, in the work yard's own
@@ -272,6 +277,89 @@ pub const BREWERY_SPOTS: [Spot; 6] = [
 ];
 /// The arrowsmith's: shafts from the drying racks, fletched at the bench.
 pub const ARROW_SPOTS: [Spot; 3] = [spot((-1.0, -3.0), (-1.0, -6.0), Labour::Fetch), spot((-1.0, 1.0), (-3.0, 1.0), Labour::Whittle), spot((-1.0, 3.5), (-3.0, 3.5), Labour::Whittle)];
+/// A round fence of `n` posts' worth about `(pu, pv)`, open at a gate on
+/// the side toward the building (+v), a post either side of it.
+fn gated_ring((pu, pv): (f32, f32), r: f32, n: u32, put: &mut impl FnMut(f32, f32, u8)) {
+    for k in 0..n {
+        let a = k as f32 / n as f32 * std::f32::consts::TAU;
+        let (u, v) = (pu + a.cos() * r, pv + a.sin() * r);
+        if v > pv && u.abs() < GATE_HALF {
+            continue;
+        }
+        let post = v > pv && u.abs() < GATE_HALF + 1.5;
+        put(u, v, if post { M_FRAME } else { C_FENCE });
+    }
+}
+
+/// The breeder's: hay from the stack before the stable, round by the gate
+/// in the pen's fence to a bale (the fork), a horse groomed, and back out
+/// for water at the trough.
+pub const STABLE_SPOTS: [Spot; 4] = [
+    spot((5.5, 12.0), (5.5, 9.5), Labour::Fetch),
+    spot((-5.5, -17.0), (-3.5, -19.5), Labour::Pitch),
+    spot((-10.0, -27.0), (-12.5, -27.0), Labour::Groom),
+    spot((-7.5, 12.0), (-7.5, 9.5), Labour::Fetch),
+];
+
+/// What a pile of stock you can see counts (`Pose::piles`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Count {
+    /// What it has been brought to work on.
+    Input,
+    /// What it has made and nobody has carried away yet.
+    Stored,
+    /// One good it holds.
+    Goods(Cargo),
+    /// How full it is, of everything it keeps.
+    Fill,
+    /// What it has made this year (a dock's catch, on its drying racks).
+    Made,
+    /// The foods the town holds most of, one of each (a market stall's
+    /// counter, while its keeper is there).
+    Wares,
+}
+
+/// A pile of stock you can see, render only: a block of `cols` x `rows`
+/// cells from `at` (the back left one) in its work floor's own terms (or,
+/// without a floor, its own), one cell for every `per` units counted, each
+/// drawn as `cargo` looks.
+#[derive(Clone, Copy, Debug)]
+pub struct Pile {
+    pub at: (f32, f32),
+    pub cols: u8,
+    pub rows: u8,
+    pub count: Count,
+    pub per: u32,
+    pub cargo: Cargo,
+}
+
+const fn pile(at: (f32, f32), cols: u8, rows: u8, count: Count, per: u32, cargo: Cargo) -> Pile {
+    Pile { at, cols, rows, count, per, cargo }
+}
+
+/// The mill's bay: grain sacks waiting, flour sacks made, side by side.
+const MILL_PILES: [Pile; 2] = [pile((-4.0, -2.0), 4, 2, Count::Input, 1, Cargo::Grain), pile((1.0, -2.0), 4, 2, Count::Stored, 1, Cargo::Flour)];
+/// The bakery's: loaves on the cooling rack, flour sacks by the oven.
+const BAKERY_PILES: [Pile; 2] = [pile((-2.0, 4.0), 6, 2, Count::Stored, 1, Cargo::Bread), pile((-5.0, -4.0), 2, 2, Count::Input, 2, Cargo::Flour)];
+/// The brewery's barrel store: empty barrels waiting, full ones made.
+const BREWERY_PILES: [Pile; 2] = [pile((7.0, 8.0), 2, 2, Count::Goods(Cargo::Barrels), 1, Cargo::Barrels), pile((7.0, 11.0), 2, 2, Count::Stored, 1, Cargo::Ale)];
+const BREWERY3_PILES: [Pile; 2] = [pile((7.0, 10.5), 2, 2, Count::Goods(Cargo::Barrels), 1, Cargo::Barrels), pile((7.0, 13.5), 2, 2, Count::Stored, 1, Cargo::Ale)];
+/// The smithy's rack: bars of iron to work, tools made.
+const FORGE_PILES: [Pile; 2] = [pile((-5.0, 4.0), 5, 1, Count::Input, 2, Cargo::Iron), pile((-5.0, 3.0), 5, 1, Count::Stored, 1, Cargo::Tools)];
+/// The smelter's: ingots stacked by the slag.
+const SMELTER_PILES: [Pile; 1] = [pile((3.0, 4.0), 3, 2, Count::Stored, 1, Cargo::Iron)];
+/// The well's: full water barrels beside it.
+const WELL_PILES: [Pile; 1] = [pile((8.0, 1.0), 2, 3, Count::Stored, 1, Cargo::Water)];
+/// A dock's drying racks before the hut, as full as the year's catch.
+const DOCK_PILES: [Pile; 1] = [pile((-8.0, 9.0), 5, 2, Count::Made, 20, Cargo::Fish)];
+/// The logistics center's hay for its horses, in a corner of the cart yard.
+const LOGISTICS_PILES: [Pile; 1] = [pile((40.0, -10.0), 4, 3, Count::Goods(Cargo::Hay), 5, Cargo::Hay)];
+/// A market stall's counter.
+const MARKET_PILES: [Pile; 1] = [pile((-3.0, 5.0), 6, 1, Count::Wares, 1, Cargo::Food)];
+/// A warehouse's and a storehouse's crates before the door, as full as it is.
+const WAREHOUSE_PILES: [Pile; 1] = [pile((-7.0, 13.0), 6, 2, Count::Fill, 1, Cargo::Food)];
+const STOREHOUSE_PILES: [Pile; 1] = [pile((-6.0, 8.5), 4, 2, Count::Fill, 1, Cargo::Food)];
+
 /// The brewer's with three vats.
 pub const BREWERY3_SPOTS: [Spot; 8] = [
     spot((-7.0, 13.5), (-9.0, 13.5), Labour::Fetch),
@@ -372,6 +460,11 @@ const MARKET: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A hut on the bank, a deck of planks behind it toward the water, and a
 // short pier out from the deck.
 const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 8.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
+// Or with a smokehouse on the bank beside the hut, where it stands on dry
+// ground.
+const DOCK_SMOKE: [Part; 4] = [DOCK[0], DOCK[1], DOCK[2], rect(SMOKEHOUSE.0, SMOKEHOUSE.1, 4.0, 4.0)];
+/// Where a dock's smokehouse is, in its own terms.
+const SMOKEHOUSE: (f32, f32) = (16.5, 1.0);
 // A workshop with a square forge at its side.
 // The workshop, its forge at the side, and the work yard before the forge
 // (`FORGE_SPOTS`).
@@ -582,7 +675,7 @@ impl Kind {
     pub fn layouts(self) -> u8 {
         match self {
             Kind::Farm => FARM_LAYOUTS.len() as u8,
-            Kind::Brewery | Kind::Arrowsmith | Kind::Smithy => 2,
+            Kind::Brewery | Kind::Arrowsmith | Kind::Smithy | Kind::Dock => 2,
             _ => 1,
         }
     }
@@ -888,6 +981,7 @@ impl Pose {
                 (Kind::Brewery, 1) => &BREWERY_3,
                 (Kind::Arrowsmith, 1) => &ARROWSMITH_LANE,
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
+                (Kind::Dock, 1) => &DOCK_SMOKE,
                 _ => self.kind.parts(),
             }
         }
@@ -921,8 +1015,29 @@ impl Pose {
         match (self.kind, self.layout()) {
             (Kind::Arrowsmith, _) => &[(-12.0, 9.0)],
             (Kind::Smithy, 1) => &[(24.0, 9.5)],
+            // Out before the door, round the stable's side and behind it to
+            // the gate in the pen's fence, and in.
+            (Kind::Stable, _) => &[(0.0, 13.0), (-14.5, 13.0), (-14.5, -9.5), (0.0, -9.5), (0.0, -14.0)],
             _ => &[],
         }
+    }
+
+    /// Where a worker at `at` heads next on the way to `to` when the
+    /// straight walk there is blocked: along its route (`Pose::route`, a
+    /// corridor round the building) toward the end nearest `to` - of the
+    /// route's points in sight, the one furthest that way; else back to the
+    /// latest of the round's `earlier` spots in sight (each leg of a round is
+    /// open); else straight on.
+    pub fn way_to(&self, at: (f32, f32), to: (f32, f32), earlier: &[(f32, f32)], clear: &dyn Fn((f32, f32), (f32, f32)) -> bool) -> (f32, f32) {
+        let d = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
+        let route: Vec<(f32, f32)> = self.route().iter().map(|&(u, v)| self.world(u, v)).collect();
+        if let Some(end) = (0..route.len()).min_by(|&a, &b| d(route[a], to).total_cmp(&d(route[b], to))) {
+            let next = (0..route.len()).filter(|&k| clear(at, route[k])).min_by_key(|&k| k.abs_diff(end));
+            if let Some(k) = next.filter(|&k| d(route[k], at) > 0.7) {
+                return route[k];
+            }
+        }
+        earlier.iter().rev().copied().find(|&p| d(p, at) > 0.7 && clear(at, p)).unwrap_or(to)
     }
 
     /// Half the depth of the main part: how far the door is from the centre.
@@ -969,6 +1084,26 @@ impl Pose {
             (Kind::Arrowsmith, 1) => &ARROW_LANE_SPOTS,
             (Kind::Arrowsmith, _) => &ARROW_SPOTS,
             (Kind::Bakery, _) => &BAKERY_SPOTS,
+            (Kind::Stable, _) => &STABLE_SPOTS,
+            _ => &[],
+        }
+    }
+
+    /// Its piles of stock you can see (render only).
+    pub fn piles(&self) -> &'static [Pile] {
+        match (self.kind, self.layout()) {
+            (Kind::Mill, _) => &MILL_PILES,
+            (Kind::Bakery, _) => &BAKERY_PILES,
+            (Kind::Brewery, 1) => &BREWERY3_PILES,
+            (Kind::Brewery, _) => &BREWERY_PILES,
+            (Kind::Smithy | Kind::Weaponsmith, _) => &FORGE_PILES,
+            (Kind::Smelter, _) => &SMELTER_PILES,
+            (Kind::Well, _) => &WELL_PILES,
+            (Kind::Warehouse, _) => &WAREHOUSE_PILES,
+            (Kind::Storehouse, _) => &STOREHOUSE_PILES,
+            (Kind::Dock, _) => &DOCK_PILES,
+            (Kind::Logistics, _) => &LOGISTICS_PILES,
+            (Kind::Market, _) => &MARKET_PILES,
             _ => &[],
         }
     }
@@ -991,6 +1126,10 @@ impl Pose {
     /// mirrored with it, and on a cottage, over its own chimney (which side
     /// that is goes by its shape).
     pub fn chimney_point(&self) -> Option<(f32, f32)> {
+        // (A dock's smoke rises from its smokehouse, if it has one.)
+        if self.kind == Kind::Dock {
+            return (self.layout() == 1).then(|| self.world(SMOKEHOUSE.0, SMOKEHOUSE.1));
+        }
         let (u, v) = self.kind.chimney()?;
         if self.kind == Kind::House {
             let (shape, flip) = self.house_shape();
@@ -1732,6 +1871,11 @@ impl Pose {
             // The fishers' hut; the deck, its planks laid along the shore;
             // and the pier, planks laid across it.
             (Kind::Dock, 0) => gable_u(1),
+            // The smokehouse: a little shed of dark planks, its smoke hole in
+            // the middle of the roof.
+            (Kind::Dock, 3) => {
+                if pu.abs() < 1.0 && pv.abs() < 1.0 { M_CHIMNEY } else { gable_u(3) }
+            }
             // The deck and the pier: planks, walked on like a bridge's, so the
             // fishers go out along them to their boats.
             (Kind::Dock, _) => C_BRIDGE,
@@ -1811,7 +1955,8 @@ impl Pose {
             wet |= is_water(world.ground[i]);
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
-            let pier = dock && !self.parts()[0].holds(u, v, 0.0);
+            // (Its deck and pier, not its hut nor its smokehouse.)
+            let pier = dock && self.parts()[1..3].iter().any(|p| p.holds(u, v, 0.0)) && !self.parts()[0].holds(u, v, 0.0);
             // (A tower may be set on a wall: the wall under it is cut away.)
             let ours = fort && (is_wall(world.cover[i]) || world.cover[i] == M_MOAT) || self.kind == Kind::Tower && is_wall(world.cover[i]) && world.cover[i] != M_GATE;
             if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) {
@@ -2218,11 +2363,9 @@ impl Pose {
             }
             Kind::Stable => {
                 // The pen behind the stable, fenced, with hay set out in it.
+                // (A gate in it toward the stable.)
                 let (pu, pv) = STABLE_PEN;
-                for k in 0..144 {
-                    let a = k as f32 / 144.0 * std::f32::consts::TAU;
-                    put(pu + a.cos() * STABLE_PEN_RADIUS, pv + a.sin() * STABLE_PEN_RADIUS, C_FENCE);
-                }
+                gated_ring(STABLE_PEN, STABLE_PEN_RADIUS, 144, &mut put);
                 for &(bu, bv) in &BALES {
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
                         put(pu + bu + du, pv + bv + dv, M_HAY);
@@ -2253,27 +2396,10 @@ impl Pose {
                     put(6.0 + du, 3.0 + dv, m);
                 }
             }
-            Kind::Mill => {
-                // Sacks of grain and flour by the door.
-                for u in [4.0, 7.0, 10.0] {
-                    for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
-                        put(u + du, front + dv, M_HIDE);
-                    }
-                }
-            }
             Kind::Graveyard => {
                 // A round fence behind the stone, open at the gate, a post
                 // either side of it.
-                let (pu, pv) = GRAVE_PEN;
-                for k in 0..160 {
-                    let a = k as f32 / 160.0 * std::f32::consts::TAU;
-                    let (u, v) = (pu + a.cos() * GRAVE_PEN_RADIUS, pv + a.sin() * GRAVE_PEN_RADIUS);
-                    if v > pv && u.abs() < GATE_HALF {
-                        continue;
-                    }
-                    let post = v > pv && u.abs() < GATE_HALF + 1.5;
-                    put(u, v, if post { M_FRAME } else { C_FENCE });
-                }
+                gated_ring(GRAVE_PEN, GRAVE_PEN_RADIUS, 160, &mut put);
             }
             Kind::Logistics => {
                 // The hitching rail, on posts, with a gap at the door; and hay
@@ -2699,6 +2825,24 @@ pub struct Building {
 }
 
 impl Building {
+    /// How many cells of a pile its stock fills.
+    pub fn pile_cells(&self, p: &Pile) -> usize {
+        let n = match p.count {
+            Count::Input => self.input as u32,
+            Count::Stored => self.stored as u32,
+            Count::Goods(c) => self.goods[c as usize],
+            Count::Made => self.made[0],
+            // (Counted from the town's stock: `render::piles_pass`.)
+            Count::Wares => 0,
+            Count::Fill => {
+                let room: u32 = (0..GOODS).map(|g| self.kind().store_room(g)).sum::<u32>().max(1);
+                let held: u32 = self.goods.iter().sum();
+                return ((held as u64 * (p.cols as u64 * p.rows as u64)).div_ceil(room as u64)) as usize;
+            }
+        };
+        (n.div_ceil(p.per.max(1)) as usize).min(p.cols as usize * p.rows as usize)
+    }
+
     /// How long a dock's boats take to row from the pier to the water it last
     /// fished (or a little way off the pier, before it has fished any).
     pub fn sail_ticks(&self) -> u32 {
