@@ -16,7 +16,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Building | Makes or holds |
 |---|---|
 | Weaponsmith | Spears (1 iron + 1 wood), shields (2 wood), iron armour (2 iron + 1 coal); swords later (2 iron + 1 coal) |
-| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first |
+| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
@@ -28,6 +28,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Moat | A ditch of water between muddy banks, 10 px across, no wood - only digging. Click a wall with the moat tool and it is dug along the whole of that wall at once, on its outside, 2 px out from its face, with a gap before each gatehouse so the way out stays open. Drawn like a wall, its ends are carried into rock or water the same way, and it leaves a gap where a road crosses. The living do not cross it; the dead wade it, slowly (30% of their pace). Nothing burns it |
 | Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, the dead stop at it and strike it till it burns |
 | Wooden tower | A platform as big as a house, 60 wood. The guards on duty man it - 4 bows on top, shooting half as far again as from the ground. Holds 5 times the arrows its archers carry (1200) and pulls arrows by default |
+| Ballista | A bolt-thrower on a low timber platform (13 px square), 30 wood, placed anywhere. Two of the guards on duty work it (one alone winds it at half pace): it looses a bolt at once at the nearest giant within twice a bow's reach (180 px), else at the nearest of the dead, and is wound again in 8 seconds. A bolt does 10 where it comes down within 6 px of one (a giant takes 40, a skeleton 3). Holds 12 bolts and pulls them by default; with none it does not shoot. The bow turns to its aim; a bolt in its groove while it has one. See [giants-plan.md](giants-plan.md) |
 
 The smiths make whatever the garrisons are furthest short of, the way the carpenter does, and
 keep a stock in hand so a garrison can be refilled when it is needed.

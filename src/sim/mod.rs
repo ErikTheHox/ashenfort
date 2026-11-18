@@ -704,7 +704,7 @@ impl Game {
     /// How much of something is in store.
     pub fn stock(&self, cargo: Cargo) -> u32 {
         let s = self;
-        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather_armour, s.mail, s.swords, s.wood_arrows, s.iron_ore, s.leather][cargo as usize]
+        [s.food, s.wood, s.stone, s.coal, s.iron, s.hemp, s.hops, s.honey, s.meat, s.milk, s.hides, s.grain, s.flour, s.bread, s.tools, s.yarn, s.water, s.fish, s.potatoes, s.barley, s.ale, s.hay, s.barrels, s.carts, s.horse_carts, s.bows, s.arrows, s.spears, s.shields, s.leather_armour, s.mail, s.swords, s.wood_arrows, s.iron_ore, s.leather, s.bolts][cargo as usize]
     }
 
     fn stock_mut(&mut self, cargo: Cargo) -> &mut u32 {
@@ -1353,6 +1353,7 @@ impl Game {
             style,
             built: false,
             broken: false,
+            winding: 0,
             progress: 0,
             builders: 0,
             heat: 0,

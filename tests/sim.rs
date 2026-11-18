@@ -4449,3 +4449,67 @@ fn workers_living_by_each_others_work_swap() {
     assert!(home_hut >= 2, "two of them swapped to the hut by home: {home_hut}");
     assert!(walked(&game) < before, "the whole walked less: {before} -> {}", walked(&game));
 }
+
+/// A ballista with bolts in store and a town guard at it (a small town has
+/// one on duty; one works it at half pace): the first harm to a giant
+/// walking in is a bolt's, struck beyond a tower bow's reach, and the giant
+/// is brought down. With no bolts it never shoots.
+#[test]
+fn a_manned_ballista_brings_down_a_giant_from_afar() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    for bolts in [BALLISTA_BOLTS, 0] {
+        let mut game = bare_game(61);
+        game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+        for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+            game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+        }
+        let b = game.place_built(pose(Kind::Ballista, 256.0, 260.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(20);
+        game.set_stock(Cargo::Food, 1_000);
+        game.buildings[b as usize].as_mut().unwrap().goods[Cargo::Bolts as usize] = bolts;
+        game.bolts = bolts;
+        let manned = (0..DAY_TICKS).any(|_| {
+            game.tick();
+            game.npcs.iter().any(|n| game.on_tower(n) == Some(b))
+        });
+        assert!(manned, "a guard should man the ballista");
+        game.skeletons.push(Skeleton { id: 0, x: 256.0, y: 260.0 + BALLISTA_RANGE - 4.0, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, giant: true });
+        let mut first_hit = None;
+        for _ in 0..DAY_TICKS / 3 {
+            game.tick();
+            let Some(g) = game.skeletons.first() else { break };
+            if g.hp < GIANT_HP && first_hit.is_none() {
+                first_hit = Some(((g.y - 260.0).abs(), GIANT_HP - g.hp));
+            }
+        }
+        if bolts == 0 {
+            assert!(first_hit.is_none_or(|(d, _)| d < BOW_RANGE * TOWER_REACH), "with no bolts it never shoots: {first_hit:?}");
+            continue;
+        }
+        let (d, harm) = first_hit.expect("the giant should be hit");
+        assert!(d > BOW_RANGE * TOWER_REACH && harm == BOLT_HIT, "first struck by a bolt, from afar: {harm} at {d:.0} px");
+        assert!(game.skeletons.is_empty() && game.slain == 1, "and brought down");
+        assert!(game.bolts < bolts, "with bolts from its store");
+    }
+}
+
+/// An arrowsmith with a ballista to keep makes bolts - wood carried to it,
+/// iron from the stores - and the haulers carry them to the ballista.
+#[test]
+fn an_arrowsmith_makes_bolts_for_a_ballista() {
+    let mut game = bare_game(62);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Arrowsmith, 180.0, 300.0, 0.0, -1.0)).unwrap();
+    let b = game.place_built(pose(Kind::Ballista, 340.0, 320.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Iron, 40);
+    let _ = hall;
+    run(&mut game, 3 * DAY_TICKS);
+    let at = game.buildings[b as usize].as_ref().unwrap().goods[Cargo::Bolts as usize];
+    assert!(at > 0, "bolts carried to the ballista: {} made, {at} there", game.bolts);
+}

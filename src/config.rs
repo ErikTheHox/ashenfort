@@ -663,16 +663,17 @@ pub const GIANT_WOUNDS: u8 = 2;
 /// No one works on a site with one of the dead within this of it.
 pub const REPAIR_SAFE: f32 = FEAR_RADIUS;
 
-/// A ballista (`Kind::Ballista`): manned by two town guards, it shoots a
-/// bolt every BOLT_RELOAD ticks (twice that with one) at the nearest giant
-/// within BALLISTA_RANGE - twice a bow's - else at the nearest of the dead.
-/// A bolt does BOLT_HIT where it comes down within BOLT_REACH of one.
+/// A ballista (`Kind::Ballista`): manned by two town guards, it looses a
+/// bolt at once at the nearest giant within BALLISTA_RANGE - twice a bow's -
+/// else at the nearest of the dead, and is wound again in BOLT_RELOAD ticks
+/// (twice that with one at it). A bolt does BOLT_HIT where it comes down
+/// within BOLT_REACH of one (a giant is broad).
 pub const BALLISTA_CREW: usize = 2;
 pub const BALLISTA_RANGE: f32 = 2.0 * BOW_RANGE;
-pub const BOLT_RELOAD: u64 = 160;
+pub const BOLT_RELOAD: u16 = 160;
 pub const BOLT_HIT: u8 = 10;
-pub const BOLT_REACH: f32 = 4.0;
-pub const BOLT_SPEED: f32 = 6.0;
+pub const BOLT_REACH: f32 = 6.0;
+pub const BOLT_SPEED: f32 = 8.0;
 pub const BOLT_SPREAD: f32 = 2.0;
 /// Bolts a ballista keeps.
 pub const BALLISTA_BOLTS: u32 = 12;

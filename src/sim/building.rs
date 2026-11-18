@@ -2905,6 +2905,8 @@ pub struct Building {
     /// A wall's section or a gatehouse a giant knocked down: a site again,
     /// raised before any other (`Game::batter`).
     pub broken: bool,
+    /// A ballista's windlass: crew-ticks of winding till it can loose again.
+    pub winding: u16,
     pub quench: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).

@@ -231,6 +231,7 @@ impl Renderer {
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);
         piles_pass(game, cam, frame);
+        ballistas_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
         boats_pass(game, cam, self.time, frame);
         flags_pass(game, cam, self.time, frame);
@@ -887,7 +888,7 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     const OURS: Rgb = [70, 150, 255];
     const THEIRS: Rgb = [240, 48, 40];
     let mut marks: Vec<(f32, f32, i32, Rgb)> = Vec::new();
-    for b in game.buildings.iter().flatten().filter(|b| b.built && (crate::sim::war::is_garrison(b.kind()) || b.kind() == Kind::Tower)) {
+    for b in game.buildings.iter().flatten().filter(|b| b.built && (crate::sim::war::is_garrison(b.kind()) || matches!(b.kind(), Kind::Tower | Kind::Ballista))) {
         marks.push((b.pose.x, b.pose.y, big + 1, [40, 90, 190]));
     }
     marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
@@ -1031,7 +1032,8 @@ fn draw_giant(frame: &mut Frame, x: i32, y: i32, face: u8, down: f32, step: u32,
     put(7, 0, HEAD);
 }
 
-/// Arrows in flight: a dark shaft and a pale head, along the way they fly.
+/// Arrows in flight: a dark shaft and a pale head, along the way they fly;
+/// a ballista's bolt twice as long, its head heavier.
 fn arrows_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
@@ -1039,9 +1041,59 @@ fn arrows_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     for a in &game.arrows_flying {
         let d = a.vx.hypot(a.vy).max(0.01);
         let (ux, uy) = (a.vx / d, a.vy / d);
-        for k in 0..3 {
+        let (len, head) = if a.bolt { (6, 2) } else { (3, 1) };
+        for k in 0..len {
             let (fx, fy) = cam.to_frame(frame.w, frame.h, a.x - ux * k as f32, a.y - uy * k as f32);
-            frame.put(fx, fy, if k == 0 { [200, 200, 210] } else { [96, 70, 44] });
+            frame.put(fx, fy, if k < head { [200, 200, 210] } else { [96, 70, 44] });
+        }
+    }
+}
+
+/// Each ballista's bolt-thrower on its platform, turned to its aim (or the
+/// way it faces): the stock along the aim, the bow arms bent back across its
+/// front with iron tips, the string drawn to the nut, and a bolt in the
+/// groove while its store has one.
+fn ballistas_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    const STOCK: Rgb = [46, 32, 22];
+    const ARM: Rgb = [64, 44, 28];
+    const IRON: Rgb = [196, 198, 208];
+    const STRING: Rgb = [236, 228, 204];
+    for &t in &game.towers {
+        let Some(b) = game.buildings[t as usize].as_ref().filter(|b| b.built && b.kind() == Kind::Ballista) else { continue };
+        let (x, y) = (b.pose.x, b.pose.y);
+        let aim = game.ballista_aim(t).unwrap_or((x + b.pose.dx * 10.0, y + b.pose.dy * 10.0));
+        let d = (aim.0 - x).hypot(aim.1 - y).max(0.01);
+        let (ux, uy) = ((aim.0 - x) / d, (aim.1 - y) / d);
+        let (px, py) = (-uy, ux);
+        let mut put = |along: f32, across: f32, c: Rgb| {
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x + ux * along + px * across, y + uy * along + py * across);
+            frame.put(fx, fy, c);
+        };
+        for k in -5..=4 {
+            put(k as f32, 0.0, STOCK);
+            put(k as f32, 1.0, STOCK);
+        }
+        // The arms, swept back from the front of the stock.
+        for j in 1..=5 {
+            let back = 3.0 - j as f32 * 0.5;
+            for side in [-1.0, 1.0] {
+                put(back, side * j as f32 + 0.5, if j == 5 { IRON } else { ARM });
+            }
+        }
+        // The string, from the tips back to the nut.
+        for j in 0..=4 {
+            let f = j as f32 / 4.0;
+            for side in [-1.0, 1.0] {
+                put(0.5 - f * 4.5, side * 5.0 * (1.0 - f) + 0.5, STRING);
+            }
+        }
+        if b.goods[Cargo::Bolts as usize] > 0 {
+            for k in -4..=5 {
+                put(k as f32, 0.5, if k >= 4 { IRON } else { [176, 132, 84] });
+            }
         }
     }
 }
@@ -1304,13 +1356,16 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
-            // The watch carry spears; up on a tower, the tower's bows.
-            let up = game.on_tower(n).is_some();
+            // The watch carry spears; up on a tower, the tower's bows. At a
+            // ballista they wind its windlass while the dead are in reach.
+            let at_ballista = game.on_tower(n).and_then(|t| game.buildings[t as usize].as_ref()).is_some_and(|b| b.kind() == Kind::Ballista);
+            let up = game.on_tower(n).is_some() && !at_ballista;
+            let act = if at_ballista && game.ballista_aim(game.on_tower(n).unwrap_or(NONE)).is_some() { Act::Crank } else { act };
             // (And an arrowsmith trying a bow down the test lane.)
             let trying = yard_work.is_some_and(|(l, at)| at && l == Labour::Shoot);
             let kit = if up || trying { Kit::Bow } else if watch && n.adult(day) { Kit::Spear } else { Kit::None };
             let act = if up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH) { Act::Shoot } else { act };
-            let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
+            let face = if up || at_ballista { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
             figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
             // A miner on the way to tip the ore cart pushes it ahead along the track.

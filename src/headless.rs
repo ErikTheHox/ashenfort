@@ -972,6 +972,39 @@ pub fn run(args: &Args) {
             }
             snap(&game, "giants_repair", (256.0, 255.0));
             println!("smashed {}, broken sections left {}", game.smashed, game.buildings.iter().flatten().filter(|b| b.broken).count());
+            // A ballista behind the wall, with bolts and a guard at it, and
+            // another giant coming: a bolt in flight, and the giant's bones.
+            if let Ok(b) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Ballista, x: 256.5, y: 290.5, dx: 0.0, dy: -1.0 }) {
+                game.buildings[b as usize].as_mut().unwrap().goods[Cargo::Bolts as usize] = BALLISTA_BOLTS;
+                game.bolts += BALLISTA_BOLTS;
+                for _ in 0..DAY_TICKS {
+                    game.tick();
+                    if game.npcs.iter().any(|n| game.on_tower(n) == Some(b)) {
+                        break;
+                    }
+                }
+                game.skeletons.push(dead(10, 236.0, 165.0, true));
+                for _ in 0..3000 {
+                    game.tick();
+                    if game.arrows_flying.iter().any(|a| a.bolt && a.y < 250.0 && a.y > 160.0) {
+                        break;
+                    }
+                }
+                let mut tall = Frame::new(170, 180);
+                let mut snap_tall = |game: &Game, name: &str| {
+                    renderer.render(game, &Camera { x: 252.0, y: 212.0, zoom: 1 }, &mut tall, 0.0);
+                    save_png(&tall, &Path::new(&args.out).join(format!("{name}.png")), 5);
+                };
+                snap_tall(&game, "giants_ballista");
+                for _ in 0..3000 {
+                    game.tick();
+                    if game.skeletons.is_empty() {
+                        break;
+                    }
+                }
+                snap_tall(&game, "giants_felled");
+                println!("the second giant {}", if game.skeletons.is_empty() { "fell to the ballista" } else { "still stands" });
+            }
         }
         "walls" => {
             // Walls as lines: one straight with a gatehouse cut in, villagers
