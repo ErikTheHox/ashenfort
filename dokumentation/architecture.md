@@ -202,6 +202,18 @@ walks each marsh patch (a flood fill over pixels, marked in the ground layer as 
 turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
+## Contentment
+
+`sim/content.rs`: `Game::tend_contentment` runs once a day (after the herds and flocks). It gathers
+each house's household from the villagers (`Npc::hunger`, `thirst`, `worn_out` against
+`Clock::next_spring`, `ale_day`), finds the built markets, fire pits and taverns, and for each
+lived-in home sets `Building::needs` (a bit per `HouseNeed` met, `TAVERN_BIT` for a tavern within
+`TAVERN_NEAR`) and moves `Building::content` `CONTENT_STEP` toward the share of the needs of its
+`tier` met, plus `TAVERN_CHEER`. `HouseNeed::tier` says which tier needs what; `Mood::of` reads
+happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
+the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
+for the town screen.
+
 ## Clothing
 
 `Npc::worn_out` is the day what a villager wears against the cold wears out (0: nothing warm);

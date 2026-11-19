@@ -1,6 +1,9 @@
 # Contentment, unrest and house tiers (plan)
 
-Status: plan, 2026-11-19, with the owner's choices (end of this file). Nothing built yet.
+Status: plan, 2026-11-19, with the owner's choices (end of this file). Phase 1 (contentment)
+built 2026-11-19: the needs reckoned daily by tier (pottery waits for the kiln), contentment, a
+tavern near by worth 15 more, the house card and the town screen; no effects yet. Every house is
+tier 1 until phase 3 (until then the roofs keep their old thatch or shingles at random).
 
 ## The owner's ask (2026-11-19)
 
@@ -39,6 +42,8 @@ points toward what its needs being met is worth, so it never flips overnight:
 | 2 | wood shingles | the above, and: everyone dressed for winter, pottery in the house, a market within reach, a fire pit within reach |
 | 3 | clay tiles | the above, and: ale of an evening, three kinds of food or more eaten in the week, safe (none of the household killed, and no fire set by the dead within reach, this season) |
 
+A tavern near by (within 200 px) lifts a household too, at any tier (the owner, 2026-11-19).
+
 States: **happy** from 70, **content** 40 to 70, **unhappy** under 40. A house at a higher tier
 expects more: a tier 3 house without ale or variety is less content than a cottage with all a
 cottage needs.
@@ -70,7 +75,9 @@ cottage needs.
   from half to half again, and travellers more or less likely to stay.
 - **Taxes:** a higher tier pays more (tier 2 twice, tier 3 three times a cottage's share).
 - **Unrest** (as decided): a household unhappy a whole season stops work now and then; after a
-  second it packs up and leaves by an old road, its house empty for the next newcomers.
+  second it packs up and leaves by an old road, its house empty for the next newcomers. Nobody
+  leaves while any of the dead are on the map (the owner, 2026-11-19): when war surges, people
+  are trapped in the town, however unhappy.
 
 ### Shown
 

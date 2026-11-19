@@ -3116,6 +3116,14 @@ pub struct Building {
     pub yard_clear: bool,
     /// A sheep farm's flock (`Game::tend_flocks`).
     pub flock: u8,
+    /// A house's tier (1 thatch, 2 wood shingles, 3 clay tiles), its
+    /// household's contentment (0-100), the needs it had met at the last
+    /// reckoning (`sim::content`), and the day the dead last killed one of
+    /// it (for its safety).
+    pub tier: u8,
+    pub content: u8,
+    pub needs: u16,
+    pub loss_day: i32,
     /// A mine's own horse cart is out on the road with one of its miners.
     pub cart_away: bool,
     /// The horses kept here: a mine's pair at its gin, a horse farm's herd,
