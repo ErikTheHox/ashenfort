@@ -162,6 +162,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
+| `tiles` | A clay pit at a river, its pit toward the water, and a tile kiln (`tiles.png`) |
 | `tiers` | A cottage and a town house at each tier, side by side: thatch, wood shingles, clay tiles (`house_tiers.png`) |
 | `sheep` | A sheep farm with a full flock in its pen, at midday in summer (`sheep_farm.png`) |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
@@ -188,7 +189,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 172 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 173 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -344,6 +345,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 147. A caravan that must camp in the forest: its people and settlers fell the trees on its ground, by day too, and the fire goes up once it is clear.
 148. Every house starts under thatch; a household happy a season with its cottage's needs met earns its house shingles - the wood carried there, a roofer's work - and no house reaches tiles without a kiln.
 149. A household unhappy two seasons stays while one of the dead is on the map, then packs up and walks out once it is gone; the house is left empty, taking in nobody meanwhile; one packing up, kept by the dead and happy again meanwhile, stays.
+150. A clay pit is refused away from water and the villagers mark theirs at the bank nearest the town; it digs clay, the tile kiln fires it into roof tiles, and a shingled house earning its tiles gets all ten and goes up to tier 3 under tiles.
 
 ## Measured performance
 

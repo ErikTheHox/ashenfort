@@ -10,6 +10,9 @@ Phase 3 (tiers) built 2026-11-19: roofs by tier (cottages and town houses start 
 shingles earned after a happy season (10 wood carried to the house, a roofer's 1,200 ticks); tiles
 wait for the kiln (phase 5). Phase 4 (unrest) built 2026-11-19: a household unhappy two seasons
 leaves by an old road, not while the dead are on the map; no strikes (as the owner chose).
+Phase 5 split in two (the owner: the kiln replaced by two buildings, a tile kiln and a potter,
+fed by a clay pit that must stand by water). 5a built 2026-11-19: clay and roof tiles, the clay
+pit and the tile kiln, tile roofs for tier 3. 5b next: the potter and pottery.
 
 ## The owner's ask (2026-11-19)
 
@@ -62,11 +65,12 @@ cottage needs.
   for improving. It is a small site job for the builders: wood for shingles; roof tiles for tiles.
   When done, the house is drawn again under its new roof. A tier once reached stays.
 
-### The tile kiln: roof tiles and pottery
+### Clay, the tile kiln and the potter
 
-- **Tile kiln (new):** a workshop with a round kiln and a clay pit, built near water (it digs its
-  clay at the bank), 2 workers. It fires clay with wood into **roof tiles** (for tier 3 roofs) and
-  **pottery** (pots, jugs and bowls), whichever is wanted more.
+- As built (the owner, 2026-11-19): three buildings. A **clay pit** stands by water and digs
+  **clay** (a good). The **tile kiln** fires clay, with wood, into **roof tiles** (for tier 3
+  roofs). The **potter** makes **pottery** (pots, jugs and bowls) of clay. (The plan was one tile
+  kiln with its own pit, making both.)
 - **Pottery** is a household good: a house fetches a load from the stores, as clothes are fetched,
   and it lasts a few years. It is one of a tier 2 house's needs - so a town needs a kiln for its
   shingled houses to be fully happy, which they must be to earn their tiles.
