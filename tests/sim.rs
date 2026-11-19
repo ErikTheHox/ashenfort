@@ -4737,7 +4737,8 @@ fn the_wheel_zooms_and_f_flips() {
     let back = held(&session, Kind::Leatherworker);
     assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
-    assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
+    // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
+    assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" || *a == final_defense::settings::Action::Status), "no R for turning");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
     assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
 }
