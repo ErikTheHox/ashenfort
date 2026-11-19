@@ -1284,6 +1284,13 @@ impl Game {
         }
     }
 
+    /// The gate of an old road that can be walked to, for those leaving.
+    fn way_out(&mut self) -> Option<(f32, f32)> {
+        let roads = self.world.roads();
+        let first = self.rng.below(roads.max(1));
+        (0..roads).map(|k| self.world.gate((first + k) % roads)).find(|g| self.far.as_ref().is_some_and(|f| f.reaches(g.0, g.1)))
+    }
+
     /// A traveller buys provisions for the road, one each of the best there
     /// is - if the village has food to spare. The coin stays in the village.
     fn sell(&mut self, n: &mut Npc) {
@@ -1498,6 +1505,29 @@ impl Game {
             return;
         };
         if n.guest {
+            return self.decide_guest(n, phase, day, hall);
+        }
+        // A household leaving: by day, with nothing in hand and the dead
+        // gone from the map, each of them gives up work and home and takes
+        // the road out as a traveller does (by the market and the hall).
+        if phase == Phase::Day
+            && n.carry == 0
+            && n.cart == 0
+            && n.mine_cart == NONE
+            && n.corpses == 0
+            && self.skeletons.is_empty()
+            && self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.leaving)
+            && let Some(exit) = self.way_out()
+        {
+            self.release(n);
+            // The last of them gone, the house stands empty for the next,
+            // who start afresh.
+            if let Some(Some(b)) = self.buildings.get_mut(n.home as usize).filter(|b| b.as_ref().is_some_and(|b| b.residents == 0)) {
+                (b.leaving, b.unhappy_since, b.content) = (false, -1, CONTENT_START);
+            }
+            (n.home, n.job, n.site, n.temp) = (NONE, NONE, NONE, false);
+            (n.guest, n.leave_day, n.exit) = (true, 0, exit);
+            self.moved_away += 1;
             return self.decide_guest(n, phase, day, hall);
         }
         // Whoever was carrying the dead and was called away lays them down.

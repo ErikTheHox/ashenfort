@@ -251,6 +251,13 @@ impl Session {
                 Mood::Unhappy => WARN,
             };
             rows.push(Row::Pair("HOUSEHOLD".to_string(), format!("{} {}", mood.name(), b.content), colour));
+            // Unrest: how long unhappy, and when they will leave.
+            if b.leaving {
+                rows.push(Row::Line("PACKING UP TO LEAVE".to_string(), WARN));
+            } else if b.unhappy_since >= 0 && mood == Mood::Unhappy {
+                let days = (g.clock.day() as i32 - b.unhappy_since).max(0);
+                rows.push(Row::Pair("UNHAPPY FOR".to_string(), format!("{days} DAYS - LEAVES AT {}", crate::config::LEAVE_DAYS), WARN));
+            }
             let wants: Vec<&str> = b.wants().iter().map(|n| n.name()).collect();
             if !wants.is_empty() {
                 rows.push(Row::Pair("WANTS".to_string(), wants.join(", "), WARN));
