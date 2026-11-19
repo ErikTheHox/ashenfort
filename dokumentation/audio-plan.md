@@ -9,8 +9,10 @@ hour (dusk and dawn between), quieter zoomed out; the strokes of work drawn on s
 the town; an ambience volume. The builders' cheer only for the first building of each kind.
 Phase 3 (music) built the same day: `town_day` and `town_night` (2.5 min each, ElevenLabs music,
 prompts in `tools/music.txt`), streamed on a music track, a 6 s fade from one to the other when
-the hour turns, none out of a game; a music volume. Still to do: a title theme, the threat and
-battle tunes, seasons.
+the hour turns, none out of a game; a music volume. The threat and battle tunes (two each,
+2026-11-19): from the raid's horn while the dead march in, and while they are close to the town
+or its soldiers; back to the town's 20 s after (`architecture.md`, Sound). Still to do: a title
+theme, seasons.
 
 Tuned 2026-11-18 at the owner's ask ("slightly too many hammer noises", "animal noises do not
 fit when there really are no animals", birds "half them in strength", "some town music is

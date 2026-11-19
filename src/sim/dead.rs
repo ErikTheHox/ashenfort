@@ -52,6 +52,16 @@ impl DeadKind {
     }
 }
 
+/// How the war stands, for the music (`Game::war`): none of the dead
+/// about; the dead on the map, a raid marching in; or the dead close to the
+/// town or its soldiers.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum War {
+    Calm,
+    Threat,
+    Battle,
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Skeleton {
     pub id: u32,
@@ -96,6 +106,40 @@ impl Skeleton {
 }
 
 impl Game {
+    /// How the war stands: Battle while any of the dead is within about
+    /// `reach` of a building or a soldier, Threat while there are dead on
+    /// the map, else Calm. (On a grid of 64 px cells, each building's and
+    /// soldier's neighbourhood marked once: cheap enough to ask each second.)
+    pub fn war(&self, reach: f32) -> War {
+        if self.skeletons.is_empty() {
+            return War::Calm;
+        }
+        const CELL: f32 = 64.0;
+        let n = (self.world.size as f32 / CELL).ceil() as i32;
+        let r = (reach / CELL).ceil() as i32;
+        let cell = |x: f32, y: f32| (((x / CELL) as i32).clamp(0, n - 1), ((y / CELL) as i32).clamp(0, n - 1));
+        let mut near = vec![false; (n * n) as usize];
+        let built = self.buildings.iter().flatten().map(|b| (b.pose.x, b.pose.y));
+        for (cx, cy) in built.chain(self.soldiers.iter().map(|s| (s.x, s.y))).map(|(x, y)| cell(x, y)) {
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    let (x, y) = (cx + dx, cy + dy);
+                    if dx * dx + dy * dy <= r * r && (0..n).contains(&x) && (0..n).contains(&y) {
+                        near[(y * n + x) as usize] = true;
+                    }
+                }
+            }
+        }
+        if self.skeletons.iter().any(|s| {
+            let (x, y) = cell(s.x, s.y);
+            near[(y * n + x) as usize]
+        }) {
+            War::Battle
+        } else {
+            War::Threat
+        }
+    }
+
     /// On the morning of the first raid (`Game::first_raid`), and every
     /// RAID_DAYS after that, a raid sets out from the place they come from:
     /// more of them the bigger the town and the more raids have come
