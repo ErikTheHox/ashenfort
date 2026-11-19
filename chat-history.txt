@@ -2220,6 +2220,17 @@ make the rain effect not static accross the puddles. make somehting like a noise
 2026-11-19 16:58 UTC
 Answered:
   Scope: Water + falling rain (Recommended)
+2026-11-19 17:20 UTC
+what can be improved in game quality?
+
+2026-11-19 17:30 UTC
+go for the bugfixes. then for for 4
+
+2026-11-19 17:40 UTC
+Answered:
+  Triggers: Horn -> threat, close -> battle (Recommended)
+  Tunes: 2 threat + 2 battle (Recommended)
+  Gaps: No gap in battle (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -2385,3 +2396,4 @@ Answered:
 2026-11-19 15:04 UTC  PR #162: Food cuts: no more milk, honey no longer eaten
 2026-11-19 15:45 UTC  PR #163: Click a house, workplace or villager: white lines to who lives and works there
 2026-11-19 16:50 UTC  PR #164: Badges: trader's stay ring, hammer + build ring over a hovered site
+2026-11-19 17:15 UTC  PR #165: Rain in moving heavy bands

@@ -1331,6 +1331,10 @@ Per frame:
    it. `world_pass` scales the puddle and open-water ripple odds by it (`Scene::gust`); the
    particles keep each streak and splash with odds 0.12 + 0.88 x the band (`RAIN_MAX`,
    `SPLASHES_MAX` are the counts under a full band). Render time, so the bands stop when paused.
+   Zoomed out to finer frame pixels (`Renderer::fine`, frame pixels to a pixel of the player's
+   setting, set by `Session` before each render) a streak is `3 x fine` long and one pixel wide,
+   `fine` times as many fall, and a splash is `(fine + 1) / 2` square, so rain looks as heavy at
+   every zoom; splashes land anywhere on the frame however large (2026-11-19).
 6. **Light** — ambient day/night colour (greyer in rain, bright in a lightning flash), plus warm glow from fires, doors (with a spill down
    the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.
 7. **HUD** — drawn last, in a 3×5 pixel font.

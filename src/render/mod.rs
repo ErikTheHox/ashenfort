@@ -233,11 +233,15 @@ pub struct Renderer {
     /// saw drawn - with the worker's trade and where: for the window to
     /// play (`audio.rs`). Only those close enough to be drawn at work.
     pub beats: Vec<(Act, Option<Kind>, f32, f32)>,
+    /// Frame pixels to a pixel of the player's pixel-size setting: 1 at the
+    /// setting's own size, up to 4 zoomed out where a frame pixel is one
+    /// screen pixel. What should keep its size on screen (rain) is drawn by it.
+    pub fine: i32,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new() }
+        Renderer { time: 0.0, noise: tile_noise(NOISE, 77), light: Vec::new(), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1 }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -275,7 +279,7 @@ impl Renderer {
         flames_pass(game, cam, self.time, frame);
         clouds_pass(game, cam, &pal, &self.noise, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
-        self.particles.draw(game, cam, &self.noise, gust, frame);
+        self.particles.draw(game, cam, &self.noise, gust, self.fine.max(1), frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
         if self.war_map {
             war_map_pass(game, cam, frame);
