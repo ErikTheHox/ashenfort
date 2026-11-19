@@ -1253,8 +1253,9 @@ impl Game {
         let focus = self.focus(plan::Group::War);
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                // (A raider fights with bow and sword: no shield.)
-                let raiders = ride(war::Arm::Raider);
+                // (A raider fights with bow and sword: no shield. Those who
+                // rode out with the bow alone still want theirs.)
+                let raiders = ride(war::Arm::Raider) + self.soldiers.iter().filter(|s| s.arm == war::Arm::Raider && !s.sword).count() as u32;
                 let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + raiders);
                 let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + spears + swords;
                 vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords - raiders), (Cargo::Swords, swords), (Cargo::Mail, front)]

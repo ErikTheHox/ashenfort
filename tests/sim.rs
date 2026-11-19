@@ -1133,6 +1133,42 @@ fn a_fishery_turns_to_the_water_and_decks_the_shore() {
     assert!(deck.iter().all(|&(x, y, _)| w.cover[w.idx(x as usize, y as usize)] == C_NONE), "lifted with it");
 }
 
+/// Raiders ride out with a bow, arrows and a horse though there is no sword
+/// yet, and are issued one each once their stable has it; let go, a raider
+/// gives back only what they were given.
+#[test]
+fn raiders_ride_out_with_a_bow_and_get_a_sword_later() {
+    use final_defense::sim::war::Arm;
+    let mut game = Game::with_world(World::blank(2048), 52);
+    game.autonomy = false;
+    game.camping = false;
+    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for (c, n) in [(Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
+        game.put(g, c, n);
+    }
+    game.buildings[hall as usize].as_mut().unwrap().horses = 6;
+    game.coin = 2_000;
+    game.apply(Command::Hire(g, 4)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    let raiders = |game: &Game| game.soldiers.iter().filter(|s| s.arm == Arm::Raider).map(|s| s.sword).collect::<Vec<_>>();
+    assert_eq!(raiders(&game), vec![false; 4], "four raiders, with bows and no swords");
+    assert!(game.arm_wants(Kind::Weaponsmith).contains(&(Cargo::Swords, 4)), "their swords are wanted");
+    game.put(g, Cargo::Swords, 3);
+    run(&mut game, DAY_TICKS);
+    assert_eq!(raiders(&game).iter().filter(|&&s| s).count(), 3, "three swords issued, one still to come");
+    let swords = game.stock(Cargo::Swords);
+    let c = game.companies[0].id;
+    game.apply(Command::Disband(c)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.stock(Cargo::Swords), swords + 3, "let go, they give back the three swords they had");
+}
+
 /// A town with a war stable raising a party of raiders, its stores holding
 /// wood, iron and coal, left to the villagers.
 fn war_stable_town() -> (Game, u16) {

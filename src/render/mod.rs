@@ -1184,7 +1184,8 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
             // Riders: raiders in a brown jerkin and bare-headed, cavalry in
             // iron and deep blue, horse archers hooded in green.
-            Arm::Raider => ([104, 70, 42], [124 + tint, 92 + tint, 56], Kit::Sword),
+            // (A raider not yet issued a sword carries the bow.)
+            Arm::Raider => ([104, 70, 42], [124 + tint, 92 + tint, 56], if s.sword { Kit::Sword } else { Kit::Bow }),
             Arm::Cavalry => ([150, 152, 160], [52 + tint, 62 + tint, 116], Kit::Spear),
             Arm::HorseArcher => ([70, 96, 58], [140 + tint, 118 + tint, 80], Kit::Bow),
         };
