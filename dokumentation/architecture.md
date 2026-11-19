@@ -1126,6 +1126,16 @@ sideways, or sideways and back out of a nook, turning every `HOUND_PROWL` ticks)
 keeps last tick's move (`Skeleton::step`); `Game::lead` aims a shot - a bowman's (`fight`), a
 tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the shot lands.
 
+**Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` of
+`Game::pop`, times `RAID_GROWTH` to the power of the raids before - is how many skeletons
+`raise_dead` brings, spread on a spiral round the raid's start. `gather_settlers` adds
+`IMMIGRANTS_PER_DAY` plus `IMMIGRANT_SHARE` of `pop` a morning, capped at `IMMIGRANT_DAYS` days'
+worth; `immigrate` allows `GROUPS_PER_DAY` and one per `GROUP_PEOPLE` groups a day, each taking
+its share of those waiting, while fewer than `MAX_HOMELESS` and one per `HOMELESS_PEOPLE` are
+without a roof. Measured (2026-11-19, a 2048 test map, about 460 people): 0.42 ms a tick with
+none of the dead, 0.53 with 500 in the town and 0.91 with 2,000 - prey and fright are still
+looked up by going through everyone; a grid waits until a real town shows the cost.
+
 **Raiders** (2026-11-19): a raider company on `Guard` picks its target with `raid_quarry`, at
 home and out: the nearest of the dead lying in `Game::town_reach`, the `TOWN_SQUARE` (64 px)
 squares within `RAIDER_REACH` of any building or site. `keep_town_reach` works it out again only

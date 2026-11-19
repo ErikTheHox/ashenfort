@@ -824,6 +824,12 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 | Woods | Forage and game | Forage and game | Forage and game | Game only: foragers rest, hunters hunt |
 | Births | Most | Some | Few | Rare |
 | Newcomers | Normal | Normal | Normal | Few |
+
+Newcomers grow with the town (since 2026-11-19): each morning while the food will last, 12 and a
+tenth of the town's people more make up their minds to come (fewer in winter), up to four days'
+worth waiting. They come in one group a day and one more for every 50 people, the day's wave
+split between them, each by its own road; a group sets out while fewer than 8 and one for every
+20 people are without a roof.
 | Fuel per lived-in house | — | — | One log's worth a day | Two a day |
 | Fishing | Yes | Yes | Yes | The water is frozen |
 | Farmers | Sow | Sow, reap | Reap | Spin yarn from hemp |

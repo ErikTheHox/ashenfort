@@ -49,8 +49,15 @@ down those in fields and woods, while those on worn paths, 2.4, get away.) Tuned
    flapping fleck, a flock of them.
 3. **The necromancer**: raising the fallen, keeping off soldiers; robed, a pale light.
 4. **Raids grow** with the town's people and its age, without a ceiling, until a raid kills the
-   town; the dead off screen stepped less often and further (*Lie wherever it cannot be seen*);
-   prey looked up by a grid, not by every villager. Bench before and after.
+   town; immigrants grow with the town. *Done 2026-11-19* (raid: 4 and one per 25 people, x1.05
+   a raid; newcomers: 12 and a tenth of the town a day, a group more per 50 people). The dead
+   off screen stepped less often and prey looked up by a grid: not yet needed - 2,000 of the
+   dead inside a town of 460 cost 0.5 ms a tick more.
+4b. **Game over and the scoreboard** (owner's choices, 2026-11-19): over when no one is left
+   alive; this game's figures (days and years survived, immigrants, births, deaths by cause,
+   killed by the dead, the dead slain, buildings burnt and smashed, peak people) and a table of
+   the 10 longest-lived towns on this machine with seed and map kind; then New game, Main menu
+   or keep watching the ruins.
 5. **Armoured dead**.
 6. **Bloated dead**.
 7. **Demons in the trees**: following the raids, sneaking under the canopy (the tree map,
