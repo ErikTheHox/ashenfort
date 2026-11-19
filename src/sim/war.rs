@@ -257,6 +257,9 @@ pub struct Soldier {
     pub recruit: bool,
     /// A rider's horse had its feed today (else it goes at a walk).
     pub horse_fed: bool,
+    /// A raider's sword: raiders ride out with a bow, and are issued a
+    /// sword once their stable has one (`issue_swords`).
+    pub sword: bool,
     /// Up on a wall (`sim::walkway`): where on it.
     pub up: Option<Up>,
     /// What they are doing for their company's camp (`sim::camp`), ticks
@@ -296,6 +299,7 @@ impl Soldier {
             merc: false,
             recruit: true,
             horse_fed: true,
+            sword: false,
             up: None,
             work: None,
             timer: 0,
@@ -501,7 +505,9 @@ impl Game {
             let paid = (self.daily_pay() + SOLDIER_PAY) * GUARD_FUNDED;
             // (A ballista's crew works the machine: no kit, no quiver.)
             let ballista = b.kind() == Kind::Ballista;
-            let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
+            // (A raider rides out with the bow alone if there is no sword
+            // yet: it is issued later, `issue_swords`.)
+            let gear: &[(Cargo, u32)] = if ballista { &[] } else if arm == Arm::Raider { &[(Cargo::Bows, 1)] } else { kit(arm) };
             let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
             // A rider needs a horse, standing at the stable.
             let horse = !arm.mounted() || b.horses > 0;
@@ -513,6 +519,10 @@ impl Game {
                 let got = self.take(g as u16, c, n);
                 self.tally(c, 0, got);
             }
+            let sword = arm == Arm::Raider && self.take(g as u16, Cargo::Swords, 1) == 1;
+            if sword {
+                self.tally(Cargo::Swords, 0, 1);
+            }
             if arm.mounted()
                 && let Some(b) = self.buildings[g].as_mut()
             {
@@ -522,7 +532,7 @@ impl Game {
             self.release(&n);
             let company = self.companies[k].id;
             let mut s = Soldier::new(n.id, n.x, n.y, g as u16, arm, company);
-            (s.born, s.dies) = (n.born, n.dies);
+            (s.born, s.dies, s.sword) = (n.born, n.dies, sword);
             self.route_soldier(&mut s, g as u16);
             if let Some(b) = self.buildings[g].as_mut() {
                 b.residents += 1;
@@ -566,7 +576,8 @@ impl Game {
         if s.merc {
             return;
         }
-        for &(c, n) in kit(s.arm) {
+        // (A raider gives back the sword only if issued one.)
+        for &(c, n) in kit(s.arm).iter().filter(|&&(c, _)| c != Cargo::Swords || s.arm != Arm::Raider || s.sword) {
             self.put(g, c, n);
         }
         if s.arm.mounted()
@@ -612,6 +623,7 @@ impl Game {
     /// with nothing to eat for STARVE_DAYS die.
     pub(super) fn keep_soldiers(&mut self) {
         self.coin = self.coin.saturating_sub(self.daily_pay());
+        self.issue_swords();
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
             // Out with their company at its post, they live on its camp's
@@ -673,6 +685,18 @@ impl Game {
             false
         });
         self.soldiers = soldiers;
+    }
+
+    /// Raiders who rode out with the bow alone are issued a sword each, as
+    /// their stable has them: a day at a time.
+    fn issue_swords(&mut self) {
+        for i in 0..self.soldiers.len() {
+            let (g, wants) = (self.soldiers[i].garrison, self.soldiers[i].arm == Arm::Raider && !self.soldiers[i].sword);
+            if wants && self.take(g, Cargo::Swords, 1) == 1 {
+                self.tally(Cargo::Swords, 0, 1);
+                self.soldiers[i].sword = true;
+            }
+        }
     }
 
     /// What the soldiers cost a day.
@@ -1770,8 +1794,10 @@ impl Game {
         }
         // Up on a wall, a bowman sees and shoots further.
         let on_wall = s.up.is_some();
-        // A raider shoots while the company keeps its distance, else draws the sword.
-        let sword = s.arm == Arm::Raider && (company.charging || s.arrows == 0);
+        // A raider shoots while the company keeps its distance, else draws
+        // the sword - one without a sword yet only shoots, refilling as a
+        // horse archer does.
+        let sword = s.arm == Arm::Raider && s.sword && (company.charging || s.arrows == 0);
         let reach = match s.arm {
             Arm::Spear | Arm::Cavalry => SPEAR_REACH,
             Arm::Sword => SWORD_REACH,
@@ -1812,11 +1838,10 @@ impl Game {
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
             }
             Arm::Bow | Arm::HorseArcher | Arm::Raider if s.arrows > 0 => self.loose(s, (tx, ty)),
-            // (A raider with no arrows has drawn the sword, above.)
-            Arm::Raider => {}
             // Out of arrows: more from their camp's kitchen tent, if it has
-            // any (they never leave the company for a store elsewhere).
-            Arm::Bow | Arm::HorseArcher => {
+            // any (they never leave the company for a store elsewhere). (A
+            // raider with a sword has drawn it, above.)
+            Arm::Bow | Arm::HorseArcher | Arm::Raider => {
                 let quiver = |i: u16| self.buildings[i as usize].as_ref().is_some_and(|b| Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0));
                 if let Some(store) = self.kitchen_of(s.company).filter(|&i| quiver(i)) {
                     (s.duty, s.store) = (Duty::Refill, store);
