@@ -223,6 +223,70 @@ impl Sprite {
     }
 }
 
+/// The build menu's pictures (`assets/ui/buildings/`, from
+/// `tools/building_icons.txt`), in the menu's order (`ui::MENU`, read
+/// through, then the town hall's), painted at 56x56: `BUILDING_ICON` pixels of the layout, one
+/// finer pixel to a painted one.
+const BUILDINGS: [&[u8]; 49] = [
+    include_bytes!("../../assets/ui/buildings/house.png"),
+    include_bytes!("../../assets/ui/buildings/town_house.png"),
+    include_bytes!("../../assets/ui/buildings/well.png"),
+    include_bytes!("../../assets/ui/buildings/fire_pit.png"),
+    include_bytes!("../../assets/ui/buildings/tavern.png"),
+    include_bytes!("../../assets/ui/buildings/market.png"),
+    include_bytes!("../../assets/ui/buildings/farm.png"),
+    include_bytes!("../../assets/ui/buildings/forager.png"),
+    include_bytes!("../../assets/ui/buildings/hunter.png"),
+    include_bytes!("../../assets/ui/buildings/fishery.png"),
+    include_bytes!("../../assets/ui/buildings/mill.png"),
+    include_bytes!("../../assets/ui/buildings/drain_mill.png"),
+    include_bytes!("../../assets/ui/buildings/bakery.png"),
+    include_bytes!("../../assets/ui/buildings/brewery.png"),
+    include_bytes!("../../assets/ui/buildings/woodcutter.png"),
+    include_bytes!("../../assets/ui/buildings/quarry.png"),
+    include_bytes!("../../assets/ui/buildings/coal_mine.png"),
+    include_bytes!("../../assets/ui/buildings/iron_mine.png"),
+    include_bytes!("../../assets/ui/buildings/smithy.png"),
+    include_bytes!("../../assets/ui/buildings/smelter.png"),
+    include_bytes!("../../assets/ui/buildings/charcoal.png"),
+    include_bytes!("../../assets/ui/buildings/tannery.png"),
+    include_bytes!("../../assets/ui/buildings/horse_farm.png"),
+    include_bytes!("../../assets/ui/buildings/barn.png"),
+    include_bytes!("../../assets/ui/buildings/small_barn.png"),
+    include_bytes!("../../assets/ui/buildings/yard.png"),
+    include_bytes!("../../assets/ui/buildings/small_yard.png"),
+    include_bytes!("../../assets/ui/buildings/logistics.png"),
+    include_bytes!("../../assets/ui/buildings/armory.png"),
+    include_bytes!("../../assets/ui/buildings/arrow_supply.png"),
+    include_bytes!("../../assets/ui/buildings/carpenter.png"),
+    include_bytes!("../../assets/ui/buildings/bridge.png"),
+    include_bytes!("../../assets/ui/buildings/graveyard.png"),
+    include_bytes!("../../assets/ui/buildings/clear.png"),
+    include_bytes!("../../assets/ui/buildings/weaponsmith.png"),
+    include_bytes!("../../assets/ui/buildings/arrowsmith.png"),
+    include_bytes!("../../assets/ui/buildings/leatherworker.png"),
+    include_bytes!("../../assets/ui/buildings/bowmen.png"),
+    include_bytes!("../../assets/ui/buildings/spearmen.png"),
+    include_bytes!("../../assets/ui/buildings/swordsmen.png"),
+    include_bytes!("../../assets/ui/buildings/wooden_wall.png"),
+    include_bytes!("../../assets/ui/buildings/stone_wall.png"),
+    include_bytes!("../../assets/ui/buildings/moat.png"),
+    include_bytes!("../../assets/ui/buildings/gatehouse.png"),
+    include_bytes!("../../assets/ui/buildings/tower.png"),
+    include_bytes!("../../assets/ui/buildings/ballista.png"),
+    include_bytes!("../../assets/ui/buildings/chamber_of_war.png"),
+    include_bytes!("../../assets/ui/buildings/war_stable.png"),
+    include_bytes!("../../assets/ui/buildings/town_hall.png"),
+];
+pub const BUILDING_ICON: i32 = 14;
+pub const BUILDING_PICTURES: usize = BUILDINGS.len();
+
+/// A build menu entry's picture (by its place in the menu), its top left at (x, y).
+pub fn building_icon(frame: &mut Frame, i: usize, x: i32, y: i32) {
+    static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&ICONS, &BUILDINGS, BUILDING_ICON * crate::config::UI_DETAIL as i32)[i], x, y, BUILDING_ICON);
+}
+
 /// The size the top bar's icons take: half the goods icons', so 32x32 finer
 /// pixels, each the most common colour of a 2x2 patch as painted.
 pub const TOP_ICON: i32 = 8;

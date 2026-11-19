@@ -1922,6 +1922,9 @@ Answered:
   Groups: Food, War, Goods (Recommended)
   Group figure: Icon only (Recommended)
 
+2026-11-19 08:40 UTC
+Lets rework the icons for the bottom bottom menu buildings
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
