@@ -833,7 +833,8 @@ carried yet), so a load is not promised twice. `claim_errand` hands the nearest 
 free and takes a load off its count. A logistics hauler is never handed a site to build; while
 `Game::haulers_free` (recounted with `fellers` every 20 ticks, less one for each hauler handed a
 load) is above 0, nobody else is handed a haul or a pickup, so the jobless build, fell or forage.
-`assign` lets the homeless take logistics places only, looking from where they stand; one of the
+`assign` lets the homeless take any place (logistics only before 2026-11-19), looking from where
+they stand; one of the
 jobless hired while building or clearing a site leaves it (`builders` less one), and
 `claim_errand` never keeps a hauler on a site to build. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`

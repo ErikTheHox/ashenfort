@@ -1592,6 +1592,11 @@ war horses are key, and reauried for rading. raiding horses is a must by end of 
 
 (during the work)
 pull latest buidls
+Answered (2026-11-19):
+  Site cap: Grow: 8 + 1 per 20 people (Recommended)
+  Homeless: Both (Recommended)
+  Raider kit: Bow first, sword later (Recommended)
+  Winter: Yes, look into it (Recommended)
 
 == Session b1c600d5 (2026-11-17) ==
 

@@ -117,9 +117,13 @@ impl Game {
         let of = |kind: Kind| count[kind as usize];
         // Houses filling a disc lie two thirds of its radius out on average.
         let town = (spread / of(Kind::House).max(1) as f32 * 1.5).max(60.0);
-        // Nor is another of a kind founded while one is still a site - two,
-        // for houses: the blueprints out are built first.
-        let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { 2 } else { 1 };
+        // Nor is another of a kind founded while one is still a site - for
+        // houses two, or one for every HOMELESS_PER_HOUSE_SITE homeless: the
+        // blueprints out are built first.
+        // (At most half the sites the town may have open: the rest are for
+        // the work the people are to do.)
+        let house_sites = (homeless / HOMELESS_PER_HOUSE_SITE).clamp(2, ((MAX_OPEN_SITES + pop / SITES_PEOPLE) / 2).max(2));
+        let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { house_sites } else { 1 };
         let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind);
 
         // Timber first, because everything else is built of it: a woodcutter's
@@ -136,7 +140,7 @@ impl Game {
         if self.wood >= Kind::Well.wood_cost() && !waiting(Kind::Well) && self.found_well() {
             return;
         }
-        if self.sites.len() >= MAX_OPEN_SITES {
+        if self.sites.len() >= MAX_OPEN_SITES + pop / SITES_PEOPLE {
             return;
         }
         // The dead are buried: a graveyard when they lie waiting and none has

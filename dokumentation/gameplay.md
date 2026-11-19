@@ -347,9 +347,11 @@ places its people have worked lately.
 For the first two days after the town hall is marked they build only what you mark, so there
 is time to lay the village out; a line above the build menu counts down the hours.
 
-One site at a time, never more than eight open, yours first, and nothing is started that the
-woodpile cannot pay for. Nor do they found another building of a kind while one of that kind is
-still a site (two, for houses). In order of urgency:
+One site at a time, never more than eight open and one more for every 20 people (since
+2026-11-19: 16 at 160 people; before, eight whatever the size), yours first, and nothing is
+started that the woodpile cannot pay for. Nor do they found another building of a kind while one
+of that kind is still a site - for houses two, or one for every 4 homeless, up to half the sites
+the town may have open. In order of urgency:
 
 | Need | Response |
 |---|---|
@@ -914,7 +916,8 @@ None of this changes what anyone does.
 
 The village starts with 32 adults and 6 children, wood for ten houses (200), and water for the first days (120).
 
-- **Routine:** by day their job (the homeless only as logistics haulers), else building or carrying goods - the carrying left to the logistics haulers while any wait for a load - else felling trees or
+- **Routine:** by day their job (since 2026-11-19 the homeless take any work, from where they
+  are; before, only as logistics haulers), else building or carrying goods - the carrying left to the logistics haulers while any wait for a load - else felling trees or
   foraging if wood or food is short, else sitting by a fire or standing about the market. In the evening they eat at the
   nearest store and gather at their fire pit - a third of them at the tavern. From there they
   may wander over to a neighbouring fire, tavern or market: it is these walks between
