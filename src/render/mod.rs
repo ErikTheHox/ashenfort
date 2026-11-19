@@ -1069,9 +1069,29 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             draw_giant(frame, fx, fy, face, down.min(1.0), step, z);
             continue;
         }
-        let (head, body): (Rgb, Rgb) = ([232, 228, 212], [196, 190, 172]);
+        let necro = s.kind == crate::sim::dead::DeadKind::Necromancer;
+        let (head, body): (Rgb, Rgb) = if necro { ([206, 200, 182], [78, 52, 98]) } else { ([232, 228, 212], [196, 190, 172]) };
+        if necro && 4 / z < 4 {
+            frame.put(fx, fy - 2, [150, 255, 160]);
+        } else if necro {
+            // Its staff beside it, a pale green light at the head, flaring
+            // while it raises the fallen.
+            let (sx, sy) = (fx + if face == 3 { -2 } else { 2 }, fy);
+            for k in 0..4 {
+                frame.put(sx, sy - k, [92, 76, 58]);
+            }
+            let flare = if s.striking { 2 } else { 1 };
+            for dy in -flare..=flare {
+                for dx in -flare..=flare {
+                    if dx * dx + dy * dy <= flare * flare {
+                        frame.blend(sx + dx, sy - 5 + dy, [150, 255, 160], if s.striking { 150 } else { 90 });
+                    }
+                }
+            }
+            frame.put(sx, sy - 5, [200, 255, 200]);
+        }
         if 4 / z >= 4 {
-            let act = if s.striking { Act::Slash } else { Act::Walk };
+            let act = if s.striking && !necro { Act::Slash } else if necro && s.step == (0.0, 0.0) { Act::Stand } else { Act::Walk };
             let (frames, fps) = act.frames();
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6) as u32 % frames;
             figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None });

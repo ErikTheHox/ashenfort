@@ -3221,7 +3221,7 @@ impl Game {
     }
 
     /// One of the dead already brought to a graveyard's gate.
-    fn brought(&self, (x, y): (f32, f32)) -> bool {
+    pub(super) fn brought(&self, (x, y): (f32, f32)) -> bool {
         self.graveyards.iter().any(|&(_, gate)| (gate.0 - x).hypot(gate.1 - y) < 18.0)
     }
 
