@@ -1942,6 +1942,12 @@ With the trader you can sell some processed resources. iron ignots and leather i
 Resources will need to be moved to the trader when selling, the trader can leave and just drop the items not picked up. with the caravan some extra people can show up in the tavern.
 Also come up with sugestions for improving the trader.
 
+Answered:
+  Gold spent: Trader and mercenaries (Recommended)
+  Taxes: Keep taxes (Recommended)
+  Caravan max: 10 horse carts + 10 wagons (Recommended)
+  Trading: Standing orders (Recommended)
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC

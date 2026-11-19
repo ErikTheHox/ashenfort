@@ -51,8 +51,7 @@ other castle-building games; the rules are our own.
   - those who can be spared go first: grown villagers without work, never a hall guard; then
     those in the trades last in the work order;
   - each recruit takes their kit from the garrison's own store (spear and shield, sword and
-    shield, or bow and a quiver of arrows), and only while the coin will pay every soldier for
-    four days; if they are short, the company fills as people and kit come free. The recruit
+    shield, or bow and a quiver of arrows) - soldiers cost no gold (since 2026-11-19); if they are short, the company fills as people and kit come free. The recruit
     leaves their job and home, walks to the garrison for their arrows and armour, and from there
     joins the company.
   - A company that loses soldiers is not filled again by itself: the player rehires it (`REHIRE`
@@ -203,9 +202,9 @@ other castle-building games; the rules are our own.
 - **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
   soldiers walk home and are let go there: villagers again, at the age they were, coming out of
   the door; their kit goes back into its store.
-- **Upkeep:** soldiers eat like villagers and are paid 1 coin a day. With no coin, nobody enlists.
-- **Taxes pay for it:** at midnight the grown villagers pay a coin for every 5 of them. A town of
-  100 grown people brings in 20 a day, enough to keep about that many soldiers.
+- **Upkeep:** soldiers eat like villagers, use up arrows and kit, and keep the haulers busy; since
+  2026-11-19 they cost no gold (the owner's choice). Gold buys from the trader and pays
+  mercenaries.
 - **Kit:**
   - A bowman: a bow and up to 60 arrows, refilled at the garrison.
   - A spearman: a spear and a shield.
@@ -253,9 +252,8 @@ other castle-building games; the rules are our own.
 1. Weaponsmith, arrowsmith, armory, arrow supply, the garrison buildings, and six arms goods (bows, arrows, spears, shields, leather and iron armour), all player-only. Guard posts become player-only. *Done.*
 2. Garrisons: recruiting, upkeep, kit. *Done:* every 1800 ticks a garrison with room enlists the
    most easily spared grown villager (the jobless, then the trades last in the work order),
-   while its kit is in store and the coin covers every soldier's pay for 4 days, and never
-   past one in three of the grown people. Soldiers eat a meal a day from the stores, are paid
-   1 coin a day, and by day the first 16 drill in the yard (`sim::war`).
+   while its kit is in store, and never past one in three of the grown people. Soldiers eat a
+   meal a day from the stores (unpaid since 2026-11-19), and by day the first 16 drill in the yard (`sim::war`).
 3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
    (`sim::dead`):
    - **Raids:** groups of 4 come from one place 1500 px out from the town hall (nearer on a
@@ -296,7 +294,7 @@ other castle-building games; the rules are our own.
    soldiers for each of them, travellers out in the village are hired into garrisons with room.
    - **Which garrison:** bowmen while there are fewer than three to each spearman.
    - **Kit:** they bring their own weapons and leather armour.
-   - **Cost:** 3 coin a day, and they are only hired while the coin covers 4 days of all the pay.
+   - **Cost:** 3 coin a day, and they are only hired while the coin covers 4 days of all their pay.
    - **Afterwards:** once the dead are gone and they are back at the garrison, they walk on.
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.
    - *Walls and gates done;* reworked 2026-11-17 as lines with gatehouses ([walls-plan.md](walls-plan.md)). Soldiers no

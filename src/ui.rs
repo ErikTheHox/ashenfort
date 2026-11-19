@@ -1607,7 +1607,7 @@ impl Session {
             Kind::Graveyard => format!("{workers} - {} PLOTS FREE - {} DEAD WAITING TO BE BURIED", g.free_plots(b), g.bodies.len()),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
-            Kind::TownHall => format!("TOWN HALL - {} GUARDS, PAID {} COIN A DAY", b.workers, (b.workers as u32).saturating_sub(1) * GUARD_PAY),
+            Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
             Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
@@ -2421,7 +2421,7 @@ impl Session {
         // before the basics, so a narrow screen never cuts them off.) A
         // figure turns amber when the store for it is nearly full; a group
         // shows an amber "!" when one of its goods is.
-        let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), INK, Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY", g.coin, g.taxed), "SOLDIERS AND GUARDS ARE PAID FROM IT".to_string()]))];
+        let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), INK, Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY", g.coin, g.taxed), "THE TAVERN AND THE MARKETS BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string()]))];
         let full = |have: u32, room: u32| have * 10 >= room * 9;
         let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
         goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { INK }, Tip::Goods(Cargo::EDIBLE.to_vec())));

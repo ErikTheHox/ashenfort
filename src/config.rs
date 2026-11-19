@@ -544,10 +544,9 @@ pub const ARMOUR_AFTER_WEAPONS: u32 = 10;
 pub const GARRISON_SIZE: u32 = 60;
 pub const ARROWS_CARRIED: u32 = 60;
 /// Each garrison with room enlists a grown villager every RECRUIT_TICKS,
-/// while its kit is in store and the coin will pay every soldier for
-/// GUARD_FUNDED days - never more than one in SOLDIER_SHARE of the grown
-/// people. A soldier is paid SOLDIER_PAY coin a day and eats from the
-/// stores; by day the first DRILL_PLACES of each garrison drill in its yard.
+/// while its kit is in store - never more than one in SOLDIER_SHARE of the
+/// grown people. A soldier costs no gold (since 2026-11-19: they eat, use up
+/// arrows and kit, and keep the haulers busy) and eats from the stores; by day the first DRILL_PLACES of each garrison drill in its yard.
 pub const RECRUIT_TICKS: u64 = 1800;
 /// A garrison raises the companies the player hires in it, one recruit
 /// every LEVY_TICKS, while its kit is in its own store; it keeps
@@ -629,10 +628,9 @@ pub const CAMP_ROT_DAYS: u32 = 6;
 /// haulers, and taken down when empty or after CAMP_LEFT_DAYS.
 pub const CAMP_LEFT_DAYS: u32 = 2;
 /// Taxes: at midnight the grown villagers pay a coin for every TAX_ADULTS of
-/// them - what keeps the soldiers and the guards.
+/// them. Gold buys from the trader and pays mercenaries.
 pub const TAX_ADULTS: u32 = 5;
 pub const SOLDIER_SHARE: usize = 3;
-pub const SOLDIER_PAY: u32 = 1;
 pub const DRILL_PLACES: usize = 16;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// When the dead come and there are fewer than COUNTER_SOLDIERS soldiers
@@ -782,10 +780,8 @@ pub const IRON_SEARCH: f32 = 1600.0;
 
 // --- Guards and evenings -------------------------------------------------------
 /// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least
-/// one, at most GUARD_MAX), taken from the workers. The first keeps the watch
-/// for nothing; every other is paid GUARD_PAY coin a day, and guards are hired
-/// only while the coin would pay them all for GUARD_FUNDED days. When the coin
-/// runs short, the last hired go back to ordinary work.
+/// one, at most GUARD_MAX), taken from the workers. They cost no gold (since
+/// 2026-11-19); when the town shrinks, the last hired go back to ordinary work.
 /// Half the guards are on duty by day and half by night, changing over every
 /// day. By day they walk the streets; by night, with a lamp, they walk between the
 /// taverns and the fire pits.
@@ -849,7 +845,8 @@ pub const STAIR_EVERY: f32 = 160.0;
 pub const STAIR_PACE: f32 = 0.5;
 pub const WALL_FILE: f32 = 4.0;
 pub const GUARD_MAX: usize = 12;
-pub const GUARD_PAY: u32 = 1;
+/// Mercenaries are hired only while the gold would pay them all for
+/// GUARD_FUNDED days.
 pub const GUARD_FUNDED: u32 = 4;
 /// Of an evening people wander over to a neighbouring fire, tavern or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.

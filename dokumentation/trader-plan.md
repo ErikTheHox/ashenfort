@@ -1,6 +1,7 @@
 # Gold and the trader (plan)
 
-Status: plan 2026-11-19; the owner's choices go at the end of this file.
+Status: plan 2026-11-19; the owner's choices at the end of this file. Phase 1 (the gold rework)
+built 2026-11-19.
 
 The owner's ask (2026-11-19): soldiers no longer cost gold - they already eat, use up arrows and
 kit, and keep haulers busy. Gold still comes from visitors at the tavern. A trader comes with a
@@ -22,8 +23,9 @@ when it leaves is left lying where it camped. Extra people come to the tavern wi
 
 ## The plan
 
-1. **Gold rework.** Soldiers cost nothing and enlisting no longer waits for gold. The rest as
-   the owner chooses (questions below). The top bar's gold tip says where gold comes from.
+1. **Gold rework.** *Done:* soldiers and guards cost nothing; enlisting and keeping guards no
+   longer wait for gold; mercenaries are still paid; taxes stay. The top bar's gold tip says where
+   gold comes from and what it buys.
 2. **The caravan comes.** Every few days, out of winter, a caravan sets out from the map's edge
    along the roads: horse carts, each pulling a second wagon (drawn hitched behind), driven by
    the trader's people, and walks to the town - nothing appears out of nowhere. It camps on the
@@ -68,6 +70,10 @@ when it leaves is left lying where it camped. Extra people come to the tavern wi
    named it.
 8. **People.** A few of the caravan's people sometimes stay as settlers, like travellers do.
 
-## Questions for the owner
+## The owner's answers (2026-11-19)
 
-See the answers below once given.
+- **Gold is spent on** the trader and mercenaries. Soldiers and guards cost nothing.
+- **Taxes** stay.
+- **The caravan** grows from 3 to 10 horse carts, each pulling a wagon: 6 to 20 in all.
+- **Trading** is by standing orders: a trade panel open at any time, per good "keep N, sell the
+  rest" and "buy up to N"; when the caravan comes, the haulers start by themselves.

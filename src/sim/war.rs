@@ -320,9 +320,10 @@ impl Soldier {
             }
     }
 
-    /// What it costs a day to keep.
+    /// What it costs a day to keep: a mercenary is paid, a soldier of the
+    /// town costs nothing.
     fn pay(&self) -> u32 {
-        if self.merc { MERCENARY_PAY } else { SOLDIER_PAY }
+        if self.merc { MERCENARY_PAY } else { 0 }
     }
 
     /// How far they go in a tick: a rider on a fed horse faster.
@@ -488,8 +489,7 @@ impl Game {
     }
 
     /// Every LEVY_TICKS each garrison with a company short of recruits
-    /// enlists one grown villager, while its kit is in its own store and the
-    /// coin will pay every soldier for GUARD_FUNDED days. Those who can be
+    /// enlists one grown villager, while its kit is in its own store. Those who can be
     /// spared go first - the jobless - then those in the trades last in the
     /// work order. The recruit walks to the garrison, where the kit is.
     pub(super) fn recruit(&mut self) {
@@ -502,7 +502,6 @@ impl Game {
             }
             // The first of its companies still short of recruits.
             let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.filling && c.members.len() < c.size as usize) else { continue };
-            let paid = (self.daily_pay() + SOLDIER_PAY) * GUARD_FUNDED;
             // (A ballista's crew works the machine: no kit, no quiver.)
             let ballista = b.kind() == Kind::Ballista;
             // (A raider rides out with the bow alone if there is no sword
@@ -511,7 +510,7 @@ impl Game {
             let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
             // A rider needs a horse, standing at the stable.
             let horse = !arm.mounted() || b.horses > 0;
-            if gear.iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || !horse || self.coin < paid {
+            if gear.iter().any(|&(c, n)| b.goods[c as usize] < n) || !quiver || !horse {
                 continue;
             }
             let Some(i) = self.recruit_from(day) else { continue };
@@ -621,8 +620,8 @@ impl Game {
         (s.path, s.next, s.duty) = (path, 0, Duty::ToGarrison);
     }
 
-    /// Midnight: each soldier is paid SOLDIER_PAY coin, as far as the coin
-    /// goes, and eats a meal from the stores nearest their garrison. Those
+    /// Midnight: each mercenary is paid MERCENARY_PAY coin, as far as the
+    /// coin goes, and every soldier eats a meal from the stores nearest their garrison. Those
     /// with nothing to eat for STARVE_DAYS die.
     pub(super) fn keep_soldiers(&mut self) {
         self.coin = self.coin.saturating_sub(self.daily_pay());
