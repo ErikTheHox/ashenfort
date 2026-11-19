@@ -2254,3 +2254,4 @@ check again
 2026-11-19 10:16 UTC  PR #132: Clothing phase 2: the sheep farm
 2026-11-19 11:07 UTC  PR #133: Clothing phase 3: leather coats
 2026-11-19 11:34 UTC  PR #134: Clothing phase 4: the art, generated with PixelLab
+2026-11-19 11:35 UTC  PR #136: Trader from the far side, varied goods, settlers with it
