@@ -367,6 +367,15 @@ impl Game {
         if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.found_in_town(Kind::Weaver, centre, (48.0, 120.0)) {
             return;
         }
+        // A tile kiln once houses are reaching tier 2 (shingles), and a clay
+        // pit by the water for it.
+        let shingled = self.buildings.iter().flatten().any(|b| b.built && b.kind().is_home() && b.tier >= 2);
+        if afford(Kind::TileKiln) && self.stone >= Kind::TileKiln.stone_cost() && of(Kind::TileKiln) == 0 && shingled && self.found_in_town(Kind::TileKiln, centre, (48.0, 120.0)) {
+            return;
+        }
+        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && of(Kind::TileKiln) > 0 && self.found_clay_pit(centre) {
+            return;
+        }
         // A tannery once there is a leatherworker, and hides to tan.
         if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && of(Kind::Leatherworker) > 0 && self.hides > 0 && self.found_in_town(Kind::Tannery, centre, (48.0, 120.0)) {
             return;
@@ -546,6 +555,39 @@ impl Game {
             let pose = self.fit_dock(Pose { mirror: false, span: 0, kind: Kind::Dock, x, y, dx: 0.0, dy: 1.0 });
             if self.dock_water(&pose) > 0 && self.free_ground(&pose) {
                 return self.place(pose).is_ok();
+            }
+        }
+        false
+    }
+
+    /// A clay pit at the shore nearest the town hall where there is room for
+    /// one: its pit toward the water, its door inland.
+    pub fn found_clay_pit(&mut self, centre: (f32, f32)) -> bool {
+        let shore = {
+            let w = &self.world;
+            let wet = |x: i32, y: i32| w.inside(x, y) && is_water(w.ground[w.idx(x as usize, y as usize)]);
+            let (r, cx, cy) = (CLAY_SEARCH as i32, centre.0 as i32, centre.1 as i32);
+            let mut shore: Vec<(i32, i32, i32)> = Vec::new();
+            for y in (cy - r..=cy + r).step_by(4) {
+                for x in (cx - r..=cx + r).step_by(4) {
+                    let d2 = (x - cx).pow(2) + (y - cy).pow(2);
+                    if d2 <= r * r && w.inside(x, y) && !wet(x, y) && [(4, 0), (-4, 0), (0, 4), (0, -4)].iter().any(|&(dx, dy)| wet(x + dx, y + dy)) {
+                        shore.push((d2, x, y));
+                    }
+                }
+            }
+            shore.sort_unstable();
+            shore
+        };
+        for &(_, x, y) in shore.iter().take(40) {
+            for (dx, dy) in DIRS {
+                let len = ((dx * dx + dy * dy) as f32).sqrt();
+                let (ux, uy) = (dx as f32 / len, dy as f32 / len);
+                let (px, py) = ((x as f32 + ux * 24.0).floor() + 0.5, (y as f32 + uy * 24.0).floor() + 0.5);
+                let pose = Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: px, y: py, dx: ux, dy: uy };
+                if self.free_ground(&pose) {
+                    return self.place(pose).is_ok();
+                }
             }
         }
         false
@@ -1174,7 +1216,7 @@ enum Quarter {
 /// the rest of the trades out where their work is.)
 fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
-        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
+        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::TileKiln | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
         Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
         _ => None,

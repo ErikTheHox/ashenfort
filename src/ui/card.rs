@@ -239,10 +239,11 @@ impl Session {
             use crate::sim::content::{Mood, TAVERN_BIT};
             let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];
             rows.push(Row::Pair("TIER".to_string(), format!("{} - {roof}", b.tier), INK));
-            if b.roofing {
-                let wood = b.goods[Cargo::Wood as usize].min(crate::config::ROOF_WOOD);
-                let doing = if wood >= crate::config::ROOF_WOOD { "ROOFING".to_string() } else { format!("WOOD {wood}/{}", crate::config::ROOF_WOOD) };
-                rows.push(Row::Pair("NEW ROOF".to_string(), format!("SHINGLES - {doing}"), GOOD));
+            if let Some((cargo, wanted)) = crate::sim::content::next_roof(b.tier).filter(|_| b.roofing) {
+                let got = b.goods[cargo as usize].min(wanted);
+                let doing = if got >= wanted { "ROOFING".to_string() } else { format!("{} {got}/{wanted}", cargo.name()) };
+                let to = if b.tier == 1 { "SHINGLES" } else { "TILES" };
+                rows.push(Row::Pair("NEW ROOF".to_string(), format!("{to} - {doing}"), GOOD));
             }
             let mood = Mood::of(b.content);
             let colour = match mood {

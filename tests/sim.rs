@@ -2439,6 +2439,31 @@ fn the_days_figures_for_the_top_bar() {
     }
 }
 
+/// The status overlay (R held): a building on fire shows fire, a workshop
+/// nobody works at shows it; one with no trouble shows nothing.
+#[test]
+fn the_status_overlay_shows_troubles() {
+    use final_defense::render::art::Sign;
+    use final_defense::settings::{Action, Settings};
+    use final_defense::ui::status::Trouble;
+    use final_defense::render::Camera;
+    use final_defense::ui::Session;
+    let mut session = Session::with_game(bare_game(66), Camera { x: 256.0, y: 256.0, zoom: 1 });
+    let game = &mut session.game;
+    let c = 256.0;
+    game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    let smithy = game.place_built(pose(Kind::Smithy, c + 80.0, c, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, c - 80.0, c, 0.0, 1.0)).unwrap();
+    game.buildings[smithy as usize].as_mut().unwrap().wanted = 1;
+    let of = |s: &Session, i: u16| s.troubles().into_iter().find(|t| t.0 == i).map(|t| t.1);
+    assert_eq!(of(&session, smithy), Some(Trouble::Sign(Sign::NoWorkers)), "nobody works at the smithy");
+    session.game.buildings[smithy as usize].as_mut().unwrap().burning = 1;
+    assert_eq!(of(&session, smithy), Some(Trouble::Sign(Sign::Fire)), "fire comes first");
+    assert_eq!(of(&session, house), None, "a house nobody lives in yet shows nothing");
+    assert!(Settings::default().keys.iter().any(|(a, k)| *a == Action::Status && k == "R"), "held on R");
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.
@@ -4490,6 +4515,48 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
     assert_eq!(game.moved_away as usize, family.len(), "none of them left");
 }
 
+/// Tiles: a clay pit stands only by water; it digs clay, and the tile kiln
+/// fires it with wood into the roof tiles a shingled house earning its tiles
+/// waits for - carried there and laid, the house a tier up under tiles.
+#[test]
+fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 440..512 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 63);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    assert!(game.place(pose(Kind::ClayPit, 200.0, 360.0, 0.0, 1.0)).is_err(), "a clay pit must stand by water");
+    // The villagers mark theirs at the bank nearest the town hall (once the
+    // hall's way-finding is made, a moment after it stands).
+    run(&mut game, FAR_INSTALL_DELAY as u32 + 100);
+    assert!(game.found_clay_pit((256.0, 260.0)), "a clay pit marked");
+    let pit = game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::ClayPit)).expect("the clay pit") as u16;
+    let at = game.buildings[pit as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
+    assert!(at.0 > 380.0 && (at.1 - 260.0).abs() < 60.0, "by the water, near the town: {at:?}");
+    game.finish(pit);
+    game.place_built(pose(Kind::TileKiln, 330.0, 330.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 180.0, 140.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Well, 200.0, 172.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 300);
+    // The house a tier up already, under shingles, and earning its tiles.
+    {
+        let b = game.buildings[house as usize].as_mut().unwrap();
+        (b.tier, b.style, b.roofing) = (2, 1, true);
+    }
+    game.roofs.push(house);
+    run(&mut game, 6 * DAY_TICKS);
+    let b = game.buildings[house as usize].as_ref().unwrap();
+    assert_eq!((b.tier, b.style), (3, 2), "the house a tier up under tiles: clay {} tiles {} at the house {}", game.clay, game.roof_tiles, b.goods[Cargo::RoofTiles as usize]);
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
@@ -4810,7 +4877,8 @@ fn the_wheel_zooms_and_f_flips() {
     let back = held(&session, Kind::Leatherworker);
     assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
-    assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
+    // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
+    assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" || *a == final_defense::settings::Action::Status), "no R for turning");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
     assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
 }

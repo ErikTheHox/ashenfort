@@ -3,6 +3,7 @@
 
 mod army;
 mod card;
+pub mod status;
 pub mod menu;
 use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
@@ -98,6 +99,8 @@ pub struct Input {
     /// Direction held on the keyboard, each component -1, 0 or 1.
     pub pan: (f32, f32),
     pub rotate: f32,
+    /// The status overlay's key held down.
+    pub status: bool,
     pub keys: Vec<Key>,
 }
 
@@ -154,6 +157,8 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             ("CHARCOAL", Tool::Build(Kind::CharcoalBurner)),
             ("TANNERY", Tool::Build(Kind::Tannery)),
             ("WEAVER", Tool::Build(Kind::Weaver)),
+            ("CLAY PIT", Tool::Build(Kind::ClayPit)),
+            ("TILE KILN", Tool::Build(Kind::TileKiln)),
             ("8 HORSES", Tool::Build(Kind::Stable)),
         ],
     ),
@@ -304,6 +309,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Tannery => format!("AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - WHILE THE STORES HOLD UNDER {LEATHER_KEEP} LEATHER"),
             Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, WHILE PEOPLE WILL HAVE NOTHING WARM BY SPRING - ARMOUR FIRST".to_string(),
             Kind::Weaver => "WHILE PEOPLE WILL HAVE NOTHING WARM TO WEAR BY SPRING - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
+            Kind::ClayPit => format!("STANDS BY WATER - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
+            Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - TILES ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF"),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
@@ -424,7 +431,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
-pub const TOP_OTHERS: [Cargo; 17] = [
+pub const TOP_OTHERS: [Cargo; 19] = [
     Cargo::Water,
     Cargo::Hemp,
     Cargo::Hops,
@@ -437,6 +444,8 @@ pub const TOP_OTHERS: [Cargo; 17] = [
     Cargo::Yarn,
     Cargo::Clothes,
     Cargo::Coats,
+    Cargo::Clay,
+    Cargo::RoofTiles,
     Cargo::Ale,
     Cargo::Tools,
     Cargo::Barrels,
@@ -1287,6 +1296,14 @@ impl Session {
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
             self.drawn_ms = drawing.elapsed().as_secs_f32() * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;
+            // The status overlay held: the world dimmed under its signs.
+            if input.status {
+                for p in target.px.iter_mut() {
+                    for k in 0..3 {
+                        p[k] = (p[k] as u16 * 3 / 5) as u8;
+                    }
+                }
+            }
             if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Tower)) {
                 self.draw_dead_route(target);
             }
@@ -1456,6 +1473,14 @@ impl Session {
             }
         }
         self.zoomed = zoomed;
+        // The status overlay: a sign over each building in trouble; the one
+        // pointed at says what it is.
+        if input.status
+            && let Some(line) = self.draw_troubles(ui, wfw, wfh, (input.mx, input.my))
+        {
+            note = Some((line, WARN));
+            details.clear();
+        }
         if let Some((line, color)) = note {
             // A card under the cursor: the line about it, and below, dimmer,
             // the figures. Too long for the screen, lines are broken at their dashes.
@@ -1705,6 +1730,8 @@ impl Session {
             Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
+            Kind::TileKiln => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
+            Kind::ClayPit => format!("{workers}{held}"),
             Kind::Ballista => {
                 let at = g.soldiers.iter().filter(|s| s.visible() && g.ballista_at(s.x, s.y) == index).count();
                 let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };

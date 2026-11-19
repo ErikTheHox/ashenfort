@@ -227,6 +227,16 @@ gives one (wood for shingles; tiles wait for the kiln), the house is `roofing` a
 free villager to a roofing house with its wood in (as to a site, `ToBuild`); `build` hands over to
 `roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the wood used, the tier
 up, the house restamped, a flag (`cheers`).
+Tiles (phase 5): `content::next_roof` gives wood for tier 1 and `RoofTiles` (`ROOF_TILES`) for
+tier 2; `supplies`, `claim_errand`, `roofed` and the house card all go by it. `plan_hauls` keeps a
+roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (recounted
+every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay` -> 2
+`RoofTiles`, `TILE_TICKS`, a unit of wood in `extras`, wood hauled by `supplies`) works while
+`roof_tiles < tiles_wanted + TILES_KEEP`. A `ClayPit` (recipe 0 -> 1 `Clay`, `CLAY_TICKS`, like a
+well's) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
+`CLAY_WATER` of its footprint. `settle` founds a kiln once a home is tier 2, and a pit with
+`found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
+inland of one, turned to the water.
 
 Unrest: `tend_contentment` keeps `Building::unhappy_since` while a household is unhappy; after
 `LEAVE_DAYS`, with no skeletons on the map, the house is `leaving`. In `npc::decide`, a villager of
@@ -1345,6 +1355,13 @@ compile-time check in `ui.rs` fails the build if the counts differ. They take
 `art::BUILDING_ICON` (14) UI pixels, one finer pixel to a painted one, in the 16-pixel rows; a
 category tab shows its first building's (`MENU_PICTURES`). A new menu entry needs its line in
 the text file, its PNG, and its `include_bytes!` in `art::BUILDINGS`, all at the same place.
+The status overlay (`ui/status.rs`, 2026-11-19): `Session::trouble` gives a building's worst
+trouble and its line - `Trouble::Sign` (`art::Sign`: fire, damaged, no workers, full, unhappy,
+cold; 48x48 PixelLab pictures drawn at `art::SIGN_ICON`, 12) or `Trouble::Short(cargo)` (the
+good's icon, `art::goods_sign`) - by the same checks as the cards. While `Input::status` is held
+(`Action::Status`, R), the world frame is dimmed to three fifths after drawing, and
+`draw_troubles` puts each sign over its building in the UI layer, the line of the one under the
+mouse as the note.
 Text is a 5x7 pixel font (`render::font`, glyphs in `font_glyphs.rs`, generated from the
 drawings in `tools/font5x7.py`): `CHAR_W` 6 per letter, `CHAR_H` 7 for capitals, `LINE` 10 per
 line with room for descenders. The UI's strings are written in capitals and shown in sentence

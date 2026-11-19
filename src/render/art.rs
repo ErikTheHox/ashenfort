@@ -175,6 +175,8 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/wool.png"),
     include_bytes!("../../assets/ui/goods/clothes.png"),
     include_bytes!("../../assets/ui/goods/coats.png"),
+    include_bytes!("../../assets/ui/goods/clay.png"),
+    include_bytes!("../../assets/ui/goods/roof_tiles.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its
@@ -230,7 +232,7 @@ impl Sprite {
 /// `tools/building_icons.txt`), in the menu's order (`ui::MENU`, read
 /// through, then the town hall's), painted at 56x56: `BUILDING_ICON` pixels of the layout, one
 /// finer pixel to a painted one.
-const BUILDINGS: [&[u8]; 52] = [
+const BUILDINGS: [&[u8]; 54] = [
     include_bytes!("../../assets/ui/buildings/house.png"),
     include_bytes!("../../assets/ui/buildings/town_house.png"),
     include_bytes!("../../assets/ui/buildings/well.png"),
@@ -255,6 +257,8 @@ const BUILDINGS: [&[u8]; 52] = [
     include_bytes!("../../assets/ui/buildings/charcoal.png"),
     include_bytes!("../../assets/ui/buildings/tannery.png"),
     include_bytes!("../../assets/ui/buildings/weaver.png"),
+    include_bytes!("../../assets/ui/buildings/clay_pit.png"),
+    include_bytes!("../../assets/ui/buildings/tile_kiln.png"),
     include_bytes!("../../assets/ui/buildings/horse_farm.png"),
     include_bytes!("../../assets/ui/buildings/barn.png"),
     include_bytes!("../../assets/ui/buildings/small_barn.png"),
@@ -380,4 +384,39 @@ pub fn play(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, pause: bool, fill
             }
         }
     }
+}
+
+/// The status overlay's signs (`assets/ui/status/`, from
+/// `tools/status_icons.txt`), painted at 48x48: `SIGN_ICON` pixels of the
+/// layout, one finer pixel to a painted one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Sign {
+    Fire,
+    Damaged,
+    NoWorkers,
+    Full,
+    Unhappy,
+    Cold,
+}
+
+const SIGNS: [&[u8]; 6] = [
+    include_bytes!("../../assets/ui/status/fire.png"),
+    include_bytes!("../../assets/ui/status/damaged.png"),
+    include_bytes!("../../assets/ui/status/no_workers.png"),
+    include_bytes!("../../assets/ui/status/full.png"),
+    include_bytes!("../../assets/ui/status/unhappy.png"),
+    include_bytes!("../../assets/ui/status/cold.png"),
+];
+pub const SIGN_ICON: i32 = 12;
+
+/// A sign of the status overlay, its top left at (x, y).
+pub fn sign(frame: &mut Frame, which: Sign, x: i32, y: i32) {
+    static PIECES: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&PIECES, &SIGNS, SIGN_ICON * crate::config::UI_DETAIL as i32)[which as usize], x, y, SIGN_ICON);
+}
+
+/// A good's icon at a sign's size: what a building is short of.
+pub fn goods_sign(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
+    static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&ICONS, &GOODS, SIGN_ICON * crate::config::UI_DETAIL as i32)[cargo], x, y, SIGN_ICON);
 }
