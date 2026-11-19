@@ -29,6 +29,14 @@ down the list. When an image is done, take its entry off this list in the same c
   off-white, curly fleece, not spun. It must not look like yarn (`yarn.png`, a ball) or cloth.
 - **Stand-in:** drawn with PIL (a cloud of curls), 2026-11-19.
 
+### Coats (goods icon)
+
+- **File:** `assets/ui/goods/coats.png`, 64x64, transparent background.
+- **What it is:** a leather coat lined with wool (`Cargo::Coats`), from the leatherworker: brown
+  leather, a pale fleece collar and cuffs, closed with toggles. Not leather armour (`leather.png`,
+  a vest), not clothes (`clothes.png`, a tunic).
+- **Stand-in:** drawn with PIL, 2026-11-19.
+
 ### Clothes (goods icon)
 
 - **File:** `assets/ui/goods/clothes.png`, 64x64, transparent background.

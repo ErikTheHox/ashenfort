@@ -273,7 +273,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Armory | `F6` | Tiled stone house with thick walls | - | 30 + 20 stone | Stores arms and armour only, plenty of them (200 of each, 600 sheaves of arrows), and gathers them from the other stores. Villagers raise one from 100 people, once there is a garrison |
 | Arrow supply | `F9` | A covered box of arrows, as big as a market stall | - | 8 | Stores 30 sheaves of arrows (600) where the bowmen will want them, and gathers them from the stores. Yours to place only, like walls and towers |
 | Bowmen's garrison | `F7` | Long hall with stone gable ends, a range with three straw targets behind | - | 50 | Raises companies of bowmen and houses up to 60. Click it for its panel: the size of a new company (`-` `+`, five at a click) and `HIRE`, its companies, and its rally point (see [military](military.md)); keeps its soldiers' kit and food |
-| Leatherworker | `F10` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and every free place in the bowmen's garrisons. Villagers raise one once a bowmen's garrison wants it and there is leather or hides |
+| Leatherworker | `F10` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and every free place in the bowmen's garrisons; and, while no garrison wants armour, coats (since 2026-11-19): 2 leather and a unit of wool each, while the stores hold fewer coats than the people with nothing warm by spring and 5 more - the wool brought to it with the leather. Villagers raise one once a bowmen's garrison wants it and there is leather or hides, or once there is wool, hides or leather, and people with nothing warm by spring |
 | Tannery | menu | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), while the stores hold less than 20 leather. Villagers raise one once there is a leatherworker and hides to tan |
 | Weaver | menu | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves 2 yarn into a set of clothes, while the stores hold fewer clothes than the people who will have nothing warm to wear by spring, and 10 more. Villagers found one once the stores hold 10 yarn and someone will go without |
 | Swordsmen's garrison | `F12` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Raises companies of swordsmen (sword and shield), who fight in the front line beside the spearmen, and houses up to 60. Hired in its panel, as a bowmen's garrison; keeps its soldiers' kit and food |
@@ -381,6 +381,7 @@ the town may have open. In order of urgency:
 | 40 people | A carpenter's with the industry |
 | 120 people, and a cart | A logistics center with the industry |
 | 10 yarn in store, and someone with nothing warm to wear by spring (since 2026-11-19) | A weaver with the industry |
+| Wool, and hides or leather, in store, and someone with nothing warm by spring, with no leatherworker yet (since 2026-11-19) | A leatherworker with the industry, for coats (a tannery follows) |
 | 100 people, and 20 stone | Town houses instead of cottages |
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
@@ -677,7 +678,7 @@ for stone, once felling and foraging have nothing for them. They are gone for go
 
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
 bread, meat, milk, honey - all of them food - and wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
-tools, yarn, water, wool (shorn at the sheep farm) and clothes (woven from yarn by the weaver). The top bar shows all the food as one number; pointing at it lists each
+tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver) and coats (leather lined with wool, from the leatherworker). The top bar shows all the food as one number; pointing at it lists each
 kind. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
 and honey when there is nothing else. Hides go to the tannery, and its leather to the
 leatherworker; hemp is spun into yarn, and yarn woven into clothes.
@@ -1040,10 +1041,12 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Clothing** (since 2026-11-19, `clothing-plan.md`): a set of clothes keeps a villager warm for
   two years. Newcomers - settlers, and travellers who stay - come in clothes as good; children
   born here have none. From autumn, anyone with nothing warm to wear by spring goes for a set of
-  an evening, as for fuel, to the nearest store that has one, and puts it on there. In winter, one
-  with nothing warm walks at 0.8 of the pace and gains a cold more each cold night (2 in a house
-  with no fuel, 4 out in the open) - so freezes sooner. Nobody looks any different dressed. The
-  town screen shows how many will have nothing warm by spring.
+  an evening, as for fuel, to the nearest store that has clothes or coats, and puts it on there -
+  a coat if the store has one. In winter, one with nothing warm walks at 0.8 of the pace and gains
+  a cold more each cold night (2 in a house with no fuel, 4 out in the open) - so freezes sooner.
+  A coat keeps them warm for three years and at full pace, and keeps a cold off each cold night
+  (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
+  screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
   - While there is food to see everyone through to the next harvest, about twelve more people a
     day make up their minds to come (three in ten of that in winter), up to 48 waiting.

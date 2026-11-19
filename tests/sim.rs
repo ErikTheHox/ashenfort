@@ -1358,6 +1358,59 @@ fn a_weaver_clothes_the_village_against_the_winter() {
     assert_eq!(cold(b), cold(a) + COLD_UNDRESSED, "a cold more with nothing warm ({} against {})", cold(b), cold(a));
 }
 
+/// Coats: with no garrison wanting armour, a leatherworker makes coats from
+/// leather and wool while people will have nothing warm by spring, and they
+/// take a coat before clothes. In a coat a cold night counts one less than
+/// in clothes.
+#[test]
+fn a_leatherworker_makes_coats_warmer_than_clothes() {
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let shop = game.place_built(pose(Kind::Leatherworker, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(8);
+    for n in game.npcs.iter_mut() {
+        n.worn_out = 0;
+    }
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 400);
+    game.set_stock(Cargo::Leather, 40);
+    game.set_stock(Cargo::Wool, 20);
+    game.set_stock(Cargo::Clothes, 20);
+    // Autumn.
+    game.clock.tick = 2 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    run(&mut game, 5 * DAY_TICKS);
+    let day = game.clock.day();
+    let made = game.buildings[shop as usize].as_ref().unwrap().made[0];
+    assert!(made >= 4 && game.wool < 20, "coats made from leather and wool ({made})");
+    let coats = game.npcs.iter().filter(|n| !n.guest && n.dressed(day) && n.coat).count();
+    assert!(coats > 0, "coats taken before clothes");
+    assert!(game.npcs.iter().filter(|n| !n.guest).all(|n| n.dressed(day)), "everyone dressed for the winter");
+
+    // Winter: a night in houses with no fuel, one in a coat, one in clothes.
+    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 3;
+    for b in game.buildings.iter_mut().flatten().filter(|b| b.kind() == Kind::House) {
+        (b.input, b.heat) = (0, 0);
+    }
+    game.set_stock(Cargo::Wood, 0);
+    let housed: Vec<usize> = (0..game.npcs.len()).filter(|&i| game.npcs[i].home != NONE && game.npcs[i].adult(day)).take(2).collect();
+    assert_eq!(housed.len(), 2);
+    let far = day as i32 + 100;
+    (game.npcs[housed[0]].worn_out, game.npcs[housed[0]].coat) = (far, true);
+    (game.npcs[housed[1]].worn_out, game.npcs[housed[1]].coat) = (far, false);
+    let (warm, plain) = (game.npcs[housed[0]].id, game.npcs[housed[1]].id);
+    for n in game.npcs.iter_mut() {
+        n.cold = 0;
+    }
+    let to_morning = DAY_TICKS - (game.clock.tick % DAY_TICKS as u64) as u32 + DAY_TICKS / 4;
+    run(&mut game, to_morning);
+    let cold = |id: u32| game.npcs.iter().find(|n| n.id == id).map(|n| n.cold).unwrap();
+    assert_eq!((cold(warm), cold(plain)), (COLD_UNHEATED - COAT_WARMTH, COLD_UNHEATED), "a coat keeps a cold off");
+}
+
 /// A sheep farm: its shepherds' flock grows with lambs in spring to
 /// FLOCK_SIZE, is shorn on the first day of summer - the wool brought in to
 /// the stores - and thinned on the first day of autumn to FLOCK_KEEP for

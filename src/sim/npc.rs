@@ -132,7 +132,7 @@ enum Need {
     Food,
     /// Coal or wood for the house.
     Fuel,
-    /// A set of clothes to wear.
+    /// A set of clothes, or a coat, to wear.
     Clothes,
 }
 
@@ -188,6 +188,8 @@ pub enum Cargo {
     Wool,
     /// A set of everyday clothes, woven from yarn: worn against the winter.
     Clothes,
+    /// A leather coat lined with wool: warmer than clothes, and lasts longer.
+    Coats,
 }
 
 impl Cargo {
@@ -230,6 +232,7 @@ impl Cargo {
         Cargo::Bolts,
         Cargo::Wool,
         Cargo::Clothes,
+        Cargo::Coats,
     ];
 
     /// Arms and armour, kept in the armory.
@@ -246,7 +249,7 @@ impl Cargo {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
-            "BOLTS", "WOOL", "CLOTHES",
+            "BOLTS", "WOOL", "CLOTHES", "COATS",
         ][self as usize]
     }
 }
@@ -317,8 +320,10 @@ pub struct Npc {
     /// Hauling at a logistics center for want of other work: a temp, who
     /// takes any other place that opens, and is let go first.
     pub temp: bool,
-    /// The day what they wear against the cold wears out (0: nothing warm).
+    /// The day what they wear against the cold wears out (0: nothing warm),
+    /// and whether it is a coat (warmer at night) rather than clothes.
     pub worn_out: i32,
+    pub coat: bool,
     pub leave_day: u32,
     /// The group this one came with (0: none), whether they drive its wagon,
     /// and what they were doing before they made camp for the night.
@@ -405,6 +410,7 @@ impl Npc {
             guest: false,
             temp: false,
             worn_out: 0,
+            coat: false,
             leave_day: 0,
             party: 0,
             wagon: false,
@@ -504,7 +510,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         // (The wool shorn, waiting in the shed.)
         Kind::SheepFarm => Some(Cargo::Wool),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => Some(b.making),
-        Kind::Leatherworker => Some(Cargo::LeatherArmour),
+        Kind::Leatherworker => Some(b.making),
         Kind::Tannery => Some(Cargo::Leather),
         Kind::Smelter => Some(Cargo::Iron),
         Kind::CharcoalBurner => Some(Cargo::Coal),
@@ -1335,6 +1341,27 @@ impl Game {
                     _ => (Cargo::Wood, Cargo::Arrows, 1, 1, ARROW_TICKS),
                 })
             }
+            // A leatherworker's: armour while a garrison wants it, else coats
+            // while people will have nothing warm by spring and there is wool
+            // to line them. Leather is what is brought to it; the wool is
+            // drawn from what was carried to it when a coat is done.
+            Kind::Leatherworker => {
+                let b = self.buildings[job as usize].as_ref()?;
+                let wool = self.wool > 0 || b.goods[Cargo::Wool as usize] > 0;
+                let to = if b.stored > 0 {
+                    b.making
+                } else if let Some(armour) = self.armament_but(Kind::Leatherworker, b.off) {
+                    armour
+                } else if wool && self.coats < self.undressed as u32 + COATS_KEEP && b.off & (1 << Cargo::Coats as u64) == 0 {
+                    Cargo::Coats
+                } else {
+                    return None;
+                };
+                Some(match to {
+                    Cargo::Coats => (Cargo::Leather, Cargo::Coats, 2, 1, COAT_TICKS),
+                    _ => (Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS),
+                })
+            }
             kind => recipe(kind),
         }
     }
@@ -1443,7 +1470,9 @@ impl Game {
             Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
             Kind::Carpenter => b.stored > 0 || (self.carpentry_but(b.off).is_some() && self.can_process(b, self.recipe_of(job))),
-            Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => b.stored > 0 || (self.armament_but(b.kind(), b.off).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Weaponsmith | Kind::Arrowsmith => b.stored > 0 || (self.armament_but(b.kind(), b.off).is_some() && self.can_process(b, self.recipe_of(job))),
+            // (Armour or coats: `recipe_of` says which, if either is wanted.)
+            Kind::Leatherworker => b.stored > 0 || self.can_process(b, self.recipe_of(job)),
             // More horses while mines want their pairs or horse carts their
             // horses - and while the herd is fed.
             // (First, its pen is to be cleared.)
@@ -1515,11 +1544,14 @@ impl Game {
             self.eat(n, phase, day);
             // Of an evening, clothes for the winter, put on where they are
             // kept.
-            if phase == Phase::Evening && self.needs_clothes(n, day) && self.held_at(n.at, Cargo::Clothes) > 0 {
-                let got = self.take(n.at, Cargo::Clothes, 1);
-                self.tally(Cargo::Clothes, 0, got);
+            // A coat if there is one, else clothes.
+            let coat = self.held_at(n.at, Cargo::Coats) > 0;
+            if phase == Phase::Evening && self.needs_clothes(n, day) && (coat || self.held_at(n.at, Cargo::Clothes) > 0) {
+                let (cargo, days) = if coat { (Cargo::Coats, COAT_DAYS) } else { (Cargo::Clothes, CLOTHES_DAYS) };
+                let got = self.take(n.at, cargo, 1);
+                self.tally(cargo, 0, got);
                 if got > 0 {
-                    n.worn_out = day as i32 + CLOTHES_DAYS;
+                    (n.worn_out, n.coat) = (day as i32 + days, coat);
                 }
             }
             // Of an evening, a load of fuel to carry home - or of food for
@@ -2042,7 +2074,7 @@ impl Game {
     /// autumn, with nothing warm to wear by spring - while the stores have
     /// clothes.
     fn needs_clothes(&self, n: &Npc, _day: u32) -> bool {
-        !n.guest && self.clothes > 0 && matches!(self.clock.season(), AUTUMN | WINTER) && n.worn_out < self.clock.next_spring()
+        !n.guest && self.clothes + self.coats > 0 && matches!(self.clock.season(), AUTUMN | WINTER) && n.worn_out < self.clock.next_spring()
     }
 
     fn needs_fuel(&self, n: &Npc, day: u32) -> bool {
@@ -2168,7 +2200,7 @@ impl Game {
             Need::Room(c) => b.goods[c as usize] < b.room(c as usize),
             Need::Food => Cargo::EDIBLE.iter().any(|&c| b.goods[c as usize] > 0),
             Need::Fuel => b.goods[Cargo::Coal as usize] + b.goods[Cargo::Wood as usize] > 0,
-            Need::Clothes => b.goods[Cargo::Clothes as usize] > 0,
+            Need::Clothes => b.goods[Cargo::Clothes as usize] + b.goods[Cargo::Coats as usize] > 0,
         };
         let mut best = (hall, f32::MAX);
         for &s in &self.stores {
@@ -2715,7 +2747,8 @@ impl Game {
         let unwanted = match self.kind_of(n.job) {
             Some(Kind::Carpenter) => self.carpentry_but(off_of(self, n.job)).is_none(),
             Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
-            Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker)) => b_stored(self, n.job) == 0 && self.armament_but(kind, off_of(self, n.job)).is_none(),
+            Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
+            Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith)) => b_stored(self, n.job) == 0 && self.armament_but(kind, off_of(self, n.job)).is_none(),
             _ => false,
         };
         let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
@@ -4245,6 +4278,8 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, 1)],
         Cargo::Leather => &[(Cargo::Wood, 1)],
+        // A coat's lining.
+        Cargo::Coats => &[(Cargo::Wool, 1)],
         _ => &[],
     }
 }
