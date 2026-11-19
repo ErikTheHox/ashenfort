@@ -2570,3 +2570,4 @@ Answered:
 2026-11-19 23:03 UTC  PR #170: Foresters keep to their own area; 8x hay a day; a hub's horses fed once hay comes
 2026-11-19 23:12 UTC  PR #171: Weaponsmith always makes weapons below 10 of each; no barrels on its card; smoke only from working workshops
 2026-11-19 23:28 UTC  PR #172: The hay cutter: a workplace that mows hay for the horses
+2026-11-19 23:40 UTC  PR #173: Day and night the same length all year
