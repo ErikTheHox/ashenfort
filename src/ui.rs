@@ -152,6 +152,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             ("SMELTER", Tool::Build(Kind::Smelter)),
             ("CHARCOAL", Tool::Build(Kind::CharcoalBurner)),
             ("TANNERY", Tool::Build(Kind::Tannery)),
+            ("WEAVER", Tool::Build(Kind::Weaver)),
             ("8 HORSES", Tool::Build(Kind::Stable)),
         ],
     ),
@@ -299,6 +300,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => format!("AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - WHILE THE STORES HOLD UNDER {LEATHER_KEEP} LEATHER"),
+            Kind::Weaver => "WHILE PEOPLE WILL HAVE NOTHING WARM TO WEAR BY SPRING - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
@@ -417,7 +419,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
-pub const TOP_OTHERS: [Cargo; 14] = [
+pub const TOP_OTHERS: [Cargo; 16] = [
     Cargo::Water,
     Cargo::Hemp,
     Cargo::Hops,
@@ -426,7 +428,9 @@ pub const TOP_OTHERS: [Cargo; 14] = [
     Cargo::Hides,
     Cargo::IronOre,
     Cargo::Leather,
+    Cargo::Wool,
     Cargo::Yarn,
+    Cargo::Clothes,
     Cargo::Ale,
     Cargo::Tools,
     Cargo::Barrels,
@@ -1657,6 +1661,7 @@ impl Session {
             },
             Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
+            Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
             Kind::Ballista => {
                 let at = g.soldiers.iter().filter(|s| s.visible() && g.ballista_at(s.x, s.y) == index).count();
                 let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
@@ -1885,6 +1890,7 @@ impl Session {
             row(" BUILDING", DIM, c.building.to_string(), DIM),
             row(" CARRYING", DIM, c.carrying.to_string(), DIM),
             row(" IDLE", DIM, (c.no_job - c.building - c.carrying).to_string(), DIM),
+            row("NOTHING WARM BY SPRING", INK, g.undressed.to_string(), if g.undressed > 0 { WARN } else { INK }),
             head("YESTERDAY", INK),
             row(" FOOD", INK, food, food_c),
             row(" WOOD", INK, logs, logs_c),

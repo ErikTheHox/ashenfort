@@ -316,7 +316,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -415,6 +415,22 @@ pub const ALE_CHEER: f32 = 0.1;
 /// In winter, when the fields lie under snow, farmers spin yarn in the barn:
 /// a unit of hemp into a unit of yarn every SPIN_TICKS.
 pub const SPIN_TICKS: u32 = 240;
+
+// --- Clothing (`dokumentation/clothing-plan.md`) ------------------------------
+/// A weaver weaves 2 yarn into a set of clothes in WEAVE_TICKS.
+pub const WEAVE_TICKS: u32 = 480;
+/// A set of clothes lasts CLOTHES_DAYS; newcomers arrive in clothes as good.
+pub const CLOTHES_DAYS: i32 = 2 * YEAR_DAYS as i32;
+/// A weaver works while the stores hold fewer clothes than the people who
+/// will have nothing warm to wear by spring, and CLOTHES_KEEP more.
+pub const CLOTHES_KEEP: u32 = 10;
+/// In winter, with nothing warm to wear, a villager walks at COLD_PACE and
+/// gains COLD_UNDRESSED more cold each cold night.
+pub const COLD_PACE: f32 = 0.8;
+pub const COLD_UNDRESSED: u8 = 1;
+/// Villagers found a weaver once the stores hold WEAVER_YARN yarn and
+/// someone will have nothing warm to wear by spring.
+pub const WEAVER_YARN: u32 = 10;
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;
@@ -878,17 +894,17 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 36;
+pub const GOODS: usize = 38;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour, swords, sheaves of wooden arrows, iron ore; leather. What is brought in
+/// armour, iron armour, swords, sheaves of wooden arrows, iron ore; leather, bolts, wool, clothes. What is brought in
 /// beyond that is lost. The town hall keeps only food (forage, fish,
 /// potatoes, grain, flour, bread, meat, milk, honey), barley, water, and the
 /// barrels the food is kept in: materials go to the yards and warehouses.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80, 20];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80, 20, 80, 80];
 /// A storage yard holds anything but what spoils (food, meat, milk, bread,
 /// fish) and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
 /// Wood, stone, coal and iron ore each take whole squares of their own (as many
@@ -908,7 +924,7 @@ pub const REMOTE_HOME_NEAR: f32 = 120.0;
 /// A storehouse holds a third of what a warehouse does (rounded up).
 pub const STOREHOUSE_SHARE: u32 = 3;
 pub const YARD_SQUARE: u32 = 100;
-pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2];
+pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2, 1, 1];
 /// What one square of a yard holds of each good (0: not kept in a yard).
 pub const fn yard_room(cargo: usize) -> u32 {
     if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }

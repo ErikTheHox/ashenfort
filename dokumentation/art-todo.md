@@ -22,6 +22,26 @@ down the list. When an image is done, take its entry off this list in the same c
 
 ## Waiting
 
+### Wool (goods icon)
+
+- **File:** `assets/ui/goods/wool.png`, 64x64, transparent background.
+- **What it is:** a fleece of raw sheep's wool (`Cargo::Wool`), shorn at the sheep farm: an
+  off-white, curly fleece, not spun. It must not look like yarn (`yarn.png`, a ball) or cloth.
+- **Stand-in:** drawn with PIL (a cloud of curls), 2026-11-19.
+
+### Clothes (goods icon)
+
+- **File:** `assets/ui/goods/clothes.png`, 64x64, transparent background.
+- **What it is:** a set of everyday clothes woven at the weaver's (`Cargo::Clothes`): a plain
+  tunic of undyed linen or wool, folded or laid flat, with a belt. Not armour, not a coat.
+- **Stand-in:** drawn with PIL (a tunic), 2026-11-19.
+
+### Weaver (build menu picture)
+
+- **File:** `assets/ui/buildings/weaver.png`, the size of the other pictures there (56x56).
+- **Prompt:** the `weaver` line in `tools/building_icons.txt`.
+- **Stand-in:** a copy of `arrowsmith.png`, 2026-11-19.
+
 ### Leather (goods icon)
 
 - **File:** `assets/ui/goods/tanned_leather.png`, 64x64, transparent background.

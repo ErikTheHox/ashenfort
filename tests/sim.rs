@@ -1296,6 +1296,68 @@ fn carpenter_stops_at_what_is_used() {
     assert_eq!(game.carpentry(), Some(Cargo::HorseCarts), "a logistics center's rail wants its horse carts most");
 }
 
+/// Clothing against the winter: in autumn a weaver weaves yarn into
+/// clothes while people will have nothing warm by spring, and they fetch
+/// them from the stores. In winter one with nothing warm walks slower than
+/// one dressed, and gains a cold more a night in an unheated house.
+#[test]
+fn a_weaver_clothes_the_village_against_the_winter() {
+    let mut game = bare_game(37);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let weaver = game.place_built(pose(Kind::Weaver, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(8);
+    for n in game.npcs.iter_mut() {
+        n.worn_out = 0;
+    }
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 400);
+    game.set_stock(Cargo::Yarn, 60);
+    // Autumn.
+    game.clock.tick = 2 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    run(&mut game, 5 * DAY_TICKS);
+    let day = game.clock.day();
+    let made = game.buildings[weaver as usize].as_ref().unwrap().made[0];
+    assert!(made >= 8 && game.yarn < 60, "the weaver turns yarn into clothes ({made} made)");
+    let bare: Vec<u32> = game.npcs.iter().filter(|n| !n.guest && !n.dressed(day)).map(|n| n.id).collect();
+    assert!(bare.is_empty(), "everyone dressed for the winter, but not {bare:?}");
+
+    // Winter: two newcomers set out from the same spot, one with nothing warm.
+    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 3;
+    let k = game.npcs.len();
+    game.spawn_immigrant(40.0, 470.0);
+    game.spawn_immigrant(40.0, 470.0);
+    assert_eq!(game.npcs.len(), k + 2);
+    game.npcs[k + 1].worn_out = 0;
+    let (warm, bare) = (game.npcs[k].id, game.npcs[k + 1].id);
+    // (Before either reaches the hall.)
+    run(&mut game, 200);
+    let gone = |id: u32| game.npcs.iter().find(|n| n.id == id).map(|n| (n.x - 40.0).hypot(n.y - 470.0)).unwrap();
+    assert!(gone(bare) < gone(warm) * 0.9, "cold, slower: {:.0} px against {:.0}", gone(bare), gone(warm));
+
+    // A winter night in houses with no fuel - and no clothes left to fetch.
+    for b in game.buildings.iter_mut().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::Weaver)) {
+        (b.input, b.heat, b.stored) = (0, 0, 0);
+    }
+    for c in [Cargo::Wood, Cargo::Yarn, Cargo::Clothes] {
+        game.set_stock(c, 0);
+    }
+    let housed: Vec<usize> = (0..game.npcs.len()).filter(|&i| game.npcs[i].home != NONE && game.npcs[i].adult(day)).take(2).collect();
+    assert_eq!(housed.len(), 2);
+    game.npcs[housed[1]].worn_out = 0;
+    let (a, b) = (game.npcs[housed[0]].id, game.npcs[housed[1]].id);
+    for n in game.npcs.iter_mut() {
+        n.cold = 0;
+    }
+    let to_morning = DAY_TICKS - (game.clock.tick % DAY_TICKS as u64) as u32 + DAY_TICKS / 4;
+    run(&mut game, to_morning);
+    let cold = |id: u32| game.npcs.iter().find(|n| n.id == id).map(|n| n.cold).unwrap();
+    assert_eq!(cold(b), cold(a) + COLD_UNDRESSED, "a cold more with nothing warm ({} against {})", cold(b), cold(a));
+}
+
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
 /// heads) and shields, and nothing at all with no garrison to arm.
 #[test]
