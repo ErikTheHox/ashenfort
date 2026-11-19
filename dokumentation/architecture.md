@@ -912,8 +912,8 @@ the camp sets out no yard; `trade` uses the post.
 with `stay`) via `war::sign_mercenaries` - new soldiers at the camp, `merc`, `stay =
 Some(raids_sent)`, leather, a full quiver, into a garrison with room - who are paid nothing a day
 (`Soldier::pay`) and leave at their garrison only once `raids_sent` has passed `stay` with no dead
-near; seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat and
-potatoes from the start, `first_seeds`). Iron armour and bolts are among `TRADE_BUYS`, with lower
+near; seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat,
+potatoes and hemp from the start, `first_seeds`). Iron armour and bolts are among `TRADE_BUYS`, with lower
 `WARE_CHANCE`.
 
 **The dead and the caravan**: `Prey::Cart(pair)`; `nearest_prey` considers each whole pair's

@@ -1026,8 +1026,9 @@ where the dead come (their next raid's side) - the other side of the map: three
 - **Rarer things** (since 2026-11-19): besides goods, a caravan now and then brings horses (one a
   horse cart, a third of the time), mercenaries (four a horse cart, a quarter of the time), iron
   armour and bolts (among its goods, a third of the time), and seed of hemp, hops or barley (each
-  a third of the time, while the town has none). **Farms grow hemp, hops and barley only once the
-  town has bought their seed**; wheat and potatoes need none. In the trade panel: horses to have
+  a third of the time, while the town has none). **Farms grow hops and barley only once the
+  town has bought their seed**; wheat, potatoes and hemp a town has seed for from the start
+  (hemp since 2026-11-19, for yarn and the clothes that see people through the winter). In the trade panel: horses to have
   up to (25 gold each, led from its camp to the nearest stable with room), bought mercenaries to
   have up to (15 gold each: they walk to a garrison with room, armed and in leather, cost nothing
   a day, and stay until the next raid is over), and each seed to buy (40 gold, for good).
