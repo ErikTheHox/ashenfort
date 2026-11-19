@@ -187,7 +187,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 162 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 163 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -333,6 +333,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 137. With no garrison wanting armour, a leatherworker makes coats from leather and wool; villagers take coats before clothes; in a house with no fuel a coat keeps a cold off a night.
 138. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
 139. The trading post: what the town sells is carried there before the trader comes; the caravan camps beside it, with no yard of its own, and buys what is waiting as soon as it has camped.
+140. The trader's rarer things: two horses led off toward a stable, a company of five mercenaries to the garrison - paid already, staying through peace, gone once a raid is over - and hops seed, which the town lacks to begin with.
 
 ## Measured performance
 

@@ -2080,6 +2080,48 @@ fn the_trader_camps_by_the_trading_post() {
     assert!(at_post(&game) == 0 && game.coin >= coin + 20 * PRICE[Cargo::Tools as usize], "bought at once");
 }
 
+/// The trader's rarer things, by standing orders: horses led from its camp
+/// to a stable, a mercenary company walking to the garrison - paid already,
+/// costing nothing a day, staying through peace until the next raid is
+/// over - and hops seed, after which farms may grow hops.
+#[test]
+fn the_trader_sells_horses_mercenaries_and_seed() {
+    use final_defense::sim::trader::RARES;
+    let mut game = Game::with_world(World::blank(2048), 31);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Barracks, 1024.0, 1140.0, 0.0, -1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    assert!(game.seeds[WHEAT as usize] && !game.seeds[HOPS as usize], "no hops seed to begin with");
+    game.coin = 1_000;
+    let horses = game.horses;
+    game.trade_rare = [horses + 2, 5, 0, 1, 0];
+    game.trader_day = 0;
+    let mut forced = false;
+    while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
+        game.tick();
+        if let Some(c) = game.caravan.as_mut().filter(|_| !forced) {
+            // (What it brings is by chance: this one brings all three.)
+            c.rare = vec![2, 5, 0, 1, 0];
+            forced = true;
+        }
+    }
+    run(&mut game, 40);
+    assert_eq!(game.horses, horses + 2, "two horses bought");
+    assert!(game.led.len() >= 2, "led off toward a stable");
+    let mercs = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).count();
+    assert_eq!(mercs, 5, "a company of mercenaries");
+    assert!(game.seeds[HOPS as usize], "hops seed bought");
+    assert!(game.coin <= 1_000 - 2 * RARE_PRICE[0] - 5 * RARE_PRICE[1] - RARE_PRICE[3] + 20, "paid for: {}", game.coin);
+    assert_eq!(RARES.len(), 5);
+    // Through peace they stay; once a raid has come and gone, they walk on.
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.soldiers.iter().filter(|s| s.stay.is_some()).count(), 5, "they stay through peace");
+    game.raids_sent += 1;
+    run(&mut game, DAY_TICKS / 4);
+    assert_eq!(game.soldiers.iter().filter(|s| s.stay.is_some()).count(), 0, "the raid over, they walk on");
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.
