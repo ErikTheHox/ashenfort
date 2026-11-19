@@ -37,16 +37,29 @@ with your session's id while you work on it, and strike it through (with the PR)
     and settings top right, the build menu as wide tabs at the bottom (Homes, Food, Industry,
     Storage, Town, Arms, Military), small square buttons (map, statistics, world, help) at the
     left, a framed minimap bottom right.
-21. **Hay:** too little, even with several farms - find why and fix.
-22. **Foresters fell in their own area**, not 500 px off in another's: today nearly all fell
-    round one of the first foresters.
+21. ~~**Hay:** too little, even with several farms - find why and fix.~~ (this PR)
+22. ~~**Foresters fell in their own area**, not 500 px off in another's: today nearly all fell
+    round one of the first foresters.~~ (this PR)
 23. **Contentment's icon** a heart.
 24. **Horse carts first:** a logistics hub's haulers use its horse carts before its hand carts
     (today none does, with many haulers) - a horse cart carries the most.
+25. **Production cards, as Whisker Wood's** (the owner's screenshot of its sawmill, 2026-11-19):
+    what goes in and what comes out (`Logs 1 > 233.0 s > Planks 5`), how far along the work is,
+    with a round progress ring - made once as a reusable component, with a border - the workers
+    with + and - and their count (3/3), tabs Production / Logistics / Statistics.
+26. **Store cards, as Whisker Wood's warehouse:** by default only what is there - a capacity bar
+    (306/377), then the goods as icons with counts, in groups (raw food, raw material, ores,
+    refined, supplies); the limits and logistics on a tab of their own.
+27. **Day and night the same length all year** - in summer the sun is up at 3 while everyone
+    sleeps, which is confusing.
+28. **Hay, a chain of its own:** a hay cutter's workplace (asked 2026-11-19, "this is key chain").
+29. **The weaponsmith:** never barrels on its card - only weapons; and weapons always made
+    while the town has none, whenever the iron is there.
 
 Built:
 - ~~Sound: the town's day and night beds, the tavern's and gate's sounds gone; rain over the
   music; four new soft, melodic day tunes; music louder; 30% more wood at a game's start~~ (#168).
-- ~~Tents of the homeless named "HOMELESS TENT"; a site's tree outline gone once its trees are; a forester takes 4 (was 2); a fire pit without wood smoulders red, not grey-blue~~ (this PR).
+- ~~Tents of the homeless named "HOMELESS TENT"; a site's tree outline gone once its trees are; a forester takes 4 (was 2); a fire pit without wood smoulders red, not grey-blue~~ (#169).
+- ~~Foresters chop only their own felled trees; 4x more hay a mown pixel, 2x a day; a hub's horses fed once hay arrives~~ (this PR).
 - Prioritising a site under construction: already there (#96) - pin a site's card and click the
   star at its top right.

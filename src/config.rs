@@ -141,6 +141,13 @@ pub const HALL_RADIUS: usize = 384;
 /// Woodcutters and hunters go as far as they must: their huts get a field as
 /// wide as the hall's, and distance costs them only time.
 pub const LODGE_RADIUS: usize = 384;
+/// A felled tree lying no farther from a forester's hut than its nearest standing tree and this
+/// is its own to chop up; one farther off is left (another hut's).
+pub const TRUNK_SLACK: f32 = 32.0;
+/// Within this of its hut, a felled tree lying is always a forester's own.
+pub const TRUNK_OWN: f32 = 160.0;
+/// How often a logistics center's or the hall's horses not fed at dawn are fed, once hay is there.
+pub const LATE_FEED_TICKS: u64 = 150;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;
@@ -1386,8 +1393,8 @@ pub const FIELD_RADIUS_MAX: i32 = 144;
 /// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
 /// wheat reaped gives one of straw.
 pub const HAY_DAYS: u32 = 8;
-pub const MOW_DAY_PX: u32 = 300;
-pub const MOW_PX_PER_HAY: u32 = 20;
+pub const MOW_DAY_PX: u32 = 600;
+pub const MOW_PX_PER_HAY: u32 = 5;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 6;
 /// A sower not seen sowing for this many ticks gives the place up to another farmer.

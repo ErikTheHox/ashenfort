@@ -2979,7 +2979,17 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
         game.buildings[center as usize].as_mut().unwrap().horses = horses;
         // From the second morning (the horses are fed each morning), the yard
         // kept full and what reaches the town used at once.
-        run(&mut game, DAY_TICKS + DAY_TICKS / 4);
+        // (With no horses, none ever: one a newcomer brings is taken away.)
+        let no_horses = |game: &mut Game| {
+            if horses == 0 {
+                game.led.clear();
+                game.buildings.iter_mut().flatten().for_each(|b| b.horses = 0);
+            }
+        };
+        for _ in 0..DAY_TICKS + DAY_TICKS / 4 {
+            no_horses(&mut game);
+            game.tick();
+        }
         let (mut loads, mut carrying, mut brought) = ([0u32; 3], vec![0u8; game.npcs.len()], 0);
         // Ticks a hauler with no cart spends walking to the center for one.
         let mut for_cart = 0;
@@ -2990,6 +3000,7 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
                 game.set_stock(Cargo::Wood, 0);
                 game.put(yard, Cargo::Wood, 400);
             }
+            no_horses(&mut game);
             game.tick();
             for (k, n) in game.npcs.iter().enumerate().take(carrying.len()) {
                 if n.job == center && n.carry > 0 && carrying[k] == 0 {
@@ -3007,13 +3018,49 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
     let (carts, by_cart, _) = day_of(6, 0, 0);
     assert!(carts[1] >= 9 * carts[0] && carts[2] == 0, "hand carts nearly always ({carts:?})");
     let (horses, by_horse, _) = day_of(0, 6, 8);
-    assert!(horses[2] >= 9 * horses[0] && horses[1] == 0, "horse carts nearly always ({horses:?})");
+    // (7 to 1: the horses also eat once hay is carried in late on the first day - less left at dawn.)
+    assert!(horses[2] >= 7 * horses[0] && horses[1] == 0, "horse carts nearly always ({horses:?})");
     let (both, ..) = day_of(3, 3, 8);
     assert!(both[1] > 0 && both[2] > 0, "with both, both kinds of cart ({both:?})");
     let (unhorsed, _, for_cart) = day_of(0, 6, 0);
     assert!(unhorsed[0] >= 15 && unhorsed[2] == 0, "horse carts and no horses: on foot ({unhorsed:?})");
     assert_eq!(for_cart, 0, "nobody walks to the center for a cart they cannot take");
     assert!(walked < by_cart && by_cart < by_horse, "carts bring more in: {walked}, {by_cart}, {by_horse}");
+}
+
+/// Two foresters' huts 500 px apart, in one forest: each fells and chops
+/// round its own hut, never in the other's area (the trunks lying there).
+#[test]
+fn foresters_keep_to_their_own_area() {
+    let mut world = World::blank(1024);
+    for y in (300..724).step_by(5) {
+        for x in (150..874).step_by(5) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 9);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 512.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [420.0, 470.0, 560.0, 610.0] {
+        game.place_built(pose(Kind::House, x, 130.0, 0.0, 1.0)).unwrap();
+    }
+    let huts = [game.place_built(pose(Kind::Woodcutter, 262.0, 280.0, 0.0, 1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 762.0, 280.0, 0.0, 1.0)).unwrap()];
+    game.place_built(pose(Kind::StorageYard, 512.0, 280.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 0);
+    let mut farthest = [0.0f32; 2];
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        for n in game.npcs.iter().filter(|n| n.state == State::Chop) {
+            if let Some(k) = huts.iter().position(|&h| h == n.job) {
+                let b = game.buildings[huts[k] as usize].as_ref().unwrap();
+                farthest[k] = farthest[k].max((n.x - b.pose.x).hypot(n.y - b.pose.y));
+            }
+        }
+    }
+    assert!(farthest.iter().all(|&d| d > 0.0 && d < 250.0), "each fells round its own hut: {farthest:?}");
 }
 
 /// A forester's hut fells for FELL_DAYS days, setting no saplings, then

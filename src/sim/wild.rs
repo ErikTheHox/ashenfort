@@ -283,10 +283,6 @@ impl Game {
     pub(super) fn find_tree(&self, from: (f32, f32), hut: u16, any: bool) -> Option<(f32, f32)> {
         let field = self.fields.get(hut as usize)?.as_ref()?;
         let reach = (LODGE_RADIUS * CELL) as f32 - 8.0;
-        // A felled tree left lying is chopped up before another is felled.
-        if let Some(t) = self.world.trunk_near(from.0, from.1, reach).and_then(|c| self.world.tree(c)).filter(|t| field.reaches(t.cx(), t.cy())) {
-            return Some((t.cx(), t.cy()));
-        }
         // A small rotation without trigonometry: (1, t) normalised.
         let t = (hash2(from.0 as u32, from.1 as u32, self.clock.tick as u32) & 255) as f32 / 255.0 * 0.38 - 0.19;
         let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
@@ -305,6 +301,14 @@ impl Game {
                 }
                 r += 3.0;
             }
+        }
+        // A felled tree left lying is chopped up before another is felled -
+        // one in the hut's own felling: within TRUNK_OWN of it, or no farther
+        // than its nearest standing tree (and a little) - never another
+        // hut's, far off.
+        let near = best.map_or(reach, |(r, _)| (r + TRUNK_SLACK).max(TRUNK_OWN).min(reach));
+        if let Some(t) = self.world.trunk_near(from.0, from.1, near).and_then(|c| self.world.tree(c)).filter(|t| field.reaches(t.cx(), t.cy())) {
+            return Some((t.cx(), t.cy()));
         }
         best.map(|(_, spot)| spot)
     }
