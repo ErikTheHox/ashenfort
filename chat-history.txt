@@ -2297,3 +2297,4 @@ close to a tavern can also brin up hapines. Household will not leave if there is
 2026-11-19 12:18 UTC  PR #142: Contentment, unrest and house tiers: the plan
 2026-11-19 12:24 UTC  PR #143: Raids grow with the town and every raid, without end; newcomers grow with the town (enemies plan phase 4)
 2026-11-19 13:18 UTC  PR #144: Contentment phase 1: each household's, from its needs by tier
+2026-11-19 13:28 UTC  PR #145: Hemp seed from the start
