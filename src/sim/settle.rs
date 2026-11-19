@@ -373,7 +373,11 @@ impl Game {
         if afford(Kind::TileKiln) && self.stone >= Kind::TileKiln.stone_cost() && of(Kind::TileKiln) == 0 && shingled && self.found_in_town(Kind::TileKiln, centre, (48.0, 120.0)) {
             return;
         }
-        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && of(Kind::TileKiln) > 0 && self.found_clay_pit(centre) {
+        // A potter too, for the pottery a house of tier 2 wants.
+        if afford(Kind::Potter) && of(Kind::Potter) == 0 && shingled && self.found_in_town(Kind::Potter, centre, (48.0, 120.0)) {
+            return;
+        }
+        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && of(Kind::TileKiln) + of(Kind::Potter) > 0 && self.found_clay_pit(centre) {
             return;
         }
         // A tannery once there is a leatherworker, and hides to tan.
@@ -1216,7 +1220,7 @@ enum Quarter {
 /// the rest of the trades out where their work is.)
 fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
-        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::TileKiln | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
+        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
         Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
         _ => None,

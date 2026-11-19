@@ -277,8 +277,9 @@ Each kind has its own outline so it can be recognised at a glance.
 | Leatherworker | `F10` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and every free place in the bowmen's garrisons; and, while no garrison wants armour, coats (since 2026-11-19): 2 leather and a unit of wool each, while the stores hold fewer coats than the people with nothing warm by spring and 5 more - the wool brought to it with the leather. Villagers raise one once a bowmen's garrison wants it and there is leather or hides, or once there is wool, hides or leather, and people with nothing warm by spring |
 | Tannery | menu | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), while the stores hold less than 20 leather. Villagers raise one once there is a leatherworker and hides to tan |
 | Weaver | menu | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves 2 yarn into a set of clothes, while the stores hold fewer clothes than the people who will have nothing warm to wear by spring, and 10 more. Villagers found one once the stores hold 10 yarn and someone will go without |
-| Clay pit | menu | A small tool shed under thatch; behind it the pit, dug earth round its rim and the wet clay cut in streaks (since 2026-11-19) | 2 | 10 | Digs a unit of clay every 240 ticks while the stores hold under 40. Must stand by water - some within 8 px of it ("A CLAY PIT MUST STAND BY WATER"). Villagers found one at the shore nearest the town hall, within 320 px, once there is a tile kiln |
+| Clay pit | menu | A small tool shed under thatch; behind it the pit, dug earth round its rim and the wet clay cut in streaks (since 2026-11-19) | 2 | 10 | Digs a unit of clay every 240 ticks while the stores hold under 40. Must stand by water - some within 8 px of it ("A CLAY PIT MUST STAND BY WATER"). Villagers found one at the shore nearest the town hall, within 320 px, once there is a tile kiln or a potter |
 | Tile kiln | menu | A workshop under red clay tiles; at one side a round brick kiln - a rim of stone, a ring of mortar, the smoke hole and the fire mouth glowing in front - at the other racks of tiles drying (since 2026-11-19) | 2 | 25 and 15 stone | Fires 2 clay into 2 roof tiles, with a unit of wood a batch, while the stores hold fewer tiles than the houses earning tiled roofs still want, and 10 more. Villagers found one with the industry once a house has reached tier 2 |
+| Potter | menu | A workshop under wood shingles; at one side its small round kiln, the fire mouth glowing in front, at the other shelves of pots drying (since 2026-11-19) | 2 | 25 | Throws and fires 2 clay into 2 pottery, with a unit of wood a batch, while the stores hold fewer than the houses of tier 2 or more whose pottery is gone or will be within a season, and 5 more. Villagers found one with the industry once a house has reached tier 2 |
 | Swordsmen's garrison | `F12` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Raises companies of swordsmen (sword and shield), who fight in the front line beside the spearmen, and houses up to 60. Hired in its panel, as a bowmen's garrison; keeps its soldiers' kit and food |
 | War stable | menu | A long stable roof over the stalls, the riding ground behind it fenced with rails and a hay rack at its back; the horses waiting for riders stand at the rack | - | 50 | Raises companies of raiders (up to 10, the first troop: bow and sword, shooting from a distance, riding back alone for arrows when out, and drawing the sword only when cornered; on guard they ride out by themselves against the dead anywhere within 500 px of the town (2026-11-19); since 2026-11-19 a raider is raised with the bow, its arrows and a horse, and issued the sword when one is made - the weaponsmith counts their swords as wanted), cavalry or horse archers (up to 60), hired in its panel; each rider needs a horse brought to it. With nothing else asked of them the villagers found its weaponsmith, arrowsmith and a horse farm at once, its kit is carried straight to it and its riders are mounted before the mines get horses: the headless `warstable` scenario follows a party of 10 raised from the third day (2026-11-19: from none by the end of summer to ten in most towns). See [military](military.md) |
 | Chamber of war | menu | A tiled hall within stone walls, a banner over the door, and a round stone tower with a banner on top | - | 30 + 20 stone | Click it for the war panel: the war's figures, the spawn point, and every company - its size, order and whereabouts - to find it, rehire it or disband it. Not needed to hire |
@@ -385,7 +386,8 @@ the town may have open. In order of urgency:
 | 120 people, and a cart | A logistics center with the industry |
 | 10 yarn in store, and someone with nothing warm to wear by spring (since 2026-11-19) | A weaver with the industry |
 | A house at tier 2 (shingles), and 15 stone (since 2026-11-19) | A tile kiln with the industry |
-| A tile kiln (since 2026-11-19) | A clay pit at the shore nearest the town hall |
+| A house at tier 2 (since 2026-11-19) | A potter with the industry |
+| A tile kiln or a potter (since 2026-11-19) | A clay pit at the shore nearest the town hall |
 | Wool, and hides or leather, in store, and someone with nothing warm by spring, with no leatherworker yet (since 2026-11-19) | A leatherworker with the industry, for coats (a tannery follows) |
 | 100 people, and 20 stone | Town houses instead of cottages |
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
@@ -478,7 +480,7 @@ built, marked out or removed.
 | Tavern / fire pit | Ale / wood |
 | Mines and horse farms, once there are horses | Hay |
 | Farm | Hemp (spun in winter) |
-| Tile kiln | Clay, wood |
+| Tile kiln / potter | Clay, wood |
 | A house earning its new roof | Wood (shingles) or roof tiles (tiles) - all of it, not topped up at half |
 | A building site | Wood, and stone if it takes any |
 
@@ -685,7 +687,7 @@ for stone, once felling and foraging have nothing for them. They are gone for go
 
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
 bread, meat, milk, honey - all of them food - and wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
-tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver), coats (leather lined with wool, from the leatherworker), clay (dug at a clay pit by water) and roof tiles (fired from clay at the tile kiln). The top bar shows all the food as one number; pointing at it lists each
+tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver), coats (leather lined with wool, from the leatherworker), clay (dug at a clay pit by water), roof tiles (fired from clay at the tile kiln) and pottery (from the potter). The top bar shows all the food as one number; pointing at it lists each
 kind. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
 and honey when there is nothing else. Hides go to the tannery, and its leather to the
 leatherworker; hemp is spun into yarn, and yarn woven into clothes.
@@ -1094,7 +1096,9 @@ where the dead come (their next raid's side) - the other side of the map: three
   - tier 1 (thatch): food (nobody in the house went hungry), water (nobody thirsty, the house not
     dry), warmth (fuel burning when the season calls for it);
   - tier 2 (wood shingles) also: clothes (everyone dressed until spring), a market within 250 px,
-    a fire pit within 110 px; pottery will join these with the tile kiln;
+    a fire pit within 110 px, and pottery (since 2026-11-19): one of the household fetches a piece
+    from a store of an evening when the house has none and carries it home, and it lasts three
+    years;
   - tier 3 (clay tiles) also: ale (one of the grown-ups had some last evening), three kinds of food
     or more in the pantry, safety (none of the household killed by the dead this season).
   The contentment moves 10 a day toward the share of the tier's needs met (out of 100), with 15

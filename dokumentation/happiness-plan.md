@@ -12,7 +12,8 @@ wait for the kiln (phase 5). Phase 4 (unrest) built 2026-11-19: a household unha
 leaves by an old road, not while the dead are on the map; no strikes (as the owner chose).
 Phase 5 split in two (the owner: the kiln replaced by two buildings, a tile kiln and a potter,
 fed by a clay pit that must stand by water). 5a built 2026-11-19: clay and roof tiles, the clay
-pit and the tile kiln, tile roofs for tier 3. 5b next: the potter and pottery.
+pit and the tile kiln, tile roofs for tier 3. 5b built 2026-11-19: the potter, pottery fetched
+home and lasting three years, a tier 2 need. All phases built.
 
 ## The owner's ask (2026-11-19)
 

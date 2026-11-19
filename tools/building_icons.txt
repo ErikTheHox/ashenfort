@@ -26,6 +26,7 @@ tannery|long plank shed with open barrels of white, red and brown tanning liquor
 weaver|small thatched cottage with a wooden loom under a lean-to at its side, undyed cloth on the loom and skeins of yarn
 clay_pit|a muddy clay pit dug at a riverbank, wet red-brown clay, a spade and a wheelbarrow, a small thatched tool shed
 tile_kiln|round brick kiln with a glowing fire mouth beside a small workshop roofed in red clay tiles, stacks of red roof tiles
+potter|small potter's workshop under wooden shingles with a potter's wheel, clay pots, jugs and bowls on shelves, a small round brick kiln
 horse_farm|large brown horse standing in front of a wooden stable, a small fenced paddock beside it
 barn|long planked storage barn with a wide door, crates and barrels stacked by the door
 small_barn|short planked storage shed with one crate and one barrel by its door

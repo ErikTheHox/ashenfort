@@ -62,7 +62,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         // Wool to line its coats.
         Kind::Leatherworker => vec![(Wool, 4)],
         Kind::Smelter => vec![(Coal, 6)],
-        Kind::Tannery | Kind::TileKiln => vec![(Wood, 3)],
+        Kind::Tannery | Kind::TileKiln | Kind::Potter => vec![(Wood, 3)],
         Kind::Stable => horses(b.horses as u32),
         k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
         Kind::Farm => {
@@ -109,6 +109,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Weaver => (&[Yarn], &[Clothes]),
         Kind::ClayPit => (&[], &[Clay]),
         Kind::TileKiln => (&[Clay, Wood], &[RoofTiles]),
+        Kind::Potter => (&[Clay, Wood], &[Pottery]),
         Kind::SheepFarm => (&[], &[Wool, Meat, Hides]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
         Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),

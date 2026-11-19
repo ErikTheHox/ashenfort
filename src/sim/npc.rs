@@ -134,6 +134,8 @@ enum Need {
     Fuel,
     /// A set of clothes, or a coat, to wear.
     Clothes,
+    /// Pottery for the house.
+    Pottery,
 }
 
 /// The goods of the village. The discriminant indexes the store capacities.
@@ -194,6 +196,8 @@ pub enum Cargo {
     Clay,
     /// Fired at the tile kiln: what a tier 3 house's roof is laid with.
     RoofTiles,
+    /// Pots, jugs and bowls from the potter: a tier 2 household's need.
+    Pottery,
 }
 
 impl Cargo {
@@ -239,6 +243,7 @@ impl Cargo {
         Cargo::Coats,
         Cargo::Clay,
         Cargo::RoofTiles,
+        Cargo::Pottery,
     ];
 
     /// Arms and armour, kept in the armory.
@@ -255,7 +260,7 @@ impl Cargo {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
-            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "ROOF TILES",
+            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "ROOF TILES", "POTTERY",
         ][self as usize]
     }
 }
@@ -515,6 +520,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Weaver => Some(Cargo::Clothes),
         Kind::ClayPit => Some(Cargo::Clay),
         Kind::TileKiln => Some(Cargo::RoofTiles),
+        Kind::Potter => Some(Cargo::Pottery),
         // (The wool shorn, waiting in the shed.)
         Kind::SheepFarm => Some(Cargo::Wool),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => Some(b.making),
@@ -549,6 +555,7 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         // a batch besides (`extras`).
         Kind::ClayPit => Some((Cargo::Clay, Cargo::Clay, 0, 1, CLAY_TICKS)),
         Kind::TileKiln => Some((Cargo::Clay, Cargo::RoofTiles, 2, 2, TILE_TICKS)),
+        Kind::Potter => Some((Cargo::Clay, Cargo::Pottery, 2, 2, POT_TICKS)),
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
         // (And a unit of coal for each, brought to it.)
@@ -1489,6 +1496,7 @@ impl Game {
             // fires while the houses roofing in tiles want more.
             Kind::ClayPit => self.clay < CLAY_KEEP && self.can_process(b, recipe(b.kind())),
             Kind::TileKiln => self.roof_tiles < self.tiles_wanted + TILES_KEEP && self.can_process(b, recipe(b.kind())),
+            Kind::Potter => self.pottery < self.pots_wanted + POTTERY_KEEP && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A drain mill's crew has its dike, its ditches and the trees on the drying marsh.
@@ -1623,6 +1631,18 @@ impl Game {
                 (n.cargo, n.carry, n.home_load) = (cargo, load as u8, true);
                 if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
                     home.pantry_due += load;
+                }
+            }
+            // And of an evening, pottery for a house with none, carried home
+            // (the house's from when it is taken).
+            if phase == Phase::Evening && self.needs_pottery(n, day) && self.held_at(n.at, Cargo::Pottery) > 0 {
+                let got = self.take(n.at, Cargo::Pottery, 1);
+                self.tally(Cargo::Pottery, 0, got);
+                if got > 0 {
+                    if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
+                        home.pots_until = day as i32 + POTTERY_DAYS;
+                    }
+                    (n.cargo, n.carry, n.home_load) = (Cargo::Pottery, 1, true);
                 }
             }
         }
@@ -1861,6 +1881,8 @@ impl Game {
                     Want::Hub(self.nearest_store(n, hall, Need::Fuel), State::ToStore)
                 } else if self.needs_clothes(n, day) {
                     Want::Hub(self.nearest_store(n, hall, Need::Clothes), State::ToStore)
+                } else if self.needs_pottery(n, day) {
+                    Want::Hub(self.nearest_store(n, hall, Need::Pottery), State::ToStore)
                 } else if self.pantry_room(n, day).is_some() {
                     Want::Hub(self.nearest_store(n, hall, Need::Food), State::ToStore)
                 } else if ((n.pit != NONE || tavern.is_some()) && adult) || n.home == NONE {
@@ -2137,6 +2159,13 @@ impl Game {
         !n.guest && self.clothes + self.coats > 0 && matches!(self.clock.season(), AUTUMN | WINTER) && n.worn_out < self.clock.next_spring()
     }
 
+    /// A grown-up of a house of tier 2 or more whose pottery is gone, while
+    /// the stores hold some, with nothing in hand.
+    fn needs_pottery(&self, n: &Npc, day: u32) -> bool {
+        let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
+        !n.guest && n.adult(day) && n.carry == 0 && self.pottery > 0 && home.kind().is_home() && home.tier >= 2 && home.pots_until <= day as i32
+    }
+
     fn needs_fuel(&self, n: &Npc, day: u32) -> bool {
         let old_enough = day as i32 - n.born >= CHILD_DAYS / 2;
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
@@ -2261,6 +2290,7 @@ impl Game {
             Need::Food => Cargo::EDIBLE.iter().any(|&c| b.goods[c as usize] > 0),
             Need::Fuel => b.goods[Cargo::Coal as usize] + b.goods[Cargo::Wood as usize] > 0,
             Need::Clothes => b.goods[Cargo::Clothes as usize] + b.goods[Cargo::Coats as usize] > 0,
+            Need::Pottery => b.goods[Cargo::Pottery as usize] > 0,
         };
         let mut best = (hall, f32::MAX);
         for &s in &self.stores {
@@ -2528,6 +2558,8 @@ impl Game {
                         if Cargo::EDIBLE.contains(&n.cargo) {
                             home.pantry_due = home.pantry_due.saturating_sub(n.carry as u32);
                         }
+                    } else if n.cargo == Cargo::Pottery {
+                        // (On the shelf: the house's since it was taken.)
                     } else {
                         let heat = n.carry * if n.cargo == Cargo::Coal { COAL_HEAT as u8 } else { 1 };
                         home.input = (home.input + heat).min(HOUSE_FUEL);
@@ -2755,7 +2787,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::SheepFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard => {
                         n.path.clear();
@@ -2811,6 +2843,7 @@ impl Game {
             Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
             Some(Kind::ClayPit) => self.clay >= CLAY_KEEP,
             Some(Kind::TileKiln) => self.roof_tiles >= self.tiles_wanted + TILES_KEEP,
+            Some(Kind::Potter) => self.pottery >= self.pots_wanted + POTTERY_KEEP,
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith)) => b_stored(self, n.job) == 0 && self.armament_but(kind, off_of(self, n.job)).is_none(),
             _ => false,
@@ -3417,7 +3450,7 @@ impl Game {
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
@@ -4372,7 +4405,7 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Spears | Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, 1)],
-        Cargo::Leather | Cargo::RoofTiles => &[(Cargo::Wood, 1)],
+        Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],
         // A coat's lining.
         Cargo::Coats => &[(Cargo::Wool, 1)],
         _ => &[],

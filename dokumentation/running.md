@@ -163,7 +163,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
-| `tiles` | A clay pit at a river, its pit toward the water, and a tile kiln (`tiles.png`) |
+| `tiles` | A clay pit at a river, its pit toward the water, a tile kiln and a potter (`tiles.png`) |
 | `tiers` | A cottage and a town house at each tier, side by side: thatch, wood shingles, clay tiles (`house_tiers.png`) |
 | `sheep` | A sheep farm with a full flock in its pen, at midday in summer (`sheep_farm.png`) |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
@@ -190,7 +190,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 179 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 180 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -353,6 +353,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 154. A clay pit is refused away from water and the villagers mark theirs at the bank nearest the town; it digs clay, the tile kiln fires it into roof tiles, and a shingled house earning its tiles gets all ten and goes up to tier 3 under tiles.
 155. The status overlay (R held): a building on fire shows fire, a workshop nobody works at shows it, a house nobody lives in yet nothing.
 156. The bloated dead come from the twelfth raid; one makes its way to a wall and bursts there, knocking the section about; one cut down near a house bursts and sets it alight.
+157. A potter makes pottery of clay in store, and a shingled house's household fetches a piece and carries it home - its need met for three years - while a cottage takes none.
 
 ## Measured performance
 

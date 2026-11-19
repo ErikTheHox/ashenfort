@@ -236,7 +236,13 @@ every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay`
 well's) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
 `CLAY_WATER` of its footprint. `settle` founds a kiln once a home is tier 2, and a pit with
 `found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
-inland of one, turned to the water.
+inland of one, turned to the water. Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
+`POT_TICKS`, wood in `extras`) works while `pottery < pots_wanted + POTTERY_KEEP`; `pots_wanted`
+counts lived-in homes of tier 2+ whose `Building::pots_until` falls within a season.
+`HouseNeed::Pottery` (tier 2) is `pots_until > day`; `content::NEEDS` sizes the needs and
+`Daily::wants`. `npc::needs_pottery` sends a grown-up of such a house with none to a store of an
+evening (`Need::Pottery`); taking a piece sets `pots_until` (`POTTERY_DAYS`) and it is carried home
+as a `home_load`, set down on arrival.
 
 Unrest: `tend_contentment` keeps `Building::unhappy_since` while a household is unhappy; after
 `LEAVE_DAYS`, with no skeletons on the map, the house is `leaving`. In `npc::decide`, a villager of
