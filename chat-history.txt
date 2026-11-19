@@ -2355,3 +2355,4 @@ Answered:
 2026-11-19 14:26 UTC  PR #155: Top bar: daily changes in colour, contentment with its trend and why
 2026-11-19 14:35 UTC  PR #156: The necromancer: raises the fallen as skeletons, keeps away from soldiers (enemies plan phase 3)
 2026-11-19 14:38 UTC  PR #157: Contentment phase 5a: clay, the clay pit and the tile kiln - tile roofs
+2026-11-19 14:40 UTC  PR #158: The armoured dead: iron on the bones, arrows all but glance off (enemies plan phase 5)
