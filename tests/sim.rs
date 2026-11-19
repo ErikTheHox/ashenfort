@@ -1214,7 +1214,7 @@ fn a_felled_tree_leaves_its_neighbours_whole() {
     let cell = |w: &World, x: usize, y: usize| (y / TREE_CELL) * w.size.div_ceil(TREE_CELL) + x / TREE_CELL;
     let middle = world.tree_at_point(105.5, 100.5).expect("the middle tree shows at its middle");
     assert_eq!(middle, cell(&world, 105, 100));
-    world.fell_tree(middle);
+    world.fell_tree(middle, None);
     assert!(world.tree(middle).is_none(), "gone from the map");
     for x in [100usize, 110] {
         let t = world.standing(cell(&world, x, 100)).expect("its neighbours stand");
@@ -5566,15 +5566,62 @@ fn woodcutters_drive_their_logs_in_a_timber_wagon() {
         b.goods[Cargo::Hay as usize] = 40;
     }
     game.add_settlers(8);
+    // (A housed town: the jobless carry off a stack of five, and with many
+    // of them the wagon's ten seldom gather.)
+    only_the_housed(&mut game);
     game.set_stock(Cargo::Bread, 1_000);
     let mut driven = false;
-    for _ in 0..2 * DAY_TICKS {
+    // (Four days: since 2026-11-19 a felled tree is chopped up where it lies
+    // before there is wood, and these small crowns give two each.)
+    for _ in 0..4 * DAY_TICKS {
         game.set_stock(Cargo::Wood, 0);
         game.tick();
         driven |= game.npcs.iter().any(|n| n.mine_cart == hut && n.carry > 0 && n.cargo == Cargo::Wood);
     }
     assert!(driven, "a woodcutter drove a wagon load of logs from the hut");
     assert!(game.flow_yesterday[Cargo::Wood as usize][0] > 0 || game.flow[Cargo::Wood as usize][0] > 0, "the logs reached a store");
+}
+
+/// A forester's felled tree lies on the ground, its crown gone, until the
+/// same forester has chopped it up there - as long again as felling it -
+/// and only then is there wood; then it is gone from the map.
+#[test]
+fn a_felled_tree_lies_until_it_is_chopped_up() {
+    let mut world = World::blank(512);
+    for y in (60..200).step_by(5) {
+        for x in (300..460).step_by(5) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 61);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.0, 300.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(140.0, 380.0), (190.0, 395.0), (240.0, 395.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 300.0, 250.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(8);
+    only_the_housed(&mut game);
+    game.set_stock(Cargo::Bread, 1_000);
+    let made = |g: &Game| g.buildings[hut as usize].as_ref().unwrap().made[0];
+    // The first tree down: it lies, and nothing is made yet.
+    let mut t = 0;
+    while game.world.trunks.is_empty() && t < DAY_TICKS {
+        game.tick();
+        t += 1;
+    }
+    let cell = *game.world.trunks.first().expect("a felled tree lies on the ground") as usize;
+    let tree = game.world.tree(cell).unwrap();
+    assert!(made(&game) == 0 && game.world.canopy[game.world.idx(tree.x as usize, tree.y as usize)] == 0, "it lies with its crown gone and no wood yet");
+    // Chopped up where it lies: not before the time felling took.
+    let fell_time = t;
+    let mut lay = 0;
+    while game.world.trunk(cell).is_some() && lay < DAY_TICKS {
+        game.tick();
+        lay += 1;
+    }
+    assert!(game.world.tree(cell).is_none(), "chopped up, it is gone from the map");
+    assert!(lay * 2 >= CHOP_TICKS as u32 && made(&game) > 0, "it lay {lay} ticks (felling took {fell_time}) before the wood came");
 }
 
 /// A tower's and a ballista's own crews eat from their store, which the

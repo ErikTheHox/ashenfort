@@ -322,7 +322,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 128. Raiders ride out with a bow, arrows and a horse and no sword yet, their swords counted as wanted; issued one each as the stable gets them; let go, they give back only what they had.
 129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
 130. The tree map: a felled tree takes its whole crown, its neighbours' crowns stay whole, and a gap is left where it stood.
-131. The trader: on the day due, of a morning, three horse carts each pulling a wagon drive in and camp in a ring of their wagons outside the town, a fire and two tents inside, their people off to the village; a day on they drive out the way they came, the camp struck, the next due 6 days later; no cart ever moves more than a horse cart's step in a tick.
+131. A forester's felled tree lies with its crown gone and no wood made, until the same forester has chopped it up there; then it is gone from the map and the wood is made.
+132. The trader: on the day due, of a morning, three horse carts each pulling a wagon drive in and camp in a ring of their wagons outside the town, a fire and two tents inside, their people off to the village; a day on they drive out the way they came, the camp struck, the next due 6 days later; no cart ever moves more than a horse cart's step in a tick.
 
 ## Measured performance
 

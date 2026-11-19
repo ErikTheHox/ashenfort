@@ -1250,7 +1250,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
         let fishing = z <= 2 && n.state == State::Work && game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::Dock);
         // At a tree, a woodcutter stands back from the trunk, facing it, and
         // is drawn even under the crown so the axe can be seen.
-        let chopping = n.state == State::Chop && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6;
+        let chopping = matches!(n.state, State::Chop | State::Buck) && (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6;
         if fishing || (!chopping && w.canopy[w.idx(n.x as usize, n.y as usize)] != 0) {
             continue;
         }
@@ -1272,7 +1272,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             _ if watch => ([150, 150, 160], [140 + tint, 40 + tint, 36]),
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
             State::Build | State::ToBuild => (hair, [128 + tint, 104 + tint, 70]),
-            State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage => match trade {
+            State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Buck | State::Forage => match trade {
                 // Straw hats in the fields, red for the axe, green for the
                 // forager, buckskin for the bow, grey dust for the mines.
                 Some(Kind::Woodcutter) => (hair, [132 + tint, 62 + tint, 50]),
