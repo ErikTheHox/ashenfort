@@ -610,12 +610,14 @@ impl Game {
     /// hut) - planting instead while the wood would have nowhere to go (the
     /// stores full of wood, or those within STORE_REACH of the hut), felling
     /// instead while the town has under half the wood it aims for, or there
-    /// is nothing to plant.
+    /// is nothing to plant. Once the town has the wood it aims for, a hut
+    /// with felled ground left plants it all, day after day (2026-11-19).
     pub(super) fn plan_forestry(&mut self) {
         use super::npc::Cargo::Wood;
         let day = self.clock.day();
         let full = self.wood >= self.capacity(Wood);
         let short = self.wood < self.target(super::plan::Aim::Good(Wood)) / 2;
+        let enough = !self.short_of(super::plan::Aim::Good(Wood));
         let huts: Vec<(usize, bool)> = (0..self.buildings.len())
             .filter_map(|i| self.buildings[i].as_ref().filter(|b| b.built && b.kind() == super::building::Kind::Woodcutter).map(|b| (i, b)))
             .map(|(i, hut)| {
@@ -627,7 +629,7 @@ impl Game {
         for (i, near_full) in huts {
             let b = self.buildings[i].as_mut().unwrap();
             let turn = (day + b.serial).is_multiple_of(FELL_DAYS + 1);
-            b.planting = !b.trail.is_empty() && !short && (turn || full || near_full);
+            b.planting = !b.trail.is_empty() && !short && (turn || full || near_full || enough);
         }
     }
 

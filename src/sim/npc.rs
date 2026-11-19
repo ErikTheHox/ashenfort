@@ -1344,7 +1344,7 @@ impl Game {
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
-            Kind::Woodcutter => b.planting || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
+            Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
             // Hunters hunt all year - and stop while the lodge has more meat

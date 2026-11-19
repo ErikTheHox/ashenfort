@@ -184,7 +184,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 151 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 152 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -319,6 +319,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within a week.
 127. A store's site finished with wood left over counts that wood, and pulled down takes no more than that with it.
 128. Raiders ride out with a bow, arrows and a horse and no sword yet, their swords counted as wanted; issued one each as the stable gets them; let go, they give back only what they had.
+129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
 
 ## Measured performance
 
