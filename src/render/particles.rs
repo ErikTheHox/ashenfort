@@ -81,7 +81,14 @@ impl Particles {
         let t = game.clock.day_frac();
         let (rise, set) = game.clock.sun();
         let mealtime = t < rise + 0.06 || t > set - 0.12;
-        for b in game.buildings.iter().flatten().filter(|b| b.built) {
+        // The workshops someone is at work in just now (counted once a frame).
+        let mut working = vec![false; game.buildings.len()];
+        for n in game.npcs.iter().filter(|n| n.state == crate::sim::npc::State::Work) {
+            if let Some(w) = working.get_mut(n.job as usize) {
+                *w = true;
+            }
+        }
+        for (i, b) in game.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter(|(_, b)| b.built) {
             let p = &b.pose;
             if p.x < x0 || p.y < y0 || p.x > x1 || p.y > y1 {
                 continue;
@@ -105,7 +112,9 @@ impl Particles {
                 // A smokehouse smokes while there is a catch to smoke.
                 Kind::Dock if b.made[0] > 0 && game.clock.season() != crate::time::WINTER => 3.0,
                 Kind::CampFire if b.heat > 0 => 5.0,
-                Kind::TownHall | Kind::Tavern | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Brewery => 3.0,
+                Kind::TownHall | Kind::Tavern => 3.0,
+                // A workshop only while someone works at its fire.
+                Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Brewery if working[i] => 3.0,
                 // A burning kiln smoulders, thick and steady, for days.
                 Kind::CharcoalBurner if b.kiln > 0 => 7.0,
                 k if k.is_home() && b.heat > 0 => 2.6,

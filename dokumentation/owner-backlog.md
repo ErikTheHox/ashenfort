@@ -53,8 +53,9 @@ with your session's id while you work on it, and strike it through (with the PR)
 27. **Day and night the same length all year** - in summer the sun is up at 3 while everyone
     sleeps, which is confusing.
 28. **Hay, a chain of its own:** a hay cutter's workplace (asked 2026-11-19, "this is key chain").
-29. **The weaponsmith:** never barrels on its card - only weapons; and weapons always made
-    while the town has none, whenever the iron is there.
+29. ~~**The weaponsmith:** never barrels on its card - only weapons; and weapons always made
+    while the town has none, whenever the iron is there.~~ (this PR)
+30. ~~**Smoke** only from a workshop at work.~~ (this PR)
 
 Built:
 - ~~Sound: the town's day and night beds, the tavern's and gate's sounds gone; rain over the

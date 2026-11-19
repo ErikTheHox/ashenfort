@@ -148,6 +148,9 @@ pub const TRUNK_SLACK: f32 = 32.0;
 pub const TRUNK_OWN: f32 = 160.0;
 /// How often a logistics center's or the hall's horses not fed at dawn are fed, once hay is there.
 pub const LATE_FEED_TICKS: u64 = 150;
+/// Of each weapon (spears, shields, swords, bows) the town always wants at least this many,
+/// garrisons or not: the smiths make them whenever there are fewer.
+pub const ARMS_FLOOR: u32 = 10;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;

@@ -1380,7 +1380,18 @@ impl Game {
 
     /// As `armament`, leaving out the goods switched off (`Building::off`).
     pub fn armament_but(&self, smith: Kind, off: u64) -> Option<Cargo> {
-        let wants = self.arm_wants(smith);
+        // What the garrisons want first; with nothing wanted, the town still
+        // keeps ARMS_FLOOR of each of the smith's weapons - a smith with the
+        // metal is never idle while there are none.
+        self.arming(smith, off, self.arm_wants(smith)).or_else(|| {
+            let floor = |c: Cargo| matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Swords | Cargo::Bows);
+            self.arming(smith, off, self.arm_wants(smith).into_iter().filter(|&(c, _)| floor(c)).map(|(c, _)| (c, ARMS_FLOOR)).collect())
+        })
+    }
+
+    /// Of `wants`, the one a smith makes next: the furthest short, that it
+    /// has the metal for and the stores have room for.
+    fn arming(&self, smith: Kind, off: u64, wants: Vec<(Cargo, u32)>) -> Option<Cargo> {
         // The metal in the stores and what has been carried to the smith's.
         let at_smiths = |c: Cargo| self.buildings.iter().flatten().filter(|b| b.built && b.kind() == smith).map(|b| b.goods[c as usize]).sum::<u32>();
         let (iron, coal) = (self.iron + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal));
