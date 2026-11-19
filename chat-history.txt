@@ -2286,3 +2286,4 @@ Answered:
 2026-11-19 12:06 UTC  PR #140: The trader's rarer things: horses, mercenaries, iron armour, bolts, seed
 2026-11-19 12:13 UTC  PR #141: War map: signs for breaches, garrisons short of kit or food, towers low on arrows
 2026-11-19 12:18 UTC  PR #142: Contentment, unrest and house tiers: the plan
+2026-11-19 12:24 UTC  PR #143: Raids grow with the town and every raid, without end; newcomers grow with the town (enemies plan phase 4)
