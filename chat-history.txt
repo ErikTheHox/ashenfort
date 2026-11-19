@@ -2138,3 +2138,4 @@ Do "foresters" plant trees, they used to be called wood cuters, unless that has 
 2026-11-18 22:37 UTC  PR #113: Top bar sorted: basics, and food, arms and goods as groups
 2026-11-18 22:43 UTC  PR #114: Haulers stop circling for horseless carts; weapons before armour; foresters plant on their own days
 2026-11-18 23:07 UTC  PR #115: Performance phases 2-3: dozing, and off-screen villagers stepped every few ticks
+2026-11-19 00:00 UTC  PR #116: War stable raises its raiders; stock counters never wrap; arms go to the garrisons
