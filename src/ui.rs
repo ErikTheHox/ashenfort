@@ -1797,6 +1797,8 @@ impl Session {
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
             Kind::HorsePen => format!("HORSE PEN{held} - HAY FOR THE COMPANY'S HORSES"),
+            // A tent in one of the homeless's tent cities, not a company's.
+            Kind::Tent if index.is_some_and(|i| g.tent_cities.iter().any(|c| c.places.iter().any(|p| p.tent == Some(i)))) => "HOMELESS TENT".to_string(),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::DrainMill => match b.drain.as_deref() {

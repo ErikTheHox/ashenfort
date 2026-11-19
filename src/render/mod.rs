@@ -328,9 +328,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
         // (A work floor is trodden ground, drawn below as the paths are.)
         if stands_up(cov) && cov != M_YARD {
             if cov == M_EMBER {
-                // A fire with no wood is cold ash.
+                // A fire with no wood smoulders: dull red embers, never
+                // grey (grey ash read as water at night, like a well's).
                 if w.wear[i] == 0 {
-                    pal.mat[M_ASH as usize]
+                    [112, 44, 26]
                 } else {
                     alpha = EMISSIVE;
                     pal.ember[((h >> 5).wrapping_add(flicker) % 3) as usize]
