@@ -2034,20 +2034,17 @@ impl Game {
         c
     }
 
-    /// How many guards the town keeps: one for so many people, as many as
-    /// the coin will pay for a few days.
+    /// How many guards the town keeps: one for so many people.
     pub fn guards_wanted(&self) -> u8 {
-        let paid = self.coin / (GUARD_PAY * GUARD_FUNDED);
-        (self.pop / GUARD_PER_PEOPLE).clamp(1, GUARD_MAX).min(1 + paid as usize) as u8
+        (self.pop / GUARD_PER_PEOPLE).clamp(1, GUARD_MAX) as u8
     }
 
-    /// The guards' pay for the day; and if the coin will not keep them all,
-    /// the last hired go back to ordinary work.
+    /// Guards cost nothing; but if the town keeps fewer now, the last hired
+    /// go back to ordinary work.
     fn pay_guards(&mut self) {
         let Some(hall) = self.hall else { return };
         let Some(Some(b)) = self.buildings.get(hall as usize) else { return };
         let guards = b.workers as u32;
-        self.coin = self.coin.saturating_sub(guards.saturating_sub(1) * GUARD_PAY);
         let mut extra = guards.saturating_sub(self.guards_wanted() as u32);
         for n in self.npcs.iter_mut().rev().filter(|n| n.job == hall) {
             if extra == 0 {
@@ -2924,8 +2921,11 @@ impl Game {
                 }
             }
             if let Some((r, k, j)) = found {
+                // (A temp let go from the hall's watch has no job left to count.)
                 if n.temp {
-                    temps[n.job as usize] = temps[n.job as usize].saturating_sub(1);
+                    if let Some(t) = temps.get_mut(n.job as usize) {
+                        *t = t.saturating_sub(1);
+                    }
                     n.temp = false;
                 }
                 if let Some(Some(old)) = self.buildings.get_mut(n.job as usize) {
