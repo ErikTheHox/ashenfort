@@ -81,3 +81,23 @@ when it leaves is left lying where it camped. Extra people come to the tavern wi
 - **The caravan** grows from 3 to 10 horse carts, each pulling a wagon: 6 to 20 in all.
 - **Trading** is by standing orders: a trade panel open at any time, per good "keep N, sell the
   rest" and "buy up to N"; when the caravan comes, the haulers start by themselves.
+
+## Second round (the owner, 2026-11-19)
+
+"create the trading post, with the caravan a group of settlers comes as well. rarer gods we want
+to add also. make the caravan targetable by the enemy. if attacked then the next trader will be
+smaller. trader will spawn far away from enemies entry point, on the other side of the map. what
+is in the trader should be variable and the amount based on the caravan size."
+
+The owner's answers: rare goods - horses, mercenaries, iron armour and bolts, and seed for new
+crops; two settlers for each horse cart; carts the dead smash lose their goods, and the next
+caravan is a horse cart smaller for each lost; the trading post is optional.
+
+5. **Far side, varied goods, settlers.** *Done:* in by the gate furthest round from the dead's
+   next way in; each kind of goods by chance, scaled to its carts; two settlers a horse cart.
+6. **The dead attack the caravan**: carts on the road or in camp are struck; a cart takes several
+   blows, then is wrecked where it stands with its goods; the next is a pair smaller for each.
+7. **The trading post**: a building the player places; the caravan camps beside it, and its
+   store gathers goods for sale before it comes.
+8. **Rare goods**: horses (led to the stable), a mercenary company (for the next raid), iron
+   armour and bolts, seed for hemp, hops and barley.

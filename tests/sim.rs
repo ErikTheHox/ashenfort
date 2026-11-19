@@ -1899,7 +1899,7 @@ fn a_trader_comes_camps_and_goes() {
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
     game.set_stock(Cargo::Food, 3000);
     game.trader_day = 0;
-    let guests = game.guests();
+    let (guests, people) = (game.guests(), game.npcs.len());
     let carts = |game: &Game| -> Vec<Option<(f32, f32)>> {
         let Some(c) = game.caravan.as_ref() else { return Vec::new() };
         (0..c.pairs as usize).flat_map(|j| [0.0, 11.0, 23.0].map(|b| c.at(c.along - j as f32 * CARAVAN_GAP - b).map(|(at, _)| at))).collect()
@@ -1930,6 +1930,8 @@ fn a_trader_comes_camps_and_goes() {
             let near = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && (b.pose.x - c.centre.0).hypot(b.pose.y - c.centre.1) < c.radius).count();
             assert!(near(Kind::CampFire) == 1 && near(Kind::Tent) == 2, "a fire and two tents in its ring");
             assert!(game.guests() >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village");
+            assert!(game.npcs.len() >= people + (CARAVAN_PAIRS_FIRST as u32 * (1 + CARAVAN_SETTLERS)) as usize, "and settlers with it");
+            assert!(c.centre.0 < 1024.0, "from the west, away from the dead's first raids in the east: {:?}", c.centre);
             assert!(last.iter().all(|p| p.is_some_and(|p| ((p.0 - c.centre.0).hypot(p.1 - c.centre.1) - c.radius).abs() < 3.0)), "every cart on its ring");
         }
     }
@@ -1964,14 +1966,20 @@ fn the_trader_buys_and_sells_by_standing_orders() {
     // (Gold changes as the day turns are taxes; any other, trade and beds.)
     let (mut camped, mut yard, mut traded, mut bought, mut day, mut coin) = (false, None, 0i64, 0, game.clock.day(), game.coin);
     let k = TRADE_BUYS.iter().position(|&c| c == Cargo::Coal).unwrap();
+    let mut brought = None;
     for _ in 0..3 * DAY_TICKS {
         game.tick();
         if game.clock.day() == day {
             traded += game.coin as i64 - coin as i64;
         }
         (day, coin) = (game.clock.day(), game.coin);
-        if let Some(c) = game.caravan.as_ref() {
-            bought = CARAVAN_WARES[k] * c.pairs as u32 - c.wares[k];
+        // (What it brings is by chance: this one brings coal.)
+        if let Some(c) = game.caravan.as_mut() {
+            if brought.is_none() {
+                c.wares[k] = c.wares[k].max(60);
+                brought = Some(c.wares[k]);
+            }
+            bought = brought.unwrap() - c.wares[k];
         }
         if game.caravan.as_ref().is_some_and(|c| c.camped()) {
             camped = true;

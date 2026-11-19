@@ -158,10 +158,26 @@ impl Game {
         }
         let pairs = self.trader_pairs;
         let radius = (pairs as f32 * CARAVAN_GAP / 6.2 + 2.0).max(CARAVAN_RING_MIN);
+        // The roads in, those furthest round from where the dead come first:
+        // the trader keeps to the other side of the map.
+        let (cx, cy) = self.centre();
+        let dead = self.find_raid_from().map_or_else(
+            || {
+                let a = self.raid_bearing(self.raids_sent).0;
+                (a.cos(), a.sin())
+            },
+            |(x, y)| (x - cx, y - cy),
+        );
         let roads = self.world.roads();
-        let first = self.rng.below(roads);
-        for r in 0..roads {
-            let gate = self.world.gate((first + r) % roads);
+        let mut order: Vec<u32> = (0..roads).collect();
+        let toward = |r: &u32| {
+            let g = self.world.gate(*r);
+            let (dx, dy) = (g.0 - cx, g.1 - cy);
+            (dx * dead.0 + dy * dead.1) / (dx.hypot(dy) * dead.0.hypot(dead.1)).max(1e-3)
+        };
+        order.sort_by(|a, b| toward(a).total_cmp(&toward(b)));
+        for r in order {
+            let gate = self.world.gate(r);
             let mut path = Vec::new();
             let routed = self.far.as_ref().is_some_and(|f| f.reaches(gate.0, gate.1) && self.nav.route(f, gate, self.centre(), false, 0x7AD3, 0.0, &mut path));
             if !routed {
@@ -183,7 +199,12 @@ impl Game {
                 let (ux, uy) = ROUND[(entry + s) % 16];
                 (centre.0 + ux * radius, centre.1 + uy * radius)
             }));
-            let wares = CARAVAN_WARES.iter().map(|&n| n * pairs as u32).collect();
+            // What it brings this time: of each kind it may sell, by chance,
+            // more or less of it - for each pair of carts.
+            let wares = CARAVAN_WARES
+                .iter()
+                .map(|&n| if self.rng.f32() < WARE_CHANCE { (n as f32 * pairs as f32 * self.rng.range(0.5, 1.5)).round() as u32 } else { 0 })
+                .collect();
             let mut c = Caravan { pairs, path, lengths: Vec::new(), along: 0.0, stop: 0.0, centre, radius, inbound, leaves: 0, going: false, pitched: Vec::new(), wares, traded: 0 };
             c.measure();
             c.stop = c.lengths.last().copied().unwrap_or(0.0);
@@ -321,8 +342,10 @@ impl Game {
                 pitched.push(t);
             }
         }
-        // Its people step down and go to the tavern for the night.
+        // Its people step down and go to the tavern for the night; and the
+        // settlers who came along with it walk on into the town.
         self.spawn_group(centre.0, centre.1, pairs as u32, Some(gate));
+        self.spawn_group(centre.0, centre.1, CARAVAN_SETTLERS * pairs as u32, None);
         let leaves = self.clock.tick + TRADER_STAY;
         if let Some(c) = self.caravan.as_mut() {
             (c.pitched, c.leaves) = (pitched, leaves);

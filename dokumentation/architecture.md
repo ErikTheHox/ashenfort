@@ -865,7 +865,8 @@ keeps `Kind::Dock`.
 
 **The trader** (`sim/trader.rs`, 2026-11-19): `Game::caravan` (`Caravan`), `trader_day`,
 `trader_visits`. `keep_caravan` every tick: due (`trader_day`) of a morning, not in winter,
-`set_out` takes an old road's gate the map-wide field reaches, routes it to the hall
+`set_out` takes the old roads' gates furthest round from the dead's next way in first
+(`find_raid_from`, else `raid_bearing`), the first the map-wide field reaches, routes it to the hall
 (`Nav::route`), and `trader_ground` walks that path back out from the hall for a ring's middle
 beside it: `open_ring` (walkable, no cover, road or busy path in the ring, nothing of the town's
 within `CARAVAN_CLEAR`; trees allowed) with fewest crown pixels (`trees_in`), from the first that
@@ -875,7 +876,8 @@ path: `along` is the first horse's distance, pair `j` is `CARAVAN_GAP * j` behin
 and its wagon 23 px behind the horse (`Caravan::at`, by `lengths`); a point before the start or
 past the end is not drawn (beyond the map's edge). At the ring's end `make_trader_camp` pitches a
 `CampFire` (lit) and two `Tent`s where no crown stands, and spawns its people as travellers
-(`spawn_group`, out by its gate). After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
+(`spawn_group`, out by its gate) and `CARAVAN_SETTLERS` a pair as settlers. Its `wares` are drawn
+at setting out: each kind with `WARE_CHANCE`, 0.5 to 1.5 times `CARAVAN_WARES` a pair. After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
 and appends the inbound path reversed; the train drives round and out, and once its tail is past
 the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::caravan_pass` draws it;
 the window says when it has come (`Session::trader_seen`) and shows it on the top bar
