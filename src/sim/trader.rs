@@ -94,6 +94,9 @@ pub struct Caravan {
     pub rare: Vec<u32>,
     #[serde(default)]
     pub lost: u8,
+    /// The group its people came as (their road camp, while they clear its).
+    #[serde(default)]
+    pub folk: u32,
 }
 
 /// A horse cart of the trader's the dead wrecked: where it lies, the way it
@@ -215,6 +218,9 @@ impl Game {
             self.trader_visits += 1;
         } else if c.camped() {
             let leave = self.clock.tick >= c.leaves && by_day;
+            if self.clock.tick % 100 == 41 {
+                self.pitch_trader_camp();
+            }
             if self.clock.tick % 20 == 7 {
                 self.trade();
             }
@@ -293,7 +299,7 @@ impl Game {
                 })
                 .collect();
             let blows = vec![0; pairs as usize];
-            let mut c = Caravan { pairs, path, lengths: Vec::new(), along: 0.0, stop: 0.0, centre, radius, inbound, leaves: 0, going: false, pitched: Vec::new(), wares, traded: 0, blows, lost: 0, rare };
+            let mut c = Caravan { pairs, path, lengths: Vec::new(), along: 0.0, stop: 0.0, centre, radius, inbound, leaves: 0, going: false, pitched: Vec::new(), wares, traded: 0, blows, lost: 0, rare, folk: 0 };
             c.measure();
             c.stop = c.lengths.last().copied().unwrap_or(0.0);
             self.caravan = Some(c);
@@ -428,16 +434,50 @@ impl Game {
             }
             self.trader_yard = Some(y);
         }
-        let centre = (centre.0, centre.1 + 8.0);
-        let fire = Pose { mirror: false, span: 0, kind: Kind::CampFire, x: centre.0, y: centre.1, dx: 0.0, dy: 1.0 };
+        // Its people step down and go to the tavern for the night; and the
+        // settlers who came along with it walk on into the town. Where trees
+        // stand on its ground, they all first fell them - a road camp
+        // held there by day too (`Camp::hold`), the settlers its guests - and
+        // then go on.
+        let folk = self.next_party;
+        self.spawn_group(centre.0, centre.1, pairs as u32, Some(gate));
+        let settlers = self.next_party;
+        self.spawn_group(centre.0, centre.1, CARAVAN_SETTLERS * pairs as u32, None);
+        let trees = self.trees_on(centre.0, centre.1);
+        if trees > 0 {
+            self.camps.push(super::Camp { x: centre.0, y: centre.1, party: folk, people: 0, trees, logs: 0, guests: [settlers, 0, 0], hold: true });
+            let k = self.camps.len() - 1;
+            for n in self.npcs.iter_mut().filter(|n| n.party == folk || n.party == settlers) {
+                let a = self.camps[k].people as f32 * 2.4;
+                (n.tx, n.ty) = (centre.0 + a.cos() * 7.0, centre.1 + a.sin() * 7.0);
+                self.camps[k].people += 1;
+                (n.back, n.state, n.timer) = (n.state, super::npc::State::Camp, 0);
+            }
+        }
+        let leaves = self.clock.tick + TRADER_STAY;
+        if let Some(c) = self.caravan.as_mut() {
+            (c.leaves, c.folk) = (leaves, folk);
+        }
+        self.pitch_trader_camp();
+    }
+
+    /// The fire lit and two tents pitched in its ring, those not yet up -
+    /// only where no tree stands (its people fell those first).
+    fn pitch_trader_camp(&mut self) {
+        let Some(c) = self.caravan.as_ref() else { return };
+        let centre = (c.centre.0, c.centre.1 + 8.0);
+        let up = |game: &Game, kind: Kind| c.pitched.iter().filter(|&&b| game.buildings.get(b as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == kind)).count();
+        let (fires, tents) = (up(self, Kind::CampFire), up(self, Kind::Tent));
         let mut pitched = Vec::new();
-        // (Only where no tree stands: none is felled for them.)
         let treeless = |game: &Game, p: &Pose| {
             let mut clear = true;
             p.pixels(0.0, |x, y, _, _| clear &= game.world.inside(x, y) && game.world.canopy[game.world.idx(x as usize, y as usize)] == 0);
             clear
         };
-        if let Some(f) = treeless(self, &fire).then(|| self.place_built(fire).ok()).flatten() {
+        let fire = Pose { mirror: false, span: 0, kind: Kind::CampFire, x: centre.0, y: centre.1, dx: 0.0, dy: 1.0 };
+        if fires == 0
+            && let Some(f) = treeless(self, &fire).then(|| self.place_built(fire).ok()).flatten()
+        {
             if let Some(b) = self.buildings[f as usize].as_mut() {
                 b.heat = 1;
                 b.pose.set_heat(&mut self.world, 255);
@@ -445,21 +485,20 @@ impl Game {
             pitched.push(f);
         }
         // (Either side of it: the fire's way out, to the south, kept clear.)
-        for i in [0, 8] {
-            let (ux, uy) = ROUND[i];
-            let at = ((centre.0 + ux * CAMP_RING_R).floor() + 0.5, (centre.1 + uy * CAMP_RING_R).floor() + 0.5);
-            let tent = Pose { mirror: false, span: 0, kind: Kind::Tent, x: at.0, y: at.1, dx: -ux, dy: -uy };
-            if let Some(t) = treeless(self, &tent).then(|| self.place_built(tent).ok()).flatten() {
-                pitched.push(t);
+        if tents < 2 {
+            for i in [0, 8] {
+                let (ux, uy) = ROUND[i];
+                let at = ((centre.0 + ux * CAMP_RING_R).floor() + 0.5, (centre.1 + uy * CAMP_RING_R).floor() + 0.5);
+                let tent = Pose { mirror: false, span: 0, kind: Kind::Tent, x: at.0, y: at.1, dx: -ux, dy: -uy };
+                if self.building_at(at.0, at.1).is_none()
+                    && let Some(t) = treeless(self, &tent).then(|| self.place_built(tent).ok()).flatten()
+                {
+                    pitched.push(t);
+                }
             }
         }
-        // Its people step down and go to the tavern for the night; and the
-        // settlers who came along with it walk on into the town.
-        self.spawn_group(centre.0, centre.1, pairs as u32, Some(gate));
-        self.spawn_group(centre.0, centre.1, CARAVAN_SETTLERS * pairs as u32, None);
-        let leaves = self.clock.tick + TRADER_STAY;
         if let Some(c) = self.caravan.as_mut() {
-            (c.pitched, c.leaves) = (pitched, leaves);
+            c.pitched.extend(pitched);
         }
     }
 
@@ -474,6 +513,11 @@ impl Game {
         }
         if let Some(b) = self.trader_yard.and_then(|y| self.buildings.get_mut(y as usize)).and_then(|b| b.as_mut()) {
             b.policy = [Flow::Empty; GOODS];
+        }
+        // (Its people go on, the clearing done or not.)
+        let folk = self.caravan.as_ref().map_or(0, |c| c.folk);
+        for camp in self.camps.iter_mut().filter(|c| c.hold && c.party == folk) {
+            camp.hold = false;
         }
         let Some(c) = self.caravan.as_mut() else { return };
         let back: Vec<(f32, f32)> = c.path[..c.inbound].iter().rev().copied().collect();

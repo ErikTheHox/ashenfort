@@ -2274,6 +2274,46 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     assert_eq!(game.soldiers.iter().filter(|s| s.stay.is_some()).count(), 0, "the raid over, they walk on");
 }
 
+/// A caravan that must camp in the forest: its people fell every tree on its
+/// ground - by day too, before they go on to the village - and the fire and
+/// tents go up once it is clear.
+#[test]
+fn the_traders_people_clear_their_camp() {
+    // Forest everywhere but round the town hall.
+    let mut world = World::blank(2048);
+    for y in (0..2048).step_by(5) {
+        for x in (0..2048).step_by(5) {
+            if (x as f32 - 1024.0).hypot(y as f32 - 1024.0) > 50.0 {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 29);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    game.trader_day = 0;
+    while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
+        game.tick();
+    }
+    let c = game.caravan.as_ref().unwrap().clone();
+    let trees = |game: &Game| game.trees_on(c.centre.0, c.centre.1);
+    assert!(trees(&game) > 0, "it camped among the trees (the forest is all it could find)");
+    assert!(game.camps.iter().any(|k| k.hold && k.party == c.folk), "its people hold a camp to clear it");
+    let mut cleared = false;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if trees(&game) <= CAMP_CLEARED {
+            cleared = true;
+            break;
+        }
+    }
+    assert!(cleared, "its ground felled: {} left", trees(&game));
+    run(&mut game, 200);
+    let fire = game.buildings.iter().flatten().any(|b| b.kind() == Kind::CampFire && (b.pose.x - c.centre.0).hypot(b.pose.y - c.centre.1) < c.radius);
+    assert!(fire, "the fire lit once the ground is clear");
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.
