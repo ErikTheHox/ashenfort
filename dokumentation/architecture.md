@@ -1116,6 +1116,15 @@ plaques are `button_box`es sized to their figures; the speeds are drawn by `art:
 `tools/goods_icons.txt` and run `python3 tools/pixellab.py pixflux assets/ui/goods/NAME.png 64 64
 "pixel art inventory icon of DESCRIPTION, single item, large, filling the frame, centered, dark
 outline, no background, no text" SEED`.
+Build menu pictures (2026-11-19, the owner: "rework the icons for the bottom menu buildings";
+they replaced 12x12 pictures drawn by hand in `ui.rs`, most of them a good the building makes):
+one per menu entry, `assets/ui/buildings/`, the building in three-quarter view, generated at
+56x56 from `tools/building_icons.txt` (the command is at its top). `art::BUILDINGS` lists them in
+the menu's order (`ui::MENU` read through), so `ui::menu_picture(tool)` is the entry's place; a
+compile-time check in `ui.rs` fails the build if the counts differ. They take
+`art::BUILDING_ICON` (14) UI pixels, one finer pixel to a painted one, in the 16-pixel rows; a
+category tab shows its first building's (`MENU_PICTURES`). A new menu entry needs its line in
+the text file, its PNG, and its `include_bytes!` in `art::BUILDINGS`, all at the same place.
 Text is a 5x7 pixel font (`render::font`, glyphs in `font_glyphs.rs`, generated from the
 drawings in `tools/font5x7.py`): `CHAR_W` 6 per letter, `CHAR_H` 7 for capitals, `LINE` 10 per
 line with room for descenders. The UI's strings are written in capitals and shown in sentence

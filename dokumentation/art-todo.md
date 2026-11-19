@@ -35,5 +35,4 @@ down the list. When an image is done, take its entry off this list in the same c
 - **Command:**
   `python3 tools/pixellab.py pixflux assets/ui/goods/tanned_leather.png 64 64 "pixel art inventory icon of a tied roll of tanned brown leather lying on its side, the spiral end showing, single item, large, filling the frame, centered, dark outline, no background, no text" 7`
 - **Wired in:** `src/render/art.rs` `GOODS` (the last entry, by `Cargo::ALL` order), so only the
-  file needs replacing. The 12x12 picture in `src/ui.rs` `ICONS` (the build menu and cards) is
-  drawn by hand on purpose and stays; it shows the same roll.
+  file needs replacing.

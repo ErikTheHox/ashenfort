@@ -1922,6 +1922,9 @@ Answered:
   Groups: Food, War, Goods (Recommended)
   Group figure: Icon only (Recommended)
 
+2026-11-19 08:40 UTC
+Lets rework the icons for the bottom bottom menu buildings
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -2162,3 +2165,4 @@ Answered:
 2026-11-19 07:46 UTC  PR #119: Raiders ride out with a bow; the sword comes when one is made
 2026-11-19 07:56 UTC  PR #120: Headless scenario winter; warstable runs on with --ticks
 2026-11-19 08:38 UTC  PR #121: Logistics center: two staff of its own, up to four temps from the jobless
+2026-11-19 08:46 UTC  PR #122: Build menu pictures from PixelLab

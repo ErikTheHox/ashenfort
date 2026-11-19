@@ -91,11 +91,12 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   `src/ui/menu.rs` the title, game, settings and key menus; `src/save.rs` saves;
   `src/settings.rs` settings and key bindings (`settings.txt`).
 - A new building kind touches: `Kind` enum and `KINDS`, `name`, `parts`, `build_work`,
-  `wood_cost`/`stone_cost`, `jobs`, `material`, `ui.rs` (menu, `building_icon`, `kind_makes`,
-  the card status line), `haul.rs` (`supplies`, `trades`), `settle.rs` if villagers found it,
+  `wood_cost`/`stone_cost`, `jobs`, `material`, `ui.rs` (menu, `kind_makes`,
+  the card status line), a menu picture (`tools/building_icons.txt`, `assets/ui/buildings/`,
+  `art::BUILDINGS`, at its place in the menu), `haul.rs` (`supplies`, `trades`), `settle.rs` if villagers found it,
   docs. A new good: `Cargo` (append at the end), `GOODS`, every `[_; GOODS]` table in
-  `config.rs`, `Game` stock field and `stock`/`stock_mut`, `ui.rs` `ICONS`, `render/art.rs`
-  `GOODS` (and an icon PNG, see the PixelLab skill).
+  `config.rs`, `Game` stock field and `stock`/`stock_mut`, a place in the top bar (`ui::TOP_*`),
+  `render/art.rs` `GOODS` (and an icon PNG, see the PixelLab skill).
 - The sim is deterministic: no `sin`/`cos`/`atan2` in sim geometry that must match across
   machines; use `Game::unit` and plain arithmetic.
 - Saves exist (`src/save.rs`), but kinds and goods can still change freely: a save from a build

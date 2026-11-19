@@ -37,10 +37,15 @@ needs the API.
   (`name|description`); edit the line there first.
 - Generate at 64x64:
   `python3 tools/pixellab.py pixflux assets/ui/goods/NAME.png 64 64 "pixel art inventory icon of DESCRIPTION, single item, large, filling the frame, centered, dark outline, no background, no text" SEED`
-- A new good also needs a 12x12 hand-drawn icon in `src/ui.rs` `ICONS` (the build menu and
-  cards' small pictures).
 - Food (forage) shows as bread (`bread.png`) by the owner's choice; iron ore uses `iron.png`
   (the ore lump), iron ingots `iron_ingots.png`.
+
+## Build menu pictures
+
+- One per build menu entry, in the menu's order (`ui::MENU` read through), listed in
+  `src/render/art.rs` `BUILDINGS` (`assets/ui/buildings/NAME.png`); descriptions in
+  `tools/building_icons.txt`, whose first line holds the command (56x56, seed 11, the building in
+  three-quarter view). The build fails if the menu and the list differ in length.
 
 ## Top-bar pictures and UI pieces
 
