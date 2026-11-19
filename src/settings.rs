@@ -143,7 +143,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { pixel: 0, fullscreen: false, autosave: true, effects: 8, ambience: 8, music: 6, keys: default_keys() }
+        Settings { pixel: 0, fullscreen: false, autosave: true, effects: 8, ambience: 8, music: 8, keys: default_keys() }
     }
 }
 

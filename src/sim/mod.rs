@@ -1574,6 +1574,9 @@ impl Game {
                 if pose.kind == Kind::TownHall {
                     // The hall stands at once: nobody waits to build it.
                     self.finish(idx);
+                    // A game's start: a third more wood to begin with.
+                    let wood = self.put_near(idx, Cargo::Wood, START_WOOD_EXTRA);
+                    self.tally(Cargo::Wood, wood, 0);
                     self.place_hall_well(idx);
                 }
                 Ok(())

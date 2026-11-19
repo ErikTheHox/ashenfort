@@ -26,8 +26,6 @@ smash|2.5|0|a small wooden house smashed apart, splintering timber and a collaps
 alight|2|0|fire catching on a wooden building, a whoosh of flames igniting and crackling
 finished|2.5|0|a small group of medieval villagers giving a short cheer outdoors
 # Town life: ambience beds that loop, faded by what is on screen and the hour (audio.rs):
-amb_town_day|20|1|ambience of a small medieval village by day heard from above, distant murmuring voices, footsteps on dirt, a far cart creaking, a wooden door now and then, no animals, no birds, no music
-amb_town_night|20|1|ambience of a quiet medieval village at night, crickets, a faint murmur of voices from a distant tavern, a soft crackling fire far away, no music
 amb_forest_day|20|1|ambience of a northern forest by day, birdsong, wind softly in the leaves, no music
 amb_forest_night|20|1|ambience of a dark forest at night, crickets, a far owl now and then, light wind in the trees, no music
 amb_river|20|1|a gentle river flowing over stones, steady soft water, no music
@@ -51,5 +49,4 @@ sheep_1|1.5|0|a sheep bleating once in a field
 mill_1|3|0|a wooden windmill turning slowly in the wind, sails creaking and wooden gears groaning, outdoors
 mine_1|1.5|0|a pickaxe striking rock deep inside a mine, two blows with a faint echo
 mine_2|2.5|0|a small wooden ore cart rumbling over wooden rails outside a mine
-tavern_1|4|0|muffled sounds from inside a medieval tavern at night heard from outside, murmuring voices, mugs clinking, a few notes of a lone fiddle
-gate_1|2|0|a heavy wooden gate creaking open on iron hinges, a chain rattling
+amb_rain|20|1|steady soft rain falling on a small village, on thatched roofs, wooden eaves and muddy ground, gentle and even, no thunder, no voices, no music

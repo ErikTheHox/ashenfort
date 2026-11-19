@@ -1177,6 +1177,69 @@ Answered:
 2026-11-18 22:36 UTC
 But recod this, once if there is to many enemies imigransts will stop to spawn as enemis are to close, this is a check, of that will make that town die a slow pain ful death
 
+2026-11-19 07:14 UTC
+all pushed?
+
+2026-11-19 21:20 UTC
+pull the latest version and build
+
+2026-11-19 21:32 UTC
+The early games sounds, there is no music, some door opening sounds that just sounds bad. a human voice that sounds bad and repetative. there is sounds of a single human walking, also sounds bad. better to just replace these bad sounds with music instead, some soft melodic medival sounding music, bird sounds are fine.
+
+2026-11-19 21:32 UTC
+make the fealed tree have a bigger cnopy like the real trees
+
+2026-11-19 21:33 UTC
+Ability to prioritate a building under construction is wanted
+
+2026-11-19 21:35 UTC
+Building should just have a few default rotation angels, say like 12 different rotations to start with, to make it feal better, houses also need to snap to building under constructions. if a building is snapped then it should still roate and resnap again.
+
+2026-11-19 21:38 UTC
+more starting wood is needed, like 30% to start with
+
+2026-11-19 21:39 UTC
+Rain sounds are wanted, can be on top of the music. but we need more music than the "city noises" there is some town music i can hear that is nice
+
+2026-11-19 21:39 UTC
+reserch how to do town sounds when you are on it!
+
+2026-11-19 21:40 UTC
+the rain whipping needs to be slower, it is to fast, should not care about game speed, exept paused.
+
+2026-11-19 21:41 UTC
+deleting a building should not leave a empty foot print if the building site where never cleared. build yard, then instantly delete the yard.
+
+2026-11-19 21:43 UTC
+the pier lenght of the fishing dock can be decreased by 50% there is no need to be so large, and its strange to fit into a river
+
+2026-11-19 21:45 UTC
+stones that can be removed by npc should be large, like 8px across, and slightly grouped and not randomly scattered, more like fields of them. varied sizes, banished does this.
+
+2026-11-19 21:46 UTC
+clicking on a building i want, statisitcs for production yeasterday, and past year
+
+2026-11-19 21:47 UTC
+Also add a pig farm, for meat and hides
+
+2026-11-19 21:49 UTC
+Also drop the horse pen from the farms.
+
+2026-11-19 21:52 UTC
+For animal farms, keep pen stock in the stats card, how many animals and max animals
+
+2026-11-19 21:52 UTC
+Make the icon of the "none working" to a hammer like whiskers wood. call it available workers instead.
+
+2026-11-19 21:53 UTC
+Make teh clay pit square, with 2 work buildings on the side
+
+2026-11-19 21:54 UTC
+Make a notification system in the middle of the top screen like on the top menu 3x the height of the menus, shall be dissmisable. notifications, enemies have arrived, trader has arrived. to start with
+
+2026-11-19 21:55 UTC
+clicking the trade circkle should open the trade window same for any traders tent, all should open the trade window, dont select thenm
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
