@@ -405,6 +405,8 @@ pub struct Game {
     /// Travellers who have come by, and those of them who stayed.
     pub visitors: u32,
     pub stayed: u32,
+    /// Villagers who left with their unhappy households.
+    pub moved_away: u32,
     /// The same totals as they stood when this year began: [came, died].
     pub year_start: [u32; 2],
     /// Refreshed each tick for the villagers: head count, houses plus fire
@@ -648,6 +650,7 @@ impl Game {
             founded: 0,
             visitors: 0,
             stayed: 0,
+            moved_away: 0,
             year_start: [0; 2],
             pop: 0,
             hearths: 0,
@@ -1656,6 +1659,8 @@ impl Game {
             happy_since: -1,
             roofing: false,
             roof_work: 0,
+            unhappy_since: -1,
+            leaving: false,
             cart_away: false,
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
@@ -2724,7 +2729,7 @@ impl Game {
             return;
         }
         for (i, &grown) in self.adults_by_home().iter().enumerate() {
-            let room = self.buildings[i].as_ref().is_some_and(|b| b.residents < b.kind().beds().0);
+            let room = self.buildings[i].as_ref().is_some_and(|b| b.residents < b.kind().beds().0 && !b.leaving);
             // (More often in a happy house, seldom in an unhappy one.)
             let mood = self.buildings[i].as_ref().map_or(1.0, |b| MOOD_BIRTHS[content::Mood::of(b.content) as usize]);
             if grown >= 2 && room && wet[i] && self.rng.f32() < BIRTH_CHANCE[season] * mood {
@@ -2918,7 +2923,8 @@ impl Game {
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             match b.kind() {
-                k if k.is_home() && b.residents < k.beds().0 => houses.push(i as u16),
+                // (Not one whose household is packing up to leave.)
+                k if k.is_home() && b.residents < k.beds().0 && !b.leaving => houses.push(i as u16),
                 Kind::FirePit => pits.push(i as u16),
                 Kind::Market => {
                     markets += 1;

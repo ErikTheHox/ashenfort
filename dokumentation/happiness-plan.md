@@ -8,7 +8,8 @@ tier 1 until phase 3 (until then the roofs keep their old thatch or shingles at 
 happy millers than unhappy ones), births, newcomers and staying by the town's draw, taxes by tier.
 Phase 3 (tiers) built 2026-11-19: roofs by tier (cottages and town houses start under thatch),
 shingles earned after a happy season (10 wood carried to the house, a roofer's 1,200 ticks); tiles
-wait for the kiln (phase 5).
+wait for the kiln (phase 5). Phase 4 (unrest) built 2026-11-19: a household unhappy two seasons
+leaves by an old road, not while the dead are on the map; no strikes (as the owner chose).
 
 ## The owner's ask (2026-11-19)
 
@@ -79,8 +80,9 @@ cottage needs.
 - **Newcomers:** word gets round - the town's average contentment makes the 12 a day anything
   from half to half again, and travellers more or less likely to stay.
 - **Taxes:** a higher tier pays more (tier 2 twice, tier 3 three times a cottage's share).
-- **Unrest** (as decided): a household unhappy a whole season stops work now and then; after a
-  second it packs up and leaves by an old road, its house empty for the next newcomers. Nobody
+- **Unrest** (as decided - slower work and fewer children, above, then leaving; no strikes): a
+  household unhappy two seasons on end packs up and leaves by an old road, its house empty for
+  the next newcomers. Nobody
   leaves while any of the dead are on the map (the owner, 2026-11-19): when war surges, people
   are trapped in the town, however unhappy.
 
@@ -96,7 +98,7 @@ cottage needs.
    effects yet, so it can be seen and tuned first.
 2. **Effects:** work pace, births, newcomers and staying, taxes.
 3. **Tiers:** the roofs by tier, the improving job and its materials, the needs by tier.
-4. **Unrest:** stopping work, leaving.
+4. **Unrest:** leaving.
 5. **The tile kiln:** clay, roof tiles and pottery; pottery as a household good and need. (Before
    phase 3's tile roofs can be earned; it may come right after phase 2.)
 

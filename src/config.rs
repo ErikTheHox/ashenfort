@@ -522,6 +522,9 @@ pub const TIER_TAX: [u32; 3] = [1, 2, 3];
 pub const TIER_DAYS: i32 = SEASON_DAYS as i32;
 pub const ROOF_WOOD: u32 = 10;
 pub const ROOF_WORK: u32 = 1200;
+/// A household unhappy LEAVE_DAYS on end (two seasons) packs up and leaves
+/// by an old road - but not while any of the dead are on the map.
+pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 /// A leatherworker makes a coat - leather lined with wool - from 2 leather
 /// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
 /// the people with nothing warm by spring and COATS_KEEP more (armour first,
