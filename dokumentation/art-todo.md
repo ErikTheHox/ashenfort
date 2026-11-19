@@ -22,37 +22,5 @@ down the list. When an image is done, take its entry off this list in the same c
 
 ## Waiting
 
-### Wool (goods icon)
-
-- **File:** `assets/ui/goods/wool.png`, 64x64, transparent background.
-- **What it is:** a fleece of raw sheep's wool (`Cargo::Wool`), shorn at the sheep farm: an
-  off-white, curly fleece, not spun. It must not look like yarn (`yarn.png`, a ball) or cloth.
-- **Stand-in:** drawn with PIL (a cloud of curls), 2026-11-19.
-
-### Clothes (goods icon)
-
-- **File:** `assets/ui/goods/clothes.png`, 64x64, transparent background.
-- **What it is:** a set of everyday clothes woven at the weaver's (`Cargo::Clothes`): a plain
-  tunic of undyed linen or wool, folded or laid flat, with a belt. Not armour, not a coat.
-- **Stand-in:** drawn with PIL (a tunic), 2026-11-19.
-
-### Weaver (build menu picture)
-
-- **File:** `assets/ui/buildings/weaver.png`, the size of the other pictures there (56x56).
-- **Prompt:** the `weaver` line in `tools/building_icons.txt`.
-- **Stand-in:** a copy of `arrowsmith.png`, 2026-11-19.
-
-### Leather (goods icon)
-
-- **File:** `assets/ui/goods/tanned_leather.png`, 64x64, transparent background.
-- **What it is:** leather, the new good from the tannery (`Cargo::Leather`): hides tanned, for
-  the leatherworker's armour. It is not leather armour (`leather.png`, a vest) and not hides
-  (`hides.png`, a pelt with its legs spread): it must not look like either.
-- **Stand-in today:** a tied roll of brown leather, its spiral end showing, drawn by hand with
-  Pillow (2026-11-18). Keep that idea - a roll is told apart from the pelt at a glance.
-- **Description** (already in `tools/goods_icons.txt`, line `tanned_leather`): a tied roll of
-  tanned brown leather lying on its side, the spiral end showing.
-- **Command:**
-  `python3 tools/pixellab.py pixflux assets/ui/goods/tanned_leather.png 64 64 "pixel art inventory icon of a tied roll of tanned brown leather lying on its side, the spiral end showing, single item, large, filling the frame, centered, dark outline, no background, no text" 7`
-- **Wired in:** `src/render/art.rs` `GOODS` (the last entry, by `Cargo::ALL` order), so only the
-  file needs replacing.
+Nothing: the last stand-ins (the wool, clothes, coats and tanned leather icons, and the weaver's
+and sheep farm's menu pictures) were generated on 2026-11-19, a generation each.

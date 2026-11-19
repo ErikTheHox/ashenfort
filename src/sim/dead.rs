@@ -18,6 +18,8 @@ pub enum Prey {
     None,
     Villager(u32),
     Soldier(u32),
+    /// One of the trader's horse carts (its pair, `trader.rs`).
+    Cart(u8),
 }
 
 /// What one of the dead is (`dokumentation/enemies-plan.md`).
@@ -154,7 +156,7 @@ impl Game {
     /// The way raid `wave` comes from (east is 0, south a quarter turn), and
     /// how far either side of it: east for the first RAIDS_EAST, then south
     /// or north until RAIDS_SIDES, then any side.
-    fn raid_bearing(&self, wave: u32) -> (f32, f32) {
+    pub(super) fn raid_bearing(&self, wave: u32) -> (f32, f32) {
         use std::f32::consts::{FRAC_PI_2, TAU};
         let pick = hash01(self.world.seed, wave, 0xDEAD);
         if wave < RAIDS_EAST {
@@ -192,7 +194,7 @@ impl Game {
     /// so the first defences can be planned: as far out as there is a way
     /// in, up to RAID_DISTANCE from the town hall. Somewhere the town hall
     /// can be walked to from.
-    fn find_raid_from(&self) -> Option<(f32, f32)> {
+    pub(super) fn find_raid_from(&self) -> Option<(f32, f32)> {
         let (cx, cy) = self.centre();
         // (Their own way: walls and moats are climbed, not gone round.)
         let far = self.dead_far.as_ref()?;
@@ -316,6 +318,7 @@ impl Game {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
             // (A soldier up on a wall is out of reach but for the dead climbing it.)
             Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id && m.visible() && (m.up.is_none() || self.climbing(s.x, s.y))).map(|m| (m.x, m.y)),
+            Prey::Cart(j) => self.caravan.as_ref().and_then(|c| c.cart_at(j as usize)),
             Prey::None => None,
         };
         if at.is_none() {
@@ -571,6 +574,14 @@ impl Game {
         for m in self.soldiers.iter().filter(|m| m.visible() && (m.up.is_none() || up_too)) {
             consider(m.x, m.y, Prey::Soldier(m.id));
         }
+        // The trader's carts, on the road or in its camp.
+        if let Some(c) = self.caravan.as_ref() {
+            for j in 0..c.pairs as usize {
+                if let Some((cx, cy)) = c.cart_at(j) {
+                    consider(cx, cy, Prey::Cart(j as u8));
+                }
+            }
+        }
         best.0
     }
 
@@ -581,6 +592,7 @@ impl Game {
         let at = match prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id).map(|n| (n.x, n.y)),
             Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id).map(|m| (m.x, m.y)),
+            Prey::Cart(j) => self.caravan.as_ref().and_then(|c| c.cart_at(j as usize)),
             Prey::None => None,
         };
         if let Some((x, y)) = at {
@@ -606,6 +618,7 @@ impl Game {
                     self.discharge_fallen(&m);
                 }
             }
+            Prey::Cart(j) => self.strike_cart(j as usize, if giant { GIANT_WOUNDS } else { 1 }),
             Prey::None => {}
         }
     }

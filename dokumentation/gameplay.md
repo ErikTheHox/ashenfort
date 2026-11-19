@@ -255,6 +255,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Barn (once warehouse) | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store Crates before the door, as many as it is full, in the colours of what it holds. |
 | Small barn (once storehouse) | menu | A short planked shed, a third of a barn, a crate and a barrel by the door | — | 12 | Holds a third of what a barn does: for a workplace far out |
+| Trading post | menu | A planked shed a little longer than a small barn, crates either side of its door and a barrel | — | 20 | Holds 400 of each good the trader deals in. What the town sells gathers here at all times (all it has past what it keeps); the trader's caravan camps as near it as there is room and trades through it - no yard of its own - and what the town buys is unloaded here |
 | Small yard | menu | Two squares of crates on open ground, a post at each corner | — | 4 | A storage yard of two squares (holding 50 wood, or 100 coal): for a mine or a workplace far out |
 | Storage yard | `5` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores anything but what spoils (forage, bread, meat, milk, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
@@ -265,6 +266,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fishery (a fishing dock before 2026-11-18) | `O` | Hut on the bank, a short pier out from it into the water, and a deck of planks along the water's edge both ways from the pier, about 25 px each way, following the bends of the bank (two planks wide, railed on the water side, laid when it is finished and walked like a bridge); its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water. It turns itself to the water when placed, the player's as the villagers': the pier out the way with the most water, the door to the land Before the hut, nets hang drying on poles and the year's catch fills the drying racks; in winter the racks are bare and the boats lie upturned on the shore beside the hut. Where there is dry ground beside the hut, it may have a smokehouse there (chosen when placed), smoking while there is a catch, outside winter. |
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair, horse carts lack horses or a war stable has riders still to raise, and while its herd is fed. Each horse it can spare goes where it is wanted - a war stable's riders first, then a mine short of its pair - and stays there. Villagers raise one once there are 70 people and a mine, or at once for a war stable (since 2026-11-19) Its pen has a gate toward the stable. The breeders go round: hay from the stack before the stable, round the stable's side and in by the gate to fork it onto a bale, a horse groomed, and back out for water at the trough. |
+| Sheep farm | menu | A shearing shed under thatch and a plank fold beside it, hay at its loft door; a fenced round pen behind (radius 20 px), its gate toward the shed and a hay rack inside it, where the flock grazes, each sheep slowly round a spot of its own; a trough before the shed (since 2026-11-19) | 2 | 25 | Starts with 4 ewes. Its shepherds clear the pen of trees first, then go round it all year: hay to the rack, a sheep tended, water. While it has a shepherd, each spring day brings a lamb for every three head, up to 16; from the first day of summer the flock is shorn, a unit of wool a head, as fast as the shed has room, the wool left for the haulers; on the first day of autumn it is thinned to 12, each sheep culled giving 3 meat and a hide. Villagers found one on open ground outside the town from 60 people (one more for every 60 more) while the stores hold under 30 wool. The only sheep: farms keep none since 2026-11-19 |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first Its vats stand on a work floor that reaches out before the brewhouse: the brewers fetch barrels from the store by it and stir the vats from their far side. Two vats, or three in a row on a longer floor where there is room. Its barrel store shows the empty barrels waiting and the full ones brewed. |
 | Carpenter | `0` | Planked workshop with an open lean-to of planks, barrels before the door, boards stacked at the end; before the lean-to a railed work floor with a log on the sawhorse, a bench and a cart's frame being built. The carpenters go round it: sawing at the sawhorse, planing at the bench, hammering at the cart | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of, barrels first on a tie. Each grows with the people but stops at what is used (since 2026-11-18): a barrel for every 3 people, no more than 20 for each main store - the town hall, storehouses and warehouses, where barrels add room for food - and 4 for each brewery; a cart for every 25 people, no more than 4 and one for each logistics hauler (6 a center); a horse cart for every 30, no more than a logistics center's rail holds (8 a center). Before, every barn, garrison and kitchen tent wanted 20 barrels (about 300 at 130 people), and carts grew without end. It finishes what is on its benches first |
 | Weaponsmith | `F4` | Shingled workshop with a forge of coursed stone at its side, and a railed work yard before the forge as the smithy's, with a grindstone and a stand for mail; the smiths go round it as the smithy's do, with a turn at the grindstone | 2 | 30 | A spear from 1 wood and 1 iron, a shield from 2 wood, iron armour from 2 iron and 1 coal - whichever the garrisons are furthest short of (a kit for every free place, up to 20 a garrison: spears and shields for spearmen and cavalry, swords and shields for swordsmen, a sword for each raider - no shield). Weapons come before armour (since 2026-11-18): when two are as short, the garrison's weapon before a shield and a shield before mail; and no armour - mail here, leather armour at the leatherworker's - is made at all till the stores hold 10 weapons (spears, swords and bows), unless there are soldiers already and more than one workshop making weapons. It counts the iron and coal already carried to it; coal is brought to it only once it has iron to forge. Villagers raise one once a spearmen's or swordsmen's garrison wants kit, or at once for a war stable, beside it (since 2026-11-19); another only while there is metal for what is wanted |
@@ -272,7 +274,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Armory | `F6` | Tiled stone house with thick walls | - | 30 + 20 stone | Stores arms and armour only, plenty of them (200 of each, 600 sheaves of arrows), and gathers them from the other stores. Villagers raise one from 100 people, once there is a garrison |
 | Arrow supply | `F9` | A covered box of arrows, as big as a market stall | - | 8 | Stores 30 sheaves of arrows (600) where the bowmen will want them, and gathers them from the stores. Yours to place only, like walls and towers |
 | Bowmen's garrison | `F7` | Long hall with stone gable ends, a range with three straw targets behind | - | 50 | Raises companies of bowmen and houses up to 60. Click it for its panel: the size of a new company (`-` `+`, five at a click) and `HIRE`, its companies, and its rally point (see [military](military.md)); keeps its soldiers' kit and food |
-| Leatherworker | `F10` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and every free place in the bowmen's garrisons. Villagers raise one once a bowmen's garrison wants it and there is leather or hides |
+| Leatherworker | `F10` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and every free place in the bowmen's garrisons; and, while no garrison wants armour, coats (since 2026-11-19): 2 leather and a unit of wool each, while the stores hold fewer coats than the people with nothing warm by spring and 5 more - the wool brought to it with the leather. Villagers raise one once a bowmen's garrison wants it and there is leather or hides, or once there is wool, hides or leather, and people with nothing warm by spring |
 | Tannery | menu | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), while the stores hold less than 20 leather. Villagers raise one once there is a leatherworker and hides to tan |
 | Weaver | menu | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves 2 yarn into a set of clothes, while the stores hold fewer clothes than the people who will have nothing warm to wear by spring, and 10 more. Villagers found one once the stores hold 10 yarn and someone will go without |
 | Swordsmen's garrison | `F12` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Raises companies of swordsmen (sword and shield), who fight in the front line beside the spearmen, and houses up to 60. Hired in its panel, as a bowmen's garrison; keeps its soldiers' kit and food |
@@ -376,9 +378,11 @@ the town may have open. In order of urgency:
 | 60 people, and barley, honey or potatoes to brew | A brewery by the farms, houses and food trades |
 | 80 people | A stone mine on a stone node |
 | 70 people and a mine | A horse farm with the industry |
+| 60 people (one more for every 60 more), and under 30 wool in store (since 2026-11-19) | A sheep farm on open ground outside the town |
 | 40 people | A carpenter's with the industry |
 | 120 people, and a cart | A logistics center with the industry |
 | 10 yarn in store, and someone with nothing warm to wear by spring (since 2026-11-19) | A weaver with the industry |
+| Wool, and hides or leather, in store, and someone with nothing warm by spring, with no leatherworker yet (since 2026-11-19) | A leatherworker with the industry, for coats (a tannery follows) |
 | 100 people, and 20 stone | Town houses instead of cottages |
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
@@ -675,7 +679,7 @@ for stone, once felling and foraging have nothing for them. They are gone for go
 
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
 bread, meat, milk, honey - all of them food - and wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
-tools, yarn, water, wool (none made yet: the sheep farm will shear it) and clothes (woven from yarn by the weaver). The top bar shows all the food as one number; pointing at it lists each
+tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver) and coats (leather lined with wool, from the leatherworker). The top bar shows all the food as one number; pointing at it lists each
 kind. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
 and honey when there is nothing else. Hides go to the tannery, and its leather to the
 leatherworker; hemp is spun into yarn, and yarn woven into clothes.
@@ -727,13 +731,15 @@ Villagers found buildings only where they can walk to.
 Each farm chooses for itself what to grow or keep, and chooses again every spring, so farms
 change as the village and the land around them change. Food comes first, but not all of one
 kind: good soil grows wheat, with a farm of potatoes for every two of wheat; poor soil is
-shared between potatoes and grazing. While the village is not short of food, up to a third of
+shared between potatoes and grazing cattle (sheep are kept at the sheep farms only, since
+2026-11-19). While the village is not short of food, up to a third of
 the farms turn to hemp and hops, whichever there is less of. A large village (150 people) with
 a surplus keeps pigs.
 
 In winter, when the fields lie under snow, the farmers stay in the barn and spin hemp from the
-stores into yarn, a unit an hour or so each, and carry the yarn to a store. Without hemp in store
-they have the winter off. The weaver weaves the yarn into clothes (see Clothing).
+stores into yarn, a unit an hour or so each, and carry the yarn to a store; with no hemp, they
+spin wool, leaving 10 in store for the leatherworker's coats. With neither they have the winter
+off. The weaver weaves the yarn into clothes (see Clothing).
 
 A wheat farm grows potatoes too, on the side behind its barn, so its fields show two patterns.
 The farmers carry the wheat in themselves; the potatoes are set down in the barn and fetched
@@ -747,7 +753,7 @@ by whoever has free hands, like a mine's blocks.
 | Hops | A grid of poles | Hops |
 | Barley | Pale green turning to whitish straw | Barley, for the brewery |
 | Cattle | A fenced pasture, brown animals | Milk every day; meat and a hide when one is slaughtered |
-| Sheep | A fenced pasture, white animals | Less milk and meat than cattle, but on the poorest land |
+| Sheep | A fenced pasture, white animals | No longer kept on farms (since 2026-11-19): see the sheep farm |
 | Pigs | A small pen | Meat only, and only while there is grain or food for them in the stores |
 
 Every farm, whatever it grows, also keeps a few animals in a fenced pen at the side of the barn
@@ -764,7 +770,7 @@ the village). Fields spread onto open grass before forest: a forested pixel coun
 the farm, except within 24 pixels of the barn, where the trees are cleared first so the farmers
 do not walk round them.
 
-Every farm grows a crop: one that keeps cattle, sheep or pigs sows potatoes round its pasture.
+Every farm grows a crop: one that keeps cattle or pigs sows potatoes round its pasture.
 Each farm the villagers found gets a farmhouse a few steps from the barn door, set at an angle
 of its own; whoever lives there takes the farm's jobs.
 
@@ -991,15 +997,26 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **The trader** (since 2026-11-19, `trader-plan.md`): first on day 3, then 6 days after it last
-  left, never in winter, a caravan sets out of a morning from one of the old roads' gates: three
+  left, never in winter, a caravan sets out of a morning from the old road's gate furthest round from
+where the dead come (their next raid's side) - the other side of the map: three
   horse carts, each pulling a covered wagon; the next brings a pair more if this one traded at
   least 20 a pair, a pair fewer if under 5 a pair (three to ten). It drives in along the road
   and camps on the ground with fewest trees beside its road, from the first with room outside the
   town out to 600 px further along it - its wagons driven once round in a ring, a fire and two
   tents inside where no tree stands - and its people (one for each horse cart) go into the
-  village as travellers, to the tavern. A notice says it has come, and while it is about the top
+  village as travellers, to the tavern, and two settlers for each horse cart who came along with
+  it walk on into the town as newcomers. What it brings to sell is by chance: each kind of its
+  goods two times in three, half to half again its usual load for each horse cart. A notice says it has come, and while it is about the top
   bar shows it (its carts; pointing at it, how long it stays; a click shows it). After a day it
-  drives out of its ring and back down its road by day, the camp struck.
+  drives out of its ring and back down its road by day, the camp struck. The dead go for its
+  horse carts as for villagers, on the road or in camp: six blows (a giant's count three) wreck
+  one - it lies tipped over where it stood for six days, its horse bolted, its share of the goods
+  lost - and the next caravan is a horse cart smaller for each wrecked (down to one); with every
+  cart wrecked the trader leaves at once.
+- **The trading post** (since 2026-11-19, optional): with one built, the caravan camps beside it,
+  as near as there is room (out to 120 px further), driving off its road to it; what the town
+  sells is carried there all the time, so trading starts the moment the trader has camped. Without
+  one, it camps by its road with a yard of its own, as below.
 - **Trading** is by standing orders, set in the trade panel at any time (click the gold on the
   top bar): of each good the trader buys - swords, spears, bows, shields, leather and iron
   armour, arrows, wooden arrows, bolts, clothes, barrels, carts, horse carts, tools, ale, yarn - how many
@@ -1036,10 +1053,12 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Clothing** (since 2026-11-19, `clothing-plan.md`): a set of clothes keeps a villager warm for
   two years. Newcomers - settlers, and travellers who stay - come in clothes as good; children
   born here have none. From autumn, anyone with nothing warm to wear by spring goes for a set of
-  an evening, as for fuel, to the nearest store that has one, and puts it on there. In winter, one
-  with nothing warm walks at 0.8 of the pace and gains a cold more each cold night (2 in a house
-  with no fuel, 4 out in the open) - so freezes sooner. Nobody looks any different dressed. The
-  town screen shows how many will have nothing warm by spring.
+  an evening, as for fuel, to the nearest store that has clothes or coats, and puts it on there -
+  a coat if the store has one. In winter, one with nothing warm walks at 0.8 of the pace and gains
+  a cold more each cold night (2 in a house with no fuel, 4 out in the open) - so freezes sooner.
+  A coat keeps them warm for three years and at full pace, and keeps a cold off each cold night
+  (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
+  screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
   - While there is food to see everyone through to the next harvest, about twelve more people a
     day make up their minds to come (three in ten of that in winter), up to 48 waiting.

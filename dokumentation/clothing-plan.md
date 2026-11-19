@@ -3,7 +3,14 @@
 Status: plan, 2026-11-19, with the owner's choices (end of this file). Phase 1 (clothes and the
 weaver) built 2026-11-19: the goods Wool and Clothes, the weaver, villagers fetching and wearing
 clothes, the winter pace and the extra cold, founding; newcomers arrive dressed (a set good for
-`CLOTHES_DAYS`), so the first winter does not catch everyone at once.
+`CLOTHES_DAYS`), so the first winter does not catch everyone at once. Phase 2 (the sheep farm)
+built 2026-11-19: lambs a lamb for every three head (four would not fill the pen in one spring),
+shearing over the first days of summer as the shed has room (it holds 15), the farms' sheep gone,
+wool spun in winter when there is no hemp. Phase 3 (leather coats) built 2026-11-19: armour first,
+then coats while people go without; a coat taken before clothes, three years, a cold off each
+cold night; villagers found a leatherworker for coats too (wool, hides or leather, people going
+without). Phase 4 (art) done 2026-11-19: the wool, clothes and coats icons and the weaver's and
+sheep farm's menu pictures generated with PixelLab, replacing the stand-ins.
 
 ## The owner's ask (2026-11-19)
 

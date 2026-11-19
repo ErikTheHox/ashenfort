@@ -92,6 +92,13 @@ pub enum Kind {
     StoneWall,
     /// Weaves yarn into clothes on the loom in its lean-to.
     Weaver,
+    /// Keeps a flock of sheep in a fenced pen: wool at shearing, meat and
+    /// hides at the autumn cull.
+    SheepFarm,
+    /// The trading post (`trader.rs`): a shed where the goods the town sells
+    /// gather before the trader comes, and what it buys is unloaded; the
+    /// trader's caravan camps beside it.
+    TradingPost,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -115,7 +122,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 54;
+pub const KINDS: usize = 56;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -535,6 +542,8 @@ const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
 const SMALL_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
 // A short shed: a third of a warehouse.
 const STOREHOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 6.5)];
+// The trading post: a shed a little longer than a small barn.
+const TRADING_POST: [Part; 1] = [rect(0.0, 0.0, 12.5, 6.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
 // stable behind, and at its side the cart yard - open ground where the horse
 // carts stand with their horses; the hitching rail before it is one of its
@@ -587,6 +596,18 @@ const TANNERY: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(-15.5, 0.0, 4.5, 6.5
 /// what each holds: a pair of each, in the order the hides go through them.
 const TANNERY_BARRELS: [((f32, f32), u8); 6] =
     [((-5.5, -10.5), M_LIME), ((-0.5, -10.5), M_LIME), ((-5.5, 0.0), M_BANNER), ((-0.5, 0.0), M_BANNER), ((-5.5, 10.5), M_RUST + 1), ((-0.5, 10.5), M_RUST + 1)];
+/// A sheep farm's shearing shed, and the fold beside it.
+const SHEEP_FARM: [Part; 2] = [rect(0.0, 0.0, 10.0, 7.0), rect(17.5, -2.0, 6.0, 8.0)];
+/// The sheep farm's pen behind the shed: its middle and radius.
+pub const SHEEP_PEN: (f32, f32) = (0.0, -30.0);
+pub const SHEEP_PEN_RADIUS: f32 = 20.0;
+/// The shepherd's round: hay from the fold to the rack inside the pen's
+/// gate, a sheep tended out in the pen, water from the trough.
+pub const SHEEP_SPOTS: [Spot; 3] = [
+    spot((-5.5, -15.0), (-3.5, -17.5), Labour::Pitch),
+    spot((-9.0, -26.0), (-11.5, -26.0), Labour::Groom),
+    spot((5.5, 10.0), (5.5, 7.5), Labour::Fetch),
+];
 /// A weaver's cottage, and the lean-to at its side where the loom stands.
 const WEAVER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.0), rect(15.0, 0.0, 5.5, 6.0)];
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
@@ -651,6 +672,7 @@ impl Kind {
             Kind::StorageYard => "STORAGE YARD",
             Kind::SmallYard => "SMALL YARD",
             Kind::Storehouse => "SMALL BARN",
+            Kind::TradingPost => "TRADING POST",
             Kind::Tent => "TENT",
             Kind::CampFire => "CAMP FIRE",
             Kind::WoodPile => "WOOD PILE",
@@ -670,6 +692,7 @@ impl Kind {
             Kind::Wall => "WOODEN WALL",
             Kind::StoneWall => "STONE WALL",
             Kind::Weaver => "WEAVER",
+            Kind::SheepFarm => "SHEEP FARM",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
             Kind::ChamberOfWar => "CHAMBER OF WAR",
@@ -713,6 +736,7 @@ impl Kind {
             Kind::StorageYard => &STORAGE_YARD,
             Kind::SmallYard => &SMALL_YARD,
             Kind::Storehouse => &STOREHOUSE,
+            Kind::TradingPost => &TRADING_POST,
             Kind::Tent => &TENT,
             Kind::CampFire => &CAMP_FIRE,
             Kind::WoodPile => &WOOD_PILE,
@@ -730,6 +754,7 @@ impl Kind {
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::Wall | Kind::StoneWall => &WALL,
             Kind::Weaver => &WEAVER,
+            Kind::SheepFarm => &SHEEP_FARM,
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
             Kind::ChamberOfWar => &CHAMBER_OF_WAR,
@@ -794,6 +819,7 @@ impl Kind {
             Kind::StoneWall => 7680,
             Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::Storehouse => 4800,
+            Kind::TradingPost => 6000,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -801,7 +827,7 @@ impl Kind {
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
-            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
+            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar | Kind::Weaver => 9600,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 12800,
             Kind::Dock => 8000,
@@ -821,11 +847,12 @@ impl Kind {
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             Kind::SmallYard => 4,
             Kind::Storehouse => 12,
+            Kind::TradingPost => 20,
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => 10,
             Kind::Smelter => 25,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker | Kind::Tannery | Kind::Weaver => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
@@ -890,7 +917,7 @@ impl Kind {
             Kind::Farm => 4,
             Kind::Logistics => LOGISTICS_STAFF + LOGISTICS_TEMPS,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver => 2,
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm => 2,
             Kind::Well | Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
@@ -978,7 +1005,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
     }
 
 
@@ -990,6 +1017,8 @@ impl Kind {
             Kind::Warehouse => WAREHOUSE_STORE[cargo],
             Kind::StorageYard | Kind::SmallYard => yard_room(cargo) * self.squares() as u32,
             Kind::Storehouse => WAREHOUSE_STORE[cargo].div_ceil(STOREHOUSE_SHARE),
+            // What the trader deals in, and nothing else.
+            Kind::TradingPost if TRADE_SELLS.iter().chain(&TRADE_BUYS).any(|&c| c as usize == cargo) => TRADE_YARD,
             Kind::Logistics => match cargo {
                 c if c == super::npc::Cargo::Carts as usize => LOGISTICS_STORE.0,
                 c if c == super::npc::Cargo::HorseCarts as usize => LOGISTICS_STORE.1,
@@ -1136,6 +1165,8 @@ impl Pose {
             // Out before the door, round the stable's side and behind it to
             // the gate in the pen's fence, and in.
             (Kind::Stable, _) => &[(0.0, 13.0), (-14.5, 13.0), (-14.5, -9.5), (0.0, -9.5), (0.0, -14.0)],
+            // Round the shed's side to the pen's gate.
+            (Kind::SheepFarm, _) => &[(0.0, 10.0), (-12.5, 10.0), (-12.5, -8.5), (0.0, -8.5), (0.0, -12.0)],
             _ => &[],
         }
     }
@@ -1196,6 +1227,7 @@ impl Pose {
             (Kind::Carpenter, _) => &CARPENTER_SPOTS,
             (Kind::Leatherworker, _) => &LEATHER_SPOTS,
             (Kind::Tannery, _) => &TANNERY_SPOTS,
+            (Kind::SheepFarm, _) => &SHEEP_SPOTS,
             (Kind::Well, _) => &WELL_SPOTS,
             (Kind::Mill, _) => &MILL_SPOTS,
             (Kind::Brewery, 1) => &BREWERY3_SPOTS,
@@ -1777,6 +1809,16 @@ impl Pose {
             }
             // The stable; and the barn, a plank roof with its ridge front to
             // back and the hay showing at its loft door.
+            // The shearing shed under thatch, and the fold, a plank roof
+            // with hay at its loft door.
+            (Kind::SheepFarm, 0) => gable_u(0),
+            (Kind::SheepFarm, _) => {
+                if pu.abs() < 2.0 && pv > 5.5 {
+                    M_HAY
+                } else {
+                    gable_v(3)
+                }
+            }
             (Kind::Stable, 0) => gable_u(1),
             (Kind::Stable, _) => {
                 if pu.abs() < 2.5 && pv > 7.5 {
@@ -2055,7 +2097,7 @@ impl Pose {
             // fishers go out along them to their boats.
             (Kind::Dock, _) => C_BRIDGE,
             // A long shed: a plank roof crossed by beams.
-            (Kind::Warehouse | Kind::Storehouse, _) => {
+            (Kind::Warehouse | Kind::Storehouse | Kind::TradingPost, _) => {
                 if (pu.round() as i32).rem_euclid(8) < 2 {
                     M_RIDGE
                 } else {
@@ -2478,6 +2520,17 @@ impl Pose {
                     put(-6.0 + du, front + dv, m);
                 }
             }
+            // Crates either side of its door, and a barrel.
+            Kind::TradingPost => {
+                for u in [-8.0, 4.0, 8.0] {
+                    for (du, dv, m) in CRATE {
+                        put(u + du, front + dv, m);
+                    }
+                }
+                for (du, dv, m) in BARREL {
+                    put(-4.0 + du, front + dv, m);
+                }
+            }
             Kind::Warehouse => {
                 for u in [6.0, 10.0] {
                     for (du, dv, m) in CRATE {
@@ -2552,6 +2605,22 @@ impl Pose {
                 for u in [-9.0, -5.0] {
                     for (du, dv, m) in CRATE {
                         put(u + du, front + dv, m);
+                    }
+                }
+            }
+            Kind::SheepFarm => {
+                // The pen behind the shed, fenced, a hay rack inside the gate;
+                // a trough before the shed.
+                let (pu, pv) = SHEEP_PEN;
+                gated_ring(SHEEP_PEN, SHEEP_PEN_RADIUS, 128, &mut put);
+                for du in 0..4 {
+                    put(pu - 6.0 + du as f32, pv + 13.0, M_HAY);
+                    put(pu - 6.0 + du as f32, pv + 14.0, M_FRAME);
+                }
+                for du in 0..6 {
+                    for dv in 0..3 {
+                        let inside = (1..5).contains(&du) && dv == 1;
+                        put(-10.0 + du as f32, front + dv as f32, if inside { M_WELL } else { M_FRAME });
                     }
                 }
             }
@@ -2745,6 +2814,7 @@ impl Pose {
     pub fn pen_grass(&self, world: &World) -> Option<bool> {
         let (centre, radius, rect) = match self.kind {
             Kind::Stable => (STABLE_PEN, STABLE_PEN_RADIUS, None),
+            Kind::SheepFarm => (SHEEP_PEN, SHEEP_PEN_RADIUS, None),
             k if k.quarries().is_some() => ((0.0, 0.0), 0.0, Some(((GIN.0 - 5.0, GIN.0 + 5.0), (GIN.1 + 13.0, GIN.1 + 19.0)))),
             _ => return None,
         };
@@ -2771,6 +2841,10 @@ impl Pose {
                 let (pu, pv) = STABLE_PEN;
                 ((pu - STABLE_PEN_RADIUS, pu + STABLE_PEN_RADIUS), (pv - STABLE_PEN_RADIUS, pv + STABLE_PEN_RADIUS), true)
             }
+            Kind::SheepFarm => {
+                let (pu, pv) = SHEEP_PEN;
+                ((pu - SHEEP_PEN_RADIUS, pu + SHEEP_PEN_RADIUS), (pv - SHEEP_PEN_RADIUS, pv + SHEEP_PEN_RADIUS), true)
+            }
             Kind::Graveyard => {
                 let (pu, pv) = GRAVE_PEN;
                 ((pu - GRAVE_PEN_RADIUS, pu + GRAVE_PEN_RADIUS), (pv - GRAVE_PEN_RADIUS, pv + GRAVE_PEN_RADIUS), true)
@@ -2779,7 +2853,11 @@ impl Pose {
         };
         for v in v0 as i32..=v1 as i32 {
             for u in u0 as i32..=u1 as i32 {
-                let (pen, radius) = if self.kind == Kind::Graveyard { (GRAVE_PEN, GRAVE_PEN_RADIUS) } else { (STABLE_PEN, STABLE_PEN_RADIUS) };
+                let (pen, radius) = match self.kind {
+                    Kind::Graveyard => (GRAVE_PEN, GRAVE_PEN_RADIUS),
+                    Kind::SheepFarm => (SHEEP_PEN, SHEEP_PEN_RADIUS),
+                    _ => (STABLE_PEN, STABLE_PEN_RADIUS),
+                };
                 if round && (u as f32 - pen.0).hypot(v as f32 - pen.1) > radius {
                     continue;
                 }
@@ -3033,9 +3111,11 @@ pub struct Building {
     /// A mine whose pair of horses walks its capstan today, fed; a horse
     /// farm whose spare horses were fed today.
     pub horsed: bool,
-    /// A mine whose horse gin and pen, or a horse farm whose pen, has been
-    /// cleared of trees.
+    /// A mine whose horse gin and pen, or a horse farm's or sheep farm's
+    /// pen, has been cleared of trees.
     pub yard_clear: bool,
+    /// A sheep farm's flock (`Game::tend_flocks`).
+    pub flock: u8,
     /// A mine's own horse cart is out on the road with one of its miners.
     pub cart_away: bool,
     /// The horses kept here: a mine's pair at its gin, a horse farm's herd,

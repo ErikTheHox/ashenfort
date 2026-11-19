@@ -1969,6 +1969,15 @@ Answered:
   Caravan max: 10 horse carts + 10 wagons (Recommended)
   Trading: Standing orders (Recommended)
 
+2026-11-19 11:25 UTC
+create the trading post, with the caravan a group of settlers comes as well. rarer gods we want to add also. make the caravan targetable by the enemy. if attacked then the next trader will be smaller. trader will spawn far away from enemies entry point, on the other side of the map. what is in the trader should be variable and the amount based on the caravan size.
+
+Answered:
+  Rare goods: Horses (Recommended), Mercenaries (Recommended), Iron armour and bolts (Recommended), Seed for new crops
+  Settlers: Two per horse cart (Recommended)
+  Attacked: Carts smashed, next smaller (Recommended)
+  Post: Optional (Recommended)
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -2102,6 +2111,27 @@ Answered:
 2026-11-19 09:45 UTC
 start pahase 1
 
+2026-11-19 10:02 UTC
+continue with Phase 2
+
+2026-11-19 11:00 UTC
+continue with the next phase
+
+2026-11-19 11:13 UTC
+continue with next phase
+
+2026-11-19 11:26 UTC
+can you run it and i will enter it
+
+2026-11-19 11:26 UTC
+can you make the command a sugestion, copy does not work for some reason
+
+2026-11-19 11:28 UTC
+check if it exist or is empty, if empty rewrite the add ascript and i run it again
+
+2026-11-19 11:29 UTC
+check again
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2234,3 +2264,9 @@ start pahase 1
 2026-11-19 09:57 UTC  PR #129: Clothing phase 1: the weaver, clothes worn against the winter
 2026-11-19 10:03 UTC  PR #130: Trading with the trader by standing orders; the caravan grows
 2026-11-19 10:14 UTC  PR #131: Raiders ride out against the dead near the town, ride back alone for arrows, swords only when cornered
+2026-11-19 10:16 UTC  PR #132: Clothing phase 2: the sheep farm
+2026-11-19 11:07 UTC  PR #133: Clothing phase 3: leather coats
+2026-11-19 11:34 UTC  PR #134: Clothing phase 4: the art, generated with PixelLab
+2026-11-19 11:35 UTC  PR #136: Trader from the far side, varied goods, settlers with it
+2026-11-19 11:41 UTC  PR #137: The dead attack the trader's carts
+2026-11-19 11:52 UTC  PR #138: The trading post

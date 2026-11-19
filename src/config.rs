@@ -310,8 +310,17 @@ pub const TRADE_BUYS: [crate::sim::npc::Cargo; 9] = {
     use crate::sim::npc::Cargo::*;
     [Leather, Iron, Stone, Coal, Swords, Spears, Bows, Shields, Arrows]
 };
-/// What each pair of its carts brings to sell, in `TRADE_BUYS` order.
+/// What each pair of its carts brings to sell, in `TRADE_BUYS` order, on
+/// average: each kind comes with WARE_CHANCE, half to half again as much.
+/// CARAVAN_SETTLERS a pair come along with it to settle.
 pub const CARAVAN_WARES: [u32; 9] = [10, 10, 20, 20, 3, 3, 3, 3, 30];
+pub const WARE_CHANCE: f32 = 0.6;
+pub const CARAVAN_SETTLERS: u32 = 2;
+/// The dead wreck one of its horse carts with CART_BLOWS (a giant's blow
+/// counts as GIANT_WOUNDS); a wreck lies by the road WRECK_DAYS. The next
+/// caravan is a pair smaller for each wrecked.
+pub const CART_BLOWS: u8 = 6;
+pub const WRECK_DAYS: u32 = 6;
 /// Its yard at the camp holds TRADE_YARD of any good. The next caravan
 /// brings a pair more if this one traded TRADE_GROW units a pair or more,
 /// a pair fewer if under TRADE_SHRINK (CARAVAN_PAIRS_FIRST to
@@ -329,6 +338,9 @@ pub const fn trader_price(cargo: usize) -> u32 {
 /// It looks for the ground with fewest trees out to CARAVAN_REACH along its
 /// road beyond the first with room (stopping at the first with none).
 pub const CARAVAN_REACH: f32 = 600.0;
+/// By a trading post, it camps as near as there is room, out to POST_REACH
+/// further than the nearest it could.
+pub const POST_REACH: f32 = 120.0;
 
 // --- Market, mill, bakery and dock ----------------------------------------------
 /// Markets hand out food and water to the houses around them. Villagers
@@ -343,7 +355,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -458,6 +470,35 @@ pub const COLD_UNDRESSED: u8 = 1;
 /// Villagers found a weaver once the stores hold WEAVER_YARN yarn and
 /// someone will have nothing warm to wear by spring.
 pub const WEAVER_YARN: u32 = 10;
+/// A leatherworker makes a coat - leather lined with wool - from 2 leather
+/// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
+/// the people with nothing warm by spring and COATS_KEEP more (armour first,
+/// while a garrison wants it). A coat lasts COAT_DAYS, and keeps COAT_WARMTH
+/// of each cold night's cold off.
+pub const COAT_TICKS: u32 = 600;
+pub const COATS_KEEP: u32 = 5;
+pub const COAT_DAYS: i32 = 3 * YEAR_DAYS as i32;
+pub const COAT_WARMTH: u8 = 1;
+/// A sheep farm starts with FLOCK_START ewes. Each spring day, while it has
+/// a shepherd, a lamb for every three head, up to FLOCK_SIZE; from the first
+/// day of summer the flock is shorn, WOOL_PER_HEAD a head, as fast as the
+/// shed has room for the wool; on the first day of
+/// autumn it is thinned to FLOCK_KEEP, each culled giving MEAT_PER_SHEEP meat
+/// and a hide.
+pub const FLOCK_START: u8 = 4;
+pub const FLOCK_SIZE: u8 = 16;
+pub const WOOL_PER_HEAD: u8 = 1;
+pub const FLOCK_KEEP: u8 = 12;
+pub const MEAT_PER_SHEEP: u8 = 3;
+/// A shepherd's round of the pen takes SHEEP_ROUND ticks.
+pub const SHEEP_ROUND: u32 = 600;
+/// Villagers found a sheep farm from SHEEP_PEOPLE people, one more for every
+/// SHEEP_PEOPLE more, while the stores hold under WOOL_WANTED wool.
+pub const SHEEP_PEOPLE: usize = 60;
+pub const WOOL_WANTED: u32 = 30;
+/// In winter the farmers spin wool when there is no hemp, leaving WOOL_KEEP
+/// in store for the leatherworker's coats.
+pub const WOOL_KEEP: u32 = 10;
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;
@@ -943,17 +984,17 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 38;
+pub const GOODS: usize = 39;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour, swords, sheaves of wooden arrows, iron ore; leather, bolts, wool, clothes. What is brought in
+/// armour, iron armour, swords, sheaves of wooden arrows, iron ore; leather, bolts, wool, clothes, coats. What is brought in
 /// beyond that is lost. The town hall keeps only food (forage, fish,
 /// potatoes, grain, flour, bread, meat, milk, honey), barley, water, and the
 /// barrels the food is kept in: materials go to the yards and warehouses.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80, 20, 80, 80];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80, 20, 80, 80, 40];
 /// A storage yard holds anything but what spoils (food, meat, milk, bread,
 /// fish) and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
 /// Wood, stone, coal and iron ore each take whole squares of their own (as many
@@ -973,7 +1014,7 @@ pub const REMOTE_HOME_NEAR: f32 = 120.0;
 /// A storehouse holds a third of what a warehouse does (rounded up).
 pub const STOREHOUSE_SHARE: u32 = 3;
 pub const YARD_SQUARE: u32 = 100;
-pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2, 1, 1];
+pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2, 1, 1, 1];
 /// What one square of a yard holds of each good (0: not kept in a yard).
 pub const fn yard_room(cargo: usize) -> u32 {
     if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }

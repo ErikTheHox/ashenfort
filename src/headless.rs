@@ -276,6 +276,14 @@ pub fn run(args: &Args) {
             // A village a few days old, then the trader: on its road, camped
             // in its ring, and driving off.
             build_village(&mut game, c, c);
+            // A trading post, on the first ground round the village it fits.
+            let post = (0..48).find_map(|k| {
+                let (r, a) = (110.0 + (k / 16) as f32 * 30.0, (k % 16) as f32 * std::f32::consts::TAU / 16.0);
+                game.place_built(Pose { mirror: false, span: 0, kind: Kind::TradingPost, x: c + a.cos() * r, y: c + a.sin() * r, dx: 0.0, dy: 1.0 }).ok()
+            });
+            if let Some(p) = post.and_then(|p| game.buildings[p as usize].as_ref()) {
+                println!("trading post at {:.0},{:.0}", p.pose.x, p.pose.y);
+            }
             game.trader_day = 1_000;
             for _ in 0..3 * DAY_TICKS {
                 game.tick();
@@ -1026,6 +1034,20 @@ pub fn run(args: &Args) {
             let mut frame = Frame::new(240, 135);
             renderer.render(&game, &Camera { x: 290.0, y: 190.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("carry.png"), 6);
+        }
+        "sheep" => {
+            // A sheep farm with its flock in the pen, at midday in summer.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 120.5, y: 400.5, dx: 0.0, dy: -1.0 });
+            let fold = game.place_built(Pose { mirror: false, span: 0, kind: Kind::SheepFarm, x: 256.5, y: 300.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
+            if let Some(b) = game.buildings[fold as usize].as_mut() {
+                (b.flock, b.yard_clear) = (FLOCK_SIZE, true);
+            }
+            game.clock.tick = (SEASON_DAYS as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            let mut frame = Frame::new(160, 90);
+            renderer.render(&game, &Camera { x: 256.0, y: 286.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("sheep_farm.png"), 6);
         }
         "flip" => {
             // Pairs placed plain and flipped (F): a horse farm, a brewery,

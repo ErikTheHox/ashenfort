@@ -9,6 +9,7 @@ market|single market stall with a red and white striped awning, crates and barre
 farm|wooden barn with a tall round grain silo beside it and hay bales by its door
 forager|small hut woven of branches with baskets of berries and mushrooms before it
 hunter|small log hut with a deer hide stretched on a frame and a bow leaning by the door
+sheep_farm|thatched shearing shed beside a round wooden pen of white woolly sheep, a fleece over the fence
 fishery|small wooden fishing hut at the water's edge with a short pier and a net drying on poles
 mill|round stone windmill tower with a red cap roof and four white canvas sails, grain sacks at its door
 drain_mill|wooden windmill with four sails standing on an earth dike, water running out through a ditch beside it
@@ -26,6 +27,7 @@ weaver|small thatched cottage with a wooden loom under a lean-to at its side, un
 horse_farm|large brown horse standing in front of a wooden stable, a small fenced paddock beside it
 barn|long planked storage barn with a wide door, crates and barrels stacked by the door
 small_barn|short planked storage shed with one crate and one barrel by its door
+trading_post|small wooden trading post shed with a striped red and white awning over its counter, crates, sacks and a barrel stacked before it
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
 small_yard|two stacks of wooden crates on open ground with a post at each corner
 logistics|wooden depot with a horse-drawn cart and a hand cart loaded with crates before its wide doors

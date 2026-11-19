@@ -134,6 +134,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             (". FARM", Tool::Build(Kind::Farm)),
             ("U FORAGER", Tool::Build(Kind::Forager)),
             ("9 HUNTER", Tool::Build(Kind::Hunter)),
+            ("SHEEP FARM", Tool::Build(Kind::SheepFarm)),
             ("O FISHERY", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
             ("DRAIN MILL", Tool::Build(Kind::DrainMill)),
@@ -161,6 +162,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
         &[
             ("G BARN", Tool::Build(Kind::Warehouse)),
             ("SMALL BARN", Tool::Build(Kind::Storehouse)),
+            ("TRADING POST", Tool::Build(Kind::TradingPost)),
             ("5 YARD", Tool::Build(Kind::StorageYard)),
             ("SMALL YARD", Tool::Build(Kind::SmallYard)),
             ("F3 LOGISTICS", Tool::Build(Kind::Logistics)),
@@ -300,6 +302,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => format!("AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - WHILE THE STORES HOLD UNDER {LEATHER_KEEP} LEATHER"),
+            Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, WHILE PEOPLE WILL HAVE NOTHING WARM BY SPRING - ARMOUR FIRST".to_string(),
             Kind::Weaver => "WHILE PEOPLE WILL HAVE NOTHING WARM TO WEAR BY SPRING - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             _ => String::new(),
         };
@@ -319,6 +322,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES MORE OF EVERY GOOD"],
+        Kind::TradingPost => &["THE TRADER CAMPS BESIDE IT", "WHAT IS FOR SALE GATHERS HERE BEFORE IT COMES"],
         Kind::Storehouse => &["A THIRD OF A BARN: FOR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS BESIDE FAR FISHERIES, FORAGERS AND WORKSHOPS"],
         Kind::SmallYard => &["TWO SQUARES OF A STORAGE YARD: FOR A MINE OR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS CLOSE BY EVERY MINE THAT HAS NO STORE NEAR"],
         Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
@@ -326,6 +330,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
+        Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
         Kind::Graveyard => &["ITS GRAVEDIGGER FETCHES THE DEAD FROM WHERE THEY LIE AND BURIES THEM", "THE FENCED GROUND BEHIND THE STONE HOLDS ABOUT 20 GRAVES"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
@@ -419,7 +424,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
-pub const TOP_OTHERS: [Cargo; 16] = [
+pub const TOP_OTHERS: [Cargo; 17] = [
     Cargo::Water,
     Cargo::Hemp,
     Cargo::Hops,
@@ -431,6 +436,7 @@ pub const TOP_OTHERS: [Cargo; 16] = [
     Cargo::Wool,
     Cargo::Yarn,
     Cargo::Clothes,
+    Cargo::Coats,
     Cargo::Ale,
     Cargo::Tools,
     Cargo::Barrels,
@@ -1635,13 +1641,14 @@ impl Session {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
             }
-            Kind::Stable if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
+            Kind::Stable | Kind::SheepFarm if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
+            Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
             Kind::Graveyard if !b.yard_clear => format!("{workers} - CLEARING THE GROUND"),
             Kind::Graveyard => format!("{workers} - {} PLOTS FREE - {} DEAD WAITING TO BE BURIED", g.free_plots(b), g.bodies.len()),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
-            Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse => kind.name().to_string(),
+            Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::TradingPost => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
             Kind::Smelter => format!("{workers} - {} ORE TO WORK ON{held}", b.input),
@@ -2266,6 +2273,7 @@ impl Session {
         // their fence is shown too, a graveyard's open at the gate.
         let pen = match pose.kind {
             Kind::Stable => Some((crate::sim::building::STABLE_PEN, crate::sim::building::STABLE_PEN_RADIUS)),
+            Kind::SheepFarm => Some((crate::sim::building::SHEEP_PEN, crate::sim::building::SHEEP_PEN_RADIUS)),
             Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_RADIUS)),
             _ => None,
         };

@@ -215,6 +215,23 @@ or winter, of an evening, to the nearest store with clothes (`Need::Clothes`), w
 set and wears it. `walk` slows the undressed to `COLD_PACE` in winter; the nightly cold adds
 `COLD_UNDRESSED` for them.
 
+Coats (`Cargo::Coats`): the leatherworker's `recipe_of` gives armour while `armament_but` wants
+some, else coats (2 leather, 1 wool as an `extras` lining brought by `supplies`) while
+`Game::coats` is under `undressed` + `COATS_KEEP` and there is wool; what waits there is
+`making` (`output_of`). A villager fetching takes a coat if the store has one (`Npc::coat`,
+`COAT_DAYS`); the nightly cold takes `COAT_WARMTH` off for one in a coat.
+
+The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when
+placed). Its shepherds clear the pen (`yard_clear`, `tree_in_gin`, `SHEEP_PEN`) and then walk
+`SHEEP_SPOTS` (`shepherd`). `Game::tend_flocks` (daily, at farms with a shepherd and the pen
+clear) adds a lamb for every three head in spring up to `FLOCK_SIZE`; from the first day of
+summer shears `WOOL_PER_HEAD` a head into `stored` as room allows, `made[0]` (reset each spring)
+counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and hides into
+`yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). A farm
+in winter spins wool when the town has no hemp and more than `WOOL_KEEP` wool (`recipe_of`).
+Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
+ground instead of forest.
+
 ## Forestry
 
 Each morning `Game::plan_forestry` sets `Building::planting` on every forester's hut: true one
@@ -848,7 +865,8 @@ keeps `Kind::Dock`.
 
 **The trader** (`sim/trader.rs`, 2026-11-19): `Game::caravan` (`Caravan`), `trader_day`,
 `trader_visits`. `keep_caravan` every tick: due (`trader_day`) of a morning, not in winter,
-`set_out` takes an old road's gate the map-wide field reaches, routes it to the hall
+`set_out` takes the old roads' gates furthest round from the dead's next way in first
+(`find_raid_from`, else `raid_bearing`), the first the map-wide field reaches, routes it to the hall
 (`Nav::route`), and `trader_ground` walks that path back out from the hall for a ring's middle
 beside it: `open_ring` (walkable, no cover, road or busy path in the ring, nothing of the town's
 within `CARAVAN_CLEAR`; trees allowed) with fewest crown pixels (`trees_in`), from the first that
@@ -858,11 +876,29 @@ path: `along` is the first horse's distance, pair `j` is `CARAVAN_GAP * j` behin
 and its wagon 23 px behind the horse (`Caravan::at`, by `lengths`); a point before the start or
 past the end is not drawn (beyond the map's edge). At the ring's end `make_trader_camp` pitches a
 `CampFire` (lit) and two `Tent`s where no crown stands, and spawns its people as travellers
-(`spawn_group`, out by its gate). After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
+(`spawn_group`, out by its gate) and `CARAVAN_SETTLERS` a pair as settlers. Its `wares` are drawn
+at setting out: each kind with `WARE_CHANCE`, 0.5 to 1.5 times `CARAVAN_WARES` a pair. After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
 and appends the inbound path reversed; the train drives round and out, and once its tail is past
 the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::caravan_pass` draws it;
 the window says when it has come (`Session::trader_seen`) and shows it on the top bar
 (`top_trader`, a click centres it).
+
+**The trading post** (`Kind::TradingPost`): a store whose `store_room` is `TRADE_YARD` for the
+goods in `TRADE_SELLS` and `TRADE_BUYS`, nothing else. `Game::trading_post` finds the first built.
+Every 20 ticks (unless the caravan is camped, when `trade` does it) `gather_for_sale` sets its
+policy and flow - `Pull` while it holds less than the town's surplus (`has`, stores and hands, past
+`trade_keep`), `Keep` once it holds it, `Empty` for the rest - straight onto `flow` too, as
+`plan_flows` knows only `STORE_KINDS` and refreshes now and then. `set_out` tries `post_ground`
+first: rings round the post from just clear of it out to `POST_REACH` further, nearest first, that
+pass `open_ring` and can be driven to straight from the nearest point of the road in. With a post
+the camp sets out no yard; `trade` uses the post.
+
+**The dead and the caravan**: `Prey::Cart(pair)`; `nearest_prey` considers each whole pair's
+cart (`Caravan::cart_at`, 11 px behind its horse). `strike_cart` counts `Caravan::blows`; at
+`CART_BLOWS` the pair is wrecked (`whole` false, not drawn, never prey again), a `Wreck` is left
+in `Game::cart_wrecks` (drawn tipped and dark, gone after `WRECK_DAYS`), each of its wares loses
+its share, and `lost` grows; leaving, `trader_pairs` drops by `lost` (to one at least) instead
+of growing. With every pair wrecked in camp, it leaves at once.
 
 **Trading** (`trader.rs`, `ui/army.rs` `trade_panel`): `Command::Trade(cargo, keep, buy)` sets
 `Game::trade_keep` (u32::MAX: sell none) and `trade_buy` (0: none) for the goods in
