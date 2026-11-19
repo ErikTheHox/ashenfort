@@ -108,6 +108,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Press and drag | Aim the door, release to mark |
 | Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with `Q` and `E`; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, smoothly to any angle (about a quarter turn a second) |
+| `R` (hold) | The status overlay: the world dimmed, and a sign over every building in trouble - on fire, knocked down, nobody working, full and waiting for carriers, unhappy or packing up to leave, cold, or short of a good (that good's own icon: no food, no water, short of what it works, out of a supply, a site with nothing to build with, horses not fed). Pointing at a sign gives its line. Let go, it is gone |
 | `F` | Flip the building being placed front to back, across the line along its front: its door is on the other side, and what was behind it is in front (its parts and yard things mirrored) |
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red; signs over wall breaches, garrisons short of kit or food, towers low on arrows |
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home; and under the top bar how long the world took to draw (last frame, and on average), the world frame's size, screen pixels to a frame pixel, the zoom, and the fewest screen pixels a world pixel may be (`FINEST`: 1, or 2 when the screen is very wide or the machine too slow, `DRAW_SLOW_MS`) |
@@ -189,7 +190,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 178 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 180 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -350,7 +351,9 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 152. A necromancer comes from the eighth raid; it walks to the fallen lying near and raises them as skeletons one at a time, and steps away from soldiers come near.
 153. From the tenth raid a share of the skeletons wear iron, growing to half; wooden arrows glance off them, iron ones bite about one time in three.
 154. A clay pit is refused away from water and the villagers mark theirs at the bank nearest the town; it digs clay, the tile kiln fires it into roof tiles, and a shingled house earning its tiles gets all ten and goes up to tier 3 under tiles.
-155. A potter makes pottery of clay in store, and a shingled house's household fetches a piece and carries it home - its need met for three years - while a cottage takes none.
+155. The status overlay (R held): a building on fire shows fire, a workshop nobody works at shows it, a house nobody lives in yet nothing.
+156. The bloated dead come from the twelfth raid; one makes its way to a wall and bursts there, knocking the section about; one cut down near a house bursts and sets it alight.
+157. A potter makes pottery of clay in store, and a shingled house's household fetches a piece and carries it home - its need met for three years - while a cottage takes none.
 
 ## Measured performance
 

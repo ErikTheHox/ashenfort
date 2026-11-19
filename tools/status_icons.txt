@@ -1,0 +1,8 @@
+# The status overlay's signs (hold R), 48x48: name|description.
+# python3 tools/pixellab.py pixflux assets/ui/status/NAME.png 48 48 "pixel art game status icon of DESCRIPTION, single symbol, bold and simple, large, filling the frame, centered, thick dark outline, no background, no text" 5
+fire|a bright orange and yellow flame
+damaged|a cracked brown wooden plank with a broken split in the middle
+no_workers|a grey empty silhouette of a person with a small red cross beside it
+full|a wooden crate overflowing with goods, a small red exclamation mark above
+unhappy|a frowning sad round face of a villager with a brown cap
+cold|a pale blue snowflake

@@ -2356,3 +2356,5 @@ Answered:
 2026-11-19 14:35 UTC  PR #156: The necromancer: raises the fallen as skeletons, keeps away from soldiers (enemies plan phase 3)
 2026-11-19 14:38 UTC  PR #157: Contentment phase 5a: clay, the clay pit and the tile kiln - tile roofs
 2026-11-19 14:40 UTC  PR #158: The armoured dead: iron on the bones, arrows all but glance off (enemies plan phase 5)
+2026-11-19 14:46 UTC  PR #159: Status overlay: hold R
+2026-11-19 14:49 UTC  PR #160: The bloated dead: lumber to the first wall or building and burst in fire (enemies plan phase 6)

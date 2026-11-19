@@ -74,7 +74,10 @@ town hall holds: about 17 days for 58) and water 180.
    each figure green up, red down since yesterday (`Game::daily`), the town plan's change green
    or red; and the town's contentment on the bar, with its trend and why.
 3. **Status over buildings:** the icons in the world (PixelLab for the icons), the notes' status
-   line gone.
+   line gone. *Built 2026-11-19 as an overlay, the owner's choice: shown only while R is held
+   (`Action::Status`), the world dimmed under the signs (`ui/status.rs`); six signs from PixelLab
+   (`assets/ui/status/`, `tools/status_icons.txt`) and the goods' icons for what is short. The
+   cards keep their problem line.*
 4. **Notes and cards in pictures:** workers as figures, bars, icons; the year's figures and hints
    gone; houses.
    *Built by session 52ae4a4a (2026-11-18), at the owner's ask, from his reference screenshots:

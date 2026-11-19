@@ -2185,6 +2185,8 @@ fn ui_shots(game: Game, args: &Args) {
     session.trading = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade");
     session.trading = false;
+    // The status overlay held: a sign over each building in trouble.
+    snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, "status");
     // The debug view: its ranges, and how long the world took to draw.
     session.debug = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "debug");

@@ -3,6 +3,7 @@
 
 mod army;
 mod card;
+pub mod status;
 pub mod menu;
 use crate::config::*;
 use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
@@ -98,6 +99,8 @@ pub struct Input {
     /// Direction held on the keyboard, each component -1, 0 or 1.
     pub pan: (f32, f32),
     pub rotate: f32,
+    /// The status overlay's key held down.
+    pub status: bool,
     pub keys: Vec<Key>,
 }
 
@@ -1296,6 +1299,14 @@ impl Session {
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
             self.drawn_ms = drawing.elapsed().as_secs_f32() * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;
+            // The status overlay held: the world dimmed under its signs.
+            if input.status {
+                for p in target.px.iter_mut() {
+                    for k in 0..3 {
+                        p[k] = (p[k] as u16 * 3 / 5) as u8;
+                    }
+                }
+            }
             if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Tower)) {
                 self.draw_dead_route(target);
             }
@@ -1465,6 +1476,14 @@ impl Session {
             }
         }
         self.zoomed = zoomed;
+        // The status overlay: a sign over each building in trouble; the one
+        // pointed at says what it is.
+        if input.status
+            && let Some(line) = self.draw_troubles(ui, wfw, wfh, (input.mx, input.my))
+        {
+            note = Some((line, WARN));
+            details.clear();
+        }
         if let Some((line, color)) = note {
             // A card under the cursor: the line about it, and below, dimmer,
             // the figures. Too long for the screen, lines are broken at their dashes.

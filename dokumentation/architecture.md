@@ -1175,8 +1175,10 @@ of its slowest - or, with nothing to fight, back to its post, and in if it is no
 (`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
 
 **Kinds of dead** (2026-11-19, `sim::dead`): each `Skeleton` has a `DeadKind` - `Skeleton`,
-`Giant`, `Hound`, `Crow`, `Necromancer`, `Armoured` - made with `Skeleton::new` (its blows by
-kind). `armoured_in` is how many of a raid's skeletons are `Armoured`; `fly_arrows` lets an
+`Giant`, `Hound`, `Crow`, `Necromancer`, `Armoured`, `Bloated` - made with `Skeleton::new` (its
+blows by kind). One of the bloated with a wall or building beside it (`building_beside`, as a
+giant's) is brought to 0; `step_dead` bursts every bloated one at 0 (`burst`: buildings found
+by `building_at` round the point set alight or battered, people within reach struck). `armoured_in` is how many of a raid's skeletons are `Armoured`; `fly_arrows` lets an
 arrow (not a bolt) bite one only if iron, one time in `ARMOURED_BITE_IN`. A
 necromancer's `conjure` comes first in `step_skeleton`: away from a soldier, else to the nearest
 `Game::bodies` (not `brought`) and, near, swaps one for a new skeleton - pushed onto the (taken)
@@ -1359,6 +1361,13 @@ compile-time check in `ui.rs` fails the build if the counts differ. They take
 `art::BUILDING_ICON` (14) UI pixels, one finer pixel to a painted one, in the 16-pixel rows; a
 category tab shows its first building's (`MENU_PICTURES`). A new menu entry needs its line in
 the text file, its PNG, and its `include_bytes!` in `art::BUILDINGS`, all at the same place.
+The status overlay (`ui/status.rs`, 2026-11-19): `Session::trouble` gives a building's worst
+trouble and its line - `Trouble::Sign` (`art::Sign`: fire, damaged, no workers, full, unhappy,
+cold; 48x48 PixelLab pictures drawn at `art::SIGN_ICON`, 12) or `Trouble::Short(cargo)` (the
+good's icon, `art::goods_sign`) - by the same checks as the cards. While `Input::status` is held
+(`Action::Status`, R), the world frame is dimmed to three fifths after drawing, and
+`draw_troubles` puts each sign over its building in the UI layer, the line of the one under the
+mouse as the note.
 Text is a 5x7 pixel font (`render::font`, glyphs in `font_glyphs.rs`, generated from the
 drawings in `tools/font5x7.py`): `CHAR_W` 6 per letter, `CHAR_H` 7 for capitals, `LINE` 10 per
 line with room for descenders. The UI's strings are written in capitals and shown in sentence

@@ -1818,6 +1818,48 @@ fn the_armoured_dead_shrug_off_arrows() {
     assert!((8..=32).contains(&iron_iron), "iron arrows bite about a third: {iron_iron} of 60");
 }
 
+/// The bloated dead come from the twelfth raid. One makes its way to a
+/// wall and bursts there, knocking a quarter off the section; one cut down
+/// near a house bursts where it falls and sets the house alight.
+#[test]
+fn the_bloated_dead_burst() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut world = World::blank(512);
+    for y in 180..320usize {
+        for x in (0..80usize).chain(432..512) {
+            world.ground[y * 512 + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 80);
+    game.autonomy = false;
+    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(99)), (0, BLOATED_BASE, BLOATED_MOST), "none before the twelfth raid, then more");
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Food, 2_000);
+    let line = lay(&mut game, Kind::Wall, (90.0, 250.0), None, (422.0, 250.0));
+    run(&mut game, FAR_REFRESH_TICKS as u32 + FAR_INSTALL_DELAY as u32 + 20);
+    game.skeletons.push(Skeleton::new(0, 256.0, 150.0, DeadKind::Bloated));
+    for _ in 0..3_000 {
+        game.tick();
+        if game.skeletons.is_empty() {
+            break;
+        }
+    }
+    assert!(game.skeletons.is_empty(), "it burst");
+    let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
+    let hurt = sections.iter().filter_map(|&b| game.buildings[b as usize].as_ref()).filter(|b| b.progress < b.kind().build_work()).count();
+    assert!(hurt >= 1, "a section of the wall knocked about");
+    // Cut down near a house: it bursts there.
+    let mut game = bare_game(81);
+    game.place_built(pose(Kind::TownHall, 256.0, 100.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 256.0, 300.0, 0.0, -1.0)).unwrap();
+    let mut d = Skeleton::new(0, 256.0, 285.0, DeadKind::Bloated);
+    d.hp = 0;
+    game.skeletons.push(d);
+    game.tick();
+    assert!(game.buildings[house as usize].as_ref().unwrap().burning > 0, "the house set alight");
+}
+
 /// Raids grow with the town and with every raid, without end; the
 /// newcomers making up their minds to come grow with the town too.
 #[test]
@@ -2395,6 +2437,31 @@ fn the_days_figures_for_the_top_bar() {
         let without = homes.iter().filter(|b| b.wants().contains(&n)).count();
         assert_eq!(d.wants[n as usize] as usize, without, "houses without {}", n.name());
     }
+}
+
+/// The status overlay (R held): a building on fire shows fire, a workshop
+/// nobody works at shows it; one with no trouble shows nothing.
+#[test]
+fn the_status_overlay_shows_troubles() {
+    use final_defense::render::art::Sign;
+    use final_defense::settings::{Action, Settings};
+    use final_defense::ui::status::Trouble;
+    use final_defense::render::Camera;
+    use final_defense::ui::Session;
+    let mut session = Session::with_game(bare_game(66), Camera { x: 256.0, y: 256.0, zoom: 1 });
+    let game = &mut session.game;
+    let c = 256.0;
+    game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    let smithy = game.place_built(pose(Kind::Smithy, c + 80.0, c, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, c - 80.0, c, 0.0, 1.0)).unwrap();
+    game.buildings[smithy as usize].as_mut().unwrap().wanted = 1;
+    let of = |s: &Session, i: u16| s.troubles().into_iter().find(|t| t.0 == i).map(|t| t.1);
+    assert_eq!(of(&session, smithy), Some(Trouble::Sign(Sign::NoWorkers)), "nobody works at the smithy");
+    session.game.buildings[smithy as usize].as_mut().unwrap().burning = 1;
+    assert_eq!(of(&session, smithy), Some(Trouble::Sign(Sign::Fire)), "fire comes first");
+    assert_eq!(of(&session, house), None, "a house nobody lives in yet shows nothing");
+    assert!(Settings::default().keys.iter().any(|(a, k)| *a == Action::Status && k == "R"), "held on R");
 }
 
 /// The village does not move as one: some are up before the common hour,
@@ -4836,7 +4903,8 @@ fn the_wheel_zooms_and_f_flips() {
     let back = held(&session, Kind::Leatherworker);
     assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
-    assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
+    // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
+    assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" || *a == final_defense::settings::Action::Status), "no R for turning");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
     assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
 }

@@ -1056,6 +1056,11 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, s.striking, z);
             continue;
         }
+        if s.kind == crate::sim::dead::DeadKind::Bloated {
+            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0) as u32;
+            draw_bloated(frame, fx, fy, step, z);
+            continue;
+        }
         if s.kind == crate::sim::dead::DeadKind::Hound {
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 8.0) as u32;
             draw_hound(frame, fx, fy, face, step, s.striking, z);
@@ -1109,6 +1114,31 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
         }
     }
+}
+
+/// One of the bloated dead from above: a swollen, sickly round body,
+/// blotched, a small pale head, swaying as it lumbers; further out, a
+/// sickly blot.
+fn draw_bloated(frame: &mut Frame, x: i32, y: i32, step: u32, z: i32) {
+    const SKIN: Rgb = [184, 176, 124];
+    const BLOTCH: Rgb = [132, 118, 80];
+    let sway = if step % 2 == 0 { 0 } else { 1 };
+    frame.blend(x, y + 2, [0, 0, 0], 70);
+    if 4 / z < 4 {
+        frame.put(x, y, SKIN);
+        frame.put(x + 1, y, BLOTCH);
+        return;
+    }
+    let x = x + sway;
+    for dy in -2..=2i32 {
+        for dx in -2..=2i32 {
+            if dx * dx + dy * dy <= 5 {
+                let c = if (dx + 2 * dy).rem_euclid(5) == 0 { BLOTCH } else { SKIN };
+                frame.put(x + dx, y + dy, c);
+            }
+        }
+    }
+    frame.put(x, y - 3, [200, 196, 172]);
 }
 
 /// A carrion crow of the dead from above, aloft: its shadow on the ground,
