@@ -650,7 +650,7 @@ impl Game {
             self.tend_kilns();
             self.update_farms();
             // (Not builders clearing a site: that is building.)
-            self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
+            self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
@@ -2450,6 +2450,11 @@ impl Game {
         let winter_night = day > 0 && ((day - 1) / SEASON_DAYS % 4) as usize == WINTER;
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
+        // Felled trees built over or sown since are gone from the map.
+        let gone: Vec<u32> = self.world.trunks.iter().copied().filter(|&c| self.world.trunk(c as usize).is_none()).collect();
+        for c in gone {
+            self.world.set_tree(c as usize, None);
+        }
         // Taxes in, then the guards' and the soldiers' pay out.
         self.taxed = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count() as u32 / TAX_ADULTS;
         self.coin += self.taxed;
@@ -2906,7 +2911,7 @@ impl Game {
                 None
             };
             if let Some((k, j)) = temp_at {
-                if matches!(n.state, State::Build | State::ToBuild | State::Chop) {
+                if matches!(n.state, State::Build | State::ToBuild | State::Chop | State::Buck) {
                     if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
                         b.builders = b.builders.saturating_sub(1);
                     }
@@ -2932,13 +2937,13 @@ impl Game {
                     old.workers = old.workers.saturating_sub(1);
                     // Whatever was being done there is dropped - where it was
                     // being done: they walk on from there.
-                    if matches!(n.state, State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage) {
+                    if matches!(n.state, State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Buck | State::Forage) {
                         n.state = State::Wait;
                         n.timer = 0;
                         n.at = NONE;
                         n.path.clear();
                     }
-                } else if matches!(n.state, State::Build | State::ToBuild | State::Chop) {
+                } else if matches!(n.state, State::Build | State::ToBuild | State::Chop | State::Buck) {
                     // One of the jobless building or clearing a site leaves it
                     // for the work taken up.
                     if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {

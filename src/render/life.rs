@@ -250,6 +250,47 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             }
         }
     }
+    // Felled trees lying where they fell till chopped up (`World::trunks`):
+    // the trunk from its stump the way it fell, wider near the foot of a big
+    // one, its broken crown at the far end - hidden under crowns standing.
+    let w = &game.world;
+    for &c in &w.trunks {
+        let Some(t) = w.trunk(c as usize) else { continue };
+        let len = (t.r() * 2.0).round() as i32;
+        if seen(cam, frame, t.cx(), t.cy(), len + 4).is_none() {
+            continue;
+        }
+        let (ux, uy) = [(1, 0), (0, 1), (-1, 0), (0, -1)][t.fall as usize & 3];
+        let bark = if t.species == 2 { [[88, 62, 42], [70, 50, 34]] } else { [[124, 92, 60], [96, 70, 46]] };
+        let leaves = if t.species == 2 { [64, 90, 52] } else { [112, 124, 58] };
+        let mut put = |x: i32, y: i32, colour: [u8; 3]| {
+            if w.inside(x, y) {
+                let i = w.idx(x as usize, y as usize);
+                if w.canopy[i] == 0 && matches!(w.cover[i], C_NONE | C_STONES) {
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, x as f32 + 0.5, y as f32 + 0.5);
+                    frame.put(fx, fy, colour);
+                }
+            }
+        };
+        for k in 0..=len {
+            let (x, y) = (t.x as i32 + ux * k, t.y as i32 + uy * k);
+            if k * 10 > len * 7 {
+                // The crown's broken branches, either side.
+                let spread = 1 + (k * 10 - len * 7) / (len * 2).max(1);
+                for side in -spread..=spread {
+                    if (side + k) % 2 == 0 {
+                        put(x - uy * side, y + ux * side, leaves);
+                    }
+                }
+                put(x, y, bark[1]);
+            } else {
+                put(x, y, bark[0]);
+                if t.r() > 4.0 && k * 2 < len {
+                    put(x - uy, y + ux, bark[1]);
+                }
+            }
+        }
+    }
     // Bones of the dead, cut down; blood where the living fell, redder on snow.
     for (k, r) in game.remains.iter().enumerate() {
         let Some((fx, fy)) = seen(cam, frame, r.x, r.y, 6) else { continue };

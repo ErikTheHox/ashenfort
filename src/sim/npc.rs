@@ -30,6 +30,9 @@ pub enum State {
     ToSpot,
     ToForage,
     Chop,
+    /// Chopping up a felled tree where it lies (its stump at `Npc::tx`,
+    /// `Npc::ty`), for its wood.
+    Buck,
     /// Roaming the woods: hunting and foraging.
     Forage,
     /// On the way to loose stones lying on the ground, and picking them up.
@@ -822,6 +825,48 @@ impl Game {
         false
     }
 
+    /// One tick chopping up a felled tree where it lies, its stump at (tx,
+    /// ty): as long again as felling it, then its wood - by its crown's size
+    /// - is the chopper's to carry, it is gone from the map, and a forester's
+    /// hut notes the spot to plant. Evening, or the wood no longer wanted,
+    /// leaves it lying, to be found again (`find_tree`).
+    fn buck(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
+        let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && self.has_work(n.job);
+        let wanted = if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
+        let Some(cell) = self.world.trunk_at(n.tx, n.ty) else { return self.rethink(n, phase, day) };
+        if phase != Phase::Day || !wanted {
+            return self.rethink(n, phase, day);
+        }
+        if !self.drift(n, 1.0) {
+            return;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            return;
+        }
+        let Some(t) = self.world.tree(cell) else { return self.rethink(n, phase, day) };
+        self.world.set_tree(cell, None);
+        let wood = t.wood();
+        (n.cargo, n.carry) = (Cargo::Wood, n.carry.saturating_add(wood));
+        if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            b.made[0] += wood as u32;
+            b.note_work(t.cx(), t.cy());
+        }
+        // On to another lying close by, or the next tree to fell.
+        let ticks = (CHOP_TICKS as f32 / self.tool_pace) as u32;
+        if n.carry >= WOOD_CARRY {
+            return self.rethink(n, phase, day);
+        }
+        if let Some(next) = self.world.trunk_near(n.x, n.y, 26.0).and_then(|c| self.world.tree(c)) {
+            (n.tx, n.ty, n.timer) = (next.cx(), next.cy(), ticks);
+        } else if let Some(spot) = self.tree_near(n.x, n.y, !cutter) {
+            (n.tx, n.ty, n.state, n.timer) = (spot.0, spot.1, State::Chop, ticks);
+        } else {
+            self.rethink(n, phase, day);
+        }
+    }
+
     /// A grown-up at a camp with more than CAMP_TREES_LEFT of its ground under
     /// trees fells the nearest: walks to it, and after CHOP_TICKS brings it
     /// down. True while at it.
@@ -1074,6 +1119,7 @@ impl Game {
                 }
             }
             State::Chop => self.chop(n, phase, now.day),
+            State::Buck => self.buck(n, phase, now.day),
             State::Cart => self.cart_dead(n, phase, now.day),
             State::Fire => {
                 if !self.fight_fire(n) {
@@ -3322,8 +3368,19 @@ impl Game {
         if !self.drift(n, 1.0) {
             return;
         }
+        // Come to a felled tree left lying: chop it up.
+        if self.world.trunk_at(n.tx, n.ty).is_some() {
+            n.state = State::Buck;
+            return;
+        }
         if n.timer > 0 {
             n.timer -= 1;
+            return;
+        }
+        // A tree of the tree map falls to the ground, away from the feller,
+        // and is chopped up where it lies before there is any wood.
+        if let Some(stump) = self.fell_to_ground(n.tx, n.ty, (n.x, n.y)) {
+            (n.tx, n.ty, n.state, n.timer) = (stump.0, stump.1, State::Buck, (CHOP_TICKS as f32 / self.tool_pace) as u32);
             return;
         }
         // (A forester's felling days leave the ground bare; its hut notes

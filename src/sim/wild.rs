@@ -283,6 +283,10 @@ impl Game {
     pub(super) fn find_tree(&self, from: (f32, f32), hut: u16, any: bool) -> Option<(f32, f32)> {
         let field = self.fields.get(hut as usize)?.as_ref()?;
         let reach = (LODGE_RADIUS * CELL) as f32 - 8.0;
+        // A felled tree left lying is chopped up before another is felled.
+        if let Some(t) = self.world.trunk_near(from.0, from.1, reach).and_then(|c| self.world.tree(c)).filter(|t| field.reaches(t.cx(), t.cy())) {
+            return Some((t.cx(), t.cy()));
+        }
         // A small rotation without trigonometry: (1, t) normalised.
         let t = (hash2(from.0 as u32, from.1 as u32, self.clock.tick as u32) & 255) as f32 / 255.0 * 0.38 - 0.19;
         let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
@@ -465,11 +469,35 @@ impl Game {
         self.world.tree_at_point(x, y).and_then(|c| self.world.tree(c)).map_or((x, y), |t| (t.cx(), t.cy()))
     }
 
+    /// Brings the tree at an axe's point down to lie on the ground, falling
+    /// away from the feller at `from`, to be chopped up: its stump. None for
+    /// a crown with no tree in the map (felled as `fell` does).
+    pub(super) fn fell_to_ground(&mut self, x: f32, y: f32, from: (f32, f32)) -> Option<(f32, f32)> {
+        let cell = self.world.tree_at_point(x, y)?;
+        let t = self.world.tree(cell)?;
+        // Into the open, as a feller drops it: the way with the fewest crowns
+        // where the trunk will lie (past its own); on a tie, away from them.
+        let (dx, dy) = (t.cx() - from.0, t.cy() - from.1);
+        let away = if dx.abs() >= dy.abs() { if dx >= 0.0 { 0 } else { 2 } } else if dy >= 0.0 { 1 } else { 3 };
+        let (r, len) = (t.r().ceil() as i32, (t.r() * 2.0).round() as i32);
+        let w = &self.world;
+        let crowded = |f: usize| {
+            let (ux, uy) = [(1, 0), (0, 1), (-1, 0), (0, -1)][f];
+            (r..=len).filter(|&k| {
+                let (px, py) = (t.x as i32 + ux * k, t.y as i32 + uy * k);
+                !w.inside(px, py) || w.canopy[w.idx(px as usize, py as usize)] != 0
+            }).count()
+        };
+        let fall = (0..4).min_by_key(|&f| (crowded(f), f != away)).unwrap_or(away) as u8;
+        self.world.fell_tree(cell, Some(fall));
+        Some((t.cx(), t.cy()))
+    }
+
     pub(super) fn fell(&mut self, x: f32, y: f32) -> u8 {
         // A tree of the tree map comes down whole, its neighbours' crowns
         // drawn again over the gap.
         if let Some(cell) = self.world.tree_at_point(x, y) {
-            let down = self.world.fell_tree(cell);
+            let down = self.world.fell_tree(cell, None);
             return if down < 5 { 0 } else { ((down * WOOD_PER_TREE as u32 + TREE_PIXELS / 2) / TREE_PIXELS).clamp(1, WOOD_CARRY as u32) as u8 };
         }
         // Else (a crown with no tree in the map), as before: a tree is only
@@ -659,9 +687,10 @@ impl Game {
         if !w.inside(x, y) {
             return false;
         }
-        // (Nor where a tree of the tree map still stands in that square.)
+        // (Nor where a tree of the tree map still stands, or lies felled, in
+        // that square.)
         let cell = (y as usize / TREE_CELL) * w.size.div_ceil(TREE_CELL) + x as usize / TREE_CELL;
-        if w.standing(cell).is_some() {
+        if w.standing(cell).is_some() || w.trunk(cell).is_some() {
             return false;
         }
         let i = w.idx(x as usize, y as usize);

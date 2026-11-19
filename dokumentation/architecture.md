@@ -811,6 +811,16 @@ changed since and is laid back on. About 2 bytes for every 25 px (21 MB on a 163
 its 23 s to make). A crown with no tree in the map (`World::plant` was not used) is felled as
 before, a round of pixels.
 
+**Felled trees** (2026-11-19): `TreeState::Felled`, with the way it fell in the two top bits
+(`Tree::fall`), is a tree lying on the ground, crown cleared. `Game::fell_to_ground` fells a tree
+of the map that way (the way with the fewest crowns where the trunk will lie, on a tie away from
+the feller); the feller goes from `State::Chop` to `State::Buck` at the stump for another
+`CHOP_TICKS / tool_pace`, then takes `Tree::wood()` and the square is emptied. `World::trunks`
+lists the squares lying, so `find_tree` finds one left lying (first, before standing trees) and
+the renderer draws them (`render/life.rs`, only on open ground with no crown over it) without a
+search; `World::trunk` is a lying tree not built over or sown since, and `new_day` drops the
+others. `fell` (clearing, camps) still takes a tree away at once (`fell_tree(cell, None)`).
+
 **A fishery's deck** (`Pose::shore_deck`, 2026-11-18): when a `Kind::Dock` is finished, `finish`
 lays planks over open water along the edge: from the edge pixels within 6 px of where the pier
 meets the water (both sides of the pier, which parts the edge), a breadth-first walk along edge

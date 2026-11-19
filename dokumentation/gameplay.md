@@ -897,6 +897,13 @@ None of this changes what anyone does.
   else; the trees about it are drawn again over the gap, so a clearing's edge is whole crowns,
   never ragged pieces. In thick forest one tree leaves only a small gap; a forester plants the
   felled tree's own place first (`dokumentation/trees/`).
+- **Felled trees lie until chopped up** (since 2026-11-19): a forester's or a charcoal burner's
+  felled tree falls to the ground, into the open where it can (else away from the feller), and
+  lies there as a trunk with its broken crown. The same villager chops it up where it lies, as
+  long again as the felling took, and only then is there wood (by the size of its crown). A
+  trunk still lying at evening, or when the wood is no longer wanted, stays until someone comes
+  back for it: a forester chops up the trunks lying before felling another tree, and its place
+  is planted only after. Trees felled to clear ground or by a camp are gone at once, as before.
 - **Work floors lie flat** (since 2026-11-18): a storage yard's ground, a workshop's work floor
   (the tannery's between its vats, the smithy's, the mill's sack bay, the brewery's, the cart
   yard) is trodden earth drawn as a path is, puddled in the rain, throwing no shadow; a yard's
