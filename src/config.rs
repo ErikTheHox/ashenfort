@@ -169,6 +169,8 @@ pub const START_FOOD: u32 = 1000;
 pub const START_WATER: u32 = 180;
 /// Wood for ten houses.
 pub const START_WOOD: u32 = 200;
+/// And 30% more when the player places the hall to start a game (`Command::Place`).
+pub const START_WOOD_EXTRA: u32 = 60;
 /// Hay for the first horses, until there is a farm to mow.
 pub const START_HAY: u32 = 40;
 /// How far round a building's footprint its site's trees are felled first

@@ -14,6 +14,13 @@ the hour turns, none out of a game; a music volume. The threat and battle tunes 
 or its soldiers; back to the town's 20 s after (`architecture.md`, Sound). Still to do: a title
 theme, seasons.
 
+Changed 2026-11-19 at the owner's ask ("the early game's sounds: no music; doors, a voice and
+a single walker that sound bad - better music in their place"): the town's day and night beds
+(voices, footsteps, doors), the tavern's and the gate's sounds are gone; birds, the river, work
+and animals stay. Rain (`amb_rain`) plays over everything, as hard as it falls. The four day
+tunes are new - soft and melodic: lute, recorder, harp - and the music sits 4 dB higher
+(`MUSIC_GAIN_DB`), its volume 8 by default (was 6): it had played some 10 dB under the beds.
+
 Tuned 2026-11-18 at the owner's ask ("slightly too many hammer noises", "animal noises do not
 fit when there really are no animals", birds "half them in strength", "some town music is
 wanted, just medieval tunes", hammers "decrease the speed and repetitiveness"):

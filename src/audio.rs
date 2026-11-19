@@ -72,13 +72,16 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize, view: f32) -> Opt
 }
 
 /// The ambience beds, looped all the time and faded to what is on screen.
-const BEDS: [&str; 5] = ["amb_town_day", "amb_town_night", "amb_forest_day", "amb_forest_night", "amb_river"];
+/// (No bed for the town itself: its voices and footsteps sounded poor - the music carries it.)
+const BEDS: [&str; 4] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain"];
 /// Each bed's loudness at its fullest, in dB: the forest's birds at half,
 /// and the night's crickets and owls at half again.
 const BED_DB: [f32; 5] = [0.0, -6.0, -6.0, -12.0, 0.0];
 /// Seconds of quiet after a tune before the next, and of a fade from one
 /// tune to another when the hour turns.
 const MUSIC_QUIET: f32 = 8.0;
+/// The music is mastered quieter than the effects: lifted by this much to sit with them.
+const MUSIC_GAIN_DB: f32 = 4.0;
 const MUSIC_FADE: f32 = 6.0;
 /// The dead within this many world pixels of a building or a soldier: the
 /// battle's tunes (`Game::war`).
@@ -163,7 +166,7 @@ impl Audio {
             t.set_volume(db(settings.ambience), Tween::default());
         }
         if let Some(t) = self.music_track.as_mut() {
-            t.set_volume(db(settings.music), Tween::default());
+            t.set_volume(if settings.music == 0 { Decibels::SILENCE } else { Decibels(db(settings.music).0 + MUSIC_GAIN_DB) }, Tween::default());
         }
     }
 
@@ -228,7 +231,7 @@ impl Audio {
     /// beds faded to what is on screen and the hour, the strokes of work
     /// drawn (`Renderer::beats`), and now and then a farm's cattle or sheep.
     pub fn life(&mut self, game: &Game, beats: &[(Act, Option<Kind>, f32, f32)], cam: &Camera, fw: usize, fh: usize, view: f32, dt: f32) {
-        let (town, forest, water) = view_of(game, cam, fw, fh);
+        let (_, forest, water) = view_of(game, cam, fw, fh);
         let (rise, set) = game.clock.sun();
         let t = game.clock.day_frac();
         // Day 1, night 0, with half an hour's dusk and dawn between.
@@ -236,10 +239,11 @@ impl Audio {
         let day = ((t - rise + edge) / (2.0 * edge)).clamp(0.0, 1.0).min(((set + edge - t) / (2.0 * edge)).clamp(0.0, 1.0));
         // Zoomed out, the world is far off: quieter, but never gone.
         let far = 1.0 / view.max(1.0).sqrt();
-        let town = town * far;
         // The birds as the forest: as much of them as there is of it on screen.
         let wild = forest * far;
-        self.fade(&[town * day, town * (1.0 - day), wild * day, wild * (1.0 - day), water * far]);
+        // Rain over everything, music and all, as hard as it falls.
+        let rain = game.clock.weather().rain.clamp(0.0, 1.0);
+        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain]);
         // The war before the hour: the threat's tunes from the horn while
         // the dead march in, the battle's while they are close; the town's
         // again once it has eased for WAR_COOL seconds.
@@ -308,21 +312,16 @@ impl Audio {
         }
         // Now and then a building at work, zoomed in a little - the one
         // nearest the middle of the screen: a mill's sails turning, a mine
-        // being worked (a pick, or its cart), the tavern at night, a gate
-        // someone is passing through.
+        // being worked (a pick, or its cart).
         self.building_in -= dt;
         if self.building_in <= 0.0 && view <= 2.0 {
             self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             self.building_in = BUILDING_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
-            let night = day < 0.5;
-            let passing = |x: f32, y: f32| game.npcs.iter().any(|n| n.visible() && (n.x - x).hypot(n.y - y) < 8.0);
             let sound = |b: &final_defense::sim::building::Building| -> Option<&'static str> {
                 match b.kind() {
                     _ if !b.built => None,
                     Kind::Mill | Kind::DrainMill if b.workers > 0 => Some("mill"),
                     k if k.quarries().is_some() && b.workers > 0 => Some("mine"),
-                    Kind::Tavern if night => Some("tavern"),
-                    Kind::Gate if passing(b.pose.x, b.pose.y) => Some("gate"),
                     _ => None,
                 }
             };
@@ -414,7 +413,7 @@ mod tests {
     /// Each building heard at work has a sound built in, and it opens.
     #[test]
     fn buildings_have_their_sounds() {
-        for name in ["mill", "mine", "tavern", "gate"] {
+        for name in ["mill", "mine"] {
             let (_, bytes) = SFX.iter().find(|(n, _)| n.strip_prefix(name).is_some_and(|r| r.starts_with('_'))).unwrap_or_else(|| panic!("no {name}_1.ogg"));
             assert!(StaticSoundData::from_cursor(Cursor::new(*bytes)).is_ok(), "{name} does not open");
         }
