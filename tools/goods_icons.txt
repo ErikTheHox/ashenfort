@@ -34,3 +34,6 @@ wood_arrows|a bundle of plain wooden arrows with sharpened wooden tips and no me
 iron_ingots|a small stack of three grey iron ingot bars
 tanned_leather|a tied roll of tanned brown leather lying on its side, the spiral end showing
 bolts|one huge ballista bolt lying diagonally, very thick dark oak shaft, massive pointed iron head, three broad wooden fins at the tail, iron bands around the shaft
+wool|a fluffy off-white fleece of raw sheep's wool, curly and unspun
+clothes|a folded plain tunic of undyed linen with a brown leather belt
+coats|a brown leather coat lined with cream sheepskin wool at the collar and cuffs, closed with wooden toggles
