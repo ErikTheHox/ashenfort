@@ -826,8 +826,8 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 | Newcomers | Normal | Normal | Normal | Few |
 
 Newcomers grow with the town (since 2026-11-19): each morning while the food will last, 12 and a
-tenth of the town's people more make up their minds to come (fewer in winter), up to four days'
-worth waiting. They come in one group a day and one more for every 50 people, the day's wave
+tenth of the town's people more make up their minds to come (fewer in winter; times the town's
+draw from its contentment, half to half again, since 2026-11-19), up to four days' worth waiting. They come in one group a day and one more for every 50 people, the day's wave
 split between them, each by its own road; a group sets out while fewer than 8 and one for every
 20 people are without a roof.
 | Fuel per lived-in house | — | — | One log's worth a day | Two a day |
@@ -999,7 +999,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   duty, the night shift sleeps by day. (The guard post was dropped on 2026-11-17: it did nothing
   a guard on the streets does not.) Pointing at the town hall shows the guards.
 - **Taxes:** at midnight the grown villagers pay a coin for every 5 of them, before mercenaries
-  are paid. The top bar shows the gold, and what the taxes brought in.
+  are paid - those in a tier 2 house counting twice, a tier 3 house three times (since
+  2026-11-19). The top bar shows the gold, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **The trader** (since 2026-11-19, `trader-plan.md`): first on day 3, then 6 days after it last
@@ -1065,9 +1066,8 @@ where the dead come (their next raid's side) - the other side of the map: three
   hall, where it is warm; out in the open, winter nights kill a grown villager after four; in a
   house with no fuel the cold builds slowly — a winter without fuel takes the children and the old.
   With nothing warm to wear, each cold night counts one more (see Clothing).
-- **Contentment** (since 2026-11-19, `happiness-plan.md`; for now it changes nothing - its
-  effects come next): every lived-in house has a household contentment of 0 to 100, starting at
-  50. Once a day its needs are reckoned, by its house's tier - every house is tier 1 for now:
+- **Contentment** (since 2026-11-19, `happiness-plan.md`): every lived-in house has a household
+  contentment of 0 to 100, starting at 50. Once a day its needs are reckoned, by its house's tier - every house is tier 1 for now:
   - tier 1 (thatch): food (nobody in the house went hungry), water (nobody thirsty, the house not
     dry), warmth (fuel burning when the season calls for it);
   - tier 2 (wood shingles) also: clothes (everyone dressed until spring), a market within 250 px,
@@ -1077,7 +1077,13 @@ where the dead come (their next raid's side) - the other side of the map: three
   The contentment moves 10 a day toward the share of the tier's needs met (out of 100), with 15
   more for a tavern within 200 px. Happy from 70, unhappy under 40, content between. The house's
   card shows its tier and roof, how the household feels, what it wants, and a tavern near by; the
-  town screen how many houses are happy, content and unhappy.
+  town screen how many houses are happy, content and unhappy. What it does:
+  - a happy household's grown-ups work a tenth faster at the work itself (the batch, the felling,
+    the sowing, the digging - not the walking and carrying), an unhappy one's 15% slower;
+  - children come half again as often in a happy house, half as often in an unhappy one;
+  - the town's average contentment draws newcomers and keeps travellers: from half as many (all
+    at 0) to half again (all at 100);
+  - a better house pays more taxes (see Taxes).
 - **Clothing** (since 2026-11-19, `clothing-plan.md`): a set of clothes keeps a villager warm for
   two years. Newcomers - settlers, and travellers who stay - come in clothes as good; children
   born here have none. From autumn, anyone with nothing warm to wear by spring goes for a set of
