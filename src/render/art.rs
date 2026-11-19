@@ -177,6 +177,7 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/coats.png"),
     include_bytes!("../../assets/ui/goods/clay.png"),
     include_bytes!("../../assets/ui/goods/roof_tiles.png"),
+    include_bytes!("../../assets/ui/goods/pottery.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its
@@ -232,7 +233,7 @@ impl Sprite {
 /// `tools/building_icons.txt`), in the menu's order (`ui::MENU`, read
 /// through, then the town hall's), painted at 56x56: `BUILDING_ICON` pixels of the layout, one
 /// finer pixel to a painted one.
-const BUILDINGS: [&[u8]; 54] = [
+const BUILDINGS: [&[u8]; 55] = [
     include_bytes!("../../assets/ui/buildings/house.png"),
     include_bytes!("../../assets/ui/buildings/town_house.png"),
     include_bytes!("../../assets/ui/buildings/well.png"),
@@ -259,6 +260,7 @@ const BUILDINGS: [&[u8]; 54] = [
     include_bytes!("../../assets/ui/buildings/weaver.png"),
     include_bytes!("../../assets/ui/buildings/clay_pit.png"),
     include_bytes!("../../assets/ui/buildings/tile_kiln.png"),
+    include_bytes!("../../assets/ui/buildings/potter.png"),
     include_bytes!("../../assets/ui/buildings/horse_farm.png"),
     include_bytes!("../../assets/ui/buildings/barn.png"),
     include_bytes!("../../assets/ui/buildings/small_barn.png"),

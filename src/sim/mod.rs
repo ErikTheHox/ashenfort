@@ -81,8 +81,8 @@ pub struct Daily {
     people_at: u32,
     pub content: u8,
     pub content_was: u8,
-    pub wants: [u16; 9],
-    pub wants_was: [u16; 9],
+    pub wants: [u16; content::NEEDS],
+    pub wants_was: [u16; content::NEEDS],
 }
 
 /// A camp on the road: where a group stopped for the night.
@@ -157,7 +157,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 28] = [
+pub const TRADES: [Kind; 29] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
@@ -190,6 +190,7 @@ pub const TRADES: [Kind; 28] = [
     Kind::Weaver,
     Kind::ClayPit,
     Kind::TileKiln,
+    Kind::Potter,
 ];
 
 /// The crops a town has seed for from the start: wheat, potatoes, and hemp
@@ -332,6 +333,11 @@ pub struct Game {
     /// 20 ticks: the tile kiln fires while the stores hold fewer.
     #[serde(skip)]
     pub tiles_wanted: u32,
+    /// Houses of tier 2 or more whose pottery is gone or will be within a
+    /// season, recounted every 20 ticks: the potter works while the stores
+    /// hold fewer.
+    #[serde(skip)]
+    pub pots_wanted: u32,
     /// Logistics haulers waiting for a load, recounted every 20 ticks: while
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
@@ -380,6 +386,7 @@ pub struct Game {
     pub coats: u32,
     pub clay: u32,
     pub roof_tiles: u32,
+    pub pottery: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -613,6 +620,7 @@ impl Game {
             haulers_free: 0,
             undressed: 0,
             tiles_wanted: 0,
+            pots_wanted: 0,
             food: 0,
             wood: 0,
             stone: 0,
@@ -654,6 +662,7 @@ impl Game {
             coats: 0,
             clay: 0,
             roof_tiles: 0,
+            pottery: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -767,6 +776,8 @@ impl Game {
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
             let spring = self.clock.next_spring();
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
+            let soon = (self.clock.day() + SEASON_DAYS) as i32;
+            self.pots_wanted = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.tier >= 2 && b.pots_until <= soon).count() as u32;
             self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
@@ -965,6 +976,7 @@ impl Game {
             Cargo::Coats => self.coats,
             Cargo::Clay => self.clay,
             Cargo::RoofTiles => self.roof_tiles,
+            Cargo::Pottery => self.pottery,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1011,6 +1023,7 @@ impl Game {
             Cargo::Coats => &mut self.coats,
             Cargo::Clay => &mut self.clay,
             Cargo::RoofTiles => &mut self.roof_tiles,
+            Cargo::Pottery => &mut self.pottery,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -1695,6 +1708,7 @@ impl Game {
             happy_since: -1,
             roofing: false,
             roof_work: 0,
+            pots_until: 0,
             unhappy_since: -1,
             leaving: false,
             cart_away: false,

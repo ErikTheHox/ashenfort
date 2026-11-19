@@ -156,6 +156,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             ("WEAVER", Tool::Build(Kind::Weaver)),
             ("CLAY PIT", Tool::Build(Kind::ClayPit)),
             ("TILE KILN", Tool::Build(Kind::TileKiln)),
+            ("POTTER", Tool::Build(Kind::Potter)),
             ("8 HORSES", Tool::Build(Kind::Stable)),
         ],
     ),
@@ -308,6 +309,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Weaver => "WHILE PEOPLE WILL HAVE NOTHING WARM TO WEAR BY SPRING - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - TILES ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF"),
+            Kind::Potter => format!("AND A UNIT OF WOOD A BATCH - A HOUSE OF TIER 2 OR MORE WANTS POTTERY, WHICH LASTS {} YEARS", POTTERY_DAYS / YEAR_DAYS as i32),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
@@ -428,7 +430,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
-pub const TOP_OTHERS: [Cargo; 19] = [
+pub const TOP_OTHERS: [Cargo; 20] = [
     Cargo::Water,
     Cargo::Hemp,
     Cargo::Hops,
@@ -443,6 +445,7 @@ pub const TOP_OTHERS: [Cargo; 19] = [
     Cargo::Coats,
     Cargo::Clay,
     Cargo::RoofTiles,
+    Cargo::Pottery,
     Cargo::Ale,
     Cargo::Tools,
     Cargo::Barrels,
@@ -1711,7 +1714,7 @@ impl Session {
             Kind::Leatherworker => format!("{workers} - {} LEATHER TO WORK ON{held}", b.input),
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
-            Kind::TileKiln => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
+            Kind::TileKiln | Kind::Potter => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
             Kind::ClayPit => format!("{workers}{held}"),
             Kind::Ballista => {
                 let at = g.soldiers.iter().filter(|s| s.visible() && g.ballista_at(s.x, s.y) == index).count();

@@ -1066,8 +1066,9 @@ pub fn run(args: &Args) {
             save_png(&frame, &Path::new(&args.out).join("carry.png"), 6);
         }
         "tiles" => {
-            // A clay pit at a river, its pit toward the water, and a tile
-            // kiln: the workshop under its tiles, the round kiln, the racks.
+            // A clay pit at a river, its pit toward the water; a tile kiln -
+            // the workshop under its tiles, the round kiln, the racks - and a
+            // potter, its small kiln and its shelves of pots.
             let mut world = World::blank(512);
             for y in 0..512usize {
                 for x in 309..380usize {
@@ -1078,8 +1079,9 @@ pub fn run(args: &Args) {
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 420.5, dx: 0.0, dy: -1.0 });
             let pit = game.place_built(Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: 284.5, y: 245.5, dx: -1.0, dy: 0.0 });
-            let kiln = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TileKiln, x: 215.5, y: 245.5, dx: 0.0, dy: 1.0 });
-            println!("clay pit {pit:?}, tile kiln {kiln:?}");
+            let kiln = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TileKiln, x: 215.5, y: 235.5, dx: 0.0, dy: 1.0 });
+            let potter = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Potter, x: 215.5, y: 268.5, dx: 0.0, dy: 1.0 });
+            println!("clay pit {pit:?}, tile kiln {kiln:?}, potter {potter:?}");
             game.clock.tick = DAY_TICKS as u64 * 9 + DAY_TICKS as u64 / 2;
             let mut frame = Frame::new(160, 90);
             renderer.render(&game, &Camera { x: 250.0, y: 245.0, zoom: 1 }, &mut frame, 0.0);

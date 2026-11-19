@@ -4490,6 +4490,32 @@ fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
     assert_eq!((b.tier, b.style), (3, 2), "the house a tier up under tiles: clay {} tiles {} at the house {}", game.clay, game.roof_tiles, b.goods[Cargo::RoofTiles as usize]);
 }
 
+/// Pottery: a potter makes it of clay, and a household of tier 2 with none
+/// fetches a piece of an evening and carries it home - a need of its tier
+/// met for three years. A cottage does not need any.
+#[test]
+fn a_potter_makes_pottery_that_a_tier_two_house_fetches() {
+    use final_defense::sim::content::HouseNeed;
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    let potter = game.place_built(pose(Kind::Potter, 330.0, 340.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 180.0, 140.0, 0.0, 1.0)).unwrap();
+    let cottage = game.place_built(pose(Kind::House, 330.0, 140.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Well, 256.0, 172.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Clay, 40);
+    game.buildings[house as usize].as_mut().unwrap().tier = 2;
+    run(&mut game, 2 * DAY_TICKS);
+    let day = game.clock.day() as i32;
+    let b = game.buildings[house as usize].as_ref().unwrap();
+    assert!(b.pots_until > day && b.need_met(HouseNeed::Pottery), "pottery fetched home: until {} on day {day}, made {}", b.pots_until, game.buildings[potter as usize].as_ref().unwrap().made[0]);
+    let c = game.buildings[cottage as usize].as_ref().unwrap();
+    assert!(c.pots_until == 0 && !c.wants().contains(&HouseNeed::Pottery), "a cottage needs none");
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
