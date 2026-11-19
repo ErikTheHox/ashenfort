@@ -1,0 +1,73 @@
+# Gold and the trader (plan)
+
+Status: plan 2026-11-19; the owner's choices go at the end of this file.
+
+The owner's ask (2026-11-19): soldiers no longer cost gold - they already eat, use up arrows and
+kit, and keep haulers busy. Gold still comes from visitors at the tavern. A trader comes with a
+caravan sized by what it brings: the first time three horse carts each pulling a second wagon
+(six in all), growing to ten horse carts at most. It camps near the town on open ground, and a
+notice says it has come. To it the town sells processed goods - all weapons and armour, cloth,
+barrels (not iron ingots or leather: too raw) - and from it buys leather, iron ingots, stone,
+coal and weapons. Goods are carried to the trader to be sold; what was bought and not fetched
+when it leaves is left lying where it camped. Extra people come to the tavern with it.
+
+## Where gold stands today
+
+- **In:** taxes at midnight, a coin for every 5 grown villagers (`TAX_ADULTS`); travellers lodging
+  at a tavern, 2 a night (`TAVERN_NIGHT`); travellers buying provisions at a market (`PRICE`).
+- **Out:** every soldier 1 a day (`SOLDIER_PAY`); every guard but the first `GUARD_PAY` a day;
+  hired mercenaries 3 a day (`MERCENARY_PAY`).
+- **Gates:** a garrison enlists only while the gold would pay every soldier for `GUARD_FUNDED`
+  days; guards and mercenaries are hired on the same rule.
+
+## The plan
+
+1. **Gold rework.** Soldiers cost nothing and enlisting no longer waits for gold. The rest as
+   the owner chooses (questions below). The top bar's gold tip says where gold comes from.
+2. **The caravan comes.** Every few days, out of winter, a caravan sets out from the map's edge
+   along the roads: horse carts, each pulling a second wagon (drawn hitched behind), driven by
+   the trader's people, and walks to the town - nothing appears out of nowhere. It camps on the
+   nearest open ground outside the town (the road camps' search, made larger): the carts in a
+   ring, tents, a fire. A notice ("A TRADER HAS COME - 6 CARTS") and a trader icon on the top bar
+   while it is there, with its days left. Its people lodge at the tavern and pay for it. After
+   its stay it packs up and drives back the way it came.
+3. **Trading.** Clicking the trader's camp (or the top bar's icon) opens a trade panel: what it
+   buys from the town and at what price, what it sells and at what price, and the gold. The
+   player sets amounts; haulers carry what is sold from the stores to the camp, and the gold is
+   paid as each load arrives. What is bought is unloaded at the camp as a pile and the haulers
+   bring it to the stores. When the caravan leaves, a bought pile not fully fetched stays lying
+   there, to be fetched later; goods carried out to sell and not yet handed over go back.
+4. **The caravan grows**: the more was traded last time, the more carts next time, three to ten.
+
+### What it trades (first draft)
+
+- **Buys from the town** (the town sells): swords, spears, bows, shields, leather armour, iron
+  armour, arrows, wooden arrows, bolts, barrels, carts, horse carts, tools, ale, yarn (there is
+  no cloth yet; see below).
+- **Sells to the town**: leather, iron ingots, stone, coal, and weapons (swords, spears, bows,
+  shields, arrows).
+- Prices from `PRICE`, the trader selling dearer than it buys.
+
+## Suggestions for the trader
+
+1. **Standing orders.** In the trade panel at any time: per good "keep N, sell the rest" and "buy
+   up to N". When the caravan comes, the haulers start at once without the player - the town
+   trades by itself, like it builds by itself, and the player only sets the rules.
+2. **Prices that move.** What the town sells a lot of gets cheaper next visit, what it buys gets
+   dearer; a good it never sells creeps back up. Worth watching, never a puzzle.
+3. **A trading post.** A building where the caravan always camps, close in; haulers carry goods
+   to sell there before it comes (it holds them), so trading starts the moment it arrives.
+4. **News from the road.** The trader tells what it saw: the next raid's day, side and size
+   (giants among them) - for gold, or free to a good customer. Fits a game about defence.
+5. **Something to defend.** The dead may fall on a caravan camped outside the walls; a caravan
+   lost means the trader stays away for a while. Gives the player a reason to wall in the
+   trading post.
+6. **Rarer goods.** Horses, a hired company (mercenaries for gold, for a raid's length), ballista
+   bolts, seed for a new crop.
+7. **Cloth.** A weaver (yarn into cloth) gives the town a good worth selling, as the owner
+   named it.
+8. **People.** A few of the caravan's people sometimes stay as settlers, like travellers do.
+
+## Questions for the owner
+
+See the answers below once given.

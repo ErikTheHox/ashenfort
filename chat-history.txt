@@ -1934,6 +1934,14 @@ Answered:
 2026-11-19 08:40 UTC
 Lets rework the icons for the bottom bottom menu buildings
 
+2026-11-19 09:07 UTC
+Lets rework the gold system. First soldiers will not cost gold anymore, they already drain food and will consume arrows and other product, and haulers will move so they already have costs connected with the.
+Gold will still be gained by visitors in the tavern. We will introduce a trader, it shall go to town in a caravan size based on how much resources it brings in first time it will be a 3 horse carts with an extra wagon on each. so 6 carts in total. it can go up to say 10 horse carts in max.
+The trader will hit camp close to town in an open area. We will need a "notification" that the trader have arrived.
+With the trader you can sell some processed resources. iron ignots and leather is to low level. But all weapons, cloths, barrels can be sold. you can buy things like leather, iron ignots, stone, coal, weapons.
+Resources will need to be moved to the trader when selling, the trader can leave and just drop the items not picked up. with the caravan some extra people can show up in the tavern.
+Also come up with sugestions for improving the trader.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
