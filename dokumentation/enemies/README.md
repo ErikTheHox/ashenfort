@@ -13,3 +13,6 @@ held up with the green light at its head flaring (`render::dead_pass`).
 
 `armoured.png`: three of the armoured dead - grey helms, rusted plate - and a bare skeleton
 (bottom right).
+
+`bloated.png`: two of the bloated dead - swollen, blotched, a small pale head - and a skeleton
+below them.

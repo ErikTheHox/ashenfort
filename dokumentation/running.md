@@ -190,7 +190,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 178 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 179 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -352,6 +352,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 153. From the tenth raid a share of the skeletons wear iron, growing to half; wooden arrows glance off them, iron ones bite about one time in three.
 154. A clay pit is refused away from water and the villagers mark theirs at the bank nearest the town; it digs clay, the tile kiln fires it into roof tiles, and a shingled house earning its tiles gets all ten and goes up to tier 3 under tiles.
 155. The status overlay (R held): a building on fire shows fire, a workshop nobody works at shows it, a house nobody lives in yet nothing.
+156. The bloated dead come from the twelfth raid; one makes its way to a wall and bursts there, knocking the section about; one cut down near a house bursts and sets it alight.
 
 ## Measured performance
 

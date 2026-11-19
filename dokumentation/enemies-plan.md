@@ -62,6 +62,6 @@ down those in fields and woods, while those on worn paths, 2.4, get away.) Tuned
    newcomers while the dead outnumber the living (else a ruined town never empties), and one
    more of the dead per 50 people, not 25 (towns fell in their first autumn).
 5. **Armoured dead**. *Done 2026-11-19.*
-6. **Bloated dead**.
+6. **Bloated dead**. *Done 2026-11-19.*
 7. **Demons in the trees**: following the raids, sneaking under the canopy (the tree map,
    `World::trees`, knows where every crown is); planned with the owner first.

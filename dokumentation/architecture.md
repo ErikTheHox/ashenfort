@@ -1169,8 +1169,10 @@ of its slowest - or, with nothing to fight, back to its post, and in if it is no
 (`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
 
 **Kinds of dead** (2026-11-19, `sim::dead`): each `Skeleton` has a `DeadKind` - `Skeleton`,
-`Giant`, `Hound`, `Crow`, `Necromancer`, `Armoured` - made with `Skeleton::new` (its blows by
-kind). `armoured_in` is how many of a raid's skeletons are `Armoured`; `fly_arrows` lets an
+`Giant`, `Hound`, `Crow`, `Necromancer`, `Armoured`, `Bloated` - made with `Skeleton::new` (its
+blows by kind). One of the bloated with a wall or building beside it (`building_beside`, as a
+giant's) is brought to 0; `step_dead` bursts every bloated one at 0 (`burst`: buildings found
+by `building_at` round the point set alight or battered, people within reach struck). `armoured_in` is how many of a raid's skeletons are `Armoured`; `fly_arrows` lets an
 arrow (not a bolt) bite one only if iron, one time in `ARMOURED_BITE_IN`. A
 necromancer's `conjure` comes first in `step_skeleton`: away from a soldier, else to the nearest
 `Game::bodies` (not `brought`) and, near, swaps one for a new skeleton - pushed onto the (taken)

@@ -966,6 +966,21 @@ pub const ARMOURED_FROM: u32 = 10;
 pub const ARMOURED_SHARE: f32 = 0.1;
 pub const ARMOURED_SHARE_GROW: f32 = 0.02;
 pub const ARMOURED_SHARE_MOST: f32 = 0.5;
+/// The bloated dead: swollen, slow (BLOATED_SPEED), BLOATED_HP blows. They
+/// do not climb a wall but make their way to it - or to any building in
+/// their way - and burst there, or wherever they fall: every building
+/// within BLOAT_REACH set alight, every wall's section there knocked down
+/// by BLOAT_BLOWS of a giant's blows, the villagers there killed and the
+/// soldiers wounded. From raid BLOATED_FROM, BLOATED_BASE of them, one more
+/// every BLOATED_EVERY raids, up to BLOATED_MOST.
+pub const BLOATED_HP: u8 = 2;
+pub const BLOATED_SPEED: f32 = 0.25;
+pub const BLOAT_REACH: f32 = 20.0;
+pub const BLOAT_BLOWS: u32 = 2;
+pub const BLOATED_FROM: u32 = 12;
+pub const BLOATED_BASE: u32 = 1;
+pub const BLOATED_EVERY: u32 = 3;
+pub const BLOATED_MOST: u32 = 8;
 pub const GIANT_ROLLS: u32 = 2;
 pub const GIANT_ROLL_EVERY: u32 = 6;
 pub const GIANT_CHANCE: f32 = 0.25;
