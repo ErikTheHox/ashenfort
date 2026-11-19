@@ -243,6 +243,9 @@ pub const CAMP_STOP: f32 = 50.0;
 pub const CAMP_ROOM: f32 = 20.0;
 pub const CAMP_FIRE_LOGS: u8 = 2;
 pub const CAMP_TREES_LEFT: u32 = 30;
+/// The trader's people clear its camp down to CAMP_CLEARED (crowns
+/// overhanging from outside it are left).
+pub const CAMP_CLEARED: u32 = 8;
 /// Groups on the road within CAMP_JOIN of each other at dusk camp together -
 /// twenty minutes' walk (100 ticks at NPC_SPEED): the group nearer the map's
 /// edge holds off looking for a clearing and joins the other's camp, as one

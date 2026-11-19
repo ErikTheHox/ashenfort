@@ -1027,7 +1027,9 @@ where the dead come (their next raid's side) - the other side of the map: three
   town out to 600 px further along it - its wagons driven once round in a ring, a fire and two
   tents inside where no tree stands - and its people (one for each horse cart) go into the
   village as travellers, to the tavern, and two settlers for each horse cart who came along with
-  it walk on into the town as newcomers. What it brings to sell is by chance: each kind of its
+  it walk on into the town as newcomers. Where trees stand on its ground (since 2026-11-19), its people and the
+  settlers first fell them - a road camp held there by day too - and only then go on; the fire
+  and tents go up once their ground is clear. What it brings to sell is by chance: each kind of its
   goods two times in three, half to half again its usual load for each horse cart. A notice says it has come, and while it is about the top
   bar shows it (its carts; pointing at it, how long it stays; a click shows it). After a day it
   drives out of its ring and back down its road by day, the camp struck. The dead go for its

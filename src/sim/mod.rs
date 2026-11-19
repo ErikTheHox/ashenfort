@@ -82,6 +82,10 @@ pub struct Camp {
     pub logs: u8,
     /// Other groups camped here with it (0: none), `CAMP_JOIN`.
     pub guests: [u32; 3],
+    /// The trader's people clearing its camp (`trader.rs`): they fell its
+    /// trees (to CAMP_CLEARED), and by day too, before they go on.
+    #[serde(default)]
+    pub hold: bool,
 }
 
 pub enum Command {
@@ -3217,7 +3221,7 @@ impl Game {
         // Well into the day no camp is left standing (one whose people did
         // not live to strike it would otherwise stay).
         if self.daytime(0.2..1.0) {
-            self.camps.clear();
+            self.camps.retain(|c| c.hold);
         }
         // Those waiting come in the day's groups - more of them the bigger
         // the town, each its share.
