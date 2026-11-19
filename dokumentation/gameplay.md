@@ -824,12 +824,6 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 | Woods | Forage and game | Forage and game | Forage and game | Game only: foragers rest, hunters hunt |
 | Births | Most | Some | Few | Rare |
 | Newcomers | Normal | Normal | Normal | Few |
-
-Newcomers grow with the town (since 2026-11-19): each morning while the food will last, 12 and a
-tenth of the town's people more make up their minds to come (fewer in winter), up to four days'
-worth waiting. They come in one group a day and one more for every 50 people, the day's wave
-split between them, each by its own road; a group sets out while fewer than 8 and one for every
-20 people are without a roof.
 | Fuel per lived-in house | — | — | One log's worth a day | Two a day |
 | Fishing | Yes | Yes | Yes | The water is frozen |
 | Farmers | Sow | Sow, reap | Reap | Spin yarn from hemp |
@@ -838,6 +832,26 @@ split between them, each by its own road; a group sets out while fewer than 8 an
 
 Snow comes to the open land first and creeps in toward roads and buildings, which it reaches
 last. In the thaw the roads clear first, and the drifts against the walls are the last to go.
+
+Newcomers grow with the town (since 2026-11-19): each morning while the food will last, 12 and a
+tenth of the town's people more make up their minds to come (fewer in winter), up to four days'
+worth waiting. They come in one group a day and one more for every 50 people, the day's wave
+split between them, each by its own road; a group sets out while fewer than 8 and one for every
+20 people are without a roof. No one makes up their mind to come to a town the dead have
+overrun - more of them about than the living in it - nor to one that has fallen.
+
+## The end of a town
+
+The game is over when no one is left alive in the town: no villager (travellers and newcomers
+still on the road do not count) and no soldier (since 2026-11-19). The raids grow without end
+(see [military](military.md)), so every town falls in the end; how long it held is its score.
+The game pauses under the **game over** page: how long the town held, and its record - the most
+who lived in it at once, the newcomers, the born, the raids, the dead slain, the buildings burnt
+and smashed, and the deaths by cause (cut down by the dead, soldiers fallen, starved, frozen, of
+old age, of thirst) - and the ten longest-held towns on this machine, this one in red if it is
+among them, each with its map's kind and number. `NEW GAME`, `KEEP WATCHING` (the game runs on
+among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
+(`dokumentation/menus/game_over.png`)
 
 ## Weather
 

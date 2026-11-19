@@ -111,6 +111,8 @@ enum Page {
     Settings,
     /// The key list: its first row shown, and the row waiting for a key.
     Keys(usize, Option<usize>),
+    /// The town has fallen: the ten longest-held towns, and where this one came.
+    Over(Vec<final_defense::sim::score::Score>, Option<usize>),
 }
 
 /// What the window shows: the title menu, the loading screen while a world
@@ -162,7 +164,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
         }
     };
     match page {
-        Page::Main => Ask::Nothing,
+        Page::Main | Page::Over(..) => Ask::Nothing,
         Page::Load(saves) => {
             let menu = load_menu(saves);
             let over = menu.hit(ui, input.mx, input.my);
@@ -306,6 +308,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
         // `Some(Some(s))`: on to another screen; `Some(None)`: the game menu closes.
         let mut next: Option<Option<Screen>> = None;
         let mut open_menu = false;
+        let mut open_over: Option<Page> = None;
         // (Out of a game - the title, the world being made - the town and its work fall quiet.)
         if !matches!(screen, Screen::Playing { .. }) {
             audio.hush();
@@ -349,6 +352,8 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                             session.speed = SPEEDS.len() - 1;
                         }
                         session.keys = game_keys(&settings);
+                        // (A town loaded already fallen: its fall was recorded then.)
+                        session.over_seen = session.game.over.is_some();
                         let saved_day = session.game.clock.day();
                         next = Some(Some(Screen::Playing { session: Box::new(session), saved_day, menu: None, note: String::new(), was_paused: false }));
                     }
@@ -378,8 +383,21 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                 audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h, view);
                 audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, view, get_frame_time().min(0.1));
                 frames += 1;
-                // Esc found nothing to close: the game menu, the game paused behind it.
-                if session.game_menu {
+                // The town has fallen: its score into the table, and the game
+                // over page, the game paused behind it.
+                if session.game.over.is_some() && !session.over_seen {
+                    session.over_seen = true;
+                    let (table, rank) = if store {
+                        save::record(session.game.score())
+                    } else {
+                        let mut table = save::scores();
+                        let rank = final_defense::sim::score::rank(&mut table, session.game.score());
+                        (table, rank)
+                    };
+                    (*was_paused, session.paused) = (false, true);
+                    open_over = Some(Page::Over(table, rank));
+                } else if session.game_menu {
+                    // Esc found nothing to close: the game menu, the game paused behind it.
                     session.game_menu = false;
                     *was_paused = session.paused;
                     session.paused = true;
@@ -406,7 +424,22 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                 session.game.sounds.clear();
                 dim(&mut ui);
                 let close = |session: &mut Session, was_paused: bool| session.paused = was_paused;
-                if let Page::Main = page {
+                if let Page::Over(table, rank) = page {
+                    let score = session.game.score();
+                    let board = Board { score: &score, table, rank: *rank };
+                    let over = board.hit(&ui, input.mx, input.my);
+                    board.draw(&mut ui, over);
+                    let pressed = input.left_pressed.then_some(over).flatten();
+                    if input.keys.contains(&Key::Cancel) || pressed == Some(OVER_WATCH) {
+                        close(session, false);
+                        next = Some(None);
+                    }
+                    match pressed {
+                        Some(OVER_NEW) => next = Some(Some(new_game())),
+                        Some(OVER_TITLE) => next = Some(Some(title(""))),
+                        _ => {}
+                    }
+                } else if let Page::Main = page {
                     let menu = game_menu(note);
                     let over = menu.hit(&ui, input.mx, input.my);
                     menu.draw(&mut ui, over);
@@ -445,7 +478,9 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
             Some(Some(s)) => screen = s,
             Some(None) | None => {
                 if let Screen::Playing { menu, .. } = &mut screen {
-                    if open_menu {
+                    if let Some(page) = open_over.take() {
+                        *menu = Some(page);
+                    } else if open_menu {
                         *menu = Some(Page::Main);
                     } else if next.is_some() {
                         *menu = None;

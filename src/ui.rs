@@ -540,6 +540,8 @@ pub struct Session {
     /// Esc found nothing left to close: the window opens its game menu
     /// (`app.rs`) and clears this.
     pub game_menu: bool,
+    /// The game over page has been shown for this town's fall (`app.rs`).
+    pub over_seen: bool,
     /// The key each game action is bound to, as shown (`settings::shown`):
     /// the build menu shows them. Empty: the menu's own letters.
     pub keys: Vec<(Key, String)>,
@@ -706,6 +708,7 @@ impl Session {
             war_page: 0,
             menu: None,
             game_menu: false,
+            over_seen: false,
             keys: Vec::new(),
             magnified: false,
             pixel: PIXEL_SCALES[0],

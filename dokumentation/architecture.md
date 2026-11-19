@@ -1126,7 +1126,7 @@ sideways, or sideways and back out of a nook, turning every `HOUND_PROWL` ticks)
 keeps last tick's move (`Skeleton::step`); `Game::lead` aims a shot - a bowman's (`fight`), a
 tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the shot lands.
 
-**Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` of
+**Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
 `Game::pop`, times `RAID_GROWTH` to the power of the raids before - is how many skeletons
 `raise_dead` brings, spread on a spiral round the raid's start. `gather_settlers` adds
 `IMMIGRANTS_PER_DAY` plus `IMMIGRANT_SHARE` of `pop` a morning, capped at `IMMIGRANT_DAYS` days'
@@ -1135,6 +1135,16 @@ its share of those waiting, while fewer than `MAX_HOMELESS` and one per `HOMELES
 without a roof. Measured (2026-11-19, a 2048 test map, about 460 people): 0.42 ms a tick with
 none of the dead, 0.53 with 500 in the town and 0.91 with 2,000 - prey and fright are still
 looked up by going through everyone; a grid waits until a real town shows the cost.
+
+**The end** (2026-11-19, `sim::score`): `keep_score` (every 60 ticks) keeps `Game::peak`, the
+most alive at once (`Game::alive`: villagers not travellers nor on the road, and soldiers), and
+sets `Game::over` to the day when, raids on, no one is left. `Game::score` gathers the town's
+counters into a `Score`; `score::rank` puts one into the table of the `BEST` (10), longest held
+first, and `save::record` keeps that table in `scores.txt` beside the saves (a line a town, the
+figures tab apart). The window (`app.rs`) opens `Page::Over` once a town falls
+(`Session::over_seen`; set for a save loaded already fallen, so it is not recorded twice), the
+game paused, drawn by `ui::menu::Board`. `gather_settlers` brings no one to a fallen town, nor
+while the dead outnumber the living.
 
 **Raiders** (2026-11-19): a raider company on `Guard` picks its target with `raid_quarry`, at
 home and out: the nearest of the dead lying in `Game::town_reach`, the `TOWN_SQUARE` (64 px)

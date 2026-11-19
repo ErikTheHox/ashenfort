@@ -24,6 +24,7 @@ pub mod tents;
 pub mod trader;
 pub mod noise;
 pub mod plan;
+pub mod score;
 mod wild;
 
 use crate::config::*;
@@ -227,6 +228,12 @@ pub struct Game {
     pub skeletons: Vec<dead::Skeleton>,
     pub raid_from: Option<(f32, f32)>,
     pub raids_sent: u32,
+    /// The day the town fell - no one left alive in it (`score.rs`) - if it
+    /// has; and the most who have lived in it at once.
+    #[serde(default)]
+    pub over: Option<u32>,
+    #[serde(default)]
+    pub peak: u32,
     /// Marshes drained by drain mills, all told.
     /// Walls and moats as lines (`wall.rs`): each its sections and gatehouses.
     pub lines: Vec<Option<wall::Line>>,
@@ -533,6 +540,8 @@ impl Game {
             taxed: 0,
             skeletons: Vec::new(),
             raid_from: None,
+            over: None,
+            peak: 0,
             raids_sent: 0,
             drained: 0,
             lines: Vec::new(),
@@ -758,6 +767,9 @@ impl Game {
         }
         if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
             self.raise_dead();
+        }
+        if tick % 60 == 37 {
+            self.keep_score();
         }
         if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 2 {
             self.keep_tent_cities();
@@ -3161,6 +3173,11 @@ impl Game {
     /// food to see everyone through to the next harvest. Few do in winter.
     fn gather_settlers(&mut self) {
         self.groups_today = 0;
+        // (No one comes to a town that has fallen, nor to one overrun: more
+        // of the dead about than the living in it.)
+        if self.over.is_some() || self.skeletons.len() as u32 > self.alive() {
+            return;
+        }
         if self.hall_built() && self.edible() > self.npcs.len() as u32 * self.lean_days() {
             let daily = IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE;
             self.settlers_due = (self.settlers_due + daily * IMMIGRATION_BY_SEASON[self.clock.season()]).min(IMMIGRANTS_WAITING.max(daily * IMMIGRANT_DAYS));

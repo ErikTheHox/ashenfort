@@ -10,3 +10,4 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 | `game_menu.png` | The game menu Esc opens, just after SAVE, the game dimmed and paused behind it. |
 | `settings.png` | The settings: pixel size, fullscreen, the autosave. |
 | `keys.png` | The key list scrolled part way, one row waiting for a key, the mouse over another. |
+| `game_over.png` | The game over page (2026-11-19): a town fallen after 2 years and 5 days, its record, and the longest-held towns on this machine with it third, in red; the mouse on KEEP WATCHING. |

@@ -208,7 +208,7 @@ pub fn run(args: &Args) {
             let (mut stable, mut hired) = (None::<u16>, false);
             // (To the end of summer, or `--ticks` on.)
             let end = if args.ticks == 0 { 2 * SEASON_DAYS } else { (args.ticks / DAY_TICKS as u64) as u32 };
-            let mut first = None;
+            let (mut first, mut fallen) = (None, false);
             while game.clock.day() < end {
                 game.tick();
                 let day = game.clock.day();
@@ -226,6 +226,10 @@ pub fn run(args: &Args) {
                     println!("day {day:>2}: war stable built, a party of {RAIDERS_SIZE} raiders hired: {hired}");
                 }
                 let riders = game.soldiers.iter().filter(|s| s.arm == crate::sim::war::Arm::Raider).count();
+                if game.over.is_some() && !fallen {
+                    fallen = true;
+                    println!("day {day:>2}: the town has fallen, {}", game.score().held());
+                }
                 if riders >= 5 && first.is_none() {
                     first = Some(day);
                 }
@@ -489,7 +493,16 @@ pub fn run(args: &Args) {
             let mut session = Session::new(args.size, args.seed);
             let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
             let settings = crate::settings::Settings::default();
-            let pages: [(&str, &dyn Fn(&mut Frame)); 3] = [
+            // A town fallen after 2 years and 5 days, the third longest held.
+            use crate::sim::score::Score;
+            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, parched: 0, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "FJORD COAST".to_string() };
+            let mut table: Vec<Score> = [(131, "HIGHLANDS", 77012, 655), (90, "LAKE LAND", 3301, 520), (52, "RIVER PLAINS", 918, 300), (21, "FJORD COAST", 12, 90)]
+                .into_iter()
+                .map(|(days, map, seed, peak)| Score { days, peak, seed, map: map.to_string(), ..Score::default() })
+                .collect();
+            let rank = crate::sim::score::rank(&mut table, fell.clone());
+            let pages: [(&str, &dyn Fn(&mut Frame)); 4] = [
+                ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
                 ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE").draw(ui, Some(SAVE))),
                 ("settings", &|ui| settings_menu(&settings).draw(ui, Some(0))),
                 ("keys", &|ui| KeyList::new(&settings, 20, Some(22)).draw(ui, Some(KeyHit::Row(24)))),
