@@ -486,6 +486,20 @@ pub const COLD_UNDRESSED: u8 = 1;
 /// Villagers found a weaver once the stores hold WEAVER_YARN yarn and
 /// someone will have nothing warm to wear by spring.
 pub const WEAVER_YARN: u32 = 10;
+
+// --- Contentment (`dokumentation/happiness-plan.md`) ---------------------------
+/// A household's contentment (0-100) starts at CONTENT_START and moves
+/// CONTENT_STEP a day toward the share of its house's needs met, TAVERN_CHEER
+/// more with a tavern within TAVERN_NEAR. Happy from CONTENT_HAPPY, unhappy
+/// under CONTENT_UNHAPPY. A tiled house wants VARIETY_KINDS kinds of food
+/// in its pantry.
+pub const CONTENT_START: u8 = 50;
+pub const CONTENT_STEP: u8 = 10;
+pub const TAVERN_CHEER: u8 = 15;
+pub const TAVERN_NEAR: f32 = 200.0;
+pub const CONTENT_HAPPY: u8 = 70;
+pub const CONTENT_UNHAPPY: u8 = 40;
+pub const VARIETY_KINDS: usize = 3;
 /// A leatherworker makes a coat - leather lined with wool - from 2 leather
 /// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
 /// the people with nothing warm by spring and COATS_KEEP more (armour first,

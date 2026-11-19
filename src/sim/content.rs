@@ -1,0 +1,179 @@
+//! Contentment (`dokumentation/happiness-plan.md`): each household's, from
+//! the needs of its house's tier being met, worked out once a day.
+
+use super::building::{Building, Kind, NONE};
+use super::npc::Cargo;
+use super::Game;
+use crate::config::*;
+
+/// What a household needs, by the tier of its house: a cottage the first
+/// three, a shingled house the next three as well, a tiled one all.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HouseNeed {
+    Food,
+    Water,
+    Warmth,
+    Clothes,
+    Market,
+    FirePit,
+    Ale,
+    Variety,
+    Safe,
+}
+
+impl HouseNeed {
+    pub const ALL: [HouseNeed; 9] = [
+        HouseNeed::Food,
+        HouseNeed::Water,
+        HouseNeed::Warmth,
+        HouseNeed::Clothes,
+        HouseNeed::Market,
+        HouseNeed::FirePit,
+        HouseNeed::Ale,
+        HouseNeed::Variety,
+        HouseNeed::Safe,
+    ];
+
+    /// The tier from which a house needs it.
+    pub fn tier(self) -> u8 {
+        match self {
+            HouseNeed::Food | HouseNeed::Water | HouseNeed::Warmth => 1,
+            HouseNeed::Clothes | HouseNeed::Market | HouseNeed::FirePit => 2,
+            HouseNeed::Ale | HouseNeed::Variety | HouseNeed::Safe => 3,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            HouseNeed::Food => "FOOD",
+            HouseNeed::Water => "WATER",
+            HouseNeed::Warmth => "WARMTH",
+            HouseNeed::Clothes => "CLOTHES",
+            HouseNeed::Market => "A MARKET",
+            HouseNeed::FirePit => "A FIRE PIT",
+            HouseNeed::Ale => "ALE",
+            HouseNeed::Variety => "KINDS OF FOOD",
+            HouseNeed::Safe => "SAFETY",
+        }
+    }
+
+    fn bit(self) -> u16 {
+        1 << self as u16
+    }
+}
+
+/// The bit in `Building::needs` for a tavern within TAVERN_NEAR.
+pub const TAVERN_BIT: u16 = 1 << 15;
+
+/// How a household feels, by its contentment.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mood {
+    Happy,
+    Content,
+    Unhappy,
+}
+
+impl Mood {
+    pub fn of(content: u8) -> Mood {
+        if content >= CONTENT_HAPPY {
+            Mood::Happy
+        } else if content < CONTENT_UNHAPPY {
+            Mood::Unhappy
+        } else {
+            Mood::Content
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Mood::Happy => "HAPPY",
+            Mood::Content => "CONTENT",
+            Mood::Unhappy => "UNHAPPY",
+        }
+    }
+}
+
+impl Building {
+    /// Is this need of the household met (as of the last day's reckoning)?
+    pub fn need_met(&self, need: HouseNeed) -> bool {
+        self.needs & need.bit() != 0
+    }
+
+    /// The needs of its tier the household goes without.
+    pub fn wants(&self) -> Vec<HouseNeed> {
+        HouseNeed::ALL.into_iter().filter(|n| n.tier() <= self.tier && !self.need_met(*n)).collect()
+    }
+}
+
+/// What each lived-in house's household is: all fed, all with water, all
+/// dressed for the winter, any of the grown-ups with ale last evening.
+#[derive(Clone, Copy, Default)]
+struct Household {
+    people: u32,
+    hungry: bool,
+    thirsty: bool,
+    bare: bool,
+    ale: bool,
+}
+
+impl Game {
+    /// Once a day, each lived-in house's needs reckoned and its contentment
+    /// moved CONTENT_STEP toward what they are worth: the share of its tier's
+    /// needs met, and TAVERN_CHEER more with a tavern within TAVERN_NEAR.
+    pub(super) fn tend_contentment(&mut self, day: u32) {
+        let spring = self.clock.next_spring();
+        let mut homes = vec![Household::default(); self.buildings.len()];
+        for n in self.npcs.iter().filter(|n| n.home != NONE && !n.guest) {
+            let Some(h) = homes.get_mut(n.home as usize) else { continue };
+            h.people += 1;
+            h.hungry |= n.hunger > 0;
+            h.thirsty |= n.thirst > 0;
+            h.bare |= n.worn_out < spring;
+            h.ale |= n.adult(day) && n.ale_day + 1 >= day && n.ale_day > 0;
+        }
+        let built = |kind: Kind| -> Vec<(f32, f32)> { self.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).collect() };
+        let (markets, pits, taverns) = (built(Kind::Market), built(Kind::FirePit), built(Kind::Tavern));
+        let near = |list: &[(f32, f32)], b: &Building, reach: f32| list.iter().any(|p| (p.0 - b.pose.x).powi(2) + (p.1 - b.pose.y).powi(2) <= reach * reach);
+        let cold = HEAT_BY_SEASON[self.clock.season()] > 0;
+        let season_start = (day - day % SEASON_DAYS) as i32;
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            let Some(b) = b.as_mut().filter(|b| b.built && b.kind().is_home()) else { continue };
+            let h = homes[i];
+            if h.people == 0 {
+                continue;
+            }
+            let kinds = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).count();
+            let met = |need: HouseNeed| match need {
+                HouseNeed::Food => !h.hungry,
+                HouseNeed::Water => !h.thirsty && !b.dry,
+                HouseNeed::Warmth => !cold || b.heat > 0,
+                HouseNeed::Clothes => !h.bare,
+                HouseNeed::Market => near(&markets, b, MARKET_REACH),
+                HouseNeed::FirePit => near(&pits, b, FIRE_REACH),
+                HouseNeed::Ale => h.ale,
+                HouseNeed::Variety => kinds >= VARIETY_KINDS,
+                HouseNeed::Safe => b.loss_day < season_start,
+            };
+            let flags = HouseNeed::ALL.map(met);
+            let tavern = near(&taverns, b, TAVERN_NEAR);
+            let mut needs = HouseNeed::ALL.into_iter().zip(flags).filter(|&(_, m)| m).fold(0, |acc, (n, _)| acc | n.bit());
+            if tavern {
+                needs |= TAVERN_BIT;
+            }
+            b.needs = needs;
+            let (all, got) = HouseNeed::ALL.into_iter().zip(flags).filter(|(n, _)| n.tier() <= b.tier).fold((0u32, 0u32), |(a, g), (_, m)| (a + 1, g + m as u32));
+            let worth = (got * 100 / all.max(1)) as u8;
+            let target = worth.saturating_add(if tavern { TAVERN_CHEER } else { 0 }).min(100);
+            b.content = if b.content < target { (b.content + CONTENT_STEP).min(target) } else { b.content.saturating_sub(CONTENT_STEP).max(target) };
+        }
+    }
+
+    /// Lived-in houses happy, content and unhappy.
+    pub fn moods(&self) -> [usize; 3] {
+        let mut m = [0; 3];
+        for b in self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0) {
+            m[Mood::of(b.content) as usize] += 1;
+        }
+        m
+    }
+}
