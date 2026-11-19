@@ -2521,7 +2521,7 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place TOWN HALL: {e}");
     }
-    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter];
+    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();

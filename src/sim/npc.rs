@@ -518,6 +518,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::ClayPit => Some(Cargo::Clay),
         Kind::TileKiln => Some(Cargo::RoofTiles),
         Kind::Potter => Some(Cargo::Pottery),
+        Kind::HayCutter => Some(Cargo::Hay),
         // (The wool shorn, waiting in the shed.)
         Kind::SheepFarm => Some(Cargo::Wool),
         Kind::Carpenter => Some(b.making),
@@ -1480,6 +1481,8 @@ impl Game {
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
+            // Mows while the horses want more hay than the stores hold (not in winter).
+            Kind::HayCutter => self.cutting_hay(),
             // Hunters hunt all year - and stop while the lodge has more meat
             // waiting than the haulers have taken.
             Kind::Hunter => b.yard[0] < LODGE_YARD && self.stock(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
@@ -2776,6 +2779,7 @@ impl Game {
             Kind::Woodcutter | Kind::CharcoalBurner => self.find_tree(from, n.job, false),
             Kind::Forager => self.find_forage(from, n.job, false),
             Kind::Hunter => self.find_forage(from, n.job, true),
+            Kind::HayCutter => self.find_grass(from),
             _ => {
                 n.state = State::Work;
                 match kind {
@@ -2803,7 +2807,11 @@ impl Game {
         };
         match spot {
             Some(spot) if self.route_spot(n, n.job, spot) => {
-                n.state = if matches!(kind, Kind::Forager | Kind::Hunter) { State::ToForage } else { State::ToSpot };
+                n.state = match kind {
+                    Kind::Forager | Kind::Hunter => State::ToForage,
+                    Kind::HayCutter => State::ToMow,
+                    _ => State::ToSpot,
+                };
                 if kind == Kind::Hunter {
                     self.claim_hunt(n.job, spot);
                 }
@@ -3710,7 +3718,8 @@ impl Game {
     /// to the next close by, MOW_PX_PER_HAY of them making a unit, until the
     /// load is full - then it goes to a store.
     fn mow(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if phase != Phase::Day || n.carry >= HAY_CARRY || (n.carry > 0 && n.cargo != Cargo::Hay) || !self.hay_short() {
+        let cutter = self.kind_of(n.job) == Some(Kind::HayCutter) && n.state == State::Mow && n.dest == n.job;
+        if phase != Phase::Day || n.carry >= HAY_CARRY || (n.carry > 0 && n.cargo != Cargo::Hay) || !(if cutter { self.cutting_hay() } else { self.hay_short() }) {
             return self.rethink(n, phase, day);
         }
         if !self.drift(n, 0.8) {
@@ -3727,6 +3736,9 @@ impl Game {
             if n.reaped >= MOW_PX_PER_HAY {
                 n.reaped = 0;
                 (n.cargo, n.carry) = (Cargo::Hay, n.carry + 1);
+                if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+                    b.made[0] += 1;
+                }
             }
         }
         match self.grass_near(n.x, n.y) {

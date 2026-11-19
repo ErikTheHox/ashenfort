@@ -3030,6 +3030,32 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
     assert!(walked < by_cart && by_cart < by_horse, "carts bring more in: {walked}, {by_cart}, {by_horse}");
 }
 
+/// A hay cutter's mowers cut the open grass round it while the horses want
+/// more hay than the stores hold, and the hay is carried to the stores
+/// (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).
+#[test]
+fn a_hay_cutter_mows_hay_for_the_horses() {
+    let mut game = bare_game(17);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 190.0, 320.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 130.0, 0.0, 1.0)).unwrap();
+    }
+    let cutter = game.place_built(pose(Kind::HayCutter, 256.0, 380.0, 0.0, -1.0)).unwrap();
+    // (A farm, so idle hands do not mow by the hall - they do only while
+    // there is none - and a barn to keep the hay: the hall holds none.)
+    game.place_built(pose(Kind::Farm, 420.0, 420.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Warehouse, 140.0, 280.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Hay, 0);
+    // (Horses enough that idle hands mowing by the hall do not keep up.)
+    game.buildings[hall as usize].as_mut().unwrap().horses = 40;
+    run(&mut game, 2 * DAY_TICKS);
+    let made = game.buildings[cutter as usize].as_ref().unwrap().made[0];
+    assert!(made >= 40, "the mowers made hay: {made}");
+    assert!(game.stock(Cargo::Hay) >= 20, "and it reached the stores: {}", game.stock(Cargo::Hay));
+}
+
 /// Two foresters' huts 500 px apart, in one forest: each fells and chops
 /// round its own hut, never in the other's area (the trunks lying there).
 #[test]

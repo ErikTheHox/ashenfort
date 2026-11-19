@@ -151,6 +151,8 @@ pub const LATE_FEED_TICKS: u64 = 150;
 /// Of each weapon (spears, shields, swords, bows) the town always wants at least this many,
 /// garrisons or not: the smiths make them whenever there are fewer.
 pub const ARMS_FLOOR: u32 = 10;
+/// Villagers found a hay cutter while the horses want more hay, and another for every so many horses.
+pub const HORSES_PER_HAY_CUTTER: u32 = 12;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;

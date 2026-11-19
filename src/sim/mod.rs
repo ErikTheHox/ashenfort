@@ -157,13 +157,14 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 29] = [
+pub const TRADES: [Kind; 30] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
     Kind::Graveyard,
     Kind::Forager,
     Kind::Hunter,
+    Kind::HayCutter,
     Kind::SheepFarm,
     Kind::Dock,
     Kind::Woodcutter,

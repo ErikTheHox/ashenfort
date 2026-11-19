@@ -145,6 +145,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             (". FARM", Tool::Build(Kind::Farm)),
             ("U FORAGER", Tool::Build(Kind::Forager)),
             ("9 HUNTER", Tool::Build(Kind::Hunter)),
+            ("HAY CUTTER", Tool::Build(Kind::HayCutter)),
             ("SHEEP FARM", Tool::Build(Kind::SheepFarm)),
             ("O FISHERY", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
@@ -333,6 +334,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
         Kind::Forager => &["MAKES FOOD FROM MUSHROOMS, BERRIES AND ROOTS - NOT IN WINTER"],
+        Kind::HayCutter => &["MAKES HAY FROM THE OPEN GRASS AROUND IT - NOT IN WINTER", "MOWS WHILE THE HORSES WANT MORE HAY THAN THE STORES HOLD"],
         Kind::Hunter => &["MAKES MEAT FROM SMALL GAME, ALL YEAR - A HIDE FROM EVERY OTHER KILL", "RANGES FAR OUT: NO GAME IS LEFT WHERE THE FOREST IS CUT"],
         Kind::Dock => &["MAKES FISH - NOT IN WINTER, WHEN THE WATER IS FROZEN", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
@@ -1744,6 +1746,7 @@ impl Session {
             },
             Kind::FirePit => format!("FIRE PIT - {}", if b.heat > 0 { "BURNING" } else { "NO WOOD" }),
             Kind::Forager => format!("{workers} - FORAGE NEARBY {:.0}", g.forage_around(b.pose.x, b.pose.y)),
+            Kind::HayCutter => format!("{workers}{held}"),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
