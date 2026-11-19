@@ -43,6 +43,15 @@ of one noise and 8 in all start in a frame. Each noise plays from `assets/audio/
 its takes `NAME_1.ogg`, `NAME_2.ogg` in turn, its loudness varied by up to 1 dB and its pitch by
 4%. `build.rs` lists whatever Ogg files there are (`$OUT_DIR/sounds.rs`, `include_bytes!`), so
 the game builds with any or none of them; a test checks each reads and each noise has a take.
+
+**The music follows the war** (2026-11-19). Once a second `Audio::life` asks `Game::war(300.0)`
+(`sim/dead.rs`): `Battle` while any of the dead stands within about 300 px of a building or a
+soldier (a grid of 64 px cells, each building's and soldier's neighbourhood marked), `Threat`
+while there are dead on the map, else `Calm`. The music rises at once and comes down only after
+the war has been easier for `WAR_COOL` (20) seconds. It then plays the set `battle` (`battle`,
+`battle_2`), `threat` (`threat`, `threat_2`) or the hour's `town_day` / `town_night`. A battle
+tune comes in after a 1.5 s fade-out of what played, fades in over 0.5 s, and the next follows
+with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`).
 With no sound device (the headless runs, Xvfb) the manager is not made and the game runs silent.
 The sounds are made with ElevenLabs (`tools/elevenlabs.py`, the list in `tools/sounds.txt`):
 see [audio-plan.md](audio-plan.md).

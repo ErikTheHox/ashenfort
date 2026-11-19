@@ -6889,3 +6889,19 @@ fn a_site_in_the_forest_is_cleared_before_it_is_built() {
     assert!(cleared && b.built, "cleared and then built: trees {}, built {}, progress {}", b.trees, b.built, b.progress);
     assert_eq!(canopy_on_site(&game), 0, "no crown over the house");
 }
+
+/// The war as the music hears it: calm with none of the dead about, a threat
+/// while they are on the map far off, a battle once one is close to a
+/// building.
+#[test]
+fn the_war_is_calm_then_a_threat_then_a_battle() {
+    use final_defense::sim::dead::{DeadKind, Skeleton, War};
+    let mut game = Game::with_world(World::blank(1024), 5);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.war(300.0), War::Calm);
+    game.skeletons.push(Skeleton::new(0, 900.0, 900.0, DeadKind::Skeleton));
+    assert_eq!(game.war(300.0), War::Threat, "far off");
+    (game.skeletons[0].x, game.skeletons[0].y) = (350.0, 260.0);
+    assert_eq!(game.war(300.0), War::Battle, "close to the hall");
+}

@@ -2397,3 +2397,4 @@ Answered:
 2026-11-19 15:45 UTC  PR #163: Click a house, workplace or villager: white lines to who lives and works there
 2026-11-19 16:50 UTC  PR #164: Badges: trader's stay ring, hammer + build ring over a hovered site
 2026-11-19 17:15 UTC  PR #165: Rain in moving heavy bands
+2026-11-19 17:50 UTC  PR #166: Rain as heavy at every zoom; splashes over the whole frame; ui hover shots aim right

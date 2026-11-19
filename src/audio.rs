@@ -8,6 +8,7 @@
 use final_defense::render::figure::Act;
 use final_defense::render::Camera;
 use final_defense::sim::building::Kind;
+use final_defense::sim::dead::War;
 use final_defense::sim::Game;
 use final_defense::world::{is_water, CATTLE, SHEEP};
 use kira::sound::static_sound::StaticSoundHandle;
@@ -79,6 +80,12 @@ const BED_DB: [f32; 5] = [0.0, -6.0, -6.0, -12.0, 0.0];
 /// tune to another when the hour turns.
 const MUSIC_QUIET: f32 = 8.0;
 const MUSIC_FADE: f32 = 6.0;
+/// The dead within this many world pixels of a building or a soldier: the
+/// battle's tunes (`Game::war`).
+const BATTLE_REACH: f32 = 300.0;
+/// Seconds the war has to have eased (the dead gone, or no longer close)
+/// before the music follows it down.
+const WAR_COOL: f32 = 20.0;
 /// A stroke of work is heard at most every WORK_GAP seconds (to twice that,
 /// at random), one at a time, the nearest the middle of the screen: a
 /// crowd of builders is a steady knocking, not a din.
@@ -110,6 +117,11 @@ pub struct Audio {
     music_track: Option<TrackHandle>,
     tune: Option<(usize, StreamingSoundHandle<FromFileError>)>,
     quiet: f32,
+    /// The war as the music has it, seconds to the next look at it, and how
+    /// long it has been easier than that (`WAR_COOL`).
+    war: War,
+    war_in: f32,
+    cooling: f32,
     /// Every sound effect built in, by name.
     sounds: Vec<(&'static str, StaticSoundData)>,
     /// Which take of each comes next, and a little randomness.
@@ -136,7 +148,7 @@ impl Audio {
                 }
             }
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, played: 0, music_track, tune: None, quiet: 3.0, sounds, turn: 0, seed: 0x9E37_79B9 };
+        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9 };
         audio.set_volumes(settings);
         audio
     }
@@ -159,18 +171,26 @@ impl Audio {
     /// `town_day_2` ...), taken in turn, the night's by night, each played
     /// through, then MUSIC_QUIET seconds of quiet, then the next; when the
     /// hour turns, the tune playing fades out over MUSIC_FADE and the other
-    /// set's comes in. None wanted: whatever plays fades out.
+    /// set's comes in. None wanted: whatever plays fades out. The battle's
+    /// tunes come in at once (a quick fade) and follow each other with no
+    /// quiet; the threat's leave 3 s between.
     fn music(&mut self, want: Option<&str>, dt: f32) {
         let fade = |s: f32| Tween { duration: std::time::Duration::from_secs_f32(s), ..Default::default() };
+        let battle = want == Some("battle");
+        let gap = match want {
+            Some("battle") => 0.0,
+            Some("threat") => 3.0,
+            _ => MUSIC_QUIET,
+        };
         let set: Vec<usize> = want.map_or(Vec::new(), |w| (0..MUSIC.len()).filter(|&k| MUSIC[k].0 == w || MUSIC[k].0.strip_prefix(w).is_some_and(|r| r.starts_with('_'))).collect());
         if let Some((k, h)) = self.tune.as_mut() {
             if h.state() == PlaybackState::Stopped {
                 self.tune = None;
-                self.quiet = MUSIC_QUIET;
+                self.quiet = gap;
             } else if !set.contains(k) {
-                h.stop(fade(MUSIC_FADE));
+                h.stop(fade(if battle { 1.5 } else { MUSIC_FADE }));
                 self.tune = None;
-                self.quiet = MUSIC_FADE * 0.6;
+                self.quiet = if battle { 0.0 } else { MUSIC_FADE * 0.6 };
             }
         }
         if self.tune.is_some() {
@@ -181,7 +201,7 @@ impl Audio {
         let k = set[self.played % set.len()];
         self.played += 1;
         let Ok(data) = StreamingSoundData::from_cursor(Cursor::new(MUSIC[k].1)) else { return };
-        if let Ok(h) = track.play(data.fade_in_tween(Some(fade(4.0)))) {
+        if let Ok(h) = track.play(data.fade_in_tween(Some(fade(if battle { 0.5 } else { 4.0 })))) {
             self.tune = Some((k, h));
         }
     }
@@ -190,6 +210,7 @@ impl Audio {
     pub fn hush(&mut self) {
         self.fade(&[0.0; BEDS.len()]);
         self.music(None, 0.0);
+        (self.war, self.cooling, self.war_in) = (War::Calm, 0.0, 0.0);
     }
 
     /// Fades each bed toward its level (0 to 1) over a second, if it has moved.
@@ -219,7 +240,29 @@ impl Audio {
         // The birds as the forest: as much of them as there is of it on screen.
         let wild = forest * far;
         self.fade(&[town * day, town * (1.0 - day), wild * day, wild * (1.0 - day), water * far]);
-        self.music(Some(if day >= 0.5 { "town_day" } else { "town_night" }), dt);
+        // The war before the hour: the threat's tunes from the horn while
+        // the dead march in, the battle's while they are close; the town's
+        // again once it has eased for WAR_COOL seconds.
+        self.war_in -= dt;
+        if self.war_in <= 0.0 {
+            self.war_in = 1.0;
+            let now = game.war(BATTLE_REACH);
+            if now >= self.war {
+                (self.war, self.cooling) = (now, 0.0);
+            } else {
+                self.cooling += 1.0;
+                if self.cooling >= WAR_COOL {
+                    (self.war, self.cooling) = (now, 0.0);
+                }
+            }
+        }
+        let tunes = match self.war {
+            War::Battle => "battle",
+            War::Threat => "threat",
+            War::Calm if day >= 0.5 => "town_day",
+            War::Calm => "town_night",
+        };
+        self.music(Some(tunes), dt);
         // The strokes of work: one now and then, the nearest the middle of the screen.
         self.work_in -= dt;
         if self.work_in <= 0.0 {
@@ -377,10 +420,11 @@ mod tests {
         }
     }
 
-    /// The day's tunes (four) and the night's are built in, and open as streams.
+    /// The day's tunes (four), the night's, the threat's and the battle's
+    /// (two each) are built in, and open as streams.
     #[test]
     fn the_town_has_its_tunes() {
-        for name in ["town_day", "town_day_2", "town_day_3", "town_day_4", "town_night"] {
+        for name in ["town_day", "town_day_2", "town_day_3", "town_day_4", "town_night", "threat", "threat_2", "battle", "battle_2"] {
             let (_, bytes) = MUSIC.iter().find(|(n, _)| *n == name).unwrap_or_else(|| panic!("no {name}.ogg"));
             assert!(StreamingSoundData::from_cursor(Cursor::new(*bytes)).is_ok(), "{name}.ogg does not open");
         }
