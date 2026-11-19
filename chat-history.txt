@@ -2308,3 +2308,4 @@ continue with phase 3
 2026-11-19 13:34 UTC  PR #147: Contentment phase 2: what it does
 2026-11-19 13:34 UTC  PR #148: Game over and the scoreboard; no newcomers to an overrun town; gentler early raids; soldiers fed from the town's stores
 2026-11-19 13:43 UTC  PR #149: Building sounds: mill, mines, tavern at night, gate
+2026-11-19 13:52 UTC  PR #151: Contentment phase 3: house tiers, shown by the roof
