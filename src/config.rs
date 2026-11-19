@@ -316,6 +316,11 @@ pub const TRADE_BUYS: [crate::sim::npc::Cargo; 9] = {
 pub const CARAVAN_WARES: [u32; 9] = [10, 10, 20, 20, 3, 3, 3, 3, 30];
 pub const WARE_CHANCE: f32 = 0.6;
 pub const CARAVAN_SETTLERS: u32 = 2;
+/// The dead wreck one of its horse carts with CART_BLOWS (a giant's blow
+/// counts as GIANT_WOUNDS); a wreck lies by the road WRECK_DAYS. The next
+/// caravan is a pair smaller for each wrecked.
+pub const CART_BLOWS: u8 = 6;
+pub const WRECK_DAYS: u32 = 6;
 /// Its yard at the camp holds TRADE_YARD of any good. The next caravan
 /// brings a pair more if this one traded TRADE_GROW units a pair or more,
 /// a pair fewer if under TRADE_SHRINK (CARAVAN_PAIRS_FIRST to

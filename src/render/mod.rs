@@ -2234,9 +2234,16 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
 /// caravan's path is; those still beyond the map's edge, or gone over it,
 /// not at all.
 fn caravan_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
-    let Some(c) = game.caravan.as_ref().filter(|_| cam.zoom <= 2) else { return };
+    if cam.zoom > 2 {
+        return;
+    }
     let heading = |step: (f32, f32)| step.1.atan2(step.0);
-    for j in 0..c.pairs as usize {
+    // The wrecks of carts the dead caught: tipped over, no horse.
+    for w in &game.cart_wrecks {
+        sprite(frame, cam, w.at.0, w.at.1, heading(w.heading) + 1.1, 6.0, |u, v| wagon(u, v, false, None).map(|c| c.map(|k| (k as u16 * 3 / 5) as u8)));
+    }
+    let Some(c) = game.caravan.as_ref() else { return };
+    for j in (0..c.pairs as usize).filter(|&j| c.whole(j)) {
         let d = c.along - j as f32 * CARAVAN_GAP;
         for back in [23.0, 11.0] {
             if let Some((at, step)) = c.at(d - back) {

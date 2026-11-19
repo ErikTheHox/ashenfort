@@ -883,6 +883,13 @@ the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::carav
 the window says when it has come (`Session::trader_seen`) and shows it on the top bar
 (`top_trader`, a click centres it).
 
+**The dead and the caravan**: `Prey::Cart(pair)`; `nearest_prey` considers each whole pair's
+cart (`Caravan::cart_at`, 11 px behind its horse). `strike_cart` counts `Caravan::blows`; at
+`CART_BLOWS` the pair is wrecked (`whole` false, not drawn, never prey again), a `Wreck` is left
+in `Game::cart_wrecks` (drawn tipped and dark, gone after `WRECK_DAYS`), each of its wares loses
+its share, and `lost` grows; leaving, `trader_pairs` drops by `lost` (to one at least) instead
+of growing. With every pair wrecked in camp, it leaves at once.
+
 **Trading** (`trader.rs`, `ui/army.rs` `trade_panel`): `Command::Trade(cargo, keep, buy)` sets
 `Game::trade_keep` (u32::MAX: sell none) and `trade_buy` (0: none) for the goods in
 `TRADE_SELLS` / `TRADE_BUYS`, buy never above keep. On camping, the caravan sets out a

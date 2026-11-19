@@ -1007,7 +1007,11 @@ where the dead come (their next raid's side) - the other side of the map: three
   it walk on into the town as newcomers. What it brings to sell is by chance: each kind of its
   goods two times in three, half to half again its usual load for each horse cart. A notice says it has come, and while it is about the top
   bar shows it (its carts; pointing at it, how long it stays; a click shows it). After a day it
-  drives out of its ring and back down its road by day, the camp struck.
+  drives out of its ring and back down its road by day, the camp struck. The dead go for its
+  horse carts as for villagers, on the road or in camp: six blows (a giant's count three) wreck
+  one - it lies tipped over where it stood for six days, its horse bolted, its share of the goods
+  lost - and the next caravan is a horse cart smaller for each wrecked (down to one); with every
+  cart wrecked the trader leaves at once.
 - **Trading** is by standing orders, set in the trade panel at any time (click the gold on the
   top bar): of each good the trader buys - swords, spears, bows, shields, leather and iron
   armour, arrows, wooden arrows, bolts, clothes, barrels, carts, horse carts, tools, ale, yarn - how many

@@ -95,7 +95,7 @@ caravan is a horse cart smaller for each lost; the trading post is optional.
 
 5. **Far side, varied goods, settlers.** *Done:* in by the gate furthest round from the dead's
    next way in; each kind of goods by chance, scaled to its carts; two settlers a horse cart.
-6. **The dead attack the caravan**: carts on the road or in camp are struck; a cart takes several
+6. **The dead attack the caravan** *(done)*: carts on the road or in camp are struck; a cart takes several
    blows, then is wrecked where it stands with its goods; the next is a pair smaller for each.
 7. **The trading post**: a building the player places; the caravan camps beside it, and its
    store gathers goods for sale before it comes.
