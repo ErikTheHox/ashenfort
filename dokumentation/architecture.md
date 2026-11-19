@@ -215,6 +215,17 @@ or winter, of an evening, to the nearest store with clothes (`Need::Clothes`), w
 set and wears it. `walk` slows the undressed to `COLD_PACE` in winter; the nightly cold adds
 `COLD_UNDRESSED` for them.
 
+The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when
+placed). Its shepherds clear the pen (`yard_clear`, `tree_in_gin`, `SHEEP_PEN`) and then walk
+`SHEEP_SPOTS` (`shepherd`). `Game::tend_flocks` (daily, at farms with a shepherd and the pen
+clear) adds a lamb for every three head in spring up to `FLOCK_SIZE`; from the first day of
+summer shears `WOOL_PER_HEAD` a head into `stored` as room allows, `made[0]` (reset each spring)
+counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and hides into
+`yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). A farm
+in winter spins wool when the town has no hemp and more than `WOOL_KEEP` wool (`recipe_of`).
+Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
+ground instead of forest.
+
 ## Forestry
 
 Each morning `Game::plan_forestry` sets `Building::planting` on every forester's hut: true one

@@ -501,6 +501,8 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Well => Some(Cargo::Water),
         Kind::Brewery => Some(Cargo::Ale),
         Kind::Weaver => Some(Cargo::Clothes),
+        // (The wool shorn, waiting in the shed.)
+        Kind::SheepFarm => Some(Cargo::Wool),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => Some(b.making),
         Kind::Leatherworker => Some(Cargo::LeatherArmour),
         Kind::Tannery => Some(Cargo::Leather),
@@ -1293,7 +1295,11 @@ impl Game {
     /// mill, the bakery, the smithy - and a farm in winter, spinning.
     pub fn recipe_of(&self, job: u16) -> Option<Recipe> {
         match self.kind_of(job)? {
-            Kind::Farm if self.clock.season() == WINTER => Some((Cargo::Hemp, Cargo::Yarn, 1, 1, SPIN_TICKS)),
+            // (Wool when there is no hemp, leaving WOOL_KEEP for the coats.)
+            Kind::Farm if self.clock.season() == WINTER => {
+                let from = if self.hemp == 0 && self.wool > WOOL_KEEP { Cargo::Wool } else { Cargo::Hemp };
+                Some((from, Cargo::Yarn, 1, 1, SPIN_TICKS))
+            }
             // A brewery brews from barley if there is any, else from honey or
             // potatoes, whichever the stores hold more of.
             Kind::Brewery => {
@@ -1442,6 +1448,8 @@ impl Game {
             // horses - and while the herd is fed.
             // (First, its pen is to be cleared.)
             Kind::Stable => !b.yard_clear || (self.horses_wanted() > 0 && b.horsed),
+            // Shepherds tend the flock all year, once the pen is cleared.
+            Kind::SheepFarm => !b.yard_clear || b.flock > 0,
             // The dead to bury, and room to bury them - once the ground is cleared.
             Kind::Graveyard => !b.yard_clear || (!self.bodies.is_empty() && self.free_plot(b).is_some()),
             Kind::Market => true,
@@ -2655,7 +2663,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard => {
                         n.path.clear();
@@ -2997,6 +3005,20 @@ impl Game {
         }
     }
 
+    /// One tick of a shepherd's day, once the pen is cleared: round the pen
+    /// - hay to the rack, a sheep tended, water. (What the flock gives comes
+    /// with the seasons: `Game::tend_flocks`.)
+    fn shepherd(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        let clearing = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.yard_clear);
+        if phase != Phase::Day || (!clearing && !self.has_work(n.job)) {
+            return self.rethink(n, phase, day);
+        }
+        if self.clearing_yard(n) {
+            return;
+        }
+        self.walk_spots(n, SHEEP_ROUND);
+    }
+
     /// One tick of tending horses, until one more is raised - once the pen
     /// is cleared.
     fn breed(&mut self, n: &mut Npc, phase: Phase, day: u32) {
@@ -3276,6 +3298,7 @@ impl Game {
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
+            Some(Kind::SheepFarm) => return self.shepherd(n, phase, day),
             Some(Kind::Graveyard) => return self.bury(n, phase, day),
             Some(Kind::DrainMill) => return self.earthwork(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),

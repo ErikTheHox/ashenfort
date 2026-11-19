@@ -431,6 +431,26 @@ pub const COLD_UNDRESSED: u8 = 1;
 /// Villagers found a weaver once the stores hold WEAVER_YARN yarn and
 /// someone will have nothing warm to wear by spring.
 pub const WEAVER_YARN: u32 = 10;
+/// A sheep farm starts with FLOCK_START ewes. Each spring day, while it has
+/// a shepherd, a lamb for every three head, up to FLOCK_SIZE; from the first
+/// day of summer the flock is shorn, WOOL_PER_HEAD a head, as fast as the
+/// shed has room for the wool; on the first day of
+/// autumn it is thinned to FLOCK_KEEP, each culled giving MEAT_PER_SHEEP meat
+/// and a hide.
+pub const FLOCK_START: u8 = 4;
+pub const FLOCK_SIZE: u8 = 16;
+pub const WOOL_PER_HEAD: u8 = 1;
+pub const FLOCK_KEEP: u8 = 12;
+pub const MEAT_PER_SHEEP: u8 = 3;
+/// A shepherd's round of the pen takes SHEEP_ROUND ticks.
+pub const SHEEP_ROUND: u32 = 600;
+/// Villagers found a sheep farm from SHEEP_PEOPLE people, one more for every
+/// SHEEP_PEOPLE more, while the stores hold under WOOL_WANTED wool.
+pub const SHEEP_PEOPLE: usize = 60;
+pub const WOOL_WANTED: u32 = 30;
+/// In winter the farmers spin wool when there is no hemp, leaving WOOL_KEEP
+/// in store for the leatherworker's coats.
+pub const WOOL_KEEP: u32 = 10;
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;

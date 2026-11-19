@@ -36,6 +36,12 @@ down the list. When an image is done, take its entry off this list in the same c
   tunic of undyed linen or wool, folded or laid flat, with a belt. Not armour, not a coat.
 - **Stand-in:** drawn with PIL (a tunic), 2026-11-19.
 
+### Sheep farm (build menu picture)
+
+- **File:** `assets/ui/buildings/sheep_farm.png`, the size of the other pictures there (56x56).
+- **Prompt:** the `sheep_farm` line in `tools/building_icons.txt`.
+- **Stand-in:** a copy of `horse_farm.png`, 2026-11-19.
+
 ### Weaver (build menu picture)
 
 - **File:** `assets/ui/buildings/weaver.png`, the size of the other pictures there (56x56).

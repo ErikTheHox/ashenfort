@@ -1819,7 +1819,7 @@ fn upturned(frame: &mut Frame, cam: &Camera, x: f32, y: f32, a: f32) {
 /// Horses: the spare ones in their paddock, and one walking the capstan
 /// beside each horse-powered mine.
 fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>, frame: &mut Frame) {
-    use crate::sim::building::{BALES, GIN, STABLE_PEN};
+    use crate::sim::building::{BALES, GIN, SHEEP_PEN, SHEEP_PEN_RADIUS, STABLE_PEN};
     use std::f32::consts::{PI, TAU};
     if cam.zoom > 2 {
         return;
@@ -1979,6 +1979,24 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             for k in 0..(share - pair * 2).min(2) {
                 let (x, y) = b.pose.world(u + k as f32 * 1.0, v + k as f32 * 3.0);
                 horse(frame, x, y, a);
+            }
+        }
+    }
+    // The sheep at the sheep farms, each grazing slowly round a spot of its
+    // own in the pen: white, the head dark at full zoom.
+    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm).enumerate() {
+        let (pu, pv) = SHEEP_PEN;
+        for k in 0..b.flock as u32 {
+            let h = hash2(k, s as u32, 91);
+            let (a, r) = ((h & 1023) as f32 / 1023.0 * TAU, ((h >> 10) & 255) as f32 / 255.0 * (SHEEP_PEN_RADIUS - 4.0));
+            let t = time * 0.1 + (h >> 18) as f32;
+            let (x, y) = b.pose.world(pu + a.cos() * r + t.cos() * 1.5, pv + a.sin() * r + (t * 0.7).sin() * 1.5);
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            frame.put(fx, fy, [222, 216, 200]);
+            if cam.zoom == 1 {
+                let head = if t.cos() > 0.0 { 1 } else { -1 };
+                frame.put(fx - head, fy, [206, 200, 184]);
+                frame.put(fx + head, fy, [70, 64, 60]);
             }
         }
     }

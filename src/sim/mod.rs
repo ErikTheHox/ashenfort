@@ -132,13 +132,14 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 25] = [
+pub const TRADES: [Kind; 26] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
     Kind::Graveyard,
     Kind::Forager,
     Kind::Hunter,
+    Kind::SheepFarm,
     Kind::Dock,
     Kind::Woodcutter,
     // The crew of a drain mill, while it has earthworks to do.
@@ -1580,6 +1581,7 @@ impl Game {
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
             yard_clear: false,
+            flock: if pose.kind == Kind::SheepFarm { FLOCK_START } else { 0 },
             cart_away: false,
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
@@ -2403,7 +2405,8 @@ impl Game {
             }
             cash.into_iter().min().map_or(HEMP, |(_, crop)| crop)
         } else if poor > 0.5 && count(&[CATTLE, SHEEP]) <= chosen[POTATO as usize] {
-            if poor > 0.8 { SHEEP } else { CATTLE }
+            // (Sheep are kept at the sheep farms only, since 2026-11-19.)
+            CATTLE
         } else if poor > 0.5 || chosen[POTATO as usize] * 2 < chosen[WHEAT as usize] {
             POTATO
         } else {
@@ -2418,6 +2421,42 @@ impl Game {
     /// its meat and its hide. Pigs are kept for meat alone, and fatten only
     /// when there is feed for them in the stores. It all waits at the farm to
     /// be carried in.
+    /// Each day, at every sheep farm with its pen cleared and a shepherd:
+    /// in spring a lamb for every three head, up to FLOCK_SIZE; from the first
+    /// day of summer the flock shorn, as fast as the shed has room for the
+    /// wool (this year's wool is `made[0]`), left there for the haulers; on
+    /// the first day of autumn the flock thinned to FLOCK_KEEP,
+    /// the meat and hides of those culled left in its yard.
+    fn tend_flocks(&mut self, day: u32) {
+        const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
+        let (season, first) = (self.clock.season(), day % SEASON_DAYS == 0);
+        let (mut wool, mut meat, mut hides) = (0, 0, 0);
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm && b.yard_clear && b.workers > 0) {
+            match season {
+                crate::time::SPRING if b.flock >= 2 => b.flock = (b.flock + (b.flock / 3).max(1)).min(FLOCK_SIZE),
+                crate::time::SUMMER => {
+                    let left = (b.flock as u32 * WOOL_PER_HEAD as u32).saturating_sub(b.made[0]);
+                    let shorn = left.min((FULL - b.stored) as u32) as u8;
+                    b.stored += shorn;
+                    b.made[0] += shorn as u32;
+                    wool += shorn as u32;
+                }
+                crate::time::AUTUMN if first && b.flock > FLOCK_KEEP => {
+                    let culled = b.flock - FLOCK_KEEP;
+                    b.flock = FLOCK_KEEP;
+                    let (m, h) = ((culled * MEAT_PER_SHEEP).min(FULL - b.yard[1]), culled.min(FULL - b.yard[2]));
+                    b.yard[1] += m;
+                    b.yard[2] += h;
+                    (meat, hides) = (meat + m as u32, hides + h as u32);
+                }
+                _ => {}
+            }
+        }
+        self.tally(Cargo::Wool, wool, 0);
+        self.tally(Cargo::Meat, meat, 0);
+        self.tally(Cargo::Hides, hides, 0);
+    }
+
     fn tend_herds(&mut self, day: u32) {
         const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
         for i in 0..self.buildings.len() {
@@ -2583,6 +2622,7 @@ impl Game {
             self.tally(Cargo::Food, grown, 0);
         }
         self.tend_herds(day);
+        self.tend_flocks(day);
         self.feed_horses();
         self.gather_settlers();
         self.plan_forestry();
