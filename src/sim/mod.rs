@@ -69,6 +69,22 @@ pub struct LedHorse {
     pub next: usize,
 }
 
+/// How the town fared yesterday, for the top bar: the change in gold and
+/// in people from midnight to midnight; and the average contentment of its
+/// lived-in houses and how many of them went without each need
+/// (`content::HouseNeed`), today's reckoning and the one before.
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+pub struct Daily {
+    pub coin_change: i32,
+    pub people_change: i32,
+    coin_at: u32,
+    people_at: u32,
+    pub content: u8,
+    pub content_was: u8,
+    pub wants: [u16; 9],
+    pub wants_was: [u16; 9],
+}
+
 /// A camp on the road: where a group stopped for the night.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Camp {
@@ -270,6 +286,9 @@ pub struct Game {
     pub trade_rare: [u32; 5],
     #[serde(default = "first_seeds")]
     pub seeds: [bool; CROPS],
+    /// Yesterday's changes, for the top bar.
+    #[serde(default)]
+    pub daily: Daily,
     /// The trader's horse carts the dead wrecked, lying where they fell.
     #[serde(default)]
     pub cart_wrecks: Vec<trader::Wreck>,
@@ -566,6 +585,7 @@ impl Game {
             trader_yard: None,
             cart_wrecks: Vec::new(),
             trade_rare: [0; 5],
+            daily: Daily::default(),
             seeds: first_seeds(),
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
@@ -2596,6 +2616,11 @@ impl Game {
         let winter_night = day > 0 && ((day - 1) / SEASON_DAYS % 4) as usize == WINTER;
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
+        // Yesterday's gain or loss in gold and in people (before today's taxes).
+        let people = self.villagers() as u32;
+        let d = &mut self.daily;
+        (d.coin_change, d.people_change) = (self.coin as i32 - d.coin_at as i32, people as i32 - d.people_at as i32);
+        (d.coin_at, d.people_at) = (self.coin, people);
         // Felled trees built over or sown since are gone from the map.
         let gone: Vec<u32> = self.world.trunks.iter().copied().filter(|&c| self.world.trunk(c as usize).is_none()).collect();
         for c in gone {

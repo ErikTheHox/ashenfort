@@ -1166,6 +1166,13 @@ The first holds the people: everyone (pointing at it gives grown-ups and childre
 work, the travellers and who is on the way), those without work (and what they do instead),
 free beds, and - only when there are any - the homeless, houses with no water, soldiers and the
 dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
+(Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**
+took its place - the lived-in houses' average, 0 to 100, with a smiling face; pointing at it
+gives how many houses are happy, content and unhappy, whether it is rising or falling since the
+day before and why - the needs more or fewer houses went without, or that houses move a step a
+day toward what their needs are worth - and the need most go without. **Every figure is green
+if it rose yesterday and red if it fell** (people, contentment, gold, food, wood, stone, coal,
+iron), amber still meaning a store nearly full; the date shows the season in three letters.)
 stores, sorted (since 2026-11-18, the owner: "basic resources show like wood/coal/iron but rest
 we should hide behind its own menu like food"): all the food as one figure; the arms (a shield)
 and the other goods (a barrel), each a group shown by its icon alone, with an amber "!" when one
