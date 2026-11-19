@@ -2553,3 +2553,4 @@ Answered:
 2026-11-19 22:02 UTC  PR #168: Sound: music in place of the town's noises; rain; more starting wood; the owner's backlog
 2026-11-19 22:38 UTC  PR #169: Homeless tents named; site outline cleared; foresters of four; cold fire pits red
 2026-11-19 23:03 UTC  PR #170: Foresters keep to their own area; 8x hay a day; a hub's horses fed once hay comes
+2026-11-19 23:12 UTC  PR #171: Weaponsmith always makes weapons below 10 of each; no barrels on its card; smoke only from working workshops
