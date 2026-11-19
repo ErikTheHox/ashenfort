@@ -748,6 +748,9 @@ impl Game {
     pub fn tick(&mut self) {
         let tick = self.clock.tick;
         self.take_stock();
+        if tick.is_multiple_of(LATE_FEED_TICKS) {
+            self.feed_late();
+        }
         // A site marked as under the trees whose trees are gone (felled by a
         // forester, or the builders already at work) is marked no longer.
         if tick.is_multiple_of(SITE_TREES_CHECK) {
@@ -1137,6 +1140,20 @@ impl Game {
     /// How much of a good one store holds (none, if it is no store).
     pub(crate) fn held_at(&self, store: u16, cargo: Cargo) -> u32 {
         self.buildings.get(store as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_store()).map_or(0, |b| b.goods[cargo as usize])
+    }
+
+    /// The horses at a logistics center or the hall not fed this morning
+    /// (no hay there yet) are fed once enough has been carried in - their
+    /// horse carts can go out the same day.
+    fn feed_late(&mut self) {
+        for i in 0..self.buildings.len() {
+            let Some(horses) = self.buildings[i].as_ref().filter(|b| b.built && !b.horsed && b.horses > 0 && matches!(b.kind(), Kind::Logistics | Kind::TownHall) && b.goods[Cargo::Hay as usize] >= b.horses as u32).map(|b| b.horses as u32) else { continue };
+            let hay = self.take_here(i as u16, Cargo::Hay, horses);
+            self.tally(Cargo::Hay, 0, hay);
+            if let Some(b) = self.buildings[i].as_mut() {
+                b.horsed = hay == horses;
+            }
+        }
     }
 
     /// Each morning, first the horses are sent where they are wanted: a mine

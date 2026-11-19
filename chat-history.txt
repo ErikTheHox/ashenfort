@@ -1282,6 +1282,32 @@ contentment can have an icon of a hearth instead
 2026-11-19 22:36 UTC
 i see many connected to my logistic hub, but none are using the horse cart. the horse cart should be the most used item, as they can move the most with it compared to just a cart
 
+2026-11-19 22:39 UTC
+Answered:
+  Next: Economy bugs first (Recommended)
+
+2026-11-19 22:42 UTC
+Lets take a look at a master class in UI for production buildings. whiskers wood. We need to show what is input and what is produced. also estimation on how far we are in the production, adding circle indicators for it would be nice, for the circle loading bar make a "component" out of it so we can reuse it some extra borders and such would be nice. take a look at this picture on a production facility in whiskers wood. [Image]
+
+2026-11-19 22:43 UTC
+And this is a storage. we want to only show thins in the storage, unless we want to handle its "logistics" or "limits" then it just show what is there
+[Image]
+
+2026-11-19 22:48 UTC
+Make the day and night equal during winder and summer, just because it is confusing during summer why no one is a wake at 3 when the sun is up
+
+2026-11-19 22:55 UTC
+Why is the hay not working anymore?
+
+2026-11-19 22:55 UTC
+do we need a hay farm? hay cutter? this is key chain
+
+2026-11-19 22:57 UTC
+Fix the Hay production issue this is important
+
+2026-11-19 23:02 UTC
+Why does the wepon smith produce barrels! he should never ever have that text in it. only weapon production. right now wepon production is not stable or certain, it is strange and does not worl. resources is ther but now weapons at all. weapons should always be produced if 0 exists always i say
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
