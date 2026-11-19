@@ -7,3 +7,6 @@ the skull was drawn wider by a pixel each side.
 `crows.png`: carrion crows wheeling over open ground at full zoom: black, a pale beak the way
 each flies, the wings out or beating, each one's shadow on the ground below
 (`render::draw_carrion_crow`).
+
+`necromancer.png`: a necromancer raising one of the fallen: a purple robe, a pale face, its staff
+held up with the green light at its head flaring (`render::dead_pass`).

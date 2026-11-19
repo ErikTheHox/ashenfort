@@ -1431,9 +1431,18 @@ impl Game {
     /// The nearest of the dead to `from` among those near the town
     /// (`keep_town_reach`): what raiders on guard ride out against.
     fn raid_quarry(&self, from: (f32, f32), fliers: bool) -> Option<(f32, f32)> {
+        // (A necromancer near the town first: it raises the fallen.)
+        if let Some(n) = self.raid_quarry_of(from, |d| d.kind == super::dead::DeadKind::Necromancer) {
+            return Some(n);
+        }
+        self.raid_quarry_of(from, |d| fliers || !d.kind.flies())
+    }
+
+    /// The nearest to `from` of those near the town that `pick` keeps.
+    fn raid_quarry_of(&self, from: (f32, f32), pick: impl Fn(&super::dead::Skeleton) -> bool) -> Option<(f32, f32)> {
         let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
         let near = |x: f32, y: f32| x >= 0.0 && y >= 0.0 && self.town_reach.1.get((y / sq) as usize * w + (x / sq) as usize).copied().unwrap_or(false) && ((x / sq) as usize) < w;
-        self.skeletons.iter().filter(|d| fliers || !d.kind.flies()).map(|d| (d.x, d.y)).filter(|d| near(d.0, d.1)).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
+        self.skeletons.iter().filter(|d| pick(d)).map(|d| (d.x, d.y)).filter(|d| near(d.0, d.1)).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
     }
 
     /// A raider with an empty quiver rides back alone for more: to their

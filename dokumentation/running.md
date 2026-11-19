@@ -347,7 +347,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 149. A household unhappy two seasons stays while one of the dead is on the map, then packs up and walks out once it is gone; the house is left empty, taking in nobody meanwhile; one packing up, kept by the dead and happy again meanwhile, stays.
 150. Carrion crows come from the fifth raid; one flies straight in over a wall's ditch to the soldiers on it; among a company spears cannot touch it, and the bowmen's arrows bring it down.
 151. The top bar's day: yesterday's change in gold, and the town's average contentment and how many houses go without each need, as its houses have them.
-152. The status overlay (R held): a building on fire shows fire, a workshop nobody works at shows it, a house nobody lives in yet nothing.
+152. A necromancer comes from the eighth raid; it walks to the fallen lying near and raises them as skeletons one at a time, and steps away from soldiers come near.
+153. The status overlay (R held): a building on fire shows fire, a workshop nobody works at shows it, a house nobody lives in yet nothing.
 
 ## Measured performance
 
