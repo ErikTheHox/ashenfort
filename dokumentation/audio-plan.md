@@ -142,6 +142,13 @@ and then - a town of busy buildings must not become a din.
 Recommended first: the mill, the mines, the tavern at night and the gate. Each is tied to
 something seen moving or happening, which is what makes a sound feel right.
 
+*Built 2026-11-19 (the owner: "do ... 7"):* every 7 to 14 s (`BUILDING_GAP`), zoomed in a little
+(view 2 or nearer), the building nearest the middle of the screen of these is heard, 6 dB under
+full: a mill or drain mill with hands at work (`mill_1`, sails and gears), a mine being worked
+(`mine_1` a pick, `mine_2` its cart, in turn), the tavern by night (`tavern_1`: voices, mugs, a
+fiddle), a gate someone is within 8 px of (`gate_1`: creak and chain - the gates themselves
+never shut). Generated with ElevenLabs, levels and spectrograms checked.
+
 ## Phases (one PR each)
 
 1. **The player and effects:** `kira`, the mixer and volumes, the settings, `Game::sounds`, the

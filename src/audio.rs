@@ -86,6 +86,8 @@ const WORK_GAP: f32 = 0.5;
 /// Seconds between animals heard, at least (to twice that, at random), and
 /// how much quieter they are at night, in dB.
 const ANIMAL_GAP: f32 = 12.0;
+/// Seconds between buildings heard at work, at least (to twice that).
+const BUILDING_GAP: f32 = 7.0;
 const NIGHT_ANIMAL_DB: f32 = -10.0;
 
 pub struct Audio {
@@ -98,6 +100,8 @@ pub struct Audio {
     beds: Vec<(StaticSoundHandle, f32)>,
     /// Seconds to the next animal heard, and to the next stroke of work.
     animal_in: f32,
+    /// Seconds to the next building heard at work.
+    building_in: f32,
     work_in: f32,
     /// Tunes started, to take each set's (the day's, the night's) in turn.
     played: usize,
@@ -132,7 +136,7 @@ impl Audio {
                 }
             }
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, work_in: 0.0, played: 0, music_track, tune: None, quiet: 3.0, sounds, turn: 0, seed: 0x9E37_79B9 };
+        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, played: 0, music_track, tune: None, quiet: 3.0, sounds, turn: 0, seed: 0x9E37_79B9 };
         audio.set_volumes(settings);
         audio
     }
@@ -259,6 +263,34 @@ impl Audio {
                 self.play_on(true, name, db - 8.0 + NIGHT_ANIMAL_DB * (1.0 - day), pan);
             }
         }
+        // Now and then a building at work, zoomed in a little - the one
+        // nearest the middle of the screen: a mill's sails turning, a mine
+        // being worked (a pick, or its cart), the tavern at night, a gate
+        // someone is passing through.
+        self.building_in -= dt;
+        if self.building_in <= 0.0 && view <= 2.0 {
+            self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            self.building_in = BUILDING_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
+            let night = day < 0.5;
+            let passing = |x: f32, y: f32| game.npcs.iter().any(|n| n.visible() && (n.x - x).hypot(n.y - y) < 8.0);
+            let sound = |b: &final_defense::sim::building::Building| -> Option<&'static str> {
+                match b.kind() {
+                    _ if !b.built => None,
+                    Kind::Mill | Kind::DrainMill if b.workers > 0 => Some("mill"),
+                    k if k.quarries().is_some() && b.workers > 0 => Some("mine"),
+                    Kind::Tavern if night => Some("tavern"),
+                    Kind::Gate if passing(b.pose.x, b.pose.y) => Some("gate"),
+                    _ => None,
+                }
+            };
+            let near = |x: f32, y: f32| (x - cam.x).hypot(y - cam.y);
+            let pick = game.buildings.iter().flatten().filter_map(|b| sound(b).map(|s| (s, b.pose.x, b.pose.y))).filter(|&(_, x, y)| heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh, view).is_some()).min_by(|a, b| near(a.1, a.2).total_cmp(&near(b.1, b.2)));
+            if let Some((name, x, y)) = pick
+                && let Some((db, pan)) = heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh, view)
+            {
+                self.play_on(true, name, db - 6.0, pan);
+            }
+        }
     }
 
     /// Plays what the sim noted since the last frame, as heard from the camera; and forgets it.
@@ -333,6 +365,15 @@ mod tests {
         let takes = |n: Noise| SFX.iter().filter(|(f, _)| *f == file_of(n) || f.strip_prefix(file_of(n)).is_some_and(|r| r.starts_with('_'))).count();
         for n in Noise::ALL {
             assert!(takes(n) > 0, "no sound for {n:?} ({}.ogg)", file_of(n));
+        }
+    }
+
+    /// Each building heard at work has a sound built in, and it opens.
+    #[test]
+    fn buildings_have_their_sounds() {
+        for name in ["mill", "mine", "tavern", "gate"] {
+            let (_, bytes) = SFX.iter().find(|(n, _)| n.strip_prefix(name).is_some_and(|r| r.starts_with('_'))).unwrap_or_else(|| panic!("no {name}_1.ogg"));
+            assert!(StaticSoundData::from_cursor(Cursor::new(*bytes)).is_ok(), "{name} does not open");
         }
     }
 
