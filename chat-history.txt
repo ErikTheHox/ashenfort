@@ -2358,3 +2358,4 @@ Answered:
 2026-11-19 14:40 UTC  PR #158: The armoured dead: iron on the bones, arrows all but glance off (enemies plan phase 5)
 2026-11-19 14:46 UTC  PR #159: Status overlay: hold R
 2026-11-19 14:49 UTC  PR #160: The bloated dead: lumber to the first wall or building and burst in fire (enemies plan phase 6)
+2026-11-19 14:55 UTC  PR #161: Contentment phase 5b: the potter, pottery a tier 2 need
