@@ -864,6 +864,23 @@ the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::carav
 the window says when it has come (`Session::trader_seen`) and shows it on the top bar
 (`top_trader`, a click centres it).
 
+**Trading** (`trader.rs`, `ui/army.rs` `trade_panel`): `Command::Trade(cargo, keep, buy)` sets
+`Game::trade_keep` (u32::MAX: sell none) and `trade_buy` (0: none) for the goods in
+`TRADE_SELLS` / `TRADE_BUYS`, buy never above keep. On camping, the caravan sets out a
+`SmallYard` in its ring with `Building::trade` set: its `room` is `TRADE_YARD` of any good (the
+flow refresh in `haul.rs` lets it pull and send goods its kind has no room for). Every 20 ticks while camped
+`trade` runs: what the town has of a good counts its stores and what is being carried (`n.carry`);
+of each sold good, the yard's goods past `trade_keep` are `take`n and paid at `PRICE`; of each
+bought good, up to `trade_buy` less what the town has, as far as its `wares` and the gold go, is
+`put` in the yard and paid at `trader_price`; the yard's `policy` is set to `Pull` for goods to
+sell (the town holds more outside the yard than it keeps) and `Empty` for the rest, so
+`plan_hauls` carries goods there and away with no new hauling code. `Caravan::traded` counts both
+ways; on leaving, `trader_pairs` grows or shrinks (`TRADE_GROW`, `TRADE_SHRINK`). The yard's
+policy turns all `Empty` when it leaves, and once empty it is bulldozed; a yard still standing
+when the next comes loses its flag (the town's to empty). The trade panel is an `ArmyPanel`
+(`ArmyAct::Keep`, `Buy`; `Look::Small`), opened by the top bar's gold (`Session::trading`, `Esc`
+closes it).
+
 **Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
 `CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by
 `npc::night_of`). A homeless villager's `Npc::tent` is city * `CAMP_RING` + place. At night

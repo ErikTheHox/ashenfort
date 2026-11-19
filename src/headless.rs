@@ -2081,6 +2081,12 @@ fn ui_shots(game: Game, args: &Args) {
     session.detail = Some(Cargo::EDIBLE.to_vec());
     snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_food");
     session.detail = None;
+    // The trade panel, with a few standing orders.
+    let _ = session.game.apply(crate::sim::Command::Trade(Cargo::Barrels, 20, 0));
+    let _ = session.game.apply(crate::sim::Command::Trade(Cargo::Coal, u32::MAX, 50));
+    session.trading = true;
+    snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade");
+    session.trading = false;
     session.help = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;

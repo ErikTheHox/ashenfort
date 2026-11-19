@@ -84,6 +84,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a chamber of war | The war panel: the war's figures, the spawn point, and every company (its size, order and whereabouts): a click on its name takes the view to it and picks it out, `REHIRE` fills it back to its size, `DISBAND` asks and a second click lets its soldiers go; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
+| Click the gold in the top bar | The trade panel: the standing orders with the trader - of each good it buys, how many the town keeps (`-` sells more); of each it sells, how many the town buys up to. `Esc` closes it |
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
 | With the wall or moat tool | Press where it starts, drag (or click) to where it ends; drag the markers (the middle one bends it); `Enter` or a click on it builds it; right click or `Esc` drops it; `F` turns its outside. The ends of every wall laid are remembered and shown as small blue squares: the cursor snaps to one within 12 px (filled while it does), to start or end a new length there - even on a wall still going up |
@@ -185,7 +186,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 156 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 157 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -325,6 +326,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 131. A forester's felled tree lies with its crown gone and no wood made, until the same forester has chopped it up there; then it is gone from the map and the wood is made.
 132. The trader: on the day due, of a morning, three horse carts each pulling a wagon drive in and camp in a ring of their wagons outside the town, a fire and two tents inside, their people off to the village; a day on they drive out the way they came, the camp struck, the next due 6 days later; no cart ever moves more than a horse cart's step in a tick.
 133. A weaver weaves yarn into clothes in autumn, and everyone fetches a set; in winter one with nothing warm walks slower than one dressed and gains a cold more a night in an unheated house.
+134. Trading by standing orders: told to keep no tools, the town's 20 are carried to the trader's yard and paid for; told to buy coal up to 40, it buys what it can pay for, carried home to its own stores; the yard is taken down once the trader has gone and it is empty; a trader that traded well comes back with a pair more.
 
 ## Measured performance
 

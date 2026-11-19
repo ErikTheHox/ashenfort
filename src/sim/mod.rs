@@ -113,6 +113,9 @@ pub enum Command {
     Troop(u16, war::Arm),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
+    /// The town's standing orders with the trader for a good: keep so many,
+    /// sell the rest (u32::MAX: sell none); buy up to so many (0: none).
+    Trade(Cargo, u32, u32),
     /// A wall or a moat from one point to another, bent through a third
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
@@ -231,6 +234,15 @@ pub struct Game {
     pub caravan: Option<trader::Caravan>,
     pub trader_day: u32,
     pub trader_visits: u32,
+    /// How many horse carts the next caravan brings; the standing orders
+    /// (`Command::Trade`): of each good, how many to keep (u32::MAX: sell
+    /// none) and how many to buy up to; and the trader's yard while it stands.
+    pub trader_pairs: u8,
+    #[serde(with = "serde_big_array::BigArray")]
+    pub trade_keep: [u32; GOODS],
+    #[serde(with = "serde_big_array::BigArray")]
+    pub trade_buy: [u32; GOODS],
+    pub trader_yard: Option<u16>,
     pub no_tent_ground: u32,
     pub drained: u32,
     pub next_skeleton: u32,
@@ -507,6 +519,10 @@ impl Game {
             caravan: None,
             trader_day: TRADER_FIRST_DAY,
             trader_visits: 0,
+            trader_pairs: CARAVAN_PAIRS_FIRST,
+            trade_keep: [u32::MAX; GOODS],
+            trade_buy: [0; GOODS],
+            trader_yard: None,
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
@@ -1472,6 +1488,7 @@ impl Game {
                 Ok(())
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
+            Command::Trade(cargo, keep, buy) => self.set_trade(cargo, keep, buy),
             Command::Hire(garrison, size) => self.hire(garrison, size).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
@@ -1590,6 +1607,7 @@ impl Game {
             drain: None,
             line: piece,
             deck: Vec::new(),
+            trade: false,
             seat_next: 0,
             rally: None,
             troop: war::Arm::Raider,

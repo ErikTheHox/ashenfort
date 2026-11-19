@@ -3066,6 +3066,10 @@ pub struct Building {
     /// A fishery's deck along the water's edge, laid when it is finished:
     /// each pixel and its cover (`Pose::shore_deck`).
     pub deck: Vec<(u16, u16, u8)>,
+    /// The trader's yard at its camp (`trader.rs`): room for TRADE_YARD of
+    /// any good.
+    #[serde(default)]
+    pub trade: bool,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.
@@ -3126,6 +3130,9 @@ impl Building {
     /// BARRELS_COUNTED barrels it holds.
     pub fn room(&self, cargo: usize) -> u32 {
         use super::npc::Cargo;
+        if self.trade {
+            return TRADE_YARD;
+        }
         let base = self.kind().store_room(cargo);
         // A yard: wood, stone, coal and ore in whole squares of their own,
         // the rest sharing the squares left over.
