@@ -47,3 +47,9 @@ fork_1|0.8|0|a pitchfork lifting a forkful of hay, a soft rustle
 # Animals now and then by the town:
 cow_1|2|0|a single cow mooing in a field, slightly distant
 sheep_1|1.5|0|a sheep bleating once in a field
+# Buildings at work, now and then, from one on screen (audio.rs):
+mill_1|3|0|a wooden windmill turning slowly in the wind, sails creaking and wooden gears groaning, outdoors
+mine_1|1.5|0|a pickaxe striking rock deep inside a mine, two blows with a faint echo
+mine_2|2.5|0|a small wooden ore cart rumbling over wooden rails outside a mine
+tavern_1|4|0|muffled sounds from inside a medieval tavern at night heard from outside, murmuring voices, mugs clinking, a few notes of a lone fiddle
+gate_1|2|0|a heavy wooden gate creaking open on iron hinges, a chain rattling
