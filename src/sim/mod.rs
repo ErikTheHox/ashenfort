@@ -748,6 +748,15 @@ impl Game {
     pub fn tick(&mut self) {
         let tick = self.clock.tick;
         self.take_stock();
+        // A site marked as under the trees whose trees are gone (felled by a
+        // forester, or the builders already at work) is marked no longer.
+        if tick.is_multiple_of(SITE_TREES_CHECK) {
+            for i in 0..self.buildings.len() {
+                if self.buildings[i].as_ref().is_some_and(|b| !b.built && b.trees) && self.site_tree(i as u16, (0.0, 0.0)).is_none() {
+                    self.buildings[i].as_mut().unwrap().trees = false;
+                }
+            }
+        }
 
         if self.refresh.as_ref().is_some_and(|r| tick >= r.install_at) {
             let mut r = self.refresh.take();

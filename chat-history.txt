@@ -1240,6 +1240,48 @@ Make a notification system in the middle of the top screen like on the top menu 
 2026-11-19 21:55 UTC
 clicking the trade circkle should open the trade window same for any traders tent, all should open the trade window, dont select thenm
 
+2026-11-19 21:56 UTC
+the trade window should have 2 columns, one sell on buy, make it like the soldiers +- buttons to add remove, make a input field to type.
+
+2026-11-19 21:59 UTC
+Animal penns should not be placeable on buildings, right now wehn placin a building the animal pen can be placed on a constructed house.
+
+2026-11-19 22:08 UTC
+make so tent for homless are name "Homeless tent"
+
+2026-11-19 22:10 UTC
+One of my houses did not lose its autconnect after construction see image [Image]
+
+2026-11-19 22:13 UTC
+Make woodcutter have 4 employes instead of 2
+
+2026-11-19 22:14 UTC
+continue i cut you of sorry
+
+2026-11-19 22:15 UTC
+Remove water as a resource, and no one works in the well. it is just strange building with low usage
+
+2026-11-19 22:16 UTC
+fire pits have blue ish cores, should be fire orange red not blue like a well
+
+2026-11-19 22:20 UTC
+look at these sugestions for improved menues [Image]
+
+2026-11-19 22:27 UTC
+Hay production is to low, even with several farms. how to solve this
+
+2026-11-19 22:28 UTC
+Why do i see woodcutters, cutton wood in another wodcutters area, they should always cut in there own area, not 500px away in another place
+
+2026-11-19 22:29 UTC
+all woodcutters are pretty much in one of the first woodcuters areas, not there own
+
+2026-11-19 22:31 UTC
+contentment can have an icon of a hearth instead
+
+2026-11-19 22:36 UTC
+i see many connected to my logistic hub, but none are using the horse cart. the horse cart should be the most used item, as they can move the most with it compared to just a cart
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
@@ -2462,3 +2504,4 @@ Answered:
 2026-11-19 17:15 UTC  PR #165: Rain in moving heavy bands
 2026-11-19 17:50 UTC  PR #166: Rain as heavy at every zoom; splashes over the whole frame; ui hover shots aim right
 2026-11-19 22:02 UTC  PR #168: Sound: music in place of the town's noises; rain; more starting wood; the owner's backlog
+2026-11-19 22:38 UTC  PR #169: Homeless tents named; site outline cleared; foresters of four; cold fire pits red

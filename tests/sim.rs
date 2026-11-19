@@ -2967,7 +2967,8 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
         let yard = game.place_built(pose(Kind::StorageYard, 600.5, 384.5, -1.0, 0.0)).unwrap();
         game.place_built(pose(Kind::Woodcutter, 640.5, 430.5, -1.0, 0.0)).unwrap();
         game.npcs.clear();
-        game.add_settlers(10);
+        // (As many hands left over as with a forester of two.)
+        game.add_settlers(8 + Kind::Woodcutter.jobs() as u32);
         game.set_stock(Cargo::Food, 2_000);
         for c in [Cargo::Wood, Cargo::Carts, Cargo::HorseCarts] {
             game.set_stock(c, 0);
@@ -6193,7 +6194,8 @@ fn woodcutters_ease_off_around_the_wood_target() {
     for (x, y) in [(200.0, 330.0), (240.0, 345.0), (280.0, 345.0), (320.0, 330.0)] {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
-    let cutters = [game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 320.0, 170.0, 0.0, 1.0)).unwrap()];
+    // (One forester of four.)
+    let cutters = [game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap()];
     game.add_settlers(12);
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Wood, 0);

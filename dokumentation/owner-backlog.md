@@ -31,9 +31,22 @@ with your session's id while you work on it, and strike it through (with the PR)
     garrison's hire size has, and a field to type the amount in.
 18. **Animal pens** cannot be placed over buildings: placing a farm, its pen may today land on a
     standing house.
+19. **Water and wells:** water no longer a good, and nobody works at a well - a strange building,
+    little used.
+20. **The menus** as the owner's mock-up (2026-11-19): top bar of goods plaques, play/speed/date
+    and settings top right, the build menu as wide tabs at the bottom (Homes, Food, Industry,
+    Storage, Town, Arms, Military), small square buttons (map, statistics, world, help) at the
+    left, a framed minimap bottom right.
+21. **Hay:** too little, even with several farms - find why and fix.
+22. **Foresters fell in their own area**, not 500 px off in another's: today nearly all fell
+    round one of the first foresters.
+23. **Contentment's icon** a heart.
+24. **Horse carts first:** a logistics hub's haulers use its horse carts before its hand carts
+    (today none does, with many haulers) - a horse cart carries the most.
 
 Built:
 - ~~Sound: the town's day and night beds, the tavern's and gate's sounds gone; rain over the
-  music; four new soft, melodic day tunes; music louder; 30% more wood at a game's start~~ (this PR).
+  music; four new soft, melodic day tunes; music louder; 30% more wood at a game's start~~ (#168).
+- ~~Tents of the homeless named "HOMELESS TENT"; a site's tree outline gone once its trees are; a forester takes 4 (was 2); a fire pit without wood smoulders red, not grey-blue~~ (this PR).
 - Prioritising a site under construction: already there (#96) - pin a site's card and click the
   star at its top right.
