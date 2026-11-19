@@ -2317,3 +2317,4 @@ if they get happ during the "Trapped by war" then they just stay. continue with 
 2026-11-19 13:51 UTC  PR #150: The trader's people clear its camp in the forest
 2026-11-19 13:52 UTC  PR #151: Contentment phase 3: house tiers, shown by the roof
 2026-11-19 14:08 UTC  PR #153: Contentment phase 4: unrest - an unhappy household leaves
+2026-11-19 14:15 UTC  PR #154: Unrest: a household no longer unhappy stays, even when packing
