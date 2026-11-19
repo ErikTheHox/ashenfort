@@ -280,6 +280,10 @@ other castle-building games; the rules are our own.
   skeleton every 300 ticks, its staff's green light flaring (and lighting the dark). It steps
   away from any soldier within 70 px, fights no one and burns nothing, and takes 10 blows.
   Raiders on guard ride for a necromancer near the town before any other of the dead.
+- **The armoured dead** (since 2026-11-19): from the tenth raid a share of each raid's skeletons
+  wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
+  them; an iron arrow bites one time in three; spears, swords, lances and bolts harm them as any
+  skeleton. They take 6 blows and walk a little slower (0.3). The answer is the front line.
 - **Giants** walk with the raids from the fourth on, by chance: each raid has two chances of
   one (a third every six raids), the chance growing from a quarter by a twentieth a raid up to
   nine in ten; several may come at once, and from the sixteenth raid on there is always at

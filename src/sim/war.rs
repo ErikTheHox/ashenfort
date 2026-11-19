@@ -2131,9 +2131,15 @@ impl Game {
             if a.left > 0 {
                 return true;
             }
-            // A wooden point as often glances off the bone as bites.
+            // A wooden point as often glances off the bone as bites; off
+            // iron it always glances, and an iron one bites one time in
+            // ARMOURED_BITE_IN (a bolt goes through).
             if let Some(k) = self.nearest_dead(a.x, a.y, if a.bolt { BOLT_REACH } else { ARROW_HIT }, true)
-                && (a.iron || self.rng.f32() < WOOD_ARROW_BITE)
+                && (if self.skeletons[k].kind == super::dead::DeadKind::Armoured && !a.bolt {
+                    a.iron && self.rng.below(ARMOURED_BITE_IN) == 0
+                } else {
+                    a.iron || self.rng.f32() < WOOD_ARROW_BITE
+                })
             {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(if a.bolt { BOLT_HIT } else { 1 });

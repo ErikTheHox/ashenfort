@@ -938,6 +938,18 @@ pub const NECRO_KEEP_OFF: f32 = 70.0;
 pub const NECROS_FROM: u32 = 8;
 pub const NECROS_EVERY: u32 = 6;
 pub const NECROS_MOST: u32 = 3;
+/// The armoured dead: iron on the bones. Wooden arrows glance off them, an
+/// iron one bites one time in ARMOURED_BITE_IN; blades and bolts harm them
+/// as a skeleton. ARMOURED_HP blows, ARMOURED_SPEED. From raid
+/// ARMOURED_FROM a share of each raid's skeletons wear it: ARMOURED_SHARE,
+/// ARMOURED_SHARE_GROW more a raid, up to ARMOURED_SHARE_MOST.
+pub const ARMOURED_HP: u8 = 6;
+pub const ARMOURED_SPEED: f32 = 0.3;
+pub const ARMOURED_BITE_IN: u32 = 3;
+pub const ARMOURED_FROM: u32 = 10;
+pub const ARMOURED_SHARE: f32 = 0.1;
+pub const ARMOURED_SHARE_GROW: f32 = 0.02;
+pub const ARMOURED_SHARE_MOST: f32 = 0.5;
 pub const GIANT_ROLLS: u32 = 2;
 pub const GIANT_ROLL_EVERY: u32 = 6;
 pub const GIANT_CHANCE: f32 = 0.25;
