@@ -233,7 +233,8 @@ Unrest: `tend_contentment` keeps `Building::unhappy_since` while a household is 
 a leaving house - by day, with nothing carried, no cart and the map clear of the dead - is
 released (`release`), loses home and job, and becomes a guest with `leave_day` 0 and an `exit` at a
 reachable old road's gate (`way_out`), so `decide_guest` walks them out (no chance to stay);
-`Game::moved_away` counts them. The last one out clears `leaving` and starts the house afresh. A
+`Game::moved_away` counts them. The last one out clears `leaving` and starts the house afresh; so
+does the household being no longer unhappy at a daily reckoning (as when kept by the dead). A
 leaving house is not given newcomers (`settle` houses list) or births.
 
 ## Clothing
