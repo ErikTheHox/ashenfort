@@ -190,14 +190,16 @@ impl Game {
                 b.happy_since = -1;
             }
             // Unhappy two seasons on end: the household packs up and leaves.
+            // No longer unhappy - as when kept in town by the dead and things
+            // got better meanwhile - those still here stay.
             if Mood::of(b.content) == Mood::Unhappy {
                 if b.unhappy_since < 0 {
                     b.unhappy_since = day as i32;
                 } else if day as i32 - b.unhappy_since >= LEAVE_DAYS && !trapped {
                     b.leaving = true;
                 }
-            } else if !b.leaving {
-                b.unhappy_since = -1;
+            } else {
+                (b.unhappy_since, b.leaving) = (-1, false);
             }
         }
         self.roofs.extend(roofs);

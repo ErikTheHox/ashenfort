@@ -4310,6 +4310,25 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
     assert!(game.npcs.iter().filter(|n| family.contains(&n.id)).all(|n| n.guest), "those still on the map are on the road out");
     let b = game.buildings[house as usize].as_ref().unwrap();
     assert!(!b.leaving && b.content >= CONTENT_START.saturating_sub(CONTENT_STEP), "the house open afresh: leaving {} content {}", b.leaving, b.content);
+    // The other household packing up, then kept in town by the dead: happy
+    // again meanwhile, they stay once the dead are gone (the owner).
+    let other = game.npcs.iter().filter(|n| !n.guest && n.home != u16::MAX && n.home != house).map(|n| n.home).next().expect("the other household");
+    let stayers: Vec<u32> = game.npcs.iter().filter(|n| n.home == other).map(|n| n.id).collect();
+    game.skeletons.push(Skeleton::new(1, sx, sy, DeadKind::Skeleton));
+    let b = game.buildings[other as usize].as_mut().unwrap();
+    (b.leaving, b.content) = (true, CONTENT_HAPPY + 20);
+    for _ in 0..(2 * DAY_TICKS / 50) {
+        if let Some(s) = game.skeletons.first_mut() {
+            (s.x, s.y) = (sx, sy);
+        }
+        run(&mut game, 50);
+    }
+    assert!(!game.buildings[other as usize].as_ref().unwrap().leaving, "happy again: no longer leaving");
+    game.skeletons.clear();
+    run(&mut game, 2 * DAY_TICKS);
+    // (A child grown up may have moved out to a home of their own.)
+    assert!(stayers.iter().all(|id| game.npcs.iter().any(|n| n.id == *id && !n.guest)), "they stay");
+    assert_eq!(game.moved_away as usize, family.len(), "none of them left");
 }
 
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.

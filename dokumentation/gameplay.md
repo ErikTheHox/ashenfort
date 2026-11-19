@@ -1115,7 +1115,9 @@ where the dead come (their next raid's side) - the other side of the map: three
   road - children too. The house takes no one in and has no children born while they pack; once
   the last of them has gone it stands empty for the next newcomers, who start afresh at 50.
   **Nobody leaves while any of the dead are on the map** (the owner): the unhappy days still count,
-  and they go once the dead are gone. The house card shows how long the household has been
+  and they go once the dead are gone - unless the household is no longer unhappy by then: whenever
+  it is content or happy again, even when already packing, those still here stay (the owner,
+  2026-11-19). The house card shows how long the household has been
   unhappy and when they will leave, then "packing up to leave"; the town screen how many people
   have left unhappy.
 - **Clothing** (since 2026-11-19, `clothing-plan.md`): a set of clothes keeps a villager warm for
