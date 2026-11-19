@@ -552,8 +552,9 @@ pub struct Session {
     pub pixel: u32,
     pub scale: u32,
     finest: u32,
-    /// Milliseconds the world took to draw, last frame.
+    /// Milliseconds the world took to draw, last frame, and on average.
     pub drawn_ms: f32,
+    drawn_avg: f32,
     /// Where the world is drawn while magnified.
     zoomed: Frame,
     /// Whether a house in hand settles into the plot beside a house (J toggles).
@@ -712,6 +713,7 @@ impl Session {
             scale: PIXEL_SCALES[0],
             finest: 1,
             drawn_ms: 0.0,
+            drawn_avg: 0.0,
             zoomed: Frame::new(1, 1),
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
@@ -1269,6 +1271,7 @@ impl Session {
             let drawing = std::time::Instant::now();
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
             self.drawn_ms = drawing.elapsed().as_secs_f32() * 1000.0;
+            self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;
             if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Gate | Kind::Tower)) {
                 self.draw_dead_route(target);
             }
@@ -1494,6 +1497,16 @@ impl Session {
             self.detail_rows.borrow_mut().clear();
         }
         self.draw_detail(ui);
+        // The debug view: how long the world takes to draw, at what pixels.
+        if self.debug {
+            let line = format!(
+                "DRAW {:.1} MS (AVERAGE {:.1}) - FRAME {}X{} - {} SCREEN PX A PIXEL, 1:{} - FINEST {}",
+                self.drawn_ms, self.drawn_avg, vw, vh, self.scale, self.cam.zoom, self.finest
+            );
+            let w = text_width(&line) + 4;
+            ui.rect_blend(2, TOP_BAR + 1, w, LINE + 2, [0, 0, 0], 170);
+            text(ui, 4, TOP_BAR + 3, &line, [250, 226, 170]);
+        }
     }
 
     /// The pixel-size setting and the fewest screen pixels a frame pixel may

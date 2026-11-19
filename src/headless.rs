@@ -2126,6 +2126,10 @@ fn ui_shots(game: Game, args: &Args) {
     session.trading = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade");
     session.trading = false;
+    // The debug view: its ranges, and how long the world took to draw.
+    session.debug = true;
+    snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "debug");
+    session.debug = false;
     session.help = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;
