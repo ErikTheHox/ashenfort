@@ -207,6 +207,15 @@ pub const IMMIGRANTS_PER_DAY: f32 = 12.0;
 pub const IMMIGRANTS_WAITING: f32 = 48.0;
 pub const GROUP_MIN: u32 = 4;
 pub const GROUPS_PER_DAY: u8 = 1;
+/// Immigration grows with the town (owner, 2026-11-19): IMMIGRANT_SHARE of
+/// its people more a day, up to IMMIGRANT_DAYS days' worth waiting, one
+/// more group a day for every GROUP_PEOPLE people (the day's wave split
+/// between them, each by its own road), and one more without a roof
+/// allowed for every HOMELESS_PEOPLE.
+pub const IMMIGRANT_SHARE: f32 = 0.10;
+pub const IMMIGRANT_DAYS: f32 = 4.0;
+pub const GROUP_PEOPLE: usize = 50;
+pub const HOMELESS_PEOPLE: usize = 20;
 pub const WAGON_GROUP: u32 = 6;
 /// A group of HORSE_GROUP or more leads a second horse in besides.
 pub const HORSE_GROUP: u32 = 10;
@@ -802,6 +811,12 @@ pub const ARROW_HIT: f32 = 3.0;
 /// come at the slower pace) - two, now and then, as the years go by (a
 /// quarter of the time in the second year, half in the third...).
 pub const RAID_GROUP: u32 = 4;
+/// Raids grow without end (owner, 2026-11-19: at some point a raid kills
+/// the town): RAID_GROUP skeletons and one more for each RAID_PEOPLE of
+/// the town's people, all of it RAID_GROWTH times more with each raid since
+/// the first (about twice a year, raids every 2 days).
+pub const RAID_PEOPLE: u32 = 25;
+pub const RAID_GROWTH: f32 = 1.05;
 pub const RAID_DISTANCE: f32 = 1500.0;
 pub const RAID_DAYS: u32 = 3;
 pub const RAIDS_SLOW: u32 = 2;

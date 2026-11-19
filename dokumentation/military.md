@@ -232,12 +232,17 @@ other castle-building games; the rules are our own.
 
 ## The dead
 
-- **Skeletons** come in groups of 4, far out in the forest - from the east the first two raids,
+- **Skeletons** come in raids, far out in the forest - from the east the first two raids,
   then from the south or the north for two more, and only then from any side. So the first
   defences can be planned toward the east. In the valley they come in by its ways through the
   mountains: each raid by the way in that lies nearest its side, out in the forest beyond it.
-- The first group comes in mid-autumn of the first year, the second 3 days later, then one every 2 days; as the years pass, sometimes two
-  groups at once.
+- The first raid comes in mid-autumn of the first year, the second 3 days later, then one every 2
+  days.
+- **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
+  town): 4 skeletons and one more for every 25 of the town's people, all of it 1.05 times more
+  with every raid since the first - about twice as many a year on (`Game::raid_size`). A town of
+  100 meets 8 on the first raid, 18 a year later, 37 the year after, whatever it has grown to
+  besides. They rise spread out, the more the wider. (Until then: 4, now and then 8.)
 - They walk slowly toward the town hall and turn on whatever they meet on the way:
   - One blow kills an ordinary villager.
   - Soldiers take several, fewer with armour.
@@ -273,7 +278,7 @@ other castle-building games; the rules are our own.
    meal a day from the stores (unpaid since 2026-11-19), and by day the first 16 drill in the yard (`sim::war`).
 3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
    (`sim::dead`):
-   - **Raids:** groups of 4 come from one place 1500 px out from the town hall (nearer on a
+   - **Raids:** (since 2026-11-19 growing, see The dead) come from one place 1500 px out from the town hall (nearer on a
      small map), on the morning of mid-autumn in the first year (day 20), 3 days after that, and every 2 days after the second.
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.

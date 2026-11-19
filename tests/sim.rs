@@ -1728,6 +1728,38 @@ fn hounds_run_down_the_living_but_not_over_a_wall() {
     assert!(over, "the skeleton climbed over");
 }
 
+/// Raids grow with the town and with every raid, without end; the
+/// newcomers making up their minds to come grow with the town too.
+#[test]
+fn raids_and_newcomers_grow_with_the_town() {
+    let town = |people: u32| {
+        let mut game = bare_game(73);
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(people);
+        game.set_stock(Cargo::Food, 100_000);
+        game.tick();
+        game
+    };
+    let (small, big) = (town(20), town(200));
+    let people = (small.npcs.len() + small.soldiers.len()) as u32;
+    assert_eq!(small.raid_size(1), RAID_GROUP + people / RAID_PEOPLE, "the first raid: {people} people");
+    assert!(big.raid_size(1) >= small.raid_size(1) * 2, "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
+    let year = YEAR_DAYS / RAID_DAYS_LATER;
+    assert!(small.raid_size(1 + year) >= small.raid_size(1) * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
+    assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
+    // A day's newcomers making up their minds (none set out: neither town
+    // has a roof for anyone, so all wait).
+    let due = |mut game: Game| {
+        game.settlers_due = 0.0;
+        run(&mut game, DAY_TICKS);
+        let people = (game.npcs.len() + game.soldiers.len()) as f32;
+        (game.settlers_due, IMMIGRANTS_PER_DAY + people * IMMIGRANT_SHARE)
+    };
+    for (got, want) in [due(town(20)), due(town(200))] {
+        assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (12 and a tenth of the town)");
+    }
+}
+
 /// The dead come on the morning they are due, walk in on the town hall and
 /// go on to set what stands about it alight (the houses, the hall's yards),
 /// and a building on fire burns down.
@@ -2573,6 +2605,8 @@ fn the_jobless_and_homeless_fill_the_logistics_center() {
     game.place(pose(Kind::Warehouse, 330.0, 150.0, 0.0, 1.0)).unwrap();
     game.npcs.clear();
     game.add_settlers(10);
+    // (No newcomers: they would be more without work.)
+    game.settlers_due = -1_000.0;
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 300);
     let built = |game: &Game| game.buildings[center as usize].as_ref().unwrap().built;

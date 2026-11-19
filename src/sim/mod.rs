@@ -3145,7 +3145,8 @@ impl Game {
     fn gather_settlers(&mut self) {
         self.groups_today = 0;
         if self.hall_built() && self.edible() > self.npcs.len() as u32 * self.lean_days() {
-            self.settlers_due = (self.settlers_due + IMMIGRANTS_PER_DAY * IMMIGRATION_BY_SEASON[self.clock.season()]).min(IMMIGRANTS_WAITING);
+            let daily = IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE;
+            self.settlers_due = (self.settlers_due + daily * IMMIGRATION_BY_SEASON[self.clock.season()]).min(IMMIGRANTS_WAITING.max(daily * IMMIGRANT_DAYS));
         }
     }
 
@@ -3165,10 +3166,13 @@ impl Game {
         if self.daytime(0.2..1.0) {
             self.camps.clear();
         }
-        // Everyone waiting comes together, in one wave.
-        let size = self.settlers_due as u32;
+        // Those waiting come in the day's groups - more of them the bigger
+        // the town, each its share.
+        let groups = (GROUPS_PER_DAY as usize + self.pop / GROUP_PEOPLE).min(u8::MAX as usize) as u8;
+        let left = groups.saturating_sub(self.groups_today).max(1) as u32;
+        let size = (self.settlers_due as u32).div_ceil(left).max(GROUP_MIN.min(self.settlers_due as u32));
         let unhoused = self.homeless() + self.arriving();
-        if !self.daytime(0.0..0.5) || self.groups_today >= GROUPS_PER_DAY || size < GROUP_MIN || !self.hall_built() || unhoused >= MAX_HOMELESS {
+        if !self.daytime(0.0..0.5) || self.groups_today >= groups || size < GROUP_MIN || !self.hall_built() || unhoused >= MAX_HOMELESS + self.pop / HOMELESS_PEOPLE {
             return;
         }
         let edge = self.world.size as f32;

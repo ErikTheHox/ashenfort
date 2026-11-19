@@ -75,9 +75,9 @@ impl Skeleton {
 
 impl Game {
     /// On the morning of the first raid (`Game::first_raid`), and every
-    /// RAID_DAYS after that, a group of RAID_GROUP sets out from
-    /// the place they always come from - with a second group, now and then,
-    /// as the years go by.
+    /// RAID_DAYS after that, a raid sets out from the place they come from:
+    /// more of them the bigger the town and the more raids have come
+    /// (`raid_size`).
     pub(super) fn raise_dead(&mut self) {
         if !self.raids || self.hall.is_none() || self.dead_far.is_none() {
             return;
@@ -91,17 +91,16 @@ impl Game {
         self.raid_from = Some((x, y));
         self.raids_sent += 1;
         self.hear_all(Noise::Horn);
-        let years = (day - self.founded) / YEAR_DAYS;
-        let groups = 1 + (hash01(self.raids_sent, years, 0xDEAD) < years as f32 * 0.25) as u32;
         let raise = |game: &mut Game, k: u32, r: f32, kind: DeadKind| {
-            let a = k as f32 * 2.4;
+            // (A crowd spread round where they rise, the more the wider.)
+            let (a, r) = (k as f32 * 2.4, r + 2.5 * (k as f32).sqrt());
             let id = game.next_skeleton;
             game.next_skeleton += 1;
             let mut s = Skeleton::new(id, x + a.cos() * r, y + a.sin() * r, kind);
             s.look = (x, y);
             game.skeletons.push(s);
         };
-        for k in 0..RAID_GROUP * groups {
+        for k in 0..self.raid_size(self.raids_sent) {
             raise(self, k, 6.0, DeadKind::Skeleton);
         }
         // The giants walk at the back; the hounds run on ahead.
@@ -111,6 +110,14 @@ impl Game {
         for k in 0..self.hounds_in(self.raids_sent) {
             raise(self, k, 10.0, DeadKind::Hound);
         }
+    }
+
+    /// How many skeletons raid `wave` (the first is 1) brings: RAID_GROUP
+    /// and one for each RAID_PEOPLE of the town's people, RAID_GROWTH times
+    /// more for each raid before it - without end.
+    pub fn raid_size(&self, wave: u32) -> u32 {
+        let base = RAID_GROUP + self.pop as u32 / RAID_PEOPLE;
+        (base as f32 * RAID_GROWTH.powi(wave.saturating_sub(1).min(400) as i32)).round().min(1.0e6) as u32
     }
 
     /// How many hounds raid `wave` (the first is 1) brings: none before
