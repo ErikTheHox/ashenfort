@@ -1070,7 +1070,12 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             continue;
         }
         let necro = s.kind == crate::sim::dead::DeadKind::Necromancer;
-        let (head, body): (Rgb, Rgb) = if necro { ([206, 200, 182], [78, 52, 98]) } else { ([232, 228, 212], [196, 190, 172]) };
+        let (head, body): (Rgb, Rgb) = match s.kind {
+            _ if necro => ([206, 200, 182], [78, 52, 98]),
+            // Rusted iron: a grey helm, a plate gone brown.
+            crate::sim::dead::DeadKind::Armoured => ([150, 146, 140], [128, 92, 66]),
+            _ => ([232, 228, 212], [196, 190, 172]),
+        };
         if necro && 4 / z < 4 {
             frame.put(fx, fy - 2, [150, 255, 160]);
         } else if necro {

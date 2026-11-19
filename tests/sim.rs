@@ -1792,6 +1792,32 @@ fn a_necromancer_raises_the_fallen() {
     assert!(gone.0 * out.0 + gone.1 * out.1 > 0.0, "away from the company: {from:?} -> ({:.0},{:.0})", n.x, n.y);
 }
 
+/// From the tenth raid a share of the skeletons wear iron, growing raid by
+/// raid up to half. Wooden arrows glance off them where they bite a bare
+/// skeleton half the time; iron arrows bite about one time in three.
+#[test]
+fn the_armoured_dead_shrug_off_arrows() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::war::Arrow;
+    let mut game = bare_game(79);
+    assert_eq!((game.armoured_in(ARMOURED_FROM - 1, 20), game.armoured_in(ARMOURED_FROM, 20), game.armoured_in(99, 20)), (0, 2, 10), "none before the tenth raid, then up to half");
+    let mut hits = |kind: DeadKind, iron: bool| {
+        game.skeletons.clear();
+        let mut d = Skeleton::new(0, 256.0, 256.0, kind);
+        d.hp = 200;
+        game.skeletons.push(d);
+        for _ in 0..60 {
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false });
+            game.tick();
+        }
+        200 - game.skeletons[0].hp as u32
+    };
+    let (bare_wood, iron_wood, iron_iron) = (hits(DeadKind::Skeleton, false), hits(DeadKind::Armoured, false), hits(DeadKind::Armoured, true));
+    assert!(bare_wood > 15, "wooden arrows bite a bare skeleton: {bare_wood} of 60");
+    assert_eq!(iron_wood, 0, "and glance off iron");
+    assert!((8..=32).contains(&iron_iron), "iron arrows bite about a third: {iron_iron} of 60");
+}
+
 /// Raids grow with the town and with every raid, without end; the
 /// newcomers making up their minds to come grow with the town too.
 #[test]

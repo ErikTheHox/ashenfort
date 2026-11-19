@@ -10,3 +10,6 @@ each flies, the wings out or beating, each one's shadow on the ground below
 
 `necromancer.png`: a necromancer raising one of the fallen: a purple robe, a pale face, its staff
 held up with the green light at its head flaring (`render::dead_pass`).
+
+`armoured.png`: three of the armoured dead - grey helms, rusted plate - and a bare skeleton
+(bottom right).
