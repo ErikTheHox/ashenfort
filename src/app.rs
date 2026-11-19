@@ -95,6 +95,7 @@ fn read_input(scale: f32, s: &Settings) -> Input {
             axis(down(Action::Pan(0)) || is_key_down(KeyCode::Up), down(Action::Pan(1)) || is_key_down(KeyCode::Down)),
         ),
         rotate: axis(down(Action::Turn(-1)), down(Action::Turn(1))),
+        status: down(Action::Status),
         keys,
     }
 }

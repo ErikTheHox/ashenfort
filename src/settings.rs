@@ -18,6 +18,8 @@ pub enum Action {
     Pan(u8),
     /// Turns the building in hand: anticlockwise (-1) or clockwise (1).
     Turn(i8),
+    /// Held down: the status overlay, a sign over every building in trouble.
+    Status,
 }
 
 impl Action {
@@ -41,6 +43,7 @@ impl Action {
             Action::Pan(d) => format!("MOVE THE VIEW {}", ["UP", "DOWN", "LEFT", "RIGHT"][d as usize & 3]),
             Action::Turn(-1) => "TURN ANTICLOCKWISE".into(),
             Action::Turn(_) => "TURN CLOCKWISE".into(),
+            Action::Status => "STATUS SIGNS (HOLD)".into(),
         }
     }
 }
@@ -61,6 +64,7 @@ pub fn default_keys() -> Vec<(Action, String)> {
         (Action::Turn(-1), "Q"),
         (Action::Turn(1), "E"),
         (Action::Game(Key::Flip), "F"),
+        (Action::Status, "R"),
         (Action::Game(Key::Tool(Tool::Bulldoze)), "X"),
         (Action::Game(Key::Confirm), "ENTER"),
         (Action::Game(Key::Help), "F1"),
