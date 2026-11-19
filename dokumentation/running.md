@@ -184,7 +184,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 154 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 155 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -250,7 +250,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 57. With the stand-in for the player on, a village nobody plays raises a garrison, hires a company and puts down its first raid.
 58. With no horse farm, horses brought in go to a farm until it keeps two, the rest to the hall, walking there.
 59. A war stable raises a company of at most ten raiders on horses walked over from the hall; ordered to attack they ride out against the dead at a rider's pace; the troop cannot change while it has a company; disbanded, their horses go back into the stable.
-60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and charge with the sword when their arrows are gone.
+60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and with their arrows gone each rides back to the stable for more, drawing no sword on open ground.
 61. A wall sealed against a ragged rock face: its end carried into the rock, none of it painted on rock, no gap between end and rock. A section pulled down takes only its own pixels and opens the way only there. Walls are refused over a house, across water, too short, too sharp; a second wall started near the first's end joins it exactly.
 62. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.
 63. A moat dug along a bent wall with a gatehouse lies outside it, with a gap before the gatehouse and the way out open.
@@ -322,6 +322,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
 130. The tree map: a felled tree takes its whole crown, its neighbours' crowns stay whole, and a gap is left where it stood.
 131. A forester's felled tree lies with its crown gone and no wood made, until the same forester has chopped it up there; then it is gone from the map and the wood is made.
+132. Raiders on guard ride out by themselves against the dead 300 px past a far house, over 1,000 px from their stable, and shoot; one far from every building is left alone.
 
 ## Measured performance
 

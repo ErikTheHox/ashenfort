@@ -660,9 +660,14 @@ pub const RIDE_PACE: f32 = 2.0;
 pub const RIDER_WOUNDS: u8 = 2;
 pub const CHARGE_HIT: u8 = 3;
 /// Mounted bowmen keep the dead off: closer than KEEP_OFF, their company falls
-/// back. Raiders charge in with the sword once their arrows are gone, or
-/// when they cannot fall back.
+/// back. Raiders charge in with the sword only when they cannot fall back;
+/// with their arrows gone they ride back for more, each alone.
 pub const KEEP_OFF: f32 = 45.0;
+/// Raiders on guard ride out by themselves against the dead within
+/// RAIDER_REACH of any building of the town, worked out on squares of
+/// TOWN_SQUARE px.
+pub const RAIDER_REACH: f32 = 500.0;
+pub const TOWN_SQUARE: usize = 64;
 pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
 /// cells either way (beyond, it goes straight on till it is in reach).

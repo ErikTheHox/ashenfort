@@ -328,8 +328,15 @@ impl Game {
                 self.war_camps[ci].pieces[p as usize].taken = tick + 2;
                 let at = stand_at(&piece.pose);
                 if (s.x - at.0).hypot(s.y - at.1) > 1.5 {
+                    let was = (s.x, s.y);
                     self.go_to(s, at);
-                    return true;
+                    // (With their spot shut off - built over, say - they work
+                    // from as near as they get: a tent left standing for want
+                    // of a step kept its company from ever moving off.)
+                    let stuck = (s.x - was.0).abs() + (s.y - was.1).abs() < 0.01;
+                    if !stuck || (s.x - piece.pose.x).hypot(s.y - piece.pose.y) > 16.0 {
+                        return true;
+                    }
                 }
                 s.look = (piece.pose.x, piece.pose.y);
                 if s.timer == 0 {

@@ -1337,6 +1337,73 @@ impl Game {
     }
 
     /// The nearest of the dead within `reach` of `from`.
+    /// Works out again, when the buildings have changed, which squares of
+    /// the map lie within RAIDER_REACH of one (sites too): where raiders on
+    /// guard ride by themselves.
+    fn keep_town_reach(&mut self) {
+        let mark = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b.pose.x, b.pose.y))).fold(0u64, |h, (i, x, y)| {
+            (h ^ (i as u64) ^ (x.to_bits() as u64) << 21 ^ (y.to_bits() as u64) << 42).wrapping_mul(0x100_0000_01B3)
+        });
+        if self.town_reach.0 == Some(mark) {
+            return;
+        }
+        let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
+        // The squares with a building, then each of those spread round.
+        let mut built = vec![false; w * w];
+        for b in self.buildings.iter().flatten() {
+            let (x, y) = ((b.pose.x / sq) as usize, (b.pose.y / sq) as usize);
+            if x < w && y < w {
+                built[y * w + x] = true;
+            }
+        }
+        let mut near = vec![false; w * w];
+        let r = (RAIDER_REACH / sq).ceil() as i32;
+        for k in (0..w * w).filter(|&k| built[k]) {
+            let (bx, by) = ((k % w) as i32, (k / w) as i32);
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    let (x, y) = (bx + dx, by + dy);
+                    if (dx * dx + dy * dy) as f32 * sq * sq <= RAIDER_REACH * RAIDER_REACH && x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < w {
+                        near[y as usize * w + x as usize] = true;
+                    }
+                }
+            }
+        }
+        self.town_reach = (Some(mark), near);
+    }
+
+    /// The nearest of the dead to `from` among those near the town
+    /// (`keep_town_reach`): what raiders on guard ride out against.
+    fn raid_quarry(&self, from: (f32, f32)) -> Option<(f32, f32)> {
+        let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
+        let near = |x: f32, y: f32| x >= 0.0 && y >= 0.0 && self.town_reach.1.get((y / sq) as usize * w + (x / sq) as usize).copied().unwrap_or(false) && ((x / sq) as usize) < w;
+        self.skeletons.iter().map(|d| (d.x, d.y)).filter(|d| near(d.0, d.1)).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
+    }
+
+    /// A raider with an empty quiver rides back alone for more: to their
+    /// camp's kitchen tent or their own stable if either has arrows, else
+    /// the nearest store that does; with none anywhere, home to the stable
+    /// to wait for some (`call_out` keeps them in till they have arrows).
+    fn ride_for_arrows(&mut self, s: &mut Soldier) {
+        let quiver = |b: &Building| b.built && Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0);
+        let has = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(quiver);
+        let store = self.kitchen_of(s.company).filter(|&i| has(i)).or(Some(s.garrison).filter(|&g| has(g))).or_else(|| {
+            let stores = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.kind().is_store() && !crew_post(b.kind()) && quiver(b)).map(|b| (i as u16, b.door_px())));
+            stores.min_by(|a, b| (a.1 .0 - s.x).hypot(a.1 .1 - s.y).total_cmp(&(b.1 .0 - s.x).hypot(b.1 .1 - s.y))).map(|(i, _)| i)
+        });
+        let Some(store) = store else {
+            let g = s.garrison;
+            return self.route_soldier(s, g);
+        };
+        let Some(door) = self.buildings[store as usize].as_ref().map(|b| b.door_px()) else { return };
+        let mut path = std::mem::take(&mut s.path);
+        let routed = self.fields.get(store as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));
+        if !routed {
+            path.clear();
+        }
+        (s.path, s.next, s.duty, s.store) = (path, 0, Duty::Refill, store);
+    }
+
     pub(super) fn quarry(&self, reach: f32, from: (f32, f32)) -> Option<(f32, f32)> {
         self.skeletons.iter().map(|d| (d.x, d.y)).filter(|d| (d.0 - from.0).hypot(d.1 - from.1) < reach).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
     }
@@ -1350,6 +1417,9 @@ impl Game {
     /// to its post.
     fn step_companies(&mut self) {
         let index: std::collections::HashMap<u32, usize> = self.soldiers.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
+        if self.companies.iter().any(|c| c.arm == Arm::Raider) {
+            self.keep_town_reach();
+        }
         let mut k = 0;
         while k < self.companies.len() {
             let c = &mut self.companies[k];
@@ -1373,9 +1443,12 @@ impl Game {
                 k += 1;
                 continue;
             }
+            // Raiders on guard ride out against the dead anywhere near the town.
+            let raid = c.arm == Arm::Raider && c.order == Order::Guard;
             if !c.formed {
                 // At home: out against the dead that come near.
-                if let Some(d) = self.quarry(GUARD_REACH, door) {
+                let near = if raid { self.raid_quarry(door) } else { self.quarry(GUARD_REACH, door) };
+                if let Some(d) = near {
                     let c = &mut self.companies[k];
                     let (dx, dy) = (d.0 - door.0, d.1 - door.1);
                     let l = dx.hypot(dy).max(0.01);
@@ -1394,7 +1467,9 @@ impl Game {
             }
             let c = &self.companies[k];
             let (order, out, post, anchor) = (c.order, c.out, c.post, c.anchor);
-            let target = if !out {
+            let target = if raid {
+                self.raid_quarry(anchor)
+            } else if !out {
                 self.quarry(GUARD_REACH, door)
             } else {
                 match order {
@@ -1415,10 +1490,9 @@ impl Game {
             let pace = members.iter().map(|s| s.speed()).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * COMPANY_PACE;
             let spears = members.iter().any(|s| s.arm.front());
             // Mounted bowmen alone keep their distance; raiders among them
-            // charge once none has an arrow left.
+            // charge only when cornered.
             let riders = members.iter().all(|s| s.arm.mounted() && s.arm.bow());
             let raiders = members.iter().any(|s| s.arm == Arm::Raider);
-            let empty = members.iter().filter(|s| s.arm == Arm::Raider).all(|s| s.arrows == 0);
             let Some(target) = target else {
                 // Nothing to fight: to its post - to stand there, or in.
                 let c = &mut self.companies[k];
@@ -1456,24 +1530,32 @@ impl Game {
                 k += 1;
                 continue;
             }
-            if raiders && empty {
-                self.companies[k].charging = true;
+            // (Raiders put the sword away once the dead are no longer close.)
+            if raiders && !holding && d >= KEEP_OFF {
+                self.companies[k].charging = false;
             }
             let charging = self.companies[k].charging;
             let hold = if spears || charging { SPEAR_REACH + 3.0 } else { BOW_RANGE * 0.7 };
             self.companies[k].facing = (dx / d, dy / d);
             if holding {
-            } else if riders && !charging && d < KEEP_OFF {
-                // Too close: fall back, away from them - unless there is no
-                // way back (water, a building, the edge), and then raiders charge.
-                let back = (anchor.0 - dx / d * KEEP_OFF, anchor.1 - dy / d * KEEP_OFF);
+            } else if riders && d < KEEP_OFF {
+                // Too close: fall back, away from them - straight back, or
+                // aslant, or to the side - unless there is no way back at all
+                // (water, buildings, the edge), and then raiders charge in
+                // with the sword, till there is ground behind again.
                 let c = CELL as f32;
                 let open = |p: (f32, f32)| self.nav.cost_at((p.0 / c).floor() as i32, (p.1 / c).floor() as i32) > 0;
-                let mid = (anchor.0 - dx / d * KEEP_OFF / 2.0, anchor.1 - dy / d * KEEP_OFF / 2.0);
-                if open(back) && open(mid) {
+                let (ux, uy, h) = (-dx / d, -dy / d, std::f32::consts::FRAC_1_SQRT_2);
+                let ways = [(ux, uy), ((ux - uy) * h, (ux + uy) * h), ((ux + uy) * h, (uy - ux) * h), (-uy, ux), (uy, -ux)];
+                let back = ways.into_iter().map(|(wx, wy)| ((anchor.0 + wx * KEEP_OFF, anchor.1 + wy * KEEP_OFF), (anchor.0 + wx * KEEP_OFF / 2.0, anchor.1 + wy * KEEP_OFF / 2.0))).find(|&(to, mid)| open(to) && open(mid));
+                if let Some((back, _)) = back {
+                    self.companies[k].charging = false;
                     self.advance(k, back, pace);
                 } else if raiders {
                     self.companies[k].charging = true;
+                    if d > SPEAR_REACH + 3.0 {
+                        self.advance(k, target, pace);
+                    }
                 }
             } else if d > hold {
                 self.advance(k, target, pace);
@@ -1495,6 +1577,17 @@ impl Game {
             };
             match duty {
                 Duty::Garrison if !drilling => {
+                    // (A raider home with an empty quiver stays in till the
+                    // stable has arrows for it.)
+                    if self.soldiers[i].arm == Arm::Raider && self.soldiers[i].arrows == 0 {
+                        let mut all = std::mem::take(&mut self.soldiers);
+                        self.fill_quiver(&mut all[i], g);
+                        let empty = all[i].arrows == 0;
+                        self.soldiers = all;
+                        if empty {
+                            continue;
+                        }
+                    }
                     let Some(door) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { continue };
                     let mut path = std::mem::take(&mut self.soldiers[i].path);
                     let field = self.fields.get(g as usize).and_then(|f| f.as_ref());
@@ -1754,6 +1847,11 @@ impl Game {
             let g = s.garrison;
             return self.route_soldier(s, g);
         };
+        // A raider with an empty quiver rides back alone for more - unless
+        // their company is cornered and in with the sword.
+        if s.arm == Arm::Raider && s.arrows == 0 && !(s.sword && self.companies[k].charging) {
+            return self.ride_for_arrows(s);
+        }
         // Their camp: work on it, to bed in it, or on watch round it.
         let mut watch = None;
         if let Some(ci) = self.camp_of(self.companies[k].id) {
@@ -1796,10 +1894,10 @@ impl Game {
         }
         // Up on a wall, a bowman sees and shoots further.
         let on_wall = s.up.is_some();
-        // A raider shoots while the company keeps its distance, else draws
-        // the sword - one without a sword yet only shoots, refilling as a
-        // horse archer does.
-        let sword = s.arm == Arm::Raider && s.sword && (company.charging || s.arrows == 0);
+        // A raider shoots while the company keeps its distance, and draws
+        // the sword only when it is cornered - one without a sword yet only
+        // shoots.
+        let sword = s.arm == Arm::Raider && s.sword && company.charging;
         let reach = match s.arm {
             Arm::Spear | Arm::Cavalry => SPEAR_REACH,
             Arm::Sword => SWORD_REACH,

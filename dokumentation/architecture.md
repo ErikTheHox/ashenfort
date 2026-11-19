@@ -1021,6 +1021,18 @@ bow range of the anchor are faced), musters, and advances the anchor by its flow
 of its slowest - or, with nothing to fight, back to its post, and in if it is not out
 (`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
 
+**Raiders** (2026-11-19): a raider company on `Guard` picks its target with `raid_quarry`, at
+home and out: the nearest of the dead lying in `Game::town_reach`, the `TOWN_SQUARE` (64 px)
+squares within `RAIDER_REACH` of any building or site. `keep_town_reach` works it out again only
+when the buildings change (a mark folded from every building's index and position, checked each
+tick while a raider company exists), so it is the same after a save is loaded. Closer than
+`KEEP_OFF`, mounted bowmen fall back straight, aslant or sideways, the first way open; raiders
+with none open are `charging` (the sword, `fight`) until a way opens or the dead are no longer
+close. A raider whose quiver is empty and who is not charging leaves the line
+(`ride_for_arrows`: `Duty::Refill` to the kitchen tent, the stable or the nearest store with
+arrows, routed by that building's field; with none, home), and `call_out` keeps an empty
+raider at home until the stable fills the quiver.
+
 The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Disband` and
 `Rally` (a garrison's rally point, `Building::rally`; `Game::rally_of` falls back to the spawn
 point and then to a point out before the door). An order to a company at home calls it out to
