@@ -35,6 +35,9 @@ pub enum DeadKind {
     /// Carrion crows: flying over anything, pecking at the living out of
     /// doors; only arrows and bolts reach them.
     Crow,
+    /// Walks behind its raid raising the fallen as skeletons, keeping away
+    /// from soldiers; fights no one.
+    Necromancer,
 }
 
 impl DeadKind {
@@ -75,6 +78,7 @@ impl Skeleton {
             DeadKind::Giant => GIANT_HP,
             DeadKind::Hound => HOUND_HP,
             DeadKind::Crow => CROW_HP,
+            DeadKind::Necromancer => NECRO_HP,
         };
         Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0) }
     }
@@ -124,6 +128,20 @@ impl Game {
         for k in 0..self.crows_in(self.raids_sent) {
             raise(self, k, 8.0, DeadKind::Crow);
         }
+        // The necromancers at the very back.
+        for k in 0..self.necros_in(self.raids_sent) {
+            raise(self, k, 20.0, DeadKind::Necromancer);
+        }
+    }
+
+    /// How many necromancers raid `wave` (the first is 1) brings: none
+    /// before NECROS_FROM, then one, one more every NECROS_EVERY raids, up
+    /// to NECROS_MOST.
+    pub fn necros_in(&self, wave: u32) -> u32 {
+        if wave < NECROS_FROM {
+            return 0;
+        }
+        (1 + (wave - NECROS_FROM) / NECROS_EVERY).min(NECROS_MOST)
     }
 
     /// How many carrion crows raid `wave` (the first is 1) brings: none
@@ -333,6 +351,8 @@ impl Game {
         }
         skeletons.retain(|s| s.hp > 0);
         self.slain += (before - skeletons.len()) as u32;
+        // (And those a necromancer raised this tick.)
+        skeletons.append(&mut self.skeletons);
         self.skeletons = skeletons;
     }
 
@@ -340,16 +360,20 @@ impl Game {
         if s.kind.flies() {
             return self.fly(s);
         }
+        let necro = s.kind == DeadKind::Necromancer;
+        if necro && self.conjure(s) {
+            return;
+        }
         let (giant, hound) = (s.kind == DeadKind::Giant, s.kind == DeadKind::Hound);
         let (swing, reach) = match s.kind {
             DeadKind::Giant => (GIANT_SWING, GIANT_REACH),
             DeadKind::Hound => (HOUND_BITE, STRIKE_REACH),
-            DeadKind::Skeleton | DeadKind::Crow => (STRIKE_TICKS, STRIKE_REACH),
+            DeadKind::Skeleton | DeadKind::Crow | DeadKind::Necromancer => (STRIKE_TICKS, STRIKE_REACH),
         };
         s.wait = s.wait.saturating_sub(1);
         // (A blade flashes past; a club is brought down over a third of the swing.)
         s.striking = s.wait > swing - if giant { GIANT_SWING / 3 } else { 6 };
-        if (self.clock.tick + s.id as u64).is_multiple_of(10) {
+        if (self.clock.tick + s.id as u64).is_multiple_of(10) && !necro {
             s.prey = self.nearest_prey(s.x, s.y, if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, false);
         }
         let at = match s.prey {
@@ -406,6 +430,7 @@ impl Game {
                 return;
             }
         } else if !hound
+            && !necro
             && s.wait == 0
             && let Some(b) = self.building_beside(s.x, s.y, false)
         {
@@ -435,6 +460,43 @@ impl Game {
         } else if hound {
             self.prowl(s, ((tx - s.x) / d, (ty - s.y) / d));
         }
+    }
+
+    /// A necromancer's tick, when it has something to do: away from a
+    /// soldier come near; else to the nearest of the fallen lying within
+    /// NECRO_SEEK, and once within NECRO_REACH, raising it as a skeleton
+    /// every NECRO_RAISE ticks. False with nothing to do: it walks on with
+    /// its raid.
+    fn conjure(&mut self, s: &mut Skeleton) -> bool {
+        s.wait = s.wait.saturating_sub(1);
+        // (Its staff up for a while after each one it raises.)
+        s.striking = s.wait > NECRO_RAISE - 40;
+        let near = self.soldiers.iter().filter(|m| m.visible() && m.up.is_none()).map(|m| (m.x, m.y, (m.x - s.x).hypot(m.y - s.y))).filter(|m| m.2 < NECRO_KEEP_OFF).min_by(|a, b| a.2.total_cmp(&b.2));
+        if let Some((mx, my, d)) = near {
+            let d = d.max(0.01);
+            let away = (s.x + (s.x - mx) / d * 10.0, s.y + (s.y - my) / d * 10.0);
+            self.shamble(s, away);
+            s.look = (mx, my);
+            return true;
+        }
+        let body = self.bodies.iter().enumerate().map(|(k, b)| (k, (b.x, b.y))).filter(|&(_, p)| !self.brought(p)).map(|(k, p)| (k, p, (p.0 - s.x).hypot(p.1 - s.y))).filter(|b| b.2 < NECRO_SEEK).min_by(|a, b| a.2.total_cmp(&b.2));
+        let Some((k, at, d)) = body else { return false };
+        s.look = at;
+        if d > NECRO_REACH {
+            self.shamble(s, at);
+            return true;
+        }
+        if s.wait == 0 {
+            s.wait = NECRO_RAISE;
+            self.bodies.swap_remove(k);
+            let id = self.next_skeleton;
+            self.next_skeleton += 1;
+            let mut risen = Skeleton::new(id, at.0, at.1, DeadKind::Skeleton);
+            risen.look = (s.x, s.y);
+            self.skeletons.push(risen);
+            self.hear(Noise::Bones, at.0, at.1);
+        }
+        true
     }
 
     /// A carrion crow's tick: at the living it sees out of doors (soldiers
@@ -511,6 +573,7 @@ impl Game {
             DeadKind::Hound => HOUND_SPEED,
             DeadKind::Skeleton => SKELETON_SPEED,
             DeadKind::Crow => CROW_SPEED,
+            DeadKind::Necromancer => SKELETON_SPEED,
         };
         walk * self.climb_pace(s.x, s.y)
     }

@@ -189,7 +189,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 175 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 176 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -347,7 +347,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 149. A household unhappy two seasons stays while one of the dead is on the map, then packs up and walks out once it is gone; the house is left empty, taking in nobody meanwhile; one packing up, kept by the dead and happy again meanwhile, stays.
 150. Carrion crows come from the fifth raid; one flies straight in over a wall's ditch to the soldiers on it; among a company spears cannot touch it, and the bowmen's arrows bring it down.
 151. The top bar's day: yesterday's change in gold, and the town's average contentment and how many houses go without each need, as its houses have them.
-152. A clay pit is refused away from water and the villagers mark theirs at the bank nearest the town; it digs clay, the tile kiln fires it into roof tiles, and a shingled house earning its tiles gets all ten and goes up to tier 3 under tiles.
+152. A necromancer comes from the eighth raid; it walks to the fallen lying near and raises them as skeletons one at a time, and steps away from soldiers come near.
+153. A clay pit is refused away from water and the villagers mark theirs at the bank nearest the town; it digs clay, the tile kiln fires it into roof tiles, and a shingled house earning its tiles gets all ten and goes up to tier 3 under tiles.
 
 ## Measured performance
 

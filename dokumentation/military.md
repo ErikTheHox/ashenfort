@@ -273,6 +273,13 @@ other castle-building games; the rules are our own.
   90 px out. Spears, swords and lances cannot reach them: only arrows and bolts bring them down
   (one does), and only a company with bowmen in it goes after them. They burn nothing and leave
   the trader's carts alone.
+- **Necromancers** (since 2026-11-19) walk at the back of every raid from the eighth on: one, one
+  more every sixth raid, up to three. A necromancer walks at a skeleton's pace toward the fallen
+  lying within 400 px - the villagers and soldiers the dead have cut down, before the gravedigger
+  fetches them (those at a graveyard's gate are safe) - and from within 120 px raises one as a
+  skeleton every 300 ticks, its staff's green light flaring (and lighting the dark). It steps
+  away from any soldier within 70 px, fights no one and burns nothing, and takes 10 blows.
+  Raiders on guard ride for a necromancer near the town before any other of the dead.
 - **Giants** walk with the raids from the fourth on, by chance: each raid has two chances of
   one (a third every six raids), the chance growing from a quarter by a twentieth a raid up to
   nine in ten; several may come at once, and from the sixteenth raid on there is always at
