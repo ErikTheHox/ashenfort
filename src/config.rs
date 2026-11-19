@@ -280,6 +280,56 @@ pub const TRAVELLER_CHANCE: f32 = 0.7;
 /// that is short of food, in one that is fed, and what a tavern adds.
 pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 
+// --- The trader ------------------------------------------------------------------
+/// A trader's caravan (`sim::trader`) first comes on day TRADER_FIRST_DAY,
+/// then TRADER_DAYS after it last left, never in winter, setting out of a
+/// morning; it stays TRADER_STAY ticks (a day) and sets off home by day.
+pub const TRADER_FIRST_DAY: u32 = 3;
+pub const TRADER_DAYS: u32 = 6;
+pub const TRADER_STAY: u64 = DAY_TICKS as u64;
+/// Its horse carts, each pulling a wagon: CARAVAN_PAIRS_FIRST the first time,
+/// CARAVAN_PAIRS_MAX at most. A pair takes CARAVAN_GAP of the road (horse,
+/// cart and wagon, and the gap to the next) and drives at CARAVAN_SPEED, a
+/// horse cart's pace. It camps in a ring of its wagons - its radius at least
+/// CARAVAN_RING_MIN, room for the whole train - on ground beside its road,
+/// with nothing of the town's within CARAVAN_CLEAR of the ring.
+pub const CARAVAN_PAIRS_FIRST: u8 = 3;
+pub const CARAVAN_PAIRS_MAX: u8 = 10;
+pub const CARAVAN_GAP: f32 = 34.0;
+pub const CARAVAN_SPEED: f32 = NPC_SPEED * HORSE_CART_PACE;
+pub const CARAVAN_RING_MIN: f32 = 24.0;
+pub const CARAVAN_CLEAR: f32 = 16.0;
+/// What the trader buys from the town (the town sells), and what it sells to
+/// the town. It pays PRICE for what it buys, and asks PRICE and half again
+/// (at least one more) for what it sells.
+pub const TRADE_SELLS: [crate::sim::npc::Cargo; 16] = {
+    use crate::sim::npc::Cargo::*;
+    [Swords, Spears, Bows, Shields, LeatherArmour, Mail, Arrows, WoodArrows, Bolts, Clothes, Barrels, Carts, HorseCarts, Tools, Ale, Yarn]
+};
+pub const TRADE_BUYS: [crate::sim::npc::Cargo; 9] = {
+    use crate::sim::npc::Cargo::*;
+    [Leather, Iron, Stone, Coal, Swords, Spears, Bows, Shields, Arrows]
+};
+/// What each pair of its carts brings to sell, in `TRADE_BUYS` order.
+pub const CARAVAN_WARES: [u32; 9] = [10, 10, 20, 20, 3, 3, 3, 3, 30];
+/// Its yard at the camp holds TRADE_YARD of any good. The next caravan
+/// brings a pair more if this one traded TRADE_GROW units a pair or more,
+/// a pair fewer if under TRADE_SHRINK (CARAVAN_PAIRS_FIRST to
+/// CARAVAN_PAIRS_MAX).
+pub const TRADE_YARD: u32 = 400;
+/// The trade panel changes an order TRADE_STEP at a time, up to TRADE_MOST.
+pub const TRADE_STEP: u32 = 10;
+pub const TRADE_MOST: u32 = 990;
+pub const TRADE_GROW: u32 = 20;
+pub const TRADE_SHRINK: u32 = 5;
+/// The trader's price for a good it sells to the town.
+pub const fn trader_price(cargo: usize) -> u32 {
+    PRICE[cargo] + if PRICE[cargo] / 2 > 1 { PRICE[cargo] / 2 } else { 1 }
+}
+/// It looks for the ground with fewest trees out to CARAVAN_REACH along its
+/// road beyond the first with room (stopping at the first with none).
+pub const CARAVAN_REACH: f32 = 600.0;
+
 // --- Market, mill, bakery and dock ----------------------------------------------
 /// Markets hand out food and water to the houses around them. Villagers
 /// found one for every MARKET_PEOPLE of them, in a neighbourhood with none
@@ -293,7 +343,7 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
 pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
-pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6];
+pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
 /// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
@@ -392,6 +442,22 @@ pub const ALE_CHEER: f32 = 0.1;
 /// In winter, when the fields lie under snow, farmers spin yarn in the barn:
 /// a unit of hemp into a unit of yarn every SPIN_TICKS.
 pub const SPIN_TICKS: u32 = 240;
+
+// --- Clothing (`dokumentation/clothing-plan.md`) ------------------------------
+/// A weaver weaves 2 yarn into a set of clothes in WEAVE_TICKS.
+pub const WEAVE_TICKS: u32 = 480;
+/// A set of clothes lasts CLOTHES_DAYS; newcomers arrive in clothes as good.
+pub const CLOTHES_DAYS: i32 = 2 * YEAR_DAYS as i32;
+/// A weaver works while the stores hold fewer clothes than the people who
+/// will have nothing warm to wear by spring, and CLOTHES_KEEP more.
+pub const CLOTHES_KEEP: u32 = 10;
+/// In winter, with nothing warm to wear, a villager walks at COLD_PACE and
+/// gains COLD_UNDRESSED more cold each cold night.
+pub const COLD_PACE: f32 = 0.8;
+pub const COLD_UNDRESSED: u8 = 1;
+/// Villagers found a weaver once the stores hold WEAVER_YARN yarn and
+/// someone will have nothing warm to wear by spring.
+pub const WEAVER_YARN: u32 = 10;
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;
@@ -860,17 +926,17 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 36;
+pub const GOODS: usize = 38;
 /// What the town hall can hold, and what each warehouse adds: food, wood,
 /// stone, coal, iron, hemp, hops, honey, meat, milk, hides, grain, flour,
 /// bread, tools, yarn, water, fish, potatoes, barley, ale, hay, barrels,
 /// carts, horse carts; bows, sheaves of arrows, spears, shields, leather
-/// armour, iron armour, swords, sheaves of wooden arrows, iron ore; leather. What is brought in
+/// armour, iron armour, swords, sheaves of wooden arrows, iron ore; leather, bolts, wool, clothes. What is brought in
 /// beyond that is lost. The town hall keeps only food (forage, fish,
 /// potatoes, grain, flour, bread, meat, milk, honey), barley, water, and the
 /// barrels the food is kept in: materials go to the yards and warehouses.
-pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80, 20];
+pub const HALL_STORE: [u32; GOODS] = [1000, 0, 0, 0, 0, 0, 0, 40, 150, 80, 0, 800, 100, 300, 0, 0, 200, 200, 600, 300, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 200, 100, 80, 600, 100, 200, 40, 80, 200, 200, 600, 300, 150, 100, 60, 10, 6, 20, 30, 20, 20, 20, 20, 20, 30, 100, 80, 20, 80, 80];
 /// A storage yard holds anything but what spoils (food, meat, milk, bread,
 /// fish) and water, in crates in YARD_SQUARES squares of YARD_SQUARE space.
 /// Wood, stone, coal and iron ore each take whole squares of their own (as many
@@ -890,7 +956,7 @@ pub const REMOTE_HOME_NEAR: f32 = 120.0;
 /// A storehouse holds a third of what a warehouse does (rounded up).
 pub const STOREHOUSE_SHARE: u32 = 3;
 pub const YARD_SQUARE: u32 = 100;
-pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2];
+pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2, 1, 1];
 /// What one square of a yard holds of each good (0: not kept in a yard).
 pub const fn yard_room(cargo: usize) -> u32 {
     if YARD_SIZE[cargo] == 0 { 0 } else { YARD_SQUARE / YARD_SIZE[cargo] }

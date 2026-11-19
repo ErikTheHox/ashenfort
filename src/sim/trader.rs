@@ -1,0 +1,413 @@
+//! The trader (`dokumentation/trader-plan.md`). A caravan of horse carts,
+//! each pulling a second wagon, comes in by one of the old roads every
+//! TRADER_DAYS, out of winter; it camps on the first open ground along its
+//! road outside the town - its wagons driven once round in a ring, a fire
+//! and two tents inside - and its people lodge at the tavern. After
+//! TRADER_STAY it drives out the way it came. The whole train follows one
+//! path from the map's edge and back, at a horse cart's pace: nothing jumps.
+//!
+//! Trading is by the town's standing orders (`Command::Trade`): of each good
+//! the trader takes (`TRADE_SELLS`), keep so many and sell the rest; of each
+//! it brings (`TRADE_BUYS`), buy up to so many. Its yard at the camp gathers
+//! what is for sale - haulers bring it - and the trader pays as it comes;
+//! what the town buys is unloaded there, paid for, and the haulers carry it
+//! off. The yard stays after the trader has gone, until it is empty.
+
+use super::Game;
+use super::building::{Flow, Kind, Pose};
+use super::npc::Cargo;
+use super::camp::ROUND;
+use crate::config::*;
+use crate::time::WINTER;
+use crate::world::*;
+
+/// The caravan on its way, camped, or going home.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct Caravan {
+    /// Horse carts, each pulling a wagon.
+    pub pairs: u8,
+    /// The way it drives: in by its road to where it turns off, once round
+    /// its ring - and, once it sets off home, back out the same road.
+    pub path: Vec<(f32, f32)>,
+    /// How far along the path each of its points is.
+    lengths: Vec<f32>,
+    /// How far along the path the first horse is, and where it stops.
+    pub along: f32,
+    stop: f32,
+    /// The camp's middle, and the ring's radius.
+    pub centre: (f32, f32),
+    pub radius: f32,
+    /// How many of the path's points lead in, up to where it turns off.
+    inbound: usize,
+    /// The tick it sets off home once camped (0 until it has camped), and
+    /// whether it is on its way home.
+    pub leaves: u64,
+    pub going: bool,
+    /// The fire and the tents pitched at its camp.
+    pitched: Vec<u16>,
+    /// What it brought to sell and has left, in `TRADE_BUYS` order; and how
+    /// much it has traded, either way.
+    pub wares: Vec<u32>,
+    pub traded: u32,
+}
+
+impl Caravan {
+    /// From the first horse's nose to the last wagon's tail, and the gap.
+    pub fn length(&self) -> f32 {
+        self.pairs as f32 * CARAVAN_GAP
+    }
+
+    pub fn camped(&self) -> bool {
+        self.leaves > 0 && !self.going
+    }
+
+    /// The point `d` along its path, and the step on from it (the way it
+    /// heads); None before the start (still beyond the map's edge) or past
+    /// the end (gone over it).
+    pub fn at(&self, d: f32) -> Option<((f32, f32), (f32, f32))> {
+        let last = *self.lengths.last()?;
+        if !(0.0..=last).contains(&d) || self.path.len() < 2 {
+            return None;
+        }
+        let k = self.lengths.partition_point(|&l| l <= d).clamp(1, self.path.len() - 1);
+        let (a, b) = (self.path[k - 1], self.path[k]);
+        let t = (d - self.lengths[k - 1]) / (self.lengths[k] - self.lengths[k - 1]).max(1e-3);
+        Some(((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), (b.0 - a.0, b.1 - a.1)))
+    }
+
+    fn measure(&mut self) {
+        let mut total = 0.0;
+        self.lengths = (0..self.path.len())
+            .map(|k| {
+                if k > 0 {
+                    let (a, b) = (self.path[k - 1], self.path[k]);
+                    total += (b.0 - a.0).hypot(b.1 - a.1);
+                }
+                total
+            })
+            .collect();
+    }
+}
+
+impl Game {
+    /// Every tick: a caravan due sets out of a morning; one on the road
+    /// drives on; one come to the end of its ring camps; one camped long
+    /// enough sets off home by day; one gone over the edge is done with.
+    pub(super) fn keep_caravan(&mut self) {
+        let day = self.clock.day();
+        let morning = self.daytime(0.05..0.4);
+        let by_day = self.daytime(0.0..0.6);
+        // Its yard, once it has gone and the haulers have emptied it, is taken down.
+        if self.caravan.is_none()
+            && self.clock.tick % 100 == 37
+            && let Some(y) = self.trader_yard
+        {
+            let gone = self.buildings.get(y as usize).and_then(|b| b.as_ref()).is_none_or(|b| !b.trade || b.goods.iter().all(|&n| n == 0));
+            if gone {
+                if let Some(p) = self.buildings.get(y as usize).and_then(|b| b.as_ref()).filter(|b| b.trade).map(|b| b.pose) {
+                    let _ = self.bulldoze(p.x, p.y);
+                }
+                self.trader_yard = None;
+            }
+        }
+        let Some(c) = self.caravan.as_mut() else {
+            if day >= self.trader_day && morning && self.hall_built() && !self.set_out() {
+                // (In winter, or with no road it can take: tomorrow, then.)
+                self.trader_day = day + 1;
+            }
+            return;
+        };
+        c.along = (c.along + CARAVAN_SPEED).min(c.stop);
+        if c.along < c.stop {
+            return;
+        }
+        if c.going {
+            // The next brings a pair more if this one traded well, a pair
+            // fewer if hardly at all.
+            let (pairs, traded) = (c.pairs as u32, c.traded);
+            self.trader_pairs = if traded >= pairs * TRADE_GROW {
+                self.trader_pairs + 1
+            } else if traded < pairs * TRADE_SHRINK {
+                self.trader_pairs.saturating_sub(1)
+            } else {
+                self.trader_pairs
+            }
+            .clamp(CARAVAN_PAIRS_FIRST, CARAVAN_PAIRS_MAX);
+            self.caravan = None;
+            self.trader_day = day + TRADER_DAYS;
+            self.trader_visits += 1;
+        } else if c.camped() {
+            let leave = self.clock.tick >= c.leaves && by_day;
+            if self.clock.tick % 20 == 7 {
+                self.trade();
+            }
+            if leave {
+                self.break_trader_camp();
+            }
+        } else if c.leaves == 0 {
+            self.make_trader_camp();
+        }
+    }
+
+    /// A caravan sets out from one of the old roads' gates, if one leads to
+    /// the town and has open ground for a camp along it. False if not, or
+    /// in winter.
+    fn set_out(&mut self) -> bool {
+        if self.clock.season() == WINTER {
+            return false;
+        }
+        let pairs = self.trader_pairs;
+        let radius = (pairs as f32 * CARAVAN_GAP / 6.2 + 2.0).max(CARAVAN_RING_MIN);
+        let roads = self.world.roads();
+        let first = self.rng.below(roads);
+        for r in 0..roads {
+            let gate = self.world.gate((first + r) % roads);
+            let mut path = Vec::new();
+            let routed = self.far.as_ref().is_some_and(|f| f.reaches(gate.0, gate.1) && self.nav.route(f, gate, self.centre(), false, 0x7AD3, 0.0, &mut path));
+            if !routed {
+                continue;
+            }
+            path.insert(0, gate);
+            let Some((k, centre)) = self.trader_ground(&path, radius) else { continue };
+            path.truncate(k + 1);
+            let inbound = path.len();
+            // Off the road onto the ring at its point nearest the road, and
+            // once round (the ring's points from the 16 ways round).
+            let p = path[k];
+            let entry = (0..16).min_by(|&a, &b| {
+                let d = |i: usize| (centre.0 + ROUND[i].0 * radius - p.0).hypot(centre.1 + ROUND[i].1 * radius - p.1);
+                d(a).total_cmp(&d(b))
+            });
+            let entry = entry.unwrap_or(0);
+            path.extend((0..=16).map(|s| {
+                let (ux, uy) = ROUND[(entry + s) % 16];
+                (centre.0 + ux * radius, centre.1 + uy * radius)
+            }));
+            let wares = CARAVAN_WARES.iter().map(|&n| n * pairs as u32).collect();
+            let mut c = Caravan { pairs, path, lengths: Vec::new(), along: 0.0, stop: 0.0, centre, radius, inbound, leaves: 0, going: false, pitched: Vec::new(), wares, traded: 0 };
+            c.measure();
+            c.stop = c.lengths.last().copied().unwrap_or(0.0);
+            self.caravan = Some(c);
+            return true;
+        }
+        false
+    }
+
+    /// Where along its road the caravan camps: going out from the town, from
+    /// the first ground beside the road with room for a ring of `radius`,
+    /// out to CARAVAN_REACH along the road, the one with fewest trees (the
+    /// first with none) - its place on the path, and the ring's middle.
+    fn trader_ground(&self, path: &[(f32, f32)], radius: f32) -> Option<(usize, (f32, f32))> {
+        let farms: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Farm).map(|b| (b.pose.x, b.pose.y)).collect();
+        let (mut best, mut out): (Option<(u32, usize, (f32, f32))>, f32) = (None, 0.0);
+        for k in (1..path.len()).rev() {
+            if best.is_some() {
+                out += (path[k].0 - path[k + 1].0).hypot(path[k].1 - path[k + 1].1);
+                if out > CARAVAN_REACH {
+                    break;
+                }
+            }
+            if k % 2 == 1 {
+                continue;
+            }
+            let p = path[k];
+            for off in [radius + 10.0, radius + 26.0] {
+                for (ux, uy) in ROUND.iter().step_by(2) {
+                    let at = ((p.0 + ux * off).floor() + 0.5, (p.1 + uy * off).floor() + 0.5);
+                    let farmed = farms.iter().any(|f| (f.0 - at.0).hypot(f.1 - at.1) < FIELD_RADIUS_MAX as f32 + radius);
+                    if farmed || !self.open_ring(at, radius) || !self.clear_walk(p, at) {
+                        continue;
+                    }
+                    let trees = self.trees_in(at, radius + 6.0);
+                    if best.is_none_or(|b| trees < b.0) {
+                        best = Some((trees, k, at));
+                    }
+                    if trees == 0 {
+                        return Some((k, at));
+                    }
+                }
+            }
+        }
+        best.map(|(_, k, at)| (k, at))
+    }
+
+    /// Crown pixels within `r` of `at`, counted every third pixel.
+    fn trees_in(&self, at: (f32, f32), r: f32) -> u32 {
+        let w = &self.world;
+        let r = r as i32;
+        let mut trees = 0;
+        for dy in (-r..=r).step_by(3) {
+            for dx in (-r..=r).step_by(3) {
+                let (x, y) = (at.0 as i32 + dx, at.1 as i32 + dy);
+                if dx * dx + dy * dy <= r * r && w.inside(x, y) && w.canopy[w.idx(x as usize, y as usize)] != 0 {
+                    trees += 1;
+                }
+            }
+        }
+        trees
+    }
+
+    /// Ground for a ring of `radius` at `at`: walkable, nothing built,
+    /// sown or worn into a path on it, and nothing of the town's within
+    /// CARAVAN_CLEAR of the ring. (Trees may stand: the wagons stand among them.)
+    fn open_ring(&self, at: (f32, f32), radius: f32) -> bool {
+        let w = &self.world;
+        let (r, clear) = ((radius + 6.0) as i32, (radius + CARAVAN_CLEAR) as i32);
+        for dy in (-clear..=clear).step_by(3) {
+            for dx in (-clear..=clear).step_by(3) {
+                let d2 = dx * dx + dy * dy;
+                if d2 > clear * clear {
+                    continue;
+                }
+                let (x, y) = (at.0 as i32 + dx, at.1 as i32 + dy);
+                if !w.inside(x, y) {
+                    return false;
+                }
+                let i = w.idx(x as usize, y as usize);
+                if w.cover[i] != C_NONE {
+                    return false;
+                }
+                if d2 <= r * r && (w.ground[i] == G_ROAD || w.wear[i] >= 2 * WEAR_TRAMPLED || !self.open_px(x as f32 + 0.5, y as f32 + 0.5)) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Come round its ring: its yard set out in the middle (where trees
+    /// stand or not: it is crates on the ground), the fire lit and two tents
+    /// pitched inside the ring, its people off to the tavern, its stay begun.
+    fn make_trader_camp(&mut self) {
+        let Some(c) = self.caravan.as_ref() else { return };
+        let (centre, gate, pairs) = (c.centre, c.path[0], c.pairs);
+        // (The last trader's yard, if still standing, is the town's to empty.)
+        if let Some(old) = self.trader_yard.take()
+            && let Some(b) = self.buildings.get_mut(old as usize).and_then(|b| b.as_mut())
+        {
+            b.trade = false;
+            b.policy = [Flow::Empty; GOODS];
+        }
+        let yard = Pose { mirror: false, span: 0, kind: Kind::SmallYard, x: centre.0, y: centre.1 - 8.0, dx: 0.0, dy: 1.0 };
+        if let Ok(y) = self.place_built(yard) {
+            if let Some(b) = self.buildings[y as usize].as_mut() {
+                b.trade = true;
+                b.policy = [Flow::Empty; GOODS];
+            }
+            self.trader_yard = Some(y);
+        }
+        let centre = (centre.0, centre.1 + 8.0);
+        let fire = Pose { mirror: false, span: 0, kind: Kind::CampFire, x: centre.0, y: centre.1, dx: 0.0, dy: 1.0 };
+        let mut pitched = Vec::new();
+        // (Only where no tree stands: none is felled for them.)
+        let treeless = |game: &Game, p: &Pose| {
+            let mut clear = true;
+            p.pixels(0.0, |x, y, _, _| clear &= game.world.inside(x, y) && game.world.canopy[game.world.idx(x as usize, y as usize)] == 0);
+            clear
+        };
+        if let Some(f) = treeless(self, &fire).then(|| self.place_built(fire).ok()).flatten() {
+            if let Some(b) = self.buildings[f as usize].as_mut() {
+                b.heat = 1;
+                b.pose.set_heat(&mut self.world, 255);
+            }
+            pitched.push(f);
+        }
+        // (Either side of it: the fire's way out, to the south, kept clear.)
+        for i in [0, 8] {
+            let (ux, uy) = ROUND[i];
+            let at = ((centre.0 + ux * CAMP_RING_R).floor() + 0.5, (centre.1 + uy * CAMP_RING_R).floor() + 0.5);
+            let tent = Pose { mirror: false, span: 0, kind: Kind::Tent, x: at.0, y: at.1, dx: -ux, dy: -uy };
+            if let Some(t) = treeless(self, &tent).then(|| self.place_built(tent).ok()).flatten() {
+                pitched.push(t);
+            }
+        }
+        // Its people step down and go to the tavern for the night.
+        self.spawn_group(centre.0, centre.1, pairs as u32, Some(gate));
+        let leaves = self.clock.tick + TRADER_STAY;
+        if let Some(c) = self.caravan.as_mut() {
+            (c.pitched, c.leaves) = (pitched, leaves);
+        }
+    }
+
+    /// Off home: the camp struck, and the train drives on out of its ring
+    /// back down its road to the map's edge.
+    fn break_trader_camp(&mut self) {
+        let Some(pitched) = self.caravan.as_mut().map(|c| std::mem::take(&mut c.pitched)) else { return };
+        for b in pitched {
+            if let Some(p) = self.buildings.get(b as usize).and_then(|b| b.as_ref()).map(|b| b.pose) {
+                let _ = self.bulldoze(p.x, p.y);
+            }
+        }
+        if let Some(b) = self.trader_yard.and_then(|y| self.buildings.get_mut(y as usize)).and_then(|b| b.as_mut()) {
+            b.policy = [Flow::Empty; GOODS];
+        }
+        let Some(c) = self.caravan.as_mut() else { return };
+        let back: Vec<(f32, f32)> = c.path[..c.inbound].iter().rev().copied().collect();
+        c.path.extend(back);
+        c.measure();
+        c.stop = c.lengths.last().copied().unwrap_or(0.0) + c.length();
+        c.going = true;
+    }
+
+    /// The standing orders for a good: keep `keep` and sell the rest
+    /// (u32::MAX: none), buy up to `buy` (0: none) - never more than is kept.
+    pub(super) fn set_trade(&mut self, cargo: Cargo, keep: u32, buy: u32) -> Result<(), &'static str> {
+        let g = cargo as usize;
+        let keep = if TRADE_SELLS.contains(&cargo) { keep } else { u32::MAX };
+        let buy = if TRADE_BUYS.contains(&cargo) { buy.min(keep) } else { 0 };
+        (self.trade_keep[g], self.trade_buy[g]) = (keep, buy);
+        Ok(())
+    }
+
+    /// While camped, every so often: the trader takes what has been brought
+    /// to its yard for sale, past what the town keeps, and pays for it; it
+    /// unloads into the yard what the town buys, while the town is short of
+    /// it and has the gold, and is paid; and the yard is set to gather what
+    /// is to be sold and send off everything else.
+    fn trade(&mut self) {
+        let Some(y) = self.trader_yard.filter(|&y| self.buildings.get(y as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.trade)) else { return };
+        let mut traded = 0;
+        // What the town has of a good: in its stores, and in the hands of
+        // those carrying it between them.
+        let has = |game: &Game, c: Cargo| game.stock(c) + game.npcs.iter().filter(|n| n.carry > 0 && n.cargo == c).map(|n| n.carry as u32).sum::<u32>();
+        for c in TRADE_SELLS {
+            let g = c as usize;
+            let surplus = has(self, c).saturating_sub(self.trade_keep[g]);
+            let held = self.buildings[y as usize].as_ref().map_or(0, |b| b.goods[g]);
+            let sold = self.take(y, c, held.min(surplus));
+            self.tally(c, 0, sold);
+            self.coin += sold * PRICE[g];
+            traded += sold;
+        }
+        for (k, c) in TRADE_BUYS.into_iter().enumerate() {
+            let g = c as usize;
+            let price = trader_price(g);
+            let short = self.trade_buy[g].saturating_sub(has(self, c));
+            let left = self.caravan.as_ref().map_or(0, |cv| cv.wares[k]);
+            let n = short.min(left).min(self.coin / price);
+            let n = self.put(y, c, n);
+            self.tally(c, n, 0);
+            self.coin -= n * price;
+            if let Some(cv) = self.caravan.as_mut() {
+                cv.wares[k] -= n;
+            }
+            traded += n;
+        }
+        if let Some(cv) = self.caravan.as_mut() {
+            cv.traded += traded;
+        }
+        // Gather what is to be sold: the town has more than it keeps,
+        // counting what is already in the yard.
+        let policy: Vec<Flow> = Cargo::ALL
+            .iter()
+            .map(|&c| {
+                let g = c as usize;
+                let outside = has(self, c) - self.buildings[y as usize].as_ref().map_or(0, |b| b.goods[g]);
+                if TRADE_SELLS.contains(&c) && outside > self.trade_keep[g] { Flow::Pull } else { Flow::Empty }
+            })
+            .collect();
+        if let Some(b) = self.buildings[y as usize].as_mut() {
+            b.policy.copy_from_slice(&policy);
+        }
+    }
+}

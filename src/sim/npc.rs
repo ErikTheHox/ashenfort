@@ -132,6 +132,8 @@ enum Need {
     Food,
     /// Coal or wood for the house.
     Fuel,
+    /// A set of clothes to wear.
+    Clothes,
 }
 
 /// The goods of the village. The discriminant indexes the store capacities.
@@ -182,6 +184,10 @@ pub enum Cargo {
     Leather,
     /// Ballista bolts: heavy iron-headed shafts, made by the arrowsmith.
     Bolts,
+    /// Shorn from the sheep farm's flock (`dokumentation/clothing-plan.md`).
+    Wool,
+    /// A set of everyday clothes, woven from yarn: worn against the winter.
+    Clothes,
 }
 
 impl Cargo {
@@ -222,6 +228,8 @@ impl Cargo {
         Cargo::IronOre,
         Cargo::Leather,
         Cargo::Bolts,
+        Cargo::Wool,
+        Cargo::Clothes,
     ];
 
     /// Arms and armour, kept in the armory.
@@ -238,7 +246,7 @@ impl Cargo {
         [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
-            "BOLTS",
+            "BOLTS", "WOOL", "CLOTHES",
         ][self as usize]
     }
 }
@@ -309,6 +317,8 @@ pub struct Npc {
     /// Hauling at a logistics center for want of other work: a temp, who
     /// takes any other place that opens, and is let go first.
     pub temp: bool,
+    /// The day what they wear against the cold wears out (0: nothing warm).
+    pub worn_out: i32,
     pub leave_day: u32,
     /// The group this one came with (0: none), whether they drive its wagon,
     /// and what they were doing before they made camp for the night.
@@ -394,6 +404,7 @@ impl Npc {
             ty: y,
             guest: false,
             temp: false,
+            worn_out: 0,
             leave_day: 0,
             party: 0,
             wagon: false,
@@ -444,6 +455,11 @@ impl Npc {
     }
 
     /// On the road to the village: walking in, or camped on the way.
+    /// Wearing something warm on `day`.
+    pub fn dressed(&self, day: u32) -> bool {
+        self.worn_out > day as i32
+    }
+
     pub fn on_the_way(&self) -> bool {
         self.state == State::Arrive || (self.state == State::Camp && self.back == State::Arrive)
     }
@@ -484,6 +500,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Smithy => Some(Cargo::Tools),
         Kind::Well => Some(Cargo::Water),
         Kind::Brewery => Some(Cargo::Ale),
+        Kind::Weaver => Some(Cargo::Clothes),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => Some(b.making),
         Kind::Leatherworker => Some(Cargo::LeatherArmour),
         Kind::Tannery => Some(Cargo::Leather),
@@ -511,6 +528,7 @@ pub fn night_of(clock: &crate::time::Clock) -> u32 {
 pub fn recipe(kind: Kind) -> Option<Recipe> {
     match kind {
         Kind::Mill => Some((Cargo::Grain, Cargo::Flour, 1, 1, MILL_TICKS)),
+        Kind::Weaver => Some((Cargo::Yarn, Cargo::Clothes, 2, 1, WEAVE_TICKS)),
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
         // (And a unit of coal for each, brought to it.)
@@ -1179,6 +1197,7 @@ impl Game {
             let chance = if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] };
             if n.leave_day != 0 && self.rng.f32() < chance {
                 n.guest = false;
+                n.worn_out = day as i32 + CLOTHES_DAYS;
                 // Staying, they give their horse to the village's.
                 if n.horse > 0 {
                     self.untie(n);
@@ -1408,6 +1427,8 @@ impl Game {
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
             // A tannery tans while the stores are short of leather.
             Kind::Tannery => self.stock(Cargo::Leather) < LEATHER_KEEP && self.can_process(b, recipe(b.kind())),
+            // A weaver weaves while people will go without by spring.
+            Kind::Weaver => self.clothes < self.undressed as u32 + CLOTHES_KEEP && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A drain mill's crew has its dike, its ditches and the trees on the drying marsh.
@@ -1484,6 +1505,15 @@ impl Game {
                 self.take_cart(n, n.at, n.at == n.job);
             }
             self.eat(n, phase, day);
+            // Of an evening, clothes for the winter, put on where they are
+            // kept.
+            if phase == Phase::Evening && self.needs_clothes(n, day) && self.held_at(n.at, Cargo::Clothes) > 0 {
+                let got = self.take(n.at, Cargo::Clothes, 1);
+                self.tally(Cargo::Clothes, 0, got);
+                if got > 0 {
+                    n.worn_out = day as i32 + CLOTHES_DAYS;
+                }
+            }
             // Of an evening, a load of fuel to carry home - or of food for
             // the pantry, of what is eaten first.
             if phase == Phase::Evening && self.needs_water(n, day) && self.held_at(n.at, Cargo::Water) > 0 {
@@ -1737,6 +1767,8 @@ impl Game {
                     Want::Hub(market.unwrap_or_else(|| self.nearest_store(n, hall, Need::Food)), State::ToStore)
                 } else if self.needs_fuel(n, day) {
                     Want::Hub(self.nearest_store(n, hall, Need::Fuel), State::ToStore)
+                } else if self.needs_clothes(n, day) {
+                    Want::Hub(self.nearest_store(n, hall, Need::Clothes), State::ToStore)
                 } else if self.pantry_room(n, day).is_some() {
                     Want::Hub(self.nearest_store(n, hall, Need::Food), State::ToStore)
                 } else if ((n.pit != NONE || tavern.is_some()) && adult) || n.home == NONE {
@@ -1998,6 +2030,13 @@ impl Game {
         n.adult(day) && n.carry == 0 && !n.guest && home.kind().is_home() && home.water > WELL_REACH && home.goods[Cargo::Water as usize] < HOUSE_WATER && self.water > 0
     }
 
+    /// Should this villager go for clothes? Anyone, children too, from
+    /// autumn, with nothing warm to wear by spring - while the stores have
+    /// clothes.
+    fn needs_clothes(&self, n: &Npc, _day: u32) -> bool {
+        !n.guest && self.clothes > 0 && matches!(self.clock.season(), AUTUMN | WINTER) && n.worn_out < self.clock.next_spring()
+    }
+
     fn needs_fuel(&self, n: &Npc, day: u32) -> bool {
         let old_enough = day as i32 - n.born >= CHILD_DAYS / 2;
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
@@ -2121,6 +2160,7 @@ impl Game {
             Need::Room(c) => b.goods[c as usize] < b.room(c as usize),
             Need::Food => Cargo::EDIBLE.iter().any(|&c| b.goods[c as usize] > 0),
             Need::Fuel => b.goods[Cargo::Coal as usize] + b.goods[Cargo::Wood as usize] > 0,
+            Need::Clothes => b.goods[Cargo::Clothes as usize] > 0,
         };
         let mut best = (hall, f32::MAX);
         for &s in &self.stores {
@@ -2306,6 +2346,10 @@ impl Game {
             };
         if deep_snow && wear < WEAR_TRAMPLED {
             speed *= SNOW_PACE;
+        }
+        // Cold, in winter with nothing warm to wear.
+        if self.clock.season() == WINTER && !n.guest && !n.dressed(self.clock.day()) {
+            speed *= COLD_PACE;
         }
         if n.cart == 2 {
             speed *= HORSE_CART_PACE;
@@ -2611,7 +2655,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard => {
                         n.path.clear();
@@ -2662,6 +2706,7 @@ impl Game {
         // A carpenter's, a weaponsmith's or an arrowsmith's stops once nothing more is wanted.
         let unwanted = match self.kind_of(n.job) {
             Some(Kind::Carpenter) => self.carpentry_but(off_of(self, n.job)).is_none(),
+            Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
             Some(kind @ (Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker)) => b_stored(self, n.job) == 0 && self.armament_but(kind, off_of(self, n.job)).is_none(),
             _ => false,
         };
@@ -3227,7 +3272,7 @@ impl Game {
     /// a market stall, each of which goes its own way.
     fn work(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver) => return self.process(n, phase, day),
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),

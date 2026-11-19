@@ -202,6 +202,19 @@ walks each marsh patch (a flood fill over pixels, marked in the ground layer as 
 turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
+## Clothing
+
+`Npc::worn_out` is the day what a villager wears against the cold wears out (0: nothing warm);
+`Npc::dressed(day)` is true before it. `add_settlers`, `spawn_immigrant` and a traveller who
+stays set it `CLOTHES_DAYS` ahead; a child is born without. Every 20 ticks `Game::undressed`
+counts the villagers whose clothes wear out before `Clock::next_spring`. The weaver
+(`Kind::Weaver`, recipe 2 yarn -> 1 clothes in `WEAVE_TICKS`) has work while the stores hold
+fewer clothes than that and `CLOTHES_KEEP` more; villagers found one (`settle.rs`) at
+`WEAVER_YARN` yarn in store with someone undressed. `needs_clothes` sends a villager in autumn
+or winter, of an evening, to the nearest store with clothes (`Need::Clothes`), where it takes a
+set and wears it. `walk` slows the undressed to `COLD_PACE` in winter; the nightly cold adds
+`COLD_UNDRESSED` for them.
+
 ## Forestry
 
 Each morning `Game::plan_forestry` sets `Building::planting` on every forester's hut: true one
@@ -832,6 +845,41 @@ is now a landing as wide as the pier. `fit_dock` (settle.rs) turns a fishery to 
 pier out the way with the most water, wide enough to fish, among the eight - for the villagers'
 `found_dock` and for the player's ghost alike; then `fit_layout`. It shows as FISHERY; the code
 keeps `Kind::Dock`.
+
+**The trader** (`sim/trader.rs`, 2026-11-19): `Game::caravan` (`Caravan`), `trader_day`,
+`trader_visits`. `keep_caravan` every tick: due (`trader_day`) of a morning, not in winter,
+`set_out` takes an old road's gate the map-wide field reaches, routes it to the hall
+(`Nav::route`), and `trader_ground` walks that path back out from the hall for a ring's middle
+beside it: `open_ring` (walkable, no cover, road or busy path in the ring, nothing of the town's
+within `CARAVAN_CLEAR`; trees allowed) with fewest crown pixels (`trees_in`), from the first that
+fits out to `CARAVAN_REACH` along the road. The path is cut there and goes on round the ring,
+once, by `camp::ROUND`'s sixteen points (no trig in the sim). The whole train follows that one
+path: `along` is the first horse's distance, pair `j` is `CARAVAN_GAP * j` behind, its cart 11
+and its wagon 23 px behind the horse (`Caravan::at`, by `lengths`); a point before the start or
+past the end is not drawn (beyond the map's edge). At the ring's end `make_trader_camp` pitches a
+`CampFire` (lit) and two `Tent`s where no crown stands, and spawns its people as travellers
+(`spawn_group`, out by its gate). After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
+and appends the inbound path reversed; the train drives round and out, and once its tail is past
+the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::caravan_pass` draws it;
+the window says when it has come (`Session::trader_seen`) and shows it on the top bar
+(`top_trader`, a click centres it).
+
+**Trading** (`trader.rs`, `ui/army.rs` `trade_panel`): `Command::Trade(cargo, keep, buy)` sets
+`Game::trade_keep` (u32::MAX: sell none) and `trade_buy` (0: none) for the goods in
+`TRADE_SELLS` / `TRADE_BUYS`, buy never above keep. On camping, the caravan sets out a
+`SmallYard` in its ring with `Building::trade` set: its `room` is `TRADE_YARD` of any good (the
+flow refresh in `haul.rs` lets it pull and send goods its kind has no room for). Every 20 ticks while camped
+`trade` runs: what the town has of a good counts its stores and what is being carried (`n.carry`);
+of each sold good, the yard's goods past `trade_keep` are `take`n and paid at `PRICE`; of each
+bought good, up to `trade_buy` less what the town has, as far as its `wares` and the gold go, is
+`put` in the yard and paid at `trader_price`; the yard's `policy` is set to `Pull` for goods to
+sell (the town holds more outside the yard than it keeps) and `Empty` for the rest, so
+`plan_hauls` carries goods there and away with no new hauling code. `Caravan::traded` counts both
+ways; on leaving, `trader_pairs` grows or shrinks (`TRADE_GROW`, `TRADE_SHRINK`). The yard's
+policy turns all `Empty` when it leaves, and once empty it is bulldozed; a yard still standing
+when the next comes loses its flag (the town's to empty). The trade panel is an `ArmyPanel`
+(`ArmyAct::Keep`, `Buy`; `Look::Small`), opened by the top bar's gold (`Session::trading`, `Esc`
+closes it).
 
 **Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
 `CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by

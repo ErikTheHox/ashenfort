@@ -100,6 +100,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Spears, Shields, Mail]),
         Kind::Leatherworker => (&[Leather], &[LeatherArmour]),
+        Kind::Weaver => (&[Yarn], &[Clothes]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
         Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),
         Kind::Stable => (&[Hay], &[]),
@@ -200,7 +201,8 @@ impl Game {
             let Some(b) = self.buildings[s as usize].as_mut() else { continue };
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
-                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    // (The trader's yard has room for anything.)
+                    _ if b.kind().store_room(g) == 0 && !b.trade => Flow::Keep,
                     Flow::Auto if wants[k][g] => Flow::Pull,
                     // The town hall is the middle of the village: it has nowhere to send things.
                     Flow::Auto if gives[k][g] && b.kind() != Kind::TownHall => Flow::Empty,

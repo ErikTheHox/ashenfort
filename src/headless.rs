@@ -272,6 +272,43 @@ pub fn run(args: &Args) {
         // each day at noon, who was born, came, and died of what, against
         // the food and fuel. (`--ticks`, default 40 days; PLAN=0|1|2 picks
         // a town plan preset.)
+        "trader" => {
+            // A village a few days old, then the trader: on its road, camped
+            // in its ring, and driving off.
+            build_village(&mut game, c, c);
+            game.trader_day = 1_000;
+            for _ in 0..3 * DAY_TICKS {
+                game.tick();
+            }
+            game.trader_day = 0;
+            let (mut on_road, mut camped, mut going) = (false, false, false);
+            for _ in 0..4 * DAY_TICKS {
+                game.tick();
+                let Some(cv) = game.caravan.clone() else {
+                    if going {
+                        break;
+                    }
+                    continue;
+                };
+                let lead = cv.at(cv.along).map(|(at, _)| at);
+                if !on_road && cv.along > 3.5 * CARAVAN_GAP
+                    && let Some(at) = lead
+                {
+                    on_road = true;
+                    shot(&game, &mut renderer, at.0, at.1, 1, "trader_road", &args.out);
+                }
+                if !camped && cv.camped() {
+                    camped = true;
+                    println!("camped at {:.0},{:.0}, ring radius {:.0}, {} carts, {} guests", cv.centre.0, cv.centre.1, cv.radius, cv.pairs * 2, game.guests());
+                    shot(&game, &mut renderer, cv.centre.0, cv.centre.1, 1, "trader_camp", &args.out);
+                    shot(&game, &mut renderer, cv.centre.0, cv.centre.1, 2, "trader_camp_town", &args.out);
+                }
+                if !going && cv.going && cv.along > cv.length() + 120.0 {
+                    going = true;
+                    shot(&game, &mut renderer, cv.centre.0, cv.centre.1, 1, "trader_leaving", &args.out);
+                }
+            }
+        }
         "winter" => {
             // (As in `settle`: a stand-in raises the garrisons.)
             game.stand_in = true;
@@ -759,6 +796,7 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 0, kind: Kind::Carpenter, x: 300.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Leatherworker, x: 380.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Tannery, x: 100.5, y: 300.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Weaver, x: 150.5, y: 250.5, dx: 0.0, dy: 1.0 },
             ];
             let mut placed = Vec::new();
             for p in shops {
@@ -2043,6 +2081,12 @@ fn ui_shots(game: Game, args: &Args) {
     session.detail = Some(Cargo::EDIBLE.to_vec());
     snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_food");
     session.detail = None;
+    // The trade panel, with a few standing orders.
+    let _ = session.game.apply(crate::sim::Command::Trade(Cargo::Barrels, 20, 0));
+    let _ = session.game.apply(crate::sim::Command::Trade(Cargo::Coal, u32::MAX, 50));
+    session.trading = true;
+    snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade");
+    session.trading = false;
     session.help = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;

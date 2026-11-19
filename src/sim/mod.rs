@@ -21,6 +21,7 @@ pub mod wall;
 pub mod walkway;
 pub mod camp;
 pub mod tents;
+pub mod trader;
 pub mod noise;
 pub mod plan;
 mod wild;
@@ -112,6 +113,9 @@ pub enum Command {
     Troop(u16, war::Arm),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
+    /// The town's standing orders with the trader for a good: keep so many,
+    /// sell the rest (u32::MAX: sell none); buy up to so many (0: none).
+    Trade(Cargo, u32, u32),
     /// A wall or a moat from one point to another, bent through a third
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
@@ -131,7 +135,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 24] = [
+pub const TRADES: [Kind; 25] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
@@ -160,6 +164,7 @@ pub const TRADES: [Kind; 24] = [
     Kind::Logistics,
     Kind::Tannery,
     Kind::Leatherworker,
+    Kind::Weaver,
 ];
 
 /// Marks the town hall's map-wide field among the results of a refresh.
@@ -224,6 +229,20 @@ pub struct Game {
     /// The homeless's tent cities (`tents.rs`), and the night no ground was
     /// found for a new one (none is sought again that night).
     pub tent_cities: Vec<tents::TentCity>,
+    /// The trader's caravan, while there is one (`trader.rs`); the day the
+    /// next one is due; and how many have come and gone.
+    pub caravan: Option<trader::Caravan>,
+    pub trader_day: u32,
+    pub trader_visits: u32,
+    /// How many horse carts the next caravan brings; the standing orders
+    /// (`Command::Trade`): of each good, how many to keep (u32::MAX: sell
+    /// none) and how many to buy up to; and the trader's yard while it stands.
+    pub trader_pairs: u8,
+    #[serde(with = "serde_big_array::BigArray")]
+    pub trade_keep: [u32; GOODS],
+    #[serde(with = "serde_big_array::BigArray")]
+    pub trade_buy: [u32; GOODS],
+    pub trader_yard: Option<u16>,
     pub no_tent_ground: u32,
     pub drained: u32,
     pub next_skeleton: u32,
@@ -252,6 +271,10 @@ pub struct Game {
     /// Villagers without a woodcutter's job out felling trees, recounted
     /// every 20 ticks: at most a quarter of the village fells at once.
     pub fellers: usize,
+    /// Villagers who will have nothing warm to wear by spring, recounted
+    /// every 20 ticks (`Npc::worn_out`).
+    #[serde(skip)]
+    pub undressed: usize,
     /// Logistics haulers waiting for a load, recounted every 20 ticks: while
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
@@ -295,6 +318,8 @@ pub struct Game {
     pub bolts: u32,
     pub iron_ore: u32,
     pub leather: u32,
+    pub wool: u32,
+    pub clothes: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -495,6 +520,13 @@ impl Game {
             lines: Vec::new(),
             war_camps: Vec::new(),
             tent_cities: Vec::new(),
+            caravan: None,
+            trader_day: TRADER_FIRST_DAY,
+            trader_visits: 0,
+            trader_pairs: CARAVAN_PAIRS_FIRST,
+            trade_keep: [u32::MAX; GOODS],
+            trade_buy: [0; GOODS],
+            trader_yard: None,
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
@@ -510,6 +542,7 @@ impl Game {
             start: false,
             fellers: 0,
             haulers_free: 0,
+            undressed: 0,
             food: 0,
             wood: 0,
             stone: 0,
@@ -546,6 +579,8 @@ impl Game {
             bolts: 0,
             iron_ore: 0,
             leather: 0,
+            wool: 0,
+            clothes: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -656,6 +691,8 @@ impl Game {
             self.update_farms();
             // (Not builders clearing a site: that is building.)
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
+            let spring = self.clock.next_spring();
+            self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
@@ -682,6 +719,7 @@ impl Game {
         if tick % TRAVELLER_TICKS == 401 {
             self.visit();
         }
+        self.keep_caravan();
         // The day turns at midnight, and with it everyone's age.
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
@@ -844,6 +882,8 @@ impl Game {
             Cargo::Swords => self.swords,
             Cargo::WoodArrows => self.wood_arrows,
             Cargo::Bolts => self.bolts,
+            Cargo::Wool => self.wool,
+            Cargo::Clothes => self.clothes,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -885,6 +925,8 @@ impl Game {
             Cargo::Swords => &mut self.swords,
             Cargo::WoodArrows => &mut self.wood_arrows,
             Cargo::Bolts => &mut self.bolts,
+            Cargo::Wool => &mut self.wool,
+            Cargo::Clothes => &mut self.clothes,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -1451,6 +1493,7 @@ impl Game {
                 Ok(())
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
+            Command::Trade(cargo, keep, buy) => self.set_trade(cargo, keep, buy),
             Command::Hire(garrison, size) => self.hire(garrison, size).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
@@ -1569,6 +1612,7 @@ impl Game {
             drain: None,
             line: piece,
             deck: Vec::new(),
+            trade: false,
             seat_next: 0,
             rally: None,
             troop: war::Arm::Raider,
@@ -1909,6 +1953,8 @@ impl Game {
             let (born, dies) = self.grown();
             let mut n = Npc::new(self.next_id, door.0 + (k % 3) as f32 - 1.0, door.1 + (k / 3 % 3) as f32 - 1.0, born, dies);
             n.at = at;
+            // (Newcomers come in clothes good for a while yet.)
+            n.worn_out = self.clock.day() as i32 + CLOTHES_DAYS;
             self.next_id += 1;
             self.npcs.push(n);
         }
@@ -2510,7 +2556,8 @@ impl Game {
             if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
             } else if !n.on_the_way() && !n.guest {
-                n.cold += if home.is_some() { COLD_UNHEATED } else { COLD_HOMELESS };
+                // (Faster with nothing warm to wear.)
+                n.cold += if home.is_some() { COLD_UNHEATED } else { COLD_HOMELESS } + if n.dressed(day) { 0 } else { COLD_UNDRESSED };
             }
             n.thirst = if home.is_some() && !wet[n.home as usize] { n.thirst + 1 } else { 0 };
             let frail = !n.adult(day) || n.dies - day as i32 <= FRAIL_DAYS;
@@ -3166,6 +3213,7 @@ impl Game {
         let Some(hall) = self.hall else { return };
         let (born, dies) = self.grown();
         let mut n = Npc::new(self.next_id, x, y, born, dies);
+        n.worn_out = self.clock.day() as i32 + CLOTHES_DAYS;
         if self.route_hub(&mut n, hall) {
             self.next_id += 1;
             n.state = State::Arrive;

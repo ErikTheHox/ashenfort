@@ -84,6 +84,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a chamber of war | The war panel: the war's figures, the spawn point, and every company (its size, order and whereabouts): a click on its name takes the view to it and picks it out, `REHIRE` fills it back to its size, `DISBAND` asks and a second click lets its soldiers go; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
+| Click the gold in the top bar | The trade panel: the standing orders with the trader - of each good it buys, how many the town keeps (`-` sells more); of each it sells, how many the town buys up to. `Esc` closes it |
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
 | With the wall or moat tool | Press where it starts, drag (or click) to where it ends; drag the markers (the middle one bends it); `Enter` or a click on it builds it; right click or `Esc` drops it; `F` turns its outside. The ends of every wall laid are remembered and shown as small blue squares: the cursor snaps to one within 12 px (filled while it does), to start or end a new length there - even on a wall still going up |
@@ -169,11 +170,12 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `market` | A pair of market stalls side by side between two rows of houses, with their stock behind them (`market_pair.png`) |
 | `docks` | A fishery with its smokehouse on a pond, its deck along the bank: in summer nets drying before the hut, the smokehouse smoking, the catch on its racks, the boats moored or out (`dock_summer.png`); in winter the boats upturned on the shore (`dock_winter.png`) (`dokumentation/workshops/`) |
 | `workfloors` | The later work floors and layouts at work, kept in stock: the brewery's floor round its vats (two, and three: `brewery3`), the arrowsmith's lean-to with racks and bench (and with a test lane: `lane`), the mill's sack bay (the miller in and out of the door), the well's windlass, the smithy's yard beyond its forge (`smithy_beyond`), the bakery's oven at its side with its floor, the horse farm's pen with its gate (`stable`): `floors_<kind>_0.png` to `_2.png` (`dokumentation/workshops/`) |
-| `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker (a bowmen's garrison wants its armour), a tannery - two workers at each going round: `smiths_0.png` to `smiths_3.png`, `workshops_0.png` to `workshops_3.png` and `tannery_0.png` to `tannery_3.png`, a few seconds apart (`dokumentation/workshops/`, `dokumentation/hunting/`) |
+| `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker (a bowmen's garrison wants its armour), a weaver (in the tannery's shots), a tannery - two workers at each going round: `smiths_0.png` to `smiths_3.png`, `workshops_0.png` to `workshops_3.png` and `tannery_0.png` to `tannery_3.png`, a few seconds apart (`dokumentation/workshops/`, `dokumentation/hunting/`) |
 | `logistics` | The logistics center at work. First in a town the villagers have founded on the generated map (`--size 4096` is quick), as in `settle`: on its tenth day the player puts up a center by the hall, with four carts and two horse carts; each hour of four days, whether it is built, its workers (temps of how many temp places) and what they are doing (carrying, going for a load, idle), the loads waiting, those without work (carrying, building) and the carts out. Then in a small town four times over - its haulers on foot, with six hand carts, with six horse carts, with three of each - bringing wood in from a yard far out all day: each hour its workers and the wood brought in, and the loads on foot, by hand cart and by horse cart; a shot of its haulers on the way (`logistics_people`, `_carts`, `_horses`, `_all`) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
+| `trader` | A village three days old, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door |
 | `menus` | The title menu, the load list, the loading screen, and over a game the game menu, the settings and the key list (see `dokumentation/menus/`) |
 
@@ -184,7 +186,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 155 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 158 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -322,7 +324,10 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
 130. The tree map: a felled tree takes its whole crown, its neighbours' crowns stay whole, and a gap is left where it stood.
 131. A forester's felled tree lies with its crown gone and no wood made, until the same forester has chopped it up there; then it is gone from the map and the wood is made.
-132. Raiders on guard ride out by themselves against the dead 300 px past a far house, over 1,000 px from their stable, and shoot; one far from every building is left alone.
+132. The trader: on the day due, of a morning, three horse carts each pulling a wagon drive in and camp in a ring of their wagons outside the town, a fire and two tents inside, their people off to the village; a day on they drive out the way they came, the camp struck, the next due 6 days later; no cart ever moves more than a horse cart's step in a tick.
+133. A weaver weaves yarn into clothes in autumn, and everyone fetches a set; in winter one with nothing warm walks slower than one dressed and gains a cold more a night in an unheated house.
+134. Trading by standing orders: told to keep no tools, the town's 20 are carried to the trader's yard and paid for; told to buy coal up to 40, it buys what it can pay for, carried home to its own stores; the yard is taken down once the trader has gone and it is empty; a trader that traded well comes back with a pair more.
+135. Raiders on guard ride out by themselves against the dead 300 px past a far house, over 1,000 px from their stable, and shoot; one far from every building is left alone.
 
 ## Measured performance
 

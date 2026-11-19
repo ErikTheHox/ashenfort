@@ -90,6 +90,8 @@ pub enum Kind {
     /// A wall of stone, laid as a wooden wall is: the dead cannot climb it,
     /// only giants club it down.
     StoneWall,
+    /// Weaves yarn into clothes on the loom in its lean-to.
+    Weaver,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -113,7 +115,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 53;
+pub const KINDS: usize = 54;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -585,6 +587,8 @@ const TANNERY: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(-15.5, 0.0, 4.5, 6.5
 /// what each holds: a pair of each, in the order the hides go through them.
 const TANNERY_BARRELS: [((f32, f32), u8); 6] =
     [((-5.5, -10.5), M_LIME), ((-0.5, -10.5), M_LIME), ((-5.5, 0.0), M_BANNER), ((-0.5, 0.0), M_BANNER), ((-5.5, 10.5), M_RUST + 1), ((-0.5, 10.5), M_RUST + 1)];
+/// A weaver's cottage, and the lean-to at its side where the loom stands.
+const WEAVER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.0), rect(15.0, 0.0, 5.5, 6.0)];
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -665,6 +669,7 @@ impl Kind {
             Kind::Swordsmen => "SWORDSMEN'S GARRISON",
             Kind::Wall => "WOODEN WALL",
             Kind::StoneWall => "STONE WALL",
+            Kind::Weaver => "WEAVER",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
             Kind::ChamberOfWar => "CHAMBER OF WAR",
@@ -724,6 +729,7 @@ impl Kind {
             Kind::Barracks | Kind::Swordsmen => &BARRACKS,
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::Wall | Kind::StoneWall => &WALL,
+            Kind::Weaver => &WEAVER,
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
             Kind::ChamberOfWar => &CHAMBER_OF_WAR,
@@ -796,7 +802,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar | Kind::Weaver => 9600,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 12800,
             Kind::Dock => 8000,
             Kind::Market => 6400,
@@ -819,7 +825,7 @@ impl Kind {
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => 10,
             Kind::Smelter => 25,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker | Kind::Tannery => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker | Kind::Tannery | Kind::Weaver => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
@@ -884,7 +890,7 @@ impl Kind {
             Kind::Farm => 4,
             Kind::Logistics => LOGISTICS_STAFF + LOGISTICS_TEMPS,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery => 2,
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver => 2,
             Kind::Well | Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
@@ -1954,6 +1960,18 @@ impl Pose {
             // A garrison's hall under shingles, its gable ends of stone.
             (Kind::Archery | Kind::Barracks | Kind::Swordsmen, 0) => {
                 if pu.abs() > 15.5 { masonry } else { gable_u(1) }
+            }
+            // The weaver's cottage under thatch; in the lean-to the loom, its
+            // frame round the warp and the cloth woven so far.
+            (Kind::Weaver, 0) => gable_u(0),
+            (Kind::Weaver, _) => {
+                if pu.abs() > 4.5 || pv.abs() > 5.0 || (pv.round() as i32).rem_euclid(5) == 0 {
+                    M_FRAME
+                } else if (pu.round() as i32).rem_euclid(2) == 0 {
+                    M_LIME
+                } else {
+                    M_HIDE
+                }
             }
             // The leatherworker's under shingles; a rack of poles with cut leather hung on it.
             (Kind::Leatherworker, 0) => gable_u(1),
@@ -3048,6 +3066,10 @@ pub struct Building {
     /// A fishery's deck along the water's edge, laid when it is finished:
     /// each pixel and its cover (`Pose::shore_deck`).
     pub deck: Vec<(u16, u16, u8)>,
+    /// The trader's yard at its camp (`trader.rs`): room for TRADE_YARD of
+    /// any good.
+    #[serde(default)]
+    pub trade: bool,
     /// What a carpenter's has on its benches: barrels, carts or horse carts.
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.
@@ -3108,6 +3130,9 @@ impl Building {
     /// BARRELS_COUNTED barrels it holds.
     pub fn room(&self, cargo: usize) -> u32 {
         use super::npc::Cargo;
+        if self.trade {
+            return TRADE_YARD;
+        }
         let base = self.kind().store_room(cargo);
         // A yard: wood, stone, coal and ore in whole squares of their own,
         // the rest sharing the squares left over.

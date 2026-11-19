@@ -1,7 +1,7 @@
 # Gold and the trader (plan)
 
-Status: plan 2026-11-19; the owner's choices at the end of this file. Phase 1 (the gold rework)
-built 2026-11-19.
+Status: plan 2026-11-19; the owner's choices at the end of this file. Phases 1 to 4 built
+2026-11-19.
 
 The owner's ask (2026-11-19): soldiers no longer cost gold - they already eat, use up arrows and
 kit, and keep haulers busy. Gold still comes from visitors at the tavern. A trader comes with a
@@ -26,20 +26,24 @@ when it leaves is left lying where it camped. Extra people come to the tavern wi
 1. **Gold rework.** *Done:* soldiers and guards cost nothing; enlisting and keeping guards no
    longer wait for gold; mercenaries are still paid; taxes stay. The top bar's gold tip says where
    gold comes from and what it buys.
-2. **The caravan comes.** Every few days, out of winter, a caravan sets out from the map's edge
+2. **The caravan comes.** *Done* (three horse carts each with a wagon every visit until
+   phase 4; where forest reaches far past the town it camps among the trees, the fire and tents
+   left out where trees stand - its people could fell them, as road camps do, later). Every few days, out of winter, a caravan sets out from the map's edge
    along the roads: horse carts, each pulling a second wagon (drawn hitched behind), driven by
    the trader's people, and walks to the town - nothing appears out of nowhere. It camps on the
    nearest open ground outside the town (the road camps' search, made larger): the carts in a
    ring, tents, a fire. A notice ("A TRADER HAS COME - 6 CARTS") and a trader icon on the top bar
    while it is there, with its days left. Its people lodge at the tavern and pay for it. After
    its stay it packs up and drives back the way it came.
-3. **Trading.** Clicking the trader's camp (or the top bar's icon) opens a trade panel: what it
+3. **Trading.** *Done*, by standing orders (the owner's choice): the trade panel opens from the
+   top bar's gold; the yard is a small yard of crates in the ring. Clicking the trader's camp (or the top bar's icon) opens a trade panel: what it
    buys from the town and at what price, what it sells and at what price, and the gold. The
    player sets amounts; haulers carry what is sold from the stores to the camp, and the gold is
    paid as each load arrives. What is bought is unloaded at the camp as a pile and the haulers
    bring it to the stores. When the caravan leaves, a bought pile not fully fetched stays lying
    there, to be fetched later; goods carried out to sell and not yet handed over go back.
 4. **The caravan grows**: the more was traded last time, the more carts next time, three to ten.
+   *Done:* a pair more after 20 or more traded a pair, a pair fewer under 5 a pair.
 
 ### What it trades (first draft)
 
