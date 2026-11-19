@@ -3352,8 +3352,8 @@ fn companies_join_and_are_rehired() {
 }
 
 /// A company standing out at its post pitches a field camp at nightfall;
-/// haulers keep it in food and water, which the soldiers live on - unfed,
-/// they go hungry; sent home, the camp is struck.
+/// haulers keep it in food and water, which the soldiers live on - with
+/// no water there, they drink from the town; sent home, the camp is struck.
 #[test]
 fn stationed_soldiers_camp_and_are_supplied() {
     let mut game = Game::with_world(World::blank(1024), 48);
@@ -3388,6 +3388,14 @@ fn stationed_soldiers_camp_and_are_supplied() {
     assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < CAMP_REACH + 40.0, "near the rally point");
     assert!(b.goods[Cargo::Water as usize] > 0 || game.flow[Cargo::Water as usize][1] > 0, "water hauled out to it");
     assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
+    // The kitchen tent run dry of water: they drink from the town's stores
+    // and do not starve beside them.
+    for _ in 0..(STARVE_DAYS as u32 + 1) * DAY_TICKS {
+        game.buildings[c as usize].as_mut().unwrap().goods[Cargo::Water as usize] = 0;
+        game.set_stock(Cargo::Water, 200);
+        game.tick();
+    }
+    assert!(game.soldiers.len() == 5 && game.soldiers.iter().all(|s| s.hunger == 0), "no water at the camp, still fed: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
     game.apply(Command::Home(game.companies[0].id)).unwrap();
     run(&mut game, DAY_TICKS * CAMP_LEFT_DAYS + 10);
     let standing = game.war_camps.iter().any(|k| k.pieces.iter().any(|p| p.built.is_some()));

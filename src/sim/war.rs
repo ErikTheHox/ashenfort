@@ -650,9 +650,15 @@ impl Game {
                 s.horse_fed = fed;
             }
             if let Some(company) = out {
+                // A meal from the camp's kitchen, else from their own
+                // garrison's store, which haulers keep stocked; water from
+                // the kitchen, else from the nearest store in town that has
+                // some. (With water only ever from the kitchen, a company
+                // whose tent ran dry starved beside full stores: ten raiders
+                // with 73 meals in their tent and 58 in their stable.)
                 let camp = self.kitchen_of(company);
-                let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1));
-                let drink = camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1);
+                let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1)).or_else(|| MEALS.into_iter().find(|&m| self.take(s.garrison, m, 1) == 1));
+                let drink = camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1) || self.water_near(s.x, s.y);
                 if let Some(m) = meal {
                     self.tally(m, 0, 1);
                 }
@@ -660,15 +666,6 @@ impl Game {
                     self.tally(Cargo::Water, 0, 1);
                 }
                 if meal.is_some() && drink {
-                    s.hunger = 0;
-                    return true;
-                }
-                // With no meal at the camp's kitchen, one from their own
-                // garrison's store, which haulers keep stocked.
-                if meal.is_none()
-                    && let Some(c) = MEALS.into_iter().find(|&c| self.take(s.garrison, c, 1) == 1)
-                {
-                    self.tally(c, 0, 1);
                     s.hunger = 0;
                     return true;
                 }
@@ -692,6 +689,15 @@ impl Game {
             false
         });
         self.soldiers = soldiers;
+    }
+
+    /// A drink for a soldier whose camp has no water: from the nearest store
+    /// that has some. False if none has.
+    fn water_near(&mut self, x: f32, y: f32) -> bool {
+        let c = Cargo::Water as usize;
+        let near = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.kind().is_store() && b.goods[c] > 0).map(|b| (i as u16, (b.pose.x - x).hypot(b.pose.y - y))));
+        let Some((store, _)) = near.min_by(|a, b| a.1.total_cmp(&b.1)) else { return false };
+        self.take(store, Cargo::Water, 1) == 1
     }
 
     /// Raiders who rode out with the bow alone are issued a sword each, as
