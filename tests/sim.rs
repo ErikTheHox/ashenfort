@@ -18,6 +18,8 @@ fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
 fn bare_game(seed: u64) -> Game {
     let mut game = Game::with_world(World::blank(512), seed);
     game.autonomy = false;
+    // (No trader: its caravan, people and settlers are tests of their own.)
+    game.trader_day = u32::MAX;
     game
 }
 
@@ -1380,6 +1382,8 @@ fn a_leatherworker_makes_coats_warmer_than_clothes() {
     game.set_stock(Cargo::Leather, 40);
     game.set_stock(Cargo::Wool, 20);
     game.set_stock(Cargo::Clothes, 20);
+    // (Those there now: a child born meanwhile has not been out for clothes yet.)
+    let first = game.npcs.iter().map(|n| n.id).max().unwrap_or(0);
     // Autumn.
     game.clock.tick = 2 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
     run(&mut game, 5 * DAY_TICKS);
@@ -1388,7 +1392,7 @@ fn a_leatherworker_makes_coats_warmer_than_clothes() {
     assert!(made >= 4 && game.wool < 20, "coats made from leather and wool ({made})");
     let coats = game.npcs.iter().filter(|n| !n.guest && n.dressed(day) && n.coat).count();
     assert!(coats > 0, "coats taken before clothes");
-    assert!(game.npcs.iter().filter(|n| !n.guest).all(|n| n.dressed(day)), "everyone dressed for the winter");
+    assert!(game.npcs.iter().filter(|n| !n.guest && n.id <= first).all(|n| n.dressed(day)), "everyone dressed for the winter");
 
     // Winter: a night in houses with no fuel, one in a coat, one in clothes.
     game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 3;
@@ -1899,7 +1903,7 @@ fn a_trader_comes_camps_and_goes() {
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
     game.set_stock(Cargo::Food, 3000);
     game.trader_day = 0;
-    let guests = game.guests();
+    let (guests, people) = (game.guests(), game.npcs.len());
     let carts = |game: &Game| -> Vec<Option<(f32, f32)>> {
         let Some(c) = game.caravan.as_ref() else { return Vec::new() };
         (0..c.pairs as usize).flat_map(|j| [0.0, 11.0, 23.0].map(|b| c.at(c.along - j as f32 * CARAVAN_GAP - b).map(|(at, _)| at))).collect()
@@ -1930,6 +1934,8 @@ fn a_trader_comes_camps_and_goes() {
             let near = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && (b.pose.x - c.centre.0).hypot(b.pose.y - c.centre.1) < c.radius).count();
             assert!(near(Kind::CampFire) == 1 && near(Kind::Tent) == 2, "a fire and two tents in its ring");
             assert!(game.guests() >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village");
+            assert!(game.npcs.len() >= people + (CARAVAN_PAIRS_FIRST as u32 * (1 + CARAVAN_SETTLERS)) as usize, "and settlers with it");
+            assert!(c.centre.0 < 1024.0, "from the west, away from the dead's first raids in the east: {:?}", c.centre);
             assert!(last.iter().all(|p| p.is_some_and(|p| ((p.0 - c.centre.0).hypot(p.1 - c.centre.1) - c.radius).abs() < 3.0)), "every cart on its ring");
         }
     }
@@ -1964,14 +1970,20 @@ fn the_trader_buys_and_sells_by_standing_orders() {
     // (Gold changes as the day turns are taxes; any other, trade and beds.)
     let (mut camped, mut yard, mut traded, mut bought, mut day, mut coin) = (false, None, 0i64, 0, game.clock.day(), game.coin);
     let k = TRADE_BUYS.iter().position(|&c| c == Cargo::Coal).unwrap();
+    let mut brought = None;
     for _ in 0..3 * DAY_TICKS {
         game.tick();
         if game.clock.day() == day {
             traded += game.coin as i64 - coin as i64;
         }
         (day, coin) = (game.clock.day(), game.coin);
-        if let Some(c) = game.caravan.as_ref() {
-            bought = CARAVAN_WARES[k] * c.pairs as u32 - c.wares[k];
+        // (What it brings is by chance: this one brings coal.)
+        if let Some(c) = game.caravan.as_mut() {
+            if brought.is_none() {
+                c.wares[k] = c.wares[k].max(60);
+                brought = Some(c.wares[k]);
+            }
+            bought = brought.unwrap() - c.wares[k];
         }
         if game.caravan.as_ref().is_some_and(|c| c.camped()) {
             camped = true;

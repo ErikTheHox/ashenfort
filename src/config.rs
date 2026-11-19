@@ -310,8 +310,12 @@ pub const TRADE_BUYS: [crate::sim::npc::Cargo; 9] = {
     use crate::sim::npc::Cargo::*;
     [Leather, Iron, Stone, Coal, Swords, Spears, Bows, Shields, Arrows]
 };
-/// What each pair of its carts brings to sell, in `TRADE_BUYS` order.
+/// What each pair of its carts brings to sell, in `TRADE_BUYS` order, on
+/// average: each kind comes with WARE_CHANCE, half to half again as much.
+/// CARAVAN_SETTLERS a pair come along with it to settle.
 pub const CARAVAN_WARES: [u32; 9] = [10, 10, 20, 20, 3, 3, 3, 3, 30];
+pub const WARE_CHANCE: f32 = 0.6;
+pub const CARAVAN_SETTLERS: u32 = 2;
 /// Its yard at the camp holds TRADE_YARD of any good. The next caravan
 /// brings a pair more if this one traded TRADE_GROW units a pair or more,
 /// a pair fewer if under TRADE_SHRINK (CARAVAN_PAIRS_FIRST to

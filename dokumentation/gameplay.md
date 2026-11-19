@@ -996,13 +996,16 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **The trader** (since 2026-11-19, `trader-plan.md`): first on day 3, then 6 days after it last
-  left, never in winter, a caravan sets out of a morning from one of the old roads' gates: three
+  left, never in winter, a caravan sets out of a morning from the old road's gate furthest round from
+where the dead come (their next raid's side) - the other side of the map: three
   horse carts, each pulling a covered wagon; the next brings a pair more if this one traded at
   least 20 a pair, a pair fewer if under 5 a pair (three to ten). It drives in along the road
   and camps on the ground with fewest trees beside its road, from the first with room outside the
   town out to 600 px further along it - its wagons driven once round in a ring, a fire and two
   tents inside where no tree stands - and its people (one for each horse cart) go into the
-  village as travellers, to the tavern. A notice says it has come, and while it is about the top
+  village as travellers, to the tavern, and two settlers for each horse cart who came along with
+  it walk on into the town as newcomers. What it brings to sell is by chance: each kind of its
+  goods two times in three, half to half again its usual load for each horse cart. A notice says it has come, and while it is about the top
   bar shows it (its carts; pointing at it, how long it stays; a click shows it). After a day it
   drives out of its ring and back down its road by day, the camp struck.
 - **Trading** is by standing orders, set in the trade panel at any time (click the gold on the

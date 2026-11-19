@@ -1956,6 +1956,15 @@ Answered:
   Caravan max: 10 horse carts + 10 wagons (Recommended)
   Trading: Standing orders (Recommended)
 
+2026-11-19 11:25 UTC
+create the trading post, with the caravan a group of settlers comes as well. rarer gods we want to add also. make the caravan targetable by the enemy. if attacked then the next trader will be smaller. trader will spawn far away from enemies entry point, on the other side of the map. what is in the trader should be variable and the amount based on the caravan size.
+
+Answered:
+  Rare goods: Horses (Recommended), Mercenaries (Recommended), Iron armour and bolts (Recommended), Seed for new crops
+  Settlers: Two per horse cart (Recommended)
+  Attacked: Carts smashed, next smaller (Recommended)
+  Post: Optional (Recommended)
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -2245,3 +2254,4 @@ check again
 2026-11-19 10:16 UTC  PR #132: Clothing phase 2: the sheep farm
 2026-11-19 11:07 UTC  PR #133: Clothing phase 3: leather coats
 2026-11-19 11:34 UTC  PR #134: Clothing phase 4: the art, generated with PixelLab
+2026-11-19 11:35 UTC  PR #136: Trader from the far side, varied goods, settlers with it

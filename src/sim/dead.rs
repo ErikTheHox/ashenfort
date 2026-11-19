@@ -109,7 +109,7 @@ impl Game {
     /// The way raid `wave` comes from (east is 0, south a quarter turn), and
     /// how far either side of it: east for the first RAIDS_EAST, then south
     /// or north until RAIDS_SIDES, then any side.
-    fn raid_bearing(&self, wave: u32) -> (f32, f32) {
+    pub(super) fn raid_bearing(&self, wave: u32) -> (f32, f32) {
         use std::f32::consts::{FRAC_PI_2, TAU};
         let pick = hash01(self.world.seed, wave, 0xDEAD);
         if wave < RAIDS_EAST {
@@ -147,7 +147,7 @@ impl Game {
     /// so the first defences can be planned: as far out as there is a way
     /// in, up to RAID_DISTANCE from the town hall. Somewhere the town hall
     /// can be walked to from.
-    fn find_raid_from(&self) -> Option<(f32, f32)> {
+    pub(super) fn find_raid_from(&self) -> Option<(f32, f32)> {
         let (cx, cy) = self.centre();
         // (Their own way: walls and moats are climbed, not gone round.)
         let far = self.dead_far.as_ref()?;
