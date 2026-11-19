@@ -2210,3 +2210,4 @@ start pahase 1
 2026-11-19 09:26 UTC  PR #126: Felled trees lie on the ground until the feller chops them up
 2026-11-19 09:39 UTC  PR #127: Clothing plan: the weaver, the sheep farm, wool and leather coats
 2026-11-19 09:43 UTC  PR #128: The trader's caravan comes and camps
+2026-11-19 09:57 UTC  PR #129: Clothing phase 1: the weaver, clothes worn against the winter
