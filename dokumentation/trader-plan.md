@@ -97,7 +97,7 @@ caravan is a horse cart smaller for each lost; the trading post is optional.
    next way in; each kind of goods by chance, scaled to its carts; two settlers a horse cart.
 6. **The dead attack the caravan** *(done)*: carts on the road or in camp are struck; a cart takes several
    blows, then is wrecked where it stands with its goods; the next is a pair smaller for each.
-7. **The trading post**: a building the player places; the caravan camps beside it, and its
+7. **The trading post** *(done)*: a building the player places; the caravan camps beside it, and its
    store gathers goods for sale before it comes.
 8. **Rare goods**: horses (led to the stable), a mercenary company (for the next raid), iron
    armour and bolts, seed for hemp, hops and barley.

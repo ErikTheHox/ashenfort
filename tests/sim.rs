@@ -2043,6 +2043,43 @@ fn the_dead_wreck_the_traders_carts() {
     assert_eq!(game.trader_pairs, CARAVAN_PAIRS_FIRST - lost, "the next is smaller");
 }
 
+/// A trading post: what the town sells is carried there before the trader
+/// comes; the caravan camps beside it, sets out no yard of its own, and buys
+/// what is waiting as soon as it has camped.
+#[test]
+fn the_trader_camps_by_the_trading_post() {
+    let mut game = Game::with_world(World::blank(2048), 31);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    let barn = game.place_built(pose(Kind::Warehouse, 1024.0, 1110.0, 0.0, -1.0)).unwrap();
+    let post = game.place_built(pose(Kind::TradingPost, 930.0, 1024.0, 1.0, 0.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    assert_eq!(game.put(barn, Cargo::Tools, 20), 20);
+    game.apply(Command::Trade(Cargo::Tools, 0, 0)).unwrap();
+    game.trader_day = 2;
+    while game.caravan.is_none() {
+        game.tick();
+    }
+    let at_post = |game: &Game| game.buildings[post as usize].as_ref().unwrap().goods[Cargo::Tools as usize];
+    assert_eq!(at_post(&game), 20, "the tools wait at the post before the trader comes");
+    let coin = game.coin;
+    let mut camped = None;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        if let Some(c) = game.caravan.as_ref().filter(|c| c.camped()) {
+            camped = Some(c.centre);
+            break;
+        }
+    }
+    let centre = camped.expect("the trader came and camped");
+    let p = game.buildings[post as usize].as_ref().unwrap().pose;
+    let apart = (centre.0 - p.x).hypot(centre.1 - p.y);
+    assert!(apart < Kind::TradingPost.radius() + 100.0, "beside the post: {apart:.0} px");
+    assert!(game.trader_yard.is_none(), "no yard of its own");
+    run(&mut game, 40);
+    assert!(at_post(&game) == 0 && game.coin >= coin + 20 * PRICE[Cargo::Tools as usize], "bought at once");
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.

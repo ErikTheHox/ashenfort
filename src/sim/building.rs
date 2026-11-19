@@ -95,6 +95,10 @@ pub enum Kind {
     /// Keeps a flock of sheep in a fenced pen: wool at shearing, meat and
     /// hides at the autumn cull.
     SheepFarm,
+    /// The trading post (`trader.rs`): a shed where the goods the town sells
+    /// gather before the trader comes, and what it buys is unloaded; the
+    /// trader's caravan camps beside it.
+    TradingPost,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -118,7 +122,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 55;
+pub const KINDS: usize = 56;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -538,6 +542,8 @@ const STORAGE_YARD: [Part; 1] = [rect(0.0, 0.0, 12.5, 8.5)];
 const SMALL_YARD: [Part; 1] = [rect(0.0, 0.0, 8.5, 4.5)];
 // A short shed: a third of a warehouse.
 const STOREHOUSE: [Part; 1] = [rect(0.0, 0.0, 10.5, 6.5)];
+// The trading post: a shed a little longer than a small barn.
+const TRADING_POST: [Part; 1] = [rect(0.0, 0.0, 12.5, 6.5)];
 // A logistics center: a long cart shed open to the yard, its barn of a
 // stable behind, and at its side the cart yard - open ground where the horse
 // carts stand with their horses; the hitching rail before it is one of its
@@ -666,6 +672,7 @@ impl Kind {
             Kind::StorageYard => "STORAGE YARD",
             Kind::SmallYard => "SMALL YARD",
             Kind::Storehouse => "SMALL BARN",
+            Kind::TradingPost => "TRADING POST",
             Kind::Tent => "TENT",
             Kind::CampFire => "CAMP FIRE",
             Kind::WoodPile => "WOOD PILE",
@@ -729,6 +736,7 @@ impl Kind {
             Kind::StorageYard => &STORAGE_YARD,
             Kind::SmallYard => &SMALL_YARD,
             Kind::Storehouse => &STOREHOUSE,
+            Kind::TradingPost => &TRADING_POST,
             Kind::Tent => &TENT,
             Kind::CampFire => &CAMP_FIRE,
             Kind::WoodPile => &WOOD_PILE,
@@ -811,6 +819,7 @@ impl Kind {
             Kind::StoneWall => 7680,
             Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::Storehouse => 4800,
+            Kind::TradingPost => 6000,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -838,6 +847,7 @@ impl Kind {
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             Kind::SmallYard => 4,
             Kind::Storehouse => 12,
+            Kind::TradingPost => 20,
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => 10,
             Kind::Smelter => 25,
@@ -995,7 +1005,7 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
     }
 
 
@@ -1007,6 +1017,8 @@ impl Kind {
             Kind::Warehouse => WAREHOUSE_STORE[cargo],
             Kind::StorageYard | Kind::SmallYard => yard_room(cargo) * self.squares() as u32,
             Kind::Storehouse => WAREHOUSE_STORE[cargo].div_ceil(STOREHOUSE_SHARE),
+            // What the trader deals in, and nothing else.
+            Kind::TradingPost if TRADE_SELLS.iter().chain(&TRADE_BUYS).any(|&c| c as usize == cargo) => TRADE_YARD,
             Kind::Logistics => match cargo {
                 c if c == super::npc::Cargo::Carts as usize => LOGISTICS_STORE.0,
                 c if c == super::npc::Cargo::HorseCarts as usize => LOGISTICS_STORE.1,
@@ -2085,7 +2097,7 @@ impl Pose {
             // fishers go out along them to their boats.
             (Kind::Dock, _) => C_BRIDGE,
             // A long shed: a plank roof crossed by beams.
-            (Kind::Warehouse | Kind::Storehouse, _) => {
+            (Kind::Warehouse | Kind::Storehouse | Kind::TradingPost, _) => {
                 if (pu.round() as i32).rem_euclid(8) < 2 {
                     M_RIDGE
                 } else {
@@ -2506,6 +2518,17 @@ impl Pose {
                 }
                 for (du, dv, m) in BARREL {
                     put(-6.0 + du, front + dv, m);
+                }
+            }
+            // Crates either side of its door, and a barrel.
+            Kind::TradingPost => {
+                for u in [-8.0, 4.0, 8.0] {
+                    for (du, dv, m) in CRATE {
+                        put(u + du, front + dv, m);
+                    }
+                }
+                for (du, dv, m) in BARREL {
+                    put(-4.0 + du, front + dv, m);
                 }
             }
             Kind::Warehouse => {

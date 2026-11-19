@@ -338,6 +338,9 @@ pub const fn trader_price(cargo: usize) -> u32 {
 /// It looks for the ground with fewest trees out to CARAVAN_REACH along its
 /// road beyond the first with room (stopping at the first with none).
 pub const CARAVAN_REACH: f32 = 600.0;
+/// By a trading post, it camps as near as there is room, out to POST_REACH
+/// further than the nearest it could.
+pub const POST_REACH: f32 = 120.0;
 
 // --- Market, mill, bakery and dock ----------------------------------------------
 /// Markets hand out food and water to the houses around them. Villagers

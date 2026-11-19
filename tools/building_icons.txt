@@ -27,6 +27,7 @@ weaver|small thatched cottage with a wooden loom under a lean-to at its side, un
 horse_farm|large brown horse standing in front of a wooden stable, a small fenced paddock beside it
 barn|long planked storage barn with a wide door, crates and barrels stacked by the door
 small_barn|short planked storage shed with one crate and one barrel by its door
+trading_post|small wooden trading post shed with a striped red and white awning over its counter, crates, sacks and a barrel stacked before it
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
 small_yard|two stacks of wooden crates on open ground with a post at each corner
 logistics|wooden depot with a horse-drawn cart and a hand cart loaded with crates before its wide doors
