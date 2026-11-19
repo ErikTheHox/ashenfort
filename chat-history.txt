@@ -2317,3 +2317,4 @@ continue on  phase 2
 2026-11-19 13:34 UTC  PR #148: Game over and the scoreboard; no newcomers to an overrun town; gentler early raids; soldiers fed from the town's stores
 2026-11-19 13:43 UTC  PR #149: Building sounds: mill, mines, tavern at night, gate
 2026-11-19 13:51 UTC  PR #150: The trader's people clear its camp in the forest
+2026-11-19 14:07 UTC  PR #152: Carrion crows: fly over anything, peck the living out of doors, fall only to shots (enemies plan phase 2)
