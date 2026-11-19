@@ -1462,7 +1462,8 @@ fn a_sheep_farm_keeps_a_flock_for_wool() {
 }
 
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
-/// heads) and shields, and nothing at all with no garrison to arm.
+/// heads) and shields; with no garrison to arm, still ARMS_FLOOR of each
+/// (the owner, 2026-11-20: a smith with iron and coal made nothing).
 #[test]
 fn weaponsmith_arms_the_garrison() {
     let mut game = bare_game(31);
@@ -1475,7 +1476,8 @@ fn weaponsmith_arms_the_garrison() {
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 200);
     game.set_stock(Cargo::Iron, 40);
-    assert_eq!(game.armament(Kind::Weaponsmith), None, "no garrison, no arms wanted");
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.spears > 0 && game.spears <= ARMS_FLOOR, "no garrison: spears still made, up to the floor ({})", game.spears);
     game.place_built(pose(Kind::Barracks, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::Swordsmen, 380.0, 400.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Coal, 20);

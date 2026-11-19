@@ -520,7 +520,11 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Potter => Some(Cargo::Pottery),
         // (The wool shorn, waiting in the shed.)
         Kind::SheepFarm => Some(Cargo::Wool),
-        Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith => Some(b.making),
+        Kind::Carpenter => Some(b.making),
+        // (Only ever arms: a smith that has made nothing yet holds the
+        // default - barrels - which is never its.)
+        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Spears | Cargo::Shields | Cargo::Swords | Cargo::Mail)),
+        Kind::Arrowsmith => Some(b.making).filter(|c| matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Bolts)),
         Kind::Leatherworker => Some(b.making),
         Kind::Tannery => Some(Cargo::Leather),
         Kind::Smelter => Some(Cargo::Iron),

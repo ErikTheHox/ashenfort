@@ -1308,6 +1308,27 @@ Fix the Hay production issue this is important
 2026-11-19 23:02 UTC
 Why does the wepon smith produce barrels! he should never ever have that text in it. only weapon production. right now wepon production is not stable or certain, it is strange and does not worl. resources is ther but now weapons at all. weapons should always be produced if 0 exists always i say
 
+2026-11-19 23:03 UTC
+i have 27 without works 0 of 2 in the weapon smith whay?
+
+2026-11-19 23:04 UTC
+and one with people with 10+ in both resources but still is not producing wepons
+
+2026-11-19 23:05 UTC
+[Image] this needs to be solved
+
+2026-11-19 23:06 UTC
+ANd dont push smoke from places if they are not working, if an industry is not running no smoke from it
+
+2026-11-19 23:07 UTC
+for reference i have 400 woods in storage when the wepon smith was not running
+
+2026-11-19 23:08 UTC
+0/2 in smith still smoke from building
+
+2026-11-19 23:09 UTC
+build me a new verions when the smith works
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC
