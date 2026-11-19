@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 9,511 |
-| Input, uncached | 20,156 |
-| Input, written to cache | 32,375,030 |
-| Input, read from cache | 4,356,054,275 |
-| **Input, all** | **4,388,449,461** |
-| **Output** (including thinking) | **9,804,438** |
-| of which thinking | 3,936,614 |
-| **Input + output** | **4,398,253,899** |
+| Model requests | 9,534 |
+| Input, uncached | 20,204 |
+| Input, written to cache | 32,407,722 |
+| Input, read from cache | 4,376,357,991 |
+| **Input, all** | **4,408,785,917** |
+| **Output** (including thinking) | **9,828,750** |
+| of which thinking | 3,944,478 |
+| **Input + output** | **4,418,614,667** |
 
 ## By day
 
@@ -27,13 +27,13 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | 2026-11-16 | 1,676 | 640,583,110 | 1,698,054 |
 | 2026-11-17 | 2,076 | 852,470,313 | 2,029,783 |
 | 2026-11-18 | 4,283 | 2,039,828,888 | 3,811,878 |
-| 2026-11-19 | 857 | 508,276,522 | 800,471 |
+| 2026-11-19 | 880 | 528,612,978 | 824,783 |
 
 ## By agent
 
 | Agent | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| main | 9,511 | 4,388,449,461 | 9,804,438 |
+| main | 9,534 | 4,408,785,917 | 9,828,750 |
 
 ## By model
 
@@ -41,13 +41,13 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 |---|---:|---:|---:|
 | claude-fable-5-2 | 496 | 221,813,667 | 1,234,473 |
 | claude-haiku-5-5 | 14 | 485,508 | 28,972 |
-| claude-opus-5-5 | 9,001 | 4,166,150,286 | 8,540,993 |
+| claude-opus-5-5 | 9,024 | 4,186,486,742 | 8,565,305 |
 
 ## By transcript
 
 | Transcript | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| `-home-claude-dev/34d41504-07fc-4576-af3e-ba2970f662c9.jsonl` | 1,120 | 586,175,421 | 934,886 |
+| `-home-claude-dev/34d41504-07fc-4576-af3e-ba2970f662c9.jsonl` | 1,143 | 606,511,877 | 959,198 |
 | `-home-claude-dev/531b34f1-6237-4ae7-a79e-4f5223fb7053.jsonl` | 1,757 | 886,376,554 | 1,739,904 |
 | `-home-claude-dev/531b34f1-6237-4ae7-a79e-4f5223fb7053/subagents/agent-a12be5f1b04483e6a.jsonl` | 50 | 5,670,970 | 22,876 |
 | `-home-claude-dev/531b34f1-6237-4ae7-a79e-4f5223fb7053/subagents/agent-a646f7c03c7fb7323.jsonl` | 61 | 9,208,741 | 35,858 |

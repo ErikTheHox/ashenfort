@@ -2150,6 +2150,9 @@ Answered:
   Down a tier: No (Recommended)
   Tier gains: Taxes, work, newcomers (Recommended)
 
+2026-11-19 13:10 UTC
+close to a tavern can also brin up hapines. Household will not leave if there is enemies on the wold map, will keep people trapped when the war surges. Start phase 1
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2293,3 +2296,4 @@ Answered:
 2026-11-19 12:13 UTC  PR #141: War map: signs for breaches, garrisons short of kit or food, towers low on arrows
 2026-11-19 12:18 UTC  PR #142: Contentment, unrest and house tiers: the plan
 2026-11-19 12:24 UTC  PR #143: Raids grow with the town and every raid, without end; newcomers grow with the town (enemies plan phase 4)
+2026-11-19 13:18 UTC  PR #144: Contentment phase 1: each household's, from its needs by tier

@@ -22,6 +22,7 @@ pub mod walkway;
 pub mod camp;
 pub mod tents;
 pub mod trader;
+pub mod content;
 pub mod noise;
 pub mod plan;
 mod wild;
@@ -1628,6 +1629,10 @@ impl Game {
             horsed: pose.kind == Kind::Stable,
             yard_clear: false,
             flock: if pose.kind == Kind::SheepFarm { FLOCK_START } else { 0 },
+            tier: 1,
+            content: CONTENT_START,
+            needs: 0,
+            loss_day: -(SEASON_DAYS as i32),
             cart_away: false,
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
@@ -2673,6 +2678,7 @@ impl Game {
         }
         self.tend_herds(day);
         self.tend_flocks(day);
+        self.tend_contentment(day);
         self.feed_horses();
         self.gather_settlers();
         self.plan_forestry();

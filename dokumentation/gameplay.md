@@ -1065,6 +1065,19 @@ where the dead come (their next raid's side) - the other side of the map: three
   hall, where it is warm; out in the open, winter nights kill a grown villager after four; in a
   house with no fuel the cold builds slowly — a winter without fuel takes the children and the old.
   With nothing warm to wear, each cold night counts one more (see Clothing).
+- **Contentment** (since 2026-11-19, `happiness-plan.md`; for now it changes nothing - its
+  effects come next): every lived-in house has a household contentment of 0 to 100, starting at
+  50. Once a day its needs are reckoned, by its house's tier - every house is tier 1 for now:
+  - tier 1 (thatch): food (nobody in the house went hungry), water (nobody thirsty, the house not
+    dry), warmth (fuel burning when the season calls for it);
+  - tier 2 (wood shingles) also: clothes (everyone dressed until spring), a market within 250 px,
+    a fire pit within 110 px; pottery will join these with the tile kiln;
+  - tier 3 (clay tiles) also: ale (one of the grown-ups had some last evening), three kinds of food
+    or more in the pantry, safety (none of the household killed by the dead this season).
+  The contentment moves 10 a day toward the share of the tier's needs met (out of 100), with 15
+  more for a tavern within 200 px. Happy from 70, unhappy under 40, content between. The house's
+  card shows its tier and roof, how the household feels, what it wants, and a tavern near by; the
+  town screen how many houses are happy, content and unhappy.
 - **Clothing** (since 2026-11-19, `clothing-plan.md`): a set of clothes keeps a villager warm for
   two years. Newcomers - settlers, and travellers who stay - come in clothes as good; children
   born here have none. From autumn, anyone with nothing warm to wear by spring goes for a set of

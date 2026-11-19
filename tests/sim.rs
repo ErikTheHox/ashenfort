@@ -4065,6 +4065,52 @@ fn the_war_map_flags_breaches_kit_food_and_arrows() {
     assert_eq!(flags(&game), vec![], "all put right");
 }
 
+/// Contentment: households with a cottage's needs met - food, water,
+/// warmth - grow happy day by day; going without water and warmth they grow
+/// unhappy; a tavern near by keeps a household from it.
+#[test]
+fn households_grow_happy_or_unhappy_by_their_needs() {
+    use final_defense::sim::content::{HouseNeed, Mood};
+    let mut game = bare_game(53);
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap()).collect();
+    for x in [165.0, 345.0] {
+        game.place_built(pose(Kind::Well, x, 172.0, 0.0, 1.0)).unwrap();
+    }
+    game.npcs.clear();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 400);
+    run(&mut game, 6 * DAY_TICKS);
+    let lived: Vec<_> = houses.iter().map(|&h| game.buildings[h as usize].as_ref().unwrap()).filter(|b| b.residents > 0).collect();
+    assert!(!lived.is_empty());
+    for b in &lived {
+        assert_eq!(Mood::of(b.content), Mood::Happy, "fed, watered and warm in spring: happy ({}, wants {:?})", b.content, b.wants());
+        assert_eq!(b.tier, 1, "every house starts under thatch");
+    }
+
+    // Winter, no water and no fuel - but food enough.
+    let mut game = bare_game(54);
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    let near = game.place_built(pose(Kind::House, 120.0, 140.0, 0.0, 1.0)).unwrap();
+    let far = game.place_built(pose(Kind::House, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::Tavern, 120.0, 220.0, 0.0, -1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 0);
+    game.set_stock(Cargo::Water, 0);
+    game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    run(&mut game, 3 * DAY_TICKS);
+    let (n, f) = (game.buildings[near as usize].as_ref().unwrap(), game.buildings[far as usize].as_ref().unwrap());
+    assert!(n.residents > 0 && f.residents > 0, "both lived in");
+    assert!(!f.need_met(HouseNeed::Water) && !f.need_met(HouseNeed::Warmth) && f.need_met(HouseNeed::Food), "wants water and warmth: {:?}", f.wants());
+    assert_eq!(Mood::of(f.content), Mood::Unhappy, "without water or warmth: unhappy ({})", f.content);
+    assert_eq!(Mood::of(n.content), Mood::Content, "the tavern near by lifts it ({})", n.content);
+    let [_, _, unhappy] = game.moods();
+    assert_eq!(unhappy, 1);
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
