@@ -2147,6 +2147,8 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
+    // The town's contentment, pointed at: why it is rising or falling.
+    snap(&mut session, Input { mx: 45, my: 8, ..Default::default() }, "contentment");
     // The arms and the other goods: each a group in the top bar, pointed at
     // (found by moving the mouse along the bar).
     let (mut probe, mut probe_ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));

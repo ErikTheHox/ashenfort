@@ -311,15 +311,17 @@ pub enum Pic {
     Bed,
     Homeless,
     Skull,
+    Content,
 }
 
-const PICS: [&[u8]; 6] = [
+const PICS: [&[u8]; 7] = [
     include_bytes!("../../assets/ui/top/gold.png"),
     include_bytes!("../../assets/ui/top/people.png"),
     include_bytes!("../../assets/ui/top/no_work.png"),
     include_bytes!("../../assets/ui/top/bed.png"),
     include_bytes!("../../assets/ui/top/homeless.png"),
     include_bytes!("../../assets/ui/top/skull.png"),
+    include_bytes!("../../assets/ui/top/content.png"),
 ];
 
 /// The pieces in `list`, each fitted to `fine` finer pixels square, made once.

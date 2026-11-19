@@ -1627,6 +1627,17 @@ Answered:
 add the demon in tree sugestions in the future taks. it will be demons that follows the rads and sneks between the tree
 also scale the waves with age of the town, we want the waves at some point to kill the town.
 We want to add a game over, here we want statistics like total killed imigrants births deths, how long the world survived as a score borard. imigrant waves also need to scale with the size of the town.
+Answered:
+  Game over: No one left alive (Recommended)
+  Scoreboard: Scoreboard + best-10 table (Recommended)
+  Immigrants: A share of the town (Recommended)
+  Order: Growth and game over next (Recommended)
+
+what is next?
+
+continue witht the next plan
+
+continue witht the next plan
 
 == Session b1c600d5 (2026-11-17) ==
 
@@ -1984,6 +1995,12 @@ what is next?
 2026-11-19 13:25 UTC
 do 1, 2, 5, 7
 
+2026-11-19 14:14 UTC
+whats next
+
+2026-11-19 14:14 UTC
+lets continue with 2 and 3. We will want to have a state on top on average happiness, and if its been trending, also on hover why it is trending. create the icons but i think it shoul be its on overlay map like "M" is. But this time only show when holding down say "N" for starting.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -2334,3 +2351,5 @@ Answered:
 2026-11-19 13:52 UTC  PR #151: Contentment phase 3: house tiers, shown by the roof
 2026-11-19 14:08 UTC  PR #153: Contentment phase 4: unrest - an unhappy household leaves
 2026-11-19 14:15 UTC  PR #154: Unrest: a household no longer unhappy stays, even when packing
+2026-11-19 14:07 UTC  PR #152: Carrion crows: fly over anything, peck the living out of doors, fall only to shots (enemies plan phase 2)
+2026-11-19 14:26 UTC  PR #155: Top bar: daily changes in colour, contentment with its trend and why

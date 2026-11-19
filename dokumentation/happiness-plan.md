@@ -95,6 +95,10 @@ cottage needs.
 - The roof is the tier, at any zoom.
 - The house card: tier, contentment (happy, content, unhappy), and which needs are met, as icons.
 - The town screen: how many houses are happy, content and unhappy, and at each tier.
+- The top bar (2026-11-19): the average contentment, green rising or red falling since the day
+  before; pointing at it, the happy, content and unhappy count and why it moved
+  (`Game::daily`: the average and how many houses went without each need, today and the day
+  before).
 
 ## Phases (one PR each; tests, docs, screenshots)
 

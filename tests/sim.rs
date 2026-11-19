@@ -1728,6 +1728,40 @@ fn hounds_run_down_the_living_but_not_over_a_wall() {
     assert!(over, "the skeleton climbed over");
 }
 
+/// Carrion crows come from the fifth raid. One flies straight in over the
+/// wall's ditch to the soldiers on it; among a company, spears cannot touch
+/// it, and the bowmen's arrows bring it down.
+#[test]
+fn crows_fly_over_walls_and_fall_only_to_shots() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let (mut game, _, company) = walled_company(76);
+    assert_eq!((game.crows_in(CROWS_FROM - 1), game.crows_in(CROWS_FROM), game.crows_in(99)), (0, CROW_FLOCK, CROW_FLOCK_MOST), "none before the fifth raid, then more");
+    let quivers: Vec<(u8, u8)> = game.soldiers.iter().map(|s| (s.arrows, s.iron_arrows)).collect();
+    for s in game.soldiers.iter_mut() {
+        (s.arrows, s.iron_arrows) = (0, 0);
+    }
+    // Over the wall, 150 px north of it, as a bird flies.
+    let mut crow = Skeleton::new(0, 400.0, 150.0, DeadKind::Crow);
+    crow.hp = 200;
+    game.skeletons.push(crow);
+    let over = (0..300).find(|_| {
+        game.tick();
+        game.skeletons[0].y > 296.0
+    });
+    assert!(over.is_some_and(|t| t < 250), "at the wall's line in {over:?} ticks, straight over the ditch (a skeleton climbs at a crawl)");
+    // Among the company, the bowmen with no arrows: no blade touches it.
+    let at = game.companies.iter().find(|c| c.id == company).unwrap().anchor;
+    (game.skeletons[0].x, game.skeletons[0].y) = at;
+    run(&mut game, 400);
+    assert_eq!(game.skeletons[0].hp, 200, "spears cannot reach a crow");
+    // Their arrows back: shot down.
+    for (s, q) in game.soldiers.iter_mut().zip(quivers) {
+        (s.arrows, s.iron_arrows) = q;
+    }
+    run(&mut game, 400);
+    assert!(game.skeletons.first().is_none_or(|c| c.hp < 200), "the bowmen's arrows hit it");
+}
+
 /// Raids grow with the town and with every raid, without end; the
 /// newcomers making up their minds to come grow with the town too.
 #[test]
@@ -2278,6 +2312,33 @@ fn the_traders_people_clear_their_camp() {
     run(&mut game, 200);
     let fire = game.buildings.iter().flatten().any(|b| b.kind() == Kind::CampFire && (b.pose.x - c.centre.0).hypot(b.pose.y - c.centre.1) < c.radius);
     assert!(fire, "the fire lit once the ground is clear");
+}
+
+/// The top bar's day: each midnight the change in gold since the one
+/// before, and the town's average contentment and how many houses go
+/// without each need - with the reckoning before kept, for the trend.
+#[test]
+fn the_days_figures_for_the_top_bar() {
+    use final_defense::sim::content::HouseNeed;
+    let mut game = bare_game(37);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, 2 * DAY_TICKS);
+    let coin = game.coin;
+    run(&mut game, DAY_TICKS);
+    let d = game.daily;
+    assert_eq!(d.coin_change, game.coin as i32 - coin as i32, "yesterday's gold");
+    let homes: Vec<_> = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0).collect();
+    assert!(!homes.is_empty());
+    let avg = homes.iter().map(|b| b.content as u32).sum::<u32>() / homes.len() as u32;
+    assert_eq!(d.content as u32, avg, "the houses' average contentment");
+    for n in HouseNeed::ALL {
+        let without = homes.iter().filter(|b| b.wants().contains(&n)).count();
+        assert_eq!(d.wants[n as usize] as usize, without, "houses without {}", n.name());
+    }
 }
 
 /// The village does not move as one: some are up before the common hour,

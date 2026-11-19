@@ -492,6 +492,17 @@ const INK: [u8; 3] = [222, 214, 196];
 const DIM: [u8; 3] = [150, 142, 128];
 const WARN: [u8; 3] = [255, 190, 120];
 const GOOD: [u8; 3] = [170, 220, 150];
+/// A figure that fell yesterday (a gain is GOOD).
+const LOSS: [u8; 3] = [240, 120, 104];
+
+/// A top bar figure's colour by yesterday's change: green up, red down.
+fn by_change(change: i64) -> [u8; 3] {
+    match change {
+        c if c > 0 => GOOD,
+        c if c < 0 => LOSS,
+        _ => INK,
+    }
+}
 
 /// Ink on parchment: the light colours of text on the dark board, written
 /// dark for the parchment panels and notes.
@@ -501,6 +512,7 @@ fn ink(c: [u8; 3]) -> [u8; 3] {
         DIM => [104, 80, 56],
         WARN => [150, 46, 26],
         GOOD => [40, 92, 34],
+        LOSS => [168, 30, 30],
         // Anything else: as dark as it needs to be to read on the paper.
         [r, g, b] => [r / 3, g / 3, b / 3],
     }
@@ -2462,20 +2474,55 @@ impl Session {
         let census = g.census();
         let (_, free_beds) = g.housing();
         let adults = g.villagers() - census.children;
+        // (Each figure green if it rose yesterday, red if it fell.)
+        let d = &g.daily;
         let mut people = vec![(
             TopPic::Pic(art::Pic::People),
             g.villagers().to_string(),
-            INK,
+            by_change(d.people_change as i64),
             Tip::Lines(
                 [
                     format!("PEOPLE {} - GROWN-UPS {adults}, CHILDREN {}", g.villagers(), census.children),
+                    format!("YESTERDAY {:+}", d.people_change),
                     format!("AT WORK {}", adults - census.no_job),
+                    format!("FREE BEDS {free_beds}"),
                     format!("TRAVELLERS PASSING THROUGH {}", g.guests()),
                     format!("ON THEIR WAY HERE {}", g.arriving()),
                 ]
                 .to_vec(),
             ),
         )];
+        // Contentment: the lived-in houses' average, green rising and red
+        // falling since the reckoning before; pointing at it, why.
+        let moods = g.moods();
+        if moods.iter().sum::<usize>() > 0 {
+            let mut lines = vec![format!("CONTENTMENT {} OF 100 - {} HAPPY, {} CONTENT, {} UNHAPPY HOUSES", d.content, moods[0], moods[1], moods[2])];
+            let trend = d.content as i64 - d.content_was as i64;
+            if trend != 0 {
+                lines.push(format!("{} SINCE YESTERDAY, FROM {}", if trend > 0 { "RISING" } else { "FALLING" }, d.content_was));
+            }
+            // Why: the needs more or fewer houses went without, most changed first.
+            let mut why: Vec<(i32, crate::sim::content::HouseNeed)> = crate::sim::content::HouseNeed::ALL.into_iter().map(|n| (d.wants[n as usize] as i32 - d.wants_was[n as usize] as i32, n)).filter(|&(c, _)| c != 0).collect();
+            why.sort_by_key(|&(c, _)| -c.abs());
+            // (No need changed: houses move a step a day toward what their
+            // needs are worth.)
+            let wanting = d.wants.iter().any(|&w| w > 0);
+            if trend != 0 && why.is_empty() {
+                lines.push(match (trend > 0, wanting) {
+                    (true, false) => "ALL THEIR NEEDS MET, HOUSES GROW HAPPIER DAY BY DAY".to_string(),
+                    (true, true) => "HOUSES STILL GROW HAPPIER, TOWARD WHAT THEIR NEEDS ARE WORTH".to_string(),
+                    (false, _) => "HOUSES GROW UNHAPPIER DAY BY DAY WHILE THEY GO WITHOUT".to_string(),
+                });
+            }
+            for (c, n) in why.into_iter().take(3) {
+                lines.push(format!("{} HOUSES WITHOUT {} ({} TO {})", if c > 0 { "MORE" } else { "FEWER" }, n.name(), d.wants_was[n as usize], d.wants[n as usize]));
+            }
+            // And what most go without.
+            if let Some(n) = crate::sim::content::HouseNeed::ALL.into_iter().filter(|&n| d.wants[n as usize] > 0).max_by_key(|&n| d.wants[n as usize]) {
+                lines.push(format!("MOST WANTED: {} ({} HOUSES)", n.name(), d.wants[n as usize]));
+            }
+            people.push((TopPic::Pic(art::Pic::Content), d.content.to_string(), by_change(trend), Tip::Lines(lines)));
+        }
         people.push((
             TopPic::Pic(art::Pic::NoWork),
             census.no_job.to_string(),
@@ -2485,7 +2532,6 @@ impl Session {
                 format!("BUILDING {}, CARRYING {}, IDLE {}", census.building, census.carrying, census.no_job - census.building - census.carrying),
             ]),
         ));
-        people.push((TopPic::Pic(art::Pic::Bed), free_beds.to_string(), if free_beds > 0 { GOOD } else { INK }, Tip::Lines(vec![format!("FREE BEDS {free_beds}")])));
         if g.homeless() > 0 {
             people.push((TopPic::Pic(art::Pic::Homeless), g.homeless().to_string(), WARN, Tip::Lines(vec![format!("HOMELESS {} - THEY NEED HOUSES", g.homeless())])));
         }
@@ -2516,23 +2562,26 @@ impl Session {
         // before the basics, so a narrow screen never cuts them off.) A
         // figure turns amber when the store for it is nearly full; a group
         // shows an amber "!" when one of its goods is.
-        let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), INK, Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY", g.coin, g.taxed), "THE TAVERN, THE MARKETS AND SELLING TO THE TRADER BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string(), "CLICK: TRADE WITH THE TRADER".to_string()]))];
+        let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), by_change(d.coin_change as i64), Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY - YESTERDAY {:+}", g.coin, g.taxed, d.coin_change), "THE TAVERN, THE MARKETS AND SELLING TO THE TRADER BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string(), "CLICK: TRADE WITH THE TRADER".to_string()]))];
+        // (A store nearly full shows amber, before the day's change.)
         let full = |have: u32, room: u32| have * 10 >= room * 9;
+        let change = |cs: &[Cargo]| cs.iter().map(|&c| g.flow_yesterday[c as usize][0] as i64 - g.flow_yesterday[c as usize][1] as i64).sum::<i64>();
         let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
-        goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { INK }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));
             goods.push((TopPic::Good(icon as usize), if warn { "!" } else { "" }.to_string(), WARN, Tip::Goods(group)));
         }
         for c in TOP_BASICS {
-            goods.push((TopPic::Good(c as usize), g.stock(c).to_string(), if full(g.stock(c), g.capacity(c)) { WARN } else { INK }, Tip::Goods(vec![c])));
+            goods.push((TopPic::Good(c as usize), g.stock(c).to_string(), if full(g.stock(c), g.capacity(c)) { WARN } else { by_change(change(&[c])) }, Tip::Goods(vec![c])));
         }
 
         // Right: the date, pause, and four arrows - as many filled as the speed.
         let hours = g.clock.day_frac() * 24.0;
-        let date = format!("Y{} {} {} {:02}:{:02}", g.clock.year() + 1, SEASON_NAMES[g.clock.season()], g.clock.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32);
-        let date_w = text_width("Y00 AUTUMN 0 00:00");
+        // (The season in three letters: the bar has no room to spare.)
+        let date = format!("Y{} {} {} {:02}:{:02}", g.clock.year() + 1, &SEASON_NAMES[g.clock.season()][..3], g.clock.day_of_season() + 1, hours as u32, (hours.fract() * 60.0) as u32);
+        let date_w = text_width("Y00 AUT 00 00:00");
         let (px, ..) = speed_button(fw, 0);
         let clock_x = px - 6 - date_w - 8;
         art::button_box(frame, clock_x, 2, fw - 2 - clock_x, PLAQUE_H, art::Tone::Pressed);
