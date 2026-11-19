@@ -1627,6 +1627,17 @@ Answered:
 add the demon in tree sugestions in the future taks. it will be demons that follows the rads and sneks between the tree
 also scale the waves with age of the town, we want the waves at some point to kill the town.
 We want to add a game over, here we want statistics like total killed imigrants births deths, how long the world survived as a score borard. imigrant waves also need to scale with the size of the town.
+Answered:
+  Game over: No one left alive (Recommended)
+  Scoreboard: Scoreboard + best-10 table (Recommended)
+  Immigrants: A share of the town (Recommended)
+  Order: Growth and game over next (Recommended)
+
+what is next?
+
+continue witht the next plan
+
+continue witht the next plan
 
 == Session b1c600d5 (2026-11-17) ==
 
@@ -2324,3 +2335,4 @@ if they get happ during the "Trapped by war" then they just stay. continue with 
 2026-11-19 13:52 UTC  PR #151: Contentment phase 3: house tiers, shown by the roof
 2026-11-19 14:08 UTC  PR #153: Contentment phase 4: unrest - an unhappy household leaves
 2026-11-19 14:15 UTC  PR #154: Unrest: a household no longer unhappy stays, even when packing
+2026-11-19 14:07 UTC  PR #152: Carrion crows: fly over anything, peck the living out of doors, fall only to shots (enemies plan phase 2)

@@ -343,8 +343,10 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 146. With no one left alive in a real game the town has fallen: the day kept, no more newcomers, its score its record; the table keeps the ten longest-held towns, longest first.
 147. A caravan that must camp in the forest: its people and settlers fell the trees on its ground, by day too, and the fire goes up once it is clear.
 148. Every house starts under thatch; a household happy a season with its cottage's needs met earns its house shingles - the wood carried there, a roofer's work - and no house reaches tiles without a kiln.
-149. A household unhappy two seasons stays while one of the dead is on the map, then packs up and walks out once it is gone; the house is left empty, taking in nobody meanwhile.
-150. The top bar's day: yesterday's change in gold, and the town's average contentment and how many houses go without each need, as its houses have them.
+149. A household unhappy two seasons stays while one of the dead is on the map, then packs up and walks out once it is gone; the house is left empty, taking in nobody meanwhile; one packing up, kept by the dead and happy again meanwhile, stays.
+150. A household unhappy two seasons stays while one of the dead is on the map, then packs up and walks out once it is gone; the house is left empty, taking in nobody meanwhile.
+151. Carrion crows come from the fifth raid; one flies straight in over a wall's ditch to the soldiers on it; among a company spears cannot touch it, and the bowmen's arrows bring it down.
+152. The top bar's day: yesterday's change in gold, and the town's average contentment and how many houses go without each need, as its houses have them.
 
 ## Measured performance
 

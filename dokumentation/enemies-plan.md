@@ -46,7 +46,7 @@ down those in fields and woods, while those on worn paths, 2.4, get away.) Tuned
    villagers killed without hounds / with: 19 / 22, 0 / 20, 14 / 12; with shots at where the
    hound was, 127, 161 and 46, and every raider lost on two of them.
 2. **Carrion crows**: flying straight over anything, struck only by arrows and bolts; a black
-   flapping fleck, a flock of them.
+   flapping fleck, a flock of them. *Done 2026-11-19.*
 3. **The necromancer**: raising the fallen, keeping off soldiers; robed, a pale light.
 4. **Raids grow** with the town's people and its age, without a ceiling, until a raid kills the
    town; immigrants grow with the town. *Done 2026-11-19* (raid: 4 and one per 25 people, x1.05
