@@ -4110,6 +4110,46 @@ fn households_grow_happy_or_unhappy_by_their_needs() {
     assert_eq!(unhappy, 1);
 }
 
+/// What contentment does: a happy household works faster than an unhappy
+/// one (a mill grinds more), a content town draws more newcomers, and a
+/// better house pays more taxes (tier 3 three times a cottage's share).
+#[test]
+fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
+    let town = |content: u8, tier: u8| {
+        let mut game = bare_game(59);
+        game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+        for x in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+        }
+        for x in [165.0, 345.0] {
+            game.place_built(pose(Kind::Well, x, 172.0, 0.0, 1.0)).unwrap();
+        }
+        let mill = game.place_built(pose(Kind::Mill, 256.0, 380.0, 0.0, -1.0)).unwrap();
+        game.npcs.clear();
+        game.add_settlers(8);
+        game.set_stock(Cargo::Food, 2_000);
+        game.set_stock(Cargo::Grain, 600);
+        game.set_stock(Cargo::Wood, 200);
+        run(&mut game, DAY_TICKS);
+        for b in game.buildings.iter_mut().flatten().filter(|b| b.kind() == Kind::House) {
+            (b.content, b.tier) = (content, tier);
+        }
+        let draw = game.draw();
+        let before = game.buildings[mill as usize].as_ref().unwrap().made[0];
+        run(&mut game, 2 * DAY_TICKS);
+        (game.buildings[mill as usize].as_ref().unwrap().made[0] - before, game.taxed, draw)
+    };
+    let (happy, taxed, draw_happy) = town(100, 1);
+    let (unhappy, _, draw_unhappy) = town(0, 1);
+    // (Only the work itself goes faster, not the fetching and carrying: the
+    // mill grinds some 8% more over the day.)
+    assert!(happy as f32 > unhappy as f32 * 1.05, "a happy household grinds more: {happy} against {unhappy}");
+    assert!((draw_happy - DRAW_MOST).abs() < 0.01 && (draw_unhappy - DRAW_LEAST).abs() < 0.01, "draws {draw_happy}, {draw_unhappy}");
+    let (_, taxed_tiles, _) = town(100, 3);
+    // (Three times for those housed; the homeless pay a cottage's share.)
+    assert!(taxed > 0 && taxed_tiles >= 2 * taxed, "tiled houses pay more: {taxed_tiles} against {taxed}");
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);

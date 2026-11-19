@@ -168,6 +168,33 @@ impl Game {
         }
     }
 
+    /// A grown-up's pace at work from their household's mood (1 with no
+    /// home): HAPPY_PACE, 1 or UNHAPPY_PACE.
+    pub(super) fn mood_pace(&self, n: &super::npc::Npc) -> f32 {
+        match self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home()).map(|b| Mood::of(b.content)) {
+            Some(Mood::Happy) => HAPPY_PACE,
+            Some(Mood::Unhappy) => UNHAPPY_PACE,
+            _ => 1.0,
+        }
+    }
+
+    /// The pace at the tools trades: the town's (tools, ale) by the
+    /// household's mood.
+    pub(super) fn pace_of(&self, n: &super::npc::Npc) -> f32 {
+        self.tool_pace * self.mood_pace(n)
+    }
+
+    /// How the town draws newcomers and keeps travellers, by the average
+    /// contentment of its lived-in houses: DRAW_LEAST to DRAW_MOST (1 with
+    /// no house lived in yet).
+    pub fn draw(&self) -> f32 {
+        let (sum, count) = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0).fold((0u32, 0u32), |(s, c), b| (s + b.content as u32, c + 1));
+        if count == 0 {
+            return 1.0;
+        }
+        DRAW_LEAST + (DRAW_MOST - DRAW_LEAST) * sum as f32 / (count * 100) as f32
+    }
+
     /// Lived-in houses happy, content and unhappy.
     pub fn moods(&self) -> [usize; 3] {
         let mut m = [0; 3];

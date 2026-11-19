@@ -880,7 +880,7 @@ impl Game {
             b.note_work(t.cx(), t.cy());
         }
         // On to another lying close by, or the next tree to fell.
-        let ticks = (CHOP_TICKS as f32 / self.tool_pace) as u32;
+        let ticks = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
         if n.carry >= WOOD_CARRY {
             return self.rethink(n, phase, day);
         }
@@ -1202,7 +1202,8 @@ impl Game {
             // Most pass through. A few like what they see - more if people
             // here are fed, more again if there is a tavern.
             let fed = self.edible() > self.pop as u32 * self.lean_days() / 2;
-            let chance = if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] };
+            // (More if the town is content, fewer if not.)
+            let chance = (if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] }) * self.draw();
             if n.leave_day != 0 && self.rng.f32() < chance {
                 n.guest = false;
                 n.worn_out = day as i32 + CLOTHES_DAYS;
@@ -2742,6 +2743,8 @@ impl Game {
     /// not, the worker takes what is ready to a store - and comes back with
     /// another sack.
     fn process(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        // (A happy household works faster, an unhappy one slower.)
+        let mood = self.mood_pace(n);
         let made = self.recipe_of(n.job);
         // A carpenter's, a weaponsmith's or an arrowsmith's stops once nothing more is wanted.
         let unwanted = match self.kind_of(n.job) {
@@ -2765,6 +2768,7 @@ impl Game {
             }
             _ => ticks,
         };
+        let ticks = ((ticks as f32 / mood).round() as u32).max(1);
         if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL || unwanted {
             if n.carry == 0 && b.made() > 0 {
                 (n.cargo, n.carry) = (to, b.made().min(CARRY_MAX));
@@ -2864,7 +2868,7 @@ impl Game {
             return;
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
-        let every = ((MINE_TICKS as f32 / (self.mine_pace(b) * self.tool_pace)) as u32).max(1);
+        let every = ((MINE_TICKS as f32 / (self.mine_pace(b) * self.pace_of(n))) as u32).max(1);
         // The miners go round: down the shaft, the ore cart to the yard, the pick.
         self.walk_spots(n, MINE_ROUND);
         n.work += 1;
@@ -3364,16 +3368,17 @@ impl Game {
             n.timer -= 1;
             return;
         }
+        // Good tools make light work, and so does a happy home.
+        let pace = self.pace_of(n);
         let Some(b) = self.buildings[n.job as usize].as_mut() else { return };
         let (cx, cy) = (b.pose.x, b.pose.y);
         let Some(sweep) = b.sweep.as_mut() else { return };
-        // Good tools make light work.
         let every = match sweep.task {
             Task::Sow | Task::Mow => SOW_TICKS,
             Task::Harvest => HARVEST_TICKS,
             _ => FENCE_TICKS,
         };
-        let every = ((every as f32 / self.tool_pace).round() as u32).max(1);
+        let every = ((every as f32 / pace).round() as u32).max(1);
         if !n.work.is_multiple_of(every) {
             return;
         }
@@ -3481,7 +3486,7 @@ impl Game {
         // A tree of the tree map falls to the ground, away from the feller,
         // and is chopped up where it lies before there is any wood.
         if let Some(stump) = self.fell_to_ground(n.tx, n.ty, (n.x, n.y)) {
-            (n.tx, n.ty, n.state, n.timer) = (stump.0, stump.1, State::Buck, (CHOP_TICKS as f32 / self.tool_pace) as u32);
+            (n.tx, n.ty, n.state, n.timer) = (stump.0, stump.1, State::Buck, (CHOP_TICKS as f32 / self.pace_of(n)) as u32);
             return;
         }
         // (A forester's felling days leave the ground bare; its hut notes
@@ -3500,7 +3505,7 @@ impl Game {
         match self.tree_near(n.x, n.y, !cutter) {
             Some(spot) if n.carry < WOOD_CARRY => {
                 (n.tx, n.ty) = spot;
-                n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32;
+                n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
             }
             // A full load goes to a store; with no tree close by, back to the hut to look again.
             _ => self.rethink(n, phase, day),
@@ -3796,7 +3801,7 @@ impl Game {
                 b.felled = (b.felled as u32 + wood).min(u8::MAX as u32) as u8;
             }
         }
-        n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32;
+        n.timer = (CHOP_TICKS as f32 / self.pace_of(n)) as u32;
     }
 
     /// Is a site clear of the dead: none within REPAIR_SAFE of it? (No one

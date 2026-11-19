@@ -3,7 +3,9 @@
 Status: plan, 2026-11-19, with the owner's choices (end of this file). Phase 1 (contentment)
 built 2026-11-19: the needs reckoned daily by tier (pottery waits for the kiln), contentment, a
 tavern near by worth 15 more, the house card and the town screen; no effects yet. Every house is
-tier 1 until phase 3 (until then the roofs keep their old thatch or shingles at random).
+tier 1 until phase 3 (until then the roofs keep their old thatch or shingles at random). Phase 2
+(effects) built 2026-11-19: work pace (only the work itself, so a mill grinds some 8% more with
+happy millers than unhappy ones), births, newcomers and staying by the town's draw, taxes by tier.
 
 ## The owner's ask (2026-11-19)
 

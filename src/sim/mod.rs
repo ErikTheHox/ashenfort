@@ -2573,7 +2573,9 @@ impl Game {
             self.world.set_tree(c as usize, None);
         }
         // Taxes in, then the guards' and the soldiers' pay out.
-        self.taxed = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count() as u32 / TAX_ADULTS;
+        // (A grown-up in a better house pays more: TIER_TAX by its tier.)
+        let tier = |n: &Npc| self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).filter(|b| b.kind().is_home()).map_or(1, |b| b.tier.clamp(1, 3));
+        self.taxed = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).map(|n| TIER_TAX[tier(n) as usize - 1]).sum::<u32>() / TAX_ADULTS;
         self.coin += self.taxed;
         self.pay_guards();
         self.keep_soldiers();
@@ -2699,7 +2701,9 @@ impl Game {
         }
         for (i, &grown) in self.adults_by_home().iter().enumerate() {
             let room = self.buildings[i].as_ref().is_some_and(|b| b.residents < b.kind().beds().0);
-            if grown >= 2 && room && wet[i] && self.rng.f32() < BIRTH_CHANCE[season] {
+            // (More often in a happy house, seldom in an unhappy one.)
+            let mood = self.buildings[i].as_ref().map_or(1.0, |b| MOOD_BIRTHS[content::Mood::of(b.content) as usize]);
+            if grown >= 2 && room && wet[i] && self.rng.f32() < BIRTH_CHANCE[season] * mood {
                 self.add_child(i as u16);
             }
         }
@@ -3168,7 +3172,8 @@ impl Game {
     fn gather_settlers(&mut self) {
         self.groups_today = 0;
         if self.hall_built() && self.edible() > self.npcs.len() as u32 * self.lean_days() {
-            let daily = IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE;
+            // (Word gets round: more come to a content town, fewer to an unhappy one.)
+            let daily = (IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE) * self.draw();
             self.settlers_due = (self.settlers_due + daily * IMMIGRATION_BY_SEASON[self.clock.season()]).min(IMMIGRANTS_WAITING.max(daily * IMMIGRANT_DAYS));
         }
     }
