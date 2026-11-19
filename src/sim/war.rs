@@ -1046,7 +1046,7 @@ impl Game {
                     (n.x, n.y) = (n.x + (at.0 - n.x) / d * step, n.y + (at.1 - n.y) / d * step);
                 }
                 (n.tx, n.ty) = at;
-                let Some(k) = self.nearest_dead(at.0, at.1, BOW_RANGE * TOWER_REACH) else { continue };
+                let Some(k) = self.nearest_dead(at.0, at.1, BOW_RANGE * TOWER_REACH, true) else { continue };
                 self.npcs[i].look = (self.skeletons[k].x, self.skeletons[k].y);
                 let target = self.lead(k, at, ARROW_SPEED);
                 if !(self.clock.tick + self.npcs[i].id as u64).is_multiple_of(SHOOT_TICKS as u64) {
@@ -1070,7 +1070,7 @@ impl Game {
         let near = |giant: bool| {
             self.skeletons
                 .iter()
-                .filter(|s| s.giant() || !giant)
+                .filter(|s| (s.giant() || !giant) && !s.kind.flies())
                 .map(|s| ((s.x - at.0).powi(2) + (s.y - at.1).powi(2), (s.x, s.y)))
                 .filter(|&(d, _)| d < BALLISTA_RANGE * BALLISTA_RANGE)
                 .min_by(|a, c| a.0.total_cmp(&c.0))
@@ -1116,7 +1116,7 @@ impl Game {
             let g = s.garrison;
             self.fill_quiver(s, g);
         }
-        let Some(d) = self.nearest_dead(s.x, s.y, BOW_RANGE * TOWER_REACH) else { return };
+        let Some(d) = self.nearest_dead(s.x, s.y, BOW_RANGE * TOWER_REACH, true) else { return };
         let at = (self.skeletons[d].x, self.skeletons[d].y);
         s.look = at;
         if s.cool == 0 && s.arrows > 0 {
@@ -1430,10 +1430,10 @@ impl Game {
 
     /// The nearest of the dead to `from` among those near the town
     /// (`keep_town_reach`): what raiders on guard ride out against.
-    fn raid_quarry(&self, from: (f32, f32)) -> Option<(f32, f32)> {
+    fn raid_quarry(&self, from: (f32, f32), fliers: bool) -> Option<(f32, f32)> {
         let (sq, w) = (TOWN_SQUARE as f32, self.world.size.div_ceil(TOWN_SQUARE));
         let near = |x: f32, y: f32| x >= 0.0 && y >= 0.0 && self.town_reach.1.get((y / sq) as usize * w + (x / sq) as usize).copied().unwrap_or(false) && ((x / sq) as usize) < w;
-        self.skeletons.iter().map(|d| (d.x, d.y)).filter(|d| near(d.0, d.1)).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
+        self.skeletons.iter().filter(|d| fliers || !d.kind.flies()).map(|d| (d.x, d.y)).filter(|d| near(d.0, d.1)).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
     }
 
     /// A raider with an empty quiver rides back alone for more: to their
@@ -1460,8 +1460,8 @@ impl Game {
         (s.path, s.next, s.duty, s.store) = (path, 0, Duty::Refill, store);
     }
 
-    pub(super) fn quarry(&self, reach: f32, from: (f32, f32)) -> Option<(f32, f32)> {
-        self.skeletons.iter().map(|d| (d.x, d.y)).filter(|d| (d.0 - from.0).hypot(d.1 - from.1) < reach).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
+    pub(super) fn quarry(&self, reach: f32, from: (f32, f32), fliers: bool) -> Option<(f32, f32)> {
+        self.skeletons.iter().filter(|d| fliers || !d.kind.flies()).map(|d| (d.x, d.y)).filter(|d| (d.0 - from.0).hypot(d.1 - from.1) < reach).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
     }
 
     /// Moves every company. One at home turns out when the dead come within
@@ -1501,9 +1501,11 @@ impl Game {
             }
             // Raiders on guard ride out against the dead anywhere near the town.
             let raid = c.arm == Arm::Raider && c.order == Order::Guard;
+            // (Only a company that shoots goes after the dead in the air.)
+            let shoots = c.members.iter().any(|id| self.soldiers[index[id]].arm.bow());
             if !c.formed {
                 // At home: out against the dead that come near.
-                let near = if raid { self.raid_quarry(door) } else { self.quarry(GUARD_REACH, door) };
+                let near = if raid { self.raid_quarry(door, shoots) } else { self.quarry(GUARD_REACH, door, shoots) };
                 if let Some(d) = near {
                     let c = &mut self.companies[k];
                     let (dx, dy) = (d.0 - door.0, d.1 - door.1);
@@ -1524,14 +1526,14 @@ impl Game {
             let c = &self.companies[k];
             let (order, out, post, anchor) = (c.order, c.out, c.post, c.anchor);
             let target = if raid {
-                self.raid_quarry(anchor)
+                self.raid_quarry(anchor, shoots)
             } else if !out {
-                self.quarry(GUARD_REACH, door)
+                self.quarry(GUARD_REACH, door, shoots)
             } else {
                 match order {
                     Order::Hold => None,
-                    Order::Guard => self.quarry(GUARD_REACH, post),
-                    Order::Attack => self.quarry(f32::MAX, anchor),
+                    Order::Guard => self.quarry(GUARD_REACH, post, shoots),
+                    Order::Attack => self.quarry(f32::MAX, anchor, shoots),
                 }
             };
             // None left to attack: they hold where they stand.
@@ -1540,7 +1542,7 @@ impl Game {
                 (c.order, c.post) = (Order::Hold, c.anchor);
             }
             // Holding, or none in reach: the dead come to them, or not at all.
-            let target = target.or_else(|| self.quarry(BOW_RANGE, anchor));
+            let target = target.or_else(|| self.quarry(BOW_RANGE, anchor, shoots));
             let members: Vec<&Soldier> = self.companies[k].members.iter().map(|id| &self.soldiers[index[id]]).collect();
             // A company goes at the pace of its slowest.
             let pace = members.iter().map(|s| s.speed()).fold(f32::MAX, f32::min).min(SOLDIER_SPEED * RIDE_PACE) * COMPANY_PACE;
@@ -1962,7 +1964,9 @@ impl Game {
             Arm::Bow | Arm::HorseArcher | Arm::Raider if on_wall => BOW_RANGE * WALL_REACH,
             Arm::Bow | Arm::HorseArcher | Arm::Raider => BOW_RANGE,
         };
-        let Some(k) = self.nearest_dead(s.x, s.y, reach) else { return };
+        // (A blade cannot reach the dead in the air; only shots do.)
+        let shoots = s.arm.bow() && !sword;
+        let Some(k) = self.nearest_dead(s.x, s.y, reach, shoots) else { return };
         let (tx, ty) = (self.skeletons[k].x, self.skeletons[k].y);
         s.look = (tx, ty);
         if s.cool > 0 {
@@ -2074,9 +2078,11 @@ impl Game {
         (s.cool, s.fought) = (SHOOT_TICKS, 0);
     }
 
-    /// The nearest of the dead within `r`.
-    fn nearest_dead(&self, x: f32, y: f32, r: f32) -> Option<usize> {
+    /// The nearest of the dead within `r` - those in the air only with
+    /// `fliers` (for a shot).
+    fn nearest_dead(&self, x: f32, y: f32, r: f32, fliers: bool) -> Option<usize> {
         (0..self.skeletons.len())
+            .filter(|&k| fliers || !self.skeletons[k].kind.flies())
             .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
             .filter(|&(d, _)| d < r * r)
             .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -2117,7 +2123,7 @@ impl Game {
                 return true;
             }
             // A wooden point as often glances off the bone as bites.
-            if let Some(k) = self.nearest_dead(a.x, a.y, if a.bolt { BOLT_REACH } else { ARROW_HIT })
+            if let Some(k) = self.nearest_dead(a.x, a.y, if a.bolt { BOLT_REACH } else { ARROW_HIT }, true)
                 && (a.iron || self.rng.f32() < WOOD_ARROW_BITE)
             {
                 let d = &mut self.skeletons[k];

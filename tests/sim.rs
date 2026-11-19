@@ -1728,6 +1728,40 @@ fn hounds_run_down_the_living_but_not_over_a_wall() {
     assert!(over, "the skeleton climbed over");
 }
 
+/// Carrion crows come from the fifth raid. One flies straight in over the
+/// wall's ditch to the soldiers on it; among a company, spears cannot touch
+/// it, and the bowmen's arrows bring it down.
+#[test]
+fn crows_fly_over_walls_and_fall_only_to_shots() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let (mut game, _, company) = walled_company(76);
+    assert_eq!((game.crows_in(CROWS_FROM - 1), game.crows_in(CROWS_FROM), game.crows_in(99)), (0, CROW_FLOCK, CROW_FLOCK_MOST), "none before the fifth raid, then more");
+    let quivers: Vec<(u8, u8)> = game.soldiers.iter().map(|s| (s.arrows, s.iron_arrows)).collect();
+    for s in game.soldiers.iter_mut() {
+        (s.arrows, s.iron_arrows) = (0, 0);
+    }
+    // Over the wall, 150 px north of it, as a bird flies.
+    let mut crow = Skeleton::new(0, 400.0, 150.0, DeadKind::Crow);
+    crow.hp = 200;
+    game.skeletons.push(crow);
+    let over = (0..300).find(|_| {
+        game.tick();
+        game.skeletons[0].y > 296.0
+    });
+    assert!(over.is_some_and(|t| t < 250), "at the wall's line in {over:?} ticks, straight over the ditch (a skeleton climbs at a crawl)");
+    // Among the company, the bowmen with no arrows: no blade touches it.
+    let at = game.companies.iter().find(|c| c.id == company).unwrap().anchor;
+    (game.skeletons[0].x, game.skeletons[0].y) = at;
+    run(&mut game, 400);
+    assert_eq!(game.skeletons[0].hp, 200, "spears cannot reach a crow");
+    // Their arrows back: shot down.
+    for (s, q) in game.soldiers.iter_mut().zip(quivers) {
+        (s.arrows, s.iron_arrows) = q;
+    }
+    run(&mut game, 400);
+    assert!(game.skeletons.first().is_none_or(|c| c.hp < 200), "the bowmen's arrows hit it");
+}
+
 /// Raids grow with the town and with every raid, without end; the
 /// newcomers making up their minds to come grow with the town too.
 #[test]

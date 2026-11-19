@@ -894,6 +894,23 @@ pub const HOUNDS_FROM: u32 = 2;
 pub const HOUND_PACK: u32 = 2;
 pub const HOUND_PACK_EVERY: u32 = 2;
 pub const HOUND_PACK_MOST: u32 = 8;
+/// Carrion crows fly straight over anything at CROW_SPEED, a CROW_LIFT px
+/// up, and peck at the living out of doors - soldiers on the walls too -
+/// seen from CROW_SIGHT, every CROW_PECK ticks; with no one to peck they
+/// wheel round the town CROW_CIRCLE px out. One arrow brings one down;
+/// spears and swords cannot reach them. A flock comes with raid CROWS_FROM:
+/// CROW_FLOCK of them, one more every CROW_FLOCK_EVERY raids, up to
+/// CROW_FLOCK_MOST.
+pub const CROW_SPEED: f32 = 1.2;
+pub const CROW_LIFT: i32 = 5;
+pub const CROW_SIGHT: f32 = 100.0;
+pub const CROW_PECK: u16 = 90;
+pub const CROW_CIRCLE: f32 = 90.0;
+pub const CROW_HP: u8 = 1;
+pub const CROWS_FROM: u32 = 5;
+pub const CROW_FLOCK: u32 = 6;
+pub const CROW_FLOCK_EVERY: u32 = 2;
+pub const CROW_FLOCK_MOST: u32 = 20;
 pub const GIANT_ROLLS: u32 = 2;
 pub const GIANT_ROLL_EVERY: u32 = 6;
 pub const GIANT_CHANCE: f32 = 0.25;

@@ -32,6 +32,16 @@ pub enum DeadKind {
     /// The dead's dogs: fast, scenting the living from afar, one blow;
     /// they do not climb a wall, and burn nothing.
     Hound,
+    /// Carrion crows: flying over anything, pecking at the living out of
+    /// doors; only arrows and bolts reach them.
+    Crow,
+}
+
+impl DeadKind {
+    /// Up in the air: over walls and water, out of reach of a blade.
+    pub fn flies(self) -> bool {
+        self == DeadKind::Crow
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -64,6 +74,7 @@ impl Skeleton {
             DeadKind::Skeleton => SKELETON_HP,
             DeadKind::Giant => GIANT_HP,
             DeadKind::Hound => HOUND_HP,
+            DeadKind::Crow => CROW_HP,
         };
         Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0) }
     }
@@ -110,6 +121,19 @@ impl Game {
         for k in 0..self.hounds_in(self.raids_sent) {
             raise(self, k, 10.0, DeadKind::Hound);
         }
+        for k in 0..self.crows_in(self.raids_sent) {
+            raise(self, k, 8.0, DeadKind::Crow);
+        }
+    }
+
+    /// How many carrion crows raid `wave` (the first is 1) brings: none
+    /// before CROWS_FROM, then a flock of CROW_FLOCK, one more every
+    /// CROW_FLOCK_EVERY raids, up to CROW_FLOCK_MOST.
+    pub fn crows_in(&self, wave: u32) -> u32 {
+        if wave < CROWS_FROM {
+            return 0;
+        }
+        (CROW_FLOCK + (wave - CROWS_FROM) / CROW_FLOCK_EVERY).min(CROW_FLOCK_MOST)
     }
 
     /// How many skeletons raid `wave` (the first is 1) brings: RAID_GROUP
@@ -296,6 +320,10 @@ impl Game {
         let before = skeletons.len();
         for s in skeletons.iter().filter(|s| s.hp == 0) {
             self.hear(if s.giant() { Noise::GiantFalls } else { Noise::Bones }, s.x, s.y);
+            // (A crow falls to nothing worth a mark.)
+            if s.kind.flies() {
+                continue;
+            }
             self.leave_remains(s.x, s.y, true);
             // (A giant's bones lie in a great heap.)
             if s.giant() {
@@ -309,17 +337,20 @@ impl Game {
     }
 
     fn step_skeleton(&mut self, s: &mut Skeleton) {
+        if s.kind.flies() {
+            return self.fly(s);
+        }
         let (giant, hound) = (s.kind == DeadKind::Giant, s.kind == DeadKind::Hound);
         let (swing, reach) = match s.kind {
             DeadKind::Giant => (GIANT_SWING, GIANT_REACH),
             DeadKind::Hound => (HOUND_BITE, STRIKE_REACH),
-            DeadKind::Skeleton => (STRIKE_TICKS, STRIKE_REACH),
+            DeadKind::Skeleton | DeadKind::Crow => (STRIKE_TICKS, STRIKE_REACH),
         };
         s.wait = s.wait.saturating_sub(1);
         // (A blade flashes past; a club is brought down over a third of the swing.)
         s.striking = s.wait > swing - if giant { GIANT_SWING / 3 } else { 6 };
         if (self.clock.tick + s.id as u64).is_multiple_of(10) {
-            s.prey = self.nearest_prey(s.x, s.y, if hound { HOUND_SIGHT } else { SKELETON_SIGHT });
+            s.prey = self.nearest_prey(s.x, s.y, if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, false);
         }
         let at = match s.prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
@@ -406,6 +437,55 @@ impl Game {
         }
     }
 
+    /// A carrion crow's tick: at the living it sees out of doors (soldiers
+    /// on a wall too), pecking when it is on them; else wheeling round the
+    /// town. Straight over anything, a step of CROW_SPEED.
+    fn fly(&mut self, s: &mut Skeleton) {
+        s.wait = s.wait.saturating_sub(1);
+        s.striking = s.wait > CROW_PECK - 6;
+        if (self.clock.tick + s.id as u64).is_multiple_of(10) {
+            s.prey = self.nearest_prey(s.x, s.y, CROW_SIGHT, true);
+        }
+        let at = match s.prey {
+            Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
+            Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id && m.visible()).map(|m| (m.x, m.y)),
+            // (A crow has nothing to peck at on a cart.)
+            Prey::Cart(_) | Prey::None => None,
+        };
+        let to = match at {
+            Some((px, py)) => {
+                if (px - s.x).hypot(py - s.y) <= STRIKE_REACH {
+                    s.look = (px, py);
+                    if s.wait == 0 {
+                        s.wait = CROW_PECK;
+                        self.strike(s.prey, s.kind);
+                    }
+                    return;
+                }
+                (px, py)
+            }
+            None => {
+                s.prey = Prey::None;
+                // Round the town: along the circle, drawn in to it or out.
+                let (cx, cy) = self.centre();
+                let (vx, vy) = (s.x - cx, s.y - cy);
+                let d = vx.hypot(vy).max(0.01);
+                let pull = ((CROW_CIRCLE - d) / CROW_CIRCLE).clamp(-2.0, 1.0);
+                let way = if s.id % 2 == 0 { 1.0 } else { -1.0 };
+                let (ux, uy) = (-vy / d * way + vx / d * pull, vx / d * way + vy / d * pull);
+                (s.x + ux * 10.0, s.y + uy * 10.0)
+            }
+        };
+        let (dx, dy) = (to.0 - s.x, to.1 - s.y);
+        let d = dx.hypot(dy).max(0.01);
+        let step = CROW_SPEED.min(d);
+        let (nx, ny) = (s.x + dx / d * step, s.y + dy / d * step);
+        if self.world.inside(nx as i32, ny as i32) {
+            (s.x, s.y) = (nx, ny);
+        }
+        s.look = to;
+    }
+
     /// A hound at a wall it cannot climb runs along it, one way for a
     /// while and then the other, nosing for a way in.
     fn prowl(&self, s: &mut Skeleton, (ux, uy): (f32, f32)) {
@@ -430,6 +510,7 @@ impl Game {
             DeadKind::Giant => GIANT_SPEED,
             DeadKind::Hound => HOUND_SPEED,
             DeadKind::Skeleton => SKELETON_SPEED,
+            DeadKind::Crow => CROW_SPEED,
         };
         walk * self.climb_pace(s.x, s.y)
     }
@@ -565,8 +646,8 @@ impl Game {
     }
 
     /// The nearest villager or soldier out in the open within `sight`
-    /// (soldiers up on a wall only for the dead climbing it).
-    fn nearest_prey(&self, x: f32, y: f32, sight: f32) -> Prey {
+    /// (soldiers up on a wall only for the dead climbing it, or `aloft`).
+    fn nearest_prey(&self, x: f32, y: f32, sight: f32, aloft: bool) -> Prey {
         let mut best = (Prey::None, sight * sight);
         let mut consider = |px: f32, py: f32, prey: Prey| {
             let d = (px - x).powi(2) + (py - y).powi(2);
@@ -577,12 +658,12 @@ impl Game {
         for n in self.npcs.iter().filter(|n| n.visible()) {
             consider(n.x, n.y, Prey::Villager(n.id));
         }
-        let up_too = self.climbing(x, y);
+        let up_too = aloft || self.climbing(x, y);
         for m in self.soldiers.iter().filter(|m| m.visible() && (m.up.is_none() || up_too)) {
             consider(m.x, m.y, Prey::Soldier(m.id));
         }
-        // The trader's carts, on the road or in its camp.
-        if let Some(c) = self.caravan.as_ref() {
+        // The trader's carts, on the road or in its camp (not for crows).
+        if let Some(c) = self.caravan.as_ref().filter(|_| !aloft) {
             for j in 0..c.pairs as usize {
                 if let Some((cx, cy)) = c.cart_at(j) {
                     consider(cx, cy, Prey::Cart(j as u8));

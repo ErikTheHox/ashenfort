@@ -1134,7 +1134,12 @@ of its slowest - or, with nothing to fight, back to its post, and in if it is no
 (`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
 
 **Kinds of dead** (2026-11-19, `sim::dead`): each `Skeleton` has a `DeadKind` - `Skeleton`,
-`Giant`, `Hound` - made with `Skeleton::new` (its blows by kind). `raise_dead` brings each raid's
+`Giant`, `Hound`, `Crow` - made with `Skeleton::new` (its blows by kind). A crow
+(`DeadKind::flies`) is stepped by `fly` instead: straight at its prey (`nearest_prey` with
+`aloft`: soldiers on walls too, not the trader's carts) or round the town hall on a circle, no
+way-finding, no walls; `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a
+bowman's aim), `quarry`/`raid_quarry` leave them out for a company with no bowmen, and a
+ballista never aims at one. `crows_in` is how many a raid brings. `raise_dead` brings each raid's
 skeletons, `giants_in` giants and `hounds_in` hounds. In `step_skeleton` the kind sets the swing
 and reach, the sight for prey (`HOUND_SIGHT`), the pace (`pace`), whether walls stop it
 (`blocked`: giants and hounds) and whether it sets buildings alight (not hounds). A hound whose
