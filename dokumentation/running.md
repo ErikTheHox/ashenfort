@@ -187,7 +187,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 164 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 165 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -334,7 +334,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 138. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
 139. The trading post: what the town sells is carried there before the trader comes; the caravan camps beside it, with no yard of its own, and buys what is waiting as soon as it has camped.
 140. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, while a skeleton climbs over.
-141. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
+141. The trader's rarer things: two horses led off toward a stable, a company of five mercenaries to the garrison - paid already, staying through peace, gone once a raid is over - and hops seed, which the town lacks to begin with.
+142. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
 
 ## Measured performance
 

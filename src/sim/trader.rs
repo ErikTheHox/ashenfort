@@ -19,7 +19,43 @@ use super::npc::Cargo;
 use super::camp::ROUND;
 use crate::config::*;
 use crate::time::WINTER;
+use crate::world::{BARLEY, HEMP, HOPS};
 use crate::world::*;
+
+/// The rarer things the trader may bring besides goods: a horse (led to a
+/// stable), a mercenary (to a garrison, until the next raid is over), and
+/// seed for a crop farms cannot grow without it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rare {
+    Horse,
+    Mercenary,
+    Seed(u8),
+}
+
+pub const RARES: [Rare; 5] = [Rare::Horse, Rare::Mercenary, Rare::Seed(HEMP), Rare::Seed(HOPS), Rare::Seed(BARLEY)];
+
+impl Rare {
+    pub fn name(self) -> &'static str {
+        match self {
+            Rare::Horse => "HORSES",
+            Rare::Mercenary => "MERCENARIES",
+            Rare::Seed(HEMP) => "HEMP SEED",
+            Rare::Seed(HOPS) => "HOPS SEED",
+            Rare::Seed(_) => "BARLEY SEED",
+        }
+    }
+
+    /// The good whose icon stands for it.
+    pub fn icon(self) -> Cargo {
+        match self {
+            Rare::Horse => Cargo::HorseCarts,
+            Rare::Mercenary => Cargo::Swords,
+            Rare::Seed(HEMP) => Cargo::Hemp,
+            Rare::Seed(HOPS) => Cargo::Hops,
+            Rare::Seed(_) => Cargo::Barley,
+        }
+    }
+}
 
 /// The caravan on its way, camped, or going home.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -53,6 +89,9 @@ pub struct Caravan {
     /// it), and how many have been wrecked.
     #[serde(default)]
     pub blows: Vec<u8>,
+    /// What it brought of the rarer things (`RARES` order) and has left.
+    #[serde(default)]
+    pub rare: Vec<u32>,
     #[serde(default)]
     pub lost: u8,
 }
@@ -243,10 +282,18 @@ impl Game {
             // more or less of it - for each pair of carts.
             let wares = CARAVAN_WARES
                 .iter()
-                .map(|&n| if self.rng.f32() < WARE_CHANCE { (n as f32 * pairs as f32 * self.rng.range(0.5, 1.5)).round() as u32 } else { 0 })
+                .zip(WARE_CHANCE)
+                .map(|(&n, chance)| if self.rng.f32() < chance { (n as f32 * pairs as f32 * self.rng.range(0.5, 1.5)).round() as u32 } else { 0 })
+                .collect();
+            // And now and then something rarer (seed only while the town has none).
+            let rare = (0..RARES.len())
+                .map(|k| {
+                    let wanted = !matches!(RARES[k], Rare::Seed(crop) if self.seeds[crop as usize]);
+                    if wanted && self.rng.f32() < RARE_CHANCE[k] { RARE_LOAD[k] * if k < 2 { pairs as u32 } else { 1 } } else { 0 }
+                })
                 .collect();
             let blows = vec![0; pairs as usize];
-            let mut c = Caravan { pairs, path, lengths: Vec::new(), along: 0.0, stop: 0.0, centre, radius, inbound, leaves: 0, going: false, pitched: Vec::new(), wares, traded: 0, blows, lost: 0 };
+            let mut c = Caravan { pairs, path, lengths: Vec::new(), along: 0.0, stop: 0.0, centre, radius, inbound, leaves: 0, going: false, pitched: Vec::new(), wares, traded: 0, blows, lost: 0, rare };
             c.measure();
             c.stop = c.lengths.last().copied().unwrap_or(0.0);
             self.caravan = Some(c);
@@ -476,6 +523,35 @@ impl Game {
             self.coin -= n * price;
             if let Some(cv) = self.caravan.as_mut() {
                 cv.wares[k] -= n;
+            }
+            traded += n;
+        }
+        // The rarer things, as far as the orders, its load and the gold go:
+        // horses led from its camp to a stable, mercenaries walking to a
+        // garrison, seed sown in the town's knowledge for good.
+        let at = self.caravan.as_ref().map_or((0.0, 0.0), |c| c.centre);
+        for (k, rare) in RARES.into_iter().enumerate() {
+            let left = self.caravan.as_ref().map_or(0, |c| c.rare.get(k).copied().unwrap_or(0));
+            let (order, price) = (self.trade_rare[k], RARE_PRICE[k]);
+            let mut n = match rare {
+                Rare::Horse => order.saturating_sub(self.horses),
+                Rare::Mercenary => order.saturating_sub(self.soldiers.iter().filter(|s| s.stay.is_some()).count() as u32),
+                Rare::Seed(crop) => (order > 0 && !self.seeds[crop as usize]) as u32,
+            }
+            .min(left)
+            .min(self.coin / price);
+            match rare {
+                Rare::Horse => (0..n).for_each(|_| self.stable_horse(at)),
+                Rare::Mercenary => n = self.sign_mercenaries(at, n),
+                Rare::Seed(crop) => {
+                    if n > 0 {
+                        self.seeds[crop as usize] = true;
+                    }
+                }
+            }
+            self.coin -= n * price;
+            if let Some(r) = self.caravan.as_mut().and_then(|c| c.rare.get_mut(k)) {
+                *r -= n;
             }
             traded += n;
         }
