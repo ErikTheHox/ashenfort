@@ -1984,6 +1984,12 @@ what is next?
 2026-11-19 13:25 UTC
 do 1, 2, 5, 7
 
+2026-11-19 14:14 UTC
+whats next
+
+2026-11-19 14:14 UTC
+lets continue with 2 and 3. We will want to have a state on top on average happiness, and if its been trending, also on hover why it is trending. create the icons but i think it shoul be its on overlay map like "M" is. But this time only show when holding down say "N" for starting.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC

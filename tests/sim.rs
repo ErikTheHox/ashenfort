@@ -2280,6 +2280,33 @@ fn the_traders_people_clear_their_camp() {
     assert!(fire, "the fire lit once the ground is clear");
 }
 
+/// The top bar's day: each midnight the change in gold since the one
+/// before, and the town's average contentment and how many houses go
+/// without each need - with the reckoning before kept, for the trend.
+#[test]
+fn the_days_figures_for_the_top_bar() {
+    use final_defense::sim::content::HouseNeed;
+    let mut game = bare_game(37);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, 2 * DAY_TICKS);
+    let coin = game.coin;
+    run(&mut game, DAY_TICKS);
+    let d = game.daily;
+    assert_eq!(d.coin_change, game.coin as i32 - coin as i32, "yesterday's gold");
+    let homes: Vec<_> = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0).collect();
+    assert!(!homes.is_empty());
+    let avg = homes.iter().map(|b| b.content as u32).sum::<u32>() / homes.len() as u32;
+    assert_eq!(d.content as u32, avg, "the houses' average contentment");
+    for n in HouseNeed::ALL {
+        let without = homes.iter().filter(|b| b.wants().contains(&n)).count();
+        assert_eq!(d.wants[n as usize] as usize, without, "houses without {}", n.name());
+    }
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.

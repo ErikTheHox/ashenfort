@@ -188,7 +188,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 171 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 172 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -343,6 +343,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 146. With no one left alive in a real game the town has fallen: the day kept, no more newcomers, its score its record; the table keeps the ten longest-held towns, longest first.
 147. A caravan that must camp in the forest: its people and settlers fell the trees on its ground, by day too, and the fire goes up once it is clear.
 148. Every house starts under thatch; a household happy a season with its cottage's needs met earns its house shingles - the wood carried there, a roofer's work - and no house reaches tiles without a kiln.
+149. The top bar's day: yesterday's change in gold, and the town's average contentment and how many houses go without each need, as its houses have them.
 
 ## Measured performance
 
