@@ -10,7 +10,7 @@ mod light;
 pub mod palette;
 mod particles;
 
-use crate::config::{ZOOMS, HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
+use crate::config::{CARAVAN_GAP, ZOOMS, HORSES_PER_MINE, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, Labour, NONE};
 use crate::sim::npc::{Cargo, State};
@@ -253,6 +253,7 @@ impl Renderer {
         camps_pass(game, cam, flicker, frame);
         life::war_camp_pass(game, cam, frame);
         carts_pass(game, cam, frame);
+        caravan_pass(game, cam, frame);
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);
         piles_pass(game, cam, frame);
@@ -2206,6 +2207,26 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             sprite(frame, cam, x, y, along, 6.0, |u, v| wagon(u, v, false, None));
             let (hx, hy) = p.world(side * 7.0 + 6.0, p.front() + 8.0);
             horse(frame, cam, hx, hy, along, 9.0);
+        }
+    }
+}
+
+/// The trader's caravan (`sim::trader`): each of its horse carts - horse,
+/// covered cart and the covered wagon it pulls - where its place along the
+/// caravan's path is; those still beyond the map's edge, or gone over it,
+/// not at all.
+fn caravan_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    let Some(c) = game.caravan.as_ref().filter(|_| cam.zoom <= 2) else { return };
+    let heading = |step: (f32, f32)| step.1.atan2(step.0);
+    for j in 0..c.pairs as usize {
+        let d = c.along - j as f32 * CARAVAN_GAP;
+        for back in [23.0, 11.0] {
+            if let Some((at, step)) = c.at(d - back) {
+                sprite(frame, cam, at.0, at.1, heading(step), 6.0, |u, v| wagon(u, v, true, None));
+            }
+        }
+        if let Some((at, step)) = c.at(d) {
+            horse(frame, cam, at.0, at.1, heading(step), 9.0);
         }
     }
 }

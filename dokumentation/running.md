@@ -174,6 +174,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
+| `trader` | A village three days old, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door |
 | `menus` | The title menu, the load list, the loading screen, and over a game the game menu, the settings and the key list (see `dokumentation/menus/`) |
 
@@ -184,7 +185,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 153 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 154 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -321,6 +322,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 128. Raiders ride out with a bow, arrows and a horse and no sword yet, their swords counted as wanted; issued one each as the stable gets them; let go, they give back only what they had.
 129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
 130. The tree map: a felled tree takes its whole crown, its neighbours' crowns stay whole, and a gap is left where it stood.
+131. The trader: on the day due, of a morning, three horse carts each pulling a wagon drive in and camp in a ring of their wagons outside the town, a fire and two tents inside, their people off to the village; a day on they drive out the way they came, the camp struck, the next due 6 days later; no cart ever moves more than a horse cart's step in a tick.
 
 ## Measured performance
 

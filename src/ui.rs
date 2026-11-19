@@ -566,6 +566,10 @@ pub struct Session {
     /// Whether the top bar's dry houses were under the mouse as last drawn,
     /// and how many times they were clicked (each click shows the next).
     top_dry: std::cell::Cell<bool>,
+    /// Whether the top bar's trader was under the mouse as last drawn.
+    top_trader: std::cell::Cell<bool>,
+    /// The trader as last seen: 0 none, 1 on its way, 2 camped, 3 leaving.
+    trader_seen: u8,
     dry_shown: usize,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     message: String,
@@ -704,6 +708,8 @@ impl Session {
             detail: None,
             top_goods: Default::default(),
             top_dry: Default::default(),
+            top_trader: Default::default(),
+            trader_seen: 0,
             dry_shown: 0,
             detail_rows: Default::default(),
             message: String::new(),
@@ -863,6 +869,11 @@ impl Session {
             let top = self.top_goods.borrow().clone();
             if let Some(goods) = top {
                 self.detail = if self.detail.as_ref() == Some(&goods) { None } else { Some(goods) };
+            } else if self.top_trader.get() {
+                // The trader: its camp, or where its first cart is.
+                if let Some(c) = self.game.caravan.as_ref() {
+                    (self.cam.x, self.cam.y) = if c.camped() { c.centre } else { c.at(c.along).map_or(c.centre, |(at, _)| at) };
+                }
             } else if self.top_dry.get() {
                 // The houses gone dry, one after another, click by click.
                 let dry: Vec<(f32, f32)> = self.game.buildings.iter().flatten().filter(|b| b.dry && b.residents > 0).map(|b| (b.pose.x, b.pose.y)).collect();
@@ -1211,6 +1222,16 @@ impl Session {
             self.say("A VILLAGER HAS FROZEN TO DEATH");
         }
         self.seen = (starved, frozen, parched);
+        // The trader: a notice when it has come, and when it leaves.
+        let trader = self.game.caravan.as_ref().map_or((0, 0), |c| (if c.going { 3 } else if c.camped() { 2 } else { 1 }, c.pairs as u32 * 2));
+        if trader.0 != self.trader_seen {
+            match trader.0 {
+                2 => self.say(&format!("A TRADER HAS COME WITH {} CARTS", trader.1)),
+                3 => self.say("THE TRADER IS LEAVING"),
+                _ => {}
+            }
+            self.trader_seen = trader.0;
+        }
 
         // The world, and over it what the land offers and the ghost of what
         // is being placed - drawn at the world's own scale.
@@ -2412,6 +2433,17 @@ impl Session {
         if soldiers > 0 {
             people.push((TopPic::Good(Cargo::Swords as usize), soldiers.to_string(), INK, Tip::Lines(vec![format!("SOLDIERS {soldiers}, {bowmen} OF THEM WITH BOWS")])));
         }
+        if let Some(c) = g.caravan.as_ref() {
+            let hours = c.leaves.saturating_sub(g.clock.tick) * 24 / DAY_TICKS as u64;
+            let line = if c.going {
+                "THE TRADER IS LEAVING".to_string()
+            } else if c.camped() {
+                format!("A TRADER IS CAMPED BY THE TOWN - LEAVES IN {hours} HOURS")
+            } else {
+                "A TRADER IS ON ITS WAY".to_string()
+            };
+            people.push((TopPic::Good(Cargo::HorseCarts as usize), (c.pairs * 2).to_string(), INK, Tip::Lines(vec![line, format!("{} HORSE CARTS, EACH PULLING A WAGON - CLICK TO SEE IT", c.pairs)])));
+        }
         if g.the_dead() > 0 {
             people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead())])));
         }
@@ -2452,6 +2484,7 @@ impl Session {
         // The plaques at the left, the second stopping short of the clock.
         let mut tip: Option<(i32, &Tip)> = None;
         let mut dry_hover = false;
+        let mut trader_hover = false;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
@@ -2480,12 +2513,14 @@ impl Session {
                 if (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1) {
                     tip = Some((ix, item_tip));
                     dry_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::Water as usize);
+                    trader_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::HorseCarts as usize);
                 }
                 ix += item_w(label);
             }
             x += w + 4;
         }
         self.top_dry.set(dry_hover);
+        self.top_trader.set(trader_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,

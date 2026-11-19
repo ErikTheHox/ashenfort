@@ -823,6 +823,24 @@ pier out the way with the most water, wide enough to fish, among the eight - for
 `found_dock` and for the player's ghost alike; then `fit_layout`. It shows as FISHERY; the code
 keeps `Kind::Dock`.
 
+**The trader** (`sim/trader.rs`, 2026-11-19): `Game::caravan` (`Caravan`), `trader_day`,
+`trader_visits`. `keep_caravan` every tick: due (`trader_day`) of a morning, not in winter,
+`set_out` takes an old road's gate the map-wide field reaches, routes it to the hall
+(`Nav::route`), and `trader_ground` walks that path back out from the hall for a ring's middle
+beside it: `open_ring` (walkable, no cover, road or busy path in the ring, nothing of the town's
+within `CARAVAN_CLEAR`; trees allowed) with fewest crown pixels (`trees_in`), from the first that
+fits out to `CARAVAN_REACH` along the road. The path is cut there and goes on round the ring,
+once, by `camp::ROUND`'s sixteen points (no trig in the sim). The whole train follows that one
+path: `along` is the first horse's distance, pair `j` is `CARAVAN_GAP * j` behind, its cart 11
+and its wagon 23 px behind the horse (`Caravan::at`, by `lengths`); a point before the start or
+past the end is not drawn (beyond the map's edge). At the ring's end `make_trader_camp` pitches a
+`CampFire` (lit) and two `Tent`s where no crown stands, and spawns its people as travellers
+(`spawn_group`, out by its gate). After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
+and appends the inbound path reversed; the train drives round and out, and once its tail is past
+the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::caravan_pass` draws it;
+the window says when it has come (`Session::trader_seen`) and shows it on the top bar
+(`top_trader`, a click centres it).
+
 **Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
 `CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by
 `npc::night_of`). A homeless villager's `Npc::tent` is city * `CAMP_RING` + place. At night

@@ -1080,6 +1080,8 @@ fn the_homeless_pitch_tents_and_strike_them_unused() {
     game.set_stock(Cargo::Food, 1_000);
     // (The hall's first settlers, and nobody else.)
     game.settlers_due = -1_000.0;
+    // (No trader: its camp has a fire and tents too.)
+    game.trader_day = u32::MAX;
     let homeless = game.npcs.len();
     // To an hour past midnight.
     while game.clock.day() < 2 || game.clock.day_frac() < 0.04 {
@@ -1721,6 +1723,60 @@ fn groups_near_each_other_camp_together() {
     assert_eq!(game.camps[camp_of(alone).expect("the far group camps alone")].people, 5);
     run(&mut game, DAY_TICKS / 2);
     assert!(game.camps.is_empty(), "the camps are struck in the morning");
+}
+
+/// The trader: on the day due, of a morning, a caravan of three horse carts,
+/// each pulling a wagon, drives in by a road and camps in a ring of its
+/// wagons on open ground outside the town, a fire and tents inside, its
+/// people off to the village; a day on it drives out the way it came, the
+/// camp struck, and the next is due TRADER_DAYS later. No cart ever moves
+/// more than a horse cart's step in a tick.
+#[test]
+fn a_trader_comes_camps_and_goes() {
+    let mut game = Game::with_world(World::blank(2048), 29);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    game.trader_day = 0;
+    let guests = game.guests();
+    let carts = |game: &Game| -> Vec<Option<(f32, f32)>> {
+        let Some(c) = game.caravan.as_ref() else { return Vec::new() };
+        (0..c.pairs as usize).flat_map(|j| [0.0, 11.0, 23.0].map(|b| c.at(c.along - j as f32 * CARAVAN_GAP - b).map(|(at, _)| at))).collect()
+    };
+    let mut last = carts(&game);
+    let (mut camped, mut came, mut jump, mut camp) = (false, false, 0.0f32, (0.0, 0.0, 0.0));
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        let now = carts(&game);
+        for (a, b) in last.iter().zip(&now) {
+            if let (Some(a), Some(b)) = (a, b) {
+                jump = jump.max((a.0 - b.0).hypot(a.1 - b.1));
+            }
+        }
+        last = now;
+        let Some(c) = game.caravan.as_ref() else {
+            if came {
+                break;
+            }
+            continue;
+        };
+        came = true;
+        if c.camped() && !camped {
+            (camped, camp) = (true, (c.centre.0, c.centre.1, c.radius));
+            assert_eq!(c.pairs, CARAVAN_PAIRS_FIRST);
+            let away = (c.centre.0 - 1024.0).hypot(c.centre.1 - 1024.0);
+            assert!(away > c.radius + CARAVAN_CLEAR, "outside the town: {away:.0} px from the hall");
+            let near = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && (b.pose.x - c.centre.0).hypot(b.pose.y - c.centre.1) < c.radius).count();
+            assert!(near(Kind::CampFire) == 1 && near(Kind::Tent) == 2, "a fire and two tents in its ring");
+            assert!(game.guests() >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village");
+            assert!(last.iter().all(|p| p.is_some_and(|p| ((p.0 - c.centre.0).hypot(p.1 - c.centre.1) - c.radius).abs() < 3.0)), "every cart on its ring");
+        }
+    }
+    assert!(camped, "it camped");
+    assert!(game.caravan.is_none() && game.trader_visits == 1, "and drove off");
+    assert!(game.buildings.iter().flatten().all(|b| (b.pose.x - camp.0).hypot(b.pose.y - camp.1) > camp.2), "its camp struck");
+    assert_eq!(game.trader_day, game.clock.day() + TRADER_DAYS, "the next due");
+    assert!(jump <= CARAVAN_SPEED + 0.01, "nothing jumps: {jump}");
 }
 
 /// The village does not move as one: some are up before the common hour,
