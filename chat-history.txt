@@ -1607,6 +1607,14 @@ Answered:
   Chop time: As long again as felling (Recommended)
   Planting: Stay while there is ground to plant (Recommended)
 
+2026-11-19 (asked whether raiders should ride out against the dead by themselves)
+yes they should be fast enough, and with the bows, once the arrows are depleted they ride back to resupply. they only engage with swords if cornerd
+Answered:
+  Reach: Town and approaches (Recommended)
+  Resupply: Each rides back alone (Recommended)
+  No arrows: Wait at the stable (Recommended)
+  Orders: Yes, riding out is Guard (Recommended)
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -2215,4 +2223,5 @@ continue with Phase 2
 2026-11-19 09:43 UTC  PR #128: The trader's caravan comes and camps
 2026-11-19 09:57 UTC  PR #129: Clothing phase 1: the weaver, clothes worn against the winter
 2026-11-19 10:03 UTC  PR #130: Trading with the trader by standing orders; the caravan grows
+2026-11-19 10:14 UTC  PR #131: Raiders ride out against the dead near the town, ride back alone for arrows, swords only when cornered
 2026-11-19 10:16 UTC  PR #132: Clothing phase 2: the sheep farm

@@ -3214,10 +3214,11 @@ fn a_war_stable_raises_mounted_raiders() {
 }
 
 /// Raiders shoot and keep their distance: they do not ride into the dead,
-/// and fall back from those who come close. With their arrows gone - or
-/// with nowhere to fall back to - they charge in with the sword.
+/// and fall back from those who come close. With their arrows gone each
+/// rides back to the stable for more; on open ground none draws the sword
+/// (that is only for when they are cornered).
 #[test]
-fn raiders_keep_their_distance_then_charge() {
+fn raiders_keep_their_distance_and_ride_back_for_arrows() {
     use final_defense::sim::dead::{Prey, Skeleton};
     let setup = |seed: u64| {
         let mut game = Game::with_world(World::blank(2048), seed);
@@ -3263,14 +3264,66 @@ fn raiders_keep_their_distance_then_charge() {
     let moved = game.companies[0].anchor;
     assert!((moved.0 - game.skeletons[0].x).hypot(moved.1 - game.skeletons[0].y) > 30.0, "they fall back: {anchor:?} -> {moved:?}");
     assert!(!game.companies[0].charging);
-    // Their arrows gone: in with the sword.
+    // Their arrows gone: back to the stable for more, never the sword.
+    let g = game.soldiers[0].garrison;
+    game.put(g, Cargo::Arrows, 12);
     for s in game.soldiers.iter_mut() {
         (s.arrows, s.iron_arrows) = (0, 0);
     }
-    let held = game.skeletons[0].hp;
-    run(&mut game, 300);
-    assert!(game.companies.first().is_some_and(|l| l.charging), "they charge");
-    assert!(game.skeletons.first().is_none_or(|d| d.hp < held), "and cut at the dead");
+    let (mut refilled, mut charged) = (0, false);
+    for _ in 0..1_500 {
+        game.tick();
+        refilled = refilled.max(game.soldiers.iter().filter(|s| s.arrows > 0).count());
+        charged |= game.companies.first().is_some_and(|l| l.charging);
+    }
+    assert!(refilled == 4, "each rode back and filled their quiver: {refilled} of 4");
+    assert!(!charged, "no sword drawn on open ground");
+}
+
+/// Raiders on guard ride out by themselves against the dead anywhere near
+/// the town - a house far off from their stable - but not after those far
+/// from every building.
+#[test]
+fn raiders_ride_out_against_the_dead_near_the_town() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    use final_defense::sim::war::Order;
+    let mut game = Game::with_world(World::blank(2048), 54);
+    game.autonomy = false;
+    let hall = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.place_built(pose(Kind::House, 1500.0, 1024.0, 1.0, 0.0)).unwrap();
+    let g = game.place_built(pose(Kind::WarStable, 720.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for (c, n) in [(Cargo::Swords, 10), (Cargo::Bows, 10), (Cargo::Arrows, 20), (Cargo::Hay, 20)] {
+        game.put(g, c, n);
+    }
+    game.buildings[hall as usize].as_mut().unwrap().horses = 4;
+    game.coin = 2_000;
+    game.apply(Command::Hire(g, 4)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.soldiers.len(), 4);
+    assert_eq!(game.companies[0].order, Order::Guard, "raiders are on guard");
+    let dead_at = |game: &mut Game, x: f32, y: f32| {
+        game.skeletons.clear();
+        game.skeletons.push(Skeleton { id: 0, x, y, hp: 250, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, giant: false });
+    };
+    // Far from every building: left alone.
+    let post = game.companies[0].anchor;
+    dead_at(&mut game, 1300.0, 300.0);
+    run(&mut game, 400);
+    let a = game.companies[0].anchor;
+    assert!((a.0 - post.0).hypot(a.1 - post.1) < 60.0, "they stay at their post: {post:?} -> {a:?}");
+    // 300 px past the far house, over 1000 px from the stable: out after it.
+    dead_at(&mut game, 1800.0, 1024.0);
+    let before: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
+    run(&mut game, 600);
+    dead_at(&mut game, 1800.0, 1024.0);
+    let a = game.companies[0].anchor;
+    assert!(a.0 > post.0 + 600.0, "they rode out: {post:?} -> {a:?}");
+    assert!(game.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>() < before, "and shot at it");
 }
 
 /// A building placed mirrored stands mirrored side to side - its barn,
