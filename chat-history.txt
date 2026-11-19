@@ -2182,6 +2182,22 @@ continue with phase 4
 2026-11-19 14:10 UTC
 if they get happ during the "Trapped by war" then they just stay. continue with phase 5
 
+2026-11-19 14:14 UTC
+Also is there foods that we produce that we can remove or just replace with womthing else, just to minimize.
+
+Answered:
+  Clay: a clay pit, that must be near water
+  Food cuts: Remove milk (Recommended), Honey not eaten
+
+2026-11-19 14:19 UTC
+Make the Kiln 2 buildings instead
+
+2026-11-19 14:20 UTC
+i meant kiln be replaced by 2 buildings
+
+Answered:
+  Kiln split: Tile kiln + potter
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2338,4 +2354,5 @@ if they get happ during the "Trapped by war" then they just stay. continue with 
 2026-11-19 14:07 UTC  PR #152: Carrion crows: fly over anything, peck the living out of doors, fall only to shots (enemies plan phase 2)
 2026-11-19 14:26 UTC  PR #155: Top bar: daily changes in colour, contentment with its trend and why
 2026-11-19 14:35 UTC  PR #156: The necromancer: raises the fallen as skeletons, keeps away from soldiers (enemies plan phase 3)
+2026-11-19 14:38 UTC  PR #157: Contentment phase 5a: clay, the clay pit and the tile kiln - tile roofs
 2026-11-19 14:40 UTC  PR #158: The armoured dead: iron on the bones, arrows all but glance off (enemies plan phase 5)

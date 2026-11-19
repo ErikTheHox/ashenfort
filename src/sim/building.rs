@@ -99,6 +99,10 @@ pub enum Kind {
     /// gather before the trader comes, and what it buys is unloaded; the
     /// trader's caravan camps beside it.
     TradingPost,
+    /// Digs clay from a pit by the water, for the tile kiln.
+    ClayPit,
+    /// Fires clay into roof tiles, with wood, in its round brick kiln.
+    TileKiln,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -122,7 +126,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 56;
+pub const KINDS: usize = 58;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -610,6 +614,11 @@ pub const SHEEP_SPOTS: [Spot; 3] = [
 ];
 /// A weaver's cottage, and the lean-to at its side where the loom stands.
 const WEAVER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.0), rect(15.0, 0.0, 5.5, 6.0)];
+/// A clay pit's tool shed, and the pit behind it.
+const CLAY_PIT: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), disc(0.0, -14.0, 9.0)];
+/// A tile kiln's workshop, its round kiln at one side and the racks where
+/// the tiles dry at the other.
+const TILE_KILN: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), disc(17.0, -1.0, 7.0), rect(-15.0, 0.0, 4.5, 6.5)];
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -692,6 +701,8 @@ impl Kind {
             Kind::Wall => "WOODEN WALL",
             Kind::StoneWall => "STONE WALL",
             Kind::Weaver => "WEAVER",
+            Kind::ClayPit => "CLAY PIT",
+            Kind::TileKiln => "TILE KILN",
             Kind::SheepFarm => "SHEEP FARM",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
@@ -754,6 +765,8 @@ impl Kind {
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::Wall | Kind::StoneWall => &WALL,
             Kind::Weaver => &WEAVER,
+            Kind::ClayPit => &CLAY_PIT,
+            Kind::TileKiln => &TILE_KILN,
             Kind::SheepFarm => &SHEEP_FARM,
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
@@ -828,10 +841,10 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SheepFarm => 11200,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar | Kind::Weaver => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::ChamberOfWar | Kind::Weaver | Kind::TileKiln => 9600,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 12800,
             Kind::Dock => 8000,
-            Kind::Market => 6400,
+            Kind::Market | Kind::ClayPit => 6400,
         }
     }
 
@@ -849,10 +862,10 @@ impl Kind {
             Kind::Storehouse => 12,
             Kind::TradingPost => 20,
             Kind::Gate => 15,
-            Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => 10,
+            Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit => 10,
             Kind::Smelter => 25,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::TileKiln => 25,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::ChamberOfWar => 30,
             Kind::Tavern => 35,
             Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => 50,
@@ -866,7 +879,7 @@ impl Kind {
     pub fn stone_cost(self) -> u32 {
         match self {
             Kind::TownHouse | Kind::Armory | Kind::ChamberOfWar | Kind::StoneWall => 20,
-            Kind::Smelter => 15,
+            Kind::Smelter | Kind::TileKiln => 15,
             _ => 0,
         }
     }
@@ -917,7 +930,7 @@ impl Kind {
             Kind::Farm => 4,
             Kind::Logistics => LOGISTICS_STAFF + LOGISTICS_TEMPS,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm => 2,
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::ClayPit | Kind::TileKiln => 2,
             Kind::Well | Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
@@ -2015,6 +2028,44 @@ impl Pose {
                     M_HIDE
                 }
             }
+            // The clay pit's tool shed under thatch; the pit, the dug earth
+            // round its rim and the wet clay cut in streaks.
+            (Kind::ClayPit, 0) => gable_u(0),
+            (Kind::ClayPit, _) => {
+                if pu * pu + pv * pv > 56.0 {
+                    M_TRENCH
+                } else if ((pu + pv).round() as i32).rem_euclid(4) == 0 {
+                    M_RUST
+                } else {
+                    M_RUST + 1
+                }
+            }
+            // The tile kiln's workshop under its own tiles; the round brick
+            // kiln, its rim of stone, a ring of mortar, the smoke hole at
+            // the top and the fire mouth glowing in front; racks of tiles
+            // drying.
+            (Kind::TileKiln, 0) => gable_u(2),
+            (Kind::TileKiln, 1) => {
+                let r2 = pu * pu + pv * pv;
+                if pv > 3.5 && pu.abs() < 1.5 {
+                    M_EMBER
+                } else if r2 > 30.0 {
+                    M_STONE
+                } else if r2 < 2.5 {
+                    M_ASH
+                } else if (7.0..12.0).contains(&r2) {
+                    M_MORTAR
+                } else {
+                    M_RUST
+                }
+            }
+            (Kind::TileKiln, _) => {
+                if (pv.round() as i32).rem_euclid(3) == 0 {
+                    M_FRAME
+                } else {
+                    roof(2, 0.5)
+                }
+            }
             // The leatherworker's under shingles; a rack of poles with cut leather hung on it.
             (Kind::Leatherworker, 0) => gable_u(1),
             (Kind::Leatherworker, _) => {
@@ -2203,6 +2254,14 @@ impl Pose {
                 reason = Some("A DRAIN MILL MUST STAND BY THE RIVER");
             } else if !marsh {
                 reason = Some("NO MARSH HERE TO DRAIN");
+            }
+        }
+        // A clay pit by the water: some of it within CLAY_WATER.
+        if self.kind == Kind::ClayPit && reason.is_none() {
+            let mut water = false;
+            self.pixels(CLAY_WATER, |x, y, _, _| water |= world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)]));
+            if !water {
+                reason = Some("A CLAY PIT MUST STAND BY WATER");
             }
         }
         let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);

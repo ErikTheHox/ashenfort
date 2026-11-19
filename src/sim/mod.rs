@@ -157,7 +157,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 26] = [
+pub const TRADES: [Kind; 28] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
@@ -188,6 +188,8 @@ pub const TRADES: [Kind; 26] = [
     Kind::Tannery,
     Kind::Leatherworker,
     Kind::Weaver,
+    Kind::ClayPit,
+    Kind::TileKiln,
 ];
 
 /// The crops a town has seed for from the start: wheat, potatoes, and hemp
@@ -326,6 +328,10 @@ pub struct Game {
     /// every 20 ticks (`Npc::worn_out`).
     #[serde(skip)]
     pub undressed: usize,
+    /// Roof tiles the houses earning tiled roofs still want, recounted every
+    /// 20 ticks: the tile kiln fires while the stores hold fewer.
+    #[serde(skip)]
+    pub tiles_wanted: u32,
     /// Logistics haulers waiting for a load, recounted every 20 ticks: while
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
@@ -372,6 +378,8 @@ pub struct Game {
     pub wool: u32,
     pub clothes: u32,
     pub coats: u32,
+    pub clay: u32,
+    pub roof_tiles: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -604,6 +612,7 @@ impl Game {
             fellers: 0,
             haulers_free: 0,
             undressed: 0,
+            tiles_wanted: 0,
             food: 0,
             wood: 0,
             stone: 0,
@@ -643,6 +652,8 @@ impl Game {
             wool: 0,
             clothes: 0,
             coats: 0,
+            clay: 0,
+            roof_tiles: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -756,6 +767,7 @@ impl Game {
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
             let spring = self.clock.next_spring();
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
+            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
@@ -951,6 +963,8 @@ impl Game {
             Cargo::Wool => self.wool,
             Cargo::Clothes => self.clothes,
             Cargo::Coats => self.coats,
+            Cargo::Clay => self.clay,
+            Cargo::RoofTiles => self.roof_tiles,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -995,6 +1009,8 @@ impl Game {
             Cargo::Wool => &mut self.wool,
             Cargo::Clothes => &mut self.clothes,
             Cargo::Coats => &mut self.coats,
+            Cargo::Clay => &mut self.clay,
+            Cargo::RoofTiles => &mut self.roof_tiles,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }

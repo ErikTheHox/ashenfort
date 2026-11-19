@@ -62,11 +62,12 @@ impl HouseNeed {
     }
 }
 
-/// What a house's next roof takes, from its tier: wood for shingles. None
-/// for tiles until there is a tile kiln (and none past tiles).
+/// What a house's next roof takes, from its tier: wood for shingles, roof
+/// tiles from the tile kiln for tiles; none past tiles.
 pub fn next_roof(tier: u8) -> Option<(Cargo, u32)> {
     match tier {
         1 => Some((Cargo::Wood, ROOF_WOOD)),
+        2 => Some((Cargo::RoofTiles, ROOF_TILES)),
         _ => None,
     }
 }
@@ -217,17 +218,18 @@ impl Game {
         (d.content, d.wants) = ((sum / count.max(1)) as u8, wants);
     }
 
-    /// A house's tier up, its new roof done: the wood used, the house drawn
-    /// again under it, a flag up.
+    /// A house's tier up, its new roof done: the wood or tiles used, the
+    /// house drawn again under it, a flag up.
     pub(super) fn roofed(&mut self, h: u16, day: u32) {
         let Some(b) = self.buildings.get_mut(h as usize).and_then(|b| b.as_mut()).filter(|b| b.roofing) else { return };
-        let used = b.goods[Cargo::Wood as usize].min(ROOF_WOOD);
-        b.goods[Cargo::Wood as usize] -= used;
+        let Some((cargo, wanted)) = next_roof(b.tier) else { return };
+        let used = b.goods[cargo as usize].min(wanted);
+        b.goods[cargo as usize] -= used;
         b.tier += 1;
         b.style = b.tier - 1;
         (b.roofing, b.roof_work, b.happy_since) = (false, 0, day as i32);
         b.restamp(&mut self.world);
-        self.flow[Cargo::Wood as usize][1] += used;
+        self.flow[cargo as usize][1] += used;
         self.roofs.retain(|&r| r != h);
         self.cheers.push(h);
     }
