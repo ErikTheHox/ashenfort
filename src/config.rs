@@ -299,6 +299,33 @@ pub const CARAVAN_GAP: f32 = 34.0;
 pub const CARAVAN_SPEED: f32 = NPC_SPEED * HORSE_CART_PACE;
 pub const CARAVAN_RING_MIN: f32 = 24.0;
 pub const CARAVAN_CLEAR: f32 = 16.0;
+/// What the trader buys from the town (the town sells), and what it sells to
+/// the town. It pays PRICE for what it buys, and asks PRICE and half again
+/// (at least one more) for what it sells.
+pub const TRADE_SELLS: [crate::sim::npc::Cargo; 15] = {
+    use crate::sim::npc::Cargo::*;
+    [Swords, Spears, Bows, Shields, LeatherArmour, Mail, Arrows, WoodArrows, Bolts, Barrels, Carts, HorseCarts, Tools, Ale, Yarn]
+};
+pub const TRADE_BUYS: [crate::sim::npc::Cargo; 9] = {
+    use crate::sim::npc::Cargo::*;
+    [Leather, Iron, Stone, Coal, Swords, Spears, Bows, Shields, Arrows]
+};
+/// What each pair of its carts brings to sell, in `TRADE_BUYS` order.
+pub const CARAVAN_WARES: [u32; 9] = [10, 10, 20, 20, 3, 3, 3, 3, 30];
+/// Its yard at the camp holds TRADE_YARD of any good. The next caravan
+/// brings a pair more if this one traded TRADE_GROW units a pair or more,
+/// a pair fewer if under TRADE_SHRINK (CARAVAN_PAIRS_FIRST to
+/// CARAVAN_PAIRS_MAX).
+pub const TRADE_YARD: u32 = 400;
+/// The trade panel changes an order TRADE_STEP at a time, up to TRADE_MOST.
+pub const TRADE_STEP: u32 = 10;
+pub const TRADE_MOST: u32 = 990;
+pub const TRADE_GROW: u32 = 20;
+pub const TRADE_SHRINK: u32 = 5;
+/// The trader's price for a good it sells to the town.
+pub const fn trader_price(cargo: usize) -> u32 {
+    PRICE[cargo] + if PRICE[cargo] / 2 > 1 { PRICE[cargo] / 2 } else { 1 }
+}
 /// It looks for the ground with fewest trees out to CARAVAN_REACH along its
 /// road beyond the first with room (stopping at the first with none).
 pub const CARAVAN_REACH: f32 = 600.0;

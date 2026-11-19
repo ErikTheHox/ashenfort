@@ -991,14 +991,25 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **The trader** (since 2026-11-19, `trader-plan.md`): first on day 3, then 6 days after it last
   left, never in winter, a caravan sets out of a morning from one of the old roads' gates: three
-  horse carts, each pulling a covered wagon (it is to grow to ten). It drives in along the road
+  horse carts, each pulling a covered wagon; the next brings a pair more if this one traded at
+  least 20 a pair, a pair fewer if under 5 a pair (three to ten). It drives in along the road
   and camps on the ground with fewest trees beside its road, from the first with room outside the
   town out to 600 px further along it - its wagons driven once round in a ring, a fire and two
   tents inside where no tree stands - and its people (one for each horse cart) go into the
   village as travellers, to the tavern. A notice says it has come, and while it is about the top
   bar shows it (its carts; pointing at it, how long it stays; a click shows it). After a day it
-  drives out of its ring and back down its road by day, the camp struck. Trading with it is to
-  come.
+  drives out of its ring and back down its road by day, the camp struck.
+- **Trading** is by standing orders, set in the trade panel at any time (click the gold on the
+  top bar): of each good the trader buys - swords, spears, bows, shields, leather and iron
+  armour, arrows, wooden arrows, bolts, barrels, carts, horse carts, tools, ale, yarn - how many
+  the town keeps (the rest is sold; to begin with it keeps all), and of each it sells - leather,
+  iron ingots, stone, coal, swords, spears, bows, shields, arrows - how many the town buys up to
+  (none, to begin with), ten at a time. Its price for what it buys is the good's price; for what
+  it sells, that and half again. While it is camped its yard, a small yard of crates in the
+  middle of its ring, gathers what is to be sold - haulers carry it there - and the trader pays
+  for each as it comes; what the town buys it unloads there, while the town has the gold and is
+  short of it (counting what is being carried), and haulers carry it to the town's stores. When
+  the trader leaves, its yard stays until the haulers have emptied it.
 - **Travellers** walk in by the old roads by day outside winter, two or three together, rest a night at the tavern (the town
   hall if there is none) - in one of its 20 beds, at 2 coin a night, while there are beds free - buy provisions at the market if a stall is minded and the village has
   food to spare, and walk on. Some stay for good: 3% in a hungry village, 10% in a fed one, 20%

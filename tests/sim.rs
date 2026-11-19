@@ -1774,9 +1774,62 @@ fn a_trader_comes_camps_and_goes() {
     }
     assert!(camped, "it camped");
     assert!(game.caravan.is_none() && game.trader_visits == 1, "and drove off");
+    // (Its yard, empty, is taken down soon after.)
+    run(&mut game, 200);
     assert!(game.buildings.iter().flatten().all(|b| (b.pose.x - camp.0).hypot(b.pose.y - camp.1) > camp.2), "its camp struck");
-    assert_eq!(game.trader_day, game.clock.day() + TRADER_DAYS, "the next due");
+    assert!(game.trader_day >= game.clock.day() + TRADER_DAYS - 1, "the next due");
     assert!(jump <= CARAVAN_SPEED + 0.01, "nothing jumps: {jump}");
+}
+
+/// Trading by standing orders: told to keep no tools, the town's 20 are
+/// carried to the trader's yard and paid for as they come; told to buy coal
+/// up to 40, it buys what it can pay for, unloaded at the yard and carried
+/// home by the haulers; the yard is taken down once the trader has gone and
+/// it is empty. A trader that sold well comes back with more carts.
+#[test]
+fn the_trader_buys_and_sells_by_standing_orders() {
+    let mut game = Game::with_world(World::blank(2048), 31);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    let barn = game.place_built(pose(Kind::Warehouse, 1024.0, 1110.0, 0.0, -1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    assert_eq!(game.put(barn, Cargo::Tools, 20), 20);
+    game.set_stock(Cargo::Coal, 0);
+    game.coin = 100;
+    game.apply(Command::Trade(Cargo::Tools, 0, 0)).unwrap();
+    game.apply(Command::Trade(Cargo::Coal, u32::MAX, 40)).unwrap();
+    assert_eq!(game.trade_keep[Cargo::Coal as usize], u32::MAX, "coal is not the trader's to buy: never sold");
+    game.trader_day = 0;
+    // (Gold changes as the day turns are taxes; any other, trade and beds.)
+    let (mut camped, mut yard, mut traded, mut bought, mut day, mut coin) = (false, None, 0i64, 0, game.clock.day(), game.coin);
+    let k = TRADE_BUYS.iter().position(|&c| c == Cargo::Coal).unwrap();
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        if game.clock.day() == day {
+            traded += game.coin as i64 - coin as i64;
+        }
+        (day, coin) = (game.clock.day(), game.coin);
+        if let Some(c) = game.caravan.as_ref() {
+            bought = CARAVAN_WARES[k] * c.pairs as u32 - c.wares[k];
+        }
+        if game.caravan.as_ref().is_some_and(|c| c.camped()) {
+            camped = true;
+            yard = yard.or(game.trader_yard);
+        }
+        if camped && game.caravan.is_none() && game.trader_yard.is_none() {
+            break;
+        }
+    }
+    assert!(camped && yard.is_some(), "it camped, its yard set out");
+    assert_eq!(game.stock(Cargo::Tools), 0, "all the tools sold");
+    // (Houses burn some of the coal for warmth.)
+    assert!(bought > 0 && bought <= 40 && game.stock(Cargo::Coal) <= bought, "coal bought: {bought}");
+    // (Besides, the trader's people and other travellers pay for their beds.)
+    let trade = (20 * PRICE[Cargo::Tools as usize]) as i64 - (bought * trader_price(Cargo::Coal as usize)) as i64;
+    assert!(traded >= trade && (traded - trade) % TAVERN_NIGHT as i64 == 0, "paid for the tools, paid for the coal: {traded} (trade {trade})");
+    assert!(game.trader_yard.is_none() && game.buildings.get(yard.unwrap() as usize).is_none_or(|b| b.as_ref().is_none_or(|b| !b.trade)), "its yard emptied and taken down");
+    assert!(game.buildings.iter().flatten().any(|b| !b.trade && b.kind().is_store() && b.goods[Cargo::Coal as usize] > 0), "the coal carried home, to the town's own stores");
+    assert_eq!(game.trader_pairs, CARAVAN_PAIRS_FIRST + 1, "it traded well: a pair more next time");
 }
 
 /// The village does not move as one: some are up before the common hour,

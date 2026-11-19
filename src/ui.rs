@@ -566,8 +566,11 @@ pub struct Session {
     /// Whether the top bar's dry houses were under the mouse as last drawn,
     /// and how many times they were clicked (each click shows the next).
     top_dry: std::cell::Cell<bool>,
-    /// Whether the top bar's trader was under the mouse as last drawn.
+    /// Whether the top bar's trader, or its gold, was under the mouse as
+    /// last drawn; and whether the trade panel is open (the gold clicked).
     top_trader: std::cell::Cell<bool>,
+    top_gold: std::cell::Cell<bool>,
+    pub trading: bool,
     /// The trader as last seen: 0 none, 1 on its way, 2 camped, 3 leaving.
     trader_seen: u8,
     dry_shown: usize,
@@ -709,6 +712,8 @@ impl Session {
             top_goods: Default::default(),
             top_dry: Default::default(),
             top_trader: Default::default(),
+            top_gold: Default::default(),
+            trading: false,
             trader_seen: 0,
             dry_shown: 0,
             detail_rows: Default::default(),
@@ -775,6 +780,7 @@ impl Session {
                 Key::Cancel if self.tool == Tool::None && self.picked.is_some() => self.picked = None,
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
+                Key::Cancel if self.tool == Tool::None && self.trading => self.trading = false,
                 Key::Cancel if self.tool == Tool::None && self.people && self.game.hall.is_some() => self.people = false,
                 Key::Cancel if self.tool == Tool::None && self.menu.is_some() => self.menu = None,
                 Key::Cancel if self.draft.is_some() => self.draft = None,
@@ -869,6 +875,8 @@ impl Session {
             let top = self.top_goods.borrow().clone();
             if let Some(goods) = top {
                 self.detail = if self.detail.as_ref() == Some(&goods) { None } else { Some(goods) };
+            } else if self.top_gold.get() {
+                self.trading = !self.trading;
             } else if self.top_trader.get() {
                 // The trader: its camp, or where its first cart is.
                 if let Some(c) = self.game.caravan.as_ref() {
@@ -2453,7 +2461,7 @@ impl Session {
         // before the basics, so a narrow screen never cuts them off.) A
         // figure turns amber when the store for it is nearly full; a group
         // shows an amber "!" when one of its goods is.
-        let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), INK, Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY", g.coin, g.taxed), "THE TAVERN AND THE MARKETS BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string()]))];
+        let mut goods = vec![(TopPic::Pic(art::Pic::Gold), g.coin.to_string(), INK, Tip::Lines(vec![format!("GOLD {} - TAXES BRING {} A DAY", g.coin, g.taxed), "THE TAVERN, THE MARKETS AND SELLING TO THE TRADER BRING MORE".to_string(), "IT BUYS FROM THE TRADER AND PAYS MERCENARIES".to_string(), "CLICK: TRADE WITH THE TRADER".to_string()]))];
         let full = |have: u32, room: u32| have * 10 >= room * 9;
         let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
         goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { INK }, Tip::Goods(Cargo::EDIBLE.to_vec())));
@@ -2485,6 +2493,7 @@ impl Session {
         let mut tip: Option<(i32, &Tip)> = None;
         let mut dry_hover = false;
         let mut trader_hover = false;
+        let mut gold_hover = false;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
@@ -2514,6 +2523,7 @@ impl Session {
                     tip = Some((ix, item_tip));
                     dry_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::Water as usize);
                     trader_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::HorseCarts as usize);
+                    gold_hover = matches!(*pic, TopPic::Pic(art::Pic::Gold));
                 }
                 ix += item_w(label);
             }
@@ -2521,6 +2531,7 @@ impl Session {
         }
         self.top_dry.set(dry_hover);
         self.top_trader.set(trader_hover);
+        self.top_gold.set(gold_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,
