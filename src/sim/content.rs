@@ -62,6 +62,15 @@ impl HouseNeed {
     }
 }
 
+/// What a house's next roof takes, from its tier: wood for shingles. None
+/// for tiles until there is a tile kiln (and none past tiles).
+pub fn next_roof(tier: u8) -> Option<(Cargo, u32)> {
+    match tier {
+        1 => Some((Cargo::Wood, ROOF_WOOD)),
+        _ => None,
+    }
+}
+
 /// The bit in `Building::needs` for a tavern within TAVERN_NEAR.
 pub const TAVERN_BIT: u16 = 1 << 15;
 
@@ -136,6 +145,7 @@ impl Game {
         let near = |list: &[(f32, f32)], b: &Building, reach: f32| list.iter().any(|p| (p.0 - b.pose.x).powi(2) + (p.1 - b.pose.y).powi(2) <= reach * reach);
         let cold = HEAT_BY_SEASON[self.clock.season()] > 0;
         let season_start = (day - day % SEASON_DAYS) as i32;
+        let mut roofs = Vec::new();
         for (i, b) in self.buildings.iter_mut().enumerate() {
             let Some(b) = b.as_mut().filter(|b| b.built && b.kind().is_home()) else { continue };
             let h = homes[i];
@@ -165,7 +175,35 @@ impl Game {
             let worth = (got * 100 / all.max(1)) as u8;
             let target = worth.saturating_add(if tavern { TAVERN_CHEER } else { 0 }).min(100);
             b.content = if b.content < target { (b.content + CONTENT_STEP).min(target) } else { b.content.saturating_sub(CONTENT_STEP).max(target) };
+            // Happy a season on end with all its tier's needs met: the house
+            // earns its next roof, if the town can make it.
+            if Mood::of(b.content) == Mood::Happy && got == all {
+                if b.happy_since < 0 {
+                    b.happy_since = day as i32;
+                } else if day as i32 - b.happy_since >= TIER_DAYS && !b.roofing && next_roof(b.tier).is_some() {
+                    b.roofing = true;
+                    roofs.push(i as u16);
+                }
+            } else {
+                b.happy_since = -1;
+            }
         }
+        self.roofs.extend(roofs);
+    }
+
+    /// A house's tier up, its new roof done: the wood used, the house drawn
+    /// again under it, a flag up.
+    pub(super) fn roofed(&mut self, h: u16, day: u32) {
+        let Some(b) = self.buildings.get_mut(h as usize).and_then(|b| b.as_mut()).filter(|b| b.roofing) else { return };
+        let used = b.goods[Cargo::Wood as usize].min(ROOF_WOOD);
+        b.goods[Cargo::Wood as usize] -= used;
+        b.tier += 1;
+        b.style = b.tier - 1;
+        (b.roofing, b.roof_work, b.happy_since) = (false, 0, day as i32);
+        b.restamp(&mut self.world);
+        self.flow[Cargo::Wood as usize][1] += used;
+        self.roofs.retain(|&r| r != h);
+        self.cheers.push(h);
     }
 
     /// A grown-up's pace at work from their household's mood (1 with no

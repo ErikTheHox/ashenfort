@@ -6,6 +6,9 @@ tavern near by worth 15 more, the house card and the town screen; no effects yet
 tier 1 until phase 3 (until then the roofs keep their old thatch or shingles at random). Phase 2
 (effects) built 2026-11-19: work pace (only the work itself, so a mill grinds some 8% more with
 happy millers than unhappy ones), births, newcomers and staying by the town's draw, taxes by tier.
+Phase 3 (tiers) built 2026-11-19: roofs by tier (cottages and town houses start under thatch),
+shingles earned after a happy season (10 wood carried to the house, a roofer's 1,200 ticks); tiles
+wait for the kiln (phase 5).
 
 ## The owner's ask (2026-11-19)
 

@@ -1065,6 +1065,28 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 290.0, y: 190.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("carry.png"), 6);
         }
+        "tiers" => {
+            // A cottage and a town house at each tier: thatch, wood shingles,
+            // clay tiles.
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: -1.0 });
+            for (k, tier) in [1u8, 2, 3].into_iter().enumerate() {
+                for (kind, y) in [(Kind::House, 220.5), (Kind::TownHouse, 270.5)] {
+                    let x = 200.5 + k as f32 * 56.0;
+                    if let Ok(i) = game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 })
+                        && let Some(b) = game.buildings[i as usize].as_mut()
+                    {
+                        (b.tier, b.style) = (tier, tier - 1);
+                        b.restamp(&mut game.world);
+                    }
+                }
+            }
+            game.clock.tick = DAY_TICKS as u64 * 9 + DAY_TICKS as u64 / 2;
+            let mut frame = Frame::new(160, 90);
+            renderer.render(&game, &Camera { x: 256.0, y: 245.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("house_tiers.png"), 6);
+        }
         "sheep" => {
             // A sheep farm with its flock in the pen, at midday in summer.
             let mut game = Game::with_world(World::blank(512), args.seed);

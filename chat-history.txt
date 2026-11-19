@@ -2167,6 +2167,9 @@ close to a tavern can also brin up hapines. Household will not leave if there is
 2026-11-19 13:25 UTC
 continue on  phase 2
 
+2026-11-19 13:40 UTC
+continue with phase 3
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2317,4 +2320,5 @@ continue on  phase 2
 2026-11-19 13:34 UTC  PR #148: Game over and the scoreboard; no newcomers to an overrun town; gentler early raids; soldiers fed from the town's stores
 2026-11-19 13:43 UTC  PR #149: Building sounds: mill, mines, tavern at night, gate
 2026-11-19 13:51 UTC  PR #150: The trader's people clear its camp in the forest
+2026-11-19 13:52 UTC  PR #151: Contentment phase 3: house tiers, shown by the roof
 2026-11-19 14:07 UTC  PR #152: Carrion crows: fly over anything, peck the living out of doors, fall only to shots (enemies plan phase 2)

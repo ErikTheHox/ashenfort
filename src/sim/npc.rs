@@ -1780,7 +1780,9 @@ impl Game {
                     Want::Hub(shed, State::ToStore)
                 } else if errand != NONE {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
-                    Want::Hub(errand, if built { State::ToFetch } else { State::ToBuild })
+                    // (A roof to put on is building too.)
+                    let roofing = self.buildings[errand as usize].as_ref().is_some_and(|b| b.roofing && b.kind().is_home());
+                    Want::Hub(errand, if built && !roofing { State::ToFetch } else { State::ToBuild })
                 } else if dedicated {
                     // Nothing to haul: waiting at the center.
                     Want::Loiter(n.job)
@@ -2022,6 +2024,14 @@ impl Game {
             };
             if b.builders < b.kind().max_builders() && d < best_d && (b.trees || self.can_build(s)) && self.safe_to_build(s) {
                 (best, best_d) = (s, d);
+            }
+        }
+        // A house earning its new roof, the wood for it there: a roofer, one
+        // to a house.
+        for &h in self.roofs.iter().filter(|_| haul.is_none() && !dedicated) {
+            let Some(b) = self.buildings.get(h as usize).and_then(|b| b.as_ref()) else { continue };
+            if b.roofing && b.builders == 0 && b.goods[Cargo::Wood as usize] >= ROOF_WOOD && dist2(b) < best_d {
+                (best, best_d) = (h, dist2(b));
             }
         }
         // Else the nearest load to carry: from a workplace to a store, or an
@@ -3059,6 +3069,31 @@ impl Game {
         self.walk_spots(n, SHEEP_ROUND);
     }
 
+    /// One tick of a roofer at a house earning its new roof: by day, till
+    /// ROOF_WORK is done; then the house is a tier up (`Game::roofed`).
+    fn roof(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
+        if my_turn && (phase != Phase::Day || self.has_work(n.job)) {
+            return self.decide(n, phase, day);
+        }
+        if my_turn && self.rng.below(6) == 0 {
+            self.pick_site_spot(n);
+        }
+        self.drift(n, 0.6);
+        let site = n.site;
+        let Some(Some(b)) = self.buildings.get_mut(site as usize) else { return };
+        if !b.roofing {
+            self.leave_errand(n);
+            (n.state, n.timer) = (State::Wait, 0);
+            return;
+        }
+        b.roof_work += 1;
+        if b.roof_work >= ROOF_WORK {
+            self.roofed(site, day);
+            self.leave_errand(n);
+            (n.state, n.timer) = (State::Wait, 0);
+        }
+    }
+
     /// One tick of tending horses, until one more is raised - once the pen
     /// is cleared.
     fn breed(&mut self, n: &mut Npc, phase: Phase, day: u32) {
@@ -3673,6 +3708,10 @@ impl Game {
     /// One tick of building. Every builder adds a tick of labour; the building
     /// rises in stages and is finished when the work is done.
     fn build(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
+        // A house's new roof, rather than a site.
+        if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.roofing) {
+            return self.roof(n, phase, day, my_turn);
+        }
         // Clearance first: a tree still standing on the site is felled
         // before anything goes up (`clear_site`, the logs left on the site);
         // of an evening the site waits.
