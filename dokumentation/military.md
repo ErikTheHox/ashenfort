@@ -124,10 +124,11 @@ other castle-building games; the rules are our own.
       beyond the fires the kitchen tent, and the wood pile beside it.
       - The **kitchen tent** is the camp's store: 60 of each food, 60 water, 30 sheaves of arrows,
         30 hay, gathered from the other stores by carts and horse carts. Soldiers out there live
-        on it - a meal and water a day (with no meal there, one from their own garrison's store, since
-        2026-11-19; with no water there, a drink from the nearest store in town that has some,
-        since 2026-11-19 too - a company whose tent ran dry had starved beside full stores), or
-        they go hungry, and starve after four days - and
+        on it - a meal and water a day (with no meal there, one from their own garrison's store, else
+        from the nearest store in town that has one; with no water there, a drink from the
+        nearest store that has some - both since 2026-11-19, after raider companies starved
+        beside full stores: one whose tent ran out of water, one whose tent and stable the
+        haulers left without food), or they go hungry, and starve after four days - and
         riders' horses eat its hay. It is the only place a bowman out with the company refills
         their quiver: they never walk off to a store elsewhere.
       - The **wood pile** keeps 10 wood (a hauler's load). Each fire burns one a night, lit when
