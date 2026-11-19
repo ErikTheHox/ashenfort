@@ -829,8 +829,8 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 
 | | Spring | Summer | Autumn | Winter |
 |---|---|---|---|---|
-| Daylight | 65% of the day | 90% | 65% | 40% |
-| Work hours | Medium | Long, but nobody works before 05:00 or after 18:00 | Medium | Short |
+| Daylight | 65% of the day, sunrise 04:12, sunset 19:48 - the same all year (since 2026-11-20; before, 90% in summer and 40% in winter) | 65% | 65% | 65% |
+| Work hours | The same all year | | | |
 | Fields | Sowing | Growing, first reaping | Reaping; clearing forest if short of land | Clearing forest if short of land; standing crops die |
 | Woods | Forage and game | Forage and game | Forage and game | Game only: foragers rest, hunters hunt |
 | Births | Most | Some | Few | Rare |

@@ -2161,8 +2161,11 @@ fn a_trader_comes_camps_and_goes() {
     };
     let mut last = carts(&game);
     let (mut camped, mut came, mut jump, mut camp) = (false, false, 0.0f32, (0.0, 0.0, 0.0));
+    // (The most villagers seen: the settlers come in over a few ticks.)
+    let mut most = 0;
     for _ in 0..3 * DAY_TICKS {
         game.tick();
+        most = most.max(game.npcs.len());
         let now = carts(&game);
         for (a, b) in last.iter().zip(&now) {
             if let (Some(a), Some(b)) = (a, b) {
@@ -2185,12 +2188,12 @@ fn a_trader_comes_camps_and_goes() {
             let near = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && (b.pose.x - c.centre.0).hypot(b.pose.y - c.centre.1) < c.radius).count();
             assert!(near(Kind::CampFire) == 1 && near(Kind::Tent) == 2, "a fire and two tents in its ring");
             assert!(game.guests() >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village");
-            assert!(game.npcs.len() >= people + (CARAVAN_PAIRS_FIRST as u32 * (1 + CARAVAN_SETTLERS)) as usize, "and settlers with it");
             assert!(c.centre.0 < 1024.0, "from the west, away from the dead's first raids in the east: {:?}", c.centre);
             assert!(last.iter().all(|p| p.is_some_and(|p| ((p.0 - c.centre.0).hypot(p.1 - c.centre.1) - c.radius).abs() < 3.0)), "every cart on its ring");
         }
     }
     assert!(camped, "it camped");
+    assert!(most >= people + (CARAVAN_PAIRS_FIRST as u32 * (1 + CARAVAN_SETTLERS)) as usize, "and settlers with it: {most} of {people}");
     assert!(game.caravan.is_none() && game.trader_visits == 1, "and drove off");
     // (Its yard, empty, is taken down soon after.)
     run(&mut game, 200);
@@ -2978,6 +2981,8 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
         game.set_stock(Cargo::Hay, 100);
         game.put(center, Cargo::Carts, carts);
         game.put(center, Cargo::HorseCarts, horse_carts);
+        // (Hay at the center from the start: its horses fed every dawn.)
+        game.put(center, Cargo::Hay, 40);
         game.buildings[center as usize].as_mut().unwrap().horses = horses;
         // From the second morning (the horses are fed each morning), the yard
         // kept full and what reaches the town used at once.
@@ -3020,7 +3025,7 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
     let (carts, by_cart, _) = day_of(6, 0, 0);
     assert!(carts[1] >= 9 * carts[0] && carts[2] == 0, "hand carts nearly always ({carts:?})");
     let (horses, by_horse, _) = day_of(0, 6, 8);
-    // (7 to 1: the horses also eat once hay is carried in late on the first day - less left at dawn.)
+    // (7 to 1: a few loads go on foot while a horse is out drawing another.)
     assert!(horses[2] >= 7 * horses[0] && horses[1] == 0, "horse carts nearly always ({horses:?})");
     let (both, ..) = day_of(3, 3, 8);
     assert!(both[1] > 0 && both[2] > 0, "with both, both kinds of cart ({both:?})");
@@ -6280,8 +6285,8 @@ fn woodcutters_ease_off_around_the_wood_target() {
     assert_eq!(staff(&game), 4, "short of wood, every place is filled");
 
     // At night they are all at home: the card counts nobody at work.
-    let (_, set) = game.clock.sun();
-    while game.clock.day_frac() < set + 0.1 {
+    let (_, _, bed) = game.clock.schedule();
+    while game.clock.day_frac() < bed + 0.02 {
         game.tick();
     }
     assert_eq!(staff(&game), 4, "still their jobs at night");

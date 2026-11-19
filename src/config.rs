@@ -153,6 +153,9 @@ pub const LATE_FEED_TICKS: u64 = 150;
 pub const ARMS_FLOOR: u32 = 10;
 /// Villagers found a hay cutter while the horses want more hay, and another for every so many horses.
 pub const HORSES_PER_HAY_CUTTER: u32 = 12;
+/// Sunrise and sunset as fractions of the day, the same in every season.
+pub const SUNRISE: f32 = 0.175;
+pub const SUNSET: f32 = 0.825;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;

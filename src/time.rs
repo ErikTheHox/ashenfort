@@ -59,9 +59,10 @@ impl Clock {
     /// midsummer day and four tenths of a midwinter one, in between in spring
     /// and autumn, changing smoothly through the year.
     pub fn sun(&self) -> (f32, f32) {
-        let (a, b, t) = season_pos(self.year_frac());
-        let mix = |k: [f32; 4]| k[a] + (k[b] - k[a]) * t;
-        (mix([0.175, 0.05, 0.175, 0.30]), mix([0.825, 0.95, 0.825, 0.70]))
+        // The same all year (the owner, 2026-11-20): with summer's long days
+        // the sun stood high while everyone slept, and the evening's rest
+        // looked like a town stopped dead.
+        (SUNRISE, SUNSET)
     }
 
     /// When people rise, stop work for the evening, and go home, as fractions
