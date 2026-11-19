@@ -30,7 +30,7 @@ const STORE_KINDS: [Kind; 5] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYa
 
 /// What households eat as it comes. A store among houses is short of food
 /// when it is short of all of these together, not of each.
-const READY_FOOD: [Cargo; 7] = [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::Meat, Cargo::Milk, Cargo::Potatoes, Cargo::Honey];
+const READY_FOOD: [Cargo; 5] = [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::Meat, Cargo::Potatoes];
 
 /// What a building that is no store keeps on hand of what it uses up, and
 /// how much: haulers bring it from the stores and set it down there, and it
@@ -93,8 +93,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         };
     }
     match b.kind() {
-        Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Milk, Potatoes, Honey, Water, Wood, Coal], &[]),
-        Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes, Honey, Water], &[]),
+        Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Potatoes, Water, Wood, Coal], &[]),
+        Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes, Water], &[]),
         Kind::Tavern => (&[Ale, Hay], &[]),
         Kind::FirePit => (&[Wood], &[]),
         Kind::Mill => (&[Grain], &[Flour]),
@@ -123,7 +123,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Dock => (&[], &[Fish]),
         Kind::Well => (&[], &[Water]),
         // Hemp is spun at the farm in winter.
-        Kind::Farm => (&[Hemp, Wool], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Milk, Meat, Hides, Honey, Yarn]),
+        Kind::Farm => (&[Hemp, Wool], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Meat, Hides, Honey, Yarn]),
         _ => (&[], &[]),
     }
 }

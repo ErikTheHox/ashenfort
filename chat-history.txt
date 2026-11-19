@@ -2359,3 +2359,4 @@ Answered:
 2026-11-19 14:46 UTC  PR #159: Status overlay: hold R
 2026-11-19 14:49 UTC  PR #160: The bloated dead: lumber to the first wall or building and burst in fire (enemies plan phase 6)
 2026-11-19 14:55 UTC  PR #161: Contentment phase 5b: the potter, pottery a tier 2 need
+2026-11-19 15:04 UTC  PR #162: Food cuts: no more milk, honey no longer eaten

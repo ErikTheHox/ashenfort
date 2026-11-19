@@ -1385,3 +1385,13 @@ Text on parchment is drawn in dark ink: `ui::ink` maps the board's light colours
 `WARN`, `GOOD`) to inks. To make more pieces in the same colours, pass the chosen panel as the
 palette: `python3 tools/pixellab.py pixflux OUT.png W H "description" SEED --palette
 assets/ui/panel.png` (at least 32x32 in area; transparent up to 200x200; one job at a time).
+
+## Food cuts (2026-11-19)
+
+Milk is gone (the owner, to have fewer goods): `Cargo::Milk` removed, every `[_; GOODS]` table
+one shorter, `YARD_GOODS` and `Building::yard` one slot shorter (meat, hides, honey, yarn, hay;
+code and tests that name a slot by number shifted down one). `tend_herds` gives cattle and sheep
+meat at milk's old daily rate. Honey is no longer food: out of `Cargo::EDIBLE`, `MEALS`,
+`READY_FOOD`, the houses' and markets' trades and the town hall's store; kept for the brewery,
+and shown in the top bar's other goods.
+
