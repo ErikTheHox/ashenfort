@@ -253,6 +253,10 @@ pub struct Soldier {
     pub armour: u8,
     /// A traveller hired for the fight, who walks on after it.
     pub merc: bool,
+    /// A mercenary bought from the trader: paid already, and staying until
+    /// the raid after this one (by `Game::raids_sent`) is over.
+    #[serde(default)]
+    pub stay: Option<u32>,
     /// Just enlisted: on the way to the garrison for their arrows and armour.
     pub recruit: bool,
     /// A rider's horse had its feed today (else it goes at a walk).
@@ -297,6 +301,7 @@ impl Soldier {
             store: NONE,
             armour: 0,
             merc: false,
+            stay: None,
             recruit: true,
             horse_fed: true,
             sword: false,
@@ -323,7 +328,7 @@ impl Soldier {
     /// What it costs a day to keep: a mercenary is paid, a soldier of the
     /// town costs nothing.
     fn pay(&self) -> u32 {
-        if self.merc { MERCENARY_PAY } else { 0 }
+        if self.merc && self.stay.is_none() { MERCENARY_PAY } else { 0 }
     }
 
     /// How far they go in a tick: a rider on a fed horse faster.
@@ -778,6 +783,45 @@ impl Game {
         }
     }
 
+    /// Up to `n` mercenaries bought from the trader step down at `at` and go
+    /// to the garrisons with room, bowmen while there are fewer than three
+    /// to each in the front line: armed and in leather, paid already, staying
+    /// until the next raid is over. How many there was room for.
+    pub(super) fn sign_mercenaries(&mut self, at: (f32, f32), n: u32) -> u32 {
+        let mut signed = 0;
+        while signed < n {
+            let (front, bows) = self.soldiers.iter().fold((0, 0), |(f, b), m| if m.arm.front() { (f + 1, b) } else { (f, b + 1) });
+            let room = |kind: Kind| (0..self.buildings.len()).find(|&g| self.buildings[g].as_ref().is_some_and(|b| b.built && b.kind() == kind && (b.residents as u32) < GARRISON_SIZE));
+            let first = if bows < front * 3 { [Kind::Archery, Kind::Barracks, Kind::Swordsmen] } else { [Kind::Barracks, Kind::Swordsmen, Kind::Archery] };
+            let Some(g) = first.into_iter().find_map(room) else { break };
+            let Some((arm, door)) = self.buildings[g].as_ref().map(|b| (arm_of(b), b.door_px())) else { break };
+            let k = match self.companies.iter().position(|c| c.home == g as u16 && c.hired) {
+                Some(k) => k,
+                None => {
+                    self.next_company += 1;
+                    self.companies.push(Company::new(self.next_company, 0, g as u16, arm, 0, door, true));
+                    self.companies.len() - 1
+                }
+            };
+            let id = self.next_id;
+            self.next_id += 1;
+            let mut s = Soldier::new(id, at.0, at.1, g as u16, arm, self.companies[k].id);
+            (s.merc, s.stay, s.armour) = (true, Some(self.raids_sent), 1);
+            if s.arm == Arm::Bow {
+                (s.arrows, s.iron_arrows) = (ARROWS_CARRIED as u8, ARROWS_CARRIED as u8);
+            }
+            self.route_soldier(&mut s, g as u16);
+            if let Some(b) = self.buildings[g].as_mut() {
+                b.residents += 1;
+            }
+            self.soldiers.push(s);
+            self.enrol(k, id);
+            self.hired += 1;
+            signed += 1;
+        }
+        signed
+    }
+
     /// The soldier's place at the garrison is free again.
     fn discharge(&mut self, s: &Soldier) {
         if let Some(Some(b)) = self.buildings.get_mut(s.garrison as usize) {
@@ -829,7 +873,9 @@ impl Game {
                 self.hire_mercenaries();
             } else {
                 // Hired swords back at a garrison with the dead gone walk on.
-                let gone: Vec<usize> = (0..self.soldiers.len()).rev().filter(|&k| self.soldiers[k].merc && self.soldiers[k].duty == Duty::Garrison).collect();
+                // (One bought from the trader stays until the next raid is over.)
+                let raids = self.raids_sent;
+                let gone: Vec<usize> = (0..self.soldiers.len()).rev().filter(|&k| self.soldiers[k].merc && self.soldiers[k].duty == Duty::Garrison && self.soldiers[k].stay.is_none_or(|r| raids > r)).collect();
                 for k in gone {
                     let s = self.soldiers.swap_remove(k);
                     self.discharge(&s);

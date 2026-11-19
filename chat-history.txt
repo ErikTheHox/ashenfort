@@ -2271,3 +2271,4 @@ check again
 2026-11-19 11:41 UTC  PR #137: The dead attack the trader's carts
 2026-11-19 11:52 UTC  PR #138: The trading post
 2026-11-19 11:59 UTC  PR #139: Hounds run ahead of the raids; the dead in kinds; shots aimed ahead (enemies plan phase 1)
+2026-11-19 12:06 UTC  PR #140: The trader's rarer things: horses, mercenaries, iron armour, bolts, seed

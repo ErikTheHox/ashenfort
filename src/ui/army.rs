@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::sim::plan::{reshare, GROUP_LIST, GROUP_NAMES, PRESETS};
+use crate::sim::trader::{Rare, RARES};
 use crate::sim::war::{arm_of, is_garrison, kit, Company};
 
 /// What a click on a garrison's panel or a company's order menu does.
@@ -29,6 +30,8 @@ pub(super) enum ArmyAct {
     /// (sell more) or more; buy up to fewer or more.
     Keep(u8, bool),
     Buy(u8, bool),
+    /// Of the rarer things (`trader::RARES`), the order down or up.
+    Rare(u8, bool),
 }
 
 /// How a piece of a panel looks.
@@ -403,8 +406,8 @@ impl Session {
         // Columns, left to right: the good (icon and name), how much the
         // town has, the price, (what the trader brings,) and the order with
         // - and + either side.
-        let name_w = |list: &[Cargo]| list.iter().map(|c| text_width(c.name())).max().unwrap_or(0) + art::TOP_ICON + 2 + CHAR_W;
-        let (sell_name, buy_name) = (name_w(&TRADE_SELLS), name_w(&TRADE_BUYS));
+        let name_w = |names: &mut dyn Iterator<Item = &str>| names.map(text_width).max().unwrap_or(0) + art::TOP_ICON + 2 + CHAR_W;
+        let (sell_name, buy_name) = (name_w(&mut TRADE_SELLS.iter().map(|c| c.name())), name_w(&mut TRADE_BUYS.iter().map(|c| c.name()).chain(RARES.iter().map(|r| r.name()))));
         let col = |chars: i32| chars * CHAR_W;
         let step = CHAR_W + 3;
         let order = |chars: i32| 2 * step + 2 + col(chars);
@@ -476,7 +479,23 @@ impl Session {
             stepper(&mut p, x, y, buy.to_string(), ArmyAct::Buy(g as u8, false), ArmyAct::Buy(g as u8, true), 3);
             y += LINE;
         }
-        let y = top + TRADE_SELLS.len().max(TRADE_BUYS.len()) as i32 * LINE;
+        // The rarer things: horses and bought mercenaries to have up to, seed
+        // to buy (or not).
+        for (k, rare) in RARES.into_iter().enumerate() {
+            let order = game.trade_rare[k];
+            let has = match rare {
+                Rare::Horse => game.horses.to_string(),
+                Rare::Mercenary => game.soldiers.iter().filter(|s| s.stay.is_some()).count().to_string(),
+                Rare::Seed(crop) => if game.seeds[crop as usize] { "YES" } else { "NO" }.to_string(),
+            };
+            p.put(bx, y, buy_name, LINE, rare.name().to_string(), if order > 0 { INK } else { DIM }, None, Look::Small(rare.icon()));
+            let brings = caravan.map_or(String::from("-"), |cv| cv.rare.get(k).copied().unwrap_or(0).to_string());
+            let x = figures(&mut p, bx, y, &buy_cols, &[has, RARE_PRICE[k].to_string(), brings]);
+            let shown = if matches!(rare, Rare::Seed(_)) { if order > 0 { "BUY" } else { "NO" }.to_string() } else { order.to_string() };
+            stepper(&mut p, x, y, shown, ArmyAct::Rare(k as u8, false), ArmyAct::Rare(k as u8, true), 3);
+            y += LINE;
+        }
+        let y = top + TRADE_SELLS.len().max(TRADE_BUYS.len() + RARES.len()) as i32 * LINE;
         p.h = y + PANEL_PAD - 3;
         (p.x, p.y) = on_screen((fw - p.w - 2, TOP_BAR + 2), p.w, p.h, fw, fh);
         Some(p)
@@ -542,6 +561,14 @@ impl Session {
                 // (Buying more than is kept would sell it straight back: the
                 // town keeps at least what it buys up to.)
                 self.game.apply(Command::Trade(c, keep.max(buy), buy))
+            }
+            ArmyAct::Rare(k, more) => {
+                // Horses one at a time, mercenaries five, seed yes or no.
+                let step = [1, 5, 1, 1, 1][k as usize];
+                let most = [40, 60, 1, 1, 1][k as usize];
+                let order = &mut self.game.trade_rare[k as usize];
+                *order = if more { (*order + step).min(most) } else { order.saturating_sub(step) };
+                Ok(())
             }
             ArmyAct::Join(c) => {
                 self.tool = if self.tool == Tool::Join(c) { Tool::None } else { Tool::Join(c) };
