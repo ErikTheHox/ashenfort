@@ -168,9 +168,10 @@ pub const TRADES: [Kind; 26] = [
     Kind::Weaver,
 ];
 
-/// The crops a town has seed for from the start: wheat and potatoes.
+/// The crops a town has seed for from the start: wheat, potatoes, and hemp
+/// (for yarn, and the clothes that see people through the winter).
 fn first_seeds() -> [bool; CROPS] {
-    std::array::from_fn(|c| c as u8 == WHEAT || c as u8 == POTATO)
+    std::array::from_fn(|c| matches!(c as u8, WHEAT | POTATO | HEMP))
 }
 
 /// Marks the town hall's map-wide field among the results of a refresh.

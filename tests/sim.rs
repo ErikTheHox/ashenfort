@@ -2177,7 +2177,7 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Barracks, 1024.0, 1140.0, 0.0, -1.0)).unwrap();
     game.set_stock(Cargo::Food, 3000);
-    assert!(game.seeds[WHEAT as usize] && !game.seeds[HOPS as usize], "no hops seed to begin with");
+    assert!(game.seeds[WHEAT as usize] && game.seeds[HEMP as usize] && !game.seeds[HOPS as usize], "wheat and hemp seed, no hops, to begin with");
     game.coin = 1_000;
     let horses = game.horses;
     game.trade_rare = [horses + 2, 5, 0, 1, 0];
@@ -2192,7 +2192,8 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
         }
     }
     run(&mut game, 40);
-    assert_eq!(game.horses, horses + 2, "two horses bought");
+    // (The settlers who came with it may bring a wagon and its horse too.)
+    assert!(game.horses >= horses + 2 && game.caravan.as_ref().unwrap().rare[0] == 0, "two horses bought: {}", game.horses);
     assert!(game.led.len() >= 2, "led off toward a stable");
     let mercs = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).count();
     assert_eq!(mercs, 5, "a company of mercenaries");
