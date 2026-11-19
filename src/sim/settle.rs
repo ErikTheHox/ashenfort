@@ -352,6 +352,11 @@ impl Game {
                 return;
             }
         }
+        // A sheep farm on open ground outside the town, from SHEEP_PEOPLE
+        // people, one more for every SHEEP_PEOPLE more, while wool is short.
+        if afford(Kind::SheepFarm) && !waiting(Kind::SheepFarm) && pop >= SHEEP_PEOPLE * (of(Kind::SheepFarm) as usize + 1) && self.wool < WOOL_WANTED && self.found_lodge(Kind::SheepFarm, centre, town) {
+            return;
+        }
         // A weaver once there is yarn to weave and people will have nothing
         // warm to wear by spring.
         if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.found_in_town(Kind::Weaver, centre, (48.0, 120.0)) {
@@ -834,7 +839,8 @@ impl Game {
 
     /// A woodcutter's or hunter's hut at the forest's edge: outside the town,
     /// and as near it as there are trees around. Its people will walk as far
-    /// as they must, but every step out is time not spent working.
+    /// as they must, but every step out is time not spent working. A sheep
+    /// farm the same, but on open ground: the fewer trees round it the better.
     fn found_lodge(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
         let mut fallback: Option<Pose> = None;
         let out = town - 60.0;
@@ -852,6 +858,7 @@ impl Game {
                 }
                 fallback.get_or_insert(pose);
                 let forest = self.forest_around(x, y, 100);
+                let forest = if kind == Kind::SheepFarm { 1.0 - forest } else { forest };
                 if best.as_ref().is_none_or(|(most, _)| forest > *most) {
                     best = Some((forest, pose));
                 }

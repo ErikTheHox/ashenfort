@@ -134,6 +134,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             (". FARM", Tool::Build(Kind::Farm)),
             ("U FORAGER", Tool::Build(Kind::Forager)),
             ("9 HUNTER", Tool::Build(Kind::Hunter)),
+            ("SHEEP FARM", Tool::Build(Kind::SheepFarm)),
             ("O FISHERY", Tool::Build(Kind::Dock)),
             ("N MILL", Tool::Build(Kind::Mill)),
             ("DRAIN MILL", Tool::Build(Kind::DrainMill)),
@@ -326,6 +327,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
         Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
+        Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
         Kind::Graveyard => &["ITS GRAVEDIGGER FETCHES THE DEAD FROM WHERE THEY LIE AND BURIES THEM", "THE FENCED GROUND BEHIND THE STONE HOLDS ABOUT 20 GRAVES"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
@@ -1635,7 +1637,8 @@ impl Session {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
             }
-            Kind::Stable if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
+            Kind::Stable | Kind::SheepFarm if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
+            Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
             Kind::Graveyard if !b.yard_clear => format!("{workers} - CLEARING THE GROUND"),
             Kind::Graveyard => format!("{workers} - {} PLOTS FREE - {} DEAD WAITING TO BE BURIED", g.free_plots(b), g.bodies.len()),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
@@ -2266,6 +2269,7 @@ impl Session {
         // their fence is shown too, a graveyard's open at the gate.
         let pen = match pose.kind {
             Kind::Stable => Some((crate::sim::building::STABLE_PEN, crate::sim::building::STABLE_PEN_RADIUS)),
+            Kind::SheepFarm => Some((crate::sim::building::SHEEP_PEN, crate::sim::building::SHEEP_PEN_RADIUS)),
             Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_RADIUS)),
             _ => None,
         };

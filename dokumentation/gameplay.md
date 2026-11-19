@@ -265,6 +265,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fishery (a fishing dock before 2026-11-18) | `O` | Hut on the bank, a short pier out from it into the water, and a deck of planks along the water's edge both ways from the pier, about 25 px each way, following the bends of the bank (two planks wide, railed on the water side, laid when it is finished and walked like a bridge); its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water. It turns itself to the water when placed, the player's as the villagers': the pier out the way with the most water, the door to the land Before the hut, nets hang drying on poles and the year's catch fills the drying racks; in winter the racks are bare and the boats lie upturned on the shore beside the hut. Where there is dry ground beside the hut, it may have a smokehouse there (chosen when placed), smoking while there is a catch, outside winter. |
 | Town house | `7` | Two-storey row house as wide as two cottages, tiled, two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair, horse carts lack horses or a war stable has riders still to raise, and while its herd is fed. Each horse it can spare goes where it is wanted - a war stable's riders first, then a mine short of its pair - and stays there. Villagers raise one once there are 70 people and a mine, or at once for a war stable (since 2026-11-19) Its pen has a gate toward the stable. The breeders go round: hay from the stack before the stable, round the stable's side and in by the gate to fork it onto a bale, a horse groomed, and back out for water at the trough. |
+| Sheep farm | menu | A shearing shed under thatch and a plank fold beside it, hay at its loft door; a fenced round pen behind (radius 20 px), its gate toward the shed and a hay rack inside it, where the flock grazes, each sheep slowly round a spot of its own; a trough before the shed (since 2026-11-19) | 2 | 25 | Starts with 4 ewes. Its shepherds clear the pen of trees first, then go round it all year: hay to the rack, a sheep tended, water. While it has a shepherd, each spring day brings a lamb for every three head, up to 16; from the first day of summer the flock is shorn, a unit of wool a head, as fast as the shed has room, the wool left for the haulers; on the first day of autumn it is thinned to 12, each sheep culled giving 3 meat and a hide. Villagers found one on open ground outside the town from 60 people (one more for every 60 more) while the stores hold under 30 wool. The only sheep: farms keep none since 2026-11-19 |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first Its vats stand on a work floor that reaches out before the brewhouse: the brewers fetch barrels from the store by it and stir the vats from their far side. Two vats, or three in a row on a longer floor where there is room. Its barrel store shows the empty barrels waiting and the full ones brewed. |
 | Carpenter | `0` | Planked workshop with an open lean-to of planks, barrels before the door, boards stacked at the end; before the lean-to a railed work floor with a log on the sawhorse, a bench and a cart's frame being built. The carpenters go round it: sawing at the sawhorse, planing at the bench, hammering at the cart | 2 | 25 | From wood: 2 barrels from 1, a cart from 3, a horse cart from 5 - whichever the village is furthest short of, barrels first on a tie. Each grows with the people but stops at what is used (since 2026-11-18): a barrel for every 3 people, no more than 20 for each main store - the town hall, storehouses and warehouses, where barrels add room for food - and 4 for each brewery; a cart for every 25 people, no more than 4 and one for each logistics hauler (6 a center); a horse cart for every 30, no more than a logistics center's rail holds (8 a center). Before, every barn, garrison and kitchen tent wanted 20 barrels (about 300 at 130 people), and carts grew without end. It finishes what is on its benches first |
 | Weaponsmith | `F4` | Shingled workshop with a forge of coursed stone at its side, and a railed work yard before the forge as the smithy's, with a grindstone and a stand for mail; the smiths go round it as the smithy's do, with a turn at the grindstone | 2 | 30 | A spear from 1 wood and 1 iron, a shield from 2 wood, iron armour from 2 iron and 1 coal - whichever the garrisons are furthest short of (a kit for every free place, up to 20 a garrison: spears and shields for spearmen and cavalry, swords and shields for swordsmen, a sword for each raider - no shield). Weapons come before armour (since 2026-11-18): when two are as short, the garrison's weapon before a shield and a shield before mail; and no armour - mail here, leather armour at the leatherworker's - is made at all till the stores hold 10 weapons (spears, swords and bows), unless there are soldiers already and more than one workshop making weapons. It counts the iron and coal already carried to it; coal is brought to it only once it has iron to forge. Villagers raise one once a spearmen's or swordsmen's garrison wants kit, or at once for a war stable, beside it (since 2026-11-19); another only while there is metal for what is wanted |
@@ -376,6 +377,7 @@ the town may have open. In order of urgency:
 | 60 people, and barley, honey or potatoes to brew | A brewery by the farms, houses and food trades |
 | 80 people | A stone mine on a stone node |
 | 70 people and a mine | A horse farm with the industry |
+| 60 people (one more for every 60 more), and under 30 wool in store (since 2026-11-19) | A sheep farm on open ground outside the town |
 | 40 people | A carpenter's with the industry |
 | 120 people, and a cart | A logistics center with the industry |
 | 10 yarn in store, and someone with nothing warm to wear by spring (since 2026-11-19) | A weaver with the industry |
@@ -675,7 +677,7 @@ for stone, once felling and foraging have nothing for them. They are gone for go
 
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
 bread, meat, milk, honey - all of them food - and wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
-tools, yarn, water, wool (none made yet: the sheep farm will shear it) and clothes (woven from yarn by the weaver). The top bar shows all the food as one number; pointing at it lists each
+tools, yarn, water, wool (shorn at the sheep farm) and clothes (woven from yarn by the weaver). The top bar shows all the food as one number; pointing at it lists each
 kind. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
 and honey when there is nothing else. Hides go to the tannery, and its leather to the
 leatherworker; hemp is spun into yarn, and yarn woven into clothes.
@@ -727,13 +729,15 @@ Villagers found buildings only where they can walk to.
 Each farm chooses for itself what to grow or keep, and chooses again every spring, so farms
 change as the village and the land around them change. Food comes first, but not all of one
 kind: good soil grows wheat, with a farm of potatoes for every two of wheat; poor soil is
-shared between potatoes and grazing. While the village is not short of food, up to a third of
+shared between potatoes and grazing cattle (sheep are kept at the sheep farms only, since
+2026-11-19). While the village is not short of food, up to a third of
 the farms turn to hemp and hops, whichever there is less of. A large village (150 people) with
 a surplus keeps pigs.
 
 In winter, when the fields lie under snow, the farmers stay in the barn and spin hemp from the
-stores into yarn, a unit an hour or so each, and carry the yarn to a store. Without hemp in store
-they have the winter off. The weaver weaves the yarn into clothes (see Clothing).
+stores into yarn, a unit an hour or so each, and carry the yarn to a store; with no hemp, they
+spin wool, leaving 10 in store for the leatherworker's coats. With neither they have the winter
+off. The weaver weaves the yarn into clothes (see Clothing).
 
 A wheat farm grows potatoes too, on the side behind its barn, so its fields show two patterns.
 The farmers carry the wheat in themselves; the potatoes are set down in the barn and fetched
@@ -747,7 +751,7 @@ by whoever has free hands, like a mine's blocks.
 | Hops | A grid of poles | Hops |
 | Barley | Pale green turning to whitish straw | Barley, for the brewery |
 | Cattle | A fenced pasture, brown animals | Milk every day; meat and a hide when one is slaughtered |
-| Sheep | A fenced pasture, white animals | Less milk and meat than cattle, but on the poorest land |
+| Sheep | A fenced pasture, white animals | No longer kept on farms (since 2026-11-19): see the sheep farm |
 | Pigs | A small pen | Meat only, and only while there is grain or food for them in the stores |
 
 Every farm, whatever it grows, also keeps a few animals in a fenced pen at the side of the barn
@@ -764,7 +768,7 @@ the village). Fields spread onto open grass before forest: a forested pixel coun
 the farm, except within 24 pixels of the barn, where the trees are cleared first so the farmers
 do not walk round them.
 
-Every farm grows a crop: one that keeps cattle, sheep or pigs sows potatoes round its pasture.
+Every farm grows a crop: one that keeps cattle or pigs sows potatoes round its pasture.
 Each farm the villagers found gets a farmhouse a few steps from the barn door, set at an angle
 of its own; whoever lives there takes the farm's jobs.
 

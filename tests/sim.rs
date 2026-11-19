@@ -1358,6 +1358,52 @@ fn a_weaver_clothes_the_village_against_the_winter() {
     assert_eq!(cold(b), cold(a) + COLD_UNDRESSED, "a cold more with nothing warm ({} against {})", cold(b), cold(a));
 }
 
+/// A sheep farm: its shepherds' flock grows with lambs in spring to
+/// FLOCK_SIZE, is shorn on the first day of summer - the wool brought in to
+/// the stores - and thinned on the first day of autumn to FLOCK_KEEP for
+/// meat and hides. In winter, with no hemp, the farmers spin wool into yarn.
+#[test]
+fn a_sheep_farm_keeps_a_flock_for_wool() {
+    let mut game = bare_game(41);
+    game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [110.0, 140.0, 260.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let fold = game.place_built(pose(Kind::SheepFarm, 380.0, 400.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 130.0, 360.0, 0.0, -1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 300);
+    let flock = |game: &Game| game.buildings[fold as usize].as_ref().map_or(0, |b| b.flock);
+    let until = |game: &mut Game, day: u32| {
+        let left = day as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - game.clock.tick;
+        run(game, left as u32);
+    };
+    assert_eq!(flock(&game), FLOCK_START);
+    // Spring: lambs.
+    until(&mut game, SEASON_DAYS - 1);
+    assert_eq!(flock(&game), FLOCK_SIZE, "lambs in spring, up to the most the pen keeps");
+    // The first day of summer: shorn, and the wool carried in.
+    until(&mut game, SEASON_DAYS + 3);
+    let shorn = game.buildings[fold as usize].as_ref().map_or(0, |b| b.made[0]);
+    assert_eq!(shorn, (FLOCK_SIZE * WOOL_PER_HEAD) as u32, "a unit a head at shearing");
+    assert!(game.wool > 0, "the wool brought in to the stores");
+    // The first day of autumn: thinned for meat and hides.
+    until(&mut game, 2 * SEASON_DAYS + 1);
+    assert_eq!(flock(&game), FLOCK_KEEP, "thinned in autumn");
+    let lying = game.buildings[fold as usize].as_ref().map_or(0, |b| b.yard[2] as u32);
+    assert!(game.hides + lying >= (FLOCK_SIZE - FLOCK_KEEP) as u32, "a hide from each sheep culled");
+    // Winter, no hemp: the farmers spin wool.
+    until(&mut game, 3 * SEASON_DAYS);
+    game.set_stock(Cargo::Hemp, 0);
+    game.set_stock(Cargo::Wool, 40);
+    game.set_stock(Cargo::Yarn, 0);
+    run(&mut game, 3 * DAY_TICKS);
+    let _ = farm;
+    assert!(game.yarn > 0, "yarn spun from wool, carried in");
+}
+
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
 /// heads) and shields, and nothing at all with no garrison to arm.
 #[test]
