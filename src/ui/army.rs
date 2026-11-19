@@ -378,10 +378,17 @@ impl Session {
             // Held of the aim, and yesterday's change; at work of the places
             // wanted - or, short of hands, the places wanted and how many the
             // plan can give it.
+            // (Yesterday's change green up, red down.)
             let change = if o.change >= 0 { format!("+{}", o.change) } else { o.change.to_string() };
             let short = o.got < o.wanted;
             let work = if short { format!("WANT {} GET {}", o.wanted, o.got) } else { format!("WORK {}/{}", o.working, o.wanted) };
-            p.line(&mut y, format!("{}/{} {change} {work}", o.holds, o.target), if short || o.holds < o.target / 2 { WARN } else { DIM });
+            let colour = if short || o.holds < o.target / 2 { WARN } else { DIM };
+            let held = format!("{}/{} ", o.holds, o.target);
+            let x = PANEL_PAD + text_width(&held) + CHAR_W;
+            p.put(PANEL_PAD, y, text_width(&held), LINE, held, colour, None, Look::Text);
+            p.put(x, y, text_width(&change), LINE, change.clone(), if o.change == 0 { DIM } else { by_change(o.change as i64) }, None, Look::Text);
+            p.put(x + text_width(&change) + CHAR_W, y, text_width(&work), LINE, work, colour, None, Look::Text);
+            y += LINE;
         }
         p.rule(&mut y);
         p.line(&mut y, format!("FREE HANDS: {}", game.free_hands()), DIM);

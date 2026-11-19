@@ -70,7 +70,9 @@ town hall holds: about 17 days for 58) and water 180.
 ## Phases (one PR each)
 
 1. **The start and clearance.**
-2. **Numbers in colour:** the top bar's daily changes, the town plan's.
+2. **Numbers in colour:** the top bar's daily changes, the town plan's. *Built 2026-11-19:*
+   each figure green up, red down since yesterday (`Game::daily`), the town plan's change green
+   or red; and the town's contentment on the bar, with its trend and why.
 3. **Status over buildings:** the icons in the world (PixelLab for the icons), the notes' status
    line gone.
 4. **Notes and cards in pictures:** workers as figures, bars, icons; the year's figures and hints

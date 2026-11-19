@@ -203,6 +203,18 @@ impl Game {
             }
         }
         self.roofs.extend(roofs);
+        // The town's average, and how many houses went without each need,
+        // against the reckoning before (the top bar's figure and its why).
+        let (mut sum, mut count, mut wants) = (0u32, 0u32, [0u16; 9]);
+        for b in self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0) {
+            (sum, count) = (sum + b.content as u32, count + 1);
+            for n in b.wants() {
+                wants[n as usize] += 1;
+            }
+        }
+        let d = &mut self.daily;
+        (d.content_was, d.wants_was) = (d.content, d.wants);
+        (d.content, d.wants) = ((sum / count.max(1)) as u8, wants);
     }
 
     /// A house's tier up, its new roof done: the wood used, the house drawn

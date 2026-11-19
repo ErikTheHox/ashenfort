@@ -1995,6 +1995,12 @@ what is next?
 2026-11-19 13:25 UTC
 do 1, 2, 5, 7
 
+2026-11-19 14:14 UTC
+whats next
+
+2026-11-19 14:14 UTC
+lets continue with 2 and 3. We will want to have a state on top on average happiness, and if its been trending, also on hover why it is trending. create the icons but i think it shoul be its on overlay map like "M" is. But this time only show when holding down say "N" for starting.
+
 == Session 34d41504 (2026-11-18) ==
 
 2026-11-18 10:26 UTC
@@ -2330,3 +2336,4 @@ if they get happ during the "Trapped by war" then they just stay. continue with 
 2026-11-19 14:08 UTC  PR #153: Contentment phase 4: unrest - an unhappy household leaves
 2026-11-19 14:15 UTC  PR #154: Unrest: a household no longer unhappy stays, even when packing
 2026-11-19 14:07 UTC  PR #152: Carrion crows: fly over anything, peck the living out of doors, fall only to shots (enemies plan phase 2)
+2026-11-19 14:26 UTC  PR #155: Top bar: daily changes in colour, contentment with its trend and why

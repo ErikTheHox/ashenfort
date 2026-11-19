@@ -4,3 +4,4 @@ bed|a simple wooden bed with a straw mattress and a grey wool blanket
 homeless|a small wooden house with a red roof and a big red cross over it
 skull|a white human skull, slightly cracked
 gold|a small pile of shiny gold coins
+content|a smiling round face of a medieval villager with rosy cheeks and a brown cap
