@@ -2823,11 +2823,12 @@ impl Game {
                 }
             }
             // From the door of home - or, with no home yet, from where they
-            // are: the homeless sit by the nearest fire, and since 2026-11-18
-            // take work as logistics haulers (any other work waits for a home).
-            let (door, homeless) = match self.buildings.get(n.home as usize) {
-                Some(Some(home)) => (home.door_px(), false),
-                _ => ((n.x, n.y), true),
+            // are: the homeless sit by the nearest fire, and (since
+            // 2026-11-19, any work; from 2026-11-18 only a logistics hauler's)
+            // take work from there.
+            let door = match self.buildings.get(n.home as usize) {
+                Some(Some(home)) => home.door_px(),
+                _ => (n.x, n.y),
             };
             let trade = kind_at(&self.buildings, n.job);
             if grown && trade == Some(Kind::Market) && farm_children > 0 {
@@ -2862,12 +2863,8 @@ impl Game {
             let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.kind().jobs());
             let found = if looking && grown && !afloat {
                 jobs[..below].iter().enumerate().find_map(|(r, list)| {
-                    if employed || homeless {
-                        let open: Vec<u16> = list
-                            .iter()
-                            .copied()
-                            .filter(|&j| (!employed || !helping(&self.buildings, j)) && (!homeless || kind_at(&self.buildings, j) == Some(Kind::Logistics)))
-                            .collect();
+                    if employed {
+                        let open: Vec<u16> = list.iter().copied().filter(|&j| !helping(&self.buildings, j)).collect();
                         nearest(&open, &self.buildings, &self.fields, door, via).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
                     } else {
                         nearest(list, &self.buildings, &self.fields, door, via).map(|(k, j)| (r, k, j))
