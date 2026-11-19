@@ -1974,6 +1974,14 @@ impl Session {
         lines.push(row("FALLEN - KILLED - BURNT - SMASHED", format!("{} - {} - {} - {}", g.fallen, g.killed, g.burnt, g.smashed), DIM));
         let map = if self.renderer.war_map { "MAP: WAR (M)" } else { "MAP: DEFAULT (M)" };
         lines.push((map.to_string(), String::new(), INK, vec![(0, map.len(), WarAct::Map)]));
+        // What the war map marks: wall breaches (a cross), garrisons short of
+        // kit (a shield) or food (a bowl), towers low on arrows (an arrow).
+        use crate::render::WarAlert;
+        let alerts = crate::render::war_alerts(g);
+        let count = |a: WarAlert| alerts.iter().filter(|x| x.2 == a).count();
+        let counts = [WarAlert::Breach, WarAlert::NoKit, WarAlert::NoFood, WarAlert::LowArrows].map(count);
+        let warn = if counts.iter().any(|&n| n > 0) { WARN } else { DIM };
+        lines.push(row("BREACHES - NO KIT - NO FOOD - LOW ARROWS", counts.map(|n| n.to_string()).join(" - "), warn));
         let spawn = match g.spawn_point {
             Some((x, y)) => format!("{x:.0},{y:.0}"),
             None => "NONE".to_string(),

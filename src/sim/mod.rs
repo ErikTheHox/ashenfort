@@ -168,6 +168,11 @@ pub const TRADES: [Kind; 26] = [
     Kind::Weaver,
 ];
 
+/// The crops a town has seed for from the start: wheat and potatoes.
+fn first_seeds() -> [bool; CROPS] {
+    std::array::from_fn(|c| c as u8 == WHEAT || c as u8 == POTATO)
+}
+
 /// Marks the town hall's map-wide field among the results of a refresh.
 const FAR: usize = usize::MAX;
 /// And the dead's way to it.
@@ -244,6 +249,14 @@ pub struct Game {
     #[serde(with = "serde_big_array::BigArray")]
     pub trade_buy: [u32; GOODS],
     pub trader_yard: Option<u16>,
+    /// The town's orders for the trader's rarer things (`trader::RARES`):
+    /// horses and bought mercenaries to have up to, and seed to buy (1).
+    /// And the crops the town has seed for: hemp, hops and barley only once
+    /// bought from the trader.
+    #[serde(default)]
+    pub trade_rare: [u32; 5],
+    #[serde(default = "first_seeds")]
+    pub seeds: [bool; CROPS],
     /// The trader's horse carts the dead wrecked, lying where they fell.
     #[serde(default)]
     pub cart_wrecks: Vec<trader::Wreck>,
@@ -533,6 +546,8 @@ impl Game {
             trade_buy: [0; GOODS],
             trader_yard: None,
             cart_wrecks: Vec::new(),
+            trade_rare: [0; 5],
+            seeds: first_seeds(),
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
@@ -2429,12 +2444,14 @@ impl Game {
         let choice = if plenty && pop >= PIGS_MIN_PEOPLE && chosen[PIGS as usize] * 60 < pop {
             PIGS
         } else if fed && food_farms >= 2 && cash_farms * 2 < food_farms {
-            // Whichever there is least of - barley only once there is a brewery.
+            // Whichever there is least of - barley only once there is a brewery,
+            // and each only once the town has its seed (`seeds`).
             let mut cash = vec![(self.hemp, HEMP), (self.hops, HOPS)];
             if brewing {
                 cash.push((self.barley, BARLEY));
             }
-            cash.into_iter().min().map_or(HEMP, |(_, crop)| crop)
+            cash.retain(|&(_, crop)| self.seeds[crop as usize]);
+            cash.into_iter().min().map_or(if poor > 0.5 { POTATO } else { WHEAT }, |(_, crop)| crop)
         } else if poor > 0.5 && count(&[CATTLE, SHEEP]) <= chosen[POTATO as usize] {
             // (Sheep are kept at the sheep farms only, since 2026-11-19.)
             CATTLE

@@ -893,6 +893,17 @@ first: rings round the post from just clear of it out to `POST_REACH` further, n
 pass `open_ring` and can be driven to straight from the nearest point of the road in. With a post
 the camp sets out no yard; `trade` uses the post.
 
+**Rarer things** (`trader::Rare`, `RARES`: horse, mercenary, seed of hemp, hops, barley):
+`Caravan::rare` is drawn at setting out (`RARE_CHANCE`, `RARE_LOAD`; seed only while
+`Game::seeds` lacks it); `Game::trade_rare` holds the orders. In `trade`: horses up to the order
+(`Game::horses`) via `stable_horse` from the camp's middle; mercenaries up to the order (soldiers
+with `stay`) via `war::sign_mercenaries` - new soldiers at the camp, `merc`, `stay =
+Some(raids_sent)`, leather, a full quiver, into a garrison with room - who are paid nothing a day
+(`Soldier::pay`) and leave at their garrison only once `raids_sent` has passed `stay` with no dead
+near; seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat and
+potatoes from the start, `first_seeds`). Iron armour and bolts are among `TRADE_BUYS`, with lower
+`WARE_CHANCE`.
+
 **The dead and the caravan**: `Prey::Cart(pair)`; `nearest_prey` considers each whole pair's
 cart (`Caravan::cart_at`, 11 px behind its horse). `strike_cart` counts `Caravan::blows`; at
 `CART_BLOWS` the pair is wrecked (`whole` false, not drawn, never prey again), a `Wreck` is left

@@ -315,15 +315,22 @@ pub const TRADE_SELLS: [crate::sim::npc::Cargo; 16] = {
     use crate::sim::npc::Cargo::*;
     [Swords, Spears, Bows, Shields, LeatherArmour, Mail, Arrows, WoodArrows, Bolts, Clothes, Barrels, Carts, HorseCarts, Tools, Ale, Yarn]
 };
-pub const TRADE_BUYS: [crate::sim::npc::Cargo; 9] = {
+pub const TRADE_BUYS: [crate::sim::npc::Cargo; 11] = {
     use crate::sim::npc::Cargo::*;
-    [Leather, Iron, Stone, Coal, Swords, Spears, Bows, Shields, Arrows]
+    [Leather, Iron, Stone, Coal, Swords, Spears, Bows, Shields, Arrows, Mail, Bolts]
 };
 /// What each pair of its carts brings to sell, in `TRADE_BUYS` order, on
-/// average: each kind comes with WARE_CHANCE, half to half again as much.
-/// CARAVAN_SETTLERS a pair come along with it to settle.
-pub const CARAVAN_WARES: [u32; 9] = [10, 10, 20, 20, 3, 3, 3, 3, 30];
-pub const WARE_CHANCE: f32 = 0.6;
+/// average: each kind comes with its WARE_CHANCE, half to half again as
+/// much - iron armour and bolts more rarely. CARAVAN_SETTLERS a pair come
+/// along with it to settle.
+pub const CARAVAN_WARES: [u32; 11] = [10, 10, 20, 20, 3, 3, 3, 3, 30, 2, 10];
+pub const WARE_CHANCE: [f32; 11] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.3, 0.3];
+/// The rarer things it may bring (`trader::RARES`: horses, mercenaries, and
+/// seed of hemp, hops and barley): each with RARE_CHANCE; horses and
+/// mercenaries RARE_LOAD a pair, seed one of each; at RARE_PRICE apiece.
+pub const RARE_CHANCE: [f32; 5] = [0.35, 0.25, 0.3, 0.3, 0.3];
+pub const RARE_LOAD: [u32; 5] = [1, 4, 1, 1, 1];
+pub const RARE_PRICE: [u32; 5] = [25, 15, 40, 40, 40];
 pub const CARAVAN_SETTLERS: u32 = 2;
 /// The dead wreck one of its horse carts with CART_BLOWS (a giant's blow
 /// counts as GIANT_WOUNDS); a wreck lies by the road WRECK_DAYS. The next

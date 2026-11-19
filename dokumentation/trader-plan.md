@@ -99,5 +99,5 @@ caravan is a horse cart smaller for each lost; the trading post is optional.
    blows, then is wrecked where it stands with its goods; the next is a pair smaller for each.
 7. **The trading post** *(done)*: a building the player places; the caravan camps beside it, and its
    store gathers goods for sale before it comes.
-8. **Rare goods**: horses (led to the stable), a mercenary company (for the next raid), iron
+8. **Rare goods** *(done)*: horses (led to the stable), a mercenary company (for the next raid), iron
    armour and bolts, seed for hemp, hops and barley.
