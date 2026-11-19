@@ -683,7 +683,10 @@ it is built of and is not counted; `finish` counts what is left of that once it 
 (`tests/sim.rs`: `a_finished_store_counts_its_leftover_wood`). Arms and armour made go first to
 the nearest garrison gathering them with room (`nearest_store`), and a garrison draws its kit
 from any store holding a load (`plan_hauls`). `horses_wanted` counts a war stable's riders still to
-raise; `feed_horses` serves war stables first. `take_stock` also lists the
+raise; `feed_horses` serves war stables first. A raider is recruited with the bow alone if the
+stable has no sword (`Soldier::sword`); `issue_swords` (daily, in `keep_soldiers`) hands each
+swordless raider one from their stable; without one they never charge, and `dismiss` gives back
+only what they hold. `take_stock` also lists the
 pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for.
 A load with nowhere to go stays off the list - a full town's every house with logs from its
 clearing, on the list, made each errand look at thousands of them (2026-11-18: a 10,000-villager
@@ -837,12 +840,13 @@ A logistics center has `LOGISTICS_STAFF` places in the work order and up to `LOG
 for temps (`Npc::temp`): `plan_logistics` (in `assign`, before the let-go) sets each center's
 `wanted` to its staff and its share of half of those without work (temps counted in, first
 built first). `assign` counts each center's staff and temps; staff places go in the work-order
-lists, temp places in `temp_room`, which only the jobless (the homeless among them, who take
-nothing else) are offered after finding no other work. A temp looks for work as the jobless do
+lists, temp places in `temp_room`, which only the jobless (the homeless among them, who may take any
+place but a center's staff place) are offered after finding no other work. A temp looks for work as the jobless do
 (any rank, `below` the whole list); the let-go sorts temps first. `reserves`, `recruit_from` and
 the founding of workplaces count temps as free hands. One of the jobless hired while building or
 clearing a site leaves it (`builders` less one), and `claim_errand` never keeps a hauler on a
-site to build. Starred sites come first (`Game::starred`, set by
+site to build. `assign` lets the homeless take any place (logistics only before 2026-11-19),
+looking from where they stand. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`

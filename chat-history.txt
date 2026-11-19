@@ -1592,6 +1592,11 @@ war horses are key, and reauried for rading. raiding horses is a must by end of 
 
 (during the work)
 pull latest buidls
+Answered (2026-11-19):
+  Site cap: Grow: 8 + 1 per 20 people (Recommended)
+  Homeless: Both (Recommended)
+  Raider kit: Bow first, sword later (Recommended)
+  Winter: Yes, look into it (Recommended)
 
 == Session b1c600d5 (2026-11-17) ==
 
@@ -2153,3 +2158,6 @@ Answered:
 2026-11-18 22:43 UTC  PR #114: Haulers stop circling for horseless carts; weapons before armour; foresters plant on their own days
 2026-11-18 23:07 UTC  PR #115: Performance phases 2-3: dozing, and off-screen villagers stepped every few ticks
 2026-11-19 00:00 UTC  PR #116: War stable raises its raiders; stock counters never wrap; arms go to the garrisons
+2026-11-19 07:43 UTC  PR #118: The town grows: more sites with more people, houses in step with the homeless, the homeless at work
+2026-11-19 07:46 UTC  PR #119: Raiders ride out with a bow; the sword comes when one is made
+2026-11-19 07:56 UTC  PR #120: Headless scenario winter; warstable runs on with --ticks

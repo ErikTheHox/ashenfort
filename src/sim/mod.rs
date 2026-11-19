@@ -1253,8 +1253,9 @@ impl Game {
         let focus = self.focus(plan::Group::War);
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                // (A raider fights with bow and sword: no shield.)
-                let raiders = ride(war::Arm::Raider);
+                // (A raider fights with bow and sword: no shield. Those who
+                // rode out with the bow alone still want theirs.)
+                let raiders = ride(war::Arm::Raider) + self.soldiers.iter().filter(|s| s.arm == war::Arm::Raider && !s.sword).count() as u32;
                 let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + raiders);
                 let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + spears + swords;
                 vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords - raiders), (Cargo::Swords, swords), (Cargo::Mail, front)]
@@ -2842,8 +2843,10 @@ impl Game {
                 }
             }
             // From the door of home - or, with no home yet, from where they
-            // are: the homeless sit by the nearest fire, and since 2026-11-18
-            // take work as logistics temps (any other work waits for a home).
+            // are: the homeless sit by the nearest fire, and (since
+            // 2026-11-19, any work; from 2026-11-18 only a logistics hauler's)
+            // take work from there - at a logistics center a temp's place,
+            // not its staff's.
             let (door, homeless) = match self.buildings.get(n.home as usize) {
                 Some(Some(home)) => (home.door_px(), false),
                 _ => ((n.x, n.y), true),
@@ -2880,11 +2883,13 @@ impl Game {
             // nobody leaves other work for a helper's place.)
             let employed = n.job != NONE && !n.temp;
             let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.kind().jobs());
-            let found = if looking && grown && !afloat && !homeless {
+            let found = if looking && grown && !afloat {
                 jobs[..below].iter().enumerate().find_map(|(r, list)| {
-                    if employed || n.temp {
-                        // (Not back into staff at the center it temps at.)
-                        let open: Vec<u16> = list.iter().copied().filter(|&j| (!employed || !helping(&self.buildings, j)) && j != n.job).collect();
+                    if employed || n.temp || homeless {
+                        // (Not back into staff at the center it temps at,
+                        // nor a logistics staff place for the homeless.)
+                        let staff_place = |j: u16| kind_at(&self.buildings, j) == Some(Kind::Logistics);
+                        let open: Vec<u16> = list.iter().copied().filter(|&j| (!employed || !helping(&self.buildings, j)) && j != n.job && !(homeless && staff_place(j))).collect();
                         nearest(&open, &self.buildings, &self.fields, door, via).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
                     } else {
                         nearest(list, &self.buildings, &self.fields, door, via).map(|(k, j)| (r, k, j))

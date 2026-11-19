@@ -930,9 +930,13 @@ pub const SLOT_UNITS: u8 = 5;
 
 // --- Building --------------------------------------------------------------
 /// The player marks sites; villagers do the building. Left to themselves they
-/// also found what they lack, but never more than this many sites at once, so
-/// what has been started (the player's sites included) is finished first.
+/// also found what they lack, but never more than MAX_OPEN_SITES sites at
+/// once and one more for every SITES_PEOPLE people, so what has been started
+/// (the player's sites included) is finished first. Houses: two sites at a
+/// time, or one for every HOMELESS_PER_HOUSE_SITE homeless if more.
 pub const MAX_OPEN_SITES: usize = 8;
+pub const SITES_PEOPLE: usize = 20;
+pub const HOMELESS_PER_HOUSE_SITE: usize = 4;
 /// For this many days after the town hall is marked the villagers build only
 /// what the player marks, so there is time to lay the village out.
 pub const GRACE_DAYS: u32 = 2;

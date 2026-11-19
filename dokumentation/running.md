@@ -148,7 +148,8 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | Scenario | What it does |
 |---|---|
 | `map` | The whole map as an atlas (`map_atlas.png`, a pixel for each 16 px square), the map at every zoom and in every season, the old roads' two longest bridges close up, the highest peak, the wadeable stream and the mountain trickle nearest the start, and the first two fjords' heads at midsummer |
-| `warstable` | The settle start, the player marking out a war stable once the opening grace days end and hiring a party of 10 raiders as soon as it stands; prints each day to the end of summer the riders, horses (and the horse farms' state), swords, bows and arrows (in store and at the stable), iron, ore and coal, and the iron chain's buildings; at the end each weaponsmith, smelter and charcoal burner, the homeless and jobless, and how many raiders and on which day five rode. Run it on several seeds |
+| `winter` | The settle start (the stand-in raising garrisons) through the first winter (`--ticks`, default 40 days; `PLAN=0`, `1` or `2` picks the PEACE, GROWTH or AT WAR plan): each day at noon the people, homeless, born and arrived, deaths by old age, hunger, cold, thirst and the dead, food, wood and coal, homes and how many are cold, the soldiers and the dead walking, slain and buildings burnt. (2026-11-19: undefended, a town of 210 fell to 29 - the raids burning its homes, the cold taking those left homeless; with the stand-in's 25 soldiers it held at 180-197 through winter.) |
+| `warstable` | (`--ticks` runs it past the end of summer.) The settle start, the player marking out a war stable once the opening grace days end and hiring a party of 10 raiders as soon as it stands; prints each day to the end of summer the riders, horses (and the horse farms' state), swords, bows and arrows (in store and at the stable), iron, ore and coal, and the iron chain's buildings; at the end each weaponsmith, smelter and charcoal burner, the homeless and jobless, and how many raiders and on which day five rode. Run it on several seeds |
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and hires in each a company of a sixth of the villagers, raised as the village grows |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
@@ -183,7 +184,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 150 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 151 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -317,6 +318,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 125. A forester's hut fells two days, setting no saplings, then plants a day round the spots felled, felling nothing; with the stores full of wood it plants on a felling day too.
 126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within a week.
 127. A store's site finished with wood left over counts that wood, and pulled down takes no more than that with it.
+128. Raiders ride out with a bow, arrows and a horse and no sword yet, their swords counted as wanted; issued one each as the stable gets them; let go, they give back only what they had.
 
 ## Measured performance
 
