@@ -1404,3 +1404,11 @@ turns it into `Session::links`: segments in the world framebuffer's pixels (as f
 by 2 when magnified). The window (`app.rs`) draws them with macroquad's `draw_line`, one physical
 pixel thin, after the world's texture and before the UI's, so the panels cover them. The
 headless `ui` scenario draws them one pixel thin into its shots (`ui_linked_*`).
+
+## Badges (2026-11-19)
+
+`src/ui/badge.rs`: `Session::draw_badges` draws, on the UI layer in its finer pixels (one to a
+screen pixel), a disc with a one-colour bitmap icon (`HAMMER`, `SACK`) and a ring filled
+clockwise from the top. Called each frame before the status overlay with the building under the
+mouse: the trader's (over its camp, or its lead cart while it drives in; none once it is going)
+and the hovered site's (`progress / build_work`).

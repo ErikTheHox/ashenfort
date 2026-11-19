@@ -1197,6 +1197,11 @@ right, holds the date, a pause button and four arrows for the speeds, as many fi
 speed (three filled is x4). Placing a building shows
 no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go.
 
+**Badges** (2026-11-19): a round badge with a ring that fills clockwise from the top. Over the
+trader, from the moment its caravan comes into sight until it sets off home, a sack of coin: the
+ring is full while it drives in and empties over its stay (`TRADER_STAY`). Over a building site
+the mouse is on, a hammer: the ring shows how far it is built.
+
 **Who lives and works where** (2026-11-19): clicking a house or a workplace draws a white line,
 one screen pixel thin, from its door to each grown-up who lives or works there, wherever they are.
 Clicking any villager in sight draws the same lines from them to their home's door and their

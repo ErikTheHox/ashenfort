@@ -2,6 +2,7 @@
 //! about windows; it is fed an `Input` each frame and draws into a `Frame`.
 
 mod army;
+mod badge;
 mod card;
 pub mod status;
 pub mod menu;
@@ -1490,6 +1491,9 @@ impl Session {
             }
         }
         self.zoomed = zoomed;
+        // The trader's badge (how long it stays), and the site pointed at's
+        // (how far it is built).
+        self.draw_badges(ui, wfw, wfh, hovered);
         // The status overlay: a sign over each building in trouble; the one
         // pointed at says what it is.
         if input.status
