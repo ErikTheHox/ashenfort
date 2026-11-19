@@ -2214,3 +2214,4 @@ continue with Phase 2
 2026-11-19 09:39 UTC  PR #127: Clothing plan: the weaver, the sheep farm, wool and leather coats
 2026-11-19 09:43 UTC  PR #128: The trader's caravan comes and camps
 2026-11-19 09:57 UTC  PR #129: Clothing phase 1: the weaver, clothes worn against the winter
+2026-11-19 10:03 UTC  PR #130: Trading with the trader by standing orders; the caravan grows

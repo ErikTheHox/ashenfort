@@ -202,7 +202,8 @@ impl Game {
             let Some(b) = self.buildings[s as usize].as_mut() else { continue };
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
-                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    // (The trader's yard has room for anything.)
+                    _ if b.kind().store_room(g) == 0 && !b.trade => Flow::Keep,
                     Flow::Auto if wants[k][g] => Flow::Pull,
                     // The town hall is the middle of the village: it has nowhere to send things.
                     Flow::Auto if gives[k][g] && b.kind() != Kind::TownHall => Flow::Empty,
