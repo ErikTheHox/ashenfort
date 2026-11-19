@@ -458,8 +458,22 @@ impl Game {
     /// Brings down the tree at a point, and with `replant` - a forester's
     /// way - sets a sapling at the stump. Returns the wood it gives, by how
     /// much crown came down: none if there was nothing big enough.
+    /// Where the tree an axe at (x, y) brings down stands: its middle (the
+    /// middle of the gap it leaves), or the point itself for a crown with no
+    /// tree in the map.
+    pub(super) fn felled_spot(&self, x: f32, y: f32) -> (f32, f32) {
+        self.world.tree_at_point(x, y).and_then(|c| self.world.tree(c)).map_or((x, y), |t| (t.cx(), t.cy()))
+    }
+
     pub(super) fn fell(&mut self, x: f32, y: f32) -> u8 {
-        // A tree is only its crown's pixels, and the axe lands near the edge
+        // A tree of the tree map comes down whole, its neighbours' crowns
+        // drawn again over the gap.
+        if let Some(cell) = self.world.tree_at_point(x, y) {
+            let down = self.world.fell_tree(cell);
+            return if down < 5 { 0 } else { ((down * WOOD_PER_TREE as u32 + TREE_PIXELS / 2) / TREE_PIXELS).clamp(1, WOOD_CARRY as u32) as u8 };
+        }
+        // Else (a crown with no tree in the map), as before: a tree is only
+        // its crown's pixels, and the axe lands near the edge
         // of it. So the whole crown is found first: its middle is the leafy
         // point near by deepest from open ground (no crown is wider than 7),
         // and its edge that depth away - the nearest such, in thick forest.
@@ -643,6 +657,11 @@ impl Game {
     pub(super) fn plant_sapling(&mut self, x: i32, y: i32) -> bool {
         let w = &self.world;
         if !w.inside(x, y) {
+            return false;
+        }
+        // (Nor where a tree of the tree map still stands in that square.)
+        let cell = (y as usize / TREE_CELL) * w.size.div_ceil(TREE_CELL) + x as usize / TREE_CELL;
+        if w.standing(cell).is_some() {
             return false;
         }
         let i = w.idx(x as usize, y as usize);

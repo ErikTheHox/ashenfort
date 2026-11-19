@@ -893,6 +893,10 @@ else in the village minds the weather: it is for the eye.
 
 None of this changes what anyone does.
 
+- **Trees come down whole** (since 2026-11-19): a felled tree takes its own crown and nothing
+  else; the trees about it are drawn again over the gap, so a clearing's edge is whole crowns,
+  never ragged pieces. In thick forest one tree leaves only a small gap; a forester plants the
+  felled tree's own place first (`dokumentation/trees/`).
 - **Work floors lie flat** (since 2026-11-18): a storage yard's ground, a workshop's work floor
   (the tannery's between its vats, the smithy's, the mill's sack bay, the brewery's, the cart
   yard) is trodden earth drawn as a path is, puddled in the rain, throwing no shadow; a yard's

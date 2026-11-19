@@ -298,6 +298,17 @@ pub struct World {
     /// again; stones picked up or built over drop out as they are found.
     #[serde(skip)]
     pub stone_lists: Vec<Option<Vec<(u16, u16)>>>,
+    /// The tree map: every tree, one to each TREE_CELL square at most, as a
+    /// packed `Tree` (0: none). Made again from the seed on loading; the
+    /// canopy layer is drawn from it.
+    #[serde(skip)]
+    pub trees: Vec<u16>,
+    /// The squares whose tree changed since the map was made, and what they
+    /// hold now: saved, and laid back on the made map when loading. Noted
+    /// only once the map is made (`tree_record`).
+    pub tree_edits: std::collections::BTreeMap<u32, u16>,
+    #[serde(skip)]
+    pub tree_record: bool,
     /// The lie of the land: a height 0..=255 for every RELIEF_CELL square,
     /// for shading slopes and for where snow settles first.
     pub relief: Vec<u8>,
@@ -761,6 +772,9 @@ impl World {
             chunk_crop: vec![false; chunks],
             chunk_stones: vec![0; chunks],
             stone_lists: Vec::new(),
+            trees: vec![0; size.div_ceil(TREE_CELL).pow(2)],
+            tree_edits: std::collections::BTreeMap::new(),
+            tree_record: false,
             stones_left: 0,
             relief: vec![0; (size / RELIEF_CELL) * (size / RELIEF_CELL)],
             seed: 0,
@@ -978,6 +992,8 @@ impl World {
             }
         }
         w.scatter_stones(s);
+        // (The forest as grown is the map's own: only later changes are saved.)
+        w.tree_record = true;
         w
     }
 
@@ -1594,11 +1610,115 @@ impl World {
     }
 
     /// Grows a tree of the given crown radius; its species follows the region.
+    /// It goes into the tree map, in its TREE_CELL square (a tree already
+    /// there is replaced), its middle on that pixel's middle and its crown
+    /// to the nearest TREE_R_STEP.
     pub fn plant(&mut self, x: f32, y: f32, r: f32) {
         let (ux, uy, s) = (x as u32, y as u32, self.seed);
         let conifer = hash01(ux, uy, s ^ 0x88) < fbm(x / 300.0, y / 300.0, 2, s ^ 0x99) * 1.3 - 0.35;
         let species = if conifer { 2 } else { (hash2(ux, uy, s ^ 0xDD) % 5 < 2) as u8 };
-        self.stamp_tree(x, y, r, species);
+        if !self.inside(x as i32, y as i32) {
+            return;
+        }
+        let tree = Tree { x: ux as u16, y: uy as u16, step: ((r - 1.0) / TREE_R_STEP).round().clamp(0.0, 15.0) as u8, species, state: TreeState::Standing };
+        self.set_tree(tree.cell(self.size), Some(tree));
+        self.stamp_tree(tree.cx(), tree.cy(), tree.r(), species);
+    }
+
+    /// Sets the tree of a square, noting the change for saving.
+    pub fn set_tree(&mut self, cell: usize, tree: Option<Tree>) {
+        let packed = tree.map_or(0, |t| t.pack());
+        if self.trees[cell] != packed {
+            self.trees[cell] = packed;
+            if self.tree_record {
+                self.tree_edits.insert(cell as u32, packed);
+            }
+        }
+    }
+
+    /// The tree of a square, if any.
+    pub fn tree(&self, cell: usize) -> Option<Tree> {
+        Tree::unpack(self.trees.get(cell).copied().unwrap_or(0), cell, self.size)
+    }
+
+    /// A standing tree still has its crown's middle: one built over, burnt
+    /// or cleared since is gone, whatever the map says.
+    pub fn standing(&self, cell: usize) -> Option<Tree> {
+        self.tree(cell).filter(|t| t.state == TreeState::Standing && self.canopy[self.idx(t.x as usize, t.y as usize)] != 0)
+    }
+
+    /// The squares round a point, `reach` squares each way, in the map's
+    /// order (the order the trees were grown in, the later on top).
+    fn cells_round(&self, x: f32, y: f32, reach: i32) -> impl Iterator<Item = usize> + '_ {
+        let cols = self.size.div_ceil(TREE_CELL) as i32;
+        let (gx, gy) = (x as i32 / TREE_CELL as i32, y as i32 / TREE_CELL as i32);
+        (gy - reach..=gy + reach).filter(move |&cy| cy >= 0 && cy < cols).flat_map(move |cy| (gx - reach..=gx + reach).filter(move |&cx| cx >= 0 && cx < cols).map(move |cx| (cy * cols + cx) as usize))
+    }
+
+    /// The standing tree whose crown shows at a point: of those whose crown
+    /// holds it, the one on top.
+    pub fn tree_at_point(&self, x: f32, y: f32) -> Option<usize> {
+        let reach = (7.0 / TREE_CELL as f32).ceil() as i32 + 1;
+        self.cells_round(x, y, reach).filter(|&c| self.standing(c).is_some_and(|t| (t.cx() - x).powi(2) + (t.cy() - y).powi(2) <= t.r() * t.r())).last()
+    }
+
+    /// Fells the tree of a square: its whole crown goes, and the crowns of
+    /// the standing trees about it are drawn again over the gap, in their
+    /// order - only that small round is drawn anew. Returns the crown pixels
+    /// that came down.
+    pub fn fell_tree(&mut self, cell: usize) -> u32 {
+        let Some(t) = self.tree(cell) else { return 0 };
+        let (cx, cy, r) = (t.cx(), t.cy(), t.r());
+        // The trees about it, before its crown is gone (a crown's middle may
+        // lie under this one).
+        let reach = (2.0 * 7.0 / TREE_CELL as f32).ceil() as i32 + 1;
+        let near: Vec<Tree> = self.cells_round(cx, cy, reach).filter(|&c| c != cell).filter_map(|c| self.standing(c)).filter(|n| (n.cx() - cx).hypot(n.cy() - cy) < n.r() + r).collect();
+        let mut down = 0;
+        let ri = r.ceil() as i32;
+        for y in cy as i32 - ri..=cy as i32 + ri {
+            for x in cx as i32 - ri..=cx as i32 + ri {
+                if self.inside(x, y) && (x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2) <= r * r {
+                    let i = self.idx(x as usize, y as usize);
+                    down += (self.canopy[i] != 0) as u32;
+                    self.canopy[i] = 0;
+                }
+            }
+        }
+        for n in near {
+            self.stamp_tree_within(n, (cx, cy, r));
+        }
+        self.set_tree(cell, None);
+        for (px, py) in [(cx - r, cy - r), (cx + r, cy - r), (cx - r, cy + r), (cx + r, cy + r)] {
+            let top = self.size as f32 - 1.0;
+            self.touch(px.clamp(0.0, top) as usize, py.clamp(0.0, top) as usize);
+        }
+        down
+    }
+
+    /// Draws a tree's crown again, only within the round `clip`, and only
+    /// on open ground: not over a building, a field, water or a path.
+    fn stamp_tree_within(&mut self, t: Tree, (kx, ky, kr): (f32, f32, f32)) {
+        let (cx, cy, r) = (t.cx(), t.cy(), t.r());
+        let base = 1 + t.species * 3;
+        for y in (cy - r).floor() as i32..=(cy + r).ceil() as i32 {
+            for x in (cx - r).floor() as i32..=(cx + r).ceil() as i32 {
+                if !self.inside(x, y) {
+                    continue;
+                }
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                let (dx, dy) = (px - cx, py - cy);
+                let d2 = dx * dx + dy * dy;
+                if d2 > r * r || (px - kx).powi(2) + (py - ky).powi(2) > kr * kr {
+                    continue;
+                }
+                let i = self.idx(x as usize, y as usize);
+                let c = self.cover[i];
+                if is_water(self.ground[i]) || self.ground[i] == G_DITCH || is_road(self.ground[i], self.wear[i]) || self.wear[i] > WEAR_KILLS_CANOPY || !(c == C_NONE || c == C_STONES) {
+                    continue;
+                }
+                self.canopy[i] = base + crown_shade(dx, dy, r, d2);
+            }
+        }
     }
 
     fn stamp_tree(&mut self, cx: f32, cy: f32, r: f32, species: u8) {
@@ -1618,17 +1738,7 @@ impl World {
                 if is_water(self.ground[i]) || self.ground[i] == G_DITCH || is_road(self.ground[i], self.wear[i]) {
                     continue;
                 }
-                // Lit from the north-west, dark rim on the far side.
-                let lit = (-dx - dy) / (r * 1.414);
-                let rim = d2 > (r - 1.1) * (r - 1.1);
-                let shade = if lit > 0.28 {
-                    0
-                } else if lit < -0.30 || (rim && lit < 0.05) {
-                    2
-                } else {
-                    1
-                };
-                self.canopy[i] = base + shade;
+                self.canopy[i] = base + crown_shade(dx, dy, r, d2);
             }
         }
     }
@@ -2020,4 +2130,79 @@ fn forest_density(x: f32, y: f32, seed: u32) -> f32 {
     // A few lone trees everywhere.
     let lone = if hash2(x as u32 / 24, y as u32 / 24, seed ^ 0xBB).is_multiple_of(7) { 0.035 } else { 0.004 };
     (v * 20.0).clamp(lone, 1.0)
+}
+
+/// A crown pixel's shade: lit from the north-west, a dark rim on the far side.
+fn crown_shade(dx: f32, dy: f32, r: f32, d2: f32) -> u8 {
+    let lit = (-dx - dy) / (r * 1.414);
+    let rim = d2 > (r - 1.1) * (r - 1.1);
+    if lit > 0.28 {
+        0
+    } else if lit < -0.30 || (rim && lit < 0.05) {
+        2
+    } else {
+        1
+    }
+}
+
+/// What a tree of the tree map is now.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TreeState {
+    Standing,
+}
+
+/// A tree of the tree map: the pixel its crown is round, its crown's size
+/// (`step`: 1.0 + step * TREE_R_STEP px across), its kind (0 and 1 broadleaf,
+/// 2 conifer) and its state. Packed into two bytes: where in its square
+/// (3 + 3 bits), the step (4), the kind (2), the state (2).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Tree {
+    pub x: u16,
+    pub y: u16,
+    pub step: u8,
+    pub species: u8,
+    pub state: TreeState,
+}
+
+impl Tree {
+    pub fn cx(&self) -> f32 {
+        self.x as f32 + 0.5
+    }
+
+    pub fn cy(&self) -> f32 {
+        self.y as f32 + 0.5
+    }
+
+    pub fn r(&self) -> f32 {
+        1.0 + self.step as f32 * TREE_R_STEP
+    }
+
+    /// Its square in the tree map.
+    pub fn cell(&self, size: usize) -> usize {
+        (self.y as usize / TREE_CELL) * size.div_ceil(TREE_CELL) + self.x as usize / TREE_CELL
+    }
+
+    pub fn pack(&self) -> u16 {
+        let (dx, dy) = (self.x as usize % TREE_CELL, self.y as usize % TREE_CELL);
+        let state = match self.state {
+            TreeState::Standing => 1,
+        };
+        dx as u16 | (dy as u16) << 3 | (self.step as u16 & 15) << 6 | (self.species as u16 & 3) << 10 | state << 12
+    }
+
+    pub fn unpack(packed: u16, cell: usize, size: usize) -> Option<Tree> {
+        let state = match packed >> 12 & 3 {
+            1 => TreeState::Standing,
+            _ => return None,
+        };
+        let cols = size.div_ceil(TREE_CELL);
+        let (gx, gy) = (cell % cols, cell / cols);
+        Some(Tree {
+            x: (gx * TREE_CELL) as u16 + (packed & 7),
+            y: (gy * TREE_CELL) as u16 + (packed >> 3 & 7),
+            step: (packed >> 6 & 15) as u8,
+            species: (packed >> 10 & 3) as u8,
+            state,
+        })
+    }
 }

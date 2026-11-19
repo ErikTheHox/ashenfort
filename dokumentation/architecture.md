@@ -795,6 +795,22 @@ edge and walkable straight, unless the group has camped already, and adds the gr
 count and `break_camp` work unchanged. In camp, those more than `CAMP_ROOM` from their place by
 the fire walk to it at `NPC_SPEED`.
 
+**The tree map** (`World::trees`, 2026-11-19): every tree, at most one to each `TREE_CELL` (5 px)
+square - the forests are grown one to a square on a jittered grid - packed in two bytes
+(`world::Tree`: the pixel its crown is round within the square, the crown in `TREE_R_STEP` steps,
+the kind, the state). `World::plant` puts a tree in its square and draws its crown; the canopy layer
+is drawn from the trees and stays what everything else reads. `World::fell_tree` clears exactly
+that crown and draws the standing trees about it again over the gap, in their order (the later on
+top), only within that round and only on open ground (not over buildings, fields, water or
+paths); `tree_at_point` finds the tree whose crown shows at an axe's point. A tree is standing
+while its crown's middle still has canopy: one built over, burnt or cleared some other way is gone
+whatever the map says. Saplings go into their square (none where a tree stands); a forester's hut
+notes a felled tree's middle, and its foresters plant there first. The map is made again from the
+seed on loading; `tree_edits` (only once the map is made, `tree_record`) keeps every square
+changed since and is laid back on. About 2 bytes for every 25 px (21 MB on a 16384 map; 0.3 s of
+its 23 s to make). A crown with no tree in the map (`World::plant` was not used) is felled as
+before, a round of pixels.
+
 **A fishery's deck** (`Pose::shore_deck`, 2026-11-18): when a `Kind::Dock` is finished, `finish`
 lays planks over open water along the edge: from the edge pixels within 6 px of where the pier
 meets the water (both sides of the pier, which parts the edge), a breadth-first walk along edge
