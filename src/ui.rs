@@ -1942,6 +1942,7 @@ impl Session {
                 let tier = |t: u8| g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.tier == t).count();
                 row("HOUSES BY TIER: THATCH - SHINGLES - TILES", INK, format!("{} - {} - {}", tier(1), tier(2), tier(3)), INK)
             },
+            row("PEOPLE LEFT, UNHAPPY", INK, g.moved_away.to_string(), if g.moved_away > 0 { WARN } else { INK }),
             head("YESTERDAY", INK),
             row(" FOOD", INK, food, food_c),
             row(" WOOD", INK, logs, logs_c),

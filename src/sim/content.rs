@@ -146,6 +146,8 @@ impl Game {
         let cold = HEAT_BY_SEASON[self.clock.season()] > 0;
         let season_start = (day - day % SEASON_DAYS) as i32;
         let mut roofs = Vec::new();
+        // (Nobody leaves while the dead are on the map.)
+        let trapped = !self.skeletons.is_empty();
         for (i, b) in self.buildings.iter_mut().enumerate() {
             let Some(b) = b.as_mut().filter(|b| b.built && b.kind().is_home()) else { continue };
             let h = homes[i];
@@ -186,6 +188,16 @@ impl Game {
                 }
             } else {
                 b.happy_since = -1;
+            }
+            // Unhappy two seasons on end: the household packs up and leaves.
+            if Mood::of(b.content) == Mood::Unhappy {
+                if b.unhappy_since < 0 {
+                    b.unhappy_since = day as i32;
+                } else if day as i32 - b.unhappy_since >= LEAVE_DAYS && !trapped {
+                    b.leaving = true;
+                }
+            } else if !b.leaving {
+                b.unhappy_since = -1;
             }
         }
         self.roofs.extend(roofs);

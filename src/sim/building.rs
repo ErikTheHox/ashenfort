@@ -3130,6 +3130,10 @@ pub struct Building {
     pub happy_since: i32,
     pub roofing: bool,
     pub roof_work: u32,
+    /// Since when (day) the household has been unhappy (-1: not now), and
+    /// whether it is packing up to leave (`npc::decide`).
+    pub unhappy_since: i32,
+    pub leaving: bool,
     /// A mine's own horse cart is out on the road with one of its miners.
     pub cart_away: bool,
     /// The horses kept here: a mine's pair at its gin, a horse farm's herd,

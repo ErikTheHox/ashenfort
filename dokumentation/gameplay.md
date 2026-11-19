@@ -1109,6 +1109,15 @@ where the dead come (their next raid's side) - the other side of the map: three
   roof coming (the wood so far, then the roofing); the town screen how many houses are under
   thatch, shingles and tiles. Tiles (tier 3) need roof tiles from a tile kiln, which is still to
   come: until then no house goes past shingles. A tier once reached stays.
+- **Unrest** (since 2026-11-19): a household unhappy for two seasons on end (16 days) packs up and
+  leaves. One by one, by day and with nothing in hand, its people give up work and home and take
+  the road out as travellers do - by the market for provisions, the town hall, and out by an old
+  road - children too. The house takes no one in and has no children born while they pack; once
+  the last of them has gone it stands empty for the next newcomers, who start afresh at 50.
+  **Nobody leaves while any of the dead are on the map** (the owner): the unhappy days still count,
+  and they go once the dead are gone. The house card shows how long the household has been
+  unhappy and when they will leave, then "packing up to leave"; the town screen how many people
+  have left unhappy.
 - **Clothing** (since 2026-11-19, `clothing-plan.md`): a set of clothes keeps a villager warm for
   two years. Newcomers - settlers, and travellers who stay - come in clothes as good; children
   born here have none. From autumn, anyone with nothing warm to wear by spring goes for a set of

@@ -4290,6 +4290,55 @@ fn a_happy_household_earns_its_house_a_shingled_roof() {
     assert!(now.iter().all(|&(t, s)| t <= 2 && s == t - 1), "the roof follows the tier, and no tiles without a kiln: {now:?}");
 }
 
+/// Unrest: a household unhappy two seasons on end packs up and leaves by an
+/// old road - its people walk out as travellers, the house left empty - but
+/// nobody leaves while any of the dead are on the map.
+#[test]
+fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let mut game = bare_game(62);
+    // (Two seasons in, so a streak can have begun on a real day.)
+    game.clock.tick = (LEAVE_DAYS as u64 + 1) * DAY_TICKS as u64;
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Well, 256.0, 172.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 3_000);
+    run(&mut game, DAY_TICKS);
+    let house = game.npcs.iter().map(|n| n.home).find(|&h| h != u16::MAX).expect("a household");
+    let family: Vec<u32> = game.npcs.iter().filter(|n| n.home == house).map(|n| n.id).collect();
+    let unhappy = |game: &mut Game| {
+        let day = game.clock.day() as i32;
+        let b = game.buildings[house as usize].as_mut().unwrap();
+        (b.content, b.unhappy_since) = (0, day - LEAVE_DAYS);
+    };
+    let living = |game: &Game| game.npcs.iter().filter(|n| family.contains(&n.id) && !n.guest && n.home == house).count();
+    // One of the dead far off at the map's edge, held there: the household stays.
+    let (sx, sy) = (12.0, 500.0);
+    game.skeletons.push(Skeleton::new(0, sx, sy, DeadKind::Skeleton));
+    for _ in 0..(2 * DAY_TICKS / 50) {
+        unhappy(&mut game);
+        if let Some(s) = game.skeletons.first_mut() {
+            (s.x, s.y) = (sx, sy);
+        }
+        run(&mut game, 50);
+    }
+    assert_eq!(living(&game), family.len(), "nobody leaves while the dead are on the map");
+    assert_eq!(game.moved_away, 0);
+    // The dead gone: they pack up and walk out, and the house stands empty.
+    game.skeletons.clear();
+    unhappy(&mut game);
+    run(&mut game, 3 * DAY_TICKS);
+    assert_eq!(living(&game), 0, "the household has left");
+    assert_eq!(game.moved_away as usize, family.len());
+    assert!(game.npcs.iter().filter(|n| family.contains(&n.id)).all(|n| n.guest), "those still on the map are on the road out");
+    let b = game.buildings[house as usize].as_ref().unwrap();
+    assert!(!b.leaving && b.content >= CONTENT_START.saturating_sub(CONTENT_STEP), "the house open afresh: leaving {} content {}", b.leaving, b.content);
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
