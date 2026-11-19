@@ -882,7 +882,7 @@ impl Kind {
     pub fn jobs(self) -> u8 {
         match self {
             Kind::Farm => 4,
-            Kind::Logistics => 6,
+            Kind::Logistics => LOGISTICS_STAFF + LOGISTICS_TEMPS,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery => 2,
             Kind::Well | Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,

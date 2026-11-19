@@ -299,7 +299,13 @@ impl Session {
         let kind = b.kind();
         let mut rows = Vec::new();
         let places = kind.jobs();
-        if places > 0 {
+        if kind == Kind::Logistics {
+            // Its own staff, and the temps it takes from the jobless (as
+            // many places as half of those without work allow).
+            let temps = g.npcs.iter().filter(|n| n.job == i && n.temp).count() as u8;
+            rows.push(Row::Pair("STAFF".to_string(), format!("{}/{}", b.workers.saturating_sub(temps), crate::config::LOGISTICS_STAFF), INK));
+            rows.push(Row::Pair("TEMPS".to_string(), format!("{temps}/{}", b.wanted.saturating_sub(crate::config::LOGISTICS_STAFF).min(crate::config::LOGISTICS_TEMPS)), INK));
+        } else if places > 0 {
             rows.push(Row::Pair("WORKERS".to_string(), format!("{}/{places}", b.workers), INK));
         }
         let output = crate::sim::npc::output_of(b);

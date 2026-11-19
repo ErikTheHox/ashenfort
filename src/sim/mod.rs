@@ -1950,7 +1950,7 @@ impl Game {
                 n.home = NONE;
             }
             if n.job == idx {
-                n.job = NONE;
+                (n.job, n.temp) = (NONE, false);
                 // Nobody is left out on a pier that is gone: whoever stands
                 // on water now is set ashore (the only way back there is).
                 let i = self.world.idx((n.x as usize).min(self.world.size - 1), (n.y as usize).min(self.world.size - 1));
@@ -2712,10 +2712,11 @@ impl Game {
         // a burning kiln its burner, and the town plan an industry's people
         // once the town holds enough of what it makes.
         self.plan_places();
+        self.plan_logistics();
         let mut over: Vec<u8> = self.buildings.iter().map(|b| b.as_ref().filter(|b| b.built && !matches!(b.kind(), Kind::TownHall | Kind::Market)).map_or(0, |b| b.workers.saturating_sub(places(b)))).collect();
         if over.iter().any(|&o| o > 0) {
             let home_at = |n: &Npc| self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y));
-            let mut leaving: Vec<(u16, u32, usize)> = (0..self.npcs.len())
+            let mut leaving: Vec<(u16, bool, u32, usize)> = (0..self.npcs.len())
                 .filter(|&k| over.get(self.npcs[k].job as usize).is_some_and(|&o| o > 0))
                 .map(|k| {
                     let n = &self.npcs[k];
@@ -2723,11 +2724,12 @@ impl Game {
                         (Some(h), Some(b)) => (h.0 - b.pose.x).hypot(h.1 - b.pose.y) as u32,
                         _ => u32::MAX,
                     };
-                    (n.job, u32::MAX - far, k)
+                    // (A logistics center's temps go before its staff.)
+                    (n.job, !n.temp, u32::MAX - far, k)
                 })
                 .collect();
             leaving.sort_unstable();
-            for (job, _, k) in leaving {
+            for (job, _, _, k) in leaving {
                 let o = &mut over[job as usize];
                 if *o == 0 {
                     continue;
@@ -2736,9 +2738,16 @@ impl Game {
                 if let Some(Some(b)) = self.buildings.get_mut(job as usize) {
                     b.workers = b.workers.saturating_sub(1);
                 }
-                self.npcs[k].job = NONE;
+                (self.npcs[k].job, self.npcs[k].temp) = (NONE, false);
             }
         }
+        // Each logistics center's staff and temps.
+        let (mut staff, mut temps) = (vec![0u8; self.buildings.len()], vec![0u8; self.buildings.len()]);
+        for n in self.npcs.iter().filter(|n| self.kind_of(n.job) == Some(Kind::Logistics)) {
+            *if n.temp { &mut temps } else { &mut staff }.get_mut(n.job as usize).unwrap() += 1;
+        }
+        // Centers with a temp's place free.
+        let mut temp_room: Vec<u16> = Vec::new();
         let mut houses: Vec<u16> = Vec::new();
         // Workplaces with room, by rank in the work order.
         let mut jobs: Vec<Vec<u16>> = vec![Vec::new(); self.order.len() + 1];
@@ -2764,11 +2773,21 @@ impl Game {
                     }
                 }
                 Kind::TownHall if b.workers < watch => jobs[0].push(i as u16),
+                // A logistics center's staff places are in the work order;
+                // its temps' places only for the jobless.
+                Kind::Logistics => {
+                    if staff[i] < LOGISTICS_STAFF {
+                        jobs[rank[Kind::Logistics as usize]].push(i as u16);
+                    }
+                    if temps[i] < b.wanted.saturating_sub(LOGISTICS_STAFF) {
+                        temp_room.push(i as u16);
+                    }
+                }
                 kind if b.workers < places(b) => jobs[rank[kind as usize]].push(i as u16),
                 _ => {}
             }
         }
-        if houses.is_empty() && jobs.iter().all(|j| j.is_empty()) && pits.is_empty() && markets == 0 {
+        if houses.is_empty() && jobs.iter().all(|j| j.is_empty()) && temp_room.is_empty() && pits.is_empty() && markets == 0 {
             return;
         }
         let dist2 = |b: &Building, p: (f32, f32)| (b.pose.x - p.0).powi(2) + (b.pose.y - p.1).powi(2);
@@ -2826,10 +2845,11 @@ impl Game {
             // From the door of home - or, with no home yet, from where they
             // are: the homeless sit by the nearest fire, and (since
             // 2026-11-19, any work; from 2026-11-18 only a logistics hauler's)
-            // take work from there.
-            let door = match self.buildings.get(n.home as usize) {
-                Some(Some(home)) => home.door_px(),
-                _ => (n.x, n.y),
+            // take work from there - at a logistics center a temp's place,
+            // not its staff's.
+            let (door, homeless) = match self.buildings.get(n.home as usize) {
+                Some(Some(home)) => (home.door_px(), false),
+                _ => ((n.x, n.y), true),
             };
             let trade = kind_at(&self.buildings, n.job);
             if grown && trade == Some(Kind::Market) && farm_children > 0 {
@@ -2855,17 +2875,21 @@ impl Game {
             // The nearest free place in the highest trade that has one - if
             // that is higher than where this villager works now.
             let trade = kind_at(&self.buildings, n.job);
-            let below = if n.job == NONE { jobs.len() } else { trade.map_or(0, |k| rank[k as usize]) };
+            // (A temp looks for work as the jobless do.)
+            let below = if n.job == NONE || n.temp { jobs.len() } else { trade.map_or(0, |k| rank[k as usize]) };
             // (A fisher out in the boat finishes the trip first.)
             let afloat = n.state == State::Work && trade == Some(Kind::Dock);
             // (A farm's extra hands at sowing and harvest are the jobless:
             // nobody leaves other work for a helper's place.)
-            let employed = n.job != NONE;
+            let employed = n.job != NONE && !n.temp;
             let helping = |buildings: &[Option<Building>], j: u16| buildings[j as usize].as_ref().is_some_and(|b| b.workers >= b.kind().jobs());
             let found = if looking && grown && !afloat {
                 jobs[..below].iter().enumerate().find_map(|(r, list)| {
-                    if employed {
-                        let open: Vec<u16> = list.iter().copied().filter(|&j| !helping(&self.buildings, j)).collect();
+                    if employed || n.temp || homeless {
+                        // (Not back into staff at the center it temps at,
+                        // nor a logistics staff place for the homeless.)
+                        let staff_place = |j: u16| kind_at(&self.buildings, j) == Some(Kind::Logistics);
+                        let open: Vec<u16> = list.iter().copied().filter(|&j| (!employed || !helping(&self.buildings, j)) && j != n.job && !(homeless && staff_place(j))).collect();
                         nearest(&open, &self.buildings, &self.fields, door, via).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
                     } else {
                         nearest(list, &self.buildings, &self.fields, door, via).map(|(k, j)| (r, k, j))
@@ -2874,7 +2898,36 @@ impl Game {
             } else {
                 None
             };
+            // Failing that, the jobless (the homeless among them) a temp's
+            // place at a logistics center.
+            let temp_at = if found.is_none() && looking && grown && n.job == NONE {
+                nearest(&temp_room, &self.buildings, &self.fields, door, via).map(|(k, j)| (k, j))
+            } else {
+                None
+            };
+            if let Some((k, j)) = temp_at {
+                if matches!(n.state, State::Build | State::ToBuild | State::Chop) {
+                    if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
+                        b.builders = b.builders.saturating_sub(1);
+                    }
+                    n.site = NONE;
+                    n.state = State::Wait;
+                    n.timer = 0;
+                    n.at = NONE;
+                    n.path.clear();
+                }
+                self.buildings[j as usize].as_mut().unwrap().workers += 1;
+                (n.job, n.temp) = (j, true);
+                temps[j as usize] += 1;
+                if temps[j as usize] >= self.buildings[j as usize].as_ref().unwrap().wanted.saturating_sub(LOGISTICS_STAFF) {
+                    temp_room.swap_remove(k);
+                }
+            }
             if let Some((r, k, j)) = found {
+                if n.temp {
+                    temps[n.job as usize] = temps[n.job as usize].saturating_sub(1);
+                    n.temp = false;
+                }
                 if let Some(Some(old)) = self.buildings.get_mut(n.job as usize) {
                     old.workers = old.workers.saturating_sub(1);
                     // Whatever was being done there is dropped - where it was
@@ -2900,8 +2953,15 @@ impl Game {
                 let b = self.buildings[j as usize].as_mut().unwrap();
                 b.workers += 1;
                 n.job = j;
-                let room = if b.kind() == Kind::TownHall { watch } else { places(b) };
-                if b.workers >= room {
+                let full = match b.kind() {
+                    Kind::TownHall => b.workers >= watch,
+                    Kind::Logistics => {
+                        staff[j as usize] += 1;
+                        staff[j as usize] >= LOGISTICS_STAFF
+                    }
+                    _ => b.workers >= places(b),
+                };
+                if full {
                     jobs[r].swap_remove(k);
                 }
             }

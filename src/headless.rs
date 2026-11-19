@@ -1453,14 +1453,16 @@ fn logistics(game: &mut Game, renderer: &mut Renderer, args: &Args) {
         let carrying = haulers.iter().filter(|n| n.carry > 0).count();
         let fetching = haulers.iter().filter(|n| n.carry == 0 && n.site != NONE).count();
         let idle = haulers.iter().filter(|n| n.carry == 0 && n.site == NONE).count();
+        let temps = haulers.iter().filter(|n| n.temp).count();
         let jobless_carrying = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE && n.carry > 0).count();
         let loads: u32 = game.hauls.iter().map(|h| h.loads as u32).sum();
         println!(
-            "  day {day} {:02}:00  {} center workers {}/{}: carrying {carrying}, going for a load {fetching}, idle {idle}  |  hauls waiting {loads} loads  |  without work {} (carrying {jobless_carrying}, building {})  carts out {:?}",
+            "  day {day} {:02}:00  {} center workers {}/{} ({temps} temps of {}): carrying {carrying}, going for a load {fetching}, idle {idle}  |  hauls waiting {loads} loads  |  without work {} (carrying {jobless_carrying}, building {})  carts out {:?}",
             (h + 1) % 24,
             if b.built { "built" } else { "site " },
             b.workers,
             Kind::Logistics.jobs(),
+            b.wanted.saturating_sub(LOGISTICS_STAFF).min(LOGISTICS_TEMPS),
             census.no_job,
             census.building,
             game.carts_out
