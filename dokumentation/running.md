@@ -333,7 +333,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 137. With no garrison wanting armour, a leatherworker makes coats from leather and wool; villagers take coats before clothes; in a house with no fuel a coat keeps a cold off a night.
 138. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
 139. The trading post: what the town sells is carried there before the trader comes; the caravan camps beside it, with no yard of its own, and buys what is waiting as soon as it has camped.
-140. The trader's rarer things: two horses led off toward a stable, a company of five mercenaries to the garrison - paid already, staying through peace, gone once a raid is over - and hops seed, which the town lacks to begin with.
+140. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, while a skeleton climbs over.
+141. The trader's rarer things: two horses led off toward a stable, a company of five mercenaries to the garrison - paid already, staying through peace, gone once a raid is over - and hops seed, which the town lacks to begin with.
 
 ## Measured performance
 

@@ -2,7 +2,8 @@
 //! slowly in on the town hall, cutting down whoever they meet and setting
 //! light to the buildings they pass. A building on fire burns slowly down.
 //! From the fourth raid giants may walk with them: they club down the walls
-//! the skeletons climb, and smash what the skeletons would burn.
+//! the skeletons climb, and smash what the skeletons would burn. From the
+//! second, hounds run ahead of them (`DeadKind`).
 
 use super::building::{Kind, NONE};
 use super::nav::{DIR_GOAL, DIR_NONE, DIRS};
@@ -19,6 +20,18 @@ pub enum Prey {
     Soldier(u32),
     /// One of the trader's horse carts (its pair, `trader.rs`).
     Cart(u8),
+}
+
+/// What one of the dead is (`dokumentation/enemies-plan.md`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum DeadKind {
+    Skeleton,
+    /// GIANT_HP: it does not climb a wall but clubs it down, and smashes
+    /// buildings rather than setting them alight.
+    Giant,
+    /// The dead's dogs: fast, scenting the living from afar, one blow;
+    /// they do not climb a wall, and burn nothing.
+    Hound,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -38,9 +51,26 @@ pub struct Skeleton {
     /// Turned toward, and whether it is striking (for the picture).
     pub look: (f32, f32),
     pub striking: bool,
-    /// A giant (GIANT_HP): it does not climb a wall but clubs it down, and
-    /// smashes buildings rather than setting them alight.
-    pub giant: bool,
+    pub kind: DeadKind,
+    /// How far it went last tick: bowmen aim ahead of it by this
+    /// (`Game::lead`).
+    pub step: (f32, f32),
+}
+
+impl Skeleton {
+    /// One of the dead of a kind, fresh, at (x, y).
+    pub fn new(id: u32, x: f32, y: f32, kind: DeadKind) -> Skeleton {
+        let hp = match kind {
+            DeadKind::Skeleton => SKELETON_HP,
+            DeadKind::Giant => GIANT_HP,
+            DeadKind::Hound => HOUND_HP,
+        };
+        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0) }
+    }
+
+    pub fn giant(&self) -> bool {
+        self.kind == DeadKind::Giant
+    }
 }
 
 impl Game {
@@ -63,19 +93,34 @@ impl Game {
         self.hear_all(Noise::Horn);
         let years = (day - self.founded) / YEAR_DAYS;
         let groups = 1 + (hash01(self.raids_sent, years, 0xDEAD) < years as f32 * 0.25) as u32;
-        for k in 0..RAID_GROUP * groups {
+        let raise = |game: &mut Game, k: u32, r: f32, kind: DeadKind| {
             let a = k as f32 * 2.4;
-            let id = self.next_skeleton;
-            self.next_skeleton += 1;
-            self.skeletons.push(Skeleton { id, x: x + a.cos() * 6.0, y: y + a.sin() * 6.0, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, giant: false });
+            let id = game.next_skeleton;
+            game.next_skeleton += 1;
+            let mut s = Skeleton::new(id, x + a.cos() * r, y + a.sin() * r, kind);
+            s.look = (x, y);
+            game.skeletons.push(s);
+        };
+        for k in 0..RAID_GROUP * groups {
+            raise(self, k, 6.0, DeadKind::Skeleton);
         }
-        // The giants walk at the back.
+        // The giants walk at the back; the hounds run on ahead.
         for k in 0..self.giants_in(self.raids_sent) {
-            let id = self.next_skeleton;
-            self.next_skeleton += 1;
-            let (gx, gy) = (x + (k as f32 * 2.1).cos() * 14.0, y + (k as f32 * 2.1).sin() * 14.0);
-            self.skeletons.push(Skeleton { id, x: gx, y: gy, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, giant: true });
+            raise(self, k, 14.0, DeadKind::Giant);
         }
+        for k in 0..self.hounds_in(self.raids_sent) {
+            raise(self, k, 10.0, DeadKind::Hound);
+        }
+    }
+
+    /// How many hounds raid `wave` (the first is 1) brings: none before
+    /// HOUNDS_FROM, then HOUND_PACK, one more every HOUND_PACK_EVERY raids,
+    /// up to HOUND_PACK_MOST.
+    pub fn hounds_in(&self, wave: u32) -> u32 {
+        if wave < HOUNDS_FROM {
+            return 0;
+        }
+        (HOUND_PACK + (wave - HOUNDS_FROM) / HOUND_PACK_EVERY).min(HOUND_PACK_MOST)
     }
 
     /// How many giants raid `wave` (the first is 1) brings: none before
@@ -169,6 +214,20 @@ impl Game {
         None
     }
 
+    /// Where to aim at the dead `k` from `from` with a shot flying `speed`
+    /// a tick: where it will be when the shot comes down, going on as it
+    /// went last tick - a hound on the run is missed by a shot at where it
+    /// was.
+    pub(super) fn lead(&self, k: usize, from: (f32, f32), speed: f32) -> (f32, f32) {
+        let s = &self.skeletons[k];
+        let mut at = (s.x, s.y);
+        for _ in 0..2 {
+            let ticks = ((at.0 - from.0).hypot(at.1 - from.1) / speed).ceil();
+            at = (s.x + s.step.0 * ticks, s.y + s.step.1 * ticks);
+        }
+        at
+    }
+
     /// Is one of the dead within `r` of here?
     pub(super) fn dead_near(&self, x: f32, y: f32, r: f32) -> bool {
         self.skeletons.iter().any(|s| (s.x - x).powi(2) + (s.y - y).powi(2) < r * r)
@@ -223,14 +282,16 @@ impl Game {
         }
         let mut skeletons = std::mem::take(&mut self.skeletons);
         for s in skeletons.iter_mut() {
+            let was = (s.x, s.y);
             self.step_skeleton(s);
+            s.step = (s.x - was.0, s.y - was.1);
         }
         let before = skeletons.len();
         for s in skeletons.iter().filter(|s| s.hp == 0) {
-            self.hear(if s.giant { Noise::GiantFalls } else { Noise::Bones }, s.x, s.y);
+            self.hear(if s.giant() { Noise::GiantFalls } else { Noise::Bones }, s.x, s.y);
             self.leave_remains(s.x, s.y, true);
             // (A giant's bones lie in a great heap.)
-            if s.giant {
+            if s.giant() {
                 self.leave_remains(s.x + 3.0, s.y + 1.0, true);
                 self.leave_remains(s.x - 2.0, s.y + 3.0, true);
             }
@@ -241,12 +302,17 @@ impl Game {
     }
 
     fn step_skeleton(&mut self, s: &mut Skeleton) {
-        let (swing, reach) = if s.giant { (GIANT_SWING, GIANT_REACH) } else { (STRIKE_TICKS, STRIKE_REACH) };
+        let (giant, hound) = (s.kind == DeadKind::Giant, s.kind == DeadKind::Hound);
+        let (swing, reach) = match s.kind {
+            DeadKind::Giant => (GIANT_SWING, GIANT_REACH),
+            DeadKind::Hound => (HOUND_BITE, STRIKE_REACH),
+            DeadKind::Skeleton => (STRIKE_TICKS, STRIKE_REACH),
+        };
         s.wait = s.wait.saturating_sub(1);
         // (A blade flashes past; a club is brought down over a third of the swing.)
-        s.striking = s.wait > swing - if s.giant { GIANT_SWING / 3 } else { 6 };
+        s.striking = s.wait > swing - if giant { GIANT_SWING / 3 } else { 6 };
         if (self.clock.tick + s.id as u64).is_multiple_of(10) {
-            s.prey = self.nearest_prey(s.x, s.y);
+            s.prey = self.nearest_prey(s.x, s.y, if hound { HOUND_SIGHT } else { SKELETON_SIGHT });
         }
         let at = match s.prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
@@ -264,11 +330,21 @@ impl Game {
             if d <= reach {
                 if s.wait == 0 {
                     s.wait = swing;
-                    self.strike(s.prey, s.giant);
+                    self.strike(s.prey, s.kind);
                 }
                 return;
             }
-            // Straight at them, round a wall if one is in the way.
+            // Straight at them - a hound running along a wall in the way,
+            // the rest round it, or over.
+            if hound {
+                let (ux, uy, pace) = ((px - s.x) / d.max(0.01), (py - s.y) / d.max(0.01), self.pace(s));
+                if self.barred(s.kind, s.x + ux * pace, s.y + uy * pace) {
+                    self.prowl(s, (ux, uy));
+                } else {
+                    (s.x, s.y) = (s.x + ux * pace, s.y + uy * pace);
+                }
+                return;
+            }
             if self.shamble(s, (px, py)) {
                 return;
             }
@@ -277,7 +353,7 @@ impl Game {
         let c = CELL as f32;
         let (cx, cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
         let dir = self.dead_far.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
-        if s.giant {
+        if giant {
             // A giant stands at a building beside it, or a wall in its way,
             // and clubs it till it falls.
             if let Some(b) = self.building_beside(s.x, s.y, true) {
@@ -291,7 +367,8 @@ impl Game {
                 }
                 return;
             }
-        } else if s.wait == 0
+        } else if !hound
+            && s.wait == 0
             && let Some(b) = self.building_beside(s.x, s.y, false)
         {
             s.wait = swing;
@@ -314,21 +391,46 @@ impl Game {
         let d = (tx - s.x).hypot(ty - s.y).max(0.01);
         let pace = self.pace(s);
         let (nx, ny) = (s.x + (tx - s.x) / d * pace, s.y + (ty - s.y) / d * pace);
-        if !self.blocked(s.giant, nx, ny) {
-            (s.x, s.y) = (nx, ny);
-        }
         s.look = (tx, ty);
+        if !self.blocked(s.kind, nx, ny) {
+            (s.x, s.y) = (nx, ny);
+        } else if hound {
+            self.prowl(s, ((tx - s.x) / d, (ty - s.y) / d));
+        }
+    }
+
+    /// A hound at a wall it cannot climb runs along it, one way for a
+    /// while and then the other, nosing for a way in.
+    fn prowl(&self, s: &mut Skeleton, (ux, uy): (f32, f32)) {
+        let way = if (self.clock.tick / HOUND_PROWL + s.id as u64).is_multiple_of(2) { 1.0 } else { -1.0 };
+        let pace = self.pace(s);
+        // Along it, or along and back off a step (out of a nook between the
+        // battlements), the one way and then the other; else straight back.
+        let h = std::f32::consts::FRAC_1_SQRT_2;
+        let (ax, ay) = (-uy * way, ux * way);
+        for (mx, my) in [(ax, ay), ((ax - ux) * h, (ay - uy) * h), (-ax, -ay), ((-ax - ux) * h, (-ay - uy) * h), (-ux, -uy)] {
+            let (nx, ny) = (s.x + mx * pace, s.y + my * pace);
+            if !self.barred(s.kind, nx, ny) {
+                (s.x, s.y, s.look) = (nx, ny, (nx + mx * 4.0, ny + my * 4.0));
+                return;
+            }
+        }
     }
 
     /// How far one of the dead gets on in a tick here.
     fn pace(&self, s: &Skeleton) -> f32 {
-        (if s.giant { GIANT_SPEED } else { SKELETON_SPEED }) * self.climb_pace(s.x, s.y)
+        let walk = match s.kind {
+            DeadKind::Giant => GIANT_SPEED,
+            DeadKind::Hound => HOUND_SPEED,
+            DeadKind::Skeleton => SKELETON_SPEED,
+        };
+        walk * self.climb_pace(s.x, s.y)
     }
 
-    /// Can one of the dead not step here: into a building - or, for a giant,
-    /// onto a wall, which it does not climb.
-    fn blocked(&self, giant: bool, x: f32, y: f32) -> bool {
-        self.walled(x, y) || giant && is_wall(self.world.cover[self.world.idx(x as usize, y as usize)])
+    /// Can one of the dead not step here: into a building - or, for a giant
+    /// or a hound, onto a wall, which they do not climb.
+    fn blocked(&self, kind: DeadKind, x: f32, y: f32) -> bool {
+        self.walled(x, y) || matches!(kind, DeadKind::Giant | DeadKind::Hound) && is_wall(self.world.cover[self.world.idx(x as usize, y as usize)])
     }
 
     /// A giant's blow on a building: GIANT_BLOW of its build work knocked
@@ -410,7 +512,7 @@ impl Game {
         let along = (pace * dx.signum(), pace * dy.signum());
         s.look = to;
         for (mx, my) in [(sx, sy), (along.0, 0.0), (0.0, along.1)] {
-            if (mx != 0.0 || my != 0.0) && !self.barred(s.giant, s.x + mx, s.y + my) {
+            if (mx != 0.0 || my != 0.0) && !self.barred(s.kind, s.x + mx, s.y + my) {
                 (s.x, s.y) = (s.x + mx, s.y + my);
                 return true;
             }
@@ -432,8 +534,8 @@ impl Game {
     /// Off the way, going straight: a building (or, for a giant, a wall), or
     /// water (but for a bridge) or a mountain, none of which the dead wade
     /// or climb.
-    fn barred(&self, giant: bool, x: f32, y: f32) -> bool {
-        self.blocked(giant, x, y) || {
+    fn barred(&self, kind: DeadKind, x: f32, y: f32) -> bool {
+        self.blocked(kind, x, y) || {
             let i = self.world.idx(x as usize, y as usize);
             !passable(self.world.ground[i]) && !is_bridge(self.world.cover[i])
         }
@@ -450,15 +552,15 @@ impl Game {
         let breaks = |b: &Building| if giant { b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || burns(b.kind())) } else { b.burning == 0 && burns(b.kind()) };
         ways.iter()
             .flat_map(|&(ux, uy)| reaches.iter().map(move |&r| (ux * r, uy * r)))
-            .filter(|&(dx, dy)| self.world.inside((x + dx) as i32, (y + dy) as i32) && self.blocked(giant, x + dx, y + dy))
+            .filter(|&(dx, dy)| self.world.inside((x + dx) as i32, (y + dy) as i32) && self.blocked(if giant { DeadKind::Giant } else { DeadKind::Skeleton }, x + dx, y + dy))
             .filter_map(|(dx, dy)| self.building_at(x + dx, y + dy))
             .find(|&b| self.buildings[b as usize].as_ref().is_some_and(breaks))
     }
 
-    /// The nearest villager or soldier out in the open within SKELETON_SIGHT
+    /// The nearest villager or soldier out in the open within `sight`
     /// (soldiers up on a wall only for the dead climbing it).
-    fn nearest_prey(&self, x: f32, y: f32) -> Prey {
-        let mut best = (Prey::None, SKELETON_SIGHT * SKELETON_SIGHT);
+    fn nearest_prey(&self, x: f32, y: f32, sight: f32) -> Prey {
+        let mut best = (Prey::None, sight * sight);
         let mut consider = |px: f32, py: f32, prey: Prey| {
             let d = (px - x).powi(2) + (py - y).powi(2);
             if d < best.1 {
@@ -485,7 +587,8 @@ impl Game {
 
     /// A blow: a villager falls to it, a soldier is wounded (by a giant
     /// GIANT_WOUNDS times) and falls to their toughness.
-    fn strike(&mut self, prey: Prey, giant: bool) {
+    fn strike(&mut self, prey: Prey, kind: DeadKind) {
+        let giant = kind == DeadKind::Giant;
         let at = match prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id).map(|n| (n.x, n.y)),
             Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id).map(|m| (m.x, m.y)),
