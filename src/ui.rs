@@ -301,6 +301,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => format!("AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - WHILE THE STORES HOLD UNDER {LEATHER_KEEP} LEATHER"),
+            Kind::Leatherworker => "AND COATS, 2 LEATHER AND 1 WOOL EACH, WHILE PEOPLE WILL HAVE NOTHING WARM BY SPRING - ARMOUR FIRST".to_string(),
             Kind::Weaver => "WHILE PEOPLE WILL HAVE NOTHING WARM TO WEAR BY SPRING - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             _ => String::new(),
         };
@@ -421,7 +422,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
-pub const TOP_OTHERS: [Cargo; 16] = [
+pub const TOP_OTHERS: [Cargo; 17] = [
     Cargo::Water,
     Cargo::Hemp,
     Cargo::Hops,
@@ -433,6 +434,7 @@ pub const TOP_OTHERS: [Cargo; 16] = [
     Cargo::Wool,
     Cargo::Yarn,
     Cargo::Clothes,
+    Cargo::Coats,
     Cargo::Ale,
     Cargo::Tools,
     Cargo::Barrels,

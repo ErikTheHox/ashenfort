@@ -321,6 +321,7 @@ pub struct Game {
     pub leather: u32,
     pub wool: u32,
     pub clothes: u32,
+    pub coats: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -582,6 +583,7 @@ impl Game {
             leather: 0,
             wool: 0,
             clothes: 0,
+            coats: 0,
             carts_out: [0, 0],
             spare_horses: 0,
             horses: 0,
@@ -885,6 +887,7 @@ impl Game {
             Cargo::Bolts => self.bolts,
             Cargo::Wool => self.wool,
             Cargo::Clothes => self.clothes,
+            Cargo::Coats => self.coats,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -928,6 +931,7 @@ impl Game {
             Cargo::Bolts => &mut self.bolts,
             Cargo::Wool => &mut self.wool,
             Cargo::Clothes => &mut self.clothes,
+            Cargo::Coats => &mut self.coats,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -1607,7 +1611,7 @@ impl Game {
             cart_away: false,
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
-            making: Cargo::Barrels,
+            making: if pose.kind == Kind::Leatherworker { Cargo::LeatherArmour } else { Cargo::Barrels },
             pantry_due: 0,
             off: 0,
             kiln: 0,
@@ -2595,8 +2599,9 @@ impl Game {
             if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
             } else if !n.on_the_way() && !n.guest {
-                // (Faster with nothing warm to wear.)
-                n.cold += if home.is_some() { COLD_UNHEATED } else { COLD_HOMELESS } + if n.dressed(day) { 0 } else { COLD_UNDRESSED };
+                // (Faster with nothing warm to wear, slower in a coat.)
+                let cold = if home.is_some() { COLD_UNHEATED } else { COLD_HOMELESS } + if n.dressed(day) { 0 } else { COLD_UNDRESSED };
+                n.cold += cold.saturating_sub(if n.dressed(day) && n.coat { COAT_WARMTH } else { 0 });
             }
             n.thirst = if home.is_some() && !wet[n.home as usize] { n.thirst + 1 } else { 0 };
             let frail = !n.adult(day) || n.dies - day as i32 <= FRAIL_DAYS;

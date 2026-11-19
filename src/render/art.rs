@@ -174,6 +174,7 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/bolts.png"),
     include_bytes!("../../assets/ui/goods/wool.png"),
     include_bytes!("../../assets/ui/goods/clothes.png"),
+    include_bytes!("../../assets/ui/goods/coats.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its

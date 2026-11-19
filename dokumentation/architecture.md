@@ -215,6 +215,12 @@ or winter, of an evening, to the nearest store with clothes (`Need::Clothes`), w
 set and wears it. `walk` slows the undressed to `COLD_PACE` in winter; the nightly cold adds
 `COLD_UNDRESSED` for them.
 
+Coats (`Cargo::Coats`): the leatherworker's `recipe_of` gives armour while `armament_but` wants
+some, else coats (2 leather, 1 wool as an `extras` lining brought by `supplies`) while
+`Game::coats` is under `undressed` + `COATS_KEEP` and there is wool; what waits there is
+`making` (`output_of`). A villager fetching takes a coat if the store has one (`Npc::coat`,
+`COAT_DAYS`); the nightly cold takes `COAT_WARMTH` off for one in a coat.
+
 The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when
 placed). Its shepherds clear the pen (`yard_clear`, `tree_in_gin`, `SHEEP_PEN`) and then walk
 `SHEEP_SPOTS` (`shepherd`). `Game::tend_flocks` (daily, at farms with a shepherd and the pen

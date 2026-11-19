@@ -357,6 +357,11 @@ impl Game {
         if afford(Kind::SheepFarm) && !waiting(Kind::SheepFarm) && pop >= SHEEP_PEOPLE * (of(Kind::SheepFarm) as usize + 1) && self.wool < WOOL_WANTED && self.found_lodge(Kind::SheepFarm, centre, town) {
             return;
         }
+        // A leatherworker for coats, once there is wool, and hides or leather,
+        // and people will have nothing warm to wear by spring.
+        if afford(Kind::Leatherworker) && of(Kind::Leatherworker) == 0 && self.wool > 0 && self.leather + self.hides > 0 && self.undressed > 0 && self.found_in_town(Kind::Leatherworker, centre, (48.0, 120.0)) {
+            return;
+        }
         // A weaver once there is yarn to weave and people will have nothing
         // warm to wear by spring.
         if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.found_in_town(Kind::Weaver, centre, (48.0, 120.0)) {
