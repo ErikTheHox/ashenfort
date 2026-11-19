@@ -193,6 +193,22 @@ impl Game {
         (self.holds(aim) as f32) < self.target(aim) as f32 * TARGET_KEEP
     }
 
+
+    /// Each logistics center wants its LOGISTICS_STAFF, and temps from the
+    /// jobless: all centers together as many as half of those without work
+    /// (the temps counted in, so that taking them on does not shrink the
+    /// half), at most LOGISTICS_TEMPS a center, the first built first.
+    pub(super) fn plan_logistics(&mut self) {
+        let day = self.clock.day();
+        let free = self.npcs.iter().filter(|n| !n.guest && n.adult(day) && !n.on_the_way() && (n.job == NONE || n.temp)).count() as u32;
+        let mut half = free / 2;
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
+            let t = half.min(LOGISTICS_TEMPS as u32);
+            half -= t;
+            b.wanted = LOGISTICS_STAFF + t as u8;
+        }
+    }
+
     /// Sets how many of its places each workplace wants filled (`Building::
     /// wanted`). A planned industry's places wanted are shared among its
     /// buildings - one kept while there is anything for it to do at all.

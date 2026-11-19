@@ -548,21 +548,24 @@ impl Game {
     }
 
     /// The villager a garrison takes next, if any may go: one who can be
-    /// spared - without work - first, then anyone grown, those in the trades
-    /// last in the work order first. Never a guard of the hall.
+    /// spared - without work, or a logistics center's temp - first, then
+    /// anyone grown, those in the trades last in the work order first. Never
+    /// a guard of the hall.
     fn recruit_from(&self, day: u32) -> Option<usize> {
         let grown = |n: &npc::Npc| !n.guest && n.adult(day) && !n.on_the_way() && self.hall != Some(n.job);
         let spare = |n: &npc::Npc| match self.kind_of(n.job) {
+            _ if n.temp => usize::MAX,
             None => usize::MAX,
             Some(kind) => self.order.iter().position(|&k| k == kind).unwrap_or(0),
         };
         (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).map(|i| (spare(&self.npcs[i]), self.npcs[i].id, i)).max().map(|(.., i)| i)
     }
 
-    /// Grown villagers who could be spared for a company: those without work.
+    /// Grown villagers who could be spared for a company: those without work
+    /// (a logistics center's temps among them).
     pub fn reserves(&self) -> usize {
         let day = self.clock.day();
-        self.npcs.iter().filter(|n| !n.guest && n.adult(day) && !n.on_the_way() && n.job == NONE).count()
+        self.npcs.iter().filter(|n| !n.guest && n.adult(day) && !n.on_the_way() && (n.job == NONE || n.temp)).count()
     }
 
     /// A soldier at their garrison is let go: a villager again, at the age

@@ -336,7 +336,8 @@ impl Game {
         }
         // The town plan: an industry short of its aim with every place filled
         // gets another workplace, while there are free hands to work it.
-        let jobless = self.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.home != NONE && n.job == NONE).count() as u32;
+        // (A logistics center's temps are free hands too.)
+        let jobless = self.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.home != NONE && (n.job == NONE || n.temp)).count() as u32;
         for kind in self.plan_short() {
             if !(afford(kind) && stone(kind) && jobless >= kind.jobs() as u32) {
                 continue;

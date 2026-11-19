@@ -303,6 +303,9 @@ pub struct Npc {
     /// and on `leave_day` walk on toward `exit` - unless they choose to stay.
     /// Once they have made up their mind to go, `leave_day` is 0.
     pub guest: bool,
+    /// Hauling at a logistics center for want of other work: a temp, who
+    /// takes any other place that opens, and is let go first.
+    pub temp: bool,
     pub leave_day: u32,
     /// The group this one came with (0: none), whether they drive its wagon,
     /// and what they were doing before they made camp for the night.
@@ -387,6 +390,7 @@ impl Npc {
             tx: x,
             ty: y,
             guest: false,
+            temp: false,
             leave_day: 0,
             party: 0,
             wagon: false,
