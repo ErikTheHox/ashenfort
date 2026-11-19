@@ -2005,6 +2005,44 @@ fn the_trader_buys_and_sells_by_standing_orders() {
     assert_eq!(game.trader_pairs, CARAVAN_PAIRS_FIRST + 1, "it traded well: a pair more next time");
 }
 
+/// The dead go for the trader's carts: three of them by its camp wreck a
+/// cart - it lies where it stood, its share of the goods lost - and the next
+/// caravan is a pair smaller.
+#[test]
+fn the_dead_wreck_the_traders_carts() {
+    use final_defense::sim::dead::{Prey, Skeleton};
+    let mut game = Game::with_world(World::blank(2048), 29);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    game.trader_day = 0;
+    while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
+        game.tick();
+    }
+    let c = game.caravan.as_ref().unwrap();
+    let (cart, wares) = (c.cart_at(0).unwrap(), c.wares.iter().sum::<u32>());
+    for k in 0..3 {
+        let (x, y) = (cart.0 + 4.0 + k as f32, cart.1 + 3.0);
+        game.skeletons.push(Skeleton { id: 900 + k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, giant: false });
+    }
+    for _ in 0..DAY_TICKS / 8 {
+        game.tick();
+        if game.caravan.as_ref().is_some_and(|c| c.lost > 0) {
+            break;
+        }
+    }
+    let c = game.caravan.as_ref().unwrap();
+    assert!(c.lost >= 1 && !c.whole(0), "a cart wrecked");
+    assert!(c.cart_at(0).is_none() && game.cart_wrecks.iter().any(|w| (w.at.0 - cart.0).hypot(w.at.1 - cart.1) < 2.0), "it lies where it stood");
+    assert!(c.wares.iter().sum::<u32>() < wares || wares == 0, "its goods lost");
+    let lost = c.lost;
+    game.skeletons.clear();
+    while game.caravan.is_some() {
+        game.tick();
+    }
+    assert_eq!(game.trader_pairs, CARAVAN_PAIRS_FIRST - lost, "the next is smaller");
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.

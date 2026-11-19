@@ -49,6 +49,21 @@ pub struct Caravan {
     /// much it has traded, either way.
     pub wares: Vec<u32>,
     pub traded: u32,
+    /// The blows each horse cart has taken from the dead (CART_BLOWS wrecks
+    /// it), and how many have been wrecked.
+    #[serde(default)]
+    pub blows: Vec<u8>,
+    #[serde(default)]
+    pub lost: u8,
+}
+
+/// A horse cart of the trader's the dead wrecked: where it lies, the way it
+/// was heading, and the day; gone after WRECK_DAYS.
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct Wreck {
+    pub at: (f32, f32),
+    pub heading: (f32, f32),
+    pub day: u32,
 }
 
 impl Caravan {
@@ -59,6 +74,16 @@ impl Caravan {
 
     pub fn camped(&self) -> bool {
         self.leaves > 0 && !self.going
+    }
+
+    /// Whether pair `j` is still whole.
+    pub fn whole(&self, j: usize) -> bool {
+        self.blows.get(j).is_none_or(|&b| b < CART_BLOWS)
+    }
+
+    /// Where pair `j`'s cart is, while it is whole and on the map.
+    pub fn cart_at(&self, j: usize) -> Option<(f32, f32)> {
+        self.whole(j).then(|| self.at(self.along - j as f32 * CARAVAN_GAP - 11.0)).flatten().map(|(at, _)| at)
     }
 
     /// The point `d` along its path, and the step on from it (the way it
@@ -97,6 +122,10 @@ impl Game {
         let day = self.clock.day();
         let morning = self.daytime(0.05..0.4);
         let by_day = self.daytime(0.0..0.6);
+        // Wrecks rot away.
+        if self.clock.tick % 1000 == 13 {
+            self.cart_wrecks.retain(|w| day < w.day + WRECK_DAYS);
+        }
         // Its yard, once it has gone and the haulers have emptied it, is taken down.
         if self.caravan.is_none()
             && self.clock.tick % 100 == 37
@@ -124,15 +153,17 @@ impl Game {
         if c.going {
             // The next brings a pair more if this one traded well, a pair
             // fewer if hardly at all.
-            let (pairs, traded) = (c.pairs as u32, c.traded);
-            self.trader_pairs = if traded >= pairs * TRADE_GROW {
-                self.trader_pairs + 1
+            // (And a pair smaller for each the dead wrecked.)
+            let (pairs, traded, lost) = (c.pairs as u32, c.traded, c.lost);
+            self.trader_pairs = if lost > 0 {
+                self.trader_pairs.saturating_sub(lost).max(1)
+            } else if traded >= pairs * TRADE_GROW {
+                (self.trader_pairs + 1).min(CARAVAN_PAIRS_MAX)
             } else if traded < pairs * TRADE_SHRINK {
-                self.trader_pairs.saturating_sub(1)
+                self.trader_pairs.saturating_sub(1).max(CARAVAN_PAIRS_FIRST.min(self.trader_pairs))
             } else {
                 self.trader_pairs
-            }
-            .clamp(CARAVAN_PAIRS_FIRST, CARAVAN_PAIRS_MAX);
+            };
             self.caravan = None;
             self.trader_day = day + TRADER_DAYS;
             self.trader_visits += 1;
@@ -205,7 +236,8 @@ impl Game {
                 .iter()
                 .map(|&n| if self.rng.f32() < WARE_CHANCE { (n as f32 * pairs as f32 * self.rng.range(0.5, 1.5)).round() as u32 } else { 0 })
                 .collect();
-            let mut c = Caravan { pairs, path, lengths: Vec::new(), along: 0.0, stop: 0.0, centre, radius, inbound, leaves: 0, going: false, pitched: Vec::new(), wares, traded: 0 };
+            let blows = vec![0; pairs as usize];
+            let mut c = Caravan { pairs, path, lengths: Vec::new(), along: 0.0, stop: 0.0, centre, radius, inbound, leaves: 0, going: false, pitched: Vec::new(), wares, traded: 0, blows, lost: 0 };
             c.measure();
             c.stop = c.lengths.last().copied().unwrap_or(0.0);
             self.caravan = Some(c);
@@ -431,6 +463,39 @@ impl Game {
             .collect();
         if let Some(b) = self.buildings[y as usize].as_mut() {
             b.policy.copy_from_slice(&policy);
+        }
+    }
+
+    /// The dead strike pair `j`'s cart: with CART_BLOWS it is wrecked where it
+    /// stands, its horse bolting, its share of the trader's goods lost; with
+    /// every cart wrecked the trader leaves at once.
+    pub(super) fn strike_cart(&mut self, j: usize, blows: u8) {
+        let day = self.clock.day();
+        let Some(c) = self.caravan.as_mut() else { return };
+        if !c.whole(j) {
+            return;
+        }
+        let Some(b) = c.blows.get_mut(j) else { return };
+        *b = b.saturating_add(blows);
+        let wrecked = *b >= CART_BLOWS;
+        let at = c.at(c.along - j as f32 * CARAVAN_GAP - 11.0);
+        if !wrecked {
+            if let Some((p, _)) = at {
+                self.hear(super::noise::Noise::Smash, p.0, p.1);
+            }
+            return;
+        }
+        let left = (c.pairs - c.lost) as u32;
+        for w in c.wares.iter_mut() {
+            *w -= *w / left.max(1);
+        }
+        c.lost += 1;
+        if c.lost == c.pairs && c.camped() {
+            c.leaves = self.clock.tick;
+        }
+        if let Some((p, heading)) = at {
+            self.cart_wrecks.push(Wreck { at: p, heading, day });
+            self.hear(super::noise::Noise::Smash, p.0, p.1);
         }
     }
 }

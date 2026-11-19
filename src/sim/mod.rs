@@ -244,6 +244,9 @@ pub struct Game {
     #[serde(with = "serde_big_array::BigArray")]
     pub trade_buy: [u32; GOODS],
     pub trader_yard: Option<u16>,
+    /// The trader's horse carts the dead wrecked, lying where they fell.
+    #[serde(default)]
+    pub cart_wrecks: Vec<trader::Wreck>,
     pub no_tent_ground: u32,
     pub drained: u32,
     pub next_skeleton: u32,
@@ -529,6 +532,7 @@ impl Game {
             trade_keep: [u32::MAX; GOODS],
             trade_buy: [0; GOODS],
             trader_yard: None,
+            cart_wrecks: Vec::new(),
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
