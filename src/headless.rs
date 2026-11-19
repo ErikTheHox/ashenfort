@@ -796,6 +796,7 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 0, kind: Kind::Carpenter, x: 300.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Leatherworker, x: 380.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Tannery, x: 100.5, y: 300.5, dx: 0.0, dy: 1.0 },
+                Pose { mirror: false, span: 0, kind: Kind::Weaver, x: 150.5, y: 250.5, dx: 0.0, dy: 1.0 },
             ];
             let mut placed = Vec::new();
             for p in shops {

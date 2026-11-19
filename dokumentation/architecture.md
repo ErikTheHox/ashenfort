@@ -202,6 +202,19 @@ walks each marsh patch (a flood fill over pixels, marked in the ground layer as 
 turns a patch that touches no open water into grass, so every wetland can be drained. `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
+## Clothing
+
+`Npc::worn_out` is the day what a villager wears against the cold wears out (0: nothing warm);
+`Npc::dressed(day)` is true before it. `add_settlers`, `spawn_immigrant` and a traveller who
+stays set it `CLOTHES_DAYS` ahead; a child is born without. Every 20 ticks `Game::undressed`
+counts the villagers whose clothes wear out before `Clock::next_spring`. The weaver
+(`Kind::Weaver`, recipe 2 yarn -> 1 clothes in `WEAVE_TICKS`) has work while the stores hold
+fewer clothes than that and `CLOTHES_KEEP` more; villagers found one (`settle.rs`) at
+`WEAVER_YARN` yarn in store with someone undressed. `needs_clothes` sends a villager in autumn
+or winter, of an evening, to the nearest store with clothes (`Need::Clothes`), where it takes a
+set and wears it. `walk` slows the undressed to `COLD_PACE` in winter; the nightly cold adds
+`COLD_UNDRESSED` for them.
+
 ## Forestry
 
 Each morning `Game::plan_forestry` sets `Building::planting` on every forester's hut: true one
