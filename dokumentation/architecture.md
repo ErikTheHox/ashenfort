@@ -219,6 +219,15 @@ work - `pace_of` replaces `tool_pace` at the felling, bucking, digging and farm 
 multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
 the taxes weigh each grown-up by `TIER_TAX` of their house's tier.
 
+Tiers: a home's `style` (its roof: 0 thatch, 1 shingles, 2 tiles) is `tier - 1`, 0 when placed;
+the town house's roof follows `style` too. `tend_contentment` keeps `Building::happy_since` while
+a household is happy with all its tier's needs met; after `TIER_DAYS`, if `content::next_roof`
+gives one (wood for shingles; tiles wait for the kiln), the house is `roofing` and joins
+`Game::roofs`. `haul::supplies` asks `ROOF_WOOD` for a roofing home; `claim_errand` sends one
+free villager to a roofing house with its wood in (as to a site, `ToBuild`); `build` hands over to
+`roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the wood used, the tier
+up, the house restamped, a flag (`cheers`).
+
 ## Clothing
 
 `Npc::worn_out` is the day what a villager wears against the cold wears out (0: nothing warm);

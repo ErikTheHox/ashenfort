@@ -290,6 +290,8 @@ pub struct Game {
     /// Sites the player starred, in the order starred: built before any
     /// other, the first of them first (`Command::Star`).
     pub starred: Vec<u16>,
+    /// Houses earning their next roof (`Building::roofing`), for the roofers.
+    pub roofs: Vec<u16>,
     /// Whether villagers found buildings on their own when they lack something.
     pub autonomy: bool,
     /// Whether companies out make camp at night (`sim::camp`; off in tests of
@@ -573,6 +575,7 @@ impl Game {
             hall: None,
             sites: Vec::new(),
             starred: Vec::new(),
+            roofs: Vec::new(),
             autonomy: true,
             camping: true,
             start: false,
@@ -1605,7 +1608,8 @@ impl Game {
         if let Some(line) = on_wall {
             self.cut_wall(line, &pose);
         }
-        let style = (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8;
+        // (A house's roof is its tier's: thatch to begin with.)
+        let style = if pose.kind.is_home() { 0 } else { (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8 };
         // Its trees stand: felled first, by its builders (`site_tree`).
         if piece.is_none() {
             pose.clear_ground(&mut self.world, door);
@@ -1649,6 +1653,9 @@ impl Game {
             content: CONTENT_START,
             needs: 0,
             loss_day: -(SEASON_DAYS as i32),
+            happy_since: -1,
+            roofing: false,
+            roof_work: 0,
             cart_away: false,
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },

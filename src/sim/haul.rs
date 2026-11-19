@@ -37,6 +37,10 @@ const READY_FOOD: [Cargo; 7] = [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::M
 /// is used from there alone. A site keeps the wood and stone for its next
 /// stretch of work.
 pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
+    // The wood for a house's new roof.
+    if b.built && b.roofing && b.kind().is_home() {
+        return vec![(Cargo::Wood, ROOF_WOOD)];
+    }
     use Cargo::*;
     let load = CARRY_MAX as u32;
     if !b.built {

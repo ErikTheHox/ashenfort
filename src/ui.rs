@@ -1926,6 +1926,10 @@ impl Session {
                 let [happy, content, unhappy] = g.moods();
                 row("HOUSES HAPPY - CONTENT - UNHAPPY", INK, format!("{happy} - {content} - {unhappy}"), if unhappy > 0 { WARN } else { INK })
             },
+            {
+                let tier = |t: u8| g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.tier == t).count();
+                row("HOUSES BY TIER: THATCH - SHINGLES - TILES", INK, format!("{} - {} - {}", tier(1), tier(2), tier(3)), INK)
+            },
             head("YESTERDAY", INK),
             row(" FOOD", INK, food, food_c),
             row(" WOOD", INK, logs, logs_c),

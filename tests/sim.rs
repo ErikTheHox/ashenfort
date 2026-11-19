@@ -4239,6 +4239,30 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
     assert!(taxed > 0 && taxed_tiles >= 2 * taxed, "tiled houses pay more: {taxed_tiles} against {taxed}");
 }
 
+/// House tiers: a household happy a season on end with its cottage's needs
+/// met earns its house a shingled roof - the wood carried to it, a roofer's
+/// work - and the house is drawn again under it, a tier up. Every house
+/// starts under thatch; tiles wait for a kiln.
+#[test]
+fn a_happy_household_earns_its_house_a_shingled_roof() {
+    let mut game = bare_game(61);
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap()).collect();
+    for x in [165.0, 345.0] {
+        game.place_built(pose(Kind::Well, x, 172.0, 0.0, 1.0)).unwrap();
+    }
+    game.npcs.clear();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 400);
+    let roofs = |game: &Game| houses.iter().map(|&h| game.buildings[h as usize].as_ref().map_or((0, 0), |b| (b.tier, b.style))).collect::<Vec<_>>();
+    assert!(roofs(&game).iter().all(|&r| r == (1, 0)), "every house starts under thatch: {:?}", roofs(&game));
+    run(&mut game, (TIER_DAYS as u32 + 8) * DAY_TICKS);
+    let now = roofs(&game);
+    assert!(now.iter().any(|&r| r == (2, 1)), "a house a tier up, under shingles: {now:?}");
+    assert!(now.iter().all(|&(t, s)| t <= 2 && s == t - 1), "the roof follows the tier, and no tiles without a kiln: {now:?}");
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
