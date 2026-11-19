@@ -1919,6 +1919,27 @@ fn life(renderer: &mut Renderer, args: &Args) {
         until(game, day, frac);
         shot(game, renderer, c, c, 1, name, &args.out);
         close(game, renderer, c + 150.0 + 90.0, c + 10.0 + 115.0, &format!("{name}_close"), &args.out);
+        if name == "life_rain" {
+            // The rain's heavy bands blowing over: the same view half a
+            // second apart (`render::rain_gust`).
+            // (With a pond dug for the while to the right of the view, so
+            // open water shows it as well as the puddles.)
+            let mut frame = Frame::new(480, 270);
+            let cam = Camera { x: c, y: c, zoom: 1 };
+            let size = game.world.size;
+            let pond: Vec<usize> = (0..size * size).filter(|&i| ((i % size) as f32 - c - 170.0).powi(2) / 4900.0 + ((i / size) as f32 - c).powi(2) / 10000.0 < 1.0).collect();
+            let was: Vec<u8> = pond.iter().map(|&i| game.world.ground[i]).collect();
+            for &i in &pond {
+                game.world.ground[i] = crate::world::G_WATER;
+            }
+            for k in 0..4 {
+                renderer.render(game, &cam, &mut frame, if k == 0 { 1.0 / 30.0 } else { 0.5 });
+                save_png(&frame, &Path::new(&args.out).join(format!("life_rain_gust_{k}.png")), 2);
+            }
+            for (&i, &g) in pond.iter().zip(&was) {
+                game.world.ground[i] = g;
+            }
+        }
         println!("  {name}: day {day} at {frac:.2}");
     }
     {

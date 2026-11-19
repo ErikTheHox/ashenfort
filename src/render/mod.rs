@@ -246,7 +246,10 @@ impl Renderer {
         self.time += dt;
         let flicker = (self.time * 9.0) as u32;
         let pal = Pal::new(&game.clock);
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, shadow_steps(&game.clock, cam.zoom), frame);
+        // The rain's heavy bands, blown along with the wind.
+        let (wx, wy) = particles::wind(game);
+        let gust = (wx * self.time * GUST_SPEED, wy * self.time * GUST_SPEED);
+        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), frame);
         life::clutter_pass(game, cam, &pal, frame);
         animals_pass(game, cam, self.time, frame);
         horses_pass(game, cam, self.time, dt, &mut self.gin, frame);
@@ -272,7 +275,7 @@ impl Renderer {
         flames_pass(game, cam, self.time, frame);
         clouds_pass(game, cam, &pal, &self.noise, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
-        self.particles.draw(game, cam, frame);
+        self.particles.draw(game, cam, &self.noise, gust, frame);
         light::light_pass(game, cam, &pal, flicker, &mut self.light, frame);
         if self.war_map {
             war_map_pass(game, cam, frame);
@@ -436,7 +439,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             } {
                 // Puddles stand in the ruts and the low spots of the roads
                 // while the ground is wet, rippling while it rains.
-                if pal.rain > 0.0 && hash2(x as u32, y as u32, flicker) & 15 == 0 { palette::mix(pal.puddle, [220, 228, 234], 0.5) } else { pal.puddle }
+                if pal.rain > 0.0 && (hash2(x as u32, y as u32, flicker) & 255) < (pal.rain * (2.0 + 40.0 * rain_gust(noise, scene.gust, x as f32, y as f32))) as u32 { palette::mix(pal.puddle, [220, 228, 234], 0.5) } else { pal.puddle }
             } else if rutted {
                 f = (f * 230) >> 8;
                 palette::mix(pal.ground[g as usize][((wear as u32 + (h & 15)) >> 4).min(15) as usize], RUT_MUD, 0.38)
@@ -469,9 +472,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
                 }) {
                     // Surf breaking on the shore.
                     palette::mix(pal.ground[g as usize][0], [214, 224, 230], 0.6)
-                } else if is_water(g) && scene.ruts && pal.rain > 0.0 && (hash2(x as u32, y as u32, flicker) & 63) < (4.0 * pal.rain).ceil() as u32 {
+                } else if is_water(g) && scene.ruts && pal.rain > 0.0 && (hash2(x as u32, y as u32, flicker) & 255) < (pal.rain * (1.0 + 30.0 * rain_gust(noise, scene.gust, x as f32, y as f32))) as u32 {
                     // Rain rippling the water, as it does the puddles: the
-                    // harder it rains, the more.
+                    // harder it rains, the more - most under the bands
+                    // sweeping over.
                     palette::mix(pal.ground[g as usize][lvl as usize], [220, 228, 234], 0.5)
                 } else {
                     pal.ground[g as usize][lvl as usize]
@@ -608,6 +612,8 @@ struct Scene<'a> {
     pal: &'a Pal,
     noise: &'a [u8],
     flicker: u32,
+    /// How far the rain's bands have blown (`rain_gust`).
+    gust: (f32, f32),
     /// Where to look for whatever casts a shadow onto a pixel: offsets toward
     /// the light, nearest first, ending at the first (0, 0). All (0, 0) at
     /// night and from far out, where a shadow a few pixels long is only noise.
@@ -638,8 +644,9 @@ fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
     steps
 }
 
-fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, shadow: [(i32, i32); 8], frame: &mut Frame) {
-    let scene = Scene { w, pal, noise, flicker, shadow, ruts: cam.zoom <= 2 };
+#[allow(clippy::too_many_arguments)]
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], frame: &mut Frame) {
+    let scene = Scene { w, pal, noise, flicker, gust, shadow, ruts: cam.zoom <= 2 };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
     let size = w.size as i32;
@@ -677,6 +684,22 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, sh
             *px = world_pixel(&scene, sx as usize, sy as usize, wear);
         }
     });
+}
+
+/// How fast the rain's heavy bands blow over, against the wind's speed
+/// (`particles::wind`, 2 to 11): 24 to 132 world pixels a second.
+const GUST_SPEED: f32 = 12.0;
+
+/// How hard the rain falls at a world point, against the shower's own
+/// strength: 0 in a lull, 1 under a heavy band (patches some 15 to 160
+/// world pixels across). Two layers of the noise blow with the wind, the
+/// broad one slower and veering off to one side, so the bands change shape
+/// as they sweep over rather than sliding past as one piece.
+pub(crate) fn rain_gust(noise: &[u8], (gx, gy): (f32, f32), x: f32, y: f32) -> f32 {
+    let at = |x: f32, y: f32| noise[((y.floor() as i64 & (NOISE as i64 - 1)) as usize) * NOISE + (x.floor() as i64 & (NOISE as i64 - 1)) as usize] as f32 / 255.0;
+    let (bx, by) = (gx * 0.5 - gy * 0.3, gy * 0.5 + gx * 0.3);
+    let v = at((x - gx) * 0.6, (y - gy) * 0.6) * 0.6 + at((x - bx) * 0.2 + 97.0, (y - by) * 0.2 + 31.0) * 0.4;
+    smoothstep(0.25, 0.75, v)
 }
 
 /// How far the clouds glide each tick, in world pixels (x, y).

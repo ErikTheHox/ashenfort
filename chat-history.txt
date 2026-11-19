@@ -2214,6 +2214,12 @@ above the trader make a round icon for them and a a circkle for how long he will
 
 2026-11-19 15:30 UTC
 mouse hovering on construction will show circkle with simple one color hammer icon in the middle and a progressbar around the outer circkle
+2026-11-19 16:55 UTC
+make the rain effect not static accross the puddles. make somehting like a noise map that moves quite fast, that changes the intensity of the rain, make it also effect normal lakes. we wantthe rain effect to be more dynamic.
+
+2026-11-19 16:58 UTC
+Answered:
+  Scope: Water + falling rain (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -2378,3 +2384,4 @@ mouse hovering on construction will show circkle with simple one color hammer ic
 2026-11-19 14:55 UTC  PR #161: Contentment phase 5b: the potter, pottery a tier 2 need
 2026-11-19 15:04 UTC  PR #162: Food cuts: no more milk, honey no longer eaten
 2026-11-19 15:45 UTC  PR #163: Click a house, workplace or villager: white lines to who lives and works there
+2026-11-19 16:50 UTC  PR #164: Badges: trader's stay ring, hammer + build ring over a hovered site

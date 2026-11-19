@@ -1325,7 +1325,12 @@ Per frame:
    darken the picture where they pass, more the more cloud there is; none at night or in rain.
 5. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind, and dust behind carts
    on dry roads; ash; snowfall; rain streaks and splashes; a lightning bolt in the first bright
-   ticks of a strike.
+   ticks of a strike. The rain's heavy bands are `render::rain_gust(noise, gust, x, y)` (0..1):
+   two layers of the tile noise at 0.6 and 0.2 per world pixel, the fine one offset by `gust`
+   (the wind times render time times `GUST_SPEED`), the broad one by a slower, veering share of
+   it. `world_pass` scales the puddle and open-water ripple odds by it (`Scene::gust`); the
+   particles keep each streak and splash with odds 0.12 + 0.88 x the band (`RAIN_MAX`,
+   `SPLASHES_MAX` are the counts under a full band). Render time, so the bands stop when paused.
 6. **Light** — ambient day/night colour (greyer in rain, bright in a lightning flash), plus warm glow from fires, doors (with a spill down
    the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.
 7. **HUD** — drawn last, in a 3×5 pixel font.

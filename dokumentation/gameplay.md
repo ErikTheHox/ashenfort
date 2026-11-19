@@ -873,6 +873,10 @@ game has the same weather on the same day, as it has the same wind.
   roads, rippling while it rains. The ground dries over a third of a day once the rain stops.
 - **Rain on the water** (since 2026-11-18): rivers, lakes and the sea ripple as the puddles do,
   more the harder it rains (close up only).
+- **Heavy bands** (since 2026-11-19): the rain is not even. Patches of heavier and lighter rain,
+  some 15 to 160 px across, blow over with the wind - 24 to 132 px a second, faster the stronger
+  it blows - and change shape as they go. Under a band the puddles and the open water ripple
+  thickly and more streaks and splashes fall; in a lull between bands only a few.
 - **Thunderstorms** come with more than half of the summer showers, one in five in spring and
   one in ten in autumn:
   lightning flashes now and then, a jagged bolt and a flash that lights the land, day or night.
