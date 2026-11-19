@@ -20,6 +20,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [gameplay.md](gameplay.md) | The rules of the world: land, seasons, people, buildings |
 | [architecture.md](architecture.md) | How the code works |
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
+| [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
