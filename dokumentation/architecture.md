@@ -833,9 +833,16 @@ carried yet), so a load is not promised twice. `claim_errand` hands the nearest 
 free and takes a load off its count. A logistics hauler is never handed a site to build; while
 `Game::haulers_free` (recounted with `fellers` every 20 ticks, less one for each hauler handed a
 load) is above 0, nobody else is handed a haul or a pickup, so the jobless build, fell or forage.
-`assign` lets the homeless take logistics places only, looking from where they stand; one of the
-jobless hired while building or clearing a site leaves it (`builders` less one), and
-`claim_errand` never keeps a hauler on a site to build. Starred sites come first (`Game::starred`, set by
+A logistics center has `LOGISTICS_STAFF` places in the work order and up to `LOGISTICS_TEMPS`
+for temps (`Npc::temp`): `plan_logistics` (in `assign`, before the let-go) sets each center's
+`wanted` to its staff and its share of half of those without work (temps counted in, first
+built first). `assign` counts each center's staff and temps; staff places go in the work-order
+lists, temp places in `temp_room`, which only the jobless (the homeless among them, who take
+nothing else) are offered after finding no other work. A temp looks for work as the jobless do
+(any rank, `below` the whole list); the let-go sorts temps first. `reserves`, `recruit_from` and
+the founding of workplaces count temps as free hands. One of the jobless hired while building or
+clearing a site leaves it (`builders` less one), and `claim_errand` never keeps a hauler on a
+site to build. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`

@@ -2021,6 +2021,20 @@ comit push and continue with this: If ther is only a spear / sword garison then 
 still the haulers does not work, create a test for the haulers or logistic building they are key. if ther is no test alrady. why cant they work!
 Do "foresters" plant trees, they used to be called wood cuters, unless that has been lsot. foresetsd shoukld cut, then plant after doing some larger areas, one job per day, either cut on day or plant. Think on this 2 cutting days on planting , unless some rule on global wood storage or local wood storage rules are meet. plan, decide how can we make this feal natural.
 
+2026-11-19 07:15 UTC
+all merged?
+
+2026-11-19 08:17 UTC
+what is next in the task list
+
+2026-11-19 08:21 UTC
+lets make logisic center takes in up to half of all not working, also it should have dedicated workers, that is say 2 dedicated workers that will work like permanant staff. then we have up to 4 slots for unemployed.
+
+Answered:
+  Many centres: Shared by all (Recommended)
+  Temps: Temps leave first (Recommended)
+  Homeless: Temp places only (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

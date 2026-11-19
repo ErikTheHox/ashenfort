@@ -373,6 +373,12 @@ pub const HORSE_CART_PACE: f32 = 1.4;
 /// A logistics center: room for carts, horse carts and hay; villagers found
 /// one at LOGISTICS_PEOPLE once they have a cart.
 pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 8, 60);
+/// A logistics center's haulers (since 2026-11-19): LOGISTICS_STAFF of its
+/// own, an ordinary job; and up to LOGISTICS_TEMPS temps from the jobless -
+/// all centers together taking at most half of those without work, the
+/// temps counted in (`Game::plan_logistics`).
+pub const LOGISTICS_STAFF: u8 = 2;
+pub const LOGISTICS_TEMPS: u8 = 4;
 pub const LOGISTICS_PEOPLE: usize = 120;
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
