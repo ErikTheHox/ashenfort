@@ -2176,3 +2176,4 @@ Answered:
 2026-11-19 08:38 UTC  PR #121: Logistics center: two staff of its own, up to four temps from the jobless
 2026-11-19 08:46 UTC  PR #122: Build menu pictures from PixelLab
 2026-11-19 08:46 UTC  PR #123: Foresters plant their felled ground after the wood is in, then go
+2026-11-19 09:05 UTC  PR #124: The tree map: every tree remembered, felled whole, its neighbours drawn again
