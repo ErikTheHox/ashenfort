@@ -921,6 +921,13 @@ near; seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and 
 potatoes and hemp from the start, `first_seeds`). Iron armour and bolts are among `TRADE_BUYS`, with lower
 `WARE_CHANCE`.
 
+**Clearing the trader's camp**: with crowns on its ground (`trees_on`), `make_trader_camp` pushes
+a road `Camp` with `hold` set - its people's group, the settlers' as its guest - and puts them all
+in `State::Camp` round it. `fell_for_camp` fells a held camp down to `CAMP_CLEARED` (crowns
+overhanging from outside are left), and a held camp is not broken by day until then, nor cleared
+with the day's road camps. `pitch_trader_camp` runs every 100 ticks while camped and pitches the
+fire and tents once their ground is treeless. Leaving, the trader lets its people's camp go.
+
 **The dead and the caravan**: `Prey::Cart(pair)`; `nearest_prey` considers each whole pair's
 cart (`Caravan::cart_at`, 11 px behind its horse). `strike_cart` counts `Caravan::blows`; at
 `CART_BLOWS` the pair is wrecked (`whole` false, not drawn, never prey again), a `Wreck` is left
