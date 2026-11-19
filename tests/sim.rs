@@ -3954,6 +3954,40 @@ fn a_far_drain_mill_gets_no_house_or_barn() {
     assert!(!near(Kind::Storehouse), "no barn by the drain mill");
 }
 
+/// The war map flags what wants the commander's hand: a broken wall
+/// section, a garrison raising soldiers without the kit for them, one with
+/// soldiers and no food, a tower low on arrows - and each flag goes once it
+/// is put right.
+#[test]
+fn the_war_map_flags_breaches_kit_food_and_arrows() {
+    use final_defense::render::{war_alerts, WarAlert};
+    let mut game = bare_game(47);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    let tower = game.place_built(pose(Kind::Tower, 120.0, 380.0, 0.0, 1.0)).unwrap();
+    let archery = game.place_built(pose(Kind::Archery, 300.0, 400.0, 0.0, -1.0)).unwrap();
+    let wall = lay(&mut game, Kind::Wall, (440.0, 100.0), None, (440.0, 300.0));
+    game.add_settlers(10);
+    game.coin = 1_000;
+    game.apply(Command::Hire(archery, 6)).unwrap();
+    let section = game.lines[wall as usize].as_ref().unwrap().sections[0];
+    game.buildings[section as usize].as_mut().unwrap().broken = true;
+    game.buildings[archery as usize].as_mut().unwrap().residents = 2;
+    let flags = |game: &Game| {
+        let mut f: Vec<WarAlert> = war_alerts(game).into_iter().map(|a| a.2).collect();
+        f.sort_by_key(|a| *a as u8);
+        f
+    };
+    assert_eq!(flags(&game), vec![WarAlert::Breach, WarAlert::NoKit, WarAlert::NoFood, WarAlert::LowArrows]);
+    game.buildings[section as usize].as_mut().unwrap().broken = false;
+    game.put(tower, Cargo::Arrows, TOWER_ARROWS);
+    game.put(archery, Cargo::Bows, 6);
+    game.put(archery, Cargo::Food, 10);
+    assert_eq!(flags(&game), vec![], "all put right");
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);

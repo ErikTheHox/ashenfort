@@ -208,7 +208,13 @@ other castle-building games; the rules are our own.
   toward a narrow middle band - so summer green, snow and night all come out alike - and over
   it our garrisons, war stables and towers are blue squares, our soldiers out of doors blue
   dots, and the dead red dots, each ringed dark (a crowd reads as one patch of colour). For
-  following a fight zoomed out.
+  following a fight zoomed out. Since 2026-11-19 it also marks what wants the commander's hand,
+  each with a small sign ringed dark: a wall section or gatehouse a giant knocked down and not
+  yet raised again (an orange cross, on the wall); a garrison raising soldiers without the kit
+  for the next one (a yellow shield); a garrison with soldiers and no food in store (a yellow
+  bowl); a tower under half its arrows, or a ballista under half its bolts (a yellow arrow).
+  Several at one building stand side by side above it. The war panel counts them: BREACHES - NO
+  KIT - NO FOOD - LOW ARROWS (`render::war_alerts`).
 - **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
   soldiers walk home and are let go there: villagers again, at the age they were, coming out of
   the door; their kit goes back into its store.

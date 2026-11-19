@@ -910,7 +910,8 @@ fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 /// The war map, over the picture: the world greyed toward a middle tone -
 /// so snow, summer green and night all come out alike - and over it our
 /// garrisons and towers as blue squares, our soldiers as blue dots and the
-/// dead as red ones, each ringed dark so it stands out on any ground.
+/// dead as red ones, each ringed dark so it stands out on any ground. Above
+/// them, what wants the commander's hand (`war_alerts`).
 fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     for p in frame.px.iter_mut() {
         let luma = (p[0] as u32 * 77 + p[1] as u32 * 150 + p[2] as u32 * 29) >> 8;
@@ -942,6 +943,98 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             }
         }
     }
+    // The alerts, each a 5x5 sign above its building - a breach on the wall
+    // itself - side by side when there are several, ringed dark.
+    let mut at: Vec<((f32, f32), usize)> = Vec::new();
+    for (x, y, alert) in war_alerts(game) {
+        let k = at.iter().filter(|&&(p, _)| p == (x, y)).count();
+        at.push(((x, y), k));
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+        let (ox, oy) = (fx - 2 + k as i32 * 7, if alert == WarAlert::Breach { fy - 2 } else { fy - big - 9 });
+        let (sign, colour) = alert.sign();
+        for ring in [true, false] {
+            for (row, bits) in sign.iter().enumerate() {
+                for col in 0..5 {
+                    if bits >> (4 - col) & 1 == 0 {
+                        continue;
+                    }
+                    let (px, py) = (ox + col, oy + row as i32);
+                    if ring {
+                        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                            frame.put(px + dx, py + dy, [16, 16, 24]);
+                        }
+                    } else {
+                        frame.put(px, py, colour);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What the war map flags for the commander (`war_alerts`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WarAlert {
+    /// A wall section or gatehouse a giant knocked down, not raised again yet.
+    Breach,
+    /// A garrison raising soldiers without the kit for the next one.
+    NoKit,
+    /// A garrison with soldiers and no food in store.
+    NoFood,
+    /// A tower under half its arrows, or a ballista under half its bolts.
+    LowArrows,
+}
+
+impl WarAlert {
+    /// Its sign, five rows of five pixels, and colour: a cross for a
+    /// breach, a shield for kit, a bowl for food, an arrow for arrows.
+    fn sign(self) -> ([u8; 5], Rgb) {
+        const WARN: Rgb = [250, 206, 60];
+        match self {
+            WarAlert::Breach => ([0b10001, 0b01010, 0b00100, 0b01010, 0b10001], [255, 120, 40]),
+            WarAlert::NoKit => ([0b11111, 0b11111, 0b11111, 0b01110, 0b00100], WARN),
+            WarAlert::NoFood => ([0b00000, 0b10001, 0b11111, 0b11111, 0b01110], WARN),
+            WarAlert::LowArrows => ([0b00100, 0b01110, 0b10101, 0b00100, 0b00100], WARN),
+        }
+    }
+}
+
+/// What wants the commander's hand, where: broken walls, garrisons short of
+/// kit for the soldiers they are raising or of food for those they have,
+/// and towers and ballistas low on what they shoot.
+pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
+    use crate::sim::npc::Cargo;
+    use crate::sim::war;
+    let food = |b: &crate::sim::building::Building| [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::Meat].iter().map(|&c| b.goods[c as usize]).sum::<u32>();
+    let mut alerts = Vec::new();
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref() else { continue };
+        let at = (b.pose.x, b.pose.y);
+        if b.broken {
+            alerts.push((at.0, at.1, WarAlert::Breach));
+        }
+        if !b.built {
+            continue;
+        }
+        match b.kind() {
+            Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable => {
+                if game.to_raise(i as u16) > 0 && war::kit(war::arm_of(b)).iter().any(|&(c, n)| b.goods[c as usize] < n) {
+                    alerts.push((at.0, at.1, WarAlert::NoKit));
+                }
+                if b.residents > 0 && food(b) == 0 {
+                    alerts.push((at.0, at.1, WarAlert::NoFood));
+                }
+            }
+            Kind::Tower if Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() < crate::config::TOWER_ARROWS / 2 => {
+                alerts.push((at.0, at.1, WarAlert::LowArrows));
+            }
+            Kind::Ballista if b.goods[Cargo::Bolts as usize] < crate::config::BALLISTA_BOLTS / 2 => {
+                alerts.push((at.0, at.1, WarAlert::LowArrows));
+            }
+            _ => {}
+        }
+    }
+    alerts
 }
 
 /// Villagers: a figure with hands and tools at full zoom (`figure`), a head

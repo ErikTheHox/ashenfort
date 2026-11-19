@@ -941,6 +941,23 @@ pub fn run(args: &Args) {
                 let a = k as f32 * 2.4;
                 game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0) });
             }
+            // What the war map flags: a wall east of the town with a section
+            // knocked down, a tower with no arrows, a garrison out of food.
+            let plan = game.plan_line(Kind::Wall, (720.5, 400.5), None, (720.5, 620.5), false);
+            if game.place_line(plan, true).is_ok()
+                && let Some(b) = game.buildings.iter_mut().flatten().find(|b| b.kind() == Kind::Wall)
+            {
+                (b.broken, b.built) = (true, false);
+            }
+            if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Tower, x: 660.5, y: 380.5, dx: 1.0, dy: 0.0 }) {
+                println!("  could not place a tower: {e}");
+            }
+            if let Some(b) = game.buildings.iter_mut().flatten().find(|b| b.kind() == Kind::Barracks) {
+                for c in [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::Meat] {
+                    b.goods[c as usize] = 0;
+                }
+            }
+            println!("war map alerts: {:?}", crate::render::war_alerts(&game).iter().map(|a| a.2).collect::<Vec<_>>());
             let wide = Camera { x: 620.0, y: 512.0, zoom: 4 };
             let noon = |game: &mut Game, day: u64| game.clock.tick = day * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
             for (name, day, war) in [("map_default", 20, false), ("map_war", 20, true), ("map_war_winter", 28, true)] {
