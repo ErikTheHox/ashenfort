@@ -512,6 +512,13 @@ pub const MOOD_BIRTHS: [f32; 3] = [1.5, 1.0, 0.5];
 pub const DRAW_LEAST: f32 = 0.5;
 pub const DRAW_MOST: f32 = 1.5;
 pub const TIER_TAX: [u32; 3] = [1, 2, 3];
+/// A household happy for TIER_DAYS on end with all its tier's needs met
+/// earns its house a new roof: ROOF_WOOD wood carried to it for shingles,
+/// and ROOF_WORK ticks of a roofer's work. (Tiles, for tier 3, come with
+/// the tile kiln.)
+pub const TIER_DAYS: i32 = SEASON_DAYS as i32;
+pub const ROOF_WOOD: u32 = 10;
+pub const ROOF_WORK: u32 = 1200;
 /// A leatherworker makes a coat - leather lined with wool - from 2 leather
 /// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
 /// the people with nothing warm by spring and COATS_KEEP more (armour first,

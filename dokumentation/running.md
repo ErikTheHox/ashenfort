@@ -162,6 +162,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `camp` | Ten settlers with their wagon on the road by day, and a group in camp at night |
 | `carry` | A warehouse site in a wood with its felled logs by the door, and a fire pit lit from logs carried to it |
 | `drain` | A river with marsh on one bank and a drain mill: its crew at the dike, the ditches dug, the marsh half dry, and drained to polder |
+| `tiers` | A cottage and a town house at each tier, side by side: thatch, wood shingles, clay tiles (`house_tiers.png`) |
 | `sheep` | A sheep farm with a full flock in its pen, at midday in summer (`sheep_farm.png`) |
 | `flip` | A horse farm, a brewery and a war stable placed plain and flipped, side by side |
 | `warcamp` | Six raiders and a company of 24 spearmen, the spearmen posted at the edge of a wood: pitching its camp at dusk (`warcamp_pitching`), asleep round the fire at night with the watch in a ring (`warcamp_night`); the raiders' camp the same night, its fire lit and their horses in its pen (`warcamp_riders`); the spearmen back in their line in the morning with the camp behind it (`warcamp_morning`); on its fifth day, fenced, with watchtowers and clutter (`warcamp_day5`); left behind, half rotted away (`warcamp_left`) |
@@ -187,7 +188,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 169 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 170 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -340,6 +341,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 144. Households with a cottage's needs met grow happy day by day; without water and warmth in winter, unhappy; a tavern near by keeps one content.
 145. A town of happy households grinds more at its mill than one of unhappy ones, draws more newcomers, and tiled houses pay more taxes.
 146. With no one left alive in a real game the town has fallen: the day kept, no more newcomers, its score its record; the table keeps the ten longest-held towns, longest first.
+147. Every house starts under thatch; a household happy a season with its cottage's needs met earns its house shingles - the wood carried there, a roofer's work - and no house reaches tiles without a kiln.
 
 ## Measured performance
 
