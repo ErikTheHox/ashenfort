@@ -20,7 +20,7 @@ sends `save::read`'s result, and a refused save puts the title menu back with th
 its title.
 
 `Esc` in the game (`Key::Cancel` in `Session::frame`) closes one thing at a time: the help, a
-watched cart, a picked company, a pinned card, the war panel, the town screen, the build list,
+watched cart and the white lines, a picked company, a pinned card, the war panel, the town screen, the build list,
 a wall draft, the goods overlay, the tool. With nothing left it sets `Session::game_menu`, and
 the window opens the game menu (`Screen::Playing`'s `menu`), pausing the game and drawing it
 still and dimmed (`menu::dim`) under the menu. The load list, the settings and the key list are
@@ -1395,3 +1395,12 @@ meat at milk's old daily rate. Honey is no longer food: out of `Cargo::EDIBLE`, 
 `READY_FOOD`, the houses' and markets' trades and the town hall's store; kept for the brewery,
 and shown in the top bar's other goods.
 
+
+## The white "who lives and works where" lines (2026-11-19)
+
+A click sets `Session::linked` (`Link::Building(i)` for a house or a workplace, `Link::Npc(id)`
+for the nearest visible villager within 6 px times `view()`). Each frame `Session::make_links`
+turns it into `Session::links`: segments in the world framebuffer's pixels (as floats, scaled
+by 2 when magnified). The window (`app.rs`) draws them with macroquad's `draw_line`, one physical
+pixel thin, after the world's texture and before the UI's, so the panels cover them. The
+headless `ui` scenario draws them one pixel thin into its shots (`ui_linked_*`).

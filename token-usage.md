@@ -1,7 +1,7 @@
 # Token usage
 
-Counted 2026-11-19 15:04 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
-sessions that worked in a `final-defense` folder, on every machine that has run the script,
+Counted 2026-11-19 16:42 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+sessions that worked in a `click-links` folder, on every machine that has run the script,
 covering 2026-11-15T11:26:35.790Z to 2026-11-19T15:04:27.793Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.

@@ -505,8 +505,8 @@ their line of text.
   a dot (keeps, on the pinned card only). Pinned it lists every good it can keep, to be set by a
   click; the good under the mouse is named under the grid with what the store does with it.
 - **A house**: grown-ups and children against its beds; "No food", "No water", "Cold" in red;
-  then its food, its water (if carried home) and its fuel as icons. Pinned, thin green lines run
-  from its door to where each of its people works (since 2026-11-18).
+  then its food, its water (if carried home) and its fuel as icons. Clicked, thin white lines run
+  from its door to each of its grown-ups (see *Who lives and works where*).
 - **A building site**: "Under construction", builders against how many it takes, how far built;
   "Waiting for wood" in red; then **Needed**: its wood and stone on the site against what it still
   takes ("4/10", red while short). Pinned, a star at its top right (since 2026-11-18): clicked,
@@ -1195,7 +1195,16 @@ the other goods water, hemp, hops, barley, hay, hides and iron ore, then leather
 tools, barrels, carts and horse carts. A table too tall for the screen is laid out in two columns. The third, at the
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). Placing a building shows
-no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go. A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
+no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go.
+
+**Who lives and works where** (2026-11-19): clicking a house or a workplace draws a white line,
+one screen pixel thin, from its door to each grown-up who lives or works there, wherever they are.
+Clicking any villager in sight draws the same lines from them to their home's door and their
+workplace's door (none for what they lack). The lines follow the people as they move; a second
+click on the same building, a click on open ground, or `Esc` clears them. (They replace the
+green house-to-work lines of 2026-11-18.)
+
+A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
 its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
 employs and what it makes, beside the list. After each building's name, how many of it stand, built or going up ("Smithy (2)").
