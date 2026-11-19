@@ -84,7 +84,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a chamber of war | The war panel: the war's figures, the spawn point, and every company (its size, order and whereabouts): a click on its name takes the view to it and picks it out, `REHIRE` fills it back to its size, `DISBAND` asks and a second click lets its soldiers go; `Esc` closes it |
 | Click a warehouse or storage yard | Its goods, and what it gathers and sends away; click a good's line to change that. `Esc` closes it |
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
-| Click a good in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
+| Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
 | With the wall or moat tool | Press where it starts, drag (or click) to where it ends; drag the markers (the middle one bends it); `Enter` or a click on it builds it; right click or `Esc` drops it; `F` turns its outside. The ends of every wall laid are remembered and shown as small blue squares: the cursor snaps to one within 12 px (filled while it does), to start or end a new length there - even on a wall still going up |
 | `T` | Mark the town hall (only until there is one) |
@@ -137,8 +137,8 @@ what they need themselves; anything you mark is built first. Point at a building
 lives or works there.
 
 The top bar shows people, children, houses, free beds, the homeless and newcomers on the road;
-below that every good in store against the room there is for it; at the right the speed buttons
-and the date.
+then the gold, the food, the arms and the other goods as groups (pointing at one lists its
+goods), and wood, stone, coal and iron; at the right the speed buttons and the date.
 
 ## Headless scenarios
 
@@ -169,7 +169,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `docks` | A fishery with its smokehouse on a pond, its deck along the bank: in summer nets drying before the hut, the smokehouse smoking, the catch on its racks, the boats moored or out (`dock_summer.png`); in winter the boats upturned on the shore (`dock_winter.png`) (`dokumentation/workshops/`) |
 | `workfloors` | The later work floors and layouts at work, kept in stock: the brewery's floor round its vats (two, and three: `brewery3`), the arrowsmith's lean-to with racks and bench (and with a test lane: `lane`), the mill's sack bay (the miller in and out of the door), the well's windlass, the smithy's yard beyond its forge (`smithy_beyond`), the bakery's oven at its side with its floor, the horse farm's pen with its gate (`stable`): `floors_<kind>_0.png` to `_2.png` (`dokumentation/workshops/`) |
 | `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker (a bowmen's garrison wants its armour), a tannery - two workers at each going round: `smiths_0.png` to `smiths_3.png`, `workshops_0.png` to `workshops_3.png` and `tannery_0.png` to `tannery_3.png`, a few seconds apart (`dokumentation/workshops/`, `dokumentation/hunting/`) |
-| `logistics` | The logistics center at work. First in a village of the villagers' own with more people than places, a center put up by the player: each hour of two days, its workers against those without work (and how many of those are homeless). Then in a small town four times over - its haulers on foot, with six hand carts, with six horse carts, with three of each - bringing wood in from a yard far out all day: each hour its workers and the wood brought in, and the loads on foot, by hand cart and by horse cart; a shot of its haulers on the way (`logistics_people`, `_carts`, `_horses`, `_all`) |
+| `logistics` | The logistics center at work. First in a town the villagers have founded on the generated map (`--size 4096` is quick), as in `settle`: on its tenth day the player puts up a center by the hall, with four carts and two horse carts; each hour of four days, whether it is built, its workers and what they are doing (carrying, going for a load, idle), the loads waiting, those without work (carrying, building) and the carts out. Then in a small town four times over - its haulers on foot, with six hand carts, with six horse carts, with three of each - bringing wood in from a yard far out all day: each hour its workers and the wood brought in, and the loads on foot, by hand cart and by horse cart; a shot of its haulers on the way (`logistics_people`, `_carts`, `_horses`, `_all`) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
@@ -183,7 +183,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 147 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 150 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -308,23 +308,31 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 116. A drain mill far out gets neither a house nor a barn beside it: its crew is there for a while only.
 117. Two groups within 140 px of each other at dusk camp as one: the group nearer the map's edge walks to the other's camp; a group far off camps alone; in the morning all go on.
 118. The homeless pitch tents, two to a tent, round fires beyond the town's edge and sleep in them, still counted homeless; with nobody left, the tents and fires are taken down by the second noon.
-119. The jobless and the homeless fill the logistics center's six places.
-120. The logistics center's haulers bring wood in all day on foot with no carts, by hand cart with six, by horse cart with six, by both with three of each - nearly every load by what there is - and carts bring more in.
+119. The jobless and the homeless build the logistics center and then fill its six places; those hired leave the building to the others.
+120. The logistics center's haulers bring wood in all day on foot with no carts, by hand cart with six, by horse cart with six, by both with three of each - nearly every load by what there is - and carts bring more in; horse carts with no horses keep nobody walking back for them, the haulers carry on foot.
 121. A fishery set down by a lake facing away from it turns its pier to the water, lays its deck over the water along the edge both ways from the pier, and lifts it when pulled down.
 122. Zooming out keeps the pixels: the wheel steps 4, 2, 1 screen pixels to a world pixel, then 1:2 to 1:8, each step twice the world across, the spot under the mouse kept; a change of the pixel size or the finest allowed keeps the step.
-123. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within a week.
-124. A store's site finished with wood left over counts that wood, and pulled down takes no more than that with it.
+123. Every good has one place in the top bar: on its own (wood, stone, coal, iron), in the food, in the arms, or among the other goods.
+124. Weapons before armour: for a spearmen's garrison alone a weaponsmith's makes spears first, then shields, and no mail till the stores hold 10 weapons.
+125. A forester's hut fells two days, setting no saplings, then plants a day round the spots felled, felling nothing; with the stores full of wood it plants on a felling day too.
+126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within a week.
+127. A store's site finished with wood left over counts that wood, and pulled down takes no more than that with it.
 
 ## Measured performance
 
-Development machine (24 threads), `--scenario bench`, 10,290 villagers on the 8192×8192 map,
-paced at speed ×8:
+Development machine (24 threads), `--scenario bench` on the 16,384 px map, paced at speed ×8,
+daytime (2,400 ticks), 2026-11-19 (`dokumentation/performance-plan.md`). The bench runs as the
+window does: no tick waits for the fields, and with the screen on the town's middle at 1:1 the
+villagers off it are stepped every 8th tick. `FD_HOUSES=n` sets the town's size (2,000 houses,
+about 10,000 people, by default); `FD_LOD=0` steps everyone every tick.
+
+| Villagers | Tick, mean (median) | With `FD_LOD=0` | Before the plan |
+|---|---|---|---|
+| 10,400 | 1.8 ms (1.4) | 3.2 ms (2.8) | 6.8 ms (5.7) |
+| 30,900 | 4.1 ms (3.6) | 8.4 ms (8.1) | 21.0 ms (19.0) |
 
 | | |
 |---|---|
-| Simulation tick | mean 1.05 ms, 99th percentile 4.2 ms, worst 65 ms (once, at set-up) |
-| Needed at ×8 and 60 fps | 2.7 ticks per frame |
-| Frame at 480×270 | 5–7 ms depending on zoom (smoke is the largest part) |
-| Frame at each wheel step, 1080p (2026-11-18, the Linux VM's 4 threads) | 4 ms at 480×270 (in), 9 ms at 960×540, 32 / 30 / 27 / 36 ms at 1920×1080, 1:1 to 1:8 (the ground pass is most of it, on all cores) |
-| Map generation | about 2 s |
-| Map-wide flow field | about 450 ms, on a background thread, every 30 s of game time |
+| Needed at ×8 and 60 fps | 2.7 ticks per frame, after drawing it (9-12 ms at 480×270) |
+| Map generation | about 35-40 s |
+| Map-wide flow field | about 2.2 s, on the fields' own threads, every 1,800 ticks |

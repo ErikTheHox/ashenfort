@@ -293,6 +293,11 @@ pub struct World {
     /// found out the next time the chunk is searched), and on the whole map.
     pub chunk_stones: Vec<u16>,
     pub stones_left: u32,
+    /// Where the stones lie in each chunk, listed the first time it is
+    /// searched (`Game::find_stones`) so it is not scanned pixel by pixel
+    /// again; stones picked up or built over drop out as they are found.
+    #[serde(skip)]
+    pub stone_lists: Vec<Option<Vec<(u16, u16)>>>,
     /// The lie of the land: a height 0..=255 for every RELIEF_CELL square,
     /// for shading slopes and for where snow settles first.
     pub relief: Vec<u8>,
@@ -755,6 +760,7 @@ impl World {
             chunk_dirty: vec![false; chunks],
             chunk_crop: vec![false; chunks],
             chunk_stones: vec![0; chunks],
+            stone_lists: Vec::new(),
             stones_left: 0,
             relief: vec![0; (size / RELIEF_CELL) * (size / RELIEF_CELL)],
             seed: 0,
@@ -1091,8 +1097,12 @@ impl World {
         let i = self.idx(x, y);
         if self.cover[i] == C_NONE && self.canopy[i] == 0 && can_build(self.ground[i]) {
             self.cover[i] = C_STONES;
-            self.chunk_stones[(y / CHUNK) * (self.size / CHUNK) + x / CHUNK] += 1;
+            let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
+            self.chunk_stones[c] += 1;
             self.stones_left += 1;
+            if let Some(Some(list)) = self.stone_lists.get_mut(c) {
+                list.push((x as u16, y as u16));
+            }
         }
     }
 
@@ -1700,6 +1710,23 @@ impl World {
 
     /// Wear left by one footstep: the two-by-two pixels under the foot, and a
     /// little on the ring of pixels round them.
+    /// `times` footsteps at once, as one (a step standing for several, off screen).
+    pub fn footstep_times(&mut self, x: i32, y: i32, times: u8) {
+        if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
+            return;
+        }
+        let (x, y) = (x as usize - 1, y as usize - 1);
+        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            self.add_wear(x + dx, y + dy, WEAR_STEP.saturating_mul(times));
+        }
+        for k in 0..2 {
+            self.add_wear(x - 1, y + k, WEAR_SPILL.saturating_mul(times));
+            self.add_wear(x + 2, y + k, WEAR_SPILL.saturating_mul(times));
+            self.add_wear(x + k, y - 1, WEAR_SPILL.saturating_mul(times));
+            self.add_wear(x + k, y + 2, WEAR_SPILL.saturating_mul(times));
+        }
+    }
+
     pub fn footstep(&mut self, x: i32, y: i32) {
         if x < 2 || y < 2 || x as usize >= self.size - 1 || y as usize >= self.size - 1 {
             return;

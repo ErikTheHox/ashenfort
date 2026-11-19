@@ -386,7 +386,7 @@ pub fn run(args: &Args) {
             shot(&game, &mut renderer, c, c, 4, "look_winter_noon_z4", &args.out);
         }
         "life" => life(&mut renderer, args),
-        "logistics" => logistics(&mut renderer, args),
+        "logistics" => logistics(&mut game, &mut renderer, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
         "menus" => {
@@ -1385,36 +1385,56 @@ fn close(game: &Game, renderer: &mut Renderer, x: f32, y: f32, name: &str, out: 
 /// haulers on foot, with hand carts only, with horse carts only, and with
 /// both - each hour how many work there and how many are without work, and
 /// what its haulers carry and with what.
-fn logistics(renderer: &mut Renderer, args: &Args) {
+fn logistics(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     let hour = DAY_TICKS / 24;
-    // A village of the villagers' own, a center put up by the player.
-    let mut game = Game::with_world(World::blank(1024), args.seed);
+    // A town of the villagers' own on the generated map, as in `settle`; on
+    // its tenth day the player puts up a center by the hall, with carts.
+    let c = args.size as f32 / 2.0;
     game.stand_in = true;
-    build_village(&mut game, 512.0, 512.0);
-    while game.clock.day() < 3 {
+    let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+    while game.clock.day() < 10 {
         game.tick();
     }
-    game.add_settlers(16);
-    let center = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: 600.5, y: 470.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE);
-    println!("village: logistics center {center}");
-    for h in 0..48 {
+    let hall = game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or((c, c), |b| (b.pose.x, b.pose.y));
+    let spot = (0..400).map(|k| (k / 20, k % 20)).map(|(r, a)| {
+        let (s, co) = (a as f32 * 0.314).sin_cos();
+        Pose { mirror: false, span: 0, kind: Kind::Logistics, x: (hall.0 + co * (60.0 + r as f32 * 12.0)).floor() + 0.5, y: (hall.1 + s * (60.0 + r as f32 * 12.0)).floor() + 0.5, dx: 0.0, dy: 1.0 }
+    }).find(|p| game.check_place(p).is_ok());
+    let Some(pose) = spot else {
+        println!("town: no room for a logistics center");
+        return;
+    };
+    let center = game.place(pose).unwrap_or(NONE);
+    println!("town on day {}: {} villagers; logistics center {center} at ({:.0}, {:.0})", game.clock.day(), game.villagers(), pose.x, pose.y);
+    let mut put = false;
+    for h in 0..96 {
         for _ in 0..hour {
             game.tick();
         }
-        let c = game.census();
-        let b = game.buildings.get(center as usize).and_then(|b| b.as_ref());
+        let Some(built) = game.buildings.get(center as usize).and_then(|b| b.as_ref()).map(|b| b.built) else { break };
+        if built && !put {
+            game.put(center, Cargo::Carts, 4);
+            game.put(center, Cargo::HorseCarts, 2);
+            put = true;
+        }
+        let b = game.buildings[center as usize].as_ref().unwrap();
         let day = game.clock.day();
-        let homeless = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE && n.home == NONE).count();
-        let away = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE && n.on_the_way()).count();
+        let census = game.census();
+        let haulers: Vec<_> = game.npcs.iter().filter(|n| n.job == center).collect();
+        let carrying = haulers.iter().filter(|n| n.carry > 0).count();
+        let fetching = haulers.iter().filter(|n| n.carry == 0 && n.site != NONE).count();
+        let idle = haulers.iter().filter(|n| n.carry == 0 && n.site == NONE).count();
+        let jobless_carrying = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == NONE && n.carry > 0).count();
+        let loads: u32 = game.hauls.iter().map(|h| h.loads as u32).sum();
         println!(
-            "  day {} {:02}:00  center workers {}/{}  without work {} (building {}, carrying {}, homeless {homeless}, on the way in {away})",
-            day,
+            "  day {day} {:02}:00  {} center workers {}/{}: carrying {carrying}, going for a load {fetching}, idle {idle}  |  hauls waiting {loads} loads  |  without work {} (carrying {jobless_carrying}, building {})  carts out {:?}",
             (h + 1) % 24,
-            b.map_or(0, |b| b.workers),
+            if b.built { "built" } else { "site " },
+            b.workers,
             Kind::Logistics.jobs(),
-            c.no_job,
-            c.building,
-            c.carrying
+            census.no_job,
+            census.building,
+            game.carts_out
         );
     }
 
@@ -1824,7 +1844,9 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
     let (mut houses, mut farms, mut pits) = (0, 0, 0);
     // Rings of houses, a fire pit every so often, farms beyond.
     let mut radius = 50.0;
-    while houses < 2000 && radius < 900.0 {
+    // (FD_HOUSES sets the town's size: 2,000 houses, about 10,000 people, by default.)
+    let want: u32 = std::env::var("FD_HOUSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
+    while houses < want && radius < 4000.0 {
         let count = (std::f32::consts::TAU * radius / 22.0) as u32;
         for k in 0..count {
             let angle = k as f32 / count as f32 * std::f32::consts::TAU + radius * 0.37;
@@ -1861,6 +1883,12 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
 
     // Paced like real play at the top speed, so background work has the same
     // time to finish as it would in the game.
+    // (And, as in the window, a tick never waits for the background fields;
+    // and with the screen on the town's middle at 1:1, those off it are
+    // stepped as the window steps them.)
+    game.never_wait = true;
+    game.lod = std::env::var("FD_LOD").map_or(true, |v| v != "0");
+    game.view = Some(crate::sim::View::of(cx, cy, 480.0, 270.0, 1));
     let total = if args.ticks == 0 { DAY_TICKS as u64 } else { args.ticks };
     let pace = std::time::Duration::from_secs_f64(1.0 / (TICKS_PER_SEC * SPEEDS[SPEEDS.len() - 1]) as f64);
     let mut times: Vec<f64> = Vec::with_capacity(total as usize);
@@ -1956,6 +1984,21 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
+    // The arms and the other goods: each a group in the top bar, pointed at
+    // (found by moving the mouse along the bar).
+    let (mut probe, mut probe_ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    let mut groups: Vec<(i32, Vec<Cargo>)> = Vec::new();
+    for mx in (100..400).step_by(3) {
+        session.frame(&Input { mx, my: 8, ..Default::default() }, 0.0, &mut probe, &mut probe_ui);
+        if let Some(goods) = session.top_goods.borrow().clone().filter(|g| g.len() > 1 && g[0] != Cargo::Food)
+            && !groups.iter().any(|(_, g)| *g == goods)
+        {
+            groups.push((mx, goods));
+        }
+    }
+    for ((mx, _), name) in groups.iter().zip(["top_arms", "top_goods"]) {
+        snap(&mut session, Input { mx: *mx, my: 8, ..Default::default() }, name);
+    }
     // The town plan under the hall's pinned card, even and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");

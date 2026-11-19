@@ -142,6 +142,9 @@ pub const FAR_REFRESH_TICKS: u64 = 1800;
 pub const FAR_INSTALL_DELAY: u64 = 1200;
 /// Most windowed fields rebuilt per refresh round.
 pub const HUB_FIELDS_PER_ROUND: usize = 96;
+/// Of those, at most HUB_FIELDS_IN_TURN a round that only feet have changed since (roads worn):
+/// those whose ground changed (a building placed) come first and are not limited by it.
+pub const HUB_FIELDS_IN_TURN: usize = 8;
 /// A straight chord replaces a grid path when it costs at most this factor more.
 pub const CHORD_SLACK: f32 = 1.05;
 
@@ -521,6 +524,10 @@ pub const LEATHER_KEEP: u32 = 20;
 pub const LEATHER_WOUNDS: u8 = 1;
 pub const IRON_WOUNDS: u8 = 3;
 pub const KIT_STOCK: u32 = 20;
+/// No armour (mail, leather armour) is made till the stores hold this many
+/// weapons - spears, swords and bows together - unless there are soldiers
+/// already and more than one workshop making weapons (since 2026-11-18).
+pub const ARMOUR_AFTER_WEAPONS: u32 = 10;
 /// A garrison houses and recruits up to GARRISON_SIZE soldiers; a bowman
 /// carries up to ARROWS_CARRIED arrows.
 pub const GARRISON_SIZE: u32 = 60;
@@ -1141,6 +1148,14 @@ pub const COMMUTE_GAIN: f32 = 60.0;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
 pub const PLANT_TICKS: u32 = 200;
+/// A forester's hut fells for FELL_DAYS days, then plants for one: on that
+/// day its foresters set PLANT_CLUSTER saplings round each spot felled
+/// lately (since 2026-11-18; before, a sapling at every stump as it fell).
+pub const FELL_DAYS: u32 = 2;
+pub const PLANT_CLUSTER: u32 = 3;
+/// From one spot a forester walks straight on to the next within this; a
+/// spot further off it goes to by way of the hut.
+pub const PLANT_HOP: f32 = 60.0;
 /// Canopy pixels that make one unit of wood when land is cleared for a
 /// building site or a field.
 pub const CANOPY_PER_WOOD: u32 = 30;
@@ -1246,3 +1261,16 @@ pub const MAX_SMOKE: usize = 4000;
 /// Q and E turn a building in hand smoothly, TURN_SPEED radians a second
 /// (about a quarter turn).
 pub const TURN_SPEED: f32 = 1.6;
+
+/// Of each frame, at most this many milliseconds are spent ticking the game; when more are owed
+/// the game runs slower instead of the frame rate dropping.
+pub const TICK_BUDGET_MS: f32 = 8.0;
+
+/// A farm looks at its calendar every FARM_CALENDAR_SPREAD rounds of 20 ticks, at its own turn,
+/// so a new day's sweeps are spread out rather than all begun in one tick.
+pub const FARM_CALENDAR_SPREAD: u64 = 4;
+
+/// Off screen a villager only walking or idling is stepped every LOD_OFF_SCREEN ticks, that many
+/// ticks' worth at once; LOD_MARGIN world pixels round the screen count as on it.
+pub const LOD_OFF_SCREEN: u64 = 8;
+pub const LOD_MARGIN: f32 = 48.0;

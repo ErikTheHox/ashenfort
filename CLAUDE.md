@@ -4,6 +4,21 @@ A top-down, extremely pixelated, gritty end-of-the-world city builder in Rust. T
 on Windows; development runs in WSL on the owner's machine and on a Linux VM. The full
 documentation is in `dokumentation/` (start at `dokumentation/README.md`).
 
+## What the game is for (the owner, 2026-11-18)
+
+The city builds itself; the player is the commander in chief who places the defences and raises
+the army. The town must **grow faster than the player can follow** - large waves of newcomers,
+sites marked and built by the villagers on their own - until defending it is all he can keep up
+with. Walls and defences are therefore quick to place and reshape, at a massive scale. The game
+**scales to the limit of the machine** (the owner's is a 24-thread PC; the agents' VMs have 4
+cores - measure there, but build for many cores). If a figure in `config.rs` holds growth back,
+say so.
+
+**Lie wherever it cannot be seen.** Accuracy goes before frame rate: what is off screen or too
+small to see when zoomed out may be worked out less often, in bulk, or as figures in a table, as
+long as nothing on screen gives the trick away and outcomes stay right on average
+(`dokumentation/performance-plan.md`).
+
 ## Working rules (the owner's)
 
 - **Done means merged.** When an agent finishes a task it merges its branch into `main` and
@@ -42,8 +57,9 @@ documentation is in `dokumentation/` (start at `dokumentation/README.md`).
   change. Screenshots go in a folder per topic with a README.
 - **Ask before large changes**, with recommended answers first; then build in phases and commit
   each. Be direct and brief in replies.
-- **Nothing teleports.** Villagers, carts, horses, boats and goods all travel; goods are carried
-  to where they are used (`haul::supplies`). Check every change for jumps.
+- **Nothing visibly teleports.** On screen, villagers, carts, horses, boats and goods all travel;
+  goods are carried to where they are used (`haul::supplies`). Check every change for jumps the
+  player could see. Off screen anything may be shortened (see "Lie wherever it cannot be seen").
 - **The owner's shell is WSL** (`erik@DESKTOP-2D236R8`). Give one command per message and say
   which machine it runs on. Never print or write tokens.
 

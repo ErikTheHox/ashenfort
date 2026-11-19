@@ -329,19 +329,25 @@ impl Game {
                     if world.chunk_stones[c] == 0 {
                         continue;
                     }
-                    let (x0, y0) = (kx as usize * CHUNK, ky as usize * CHUNK);
-                    let mut any = false;
-                    for y in y0..y0 + CHUNK {
-                        for x in x0..x0 + CHUNK {
-                            if world.cover[world.idx(x, y)] != C_STONES {
-                                continue;
-                            }
-                            any = true;
-                            let spot = (x as f32 + 0.5, y as f32 + 0.5);
-                            let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
-                            if best.is_none_or(|(best_d, _)| d < best_d) && field.reaches(spot.0, spot.1) {
-                                best = Some((d, spot));
-                            }
+                    // The chunk's stones, listed once (then kept up to date).
+                    if world.stone_lists.len() != world.chunk_stones.len() {
+                        world.stone_lists = vec![None; world.chunk_stones.len()];
+                    }
+                    if world.stone_lists[c].is_none() {
+                        let (x0, y0) = (kx as usize * CHUNK, ky as usize * CHUNK);
+                        let list = (y0..y0 + CHUNK).flat_map(|y| (x0..x0 + CHUNK).map(move |x| (x, y))).filter(|&(x, y)| world.cover[world.idx(x, y)] == C_STONES).map(|(x, y)| (x as u16, y as u16)).collect();
+                        world.stone_lists[c] = Some(list);
+                    }
+                    let cover = &world.cover;
+                    let size = world.size;
+                    let list = world.stone_lists[c].as_mut().unwrap();
+                    list.retain(|&(x, y)| cover[y as usize * size + x as usize] == C_STONES);
+                    let any = !list.is_empty();
+                    for &(x, y) in list.iter() {
+                        let spot = (x as f32 + 0.5, y as f32 + 0.5);
+                        let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
+                        if best.is_none_or(|(best_d, _)| d < best_d) && field.reaches(spot.0, spot.1) {
+                            best = Some((d, spot));
                         }
                     }
                     if !any {
@@ -452,7 +458,7 @@ impl Game {
     /// Brings down the tree at a point, and with `replant` - a forester's
     /// way - sets a sapling at the stump. Returns the wood it gives, by how
     /// much crown came down: none if there was nothing big enough.
-    pub(super) fn fell(&mut self, x: f32, y: f32, replant: bool) -> u8 {
+    pub(super) fn fell(&mut self, x: f32, y: f32) -> u8 {
         // A tree is only its crown's pixels, and the axe lands near the edge
         // of it. So the whole crown is found first: its middle is the leafy
         // point near by deepest from open ground (no crown is wider than 7),
@@ -510,9 +516,6 @@ impl Game {
         }
         if cleared < 5 {
             return 0;
-        }
-        if replant {
-            self.plant_sapling(cx, cy);
         }
         ((cleared * WOOD_PER_TREE as u32 + TREE_PIXELS / 2) / TREE_PIXELS).clamp(1, WOOD_CARRY as u32) as u8
     }
@@ -602,13 +605,47 @@ impl Game {
 
     /// Sets a sapling, if the ground is free. It shows at once as a speck of
     /// green and takes TREE_GROW_DAYS to become a tree.
+    /// Each morning, a forester's hut chooses the day's work: FELL_DAYS days
+    /// felling, then a day planting the ground felled (staggered from hut to
+    /// hut) - planting instead while the wood would have nowhere to go (the
+    /// stores full of wood, or those within STORE_REACH of the hut), felling
+    /// instead while the town has under half the wood it aims for, or there
+    /// is nothing to plant.
+    pub(super) fn plan_forestry(&mut self) {
+        use super::npc::Cargo::Wood;
+        let day = self.clock.day();
+        let full = self.wood >= self.capacity(Wood);
+        let short = self.wood < self.target(super::plan::Aim::Good(Wood)) / 2;
+        let huts: Vec<(usize, bool)> = (0..self.buildings.len())
+            .filter_map(|i| self.buildings[i].as_ref().filter(|b| b.built && b.kind() == super::building::Kind::Woodcutter).map(|b| (i, b)))
+            .map(|(i, hut)| {
+                let near = self.stores.iter().filter_map(|&s| self.buildings[s as usize].as_ref()).filter(|s| (s.pose.x - hut.pose.x).hypot(s.pose.y - hut.pose.y) < STORE_REACH);
+                let mut near = near.peekable();
+                (i, near.peek().is_some() && near.all(|s| s.goods[Wood as usize] >= s.room(Wood as usize)))
+            })
+            .collect();
+        for (i, near_full) in huts {
+            let b = self.buildings[i].as_mut().unwrap();
+            let turn = (day + b.serial).is_multiple_of(FELL_DAYS + 1);
+            b.planting = !b.trail.is_empty() && !short && (turn || full || near_full);
+        }
+    }
+
+    /// The nearest spot a forester's hut felled lately, to plant again.
+    pub(super) fn plant_spot(&self, hut: u16, from: (f32, f32)) -> Option<(f32, f32)> {
+        let b = self.buildings.get(hut as usize)?.as_ref()?;
+        let d = |&(x, y): &(u16, u16)| (x as f32 - from.0).hypot(y as f32 - from.1);
+        b.trail.iter().min_by(|a, b| d(a).total_cmp(&d(b))).map(|&(x, y)| (x as f32 + 0.5, y as f32 + 0.5))
+    }
+
     pub(super) fn plant_sapling(&mut self, x: i32, y: i32) -> bool {
         let w = &self.world;
         if !w.inside(x, y) {
             return false;
         }
         let i = w.idx(x as usize, y as usize);
-        if w.canopy[i] != 0 || w.cover[i] != C_NONE || w.wear[i] != 0 || is_water(w.ground[i]) {
+        // (Not on a path; ground walked over now and then will do.)
+        if w.canopy[i] != 0 || w.cover[i] != C_NONE || w.wear[i] >= WEAR_TRAMPLED || is_water(w.ground[i]) {
             return false;
         }
         self.world.plant(x as f32 + 0.5, y as f32 + 0.5, 1.0);
@@ -617,14 +654,15 @@ impl Game {
     }
 
     /// Daily: saplings grow, a little every few days, until they are trees.
-    /// One that has been built over, sown or trodden down is gone.
+    /// One that has been built over, sown or worn into a path is gone (a
+    /// forester passing through its planting does not kill it).
     pub(super) fn grow_saplings(&mut self) {
         let day = self.clock.day() as i32;
         let mut saplings = std::mem::take(&mut self.saplings);
         saplings.retain(|&(x, y, planted)| {
             let age = day - planted;
             let i = self.world.idx(x as usize, y as usize);
-            if self.world.cover[i] != C_NONE || self.world.wear[i] > WEAR_TRAMPLED {
+            if self.world.cover[i] != C_NONE || self.world.wear[i] > WEAR_DIRT {
                 self.world.canopy[i] = 0;
                 return false;
             }

@@ -114,3 +114,50 @@ bench before the next.
    30,000 at x8, if the first costs too much.
 3. **The order.** Recommended 1 -> 2 -> 3 -> 4: the cheap wins first, and the parallel step last
    because it is the biggest change and gains the most once the rest is lean.
+
+## Phase 1 built (2026-11-18)
+
+Measured at 10,400 villagers (bench, paced as x8): mean tick 6.8 -> 5.1 ms, median 5.7 -> 4.5,
+p99 17.6 -> 15.4, worst 640 -> 153 ms. About 1.3x, less than hoped: what is left is the
+villagers walking (wear underfoot) and the children's play, which phases 2 and 3 take on.
+- Per-tick figures (`edible`, the stores' room, the markets' food) counted once a tick;
+  `stock()` without building an array each call; a gang's meeting point once per spell; each
+  chunk's stones listed once.
+- A frame ticks for at most `TICK_BUDGET_MS` (8 ms).
+- In the window no tick waits for the fields (`never_wait`); the fields on a pool of their own.
+- At most 8 fields a round rebuilt only for wear; those whose ground changed always.
+- The worst ticks found: the farms' sweeps all beginning on one tick at midnight (now spread over
+  their own turns and run on every core), the cost refresh every 120 ticks (40-50 ms; next).
+
+## Phases 2 and 3 built (2026-11-19)
+
+Bench, daytime: 10,400 villagers 1.8 ms a tick (median 1.4) - 3.8x the start; 30,900 villagers
+4.1 ms (median 3.6) - 5.1x. Without the off-screen stepping (`FD_LOD=0`) 3.2 and 8.4 ms. At
+this rate 100,000 would take about 13 ms: phase 4 (all cores) and villagers off screen kept as
+rows in a table (lie 1 carried further) are next.
+- **Dozing (phase 2):** at home or in a tent by night, chatting, waiting out a pause - nothing
+  worked out until the tick they wake, or anything changes their state (`Npc::doze`). Over a
+  whole day this gained only about 1%: the sleepers were already cheap.
+- Workmates numbered every 20 ticks, not every tick (it sorted everyone each tick).
+- **Off screen and zoomed out (phase 3):** a villager only walking, playing, idling, at home or
+  chatting is stepped every `LOD_OFF_SCREEN` (8) ticks off screen, every 2-8 on screen zoomed
+  out from 1:4, standing for the ticks between (`Npc::lod`, `Game::lod_period`, `View`): walking
+  that far along the path, drifting that far, timers and turns counted through. Anyone at work
+  is stepped every tick, so nothing is made slower. Their footsteps every 2 px at twice the wear.
+  Children unseen re-aim for their gang every 120 ticks only. On in the window and the bench
+  (`Game::lod`), off in tests.
+- Markets listed once a tick; the stores' room counted over the stores only.
+
+## The owner's answers (2026-11-18)
+
+- **Determinism:** allow it in the game - outcomes the same on average, the off-screen lies
+  depending on the camera; headless tests count as "nothing on screen" and wait for fields, so
+  they stay exactly reproducible.
+- **Target:** 100,000 villagers at x8, 60 fps, on 16 cores.
+- **Order:** 1 quick fixes, 2 sleepers, 3 off screen, 4 all cores; each merged and measured.
+- **Growth (asked after phase 1):** the town grows on its own by about **7% a day** - 50 people to
+  100,000 in ~110 days (about 1.5 hours at x8): arrivals scale with the town in large waves, the
+  homeless go to tent cities instead of stopping arrivals, and villagers start as many sites as
+  the newcomers need. Built after the performance phases 2 and 3.
+  The check against it (the owner, 2026-11-18): **while too many of the dead are near the town,
+  no newcomers come** - a town that cannot hold its ground dies a slow, painful death.

@@ -313,6 +313,16 @@ pub struct Npc {
     /// are turned toward meanwhile.
     pub chat_until: u64,
     pub look: (f32, f32),
+    /// Asleep, chatting, waiting: nothing to do until this tick, while still
+    /// in this state - the tick passes them by (`step_npc`). Anything that
+    /// changes their state wakes them.
+    #[serde(skip)]
+    pub doze: Option<(u64, State)>,
+    /// How many ticks this step stands for (`Game::lod_period`): off screen,
+    /// or too small to see zoomed out, a villager only walking, playing or
+    /// idling is stepped every few ticks, that many ticks' worth at once.
+    #[serde(skip)]
+    pub lod: u8,
     /// Moving into a house just built, with a bundle of belongings.
     pub bundle: bool,
     /// What a hauler pulls: 0 nothing, 1 a cart, 2 a horse cart.
@@ -383,6 +393,8 @@ impl Npc {
             back: State::Wait,
             chat_until: 0,
             look: (x, y),
+            doze: None,
+            lod: 1,
             bundle: false,
             cart: 0,
             mine_cart: NONE,
@@ -534,16 +546,27 @@ impl Game {
         if now.t >= now.wake && now.t < now.sleep - CAMP_LOOK {
             self.camps.retain(|c| c.people > 0);
         }
-        // (Each one's place among their workmates, while they can all be seen.)
-        let mut staff: Vec<(u16, u32, usize)> = self.npcs.iter().enumerate().filter(|(_, n)| n.job != NONE).map(|(i, n)| (n.job, n.id, i)).collect();
-        staff.sort_unstable();
-        for k in 0..staff.len() {
-            let rank = if k > 0 && staff[k - 1].0 == staff[k].0 { self.npcs[staff[k - 1].2].rank.saturating_add(1) } else { 0 };
-            self.npcs[staff[k].2].rank = rank;
+        // (Each one's place among their workmates, while they can all be seen
+        // - counted every 20 ticks: a sort of everyone is not worth doing every tick.)
+        if now.tick.is_multiple_of(20) {
+            let mut staff: Vec<(u16, u32, usize)> = self.npcs.iter().enumerate().filter(|(_, n)| n.job != NONE).map(|(i, n)| (n.job, n.id, i)).collect();
+            staff.sort_unstable();
+            for k in 0..staff.len() {
+                let rank = if k > 0 && staff[k - 1].0 == staff[k].0 { self.npcs[staff[k - 1].2].rank.saturating_add(1) } else { 0 };
+                self.npcs[staff[k].2].rank = rank;
+            }
         }
         let mut npcs = std::mem::take(&mut self.npcs);
         let mut i = 0;
         while i < npcs.len() {
+            // Off screen, or too small to see: only on their turn, standing
+            // for the ticks between (`lod_period`).
+            let k = self.lod_period(&npcs[i]);
+            if k > 1 && !(now.tick + npcs[i].id as u64).is_multiple_of(k) {
+                i += 1;
+                continue;
+            }
+            npcs[i].lod = k as u8;
             if self.step_npc(&mut npcs[i], &now) {
                 i += 1;
             } else {
@@ -649,11 +672,15 @@ impl Game {
     }
 
     /// Where a logistics hauler with no cart gets one: its center while that
-    /// has any, else the nearest store with a hand cart (one taken off by a
-    /// hauler gone to other work and left where its load was delivered).
+    /// has one to take - a hand cart, or a horse cart with a horse fed today
+    /// to draw it (a horse cart with no horse would bring the hauler back for
+    /// it again and again) - else the nearest store with a hand cart (one
+    /// taken off by a hauler gone to other work and left where its load was
+    /// delivered).
     fn cart_for(&self, n: &Npc) -> Option<u16> {
         let has = |i: u16, c: Cargo| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.goods[c as usize] > 0);
-        if has(n.job, Cargo::Carts) || has(n.job, Cargo::HorseCarts) {
+        let drawn = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed);
+        if has(n.job, Cargo::Carts) || (drawn && has(n.job, Cargo::HorseCarts)) {
             return Some(n.job);
         }
         let d = |i: u16| self.buildings[i as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).hypot(b.pose.y - n.y));
@@ -814,7 +841,7 @@ impl Game {
         }
         n.timer -= 1;
         if n.timer == 0 {
-            let wood = self.fell(n.tx, n.ty, false);
+            let wood = self.fell(n.tx, n.ty);
             let trees = self.trees_on(cx, cy);
             let c = &mut self.camps[k];
             (c.logs, c.trees) = (c.logs.saturating_add(wood), trees);
@@ -905,6 +932,13 @@ impl Game {
         if n.state == State::Gone {
             return false;
         }
+        // Dozing: nothing to do yet, so nothing is worked out.
+        if let Some((until, state)) = n.doze {
+            if now.tick < until && n.state == state {
+                return n.hunger < STARVE_DAYS;
+            }
+            n.doze = None;
+        }
         let o = n.stagger();
         let phase = if now.t < now.wake + o || now.t >= now.sleep + n.bedtime() {
             Phase::Night
@@ -913,7 +947,11 @@ impl Game {
         } else {
             Phase::Evening
         };
-        let my_turn = (now.tick + n.id as u64).is_multiple_of(20);
+        // (A step standing for several ticks counts as a turn if one fell among them.)
+        let k = n.lod.max(1) as u64;
+        let at = now.tick + n.id as u64;
+        let crossed = move |every: u64| if k == 1 { at.is_multiple_of(every) } else { at / every != at.saturating_sub(k) / every };
+        let my_turn = if k == 1 { (now.tick + n.id as u64).is_multiple_of(20) } else { crossed(20) };
         // The guards on the night shift are up when everyone else is abed.
         let watch = self.hall == Some(n.job) && night_shift(n, night_of(&self.clock));
         // Nobody walks the roads by night: far from the village, they camp.
@@ -940,6 +978,8 @@ impl Game {
             State::Chat | State::Cheer => {
                 if now.tick >= n.chat_until {
                     n.state = n.back;
+                } else {
+                    n.doze = Some((n.chat_until, n.state));
                 }
             }
             State::Rest => {
@@ -953,11 +993,15 @@ impl Game {
             State::Home => {
                 if (phase != Phase::Night || watch) && my_turn {
                     self.decide(n, phase, now.day);
+                } else if phase == Phase::Night && !watch {
+                    n.doze = Some((now.tick + ticks_to(now.t, now.wake + o), State::Home));
                 }
             }
             State::Tent => {
                 if phase != Phase::Night && my_turn {
                     self.decide(n, phase, now.day);
+                } else if phase == Phase::Night {
+                    n.doze = Some((now.tick + ticks_to(now.t, now.wake + o), State::Tent));
                 }
             }
             State::Porch => {
@@ -989,7 +1033,9 @@ impl Game {
                 // Re-aimed on arrival (after a breath), and every so often on
                 // the way, so the gang moves as one as its meeting point wanders.
                 let arrived = self.drift(n, 1.6);
-                if (arrived && (now.tick + n.id as u64).is_multiple_of(8)) || (now.tick + n.id as u64).is_multiple_of(30) {
+                // (Unseen, a gang's children stand where they last ran to and
+                // re-aim only now and then: nobody watches them play.)
+                if if k == 1 { (arrived && crossed(8)) || crossed(30) } else { crossed(120) } {
                     self.pick_play_spot(n);
                 }
                 if my_turn && ((phase == Phase::Evening && n.fed_day != now.day) || (phase == Phase::Day && n.job != NONE)) {
@@ -998,7 +1044,11 @@ impl Game {
                 }
             }
             State::Wait => {
-                if n.timer > 0 {
+                if n.timer > 1 {
+                    // (The wait slept through: woken on its last tick, as counted down.)
+                    n.doze = Some((now.tick + n.timer as u64 - 1, State::Wait));
+                    n.timer = 1;
+                } else if n.timer > 0 {
                     n.timer -= 1;
                 } else {
                     self.decide(n, phase, now.day);
@@ -1030,7 +1080,7 @@ impl Game {
             State::Loiter => {
                 // A pause before setting off for a new spot.
                 if n.timer > 0 {
-                    n.timer -= 1;
+                    n.timer = n.timer.saturating_sub(k as u32);
                 } else {
                     self.drift(n, 0.5);
                 }
@@ -1290,7 +1340,7 @@ impl Game {
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
-            Kind::Woodcutter => self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood)),
+            Kind::Woodcutter => b.planting || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
             // Hunters hunt all year - and stop while the lodge has more meat
@@ -1795,9 +1845,10 @@ impl Game {
         // A starred site calls before anything - even away from another
         // errand, unless that is a starred site already.
         let star = self.star_errand(n).filter(|&(_, load)| if dedicated { load.is_some() } else { loads || load.is_none() });
+        // (A hauler hired from building leaves the site.)
         if (star.is_none_or(|(s, _)| s == n.site) || self.starred.contains(&n.site))
             && let Some(Some(b)) = self.buildings.get(n.site as usize)
-            && ((!b.built && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
+            && ((!b.built && !dedicated && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
         {
             return n.site;
         }
@@ -1977,9 +2028,10 @@ impl Game {
     pub(super) fn nearest_market(&self, n: &Npc) -> Option<u16> {
         let from = self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).map_or((n.x, n.y), |b| (b.pose.x, b.pose.y));
         let mut best: Option<(f32, u16)> = None;
-        for (i, b) in self.buildings.iter().enumerate() {
+        // (The markets, listed once a tick in `take_stock`.)
+        for &i in &self.markets {
             // (A market with nobody minding a stall hands nothing out.)
-            let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Market && b.workers > 0) else { continue };
+            let Some(b) = self.buildings[i as usize].as_ref().filter(|b| b.built && b.kind() == Kind::Market && b.workers > 0) else { continue };
             let d = (b.pose.x - from.0).powi(2) + (b.pose.y - from.1).powi(2);
             if d < MARKET_REACH * MARKET_REACH && best.is_none_or(|(most, _)| d < most) {
                 best = Some((d, i as u16));
@@ -2203,6 +2255,35 @@ impl Game {
         }
         if n.cart == 2 {
             speed *= HORSE_CART_PACE;
+        }
+        // A step standing for several ticks (`Npc::lod`, off screen): that
+        // many steps' worth at once along the way, past waypoints; the
+        // footsteps every 2 px at twice the wear, which wears the same road.
+        if n.lod > 1 && n.cart == 0 && !n.wagon {
+            let mut left = speed * n.lod as f32;
+            let mut since = 0.0f32;
+            while left > 0.0 {
+                let Some(&(tx, ty)) = n.path.get(n.next) else { break };
+                let (dx, dy) = (tx - n.x, ty - n.y);
+                let d = (dx * dx + dy * dy).sqrt();
+                let go = d.min(left);
+                if d <= left {
+                    n.next += 1;
+                    (n.x, n.y) = (tx, ty);
+                } else {
+                    (n.x, n.y) = (n.x + dx / d * go, n.y + dy / d * go);
+                }
+                left -= go;
+                since += go;
+                while since >= 2.0 {
+                    since -= 2.0;
+                    self.world.footstep_times(n.x as i32, n.y as i32, 2);
+                }
+                if d <= 0.0 {
+                    break;
+                }
+            }
+            return n.next >= n.path.len();
         }
         let (dx, dy) = (tx - n.x, ty - n.y);
         let d = (dx * dx + dy * dy).sqrt();
@@ -2461,6 +2542,7 @@ impl Game {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.wait(n) };
         let (kind, from, pose) = (b.kind(), (b.pose.x, b.pose.y), b.pose);
         let spot = match kind {
+            Kind::Woodcutter if b.planting => self.plant_spot(n.job, (n.x, n.y)),
             Kind::Woodcutter | Kind::CharcoalBurner => self.find_tree(from, n.job, false),
             Kind::Forager => self.find_forage(from, n.job, false),
             Kind::Hunter => self.find_forage(from, n.job, true),
@@ -3217,6 +3299,9 @@ impl Game {
         }
         // A woodcutter cuts while the village wants wood; anyone else only while it is short.
         let cutter = self.kind_of(n.job) == Some(Kind::Woodcutter);
+        if cutter && self.buildings[n.job as usize].as_ref().is_some_and(|b| b.planting) {
+            return self.plant(n, phase, day);
+        }
         let burner = self.kind_of(n.job) == Some(Kind::CharcoalBurner) && n.state == State::Chop && self.has_work(n.job);
         let wanted = if cutter || burner { self.has_work(n.job) } else { self.wood_wanted() };
         if phase != Phase::Day || !wanted {
@@ -3233,9 +3318,9 @@ impl Game {
             n.timer -= 1;
             return;
         }
-        let mut planting = 0;
-        // Only a forester leaves a sapling at the stump.
-        let wood = self.fell(n.tx, n.ty, cutter);
+        // (A forester's felling days leave the ground bare; its hut notes
+        // each spot, and they are planted again on its planting day.)
+        let wood = self.fell(n.tx, n.ty);
         if wood > 0 {
             n.cargo = Cargo::Wood;
             n.carry = n.carry.saturating_add(wood);
@@ -3243,24 +3328,50 @@ impl Game {
                 b.made[0] += wood as u32;
                 b.note_work(n.tx, n.ty);
             }
-            // A woodcutter is a forester too: besides the sapling left at the
-            // stump, one is set on bare ground near by, so the forest spreads
-            // onto land that had none.
-            for _ in 0..if cutter { 6 } else { 0 } {
-                let (ux, uy) = self.unit();
-                let r = self.rng.range(10.0, 36.0);
-                if self.plant_sapling((n.x + ux * r) as i32, (n.y + uy * r) as i32) {
-                    planting = PLANT_TICKS;
-                    break;
-                }
-            }
         }
         match self.tree_near(n.x, n.y, !cutter) {
             Some(spot) if n.carry < WOOD_CARRY => {
                 (n.tx, n.ty) = spot;
-                n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32 + planting;
+                n.timer = (CHOP_TICKS as f32 / self.tool_pace) as u32;
             }
             // A full load goes to a store; with no tree close by, back to the hut to look again.
+            _ => self.rethink(n, phase, day),
+        }
+    }
+
+    /// One tick of a forester on its hut's planting day: at each spot felled
+    /// lately, PLANT_CLUSTER saplings round the stump, the spot then off the
+    /// hut's list; on to the nearest other spot, or back to the hut when the
+    /// nearest is far or there is none.
+    fn plant(&mut self, n: &mut Npc, phase: Phase, day: u32) {
+        if phase != Phase::Day {
+            return self.rethink(n, phase, day);
+        }
+        if !self.drift(n, 1.0) {
+            return;
+        }
+        if n.timer > 0 {
+            n.timer -= 1;
+            return;
+        }
+        let (sx, sy) = (n.tx, n.ty);
+        let mut set = 0;
+        for _ in 0..4 * PLANT_CLUSTER {
+            let (ux, uy) = self.unit();
+            let r = self.rng.range(1.0, 7.0);
+            set += self.plant_sapling((sx + ux * r) as i32, (sy + uy * r) as i32) as u32;
+            if set >= PLANT_CLUSTER {
+                break;
+            }
+        }
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            b.trail.retain(|&(x, y)| (x as f32 - sx).hypot(y as f32 - sy) > 4.0);
+        }
+        match self.plant_spot(n.job, (n.x, n.y)) {
+            Some(spot) if (spot.0 - n.x).hypot(spot.1 - n.y) < PLANT_HOP => {
+                (n.tx, n.ty) = spot;
+                n.timer = PLANT_TICKS;
+            }
             _ => self.rethink(n, phase, day),
         }
     }
@@ -3503,7 +3614,7 @@ impl Game {
             n.timer -= 1;
             return;
         }
-        let wood = self.fell(tree.0, tree.1, false) as u32;
+        let wood = self.fell(tree.0, tree.1) as u32;
         // (A wisp of canopy no crown was found for goes all the same.)
         let i = self.world.idx(tree.0 as usize, tree.1 as usize);
         self.world.canopy[i] = 0;
@@ -3575,6 +3686,8 @@ impl Game {
     /// Moves straight toward the target without wearing the ground. Returns
     /// true once there (or if the way is blocked).
     pub(super) fn drift(&mut self, n: &mut Npc, speed: f32) -> bool {
+        // (A step standing for several ticks goes that much further.)
+        let speed = speed * n.lod.max(1) as f32;
         let (dx, dy) = (n.tx - n.x, n.ty - n.y);
         let d = (dx * dx + dy * dy).sqrt();
         if d < 0.6 {
@@ -3782,8 +3895,27 @@ impl Game {
         }
         let (gx, gy) = ((door.0 / GANG_PATCH) as u32, (door.1 / GANG_PATCH) as u32);
         // Where the gang is headed: a new spot every GANG_TICKS, on the
-        // most trodden ground among a few tried around the patch.
+        // most trodden ground among a few tried around the patch - worked
+        // out once for the gang, not by each of its children.
         let centre = ((gx as f32 + 0.5) * GANG_PATCH, (gy as f32 + 0.5) * GANG_PATCH);
+        let mid = match self.gang_spots.get(&(gang, epoch)) {
+            Some(&m) => m,
+            None => {
+                let m = self.gang_spot(gang, epoch, centre);
+                if self.gang_spots.len() > 4096 {
+                    self.gang_spots.clear();
+                }
+                self.gang_spots.insert((gang, epoch), m);
+                m
+            }
+        };
+        self.play_about(n, gang, epoch, mid, door);
+    }
+
+    /// A gang's meeting point for its spell: the most trodden open ground of
+    /// a few tried about its patch - or, every other time, by a site where
+    /// people are building, to watch.
+    fn gang_spot(&self, gang: u32, epoch: u64, centre: (f32, f32)) -> (f32, f32) {
         let mut best = (centre, 0u8);
         for k in 0..6 {
             let h = hash2(gang, epoch as u32, k);
@@ -3809,7 +3941,12 @@ impl Game {
                 best = (by, u8::MAX);
             }
         }
-        let (mid, slot) = (best.0, (n.id / GANGS) % 6);
+        best.0
+    }
+
+    /// A child's own place about its gang's meeting point, by the game played.
+    fn play_about(&mut self, n: &mut Npc, gang: u32, epoch: u64, mid: (f32, f32), door: (f32, f32)) {
+        let slot = (n.id / GANGS) % 6;
         let play = self.play_of(gang, epoch / PLAY_SPELL);
         // Each child's own place about the meeting point, shifting a little as they run.
         let own = hash2(n.id, (self.clock.tick / 60) as u32, 21);
@@ -3978,4 +4115,29 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
 /// A workplace whose own output can be fetched from it as from a store.
 fn producer(b: &Building) -> bool {
     b.built && matches!(b.kind(), Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::CharcoalBurner | Kind::Woodcutter)
+}
+
+/// Ticks from day fraction `t` to the next time the day reaches `at`.
+fn ticks_to(t: f32, at: f32) -> u64 {
+    (((at - t).rem_euclid(1.0)) * DAY_TICKS as f32).max(1.0) as u64
+}
+
+impl Game {
+    /// Every how many ticks a villager is stepped: 1 on screen, or for
+    /// anyone at work of any kind (whose output counts every tick); more for
+    /// one only walking, playing, idling or at rest who cannot be seen - off
+    /// screen (`LOD_OFF_SCREEN`), or on screen but too small to see move,
+    /// zoomed out (`View::period`). 1 when there is no view (tests).
+    pub(super) fn lod_period(&self, n: &Npc) -> u64 {
+        let Some(v) = self.view.as_ref().filter(|_| self.lod) else { return 1 };
+        let idle = matches!(
+            n.state,
+            State::Play | State::Loiter | State::Porch | State::Rest | State::Home | State::Tent | State::Chat | State::Cheer | State::ToHome | State::ToLoiter | State::ToWork | State::ToStore | State::ToFetch | State::ToBuild | State::ToSpot | State::ToStones | State::ToTent
+        );
+        if !idle || n.cart > 0 || n.wagon {
+            return 1;
+        }
+        let on = n.x >= v.x0 && n.x < v.x1 && n.y >= v.y0 && n.y < v.y1;
+        if on { v.period } else { LOD_OFF_SCREEN }
+    }
 }
