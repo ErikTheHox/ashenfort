@@ -2132,6 +2132,12 @@ check if it exist or is empty, if empty rewrite the add ascript and i run it aga
 2026-11-19 11:29 UTC
 check again
 
+2026-11-19 11:41 UTC
+what can we do next to do. give me sugestion on what you think can improve the game the most for the user, what feature are we missing to make the game feal/play better? what can be done to make the game more fun?
+
+2026-11-19 12:04 UTC
+another agent is doing 1 and 2. lets on the "war map" when pressing "M" show broken walls, garisons that misses equipments, food, and towers that arenot stocked up on arrows. so number 4 we can do directly. but 5 we also want to expand on, an agent has been working on clothing. so the unreset we want to start with, plan what and how it will effect, a happy state on quality and even upgradable houses with tiers. using tiled roofs to define different levels of state like 3 states of house qualities.
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2272,3 +2278,4 @@ check again
 2026-11-19 11:52 UTC  PR #138: The trading post
 2026-11-19 11:59 UTC  PR #139: Hounds run ahead of the raids; the dead in kinds; shots aimed ahead (enemies plan phase 1)
 2026-11-19 12:06 UTC  PR #140: The trader's rarer things: horses, mercenaries, iron armour, bolts, seed
+2026-11-19 12:13 UTC  PR #141: War map: signs for breaches, garrisons short of kit or food, towers low on arrows

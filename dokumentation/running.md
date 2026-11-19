@@ -109,7 +109,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with `Q` and `E`; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed, smoothly to any angle (about a quarter turn a second) |
 | `F` | Flip the building being placed front to back, across the line along its front: its door is on the other side, and what was behind it is in front (its parts and yard things mirrored) |
-| `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red |
+| `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red; signs over wall breaches, garrisons short of kit or food, towers low on arrows |
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | Right click or right drag, a company picked | Move it there; dragged, the line is its new front: as many across as the line is long, facing to the line's left |
@@ -187,7 +187,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 164 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 165 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -335,6 +335,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 139. The trading post: what the town sells is carried there before the trader comes; the caravan camps beside it, with no yard of its own, and buys what is waiting as soon as it has camped.
 140. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, while a skeleton climbs over.
 141. The trader's rarer things: two horses led off toward a stable, a company of five mercenaries to the garrison - paid already, staying through peace, gone once a raid is over - and hops seed, which the town lacks to begin with.
+142. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
 
 ## Measured performance
 
