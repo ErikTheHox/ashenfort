@@ -176,7 +176,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire); a village with carts, ruts, children at their games and chores (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; a raid's graves, bones and ashes (`--size 1024` is enough) |
-| `trader` | A village three days old, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
+| `trader` | A village three days old with a trading post, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door |
 | `menus` | The title menu, the load list, the loading screen, and over a game the game menu, the settings and the key list (see `dokumentation/menus/`) |
 
@@ -187,7 +187,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 161 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 162 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -332,6 +332,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 136. A sheep farm's flock grows with lambs in spring to 16, is shorn from the first day of summer (16 wool, brought in), and thinned on the first day of autumn to 12 for meat and hides; in winter, with no hemp, the farmers spin wool into yarn.
 137. With no garrison wanting armour, a leatherworker makes coats from leather and wool; villagers take coats before clothes; in a house with no fuel a coat keeps a cold off a night.
 138. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
+139. The trading post: what the town sells is carried there before the trader comes; the caravan camps beside it, with no yard of its own, and buys what is waiting as soon as it has camped.
 
 ## Measured performance
 

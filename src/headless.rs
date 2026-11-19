@@ -276,6 +276,14 @@ pub fn run(args: &Args) {
             // A village a few days old, then the trader: on its road, camped
             // in its ring, and driving off.
             build_village(&mut game, c, c);
+            // A trading post, on the first ground round the village it fits.
+            let post = (0..48).find_map(|k| {
+                let (r, a) = (110.0 + (k / 16) as f32 * 30.0, (k % 16) as f32 * std::f32::consts::TAU / 16.0);
+                game.place_built(Pose { mirror: false, span: 0, kind: Kind::TradingPost, x: c + a.cos() * r, y: c + a.sin() * r, dx: 0.0, dy: 1.0 }).ok()
+            });
+            if let Some(p) = post.and_then(|p| game.buildings[p as usize].as_ref()) {
+                println!("trading post at {:.0},{:.0}", p.pose.x, p.pose.y);
+            }
             game.trader_day = 1_000;
             for _ in 0..3 * DAY_TICKS {
                 game.tick();

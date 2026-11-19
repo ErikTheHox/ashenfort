@@ -883,6 +883,16 @@ the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::carav
 the window says when it has come (`Session::trader_seen`) and shows it on the top bar
 (`top_trader`, a click centres it).
 
+**The trading post** (`Kind::TradingPost`): a store whose `store_room` is `TRADE_YARD` for the
+goods in `TRADE_SELLS` and `TRADE_BUYS`, nothing else. `Game::trading_post` finds the first built.
+Every 20 ticks (unless the caravan is camped, when `trade` does it) `gather_for_sale` sets its
+policy and flow - `Pull` while it holds less than the town's surplus (`has`, stores and hands, past
+`trade_keep`), `Keep` once it holds it, `Empty` for the rest - straight onto `flow` too, as
+`plan_flows` knows only `STORE_KINDS` and refreshes now and then. `set_out` tries `post_ground`
+first: rings round the post from just clear of it out to `POST_REACH` further, nearest first, that
+pass `open_ring` and can be driven to straight from the nearest point of the road in. With a post
+the camp sets out no yard; `trade` uses the post.
+
 **The dead and the caravan**: `Prey::Cart(pair)`; `nearest_prey` considers each whole pair's
 cart (`Caravan::cart_at`, 11 px behind its horse). `strike_cart` counts `Caravan::blows`; at
 `CART_BLOWS` the pair is wrecked (`whole` false, not drawn, never prey again), a `Wreck` is left

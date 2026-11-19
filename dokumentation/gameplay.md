@@ -255,6 +255,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Barn (once warehouse) | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store Crates before the door, as many as it is full, in the colours of what it holds. |
 | Small barn (once storehouse) | menu | A short planked shed, a third of a barn, a crate and a barrel by the door | — | 12 | Holds a third of what a barn does: for a workplace far out |
+| Trading post | menu | A planked shed a little longer than a small barn, crates either side of its door and a barrel | — | 20 | Holds 400 of each good the trader deals in. What the town sells gathers here at all times (all it has past what it keeps); the trader's caravan camps as near it as there is room and trades through it - no yard of its own - and what the town buys is unloaded here |
 | Small yard | menu | Two squares of crates on open ground, a post at each corner | — | 4 | A storage yard of two squares (holding 50 wood, or 100 coal): for a mine or a workplace far out |
 | Storage yard | `5` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores anything but what spoils (forage, bread, meat, milk, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
@@ -1012,6 +1013,10 @@ where the dead come (their next raid's side) - the other side of the map: three
   one - it lies tipped over where it stood for six days, its horse bolted, its share of the goods
   lost - and the next caravan is a horse cart smaller for each wrecked (down to one); with every
   cart wrecked the trader leaves at once.
+- **The trading post** (since 2026-11-19, optional): with one built, the caravan camps beside it,
+  as near as there is room (out to 120 px further), driving off its road to it; what the town
+  sells is carried there all the time, so trading starts the moment the trader has camped. Without
+  one, it camps by its road with a yard of its own, as below.
 - **Trading** is by standing orders, set in the trade panel at any time (click the gold on the
   top bar): of each good the trader buys - swords, spears, bows, shields, leather and iron
   armour, arrows, wooden arrows, bolts, clothes, barrels, carts, horse carts, tools, ale, yarn - how many
