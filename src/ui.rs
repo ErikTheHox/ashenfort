@@ -1324,6 +1324,7 @@ impl Session {
                 &mut *world
             };
             let drawing = std::time::Instant::now();
+            self.renderer.fine = (self.fine() / m as i32).max(1);
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
             self.drawn_ms = drawing.elapsed().as_secs_f32() * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;

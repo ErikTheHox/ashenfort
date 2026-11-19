@@ -1936,6 +1936,13 @@ fn life(renderer: &mut Renderer, args: &Args) {
                 renderer.render(game, &cam, &mut frame, if k == 0 { 1.0 / 30.0 } else { 0.5 });
                 save_png(&frame, &Path::new(&args.out).join(format!("life_rain_gust_{k}.png")), 2);
             }
+            // Zoomed out to one screen pixel a frame pixel on a 1080p
+            // screen: rain and splashes over the whole frame, as heavy.
+            let mut big = Frame::new(1920, 1080);
+            renderer.fine = 4;
+            renderer.render(game, &cam, &mut big, 1.0 / 30.0);
+            renderer.fine = 1;
+            save_png(&big, &Path::new(&args.out).join("life_rain_fine.png"), 1);
             for (&i, &g) in pond.iter().zip(&was) {
                 game.world.ground[i] = g;
             }
@@ -2147,6 +2154,19 @@ fn under(world: &Frame, ui: &Frame) -> Frame {
     out
 }
 
+/// The mouse on (x, y) in the `ui` shots' 480 x 270 frame - the view moved
+/// onto it first if it lies off the frame (a mouse clamped to the edge would
+/// point at nothing, and the shot show nothing); and where the view was.
+fn aim(session: &mut Session, x: f32, y: f32) -> (Input, (f32, f32)) {
+    let was = (session.cam.x, session.cam.y);
+    let inside = |(fx, fy): (i32, i32)| (8..472).contains(&fx) && (24..250).contains(&fy);
+    if !inside(session.cam.to_frame(480, 270, x, y)) {
+        (session.cam.x, session.cam.y) = (x, y);
+    }
+    let (mx, my) = session.cam.to_frame(480, 270, x, y);
+    (Input { mx, my, ..Default::default() }, was)
+}
+
 /// What the player sees: the HUD, a farm's aura, a note on a house. Drives the
 /// same `Session` the window does, with a made-up mouse.
 fn ui_shots(game: Game, args: &Args) {
@@ -2336,17 +2356,19 @@ fn ui_shots(game: Game, args: &Args) {
     }
     if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind() == Kind::House && b.residents > 0)) {
         let pose = session.game.buildings[i].as_ref().map(|b| b.pose).unwrap();
-        let (fx, fy) = session.cam.to_frame(480, 270, pose.x, pose.y);
-        snap(&mut session, Input { mx: fx, my: fy, ..Default::default() }, "hover_house");
+        let (input, was) = aim(&mut session, pose.x, pose.y);
+        snap(&mut session, input, "hover_house");
+        (session.cam.x, session.cam.y) = was;
         // And pinned.
         session.pinned = Some(i as u16);
         snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pinned_house");
         session.pinned = None;
     }
     for (kind, name) in [(Kind::Farm, "hover_farm"), (Kind::TownHall, "hover_hall"), (Kind::Woodcutter, "hover_woodcutter"), (Kind::FirePit, "hover_firepit"), (Kind::Well, "hover_well"), (Kind::Mine, "hover_mine")] {
-        if let Some(b) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == kind) {
-            let (fx, fy) = session.cam.to_frame(480, 270, b.pose.x, b.pose.y);
-            snap(&mut session, Input { mx: fx.clamp(0, 479), my: fy.clamp(0, 269), ..Default::default() }, name);
+        if let Some((x, y)) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)) {
+            let (input, was) = aim(&mut session, x, y);
+            snap(&mut session, input, name);
+            (session.cam.x, session.cam.y) = was;
         }
     }
     // Working buildings, built in view by the hall: hovered after a few hours.
@@ -2369,8 +2391,9 @@ fn ui_shots(game: Game, args: &Args) {
     }
     for (i, name) in made {
         let Some(pose) = session.game.buildings[i as usize].as_ref().map(|b| b.pose) else { continue };
-        let (fx, fy) = session.cam.to_frame(480, 270, pose.x, pose.y);
-        snap(&mut session, Input { mx: fx.clamp(0, 479), my: fy.clamp(0, 269), ..Default::default() }, name);
+        let (input, was) = aim(&mut session, pose.x, pose.y);
+        snap(&mut session, input, name);
+        (session.cam.x, session.cam.y) = was;
     }
     // A building site, if one is going up - pointed at, then pinned and starred.
     if let Some(i) = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| !b.built && !b.kind().laid())) {

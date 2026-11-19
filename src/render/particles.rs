@@ -196,7 +196,8 @@ impl Particles {
     }
 
     /// `noise` and `gust`: the rain's heavy bands (`super::rain_gust`).
-    pub fn draw(&self, game: &Game, cam: &Camera, noise: &[u8], gust: (f32, f32), frame: &mut Frame) {
+    /// `fine`: frame pixels to a pixel of the player's setting (`Renderer::fine`).
+    pub fn draw(&self, game: &Game, cam: &Camera, noise: &[u8], gust: (f32, f32), fine: i32, frame: &mut Frame) {
         let z = cam.zoom as f32;
         for p in &self.puffs {
             let t = p.age / p.life;
@@ -241,24 +242,32 @@ impl Particles {
             let (ox, oy) = cam.origin(frame.w, frame.h);
             let z = cam.zoom as f32;
             let heavy = |x: f32, y: f32, roll: u32| (roll & 255) as f32 / 255.0 < 0.12 + 0.88 * super::rain_gust(noise, gust, ox as f32 + x.rem_euclid(fw) * z, oy as f32 + y * z);
-            for i in 0..(RAIN_MAX as f32 * weather.rain) as u32 {
+            // Zoomed out to finer frame pixels, a streak keeps its length
+            // on screen (a line `fine` times as long, one pixel wide), and
+            // `fine` times as many fall, so the rain looks as heavy.
+            let len = 3 * fine;
+            for i in 0..(RAIN_MAX as f32 * weather.rain * fine as f32) as u32 {
                 let h = hash2(i, 0, 0x7A1);
                 let speed = 1.4 + (h & 255) as f32 / 255.0;
                 let t = ((h >> 18) as f32 / 16383.0 + self.time * speed).fract();
-                let (x, y) = (((h >> 8) & 1023) as f32 / 1023.0 * fw + slant * t * fh, t * fh);
+                let (x, y) = ((hash2(i, 2, 0x7A1) & 0xFFFF) as f32 / 65535.0 * fw + slant * t * fh, t * fh);
                 if !heavy(x, y, hash2(i, 1, 0x7A3)) {
                     continue;
                 }
-                for k in 0..3 {
-                    frame.blend((x - slant * k as f32).rem_euclid(fw) as i32, y as i32 - k, [184, 198, 212], 100 - k as u32 * 25);
+                for k in 0..len {
+                    let a = 100 - (75 * k / len) as u32;
+                    frame.blend((x - slant * k as f32).rem_euclid(fw) as i32, y as i32 - k, [184, 198, 212], a);
                 }
             }
             let beat = (self.time * 14.0) as u32;
-            for i in 0..(SPLASHES_MAX as f32 * weather.rain) as u32 {
+            // (Anywhere on the frame, however large; zoomed out, more of
+            // them and a little larger, as the streaks.)
+            let size = (fine + 1) / 2;
+            for i in 0..(SPLASHES_MAX as f32 * weather.rain * fine as f32) as u32 {
                 let h = hash2(i, beat, 0x7A2);
-                let (x, y) = ((h & 1023) as i32 % frame.w as i32, ((h >> 10) & 1023) as i32 % frame.h as i32);
+                let (x, y) = ((h % frame.w as u32) as i32, (hash2(i, beat, 0x7A4) % frame.h as u32) as i32);
                 if heavy(x as f32, y as f32, h >> 20) {
-                    frame.blend(x, y, [210, 220, 230], 130);
+                    frame.rect_blend(x, y, size, size, [210, 220, 230], 130);
                 }
             }
         }
