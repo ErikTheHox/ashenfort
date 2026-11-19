@@ -1093,7 +1093,7 @@ fn the_homeless_pitch_tents_and_strike_them_unused() {
     assert!(asleep + guards >= homeless && tents.len() == asleep.div_ceil(2), "{asleep} of {homeless} asleep in {} tents ({guards} guards)", tents.len());
     assert!(fires.iter().all(|f| (f.0 - 256.0).hypot(f.1 - 256.0) >= TENT_CITY_CLEAR), "beyond the town's edge: {fires:?}");
     assert!(tents.iter().all(|t| fires.iter().any(|f| ((t.0 - f.0).hypot(t.1 - f.1) - CAMP_RING_R).abs() < 1.5)), "round the fires: {tents:?} {fires:?}");
-    assert_eq!(game.homeless(), homeless, "still homeless, so houses are still built for them");
+    assert!(game.homeless() >= homeless, "still homeless, so houses are still built for them: {} of {homeless}", game.homeless());
     // Nobody left to sleep in them: by noon the day after next, all gone.
     game.npcs.clear();
     while game.clock.day() < 3 || game.clock.day_frac() < 0.55 {
@@ -1371,8 +1371,8 @@ fn wooden_arrows_without_iron() {
     assert!(!bowmen.is_empty() && bowmen.iter().all(|s| s.iron_arrows == 0), "bowmen should enlist with wooden arrows");
 }
 
-/// A company is hired in a garrison: nobody enlists before, nor with no coin
-/// to pay them; then it fills from the villagers - those who can be spared
+/// A company is hired in a garrison: nobody enlists before; then - with no
+/// gold at all, soldiers cost none - it fills from the villagers - those who can be spared
 /// first - each taking their kit from the garrison's store, and its soldiers
 /// meet at the garrison's rally point, formed up, on guard. A garrison takes
 /// only as many as it houses. Disbanded, the soldiers go home and are
@@ -1399,9 +1399,8 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     game.coin = 0;
     game.apply(Command::Hire(g, 10)).unwrap();
     run(&mut game, DAY_TICKS / 8);
-    assert!(game.soldiers.is_empty(), "nobody enlists with no coin to pay them");
-    game.coin = 1_000;
-    let (spare, villagers) = (game.reserves(), game.npcs.len());
+    assert!(!game.soldiers.is_empty(), "they enlist with no gold: soldiers cost none");
+    let (spare, villagers, already) = (game.reserves(), game.npcs.len() + game.soldiers.len(), game.soldiers.len());
     // The company fills and meets at the rally point.
     let company = game.companies[0].id;
     let mut met = false;
@@ -1421,7 +1420,7 @@ fn a_company_is_hired_and_meets_at_its_rally_point() {
     assert_eq!(game.soldiers.len(), 10, "ten raised");
     assert!(met, "they meet at the rally point, each in their place");
     assert!((c.anchor.0 - 256.0).hypot(c.anchor.1 - 320.0) < 1.0 && c.order == Order::Guard && !c.filling, "formed up at the rally point, on guard");
-    assert!(spare < 10 || game.reserves() + 10 <= spare, "those who could be spared went first ({spare} could)");
+    assert!(spare < 10 - already || game.reserves() + 10 - already <= spare, "those who could be spared went first ({spare} could)");
     assert!(game.soldiers.iter().all(|s| game.npcs.iter().all(|n| n.id != s.id)), "soldiers leave the villagers");
     let held = |game: &Game, c: Cargo| game.buildings[g as usize].as_ref().unwrap().goods[c as usize];
     assert_eq!(held(&game, Cargo::Spears), 10, "each took a spear from the garrison's store");

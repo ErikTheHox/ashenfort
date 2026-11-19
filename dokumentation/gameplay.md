@@ -699,8 +699,9 @@ grown-ups had ale the evening before, the faster the farmers, foresters and mine
 next day - up to a tenth faster. Farms grow barley for the brewery once there is one, as one of
 the crops they turn to when the village is fed.
 
-Coin is not kept in a store. It comes from travellers buying provisions at the market, and
-shows in the top bar once there is any. It has no use yet: it is for taxes and traders.
+Gold is not kept in a store. It comes from taxes, from travellers lodging at a tavern and buying
+provisions at a market, and shows in the top bar. It buys from the trader and pays mercenaries;
+soldiers and guards cost none (since 2026-11-19).
 
 A mine keeps what it digs in three storage slots in its yard, each a square block that appears
 when full. Villagers with nothing else to do carry the blocks to a store. A mine with full slots
@@ -978,16 +979,14 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
 - **Lamps:** a house is lit while someone is at home, and a workplace's door lamp burns only
   while someone is at work there (or on a break outside). The town hall, the tavern, a baker's
   oven, a smith's forge and a burning fire pit are never dark.
-- **Guards:** the town hall takes one worker as a guard for every 25 people (one to twelve). The
-  first keeps the watch for nothing; every other is paid 1 coin a day, and guards are hired only
-  while the coin would pay them all for 4 days. When it runs short, the last hired go back to
-  ordinary work. Half are on duty by day and half by night, changing over daily: by day they
+- **Guards:** the town hall takes one worker as a guard for every 25 people (one to twelve). They
+  cost no gold (since 2026-11-19); when the town shrinks, the last hired go back to ordinary work. Half are on duty by day and half by night, changing over daily: by day they
   walk between the stores, markets and fire pits; by night, each with a lamp, they walk between the taverns
   (most of all) and the fire pits. With towers built, the guards on duty man them instead. Off
   duty, the night shift sleeps by day. (The guard post was dropped on 2026-11-17: it did nothing
-  a guard on the streets does not.) Pointing at the town hall shows the guards and their pay.
-- **Taxes:** at midnight the grown villagers pay a coin for every 5 of them, before the guards
-  and soldiers are paid. The top bar shows the coin, and what the taxes brought in.
+  a guard on the streets does not.) Pointing at the town hall shows the guards.
+- **Taxes:** at midnight the grown villagers pay a coin for every 5 of them, before mercenaries
+  are paid. The top bar shows the gold, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
 - **Travellers** walk in by the old roads by day outside winter, two or three together, rest a night at the tavern (the town
