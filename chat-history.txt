@@ -1598,6 +1598,15 @@ Answered (2026-11-19):
   Raider kit: Bow first, sword later (Recommended)
   Winter: Yes, look into it (Recommended)
 
+2026-11-19 (morning)
+Lets create a "tree map" that remembers where all trees in the world are. We also want a new state of trees "felled" wich is a tree on the ground that is not yeat processed. so after the npc fells a tree it needs now to chop it up to produce the wood.
+Foresters are kept even after the "wood" target been reached for the town, so they can plant. then when all new trees been placed then they can continue to find new job
+Answered:
+  Tree map: Every tree, one per 5 px square (Recommended)
+  Felled: The feller, where it lies (Recommended)
+  Chop time: As long again as felling (Recommended)
+  Planting: Stay while there is ground to plant (Recommended)
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC

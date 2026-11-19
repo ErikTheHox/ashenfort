@@ -243,6 +243,11 @@ impl Game {
                 left -= more;
             }
         }
+        // A forester's hut planting its felled ground keeps its foresters at
+        // it, wood wanted or not, till it is all planted.
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Woodcutter && b.planting && !b.trail.is_empty()) {
+            b.wanted = b.kind().jobs();
+        }
     }
 
     /// The planned industries' workplaces (each of `AIMS`, and last the war

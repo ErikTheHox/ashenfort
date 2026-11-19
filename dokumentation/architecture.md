@@ -449,7 +449,9 @@ fields have been rebuilt around it.
 `Game::plan_places` runs at the start of every `assign` pass (40 ticks) and sets each workplace's
 `Building::wanted`; `places` is the smaller of that and its own places (a farm's helpers, a kiln
 or drain mill with no work), and `assign` lets go of anyone over it - the furthest-living first,
-sorted by home-to-work distance - for every kind but the hall and the market. A villager takes the
+sorted by home-to-work distance - for every kind but the hall and the market. A villager takes the A forester's hut that is planting (`plan_forestry`: its felled ground left,
+and the town not short of wood) keeps all its places, whatever the plan shares out, till its
+`trail` is empty; `has_work` ends with the trail.
 nearest free place whose way-field reaches their door - or, since 2026-11-19, whose field reaches
 the hall's door while the hall's map-wide field reaches theirs, the way the walk to work then goes
 (`nearest` with `via`). Before, a workshop out past its field's reach from the newer houses stood
