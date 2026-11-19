@@ -2397,6 +2397,31 @@ fn the_days_figures_for_the_top_bar() {
     }
 }
 
+/// The status overlay (R held): a building on fire shows fire, a workshop
+/// nobody works at shows it; one with no trouble shows nothing.
+#[test]
+fn the_status_overlay_shows_troubles() {
+    use final_defense::render::art::Sign;
+    use final_defense::settings::{Action, Settings};
+    use final_defense::ui::status::Trouble;
+    use final_defense::render::Camera;
+    use final_defense::ui::Session;
+    let mut session = Session::with_game(bare_game(66), Camera { x: 256.0, y: 256.0, zoom: 1 });
+    let game = &mut session.game;
+    let c = 256.0;
+    game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    let smithy = game.place_built(pose(Kind::Smithy, c + 80.0, c, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, c - 80.0, c, 0.0, 1.0)).unwrap();
+    game.buildings[smithy as usize].as_mut().unwrap().wanted = 1;
+    let of = |s: &Session, i: u16| s.troubles().into_iter().find(|t| t.0 == i).map(|t| t.1);
+    assert_eq!(of(&session, smithy), Some(Trouble::Sign(Sign::NoWorkers)), "nobody works at the smithy");
+    session.game.buildings[smithy as usize].as_mut().unwrap().burning = 1;
+    assert_eq!(of(&session, smithy), Some(Trouble::Sign(Sign::Fire)), "fire comes first");
+    assert_eq!(of(&session, house), None, "a house nobody lives in yet shows nothing");
+    assert!(Settings::default().keys.iter().any(|(a, k)| *a == Action::Status && k == "R"), "held on R");
+}
+
 /// The village does not move as one: some are up before the common hour,
 /// others still abed after it. And people who meet by day stop to talk for
 /// a moment, then go on - never at night, and never for long.
@@ -4810,7 +4835,8 @@ fn the_wheel_zooms_and_f_flips() {
     let back = held(&session, Kind::Leatherworker);
     assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
-    assert!(Settings::default().keys.iter().all(|(_, k)| k != "R"), "no R");
+    // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
+    assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" || *a == final_defense::settings::Action::Status), "no R for turning");
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
     assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
 }
