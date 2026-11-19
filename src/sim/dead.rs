@@ -38,6 +38,8 @@ pub enum DeadKind {
     /// Walks behind its raid raising the fallen as skeletons, keeping away
     /// from soldiers; fights no one.
     Necromancer,
+    /// A skeleton in rusted iron: arrows all but glance off it.
+    Armoured,
 }
 
 impl DeadKind {
@@ -79,6 +81,7 @@ impl Skeleton {
             DeadKind::Hound => HOUND_HP,
             DeadKind::Crow => CROW_HP,
             DeadKind::Necromancer => NECRO_HP,
+            DeadKind::Armoured => ARMOURED_HP,
         };
         Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0) }
     }
@@ -115,8 +118,10 @@ impl Game {
             s.look = (x, y);
             game.skeletons.push(s);
         };
-        for k in 0..self.raid_size(self.raids_sent) {
-            raise(self, k, 6.0, DeadKind::Skeleton);
+        let size = self.raid_size(self.raids_sent);
+        let iron = self.armoured_in(self.raids_sent, size);
+        for k in 0..size {
+            raise(self, k, 6.0, if k < iron { DeadKind::Armoured } else { DeadKind::Skeleton });
         }
         // The giants walk at the back; the hounds run on ahead.
         for k in 0..self.giants_in(self.raids_sent) {
@@ -132,6 +137,16 @@ impl Game {
         for k in 0..self.necros_in(self.raids_sent) {
             raise(self, k, 20.0, DeadKind::Necromancer);
         }
+    }
+
+    /// How many of raid `wave`'s `size` skeletons wear iron: none before
+    /// ARMOURED_FROM, then a share growing raid by raid.
+    pub fn armoured_in(&self, wave: u32, size: u32) -> u32 {
+        if wave < ARMOURED_FROM {
+            return 0;
+        }
+        let share = (ARMOURED_SHARE + (wave - ARMOURED_FROM) as f32 * ARMOURED_SHARE_GROW).min(ARMOURED_SHARE_MOST);
+        (size as f32 * share).round() as u32
     }
 
     /// How many necromancers raid `wave` (the first is 1) brings: none
@@ -368,7 +383,7 @@ impl Game {
         let (swing, reach) = match s.kind {
             DeadKind::Giant => (GIANT_SWING, GIANT_REACH),
             DeadKind::Hound => (HOUND_BITE, STRIKE_REACH),
-            DeadKind::Skeleton | DeadKind::Crow | DeadKind::Necromancer => (STRIKE_TICKS, STRIKE_REACH),
+            DeadKind::Skeleton | DeadKind::Crow | DeadKind::Necromancer | DeadKind::Armoured => (STRIKE_TICKS, STRIKE_REACH),
         };
         s.wait = s.wait.saturating_sub(1);
         // (A blade flashes past; a club is brought down over a third of the swing.)
@@ -574,6 +589,7 @@ impl Game {
             DeadKind::Skeleton => SKELETON_SPEED,
             DeadKind::Crow => CROW_SPEED,
             DeadKind::Necromancer => SKELETON_SPEED,
+            DeadKind::Armoured => ARMOURED_SPEED,
         };
         walk * self.climb_pace(s.x, s.y)
     }
