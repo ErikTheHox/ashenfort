@@ -267,6 +267,32 @@ pub fn run(args: &Args) {
             println!("wood {} armament {:?} wants {:?}", game.wood, game.armament(Kind::Weaponsmith), game.arm_wants(Kind::Weaponsmith));
             println!("end of summer: {riders} raiders (five by day {first:?})");
         }
+        // A town the villagers build themselves, through its first winter:
+        // each day at noon, who was born, came, and died of what, against
+        // the food and fuel. (`--ticks`, default 40 days; PLAN=0|1|2 picks
+        // a town plan preset.)
+        "winter" => {
+            let _ = game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 });
+            if let Some(k) = std::env::var("PLAN").ok().and_then(|k| k.parse::<usize>().ok()) {
+                let _ = game.apply(crate::sim::Command::Plan(crate::sim::plan::PRESETS[k].1));
+            }
+            let total = if args.ticks == 0 { 40 * DAY_TICKS as u64 } else { args.ticks };
+            let start = game.clock.tick;
+            while game.clock.tick - start < total {
+                game.tick();
+                if game.clock.tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 2 {
+                    let day = game.clock.day();
+                    let adults = game.npcs.iter().filter(|n| !n.guest && n.adult(day)).count();
+                    let homes: Vec<&crate::sim::building::Building> = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home()).collect();
+                    let cold = homes.iter().filter(|b| b.heat == 0).count();
+                    let fuel: u32 = homes.iter().map(|b| b.input as u32).sum();
+                    println!(
+                        "day {day:>2} {:<6} pop {:>3} adults {:>3} homeless {:>3} | born {} arrived {} | old {} starved {} frozen {} parched {} killed {} | edible {} wood {} coal {} | homes {} cold {} fuel at homes {}",
+                        SEASON_NAMES[game.clock.season()], game.pop, adults, game.homeless(), game.born, game.arrived, game.died_old, game.starved, game.frozen, game.parched, game.killed, game.edible(), game.wood, game.coal, homes.len(), cold, fuel
+                    );
+                }
+            }
+        }
         "village" | "settle" => {
             // Nobody plays: a stand-in raises the garrisons and their levies.
             game.stand_in = true;
