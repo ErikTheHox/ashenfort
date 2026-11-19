@@ -440,7 +440,14 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, c, c, 1, &format!("{}_{k}_z1", args.scenario), &args.out);
                 shot(&game, &mut renderer, c, c, 2, &format!("{}_{k}_z2", args.scenario), &args.out);
             }
+            // The town as a save, for the inspector and the tests to start from.
+            if let Some(path) = std::env::var_os("FD_SAVE_OUT") {
+                let session = Session::with_game(game, Camera { x: c, y: c, zoom: 1 });
+                std::fs::write(&path, crate::save::encode(&session)).expect("write the save");
+                println!("saved {}", Path::new(&path).display());
+            }
         }
+        "inspect" => inspect(args),
         "look" => {
             // Nobody plays: a stand-in raises the garrisons and their levies.
             game.stand_in = true;
@@ -2661,5 +2668,65 @@ fn gallery(args: &Args) {
         let mut frame = Frame::new(*w, 270);
         renderer.render(&game, &Camera { x: *x, y: *y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}_night.png")), 3);
+    }
+}
+
+/// The save inspector (`dokumentation/testing-plan.md`): loads a save - the
+/// file in FD_SAVE, or the save slot - and steps it on for `--ticks` (a day
+/// by default), printing the town's health every three hours: the grown-ups
+/// by what they are doing, those without work, the stores, and every site
+/// and workplace not at work with the reason why (`sim::why`).
+fn inspect(args: &Args) {
+    use crate::sim::why::Why;
+    let session = match std::env::var_os("FD_SAVE") {
+        Some(path) => crate::save::read_file(Path::new(&path)),
+        None => crate::save::read(crate::save::Slot::Save),
+    };
+    let mut game = match session {
+        Ok(s) => s.game,
+        Err(e) => return println!("cannot load the save: {e}"),
+    };
+    let total = if args.ticks == 0 { DAY_TICKS as u64 } else { args.ticks };
+    let step = DAY_TICKS as u64 / 8;
+    let end = game.clock.tick + total;
+    loop {
+        let day = game.clock.day();
+        let hours = game.clock.day_frac() * 24.0;
+        let adults: Vec<_> = game.npcs.iter().filter(|n| n.adult(day) && !n.guest).collect();
+        let count = |list: &[&&crate::sim::npc::Npc]| {
+            let mut by = std::collections::BTreeMap::new();
+            for n in list {
+                *by.entry(format!("{:?}", n.state)).or_insert(0) += 1;
+            }
+            by.iter().map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>().join(", ")
+        };
+        let jobless: Vec<_> = adults.iter().filter(|n| n.job == NONE).collect();
+        let everyone: Vec<_> = adults.iter().collect();
+        println!("== day {day} {:02}:{:02} {} - {} grown-ups, {} without work", hours as u32, (hours.fract() * 60.0) as u32, SEASON_NAMES[game.clock.season()], adults.len(), jobless.len());
+        println!("  doing:   {}", count(&everyone));
+        println!("  jobless: {}", count(&jobless));
+        let goods = [Cargo::Wood, Cargo::Stone, Cargo::Food, Cargo::Hay, Cargo::Iron, Cargo::Coal, Cargo::Tools];
+        println!("  stores:  {}", goods.iter().map(|&c| format!("{} {}", c.name(), game.stock(c))).collect::<Vec<_>>().join(", "));
+        let mut sites = std::collections::BTreeMap::new();
+        let mut idle = Vec::new();
+        for i in 0..game.buildings.len() as u16 {
+            let Some(b) = game.buildings[i as usize].as_ref() else { continue };
+            let Some(why) = game.why(i) else { continue };
+            if !b.built {
+                *sites.entry(why.line()).or_insert(0) += 1;
+            } else if !matches!(why, Why::Working | Why::Evening | Why::NotWanted | Why::Winter | Why::Growing) {
+                idle.push(format!("{} {i}: {}", b.kind().name(), why.line()));
+            }
+        }
+        println!("  sites:   {}", sites.iter().map(|(k, v)| format!("{v} {k}")).collect::<Vec<_>>().join(", "));
+        for line in &idle {
+            println!("  idle:    {line}");
+        }
+        if game.clock.tick >= end {
+            break;
+        }
+        for _ in 0..step.min(end - game.clock.tick) {
+            game.tick();
+        }
     }
 }

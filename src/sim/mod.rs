@@ -27,6 +27,7 @@ pub mod noise;
 pub mod plan;
 pub mod score;
 mod wild;
+pub mod why;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -3443,7 +3444,7 @@ pub(crate) const YARD_GOODS: [Cargo; 5] = [Cargo::Meat, Cargo::Hides, Cargo::Hon
 /// How many can work at a building just now: its jobs, and on a farm that is
 /// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
 /// wants filled.
-fn places(b: &Building) -> u8 {
+pub(super) fn places(b: &Building) -> u8 {
     open_places(b).min(b.wanted)
 }
 

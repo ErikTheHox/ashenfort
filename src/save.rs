@@ -189,6 +189,11 @@ pub fn write(slot: Slot, session: &Session) -> std::io::Result<()> {
     std::fs::rename(part, path)
 }
 
+/// The session saved in a file anywhere (the save inspector).
+pub fn read_file(path: &std::path::Path) -> Result<Session, String> {
+    decode(&std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?)
+}
+
 /// The session in `slot`.
 pub fn read(slot: Slot) -> Result<Session, String> {
     decode(&std::fs::read(slot.path()).map_err(|_| "NO SAVE".to_string())?)
