@@ -505,7 +505,7 @@ impl Game {
             let n = &mut self.npcs[k];
             n.job = job;
             // Whatever was being done is dropped, where it was being done.
-            if matches!(n.state, State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Forage) {
+            if matches!(n.state, State::Work | State::ToWork | State::ToSpot | State::ToForage | State::Chop | State::Buck | State::Forage) {
                 n.state = State::Wait;
                 n.timer = 0;
                 n.at = NONE;
@@ -525,7 +525,7 @@ impl Game {
             .iter()
             .filter(|n| {
                 n.job == building
-                    && matches!(n.state, State::ToWork | State::Work | State::Rest | State::Wait | State::ToSpot | State::Chop | State::ToForage | State::Forage | State::ToStones | State::Stones | State::ToMow | State::Mow | State::ToStore | State::ToFetch | State::ToPier)
+                    && matches!(n.state, State::ToWork | State::Work | State::Rest | State::Wait | State::ToSpot | State::Chop | State::Buck | State::ToForage | State::Forage | State::ToStones | State::Stones | State::ToMow | State::Mow | State::ToStore | State::ToFetch | State::ToPier)
             })
             .count()
             .min(u8::MAX as usize) as u8
