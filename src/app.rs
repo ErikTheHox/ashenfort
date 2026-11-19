@@ -17,6 +17,7 @@ use final_defense::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
 use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, mouse_position, mouse_wheel, KeyCode, MouseButton};
 use macroquad::math::vec2;
+use macroquad::shapes::draw_line;
 use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams, FilterMode, Texture2D};
 use macroquad::time::get_frame_time;
 use macroquad::window::{clear_background, next_frame, screen_dpi_scale, screen_height, screen_width, set_fullscreen, Conf};
@@ -499,6 +500,14 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
         clear_background(BLACK);
         let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);
         draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
+        // The lines from what was clicked on to its people (or a villager's
+        // home and work): one screen pixel thin, under the interface.
+        if let Screen::Playing { session, .. } = &screen {
+            let px = |f: f32| (((f + 0.5) * scale).floor() + 0.5) / dpi;
+            for &[x0, y0, x1, y1] in &session.links {
+                draw_line(px(x0), px(y0), px(x1), px(y1), 1.0 / dpi, WHITE);
+            }
+        }
         let (pw, ph) = (ui.pw(), ui.ph());
         let tex = ui_texture.get_or_insert_with(|| {
             let t = Texture2D::from_rgba8(pw as u16, ph as u16, ui.bytes());

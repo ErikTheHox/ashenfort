@@ -2198,6 +2198,23 @@ i meant kiln be replaced by 2 buildings
 Answered:
   Kiln split: Tile kiln + potter
 
+== Session f808c70e (2026-11-19) ==
+
+2026-11-19 15:10 UTC
+when i click a house, make a line to all grown ups who live in it, same for any workplace show where those people are, if a click a npc i want location of house and workplace with the same. do a 1px thin white line
+
+2026-11-19 15:20 UTC
+Answered:
+  Line width: 1 screen pixel
+  Green lines: Replace with white (Recommended)
+  NPC click: Any visible villager (Recommended)
+
+2026-11-19 15:21 UTC
+above the trader make a round icon for them and a a circkle for how long he will stay like whiskerwood
+
+2026-11-19 15:30 UTC
+mouse hovering on construction will show circkle with simple one color hammer icon in the middle and a progressbar around the outer circkle
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

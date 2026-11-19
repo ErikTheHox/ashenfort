@@ -24,6 +24,13 @@ const WAR_LINE: i32 = 3;
 use crate::time::SEASON_NAMES;
 use crate::world::{CATTLE, FARM_NAMES};
 
+/// What a click has picked out for `Session::linked`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Link {
+    Building(u16),
+    Npc(u32),
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
     None,
@@ -548,6 +555,13 @@ pub struct Session {
     /// A villager with a cart, clicked on: where they come from and are going
     /// is shown (by the villager's id).
     pub watched: Option<u32>,
+    /// A house, a workplace or a villager clicked on: white lines to the
+    /// grown-ups who live or work there, or from the villager to their home
+    /// and workplace.
+    pub linked: Option<Link>,
+    /// Those lines this frame, as (x0, y0, x1, y1) on the world's frame,
+    /// drawn one screen pixel thin over it by the window (`app.rs`).
+    pub links: Vec<[f32; 4]>,
     /// The company picked out (its id): its soldiers marked, its order menu
     /// at the bottom left.
     pub picked: Option<u32>,
@@ -727,6 +741,8 @@ impl Session {
             war: false,
             pinned: None,
             watched: None,
+            linked: None,
+            links: Vec::new(),
             picked: None,
             debug: false,
             hire_size: HIRE_SIZE,
@@ -816,7 +832,7 @@ impl Session {
                 // Esc closes one thing at a time; with nothing left to
                 // close it asks for the game menu.
                 Key::Cancel if self.help => self.help = false,
-                Key::Cancel if self.tool == Tool::None && self.watched.is_some() => self.watched = None,
+                Key::Cancel if self.tool == Tool::None && (self.watched.is_some() || self.linked.is_some()) => (self.watched, self.linked) = (None, None),
                 Key::Cancel if self.tool == Tool::None && self.picked.is_some() => self.picked = None,
                 Key::Cancel if self.tool == Tool::None && self.pinned.is_some() => self.pinned = None,
                 Key::Cancel if self.tool == Tool::None && self.war => self.war = false,
@@ -1209,7 +1225,7 @@ impl Session {
             // A company's soldiers or its flag: picked out, for its orders.
             Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {
                 self.picked = self.company_at(wx, wy);
-                (self.menu, self.watched) = (None, None);
+                (self.menu, self.watched, self.linked) = (None, None, None);
             }
             Tool::None if input.left_pressed && !over_ui => {
                 self.picked = None;
@@ -1219,6 +1235,16 @@ impl Session {
                 let carter = self.game.npcs.iter().filter(|n| n.cart > 0).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| near(n) < 6.0).map(|n| n.id);
                 self.watched = carter;
                 let hit = self.game.building_at(wx, wy);
+                // A villager under the click: lines to their home and work;
+                // else a house or a workplace: lines to its grown-ups.
+                let grab = 6.0 * self.view().max(1.0);
+                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| near(n) < grab).map(|n| n.id);
+                let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
+                self.linked = match (villager, place) {
+                    (Some(id), _) => Some(Link::Npc(id)),
+                    (None, Some(i)) if self.linked != Some(Link::Building(i)) => Some(Link::Building(i)),
+                    _ => None,
+                };
                 // A store or a house: its card pinned, or unpinned.
                 let carded = hit.filter(|&i| self.card(i, true).is_some());
                 if carter.is_some() {
@@ -1400,20 +1426,6 @@ impl Session {
             // The store whose goods are showing is marked.
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
-                // A house: a thin green line from its door to where each of
-                // its people works.
-                if b.kind().is_home() {
-                    let door = b.door_px();
-                    let (ax, ay) = self.cam.to_frame(target.w, target.h, door.0, door.1);
-                    for n in self.game.npcs.iter().filter(|n| Some(n.home) == self.pinned && n.job != crate::sim::building::NONE) {
-                        let Some(to) = self.game.buildings.get(n.job as usize).and_then(|w| w.as_ref()).map(|w| w.door_px()) else { continue };
-                        let (bx, by) = self.cam.to_frame(target.w, target.h, to.0, to.1);
-                        let steps = (bx - ax).abs().max((by - ay).abs()).max(1);
-                        for k in 0..=steps {
-                            target.blend(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps, [110, 220, 110], 200);
-                        }
-                    }
-                }
             }
             // Sites still under the trees: outlined over the canopy, so one
             // marked in the forest shows until it is cleared.
@@ -1467,6 +1479,7 @@ impl Session {
                 self.draw_ranges(target, hovered);
             }
         }
+        self.make_links(wfw, wfh, m as f32);
         if m == 2 {
             // Every world pixel shown as a block of four.
             for y in 0..vh {
@@ -1575,6 +1588,39 @@ impl Session {
     /// the view is, whatever the frame's pixels.
     pub fn view(&self) -> f32 {
         self.cam.zoom as f32 * self.pixel as f32 / self.scale as f32
+    }
+
+    /// The white lines of `linked`, on the world's frame (`m` its pixels to
+    /// one of the `fw` x `fh` frame the camera draws). A villager gone, or a
+    /// building, lets go of it.
+    fn make_links(&mut self, fw: usize, fh: usize, m: f32) {
+        self.links.clear();
+        let (ox, oy) = self.cam.origin(fw, fh);
+        let z = self.cam.zoom as f32;
+        let at = |(x, y): (f32, f32)| ((x - ox as f32) / z * m, (y - oy as f32) / z * m);
+        let door = |i: u16| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).map(|b| at(b.door_px()));
+        let mut lines = Vec::new();
+        match self.linked {
+            Some(Link::Npc(id)) => match self.game.npcs.iter().find(|n| n.id == id) {
+                Some(n) => {
+                    let from = at((n.x, n.y));
+                    lines.extend([n.home, n.job].into_iter().filter_map(door).map(|to| [from.0, from.1, to.0, to.1]));
+                }
+                None => self.linked = None,
+            },
+            Some(Link::Building(i)) => match door(i) {
+                Some(from) => {
+                    let day = self.game.clock.day();
+                    for n in self.game.npcs.iter().filter(|n| (n.home == i || n.job == i) && n.adult(day)) {
+                        let to = at((n.x, n.y));
+                        lines.push([from.0, from.1, to.0, to.1]);
+                    }
+                }
+                None => self.linked = None,
+            },
+            None => {}
+        }
+        self.links = lines;
     }
 
     /// Frame pixels to a pixel of the setting's size.

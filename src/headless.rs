@@ -2138,7 +2138,18 @@ fn ui_shots(game: Game, args: &Args) {
     let mut ui = Frame::layer(480, 270, UI_DETAIL);
     let mut snap = |session: &mut Session, input: Input, name: &str| {
         session.frame(&input, 0.0, &mut frame, &mut ui);
-        save_png(&under(&frame, &ui), &Path::new(&args.out).join(format!("ui_{name}.png")), 1);
+        let mut out = under(&frame, &ui);
+        // The clicked-on lines, as the window draws them: one pixel, white.
+        let k = out.w as f32 / frame.w as f32;
+        for &[x0, y0, x1, y1] in &session.links {
+            let [x0, y0, x1, y1] = [x0 * k, y0 * k, x1 * k, y1 * k];
+            let steps = (x1 - x0).abs().max((y1 - y0).abs()).ceil().max(1.0) as i32;
+            for k in 0..=steps {
+                let t = k as f32 / steps as f32;
+                out.blend((x0 + (x1 - x0) * t) as i32, (y0 + (y1 - y0) * t) as i32, [255, 255, 255], 255);
+            }
+        }
+        save_png(&out, &Path::new(&args.out).join(format!("ui_{name}.png")), 1);
     };
     snap(&mut session, Input { mx: 160, my: 90, ..Default::default() }, "start");
 
@@ -2215,6 +2226,25 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 400, my: 200, ..Default::default() }, "carter");
         (session.watched, session.cam.x, session.cam.y) = (None, c, c);
     }
+    // A house, a workplace and a villager clicked on: white lines to the
+    // house's and the workplace's grown-ups, and to the villager's home and work.
+    let near = |session: &Session, i: usize| session.game.buildings[i].as_ref().map(|b| b.door_px());
+    let house = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().is_home()));
+    let work = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().jobs() > 0 && !b.kind().is_home()));
+    for (i, name) in [(house, "linked_house"), (work, "linked_work")] {
+        if let Some(i) = i
+            && let Some((x, y)) = near(&session, i)
+        {
+            (session.linked, session.cam.x, session.cam.y) = (Some(crate::ui::Link::Building(i as u16)), x, y);
+            snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
+        }
+    }
+    let day = session.game.clock.day();
+    if let Some(n) = session.game.npcs.iter().find(|n| n.visible() && n.adult(day) && n.home != NONE && n.job != NONE) {
+        (session.linked, session.cam.x, session.cam.y) = (Some(crate::ui::Link::Npc(n.id)), n.x, n.y);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "linked_villager");
+    }
+    (session.linked, session.cam.x, session.cam.y) = (None, c, c);
     session.people = true;
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "people");
     session.people = false;
