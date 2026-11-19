@@ -9,8 +9,8 @@ shearing over the first days of summer as the shed has room (it holds 15), the f
 wool spun in winter when there is no hemp. Phase 3 (leather coats) built 2026-11-19: armour first,
 then coats while people go without; a coat taken before clothes, three years, a cold off each
 cold night; villagers found a leatherworker for coats too (wool, hides or leather, people going
-without). Phase 4 (art): the icons and menu pictures are stand-ins, listed in `art-todo.md` for
-PixelLab.
+without). Phase 4 (art) done 2026-11-19: the wool, clothes and coats icons and the weaver's and
+sheep farm's menu pictures generated with PixelLab, replacing the stand-ins.
 
 ## The owner's ask (2026-11-19)
 
