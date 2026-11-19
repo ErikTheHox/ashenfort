@@ -321,7 +321,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::TownHall => &["STORES FOOD AND WATER - THE VILLAGE EATS HERE - TWO YARDS COME WITH IT", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN - NO GARDEN"],
-        Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MILK, MEAT AND HIDES - HONEY - YARN IN WINTER"],
+        Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
         Kind::Forager => &["MAKES FOOD FROM MUSHROOMS, BERRIES AND ROOTS - NOT IN WINTER"],
@@ -433,11 +433,12 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
-pub const TOP_OTHERS: [Cargo; 20] = [
+pub const TOP_OTHERS: [Cargo; 21] = [
     Cargo::Water,
     Cargo::Hemp,
     Cargo::Hops,
     Cargo::Barley,
+    Cargo::Honey,
     Cargo::Hay,
     Cargo::Hides,
     Cargo::IronOre,
@@ -1795,7 +1796,7 @@ impl Session {
             return lines;
         }
         let product = match b.kind() {
-            Kind::Farm if b.sweep.as_ref().is_some_and(|s| s.crop >= CATTLE) => "MILK, MEAT AND HIDES",
+            Kind::Farm if b.sweep.as_ref().is_some_and(|s| s.crop >= CATTLE) => "MEAT AND HIDES",
             Kind::Farm => b.sweep.as_ref().map_or("CROPS", |s| FARM_NAMES[s.crop as usize]),
             Kind::Woodcutter => "WOOD",
             Kind::Forager => "FORAGE",
@@ -2842,7 +2843,7 @@ fn makes(g: &Game, b: &crate::sim::building::Building) -> Vec<Cargo> {
         Kind::Farm => {
             if let Some(s) = b.sweep.as_ref() {
                 if s.crop >= crate::world::CATTLE {
-                    v.extend([Cargo::Milk, Cargo::Meat, Cargo::Hides]);
+                    v.extend([Cargo::Meat, Cargo::Hides]);
                 } else {
                     v.push(crate::sim::npc::crop_cargo(s.crop));
                 }

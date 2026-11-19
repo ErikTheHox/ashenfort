@@ -150,7 +150,6 @@ pub enum Cargo {
     Hops,
     Honey,
     Meat,
-    Milk,
     Hides,
     Grain,
     Flour,
@@ -211,7 +210,6 @@ impl Cargo {
         Cargo::Hops,
         Cargo::Honey,
         Cargo::Meat,
-        Cargo::Milk,
         Cargo::Hides,
         Cargo::Grain,
         Cargo::Flour,
@@ -253,12 +251,11 @@ impl Cargo {
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
 
     /// Everything that can be eaten.
-    pub const EDIBLE: [Cargo; 9] =
-        [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat, Cargo::Milk, Cargo::Honey];
+    pub const EDIBLE: [Cargo; 7] = [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat];
 
     pub fn name(self) -> &'static str {
         [
-            "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "MILK", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
+            "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SPEARS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
             "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "ROOF TILES", "POTTERY",
         ][self as usize]
@@ -574,10 +571,10 @@ pub type Recipe = (Cargo, Cargo, u8, u8, u32);
 
 /// As much as a building's storage slots hold.
 const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
-/// What is eaten, in the order it is eaten: what keeps least first - milk,
-/// then meat and fish, then bread, then whatever else is in store - wheat
-/// and flour as porridge - and honey when there is nothing else.
-pub const MEALS: [Cargo; 9] = [Cargo::Milk, Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Honey];
+/// What is eaten, in the order it is eaten: what keeps least first - meat
+/// and fish, then bread, then whatever else is in store - wheat and flour as
+/// porridge. (Honey is for the brewery, no longer eaten.)
+pub const MEALS: [Cargo; 7] = [Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour];
 
 impl Game {
     pub(super) fn step_npcs(&mut self) {
@@ -1317,7 +1314,7 @@ impl Game {
             return;
         }
         let Some(Some(m)) = self.buildings.get_mut(n.at as usize) else { return };
-        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Fish, Cargo::Honey, Cargo::Food, Cargo::Potatoes] {
+        for cargo in [Cargo::Bread, Cargo::Meat, Cargo::Fish, Cargo::Food, Cargo::Potatoes] {
             if n.carry < PROVISIONS && m.goods[cargo as usize] > 0 {
                 m.goods[cargo as usize] -= 1;
                 self.flow[cargo as usize][1] += 1;
@@ -1481,7 +1478,7 @@ impl Game {
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
             // Hunters hunt all year - and stop while the lodge has more meat
             // waiting than the haulers have taken.
-            Kind::Hunter => b.yard[1] < LODGE_YARD && self.stock(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
+            Kind::Hunter => b.yard[0] < LODGE_YARD && self.stock(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
             // The river always gives, but not in winter, when it is frozen.
             Kind::Dock => self.clock.season() != WINTER && self.fish < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
             // The smithy forges only as many tools as there are hands to use them.
@@ -2213,7 +2210,7 @@ impl Game {
     /// Of an evening, food from where it is made goes home: a gatherer's
     /// catch (a forager's, a fisher's) instead of to a store; or, leaving a
     /// workplace that keeps food it made - a bakery's bread, a mill's flour,
-    /// a lodge's meat, a farm's milk and honey - a load of it, taken from
+    /// a lodge's meat, a farm's meat - a load of it, taken from
     /// there. Only while the pantry has room; carried home like any load.
     fn food_home(&mut self, n: &mut Npc, day: u32) -> bool {
         if n.home_load || n.drop != NONE {
@@ -2615,12 +2612,11 @@ impl Game {
                 {
                     let take = amount.min(SLOT_UNITS);
                     match cargo {
-                        Cargo::Milk => b.yard[0] -= take,
-                        Cargo::Meat => b.yard[1] -= take,
-                        Cargo::Hides => b.yard[2] -= take,
-                        Cargo::Honey => b.yard[3] -= take,
-                        Cargo::Yarn => b.yard[4] -= take,
-                        Cargo::Hay => b.yard[5] -= take,
+                        Cargo::Meat => b.yard[0] -= take,
+                        Cargo::Hides => b.yard[1] -= take,
+                        Cargo::Honey => b.yard[2] -= take,
+                        Cargo::Yarn => b.yard[3] -= take,
+                        Cargo::Hay => b.yard[4] -= take,
                         // Felled wood lying there first (a woodcutter's own is `stored`).
                         Cargo::Wood if b.felled >= take => b.felled -= take,
                         _ => {
@@ -2666,8 +2662,8 @@ impl Game {
                     && n.cargo == Cargo::Meat
                     && let Some(Some(b)) = self.buildings.get_mut(n.job as usize).filter(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Hunter))
                 {
-                    b.yard[1] = b.yard[1].saturating_add(n.carry);
-                    b.yard[2] = b.yard[2].saturating_add(n.reaped as u8);
+                    b.yard[0] = b.yard[0].saturating_add(n.carry);
+                    b.yard[1] = b.yard[1].saturating_add(n.reaped as u8);
                     (n.carry, n.reaped) = (0, 0);
                     if phase != Phase::Day {
                         n.state = State::Wait;
@@ -3531,7 +3527,7 @@ impl Game {
                     b.made[0] += 1;
                     // Every second unit of wheat leaves a unit of straw for the horses.
                     if crop == WHEAT && b.made[0].is_multiple_of(2) {
-                        b.yard[5] = (b.yard[5] + 1).min(SLOTS_FULL);
+                        b.yard[4] = (b.yard[4] + 1).min(SLOTS_FULL);
                     }
                     if Some(crop) == second && crop != main {
                         b.stored = (b.stored + 1).min(SLOTS_FULL);
@@ -3553,7 +3549,7 @@ impl Game {
             }
             Step::Mown(hay) => {
                 if hay {
-                    b.yard[5] = (b.yard[5] + 1).min(SLOTS_FULL);
+                    b.yard[4] = (b.yard[4] + 1).min(SLOTS_FULL);
                 }
             }
             Step::Sown | Step::Done => {}

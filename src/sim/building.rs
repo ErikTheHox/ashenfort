@@ -3275,8 +3275,8 @@ pub struct Building {
     /// A forester's hut plants today rather than fells (`Game::plan_forestry`).
     pub planting: bool,
     /// What a farm's animals, bees and winter spinning have given and nobody
-    /// has fetched yet: milk, meat, hides, honey, yarn.
-    pub yard: [u8; 6],
+    /// has fetched yet: meat, hides, honey, yarn, hay.
+    pub yard: [u8; 5],
     /// Wood lying at the building to be fetched: trees felled clearing its
     /// site, its yard or its land. A site's builders use it first.
     pub felled: u8,
@@ -3348,11 +3348,11 @@ impl Building {
     /// What a workshop has made and not yet had carried away: for a farm,
     /// the yarn spun in winter; for anything else its storage slots.
     pub fn made(&self) -> u8 {
-        if self.kind() == Kind::Farm { self.yard[4] } else { self.stored }
+        if self.kind() == Kind::Farm { self.yard[3] } else { self.stored }
     }
 
     pub fn made_mut(&mut self) -> &mut u8 {
-        if self.kind() == Kind::Farm { &mut self.yard[4] } else { &mut self.stored }
+        if self.kind() == Kind::Farm { &mut self.yard[3] } else { &mut self.stored }
     }
 
     /// Notes a place its people worked, keeping the last TRAIL_LENGTH.

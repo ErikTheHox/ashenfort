@@ -215,8 +215,8 @@ fn trades_bring_in_wood_game_and_stone() {
     for _ in 0..3 * DAY_TICKS {
         game.tick();
         let yard = game.buildings[lodge as usize].as_ref().unwrap().yard;
-        meat |= game.stock(Cargo::Meat) + yard[1] as u32 > 0;
-        hides |= game.stock(Cargo::Hides) + yard[2] as u32 > 0;
+        meat |= game.stock(Cargo::Meat) + yard[0] as u32 > 0;
+        hides |= game.stock(Cargo::Hides) + yard[1] as u32 > 0;
     }
 
     assert!(trees(&game) < trees_before, "trees should have been felled");
@@ -437,7 +437,7 @@ fn farmers_spin_yarn_in_winter() {
     game.set_stock(Cargo::Wood, 5000);
     game.set_stock(Cargo::Hemp, 40);
     run(&mut game, 2 * DAY_TICKS);
-    let spun = game.yarn + game.buildings[farm as usize].as_ref().unwrap().yard[4] as u32;
+    let spun = game.yarn + game.buildings[farm as usize].as_ref().unwrap().yard[3] as u32;
     assert!(spun > 0, "the farmers should have spun yarn");
     assert!(game.hemp < 40, "the yarn should have been spun from the hemp in store");
 }
@@ -629,14 +629,14 @@ fn poor_land_becomes_fenced_pasture() {
     assert!(fence > 150, "a fence should ring the pasture ({fence} pixels)");
     assert!(game.wood < 200, "the fence should have cost wood");
 
-    // The animals give milk every day, and it is carried to the store (where
+    // The animals give meat every day, and it is carried to the store (where
     // it is the first thing eaten, so watch for it arriving).
-    let mut most_milk_in_store = 0;
+    let mut most_meat_in_store = 0;
     for _ in 0..8 * DAY_TICKS / 100 {
         run(&mut game, 100);
-        most_milk_in_store = most_milk_in_store.max(game.milk);
+        most_meat_in_store = most_meat_in_store.max(game.meat);
     }
-    assert!(most_milk_in_store > 0, "the herd's milk should have been carried to the store");
+    assert!(most_meat_in_store > 0, "the herd's meat should have been carried to the store");
 }
 
 /// Forest is the land's default state: a patch cut bare grows trees again by
@@ -1019,7 +1019,7 @@ fn farms_make_hay_for_horses() {
     let hall = game.hall.unwrap();
     game.buildings[hall as usize].as_mut().unwrap().horses = 6;
     run(&mut game, (YEAR_TICKS as f32 * 0.6) as u32);
-    let waiting = game.buildings[farm as usize].as_ref().unwrap().yard[5] as u32;
+    let waiting = game.buildings[farm as usize].as_ref().unwrap().yard[4] as u32;
     assert!(game.hay + waiting > 0, "the farm should have made hay (stores {}, at the farm {waiting})", game.hay);
 }
 
@@ -1449,7 +1449,7 @@ fn a_sheep_farm_keeps_a_flock_for_wool() {
     // The first day of autumn: thinned for meat and hides.
     until(&mut game, 2 * SEASON_DAYS + 1);
     assert_eq!(flock(&game), FLOCK_KEEP, "thinned in autumn");
-    let lying = game.buildings[fold as usize].as_ref().map_or(0, |b| b.yard[2] as u32);
+    let lying = game.buildings[fold as usize].as_ref().map_or(0, |b| b.yard[1] as u32);
     assert!(game.hides + lying >= (FLOCK_SIZE - FLOCK_KEEP) as u32, "a hide from each sheep culled");
     // Winter, no hemp: the farmers spin wool.
     until(&mut game, 3 * SEASON_DAYS);

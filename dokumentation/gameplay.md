@@ -249,7 +249,7 @@ Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
-| Town hall | `T` | Cross of tiled roofs within coursed stone walls, windows lit at night, benches by the door | Guards | 0 | The centre, and the store for food (forage, fish, potatoes, grain, flour, bread, meat, milk, honey), barley, water and barrels - no materials. Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first; and two storage yards stand with it in the back corners of the cross, holding the settlers' wood and hay. Its own fire burns coal or wood from the stores nearest |
+| Town hall | `T` | Cross of tiled roofs within coursed stone walls, windows lit at night, benches by the door | Guards | 0 | The centre, and the store for food (forage, fish, potatoes, grain, flour, bread, meat), barley, water and barrels - no materials. Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first; and two storage yards stand with it in the back corners of the cross, holding the settlers' wood and hay. Its own fire burns coal or wood from the stores nearest |
 | House | `H` | 19 px square, roofed by its tier (since 2026-11-19: thatch, wood shingles, clay tiles; before, thatch or shingles at random), in one of three shapes: an L - a gabled house across the back and a gabled wing down to the door, a garden bed in the corner between; a T - the same house across the back and the wing down the middle, beds in both front corners; or narrow and gabled, a bed all down one side (mirrored for some). The plot is the same square for all. Windows in its walls lit at night; a porch with a bench and a firewood box; a kitchen garden behind it, or beside it on whichever side has the most free ground that grows (chosen when it is marked), fenced where it meets a road or path; some have crates stacked behind, a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn; a third more with the L's corner bed, half again with the T's two, twice as much with the narrow house's side bed. Pointing at it shows everything it holds by name (each kind of food, water), its fuel in days of winter, and its garden's food this year and last |
 | Farm | `.` | Planked barn, hay bales before its door, a round silo and a shingled shed: the silo at one side or behind, the shed at the other side or behind - whichever fits the ground with least in the way, by chance among those as good, so no two farms need look alike (shown on the ghost before it is placed). By the shed a water barrel, always, and two to four crates and barrels | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
@@ -257,7 +257,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Small barn (once storehouse) | menu | A short planked shed, a third of a barn, a crate and a barrel by the door | — | 12 | Holds a third of what a barn does: for a workplace far out |
 | Trading post | menu | A planked shed a little longer than a small barn, crates either side of its door and a barrel | — | 20 | Holds 400 of each good the trader deals in. What the town sells gathers here at all times (all it has past what it keeps); the trader's caravan camps as near it as there is room and trades through it - no yard of its own - and what the town buys is unloaded here |
 | Small yard | menu | Two squares of crates on open ground, a post at each corner | — | 4 | A storage yard of two squares (holding 50 wood, or 100 coal): for a mine or a workplace far out |
-| Storage yard | `5` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores anything but what spoils (forage, bread, meat, milk, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
+| Storage yard | `5` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores anything but what spoils (forage, bread, meat, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
 | Market | `,` | A single striped stall with a row of stock behind it - two crates between two barrels - no wider than the stall, so two can stand side by side. The villagers set them up in pairs, 15 px apart, close among the houses (on a kitchen garden or its fence if need be) | 1 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin While its keeper is there, its counter shows the foods the town holds most of. |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour Before its shed a sack bay: the millers carry grain from it in at the door, are out of sight a while at the stones, and come out with the flour. Its bay shows the grain sacks waiting and the flour sacks ground, side by side. |
@@ -473,8 +473,8 @@ built, marked out or removed.
 
 | Uses | Goods |
 |---|---|
-| Houses | Forage, bread, fish, meat, milk, potatoes, honey, water, wood, coal |
-| Market | Forage, bread, fish, meat, potatoes, honey, water |
+| Houses | Forage, bread, fish, meat, potatoes, water, wood, coal |
+| Market | Forage, bread, fish, meat, potatoes, water |
 | Mill / bakery / smithy / carpenter | Wheat / flour / iron / wood |
 | Brewery | Barley, honey, potatoes, barrels |
 | Tavern / fire pit | Ale / wood |
@@ -686,10 +686,10 @@ nothing better to do picks them up (four pixels make a unit of stone) while the 
 for stone, once felling and foraging have nothing for them. They are gone for good once picked up.
 
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
-bread, meat, milk, honey - all of them food - and wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
+bread, meat - all of them food - and honey (for the brewery; no longer eaten since 2026-11-19, and
+milk is no more), wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
 tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver), coats (leather lined with wool, from the leatherworker), clay (dug at a clay pit by water), roof tiles (fired from clay at the tile kiln) and pottery (from the potter). The top bar shows all the food as one number; pointing at it lists each
-kind. Whoever brings food in eats of it first; the rest is for the others. People eat milk first, then meat, then bread, then food, grain and flour (as porridge),
-and honey when there is nothing else. Hides go to the tannery, and its leather to the
+kind. Whoever brings food in eats of it first; the rest is for the others. People eat meat first, then fish, then bread, then food, potatoes, grain and flour (as porridge). Hides go to the tannery, and its leather to the
 leatherworker; hemp is spun into yarn, and yarn woven into clothes.
 
 Wheat comes in as grain. It can be eaten as it is, but milled and baked it goes half as far
@@ -760,7 +760,7 @@ by whoever has free hands, like a mine's blocks.
 | Hemp | Tall dark lines up and down | Hemp |
 | Hops | A grid of poles | Hops |
 | Barley | Pale green turning to whitish straw | Barley, for the brewery |
-| Cattle | A fenced pasture, brown animals | Milk every day; meat and a hide when one is slaughtered |
+| Cattle | A fenced pasture, brown animals | A little meat every day (milk before 2026-11-19, at the same rate); more meat and a hide when one is slaughtered |
 | Sheep | A fenced pasture, white animals | No longer kept on farms (since 2026-11-19): see the sheep farm |
 | Pigs | A small pen | Meat only, and only while there is grain or food for them in the stores |
 
@@ -784,7 +784,7 @@ of its own; whoever lives there takes the farm's jobs.
 
 A farm that turns to animals first fences its pasture, which costs wood (one unit per ten pixels
 of fence) and stops when there is none. Then the herd grows by one every four days up to its
-limit; once it is full, an animal is slaughtered every four days. Milk, meat and hides wait at
+limit; once it is full, an animal is slaughtered every four days. Meat and hides wait at
 the farm for someone to carry them to a store. A farm that
 goes back to crops takes its fence down.
 
@@ -1236,7 +1236,7 @@ what is eaten first. So in a lean time nobody hoards.
 Those who work where food is made take some home of an evening, on the same terms (room in the
 pantry, food to spare in the stores): a forager or a fisher carries the day's catch home rather
 than to a store; and one leaving a workplace that keeps food it made - a bakery's bread, a mill's
-flour, a lodge's meat, a farm's crop, milk and honey - takes a load of it from there. It is
+flour, a lodge's meat, a farm's crop or meat - takes a load of it from there. It is
 carried home like any load and goes into the pantry. Children out at play still go to the
 market for supper, as ever, but eat from the pantry when they are home. Pointing at a house
 shows its food.

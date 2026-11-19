@@ -7,7 +7,6 @@ hemp|a bundle of green hemp stalks tied with twine
 hops|a cluster of green hop cones with leaves
 honey|a clay honey pot with golden honey dripping
 meat|a raw ham leg of meat with a bone
-milk|a wooden pail full of white milk
 hides|a stretched brown animal pelt with four legs spread out, flat, fur texture
 grain|a sheaf of golden wheat tied in the middle
 flour|a white sack of flour tied at the top

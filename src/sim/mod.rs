@@ -353,7 +353,6 @@ pub struct Game {
     pub hops: u32,
     pub honey: u32,
     pub meat: u32,
-    pub milk: u32,
     pub hides: u32,
     pub grain: u32,
     pub flour: u32,
@@ -630,7 +629,6 @@ impl Game {
             hops: 0,
             honey: 0,
             meat: 0,
-            milk: 0,
             hides: 0,
             grain: 0,
             flour: 0,
@@ -946,7 +944,6 @@ impl Game {
             Cargo::Hops => self.hops,
             Cargo::Honey => self.honey,
             Cargo::Meat => self.meat,
-            Cargo::Milk => self.milk,
             Cargo::Hides => self.hides,
             Cargo::Grain => self.grain,
             Cargo::Flour => self.flour,
@@ -993,7 +990,6 @@ impl Game {
             Cargo::Hops => &mut self.hops,
             Cargo::Honey => &mut self.honey,
             Cargo::Meat => &mut self.meat,
-            Cargo::Milk => &mut self.milk,
             Cargo::Hides => &mut self.hides,
             Cargo::Grain => &mut self.grain,
             Cargo::Flour => &mut self.flour,
@@ -1489,7 +1485,7 @@ impl Game {
     }
 
     /// The load waiting at a building for someone to fetch: what a mine has
-    /// dug, a mill ground or a bakery baked, or whichever of a farm's milk, meat and hides
+    /// dug, a mill ground or a bakery baked, or whichever of a farm's meat and hides
     /// there is most of - if there is a full load and a store has room for it.
     pub(crate) fn waiting(&self, b: &Building) -> Option<(Cargo, u8)> {
         let own = output_of(b).map(|cargo| (cargo, b.stored));
@@ -1738,7 +1734,7 @@ impl Game {
             goods: [0; GOODS],
             trail: Vec::new(),
             planting: false,
-            yard: [0; 6],
+            yard: [0; 5],
             felled: 0,
             sweep: match pose.kind {
                 Kind::Farm => Some(Sweep::new(FIELD_RADIUS)),
@@ -2548,8 +2544,8 @@ impl Game {
         choice
     }
 
-    /// Daily: herds grow behind their fences. Cattle and sheep give milk every
-    /// day; once a herd is full, an animal is slaughtered every few days for
+    /// Daily: herds grow behind their fences. Cattle and sheep give a little
+    /// meat every day; once a herd is full, an animal is slaughtered every few days for
     /// its meat and its hide. Pigs are kept for meat alone, and fatten only
     /// when there is feed for them in the stores. It all waits at the farm to
     /// be carried in.
@@ -2576,9 +2572,9 @@ impl Game {
                 crate::time::AUTUMN if first && b.flock > FLOCK_KEEP => {
                     let culled = b.flock - FLOCK_KEEP;
                     b.flock = FLOCK_KEEP;
-                    let (m, h) = ((culled * MEAT_PER_SHEEP).min(FULL - b.yard[1]), culled.min(FULL - b.yard[2]));
-                    b.yard[1] += m;
-                    b.yard[2] += h;
+                    let (m, h) = ((culled * MEAT_PER_SHEEP).min(FULL - b.yard[0]), culled.min(FULL - b.yard[1]));
+                    b.yard[0] += m;
+                    b.yard[1] += h;
                     (meat, hides) = (meat + m as u32, hides + h as u32);
                 }
                 _ => {}
@@ -2606,7 +2602,7 @@ impl Game {
             let Some(sweep) = b.sweep.as_mut().filter(|s| s.fenced) else { continue };
             let kind = (sweep.animals - CATTLE) as usize;
             let herd = sweep.herd as u32;
-            let (mut milk, mut meat, mut hides) = (0, 0, 0);
+            let (mut meat, mut hides) = (0, 0);
             // A farm that lives by its animals has a full herd; a side pen a few head.
             let most = if sweep.crop >= CATTLE { HERD_MAX[kind] } else { SIDE_PEN_HERD };
             if day.is_multiple_of(4) {
@@ -2617,11 +2613,13 @@ impl Game {
                     hides = 1;
                 }
             }
+            // (Cattle and sheep give a little meat every day, as they gave
+            // milk before 2026-11-19, so that a herd feeds as many.)
             match sweep.animals {
-                CATTLE => milk = ((herd * 3 + day % 5) / 5) as u8,
-                SHEEP => milk = ((herd + day % 3) / 3) as u8,
+                CATTLE => meat += ((herd * 3 + day % 5) / 5) as u8,
+                SHEEP => meat += ((herd + day % 3) / 3) as u8,
                 _ => {
-                    // Pigs: no milk, and no meat without feed.
+                    // Pigs: no meat without feed.
                     if fed {
                         meat += (herd / 2) as u8;
                     } else {
@@ -2629,8 +2627,8 @@ impl Game {
                     }
                 }
             }
-            b.made[0] += (milk + meat + hides) as u32;
-            for (held, more) in b.yard.iter_mut().zip([milk, meat, hides, 0]) {
+            b.made[0] += (meat + hides) as u32;
+            for (held, more) in b.yard.iter_mut().zip([meat, hides]) {
                 *held = (*held + more).min(FULL);
             }
         }
@@ -2910,7 +2908,7 @@ impl Game {
             let honey = (flowers * reach * HONEY_PER_DAY).round() as u8;
             if let Some(b) = self.buildings[i].as_mut() {
                 b.made[0] += honey as u32;
-                b.yard[3] = (b.yard[3] + honey).min(MINE_SLOTS * SLOT_UNITS);
+                b.yard[2] = (b.yard[2] + honey).min(MINE_SLOTS * SLOT_UNITS);
             }
         }
     }
@@ -3399,7 +3397,7 @@ impl Game {
 }
 
 /// What a farm's yard holds, in the order of `Building::yard`.
-pub(crate) const YARD_GOODS: [Cargo; 6] = [Cargo::Milk, Cargo::Meat, Cargo::Hides, Cargo::Honey, Cargo::Yarn, Cargo::Hay];
+pub(crate) const YARD_GOODS: [Cargo; 5] = [Cargo::Meat, Cargo::Hides, Cargo::Honey, Cargo::Yarn, Cargo::Hay];
 
 /// How many can work at a building just now: its jobs, and on a farm that is
 /// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
