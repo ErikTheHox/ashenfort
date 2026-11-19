@@ -1002,7 +1002,7 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   drives out of its ring and back down its road by day, the camp struck.
 - **Trading** is by standing orders, set in the trade panel at any time (click the gold on the
   top bar): of each good the trader buys - swords, spears, bows, shields, leather and iron
-  armour, arrows, wooden arrows, bolts, barrels, carts, horse carts, tools, ale, yarn - how many
+  armour, arrows, wooden arrows, bolts, clothes, barrels, carts, horse carts, tools, ale, yarn - how many
   the town keeps (the rest is sold; to begin with it keeps all), and of each it sells - leather,
   iron ingots, stone, coal, swords, spears, bows, shields, arrows - how many the town buys up to
   (none, to begin with), ten at a time. Its price for what it buys is the good's price; for what

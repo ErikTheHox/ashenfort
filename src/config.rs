@@ -302,9 +302,9 @@ pub const CARAVAN_CLEAR: f32 = 16.0;
 /// What the trader buys from the town (the town sells), and what it sells to
 /// the town. It pays PRICE for what it buys, and asks PRICE and half again
 /// (at least one more) for what it sells.
-pub const TRADE_SELLS: [crate::sim::npc::Cargo; 15] = {
+pub const TRADE_SELLS: [crate::sim::npc::Cargo; 16] = {
     use crate::sim::npc::Cargo::*;
-    [Swords, Spears, Bows, Shields, LeatherArmour, Mail, Arrows, WoodArrows, Bolts, Barrels, Carts, HorseCarts, Tools, Ale, Yarn]
+    [Swords, Spears, Bows, Shields, LeatherArmour, Mail, Arrows, WoodArrows, Bolts, Clothes, Barrels, Carts, HorseCarts, Tools, Ale, Yarn]
 };
 pub const TRADE_BUYS: [crate::sim::npc::Cargo; 9] = {
     use crate::sim::npc::Cargo::*;
