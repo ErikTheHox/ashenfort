@@ -9,6 +9,7 @@ use crate::render::{art, Frame};
 use crate::config::PIXEL_SCALES;
 use crate::save::{Header, Slot};
 use crate::settings::{shown, Settings};
+use crate::sim::score::Score;
 
 const PAD: i32 = 14;
 const PLANK_H: i32 = 15;
@@ -117,6 +118,104 @@ pub fn game_menu(note: &str) -> Menu {
     let items = ["RESUME", "SAVE", "LOAD", "SETTINGS", "KEY BINDINGS", "QUIT TO THE TITLE", "QUIT"];
     let note = if note.is_empty() { "THE GAME IS PAUSED" } else { note };
     Menu { title: "FINAL DEFENSE".to_string(), note: note.to_string(), items: items.iter().map(|l| (l.to_string(), true)).collect() }
+}
+
+/// The game over page's buttons, by place.
+pub const OVER_NEW: usize = 0;
+pub const OVER_WATCH: usize = 1;
+pub const OVER_TITLE: usize = 2;
+const OVER_ITEMS: [&str; 3] = ["NEW GAME", "KEEP WATCHING", "QUIT TO THE TITLE"];
+/// This game's row in the table.
+const PAPER_RED: [u8; 3] = [140, 36, 24];
+
+/// The game over page: the fallen town's record and the ten longest-held
+/// towns on this machine (this one marked, where it came), with NEW GAME,
+/// KEEP WATCHING and QUIT TO THE TITLE under them.
+pub struct Board<'a> {
+    pub score: &'a Score,
+    pub table: &'a [Score],
+    pub rank: Option<usize>,
+}
+
+impl Board<'_> {
+    const W: i32 = 416;
+    /// The writing kept clear of the frame.
+    const IN: i32 = PAD + 8;
+    const ROWS: i32 = 7;
+
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), Vec<(i32, i32, i32, i32)>) {
+        let rows = self.table.len().max(1) as i32;
+        let ph = PAD * 2 + LINE * 2 + GAP * 3 + LINE * Self::ROWS + LINE * (1 + rows) + PLANK_H;
+        let (px, py) = ((w - Self::W) / 2, (h - ph) / 2);
+        let bw = (Self::W - 2 * Self::IN - 2 * GAP) / 3;
+        let by = py + ph - PAD - PLANK_H;
+        let buttons = (0..3).map(|k| (px + Self::IN + k * (bw + GAP), by, bw, PLANK_H)).collect();
+        ((px, py, Self::W, ph), buttons)
+    }
+
+    pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<usize> {
+        let (_, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        buttons.iter().position(|&(x, y, w, h)| mx >= x && my >= y && mx < x + w && my < y + h)
+    }
+
+    pub fn draw(&self, frame: &mut Frame, over: Option<usize>) {
+        let ((px, py, pw, _), buttons) = self.layout(frame.w as i32, frame.h as i32);
+        let s = self.score;
+        art::panel_box(frame, px, py, pw, buttons[0].1 + PLANK_H + PAD - py);
+        let title = "THE TOWN HAS FALLEN";
+        text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, PAPER_INK);
+        let place = match self.rank {
+            Some(0) => ", THE LONGEST ON THIS MACHINE".to_string(),
+            Some(k) => format!(", THE {} LONGEST ON THIS MACHINE", nth(k + 1)),
+            None => String::new(),
+        };
+        let note = format!("IT HELD {}{place}", s.held());
+        text(frame, px + (pw - text_width(&note)) / 2, py + PAD + LINE, &note, PAPER_DIM);
+        // The record: what the town was, and what its people died of.
+        let left = [("PEOPLE AT MOST", s.peak), ("CAME TO IT", s.immigrants), ("BORN IN IT", s.born), ("RAIDS", s.raids), ("THE DEAD SLAIN", s.slain), ("BUILDINGS BURNT", s.burnt), ("BUILDINGS SMASHED", s.smashed)];
+        let right = [("DEATHS", s.deaths()), ("CUT DOWN BY THE DEAD", s.killed), ("SOLDIERS FALLEN", s.fallen), ("STARVED", s.starved), ("FROZEN", s.frozen), ("OF OLD AGE", s.old), ("OF THIRST", s.parched)];
+        let top = py + PAD + LINE * 2 + GAP;
+        let half = pw / 2;
+        for (col, rows) in [(0, left), (1, right)] {
+            let (x0, x1) = (px + Self::IN + col * (half - 4), px + half * (col + 1) - Self::IN + (1 - col) * 4);
+            for (k, (label, n)) in rows.iter().enumerate() {
+                let y = top + k as i32 * LINE;
+                let ink = if col == 1 && k == 0 { PAPER_INK } else { PAPER_DIM };
+                text(frame, x0 + if col == 1 && k > 0 { 6 } else { 0 }, y, label, ink);
+                let v = n.to_string();
+                text(frame, x1 - text_width(&v), y, &v, PAPER_INK);
+            }
+        }
+        // The ten longest-held towns, this one in red.
+        let ty = top + Self::ROWS * LINE + GAP;
+        text(frame, px + Self::IN, ty, "THE LONGEST-HELD TOWNS ON THIS MACHINE", PAPER_INK);
+        for (k, t) in self.table.iter().enumerate() {
+            let y = ty + LINE * (1 + k as i32);
+            let ink = if self.rank == Some(k) { PAPER_RED } else { PAPER_DIM };
+            text(frame, px + Self::IN, y, &format!("{}.", k + 1), ink);
+            text(frame, px + Self::IN + 18, y, &t.held(), ink);
+            text(frame, px + Self::IN + 120, y, &format!("{} {}", t.map, t.seed), ink);
+            let most = format!("{} AT MOST", t.peak);
+            text(frame, px + pw - Self::IN - text_width(&most), y, &most, ink);
+        }
+        for (k, &(x, y, w, h)) in buttons.iter().enumerate() {
+            let tone = if over == Some(k) { art::Tone::Lit } else { art::Tone::Plain };
+            art::button_box(frame, x, y, w, h, tone);
+            text(frame, x + (w - text_width(OVER_ITEMS[k])) / 2, y + (h - CHAR_H) / 2, OVER_ITEMS[k], INK);
+        }
+    }
+}
+
+/// "2ND", "11TH".
+fn nth(n: usize) -> String {
+    let th = match (n % 100, n % 10) {
+        (11..=13, _) => "TH",
+        (_, 1) => "ST",
+        (_, 2) => "ND",
+        (_, 3) => "RD",
+        _ => "TH",
+    };
+    format!("{n}{th}")
 }
 
 /// The settings page's buttons, by place: each click changes what it shows.

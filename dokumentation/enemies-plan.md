@@ -57,7 +57,9 @@ down those in fields and woods, while those on worn paths, 2.4, get away.) Tuned
    alive; this game's figures (days and years survived, immigrants, births, deaths by cause,
    killed by the dead, the dead slain, buildings burnt and smashed, peak people) and a table of
    the 10 longest-lived towns on this machine with seed and map kind; then New game, Main menu
-   or keep watching the ruins.
+   or keep watching the ruins. *Done 2026-11-19* - with two changes found on the way: no
+   newcomers while the dead outnumber the living (else a ruined town never empties), and one
+   more of the dead per 50 people, not 25 (towns fell in their first autumn).
 5. **Armoured dead**.
 6. **Bloated dead**.
 7. **Demons in the trees**: following the raids, sneaking under the canopy (the tree map,

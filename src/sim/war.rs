@@ -650,9 +650,17 @@ impl Game {
                 s.horse_fed = fed;
             }
             if let Some(company) = out {
+                // A meal from the camp's kitchen, else from their own
+                // garrison's store, which haulers keep stocked, else from
+                // the nearest store in town that has one; water from the
+                // kitchen, else from the nearest store that has some. (Fed
+                // only from the kitchen and the garrison, companies starved
+                // beside full stores: ten raiders with 73 meals in their
+                // tent and no water, and ten whose tent and stable the
+                // haulers left without food while the town had 1,800.)
                 let camp = self.kitchen_of(company);
-                let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1));
-                let drink = camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1);
+                let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1)).or_else(|| MEALS.into_iter().find(|&m| self.take(s.garrison, m, 1) == 1)).or_else(|| self.from_town(s.x, s.y, &MEALS));
+                let drink = camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1) || self.from_town(s.x, s.y, &[Cargo::Water]).is_some();
                 if let Some(m) = meal {
                     self.tally(m, 0, 1);
                 }
@@ -663,19 +671,11 @@ impl Game {
                     s.hunger = 0;
                     return true;
                 }
-                // With no meal at the camp's kitchen, one from their own
-                // garrison's store, which haulers keep stocked.
-                if meal.is_none()
-                    && let Some(c) = MEALS.into_iter().find(|&c| self.take(s.garrison, c, 1) == 1)
-                {
-                    self.tally(c, 0, 1);
-                    s.hunger = 0;
-                    return true;
-                }
             } else {
-                // From the garrison's own store, which haulers keep stocked.
+                // From the garrison's own store, which haulers keep stocked,
+                // else from the nearest store in town that has a meal.
                 let g = s.garrison;
-                let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1);
+                let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| self.from_town(s.x, s.y, &MEALS));
                 if let Some(c) = meal {
                     self.tally(c, 0, 1);
                     s.hunger = 0;
@@ -692,6 +692,15 @@ impl Game {
             false
         });
         self.soldiers = soldiers;
+    }
+
+    /// One of `goods` for a soldier their camp and garrison cannot feed:
+    /// from the nearest store that has any, the first of them it has. None
+    /// if no store has any.
+    fn from_town(&mut self, x: f32, y: f32, goods: &[Cargo]) -> Option<Cargo> {
+        let near = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.kind().is_store() && goods.iter().any(|&c| b.goods[c as usize] > 0)).map(|b| (i as u16, (b.pose.x - x).hypot(b.pose.y - y))));
+        let (store, _) = near.min_by(|a, b| a.1.total_cmp(&b.1))?;
+        goods.iter().copied().find(|&c| self.take(store, c, 1) == 1)
     }
 
     /// Raiders who rode out with the bow alone are issued a sword each, as
