@@ -2078,6 +2078,9 @@ Answered:
   Farm sheep: They go (Recommended)
   Wool: Coats and yarn (Recommended)
 
+2026-11-19 09:45 UTC
+start pahase 1
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

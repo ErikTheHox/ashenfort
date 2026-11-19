@@ -37,6 +37,11 @@ impl Clock {
         (self.tick % DAY_TICKS as u64) as f32 / DAY_TICKS as f32
     }
 
+    /// The first day of the next spring (the year begins with spring).
+    pub fn next_spring(&self) -> i32 {
+        ((self.day() / (4 * SEASON_DAYS) + 1) * 4 * SEASON_DAYS) as i32
+    }
+
     pub fn season(&self) -> usize {
         ((self.day() / SEASON_DAYS) % 4) as usize
     }

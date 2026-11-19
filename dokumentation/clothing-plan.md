@@ -1,6 +1,9 @@
 # Clothing (plan)
 
-Status: plan, 2026-11-19, with the owner's choices (end of this file). Nothing built yet.
+Status: plan, 2026-11-19, with the owner's choices (end of this file). Phase 1 (clothes and the
+weaver) built 2026-11-19: the goods Wool and Clothes, the weaver, villagers fetching and wearing
+clothes, the winter pace and the extra cold, founding; newcomers arrive dressed (a set good for
+`CLOTHES_DAYS`), so the first winter does not catch everyone at once.
 
 ## The owner's ask (2026-11-19)
 
