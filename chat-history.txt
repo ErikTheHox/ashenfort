@@ -2256,3 +2256,4 @@ check again
 2026-11-19 11:34 UTC  PR #134: Clothing phase 4: the art, generated with PixelLab
 2026-11-19 11:35 UTC  PR #136: Trader from the far side, varied goods, settlers with it
 2026-11-19 11:41 UTC  PR #137: The dead attack the trader's carts
+2026-11-19 11:52 UTC  PR #138: The trading post
