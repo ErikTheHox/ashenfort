@@ -186,7 +186,7 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
 ## Tests
 
-`cargo test` runs 157 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 158 integration tests (`tests/sim.rs`), 3 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes and the night's open; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -252,7 +252,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 57. With the stand-in for the player on, a village nobody plays raises a garrison, hires a company and puts down its first raid.
 58. With no horse farm, horses brought in go to a farm until it keeps two, the rest to the hall, walking there.
 59. A war stable raises a company of at most ten raiders on horses walked over from the hall; ordered to attack they ride out against the dead at a rider's pace; the troop cannot change while it has a company; disbanded, their horses go back into the stable.
-60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and charge with the sword when their arrows are gone.
+60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and with their arrows gone each rides back to the stable for more, drawing no sword on open ground.
 61. A wall sealed against a ragged rock face: its end carried into the rock, none of it painted on rock, no gap between end and rock. A section pulled down takes only its own pixels and opens the way only there. Walls are refused over a house, across water, too short, too sharp; a second wall started near the first's end joins it exactly.
 62. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.
 63. A moat dug along a bent wall with a gatehouse lies outside it, with a gap before the gatehouse and the way out open.
@@ -327,6 +327,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 132. The trader: on the day due, of a morning, three horse carts each pulling a wagon drive in and camp in a ring of their wagons outside the town, a fire and two tents inside, their people off to the village; a day on they drive out the way they came, the camp struck, the next due 6 days later; no cart ever moves more than a horse cart's step in a tick.
 133. A weaver weaves yarn into clothes in autumn, and everyone fetches a set; in winter one with nothing warm walks slower than one dressed and gains a cold more a night in an unheated house.
 134. Trading by standing orders: told to keep no tools, the town's 20 are carried to the trader's yard and paid for; told to buy coal up to 40, it buys what it can pay for, carried home to its own stores; the yard is taken down once the trader has gone and it is empty; a trader that traded well comes back with a pair more.
+135. Raiders on guard ride out by themselves against the dead 300 px past a far house, over 1,000 px from their stable, and shoot; one far from every building is left alone.
 
 ## Measured performance
 

@@ -429,6 +429,10 @@ pub struct Game {
     /// The food the markets hold, counted once a tick.
     #[serde(skip)]
     market_food: u32,
+    /// The TOWN_SQUARE squares within RAIDER_REACH of a building, and the
+    /// buildings' mark they were worked out for (`Game::keep_town_reach`).
+    #[serde(skip)]
+    pub(crate) town_reach: (Option<u64>, Vec<bool>),
     /// In the game: never let a tick wait for the background fields - install
     /// them as they finish. Off in tests and headless runs, which wait, so
     /// they come out the same every time.
@@ -631,6 +635,7 @@ impl Game {
             pickups: Vec::new(),
             rooms: [0; GOODS],
             market_food: 0,
+            town_reach: (None, Vec::new()),
             gang_spots: Default::default(),
             never_wait: false,
             view: None,

@@ -68,7 +68,10 @@ other castle-building games; the rules are our own.
   the chamber of war lists every company):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - `GUARD` (a new company's order) - keep the ground round where it stands: go out against the
-    dead within 500 px of it, then back.
+    dead within 500 px of it, then back. **Raiders on guard** (since 2026-11-19) ride out by
+    themselves against the dead anywhere within 500 px of any building of the town (sites too),
+    the nearest first, from home or from their post; when none are left they ride back to their
+    post. Those further out are left alone.
   - `ATTACK` - out after the nearest of the dead anywhere on the map, then the next, until none
     are left; then hold where it stands.
   - **Moving** (no button): with the company picked, right-click the map - it marches there and
@@ -146,7 +149,10 @@ other castle-building games; the rules are our own.
       px of the camp the sleepers wake.
     - **Striking:** a company does not move off its post while its tents stand. Moved, sent
       `HOME`, ordered to `ATTACK` or going out against the dead, its soldiers first strike the
-      tents and put out the fires (20 ticks a piece). The kitchen tent and wood pile are left:
+      tents and put out the fires (20 ticks a piece). One who cannot get to a tent's spot (built
+      over, say) strikes it from as near as they get, within 16 px (since 2026-11-19: one such
+      tent kept a raider company from moving off its post for days while the dead stood just out
+      of bow shot). The kitchen tent and wood pile are left:
       haulers carry off what is in them, and they are taken down once empty (or after two days,
       what is left in them lost).
     - **A camp that stays grows**, only for the look (nobody is stopped by it): on its third day
@@ -160,10 +166,14 @@ other castle-building games; the rules are our own.
     for 3, a horse archer shoots as a bowman.
   - **Raiders and horse archers keep their distance:** they never ride into the dead. They halt
     within bow shot and shoot; when the dead come within 45 px, the company falls back away from
-    them. Raiders charge in with the sword (struck as a swordsman's) once none of them has an
-    arrow left, or when there is no way back - water, a building or the edge of the map behind
-    them - and keep at it till the dead are gone. Horse archers with an empty quiver ride for
-    arrows instead.
+    them - straight back, aslant or to the side, whichever is open. Raiders draw the sword
+    (struck as a swordsman's) only when cornered: no way back in any of those directions
+    (water, buildings, the edge of the map); once there is open ground behind or the dead are
+    no longer close, they put it away and shoot again. A raider with an empty quiver rides back
+    alone for more (since 2026-11-19; before, they charged): to the company's kitchen tent or
+    their own stable if either has arrows, else the nearest store that does, then back to their
+    place; with no arrows anywhere they go home to the stable and wait there until it has some.
+    Horse archers with an empty quiver ride for arrows to the kitchen tent.
   - **Getting to their place:** soldiers coming out of their garrison walk to the company by the
     way the villagers would go. A soldier whose way to their place is blocked - a house, its
     garden, their own garrison, a wall - finds a way round it, near or far, even from a corner the
