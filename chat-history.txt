@@ -2161,3 +2161,4 @@ Answered:
 2026-11-19 07:43 UTC  PR #118: The town grows: more sites with more people, houses in step with the homeless, the homeless at work
 2026-11-19 07:46 UTC  PR #119: Raiders ride out with a bow; the sword comes when one is made
 2026-11-19 07:56 UTC  PR #120: Headless scenario winter; warstable runs on with --ticks
+2026-11-19 08:38 UTC  PR #121: Logistics center: two staff of its own, up to four temps from the jobless
