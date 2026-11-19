@@ -3035,6 +3035,39 @@ fn logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart() {
     assert!(walked < by_cart && by_cart < by_horse, "carts bring more in: {walked}, {by_cart}, {by_horse}");
 }
 
+/// Why a building is not working (`sim::why`): a site with no wood waits
+/// for it; one holding its wood with nobody about waits for builders; at
+/// night everything rests; a bakery with bakers and no flour is short of it.
+#[test]
+fn every_building_says_why_it_is_not_working() {
+    use final_defense::sim::why::Why;
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.set_stock(Cargo::Wood, 0);
+    let bare = game.place(pose(Kind::House, 120.0, 330.0, 0.0, 1.0)).unwrap();
+    // (Halfway up, where its next step uses wood: the first needs none.)
+    game.buildings[bare as usize].as_mut().unwrap().progress = Kind::House.build_work() / 2;
+    let supplied = game.place(pose(Kind::House, 200.0, 330.0, 0.0, 1.0)).unwrap();
+    game.buildings[supplied as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = 20;
+    let bakery = game.place_built(pose(Kind::Bakery, 380.0, 330.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Flour, 0);
+    // (Midday, for the working hours.)
+    while game.clock.day_frac() < 0.5 {
+        game.tick();
+    }
+    assert_eq!(game.why(bare), Some(Why::NoMaterial(Cargo::Wood)), "no wood, no building");
+    assert_eq!(game.why(supplied), Some(Why::NoBuilder), "its wood there and nobody to build");
+    assert_eq!(game.why(bakery), Some(Why::NoWorkers), "its places wanted, and nobody to take them");
+    game.buildings[bakery as usize].as_mut().unwrap().workers = 2;
+    assert_eq!(game.why(bakery), Some(Why::Short(Cargo::Flour)), "bakers and no flour");
+    let (_, _, bed) = game.clock.schedule();
+    while game.clock.day_frac() < bed {
+        game.tick();
+    }
+    assert_eq!(game.why(supplied), Some(Why::Evening), "at night everyone rests");
+}
+
 /// A hay cutter's mowers cut the open grass round it while the horses want
 /// more hay than the stores hold, and the hay is carried to the stores
 /// (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).

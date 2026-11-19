@@ -318,6 +318,9 @@ impl Session {
             }
             cells.push(Cell { cargo: c, have: have.min(left(cost)), room: left(cost), flow: None, off: None, of: true });
         }
+        if self.game.why(i) == Some(crate::sim::why::Why::NoBuilder) {
+            rows.push(Row::Line(crate::sim::why::Why::NoBuilder.line(), WARN));
+        }
         rows.push(Row::Rule);
         if !cells.is_empty() {
             rows.push(Row::Heading("NEEDED".to_string()));
@@ -403,6 +406,12 @@ impl Session {
         }
         if b.horses > 0 && !b.horsed {
             problems.push("HORSES NOT FED".to_string());
+        }
+        // Workers there with nothing to do: why (`sim::why`).
+        if b.workers > 0
+            && let Some(w @ (crate::sim::why::Why::Idle | crate::sim::why::Why::NotWanted)) = g.why(i)
+        {
+            problems.push(w.line());
         }
         rows.extend(problems.into_iter().map(|p| Row::Line(p, WARN)));
         if !cells.is_empty() {

@@ -4403,7 +4403,7 @@ impl Game {
 }
 
 /// Whether the next step of work on a site uses up a unit of wood, and of stone.
-fn due_next(b: &Building) -> (bool, bool) {
+pub(super) fn due_next(b: &Building) -> (bool, bool) {
     let (work, cost, stone) = (b.kind().build_work(), b.kind().wood_cost(), b.kind().stone_cost());
     ((b.progress + 1) * cost / work > b.progress * cost / work, (b.progress + 1) * stone / work > b.progress * stone / work)
 }

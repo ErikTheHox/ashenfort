@@ -1430,3 +1430,13 @@ screen pixel), a disc with a one-colour bitmap icon (`HAMMER`, `SACK`) and a rin
 clockwise from the top. Called each frame before the status overlay with the building under the
 mouse: the trader's (over its camp, or its lead cart while it drives in; none once it is going)
 and the hovered site's (`progress / build_work`).
+
+
+## Why something is not working (`sim/why.rs`)
+
+`Game::why(i)` gives each workplace and site one reason: at work, evening, winter, not needed,
+no workers, workers with nothing to do, the fields growing, short of an input, full, a site
+waiting for wood or stone, or for builders. The cards show the two the rest of the card does not
+say (workers with nothing to do; a site holding its material and nobody building it); the save
+inspector (`headless::inspect`) lists them all; the tests assert them
+(`dokumentation/testing-plan.md`).

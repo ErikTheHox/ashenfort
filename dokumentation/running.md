@@ -190,6 +190,16 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 quits. It proves the window path works on a given machine. On the Linux VM, which has no
 display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
 
+### The save inspector
+
+`FD_SAVE=path ./target/release/final-defense --headless --scenario inspect --out DIR [--ticks N]`
+loads a save (the file in `FD_SAVE`, or the save slot) and steps it on for a day (or N ticks),
+printing every three hours: the grown-ups by what they are doing, those without work, the
+stores, the sites by state, and every workplace not at work with the reason why (`sim::why`).
+The owner's saves are in `C:\Users\[user]\AppData\Roaming\FinalDefense` (`/mnt/c/...` from
+WSL); a save is refused by a build whose saved types differ, so load it with the build that
+wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a save at the end.
+
 ## Tests
 
 `cargo test` runs 180 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
