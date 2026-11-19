@@ -928,7 +928,7 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         marks.push((b.pose.x, b.pose.y, big + 1, [40, 90, 190]));
     }
     marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
-    marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, if d.giant { big + 1 } else { big - 1 }, THEIRS)));
+    marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, if d.giant() { big + 1 } else { big - 1 }, THEIRS)));
     // Every ring first, then every middle: a crowd reads as one patch of
     // colour with a dark edge, not as a dark blot.
     for ring in [true, false] {
@@ -958,7 +958,12 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         }
         let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
         let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
-        if s.giant {
+        if s.kind == crate::sim::dead::DeadKind::Hound {
+            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 8.0) as u32;
+            draw_hound(frame, fx, fy, face, step, s.striking, z);
+            continue;
+        }
+        if s.giant() {
             // How far the club has come down: 0 held up over the shoulder, 1 struck.
             let swing = crate::config::GIANT_SWING;
             let down = if s.striking { (swing - s.wait) as f32 / (swing / 3) as f32 } else { 0.0 };
@@ -980,6 +985,51 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 frame.put(fx + 1, fy, head);
             }
         }
+    }
+}
+
+/// A hound of the dead seen from above, low and long: a pale spine with
+/// the ribs showing dark between, a long skull, a tail, the legs going as
+/// it runs; its jaw open when it bites. Further out, two pale pixels.
+fn draw_hound(frame: &mut Frame, x: i32, y: i32, face: u8, step: u32, biting: bool, z: i32) {
+    // (u along the way it faces, v across it.)
+    let mut put = |u: i32, v: i32, c: Rgb| {
+        let (dx, dy) = match face {
+            0 => (-v, u),
+            1 => (u, v),
+            2 => (v, -u),
+            _ => (-u, -v),
+        };
+        frame.put(x + dx, y + dy, c);
+    };
+    const BONE: Rgb = [214, 208, 190];
+    const SPINE: Rgb = [176, 168, 150];
+    const GAP: Rgb = [70, 64, 58];
+    if 4 / z < 4 {
+        put(0, 0, BONE);
+        put(1, 0, SPINE);
+        return;
+    }
+    for u in -2..=1 {
+        put(u, 0, SPINE);
+        for v in [-1, 1] {
+            put(u, v, if u % 2 == 0 { BONE } else { GAP });
+        }
+    }
+    // The skull, the jaw open when it bites, and the tail.
+    put(2, 0, BONE);
+    put(2, -1, SPINE);
+    put(2, 1, SPINE);
+    put(3, 0, [232, 228, 212]);
+    if biting {
+        put(3, 1, BONE);
+    }
+    put(-3, 0, SPINE);
+    put(-4, if step % 2 == 0 { 1 } else { -1 }, SPINE);
+    // The legs, front and back pairs out of step.
+    let stride = if step % 2 == 0 { 1 } else { 0 };
+    for (u, v) in [(1 + stride, -2), (1 - stride, 2), (-2 - stride, -2), (-2 + stride, 2)] {
+        put(u, v, SPINE);
     }
 }
 

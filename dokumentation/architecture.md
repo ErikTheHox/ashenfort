@@ -1105,6 +1105,16 @@ bow range of the anchor are faced), musters, and advances the anchor by its flow
 of its slowest - or, with nothing to fight, back to its post, and in if it is not out
 (`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
 
+**Kinds of dead** (2026-11-19, `sim::dead`): each `Skeleton` has a `DeadKind` - `Skeleton`,
+`Giant`, `Hound` - made with `Skeleton::new` (its blows by kind). `raise_dead` brings each raid's
+skeletons, `giants_in` giants and `hounds_in` hounds. In `step_skeleton` the kind sets the swing
+and reach, the sight for prey (`HOUND_SIGHT`), the pace (`pace`), whether walls stop it
+(`blocked`: giants and hounds) and whether it sets buildings alight (not hounds). A hound whose
+way - to its prey, or along the dead's way in - is barred runs along what bars it (`prowl`:
+sideways, or sideways and back out of a nook, turning every `HOUND_PROWL` ticks). Each of the dead
+keeps last tick's move (`Skeleton::step`); `Game::lead` aims a shot - a bowman's (`fight`), a
+tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the shot lands.
+
 **Raiders** (2026-11-19): a raider company on `Guard` picks its target with `raid_quarry`, at
 home and out: the nearest of the dead lying in `Game::town_reach`, the `TOWN_SQUARE` (64 px)
 squares within `RAIDER_REACH` of any building or site. `keep_town_reach` works it out again only

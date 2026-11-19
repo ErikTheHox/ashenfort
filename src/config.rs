@@ -827,6 +827,23 @@ pub const GIANT_HP: u8 = 40;
 /// GIANT_CHANCE_GROW a raid, up to GIANT_CHANCE_MOST. From raid GIANT_ALWAYS
 /// on at least one comes.
 pub const GIANTS_FROM: u32 = 4;
+/// Hounds - the dead's dogs - run ahead of a raid at HOUND_SPEED (faster
+/// than a villager on open ground, slower than one on a path), scent the
+/// living out in the open from
+/// HOUND_SIGHT, bite every HOUND_BITE ticks and fall to HOUND_HP blow; a
+/// wall stops them, and they run along it (one way for HOUND_PROWL ticks,
+/// then back). They burn nothing. The first come with raid HOUNDS_FROM,
+/// HOUND_PACK of them, one more every HOUND_PACK_EVERY raids up to
+/// HOUND_PACK_MOST.
+pub const HOUND_SPEED: f32 = 1.6;
+pub const HOUND_SIGHT: f32 = 120.0;
+pub const HOUND_BITE: u16 = 40;
+pub const HOUND_HP: u8 = 1;
+pub const HOUND_PROWL: u64 = 300;
+pub const HOUNDS_FROM: u32 = 2;
+pub const HOUND_PACK: u32 = 2;
+pub const HOUND_PACK_EVERY: u32 = 2;
+pub const HOUND_PACK_MOST: u32 = 8;
 pub const GIANT_ROLLS: u32 = 2;
 pub const GIANT_ROLL_EVERY: u32 = 6;
 pub const GIANT_CHANCE: f32 = 0.25;

@@ -242,6 +242,13 @@ other castle-building games; the rules are our own.
   - One blow kills an ordinary villager.
   - Soldiers take several, fewer with armour.
   - A house they strike catches fire and burns slowly down.
+- **Hounds** (since 2026-11-19, [enemies-plan.md](enemies-plan.md)) run ahead of every raid from
+  the second on: 2 of them, one more every second raid, up to 8. They run at 1.6 px a tick -
+  faster than a villager on open ground or in the woods, slower than one on a worn path - and
+  scent the living out in the open from 120 px (a skeleton sees 48). A bite every 40 ticks kills
+  a villager or wounds a soldier once; one blow or arrow fells a hound. They burn nothing and
+  cannot climb a wall: at one they run along it, one way for a while and then the other, nosing
+  for a way in, so bowmen on the wall or riders outside it deal with them.
 - **Giants** walk with the raids from the fourth on, by chance: each raid has two chances of
   one (a third every six raids), the chance growing from a quarter by a twentieth a raid up to
   nine in ten; several may come at once, and from the sixteenth raid on there is always at
@@ -289,6 +296,9 @@ other castle-building games; the rules are our own.
    - **Spearmen** strike within 7 px for two blows every 2 seconds.
    - **Bowmen** loose an arrow every 2.5 seconds at the dead within 90 px. It flies, lands up to
      3 px off, and strikes what is within 3 px of where it lands.
+     Since 2026-11-19 every shot - a bowman's, a tower's, a ballista's - is aimed where its
+     target will be when it comes down, going on as it went the tick before: before, a running
+     hound was all but never hit (six raiders spent some 40 arrows each on one).
    - **Refilling:** a bowman with an empty quiver fetches more from the nearest store with arrows
      within 400 px - the arrow supply is for this - and refills at the garrison on getting back.
    - **Standing down:** when the dead are gone, the lances go back to their garrisons.
