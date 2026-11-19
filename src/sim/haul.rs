@@ -37,9 +37,9 @@ const READY_FOOD: [Cargo; 7] = [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::M
 /// is used from there alone. A site keeps the wood and stone for its next
 /// stretch of work.
 pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
-    // The wood for a house's new roof.
+    // The wood or tiles for a house's new roof.
     if b.built && b.roofing && b.kind().is_home() {
-        return vec![(Cargo::Wood, ROOF_WOOD)];
+        return super::content::next_roof(b.tier).into_iter().collect();
     }
     use Cargo::*;
     let load = CARRY_MAX as u32;
@@ -62,7 +62,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         // Wool to line its coats.
         Kind::Leatherworker => vec![(Wool, 4)],
         Kind::Smelter => vec![(Coal, 6)],
-        Kind::Tannery => vec![(Wood, 3)],
+        Kind::Tannery | Kind::TileKiln => vec![(Wood, 3)],
         Kind::Stable => horses(b.horses as u32),
         k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
         Kind::Farm => {
@@ -107,6 +107,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Spears, Shields, Mail]),
         Kind::Leatherworker => (&[Leather, Wool], &[LeatherArmour, Coats]),
         Kind::Weaver => (&[Yarn], &[Clothes]),
+        Kind::ClayPit => (&[], &[Clay]),
+        Kind::TileKiln => (&[Clay, Wood], &[RoofTiles]),
         Kind::SheepFarm => (&[], &[Wool, Meat, Hides]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
         Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),
@@ -350,14 +352,16 @@ impl Game {
         }
         // Each building's supply on hand, topped up from the nearest store
         // holding it once it is down to half - urgently, when it is out. A
-        // starred site is kept full, always urgently.
+        // starred site is kept full, always urgently; so is a house's new
+        // roof, which takes all of it.
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| !(b.kind().is_store() && (b.built || self.hall == Some(i as u16)))) else { continue };
             let starred = self.starred.contains(&(i as u16));
+            let full = starred || (b.roofing && b.kind().is_home());
             for (c, keep) in supplies(b) {
                 let felled = if c == Cargo::Wood && !b.built { b.felled as u32 } else { 0 };
                 let have = b.goods[c as usize] + felled + coming(i as u16, c);
-                if have >= keep || (have * 2 > keep && !starred) {
+                if have >= keep || (have * 2 > keep && !full) {
                     continue;
                 }
                 let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0;

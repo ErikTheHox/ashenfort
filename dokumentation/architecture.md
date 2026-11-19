@@ -227,6 +227,16 @@ gives one (wood for shingles; tiles wait for the kiln), the house is `roofing` a
 free villager to a roofing house with its wood in (as to a site, `ToBuild`); `build` hands over to
 `roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the wood used, the tier
 up, the house restamped, a flag (`cheers`).
+Tiles (phase 5): `content::next_roof` gives wood for tier 1 and `RoofTiles` (`ROOF_TILES`) for
+tier 2; `supplies`, `claim_errand`, `roofed` and the house card all go by it. `plan_hauls` keeps a
+roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (recounted
+every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay` -> 2
+`RoofTiles`, `TILE_TICKS`, a unit of wood in `extras`, wood hauled by `supplies`) works while
+`roof_tiles < tiles_wanted + TILES_KEEP`. A `ClayPit` (recipe 0 -> 1 `Clay`, `CLAY_TICKS`, like a
+well's) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
+`CLAY_WATER` of its footprint. `settle` founds a kiln once a home is tier 2, and a pit with
+`found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
+inland of one, turned to the water.
 
 Unrest: `tend_contentment` keeps `Building::unhappy_since` while a household is unhappy; after
 `LEAVE_DAYS`, with no skeletons on the map, the house is `leaving`. In `npc::decide`, a villager of

@@ -4473,6 +4473,48 @@ fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
     assert_eq!(game.moved_away as usize, family.len(), "none of them left");
 }
 
+/// Tiles: a clay pit stands only by water; it digs clay, and the tile kiln
+/// fires it with wood into the roof tiles a shingled house earning its tiles
+/// waits for - carried there and laid, the house a tier up under tiles.
+#[test]
+fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 440..512 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 63);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    assert!(game.place(pose(Kind::ClayPit, 200.0, 360.0, 0.0, 1.0)).is_err(), "a clay pit must stand by water");
+    // The villagers mark theirs at the bank nearest the town hall (once the
+    // hall's way-finding is made, a moment after it stands).
+    run(&mut game, FAR_INSTALL_DELAY as u32 + 100);
+    assert!(game.found_clay_pit((256.0, 260.0)), "a clay pit marked");
+    let pit = game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::ClayPit)).expect("the clay pit") as u16;
+    let at = game.buildings[pit as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
+    assert!(at.0 > 380.0 && (at.1 - 260.0).abs() < 60.0, "by the water, near the town: {at:?}");
+    game.finish(pit);
+    game.place_built(pose(Kind::TileKiln, 330.0, 330.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 180.0, 140.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Well, 200.0, 172.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 300);
+    // The house a tier up already, under shingles, and earning its tiles.
+    {
+        let b = game.buildings[house as usize].as_mut().unwrap();
+        (b.tier, b.style, b.roofing) = (2, 1, true);
+    }
+    game.roofs.push(house);
+    run(&mut game, 6 * DAY_TICKS);
+    let b = game.buildings[house as usize].as_ref().unwrap();
+    assert_eq!((b.tier, b.style), (3, 2), "the house a tier up under tiles: clay {} tiles {} at the house {}", game.clay, game.roof_tiles, b.goods[Cargo::RoofTiles as usize]);
+}
+
 /// Lays a wall (or moat) from `a` to `b` through `bend`, built at once.
 fn lay(game: &mut Game, kind: Kind, a: (f32, f32), bend: Option<(f32, f32)>, b: (f32, f32)) -> u16 {
     let plan = game.plan_line(kind, a, bend, b, false);
