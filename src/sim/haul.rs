@@ -50,7 +50,10 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::FirePit => vec![(Wood, 6)],
         Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
         Kind::Brewery => vec![(Barrels, 4)],
-        Kind::Weaponsmith => vec![(Iron, 6), (Coal, 3)],
+        // (Coal for the forge once there is iron to forge, so the furnaces
+        // are not left without.)
+        Kind::Weaponsmith if b.goods[Iron as usize] >= 2 => vec![(Iron, 6), (Coal, 3)],
+        Kind::Weaponsmith => vec![(Iron, 6)],
         Kind::Arrowsmith => vec![(Iron, 6)],
         Kind::Smelter => vec![(Coal, 6)],
         Kind::Tannery => vec![(Wood, 3)],
@@ -264,7 +267,8 @@ impl Game {
                         && match stores[s].1.flow[g] {
                             Flow::Empty => left[s] > 0,
                             Flow::Keep => left[s] >= load,
-                            _ => (empty || military) && left[s] >= 3 * load,
+                            // (A garrison's kit is drawn from a store holding a load.)
+                            _ => (empty || military) && left[s] >= if military && Cargo::ARMS.contains(&c) { load } else { 3 * load },
                         }
                 };
                 let Some(s) = (0..stores.len()).filter(gives).min_by(|&a, &b| apart(stores[a].1, tb).total_cmp(&apart(stores[b].1, tb))) else { continue };

@@ -644,6 +644,15 @@ impl Game {
                     s.hunger = 0;
                     return true;
                 }
+                // With no meal at the camp's kitchen, one from their own
+                // garrison's store, which haulers keep stocked.
+                if meal.is_none()
+                    && let Some(c) = MEALS.into_iter().find(|&c| self.take(s.garrison, c, 1) == 1)
+                {
+                    self.tally(c, 0, 1);
+                    s.hunger = 0;
+                    return true;
+                }
             } else {
                 // From the garrison's own store, which haulers keep stocked.
                 let g = s.garrison;

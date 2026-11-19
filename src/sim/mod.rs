@@ -148,14 +148,16 @@ pub const TRADES: [Kind; 24] = [
     Kind::IronMine,
     Kind::Smelter,
     Kind::CharcoalBurner,
+    // The garrisons' smiths and the horse farm: they want hands only while
+    // there are soldiers to arm or horses to raise, and then come first.
+    Kind::Weaponsmith,
+    Kind::Arrowsmith,
+    Kind::Stable,
     Kind::Smithy,
     Kind::Carpenter,
     Kind::Mine,
-    Kind::Stable,
     Kind::Brewery,
     Kind::Logistics,
-    Kind::Weaponsmith,
-    Kind::Arrowsmith,
     Kind::Tannery,
     Kind::Leatherworker,
 ];
@@ -1014,6 +1016,9 @@ impl Game {
                 (have < want).then_some((i, want - have))
             })
             .collect();
+        // A war stable's riders are mounted first.
+        let mut wanted = wanted;
+        wanted.sort_by_key(|&(i, _)| self.buildings[i].as_ref().is_none_or(|b| b.kind() != Kind::WarStable));
         for (to, short) in wanted {
             for _ in 0..short {
                 let Some(at) = self.buildings[to].as_ref().map(|b| (b.pose.x, b.pose.y)) else { break };
@@ -1085,12 +1090,14 @@ impl Game {
     }
 
     /// Horses wanted that are not yet there: a pair at every mine and one
-    /// for its cart, and one for every horse cart, less the spare ones.
+    /// for its cart, one for every horse cart, less the spare ones, and one
+    /// for every rider a war stable is still to raise.
     pub fn horses_wanted(&self) -> u32 {
         let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u32;
         let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter_map(|(i, b)| b.kind().own_cart().filter(|_| b.built).map(|gin| (gin + MINE_CART_HORSES).saturating_sub(b.horses as u32 + b.cart_away as u32 + coming(i)))).sum();
         let carts = (self.horse_carts + self.carts_out[1]).saturating_sub(self.spare_horses);
-        at_mines + carts
+        let riders: u32 = (0..self.buildings.len()).filter_map(|i| self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::WarStable).map(|b| self.to_raise(i as u16).saturating_sub(b.horses as u32 + coming(i)))).sum();
+        at_mines + carts + riders
     }
 
     /// Where a horse that came with a wagon is kept: at the nearest horse
@@ -1208,6 +1215,9 @@ impl Game {
     /// As `armament`, leaving out the goods switched off (`Building::off`).
     pub fn armament_but(&self, smith: Kind, off: u64) -> Option<Cargo> {
         let wants = self.arm_wants(smith);
+        // The metal in the stores and what has been carried to the smith's.
+        let at_smiths = |c: Cargo| self.buildings.iter().flatten().filter(|b| b.built && b.kind() == smith).map(|b| b.goods[c as usize]).sum::<u32>();
+        let (iron, coal) = (self.iron + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal));
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
         let rank = |c: Cargo| if armour(c) { 0 } else if c == Cargo::Shields { 1 } else { 2 };
@@ -1218,8 +1228,8 @@ impl Game {
             .into_iter()
             .filter(|&(c, want)| {
                 let metal = match c {
-                    Cargo::Spears | Cargo::Arrows | Cargo::Bolts => self.iron > 0,
-                    Cargo::Mail | Cargo::Swords => self.iron >= 2 && self.coal > 0,
+                    Cargo::Spears | Cargo::Arrows | Cargo::Bolts => iron > 0,
+                    Cargo::Mail | Cargo::Swords => iron >= 2 && coal > 0,
                     _ => true,
                 };
                 self.arm_held(c) < want && self.stock(c) < self.rooms[c as usize] && metal && off & (1 << c as u64) == 0 && (armour_now || !armour(c))
@@ -1243,14 +1253,18 @@ impl Game {
         let focus = self.focus(plan::Group::War);
         let wants: Vec<(Cargo, u32)> = match smith {
             Kind::Weaponsmith => {
-                let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + ride(war::Arm::Raider));
+                // (A raider fights with bow and sword: no shield.)
+                let raiders = ride(war::Arm::Raider);
+                let (spears, swords) = (room(Kind::Barracks) + ride(war::Arm::Cavalry), room(Kind::Swordsmen) + raiders);
                 let front = bare(war::Arm::Spear) + bare(war::Arm::Sword) + bare(war::Arm::Cavalry) + spears + swords;
-                vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords), (Cargo::Swords, swords), (Cargo::Mail, front)]
+                vec![(Cargo::Spears, spears), (Cargo::Shields, spears + swords - raiders), (Cargo::Swords, swords), (Cargo::Mail, front)]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (room(Kind::Archery) + ride(war::Arm::HorseArcher) + ride(war::Arm::Raider), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
-                // Iron-headed arrows while there is iron, else wooden ones.
-                let arrows = if self.iron > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
+                // Iron-headed arrows while there is iron the spears and
+                // swords do not want, else wooden ones.
+                let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Spears | Cargo::Swords) && self.arm_held(c) < want);
+                let arrows = if self.iron > 0 && !iron_kit { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
                 let ballistas = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
@@ -1803,6 +1817,16 @@ impl Game {
 
     /// Turns a site into a working building and sends its builders on their way.
     pub fn finish(&mut self, idx: u16) {
+        // A store's site becomes a store: the wood and stone left over from
+        // its building are counted in the stock from now on.
+        if self.hall != Some(idx)
+            && let Some(b) = self.buildings[idx as usize].as_ref().filter(|b| !b.built && b.kind().is_store())
+        {
+            let left = b.goods;
+            for c in Cargo::ALL {
+                *self.stock_mut(c) += left[c as usize];
+            }
+        }
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
         b.built = true;
         b.broken = false;
@@ -1898,8 +1922,9 @@ impl Game {
                 l.gate_s.remove(k);
             }
         }
-        // What a store held goes with it.
-        if b.kind().is_store() {
+        // What a store held goes with it. (A store's site holds only what it
+        // is built of, never counted in the stock.)
+        if b.kind().is_store() && (b.built || self.hall == Some(idx)) {
             for c in Cargo::ALL {
                 *self.stock_mut(c) -= b.goods[c as usize];
             }
@@ -2762,6 +2787,10 @@ impl Game {
             }
             farm_children = self.npcs.iter().filter(|n| n.home != NONE && farm_home[n.home as usize] && !n.adult(day)).count();
         }
+        // A workplace whose own field does not reach a home is still within
+        // reach by way of the hall.
+        let hall_door = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(|b| b.door_px());
+        let via = self.far.as_ref().zip(hall_door);
         for n in self.npcs.iter_mut() {
             if n.on_the_way() || n.guest {
                 continue;
@@ -2839,9 +2868,9 @@ impl Game {
                             .copied()
                             .filter(|&j| (!employed || !helping(&self.buildings, j)) && (!homeless || kind_at(&self.buildings, j) == Some(Kind::Logistics)))
                             .collect();
-                        nearest(&open, &self.buildings, &self.fields, door).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
+                        nearest(&open, &self.buildings, &self.fields, door, via).and_then(|(_, j)| list.iter().position(|&x| x == j).map(|k| (r, k, j)))
                     } else {
-                        nearest(list, &self.buildings, &self.fields, door).map(|(k, j)| (r, k, j))
+                        nearest(list, &self.buildings, &self.fields, door, via).map(|(k, j)| (r, k, j))
                     }
                 })
             } else {
@@ -2879,7 +2908,7 @@ impl Game {
                 }
             }
             if n.pit == NONE && looking {
-                n.pit = nearest(&pits, &self.buildings, &self.fields, door).map_or(NONE, |(_, p)| p);
+                n.pit = nearest(&pits, &self.buildings, &self.fields, door, None).map_or(NONE, |(_, p)| p);
             }
         }
     }
@@ -3106,13 +3135,17 @@ fn open_places(b: &Building) -> u8 {
 }
 
 /// The nearest building in `list` whose flow field reaches `from`.
-fn nearest(list: &[u16], buildings: &[Option<Building>], fields: &[Option<Field>], from: (f32, f32)) -> Option<(usize, u16)> {
+/// With `via` (the hall's map-wide field and the hall's door), a place
+/// beyond its own field's reach is still within reach by way of the hall,
+/// as the walk there goes (`route_hub`).
+fn nearest(list: &[u16], buildings: &[Option<Building>], fields: &[Option<Field>], from: (f32, f32), via: Option<(&Field, (f32, f32))>) -> Option<(usize, u16)> {
     let mut best: Option<(usize, u16)> = None;
     let mut best_d = f32::MAX;
+    let by_hall = via.filter(|(far, _)| far.reaches(from.0, from.1));
     for (k, &i) in list.iter().enumerate() {
         let (Some(b), Some(f)) = (&buildings[i as usize], &fields[i as usize]) else { continue };
         let d = (b.pose.x - from.0).powi(2) + (b.pose.y - from.1).powi(2);
-        if d < best_d && f.reaches(from.0, from.1) {
+        if d < best_d && (f.reaches(from.0, from.1) || by_hall.is_some_and(|(_, door)| f.reaches(door.0, door.1))) {
             best = Some((k, i));
             best_d = d;
         }

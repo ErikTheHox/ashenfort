@@ -449,7 +449,13 @@ fields have been rebuilt around it.
 `Game::plan_places` runs at the start of every `assign` pass (40 ticks) and sets each workplace's
 `Building::wanted`; `places` is the smaller of that and its own places (a farm's helpers, a kiln
 or drain mill with no work), and `assign` lets go of anyone over it - the furthest-living first,
-sorted by home-to-work distance - for every kind but the hall and the market.
+sorted by home-to-work distance - for every kind but the hall and the market. A villager takes the
+nearest free place whose way-field reaches their door - or, since 2026-11-19, whose field reaches
+the hall's door while the hall's map-wide field reaches theirs, the way the walk to work then goes
+(`nearest` with `via`). Before, a workshop out past its field's reach from the newer houses stood
+empty with dozens jobless: a horse farm reached 1 of 20 such doors, a weaponsmith none of 30. Coal and
+stone mines get a field as wide as `MINE_SEARCH` (as the iron mine's is `IRON_SEARCH`), and a
+charcoal burner a lodge's, so theirs reaches the hall; a war stable's smiths are founded beside it.
 - **Planned industries** (`plan::aim`): woodcutters for wood, foragers, hunters and docks for food (the
   town's edible total), stone, coal and iron mines, and smelters for ingots. `Game::target` is the
   group's `PLAN_PER_HEAD` (food: `lean_days` + 6) times `Game::focus` times the people, at least
@@ -670,7 +676,14 @@ the 4 px cells along it and change ways round the hall's yards.) The hall's two 
 (`Game::found_hall_yards`), and goods it does not keep go to the nearest store that does
 (`Game::put_near`). The counters on `Game` (`Game::stock`) are the village's totals and always equal the sum
 over the stores; `Game::capacity` is the sum of their room, adding up every building, so the hot
-paths use `Game::rooms`, worked out once a tick by `take_stock`. `take_stock` also lists the
+paths use `Game::rooms`, worked out once a tick by `take_stock`. A store's site holds only what
+it is built of and is not counted; `finish` counts what is left of that once it stands, and
+`bulldoze` takes from the counters only what a built store (or the hall) held - before
+2026-11-19 the leftovers were never counted and taking them out ran the wood counter below nought
+(`tests/sim.rs`: `a_finished_store_counts_its_leftover_wood`). Arms and armour made go first to
+the nearest garrison gathering them with room (`nearest_store`), and a garrison draws its kit
+from any store holding a load (`plan_hauls`). `horses_wanted` counts a war stable's riders still to
+raise; `feed_horses` serves war stables first. `take_stock` also lists the
 pickups: buildings with a full load lying (output, yard, felled logs) that a store has room for.
 A load with nowhere to go stays off the list - a full town's every house with logs from its
 clearing, on the list, made each errand look at thousands of them (2026-11-18: a 10,000-villager

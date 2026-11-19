@@ -1436,7 +1436,8 @@ impl Game {
                 let load = self.take(n.at, Cargo::Water, CARRY_MAX as u32);
                 (n.cargo, n.carry, n.home_load) = (Cargo::Water, load as u8, true);
             } else if phase == Phase::Evening && self.needs_fuel(n, day) {
-                let cargo = if self.held_at(n.at, Cargo::Coal) > 0 { Cargo::Coal } else { Cargo::Wood };
+                // Wood while there is any: the coal is for the furnaces and forges.
+                let cargo = if self.held_at(n.at, Cargo::Wood) > 0 { Cargo::Wood } else { Cargo::Coal };
                 let load = self.take(n.at, cargo, CARRY_MAX as u32);
                 self.tally(cargo, 0, load);
                 (n.cargo, n.carry, n.home_load) = (cargo, load as u8, true);
@@ -2051,6 +2052,17 @@ impl Game {
     /// The nearest store that serves a need: with room for a load, holding a
     /// good, any food, or fuel. The hall if there is none.
     fn nearest_store(&self, n: &Npc, hall: u16, need: Need) -> u16 {
+        // Arms and armour go first to the garrisons that use them: the
+        // nearest one gathering it with room for it.
+        if let Need::Room(c) = need
+            && Cargo::ARMS.contains(&c)
+        {
+            let takes = |b: &Building| super::war::is_garrison(b.kind()) && b.built && b.flow[c as usize] == super::building::Flow::Pull && b.goods[c as usize] < b.room(c as usize);
+            let near = self.stores.iter().filter_map(|&s| self.buildings[s as usize].as_ref().filter(|b| takes(b)).map(|b| (s, (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2)))).min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((s, _)) = near {
+                return s;
+            }
+        }
         let serves = |b: &Building| match need {
             Need::Room(c) => b.goods[c as usize] < b.room(c as usize),
             Need::Food => Cargo::EDIBLE.iter().any(|&c| b.goods[c as usize] > 0),

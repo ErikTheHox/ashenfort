@@ -349,7 +349,9 @@ impl Game {
         }
         for smith in [Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
             let (want, have) = self.arm_wants(smith).iter().fold((0, 0), |(w, h), &(c, want)| (w + want, h + self.arm_held(c)));
-            if have * 2 < want && full(&[smith]) {
+            // (Not while there is no metal for what is wanted: another smith
+            // would only hold more of it.)
+            if have * 2 < want && full(&[smith]) && self.armament(smith).is_some() {
                 out.push(smith);
             }
         }
