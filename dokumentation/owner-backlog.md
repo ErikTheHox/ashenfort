@@ -27,6 +27,8 @@ with your session's id while you work on it, and strike it through (with the PR)
     come".
 16. **Traders:** clicking the trade circle, or any trader's tent, opens the trade window -
     without picking the trader out.
+17. **The trade window:** two columns, sell and buy; each good with `-` and `+` buttons as the
+    garrison's hire size has, and a field to type the amount in.
 
 Built:
 - ~~Sound: the town's day and night beds, the tavern's and gate's sounds gone; rain over the
