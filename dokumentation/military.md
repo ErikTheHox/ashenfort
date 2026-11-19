@@ -296,6 +296,9 @@ other castle-building games; the rules are our own.
    - **Spearmen** strike within 7 px for two blows every 2 seconds.
    - **Bowmen** loose an arrow every 2.5 seconds at the dead within 90 px. It flies, lands up to
      3 px off, and strikes what is within 3 px of where it lands.
+     Since 2026-11-19 every shot - a bowman's, a tower's, a ballista's - is aimed where its
+     target will be when it comes down, going on as it went the tick before: before, a running
+     hound was all but never hit (six raiders spent some 40 arrows each on one).
    - **Refilling:** a bowman with an empty quiver fetches more from the nearest store with arrows
      within 400 px - the arrow supply is for this - and refills at the garrison on getting back.
    - **Standing down:** when the dead are gone, the lances go back to their garrisons.

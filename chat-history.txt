@@ -1625,6 +1625,8 @@ Answered:
 
 (during the work)
 add the demon in tree sugestions in the future taks. it will be demons that follows the rads and sneks between the tree
+also scale the waves with age of the town, we want the waves at some point to kill the town.
+We want to add a game over, here we want statistics like total killed imigrants births deths, how long the world survived as a score borard. imigrant waves also need to scale with the size of the town.
 
 == Session b1c600d5 (2026-11-17) ==
 

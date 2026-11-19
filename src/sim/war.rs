@@ -992,8 +992,8 @@ impl Game {
                 }
                 (n.tx, n.ty) = at;
                 let Some(k) = self.nearest_dead(at.0, at.1, BOW_RANGE * TOWER_REACH) else { continue };
-                let target = (self.skeletons[k].x, self.skeletons[k].y);
-                self.npcs[i].look = target;
+                self.npcs[i].look = (self.skeletons[k].x, self.skeletons[k].y);
+                let target = self.lead(k, at, ARROW_SPEED);
                 if !(self.clock.tick + self.npcs[i].id as u64).is_multiple_of(SHOOT_TICKS as u64) {
                     continue;
                 }
@@ -1042,6 +1042,7 @@ impl Game {
         }
         self.tally(Cargo::Bolts, 0, 1);
         let Some(at) = self.buildings[b as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return };
+        let target = self.skeletons.iter().position(|s| (s.x, s.y) == target).map_or(target, |k| self.lead(k, at, BOLT_SPEED));
         let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * BOLT_SPREAD;
         let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
@@ -1937,7 +1938,10 @@ impl Game {
                 self.hear(Noise::Spear, tx, ty);
                 (s.cool, s.fought) = (THRUST_TICKS, 0);
             }
-            Arm::Bow | Arm::HorseArcher | Arm::Raider if s.arrows > 0 => self.loose(s, (tx, ty)),
+            Arm::Bow | Arm::HorseArcher | Arm::Raider if s.arrows > 0 => {
+                let aim = self.lead(k, (s.x, s.y), ARROW_SPEED);
+                self.loose(s, aim)
+            }
             // Out of arrows: more from their camp's kitchen tent, if it has
             // any (they never leave the company for a store elsewhere). (A
             // raider with a sword has drawn it, above.)

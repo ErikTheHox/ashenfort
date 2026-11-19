@@ -10,6 +10,12 @@ later years) every 2 days. Each new kind is meant to ask the player for a differ
 - **One new kind every few raids**, as giants come: each from a set raid on, its share growing
   raid by raid, the same for a map every time.
 - **Raids grow with the town and the years**, toward hundreds; the dead off screen moved in bulk.
+- **Waves scale with the town's age, and at some point kill the town** (owner, 2026-11-19): no
+  ceiling - every town falls in the end, and how long it held is the score (the roadmap's
+  "endlessly growing horde; score in years survived").
+- **Game over and a scoreboard** (owner, 2026-11-19): when the town falls, statistics - the
+  killed, immigrants, births, deaths - and how long the world survived, as a scoreboard. And
+  **immigrant waves grow with the size of the town**. Planned with the owner after phase 1.
 - **Demons in the trees** (owner, 2026-11-19): demons that follow the raids and sneak between
   the trees. A later phase.
 
@@ -35,13 +41,16 @@ down those in fields and woods, while those on worn paths, 2.4, get away.) Tuned
 
 1. **Hounds**, and the dead of several kinds in the code: `Skeleton::kind` (`DeadKind`) in place
    of `giant`, each kind's figures in `config.rs`; how many a raid brings (`Game::hounds_in`,
-   as `giants_in`); hounds drawn low and four-legged, bone-pale. *Done 2026-11-19.*
+   as `giants_in`); hounds drawn low and four-legged, bone-pale. Every shot now aimed ahead of
+   a moving target (`Game::lead`). *Done 2026-11-19.* Three towns to day 36 (`warstable`),
+   villagers killed without hounds / with: 19 / 22, 0 / 20, 14 / 12; with shots at where the
+   hound was, 127, 161 and 46, and every raider lost on two of them.
 2. **Carrion crows**: flying straight over anything, struck only by arrows and bolts; a black
    flapping fleck, a flock of them.
 3. **The necromancer**: raising the fallen, keeping off soldiers; robed, a pale light.
-4. **Raids grow** with the town's people and the years; the dead off screen stepped less often
-   and further (*Lie wherever it cannot be seen*); prey looked up by a grid, not by every
-   villager. Bench before and after.
+4. **Raids grow** with the town's people and its age, without a ceiling, until a raid kills the
+   town; the dead off screen stepped less often and further (*Lie wherever it cannot be seen*);
+   prey looked up by a grid, not by every villager. Bench before and after.
 5. **Armoured dead**.
 6. **Bloated dead**.
 7. **Demons in the trees**: following the raids, sneaking under the canopy (the tree map,

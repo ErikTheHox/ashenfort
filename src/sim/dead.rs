@@ -50,6 +50,9 @@ pub struct Skeleton {
     pub look: (f32, f32),
     pub striking: bool,
     pub kind: DeadKind,
+    /// How far it went last tick: bowmen aim ahead of it by this
+    /// (`Game::lead`).
+    pub step: (f32, f32),
 }
 
 impl Skeleton {
@@ -60,7 +63,7 @@ impl Skeleton {
             DeadKind::Giant => GIANT_HP,
             DeadKind::Hound => HOUND_HP,
         };
-        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind }
+        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0) }
     }
 
     pub fn giant(&self) -> bool {
@@ -209,6 +212,20 @@ impl Game {
         None
     }
 
+    /// Where to aim at the dead `k` from `from` with a shot flying `speed`
+    /// a tick: where it will be when the shot comes down, going on as it
+    /// went last tick - a hound on the run is missed by a shot at where it
+    /// was.
+    pub(super) fn lead(&self, k: usize, from: (f32, f32), speed: f32) -> (f32, f32) {
+        let s = &self.skeletons[k];
+        let mut at = (s.x, s.y);
+        for _ in 0..2 {
+            let ticks = ((at.0 - from.0).hypot(at.1 - from.1) / speed).ceil();
+            at = (s.x + s.step.0 * ticks, s.y + s.step.1 * ticks);
+        }
+        at
+    }
+
     /// Is one of the dead within `r` of here?
     pub(super) fn dead_near(&self, x: f32, y: f32, r: f32) -> bool {
         self.skeletons.iter().any(|s| (s.x - x).powi(2) + (s.y - y).powi(2) < r * r)
@@ -263,7 +280,9 @@ impl Game {
         }
         let mut skeletons = std::mem::take(&mut self.skeletons);
         for s in skeletons.iter_mut() {
+            let was = (s.x, s.y);
             self.step_skeleton(s);
+            s.step = (s.x - was.0, s.y - was.1);
         }
         let before = skeletons.len();
         for s in skeletons.iter().filter(|s| s.hp == 0) {

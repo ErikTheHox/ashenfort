@@ -1075,7 +1075,9 @@ skeletons, `giants_in` giants and `hounds_in` hounds. In `step_skeleton` the kin
 and reach, the sight for prey (`HOUND_SIGHT`), the pace (`pace`), whether walls stop it
 (`blocked`: giants and hounds) and whether it sets buildings alight (not hounds). A hound whose
 way - to its prey, or along the dead's way in - is barred runs along what bars it (`prowl`:
-sideways, or sideways and back out of a nook, turning every `HOUND_PROWL` ticks).
+sideways, or sideways and back out of a nook, turning every `HOUND_PROWL` ticks). Each of the dead
+keeps last tick's move (`Skeleton::step`); `Game::lead` aims a shot - a bowman's (`fight`), a
+tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the shot lands.
 
 **Raiders** (2026-11-19): a raider company on `Guard` picks its target with `raid_quarry`, at
 home and out: the nearest of the dead lying in `Game::town_reach`, the `TOWN_SQUARE` (64 px)
