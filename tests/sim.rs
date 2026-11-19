@@ -1743,7 +1743,7 @@ fn raids_and_newcomers_grow_with_the_town() {
     let (small, big) = (town(20), town(200));
     let people = (small.npcs.len() + small.soldiers.len()) as u32;
     assert_eq!(small.raid_size(1), RAID_GROUP + people / RAID_PEOPLE, "the first raid: {people} people");
-    assert!(big.raid_size(1) >= small.raid_size(1) * 2, "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
+    assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
     let year = YEAR_DAYS / RAID_DAYS_LATER;
     assert!(small.raid_size(1 + year) >= small.raid_size(1) * 2, "about twice as many a year on: {}", small.raid_size(1 + year));
     assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
@@ -1758,6 +1758,38 @@ fn raids_and_newcomers_grow_with_the_town() {
     for (got, want) in [due(town(20)), due(town(200))] {
         assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (12 and a tenth of the town)");
     }
+}
+
+/// With no one left alive in a real game, the town has fallen: the day is
+/// kept and no more newcomers make up their minds to come; its score holds
+/// its record. The table keeps the ten longest-held towns, longest first.
+#[test]
+fn the_town_falls_when_no_one_is_left() {
+    use final_defense::sim::score::{rank, Score, BEST};
+    let mut game = bare_game(74);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Food, 1_000);
+    game.raids = true;
+    run(&mut game, 300);
+    assert!(game.over.is_none() && game.peak > 0, "a town with people stands");
+    let peak = game.peak;
+    for n in game.npcs.iter_mut() {
+        n.state = State::Gone;
+    }
+    run(&mut game, 100);
+    assert_eq!(game.over, Some(game.clock.day()), "no one left: fallen");
+    let due = game.settlers_due;
+    run(&mut game, DAY_TICKS);
+    assert!(game.settlers_due <= due, "no one comes to a fallen town");
+    let score = game.score();
+    assert!(score.peak == peak && score.days == game.over.unwrap() - game.founded);
+    assert_eq!(Score::parse(&score.line()), Some(score.clone()), "a score reads back as written");
+    // The table: longest first, ten at most.
+    let mut table: Vec<Score> = (0..BEST as u32).map(|k| Score { days: 100 - k * 10, ..Score::default() }).collect();
+    assert_eq!(rank(&mut table, Score { days: 55, ..Score::default() }), Some(5));
+    assert_eq!((table.len(), table[5].days, table[9].days), (BEST, 55, 20), "in its place, the shortest dropped");
+    assert_eq!(rank(&mut table, Score { days: 1, ..Score::default() }), None, "too short for the ten");
 }
 
 /// The dead come on the morning they are due, walk in on the town hall and
@@ -3321,8 +3353,9 @@ fn companies_join_and_are_rehired() {
 }
 
 /// A company standing out at its post pitches a field camp at nightfall;
-/// haulers keep it in food and water, which the soldiers live on - unfed,
-/// they go hungry; sent home, the camp is struck.
+/// haulers keep it in food and water, which the soldiers live on - with
+/// none there, nor food at their garrison, they eat and drink from the
+/// town's stores; sent home, the camp is struck.
 #[test]
 fn stationed_soldiers_camp_and_are_supplied() {
     let mut game = Game::with_world(World::blank(1024), 48);
@@ -3357,6 +3390,21 @@ fn stationed_soldiers_camp_and_are_supplied() {
     assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < CAMP_REACH + 40.0, "near the rally point");
     assert!(b.goods[Cargo::Water as usize] > 0 || game.flow[Cargo::Water as usize][1] > 0, "water hauled out to it");
     assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
+    // The kitchen tent run dry of water and food, and the garrison of food,
+    // at each midnight's meal: they eat and drink from the town's stores
+    // and do not starve beside them.
+    for _ in 0..STARVE_DAYS as u32 + 1 {
+        while (game.clock.tick + 1) % DAY_TICKS as u64 != 0 {
+            game.tick();
+        }
+        for b in game.buildings.iter_mut().flatten().filter(|b| matches!(b.kind(), Kind::FieldCamp | Kind::Barracks)) {
+            for k in final_defense::sim::npc::MEALS.into_iter().chain([Cargo::Water]) {
+                b.goods[k as usize] = 0;
+            }
+        }
+        run(&mut game, 2);
+    }
+    assert!(game.soldiers.len() == 5 && game.soldiers.iter().all(|s| s.hunger == 0), "nothing at the camp, still fed: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
     game.apply(Command::Home(game.companies[0].id)).unwrap();
     run(&mut game, DAY_TICKS * CAMP_LEFT_DAYS + 10);
     let standing = game.war_camps.iter().any(|k| k.pieces.iter().any(|p| p.built.is_some()));

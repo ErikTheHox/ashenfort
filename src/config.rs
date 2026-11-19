@@ -847,8 +847,10 @@ pub const RAID_GROUP: u32 = 4;
 /// Raids grow without end (owner, 2026-11-19: at some point a raid kills
 /// the town): RAID_GROUP skeletons and one more for each RAID_PEOPLE of
 /// the town's people, all of it RAID_GROWTH times more with each raid since
-/// the first (about twice a year, raids every 2 days).
-pub const RAID_PEOPLE: u32 = 25;
+/// the first (about twice a year, raids every 2 days). (RAID_PEOPLE was 25
+/// at first: towns with no defence but ten raiders fell in their first
+/// autumn.)
+pub const RAID_PEOPLE: u32 = 50;
 pub const RAID_GROWTH: f32 = 1.05;
 pub const RAID_DISTANCE: f32 = 1500.0;
 pub const RAID_DAYS: u32 = 3;

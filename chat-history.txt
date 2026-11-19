@@ -2303,3 +2303,4 @@ continue on  phase 2
 2026-11-19 13:28 UTC  PR #145: Hemp seed from the start
 2026-11-19 13:31 UTC  PR #146: Debug view: draw time and pixels
 2026-11-19 13:34 UTC  PR #147: Contentment phase 2: what it does
+2026-11-19 13:34 UTC  PR #148: Game over and the scoreboard; no newcomers to an overrun town; gentler early raids; soldiers fed from the town's stores

@@ -50,6 +50,24 @@ pub fn folder() -> PathBuf {
     }
 }
 
+/// The ten longest-held towns on this machine (`sim::score`), from
+/// `scores.txt` in the save folder: none if there is no such file.
+pub fn scores() -> Vec<crate::sim::score::Score> {
+    std::fs::read_to_string(folder().join("scores.txt")).map(|t| t.lines().filter_map(crate::sim::score::Score::parse).collect()).unwrap_or_default()
+}
+
+/// A fallen town's score put into the table and the table written back:
+/// the table, and where the town came in it (None: not in the ten).
+pub fn record(score: crate::sim::score::Score) -> (Vec<crate::sim::score::Score>, Option<usize>) {
+    let mut table = scores();
+    let at = crate::sim::score::rank(&mut table, score);
+    let text: String = table.iter().map(|s| s.line() + "\n").collect();
+    if let Err(e) = std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join("scores.txt"), text)) {
+        eprintln!("could not keep the scores: {e}");
+    }
+    (table, at)
+}
+
 /// What the menus show of a save without loading it.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct Header {
