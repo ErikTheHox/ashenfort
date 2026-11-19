@@ -27,6 +27,7 @@ fn a_saved_game_loads_as_it_was() {
     let mut loaded = save::decode(&bytes).unwrap();
     let (a, b) = (&s.game.world, &loaded.game.world);
     assert!(a.ground == b.ground && a.cover == b.cover && a.wear == b.wear && a.canopy == b.canopy, "the map's pixels");
+    assert!(a.trees == b.trees && !a.tree_edits.is_empty(), "the tree map, with the trees felled and planted since it was made");
     // (The running game's grid is patched as things change, so it may lag a
     // little behind one made whole from the same world.)
     let whole = final_defense::sim::nav::Nav::new(&s.game.world);

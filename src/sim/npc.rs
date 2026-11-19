@@ -718,7 +718,11 @@ impl Game {
     /// CAMP_STOP: nobody walks far to it - those further on at dark camp
     /// where they are.
     fn party_camp(&self, n: &Npc) -> Option<usize> {
-        self.camps.iter().position(|c| (c.party == n.party || (n.party > 0 && c.guests.contains(&n.party))) && (c.x - n.x).hypot(c.y - n.y) < CAMP_STOP)
+        // (The nearest of them: a group strung out along the road may have
+        // more than one, and one felling at the edge of its own must not
+        // drift into the next.)
+        let away = |c: &super::Camp| (c.x - n.x).hypot(c.y - n.y);
+        (0..self.camps.len()).filter(|&k| (self.camps[k].party == n.party || (n.party > 0 && self.camps[k].guests.contains(&n.party))) && away(&self.camps[k]) < CAMP_STOP).min_by(|&a, &b| away(&self.camps[a]).total_cmp(&away(&self.camps[b])))
     }
 
     /// How far a point is from the map's nearest edge.
@@ -3323,14 +3327,16 @@ impl Game {
             return;
         }
         // (A forester's felling days leave the ground bare; its hut notes
-        // each spot, and they are planted again on its planting day.)
+        // each spot - the felled tree's middle - and they are planted again
+        // on its planting day.)
+        let spot = self.felled_spot(n.tx, n.ty);
         let wood = self.fell(n.tx, n.ty);
         if wood > 0 {
             n.cargo = Cargo::Wood;
             n.carry = n.carry.saturating_add(wood);
             if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.made[0] += wood as u32;
-                b.note_work(n.tx, n.ty);
+                b.note_work(spot.0, spot.1);
             }
         }
         match self.tree_near(n.x, n.y, !cutter) {
@@ -3359,7 +3365,9 @@ impl Game {
             return;
         }
         let (sx, sy) = (n.tx, n.ty);
-        let mut set = 0;
+        // Where the felled tree stood first (in thick forest the gap it left
+        // is little more than that), then round it.
+        let mut set = self.plant_sapling(sx as i32, sy as i32) as u32;
         for _ in 0..4 * PLANT_CLUSTER {
             let (ux, uy) = self.unit();
             let r = self.rng.range(1.0, 7.0);

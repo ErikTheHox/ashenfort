@@ -1200,6 +1200,31 @@ fn foresters_plant_their_felled_ground_after_the_wood_is_in() {
     assert_eq!(b.workers, 0, "and then let go");
 }
 
+/// The tree map: felling a tree takes its whole crown and nothing of the
+/// trees about it - their crowns, drawn again over the gap, stay whole.
+#[test]
+fn a_felled_tree_leaves_its_neighbours_whole() {
+    let mut world = World::blank(256);
+    // Three crowns overlapping in a row, the middle one on top.
+    for (x, r) in [(100.0, 4.6), (110.0, 4.6), (105.0, 5.0)] {
+        world.plant(x, 100.0, r);
+    }
+    let cell = |w: &World, x: usize, y: usize| (y / TREE_CELL) * w.size.div_ceil(TREE_CELL) + x / TREE_CELL;
+    let middle = world.tree_at_point(105.5, 100.5).expect("the middle tree shows at its middle");
+    assert_eq!(middle, cell(&world, 105, 100));
+    world.fell_tree(middle);
+    assert!(world.tree(middle).is_none(), "gone from the map");
+    for x in [100usize, 110] {
+        let t = world.standing(cell(&world, x, 100)).expect("its neighbours stand");
+        let (cx, cy, r) = (t.cx(), t.cy(), t.r());
+        let whole = (0..256usize).flat_map(|y| (0..256usize).map(move |x| (x, y))).filter(|&(px, py)| (px as f32 + 0.5 - cx).powi(2) + (py as f32 + 0.5 - cy).powi(2) <= r * r).all(|(px, py)| world.canopy[world.idx(px, py)] != 0);
+        assert!(whole, "the crown at {x} is whole");
+    }
+    // Between them, where only the felled crown was, open ground.
+    let open = (102..109).filter(|&x| world.canopy[world.idx(x, 95)] == 0).count();
+    assert!(open > 0, "a gap where it stood");
+}
+
 /// A town with a war stable raising a party of raiders, its stores holding
 /// wood, iron and coal, left to the villagers.
 fn war_stable_town() -> (Game, u16) {
@@ -2274,13 +2299,14 @@ fn foresters_fell_two_days_then_plant_one() {
     game.set_stock(Cargo::Food, 1_000);
     let mut days = Vec::new();
     for _ in 0..6 {
-        // Each morning the wood is wanted, but not short.
+        // Each morning the wood is wanted, but not short. (The whole day
+        // counted: a few spots are planted by first light.)
+        let made = |game: &Game| game.buildings[hut as usize].as_ref().map_or(0, |b| b.made[0]);
+        let (before, saplings) = (made(&game), game.saplings.len() as i64);
         run(&mut game, DAY_TICKS / 4);
         let want = game.target(Aim::Good(Cargo::Wood));
         game.set_stock(Cargo::Wood, want * 3 / 4);
-        let made = |game: &Game| game.buildings[hut as usize].as_ref().map_or(0, |b| b.made[0]);
         let planting = game.buildings[hut as usize].as_ref().is_some_and(|b| b.planting);
-        let (before, saplings) = (made(&game), game.saplings.len() as i64);
         run(&mut game, 3 * DAY_TICKS / 4);
         days.push((planting, made(&game) - before, game.saplings.len() as i64 - saplings));
     }

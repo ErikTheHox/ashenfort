@@ -143,6 +143,13 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
     let world = &mut game.world;
     world.made = made.chunk_hashes();
     (world.ground, world.cover, world.wear, world.canopy, world.kind) = (made.ground, made.cover, made.wear, made.canopy, made.kind);
+    // The trees as grown, and every square changed since laid back on.
+    (world.trees, world.tree_record) = (made.trees, true);
+    for (&cell, &packed) in &world.tree_edits {
+        if let Some(t) = world.trees.get_mut(cell as usize) {
+            *t = packed;
+        }
+    }
     for (c, layer, chunk) in &body.chunks {
         if *c as usize >= world.made.len() || *layer >= 4 || chunk.len() != CHUNK * CHUNK {
             return Err("THE SAVE IS DAMAGED".to_string());

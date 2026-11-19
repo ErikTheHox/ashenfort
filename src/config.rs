@@ -99,6 +99,11 @@ pub const WEAR_KILLS_CROP: u8 = 56;
 pub const WEAR_NO_SOW: u8 = 36;
 /// Tree canopy is worn away above this wear, so forest trails become visible.
 pub const WEAR_KILLS_CANOPY: u8 = 120;
+/// The tree map (`world::Tree`): a tree to each TREE_CELL x TREE_CELL square
+/// at most, as the forests are grown; its crown 1.0 to 7.0 px across in
+/// steps of TREE_R_STEP.
+pub const TREE_CELL: usize = 5;
+pub const TREE_R_STEP: f32 = 0.4;
 
 // --- Navigation costs (per cell; 0 = blocked) ------------------------------
 /// A cell is blocked when at least this many of its 16 pixels are built on.
