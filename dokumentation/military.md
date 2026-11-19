@@ -284,6 +284,13 @@ other castle-building games; the rules are our own.
   wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
   them; an iron arrow bites one time in three; spears, swords, lances and bolts harm them as any
   skeleton. They take 6 blows and walk a little slower (0.3). The answer is the front line.
+- **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: one, one more
+  every third raid, up to 8. Swollen and slow (0.25 px a tick), 2 blows, they go for no one: they
+  make their way to the first wall or building in their way - they do not climb walls - and
+  burst there, or wherever they fall. A burst sets every building within 20 px alight, knocks a
+  quarter off any wall's section there (two of a giant's blows), kills the villagers there and
+  wounds the soldiers. So they are best shot down before they arrive, and not cut down in the
+  midst of the line.
 - **Giants** walk with the raids from the fourth on, by chance: each raid has two chances of
   one (a third every six raids), the chance growing from a quarter by a twentieth a raid up to
   nine in ten; several may come at once, and from the sixteenth raid on there is always at

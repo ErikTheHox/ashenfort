@@ -40,6 +40,9 @@ pub enum DeadKind {
     Necromancer,
     /// A skeleton in rusted iron: arrows all but glance off it.
     Armoured,
+    /// Swollen: it bursts at the first wall or building it comes to, or
+    /// where it falls, in fire.
+    Bloated,
 }
 
 impl DeadKind {
@@ -82,6 +85,7 @@ impl Skeleton {
             DeadKind::Crow => CROW_HP,
             DeadKind::Necromancer => NECRO_HP,
             DeadKind::Armoured => ARMOURED_HP,
+            DeadKind::Bloated => BLOATED_HP,
         };
         Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0) }
     }
@@ -133,6 +137,9 @@ impl Game {
         for k in 0..self.crows_in(self.raids_sent) {
             raise(self, k, 8.0, DeadKind::Crow);
         }
+        for k in 0..self.bloated_in(self.raids_sent) {
+            raise(self, k, 12.0, DeadKind::Bloated);
+        }
         // The necromancers at the very back.
         for k in 0..self.necros_in(self.raids_sent) {
             raise(self, k, 20.0, DeadKind::Necromancer);
@@ -147,6 +154,16 @@ impl Game {
         }
         let share = (ARMOURED_SHARE + (wave - ARMOURED_FROM) as f32 * ARMOURED_SHARE_GROW).min(ARMOURED_SHARE_MOST);
         (size as f32 * share).round() as u32
+    }
+
+    /// How many bloated dead raid `wave` (the first is 1) brings: none
+    /// before BLOATED_FROM, then BLOATED_BASE, one more every BLOATED_EVERY
+    /// raids, up to BLOATED_MOST.
+    pub fn bloated_in(&self, wave: u32) -> u32 {
+        if wave < BLOATED_FROM {
+            return 0;
+        }
+        (BLOATED_BASE + (wave - BLOATED_FROM) / BLOATED_EVERY).min(BLOATED_MOST)
     }
 
     /// How many necromancers raid `wave` (the first is 1) brings: none
@@ -351,7 +368,11 @@ impl Game {
             s.step = (s.x - was.0, s.y - was.1);
         }
         let before = skeletons.len();
-        for s in skeletons.iter().filter(|s| s.hp == 0) {
+        // (The bloated burst where they fall, or where they came to.)
+        for s in skeletons.iter().filter(|s| s.hp == 0 && s.kind == DeadKind::Bloated) {
+            self.burst(s.x, s.y);
+        }
+        for s in skeletons.iter().filter(|s| s.hp == 0 && s.kind != DeadKind::Bloated) {
             self.hear(if s.giant() { Noise::GiantFalls } else { Noise::Bones }, s.x, s.y);
             // (A crow falls to nothing worth a mark.)
             if s.kind.flies() {
@@ -379,16 +400,22 @@ impl Game {
         if necro && self.conjure(s) {
             return;
         }
+        // At a wall or a building: it bursts (`step_dead`).
+        if s.kind == DeadKind::Bloated && self.building_beside(s.x, s.y, true).is_some() {
+            s.hp = 0;
+            return;
+        }
         let (giant, hound) = (s.kind == DeadKind::Giant, s.kind == DeadKind::Hound);
         let (swing, reach) = match s.kind {
             DeadKind::Giant => (GIANT_SWING, GIANT_REACH),
             DeadKind::Hound => (HOUND_BITE, STRIKE_REACH),
-            DeadKind::Skeleton | DeadKind::Crow | DeadKind::Necromancer | DeadKind::Armoured => (STRIKE_TICKS, STRIKE_REACH),
+            DeadKind::Skeleton | DeadKind::Crow | DeadKind::Necromancer | DeadKind::Armoured | DeadKind::Bloated => (STRIKE_TICKS, STRIKE_REACH),
         };
         s.wait = s.wait.saturating_sub(1);
         // (A blade flashes past; a club is brought down over a third of the swing.)
         s.striking = s.wait > swing - if giant { GIANT_SWING / 3 } else { 6 };
-        if (self.clock.tick + s.id as u64).is_multiple_of(10) && !necro {
+        // (A necromancer fights no one; the bloated go for walls, not people.)
+        if (self.clock.tick + s.id as u64).is_multiple_of(10) && !necro && s.kind != DeadKind::Bloated {
             s.prey = self.nearest_prey(s.x, s.y, if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, false);
         }
         let at = match s.prey {
@@ -590,6 +617,7 @@ impl Game {
             DeadKind::Crow => CROW_SPEED,
             DeadKind::Necromancer => SKELETON_SPEED,
             DeadKind::Armoured => ARMOURED_SPEED,
+            DeadKind::Bloated => BLOATED_SPEED,
         };
         walk * self.climb_pace(s.x, s.y)
     }
@@ -597,7 +625,42 @@ impl Game {
     /// Can one of the dead not step here: into a building - or, for a giant
     /// or a hound, onto a wall, which they do not climb.
     fn blocked(&self, kind: DeadKind, x: f32, y: f32) -> bool {
-        self.walled(x, y) || matches!(kind, DeadKind::Giant | DeadKind::Hound) && is_wall(self.world.cover[self.world.idx(x as usize, y as usize)])
+        self.walled(x, y) || matches!(kind, DeadKind::Giant | DeadKind::Hound | DeadKind::Bloated) && is_wall(self.world.cover[self.world.idx(x as usize, y as usize)])
+    }
+
+    /// One of the bloated dead bursting at (x, y): every building within
+    /// BLOAT_REACH set alight, every wall's section there knocked down by
+    /// BLOAT_BLOWS of a giant's blows; the villagers there killed, the
+    /// soldiers wounded.
+    fn burst(&mut self, x: f32, y: f32) {
+        self.hear(Noise::Smash, x, y);
+        self.leave_remains(x, y, false);
+        let mut hit: Vec<u16> = Vec::new();
+        for r in [3.0, BLOAT_REACH / 2.0, BLOAT_REACH] {
+            for (ux, uy) in [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)] {
+                if let Some(b) = self.building_at(x + ux * r, y + uy * r).filter(|b| !hit.contains(b)) {
+                    hit.push(b);
+                }
+            }
+        }
+        for b in hit {
+            if self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid()) {
+                for _ in 0..BLOAT_BLOWS {
+                    self.batter(b);
+                }
+            } else {
+                self.set_alight(b);
+            }
+        }
+        let near = |px: f32, py: f32| (px - x).hypot(py - y) < BLOAT_REACH;
+        let villagers: Vec<u32> = self.npcs.iter().filter(|n| n.visible() && near(n.x, n.y)).map(|n| n.id).collect();
+        let soldiers: Vec<u32> = self.soldiers.iter().filter(|m| m.visible() && near(m.x, m.y)).map(|m| m.id).collect();
+        for id in villagers {
+            self.strike(Prey::Villager(id), DeadKind::Bloated);
+        }
+        for id in soldiers {
+            self.strike(Prey::Soldier(id), DeadKind::Bloated);
+        }
     }
 
     /// A giant's blow on a building: GIANT_BLOW of its build work knocked
