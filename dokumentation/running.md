@@ -337,7 +337,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 141. The trader's rarer things: two horses led off toward a stable, a company of five mercenaries to the garrison - paid already, staying through peace, gone once a raid is over - and hops seed, which the town lacks to begin with.
 142. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
 143. Raids grow with the town and with every raid, about twice a year on, without end; a day's newcomers are 12 and a tenth of the town.
-144. With no one left alive in a real game the town has fallen: the day kept, no more newcomers, its score its record; the table keeps the ten longest-held towns, longest first.
+144. Households with a cottage's needs met grow happy day by day; without water and warmth in winter, unhappy; a tavern near by keeps one content.
+145. With no one left alive in a real game the town has fallen: the day kept, no more newcomers, its score its record; the table keeps the ten longest-held towns, longest first.
 
 ## Measured performance
 

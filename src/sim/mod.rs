@@ -22,6 +22,7 @@ pub mod walkway;
 pub mod camp;
 pub mod tents;
 pub mod trader;
+pub mod content;
 pub mod noise;
 pub mod plan;
 pub mod score;
@@ -169,9 +170,10 @@ pub const TRADES: [Kind; 26] = [
     Kind::Weaver,
 ];
 
-/// The crops a town has seed for from the start: wheat and potatoes.
+/// The crops a town has seed for from the start: wheat, potatoes, and hemp
+/// (for yarn, and the clothes that see people through the winter).
 fn first_seeds() -> [bool; CROPS] {
-    std::array::from_fn(|c| c as u8 == WHEAT || c as u8 == POTATO)
+    std::array::from_fn(|c| matches!(c as u8, WHEAT | POTATO | HEMP))
 }
 
 /// Marks the town hall's map-wide field among the results of a refresh.
@@ -1639,6 +1641,10 @@ impl Game {
             horsed: pose.kind == Kind::Stable,
             yard_clear: false,
             flock: if pose.kind == Kind::SheepFarm { FLOCK_START } else { 0 },
+            tier: 1,
+            content: CONTENT_START,
+            needs: 0,
+            loss_day: -(SEASON_DAYS as i32),
             cart_away: false,
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
@@ -2684,6 +2690,7 @@ impl Game {
         }
         self.tend_herds(day);
         self.tend_flocks(day);
+        self.tend_contentment(day);
         self.feed_horses();
         self.gather_settlers();
         self.plan_forestry();

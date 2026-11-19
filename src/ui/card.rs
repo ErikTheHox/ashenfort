@@ -233,6 +233,27 @@ impl Session {
         let adults = g.adults_by_home()[i as usize];
         let children = b.residents.saturating_sub(adults);
         let mut rows = vec![Row::Pair("GROWN-UPS".to_string(), format!("{adults}/{grown}"), INK), Row::Pair("CHILDREN".to_string(), format!("{children}/{}", beds - grown), INK)];
+        // Its tier, by its roof, and how its household feels: the needs of
+        // its tier it goes without, and a tavern near by.
+        if b.residents > 0 {
+            use crate::sim::content::{Mood, TAVERN_BIT};
+            let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];
+            rows.push(Row::Pair("TIER".to_string(), format!("{} - {roof}", b.tier), INK));
+            let mood = Mood::of(b.content);
+            let colour = match mood {
+                Mood::Happy => GOOD,
+                Mood::Content => INK,
+                Mood::Unhappy => WARN,
+            };
+            rows.push(Row::Pair("HOUSEHOLD".to_string(), format!("{} {}", mood.name(), b.content), colour));
+            let wants: Vec<&str> = b.wants().iter().map(|n| n.name()).collect();
+            if !wants.is_empty() {
+                rows.push(Row::Pair("WANTS".to_string(), wants.join(", "), WARN));
+            }
+            if b.needs & TAVERN_BIT != 0 {
+                rows.push(Row::Line("A TAVERN NEAR BY".to_string(), GOOD));
+            }
+        }
         if b.burning > 0 {
             rows.push(Row::Line("ON FIRE".to_string(), WARN));
         }

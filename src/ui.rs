@@ -1909,6 +1909,10 @@ impl Session {
             row(" CARRYING", DIM, c.carrying.to_string(), DIM),
             row(" IDLE", DIM, (c.no_job - c.building - c.carrying).to_string(), DIM),
             row("NOTHING WARM BY SPRING", INK, g.undressed.to_string(), if g.undressed > 0 { WARN } else { INK }),
+            {
+                let [happy, content, unhappy] = g.moods();
+                row("HOUSES HAPPY - CONTENT - UNHAPPY", INK, format!("{happy} - {content} - {unhappy}"), if unhappy > 0 { WARN } else { INK })
+            },
             head("YESTERDAY", INK),
             row(" FOOD", INK, food, food_c),
             row(" WOOD", INK, logs, logs_c),
