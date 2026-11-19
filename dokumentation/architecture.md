@@ -228,6 +228,14 @@ free villager to a roofing house with its wood in (as to a site, `ToBuild`); `bu
 `roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the wood used, the tier
 up, the house restamped, a flag (`cheers`).
 
+Unrest: `tend_contentment` keeps `Building::unhappy_since` while a household is unhappy; after
+`LEAVE_DAYS`, with no skeletons on the map, the house is `leaving`. In `npc::decide`, a villager of
+a leaving house - by day, with nothing carried, no cart and the map clear of the dead - is
+released (`release`), loses home and job, and becomes a guest with `leave_day` 0 and an `exit` at a
+reachable old road's gate (`way_out`), so `decide_guest` walks them out (no chance to stay);
+`Game::moved_away` counts them. The last one out clears `leaving` and starts the house afresh. A
+leaving house is not given newcomers (`settle` houses list) or births.
+
 ## Clothing
 
 `Npc::worn_out` is the day what a villager wears against the cold wears out (0: nothing warm);
