@@ -2337,3 +2337,4 @@ if they get happ during the "Trapped by war" then they just stay. continue with 
 2026-11-19 14:15 UTC  PR #154: Unrest: a household no longer unhappy stays, even when packing
 2026-11-19 14:07 UTC  PR #152: Carrion crows: fly over anything, peck the living out of doors, fall only to shots (enemies plan phase 2)
 2026-11-19 14:26 UTC  PR #155: Top bar: daily changes in colour, contentment with its trend and why
+2026-11-19 14:35 UTC  PR #156: The necromancer: raises the fallen as skeletons, keeps away from soldiers (enemies plan phase 3)

@@ -924,6 +924,20 @@ pub const CROWS_FROM: u32 = 5;
 pub const CROW_FLOCK: u32 = 6;
 pub const CROW_FLOCK_EVERY: u32 = 2;
 pub const CROW_FLOCK_MOST: u32 = 20;
+/// The necromancer walks behind its raid at a skeleton's pace toward the
+/// fallen lying within NECRO_SEEK, raises one within NECRO_REACH as a
+/// skeleton every NECRO_RAISE ticks, steps away from soldiers nearer than
+/// NECRO_KEEP_OFF, fights no one and burns nothing, and takes NECRO_HP
+/// blows. One comes with raid NECROS_FROM, one more every NECROS_EVERY
+/// raids, up to NECROS_MOST.
+pub const NECRO_HP: u8 = 10;
+pub const NECRO_SEEK: f32 = 400.0;
+pub const NECRO_REACH: f32 = 120.0;
+pub const NECRO_RAISE: u16 = 300;
+pub const NECRO_KEEP_OFF: f32 = 70.0;
+pub const NECROS_FROM: u32 = 8;
+pub const NECROS_EVERY: u32 = 6;
+pub const NECROS_MOST: u32 = 3;
 pub const GIANT_ROLLS: u32 = 2;
 pub const GIANT_ROLL_EVERY: u32 = 6;
 pub const GIANT_CHANCE: f32 = 0.25;

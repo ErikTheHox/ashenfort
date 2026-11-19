@@ -1159,7 +1159,11 @@ of its slowest - or, with nothing to fight, back to its post, and in if it is no
 (`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
 
 **Kinds of dead** (2026-11-19, `sim::dead`): each `Skeleton` has a `DeadKind` - `Skeleton`,
-`Giant`, `Hound`, `Crow` - made with `Skeleton::new` (its blows by kind). A crow
+`Giant`, `Hound`, `Crow`, `Necromancer` - made with `Skeleton::new` (its blows by kind). A
+necromancer's `conjure` comes first in `step_skeleton`: away from a soldier, else to the nearest
+`Game::bodies` (not `brought`) and, near, swaps one for a new skeleton - pushed onto the (taken)
+`Game::skeletons` and joined to the rest at the end of `step_dead`; with nothing to do it walks
+the raid's way, never striking or burning. `raid_quarry` picks a necromancer first. A crow
 (`DeadKind::flies`) is stepped by `fly` instead: straight at its prey (`nearest_prey` with
 `aloft`: soldiers on walls too, not the trader's carts) or round the town hall on a circle, no
 way-finding, no walls; `nearest_dead` leaves the fliers out but for shots (arrows, bolts, a

@@ -1762,6 +1762,36 @@ fn crows_fly_over_walls_and_fall_only_to_shots() {
     assert!(game.skeletons.first().is_none_or(|c| c.hp < 200), "the bowmen's arrows hit it");
 }
 
+/// A necromancer comes from the eighth raid. It walks to the fallen lying
+/// near and raises them as skeletons, one at a time; it steps away from
+/// soldiers come near.
+#[test]
+fn a_necromancer_raises_the_fallen() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    use final_defense::sim::remember::Body;
+    let mut game = bare_game(77);
+    assert_eq!((game.necros_in(NECROS_FROM - 1), game.necros_in(NECROS_FROM), game.necros_in(99)), (0, 1, NECROS_MOST), "none before the eighth raid, then more");
+    game.place_built(pose(Kind::TownHall, 256.0, 100.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(2);
+    game.set_stock(Cargo::Food, 1_000);
+    for (x, y) in [(300.0, 400.0), (320.0, 410.0), (290.0, 430.0)] {
+        game.bodies.push(Body { x, y, day: 0 });
+    }
+    game.skeletons.push(Skeleton::new(0, 140.0, 460.0, DeadKind::Necromancer));
+    run(&mut game, 400 + NECRO_RAISE as u32 * 2);
+    let risen = game.skeletons.iter().filter(|s| s.kind == DeadKind::Skeleton).count();
+    assert!(risen >= 2 && game.bodies.len() == 3 - risen, "the fallen raised one at a time: {risen} risen, {} lying", game.bodies.len());
+    // Near a company: it steps away from the soldiers.
+    let (mut game, _, company) = walled_company(78);
+    let at = game.companies.iter().find(|c| c.id == company).unwrap().anchor;
+    let from = (at.0 + 30.0, at.1 + 10.0);
+    game.skeletons.push(Skeleton::new(0, from.0, from.1, DeadKind::Necromancer));
+    run(&mut game, 20);
+    let n = &game.skeletons[0];
+    let (gone, out) = ((n.x - from.0, n.y - from.1), (from.0 - at.0, from.1 - at.1));
+    assert!(gone.0 * out.0 + gone.1 * out.1 > 0.0, "away from the company: {from:?} -> ({:.0},{:.0})", n.x, n.y);
+}
+
 /// Raids grow with the town and with every raid, without end; the
 /// newcomers making up their minds to come grow with the town too.
 #[test]

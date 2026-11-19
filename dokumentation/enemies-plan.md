@@ -47,7 +47,8 @@ down those in fields and woods, while those on worn paths, 2.4, get away.) Tuned
    hound was, 127, 161 and 46, and every raider lost on two of them.
 2. **Carrion crows**: flying straight over anything, struck only by arrows and bolts; a black
    flapping fleck, a flock of them. *Done 2026-11-19.*
-3. **The necromancer**: raising the fallen, keeping off soldiers; robed, a pale light.
+3. **The necromancer**: raising the fallen, keeping off soldiers; robed, a pale light. *Done
+   2026-11-19.*
 4. **Raids grow** with the town's people and its age, without a ceiling, until a raid kills the
    town; immigrants grow with the town. *Done 2026-11-19* (raid: 4 and one per 25 people, x1.05
    a raid; newcomers: 12 and a tenth of the town a day, a group more per 50 people). The dead

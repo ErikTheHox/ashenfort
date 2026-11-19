@@ -136,6 +136,15 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, buf: &mut 
             let f = 0.86 + (hash2(i as u32 + 7919, flicker, 41) & 255) as f32 / 255.0 * 0.14;
             stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, f * dark.powf(0.7));
         }
+        // A necromancer's staff glows.
+        for s in game.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer) {
+            let (fx, fy) = cam.to_frame(fw, fh, s.x, s.y - 5.0);
+            let r = (if s.striking { 14.0 } else { 7.0 } / z).max(1.5);
+            if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
+                continue;
+            }
+            stamp(buf, fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 0.8 * dark.powf(0.7));
+        }
         // Guards on the night shift carry lamps: brightest on the walker, the
         // light falling off along the way behind them.
         let night = night_of(&game.clock);
