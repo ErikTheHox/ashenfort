@@ -105,6 +105,9 @@ pub enum Kind {
     TileKiln,
     /// Throws pots, jugs and bowls of clay and fires them in its own small kiln.
     Potter,
+    /// Mows the open grass round it for hay, spring to autumn, and stacks it
+    /// beside its shed.
+    HayCutter,
 }
 
 /// What a store does with one kind of goods, besides taking what is handed
@@ -128,7 +131,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 59;
+pub const KINDS: usize = 60;
 
 #[derive(Clone, Copy)]
 pub enum Shape {
@@ -486,6 +489,8 @@ static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
 const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(-15.0, 0.0, 3.5, 11.5)];
 // A round hut, with a tent pitched beside it.
 const FORAGER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
+// A hay cutter's: a shingled shed, and beside it a round stack of hay.
+const HAY_CUTTER: [Part; 2] = [rect(0.0, 0.0, 6.5, 5.0), disc(12.0, 0.5, 5.0)];
 // A hunter's lodge: a log cabin under shingles, and beside it a frame of
 // hides stretched to dry.
 const HUNTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(-14.5, 0.5, 4.5, 6.0)];
@@ -709,6 +714,7 @@ impl Kind {
             Kind::ClayPit => "CLAY PIT",
             Kind::TileKiln => "TILE KILN",
             Kind::Potter => "POTTER",
+            Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEEP FARM",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
@@ -774,6 +780,7 @@ impl Kind {
             Kind::ClayPit => &CLAY_PIT,
             Kind::TileKiln => &TILE_KILN,
             Kind::Potter => &POTTER,
+            Kind::HayCutter => &HAY_CUTTER,
             Kind::SheepFarm => &SHEEP_FARM,
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
@@ -843,7 +850,7 @@ impl Kind {
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => 2880,
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
             Kind::Warehouse | Kind::Mill | Kind::DrainMill => 12800,
@@ -869,7 +876,7 @@ impl Kind {
             Kind::Storehouse => 12,
             Kind::TradingPost => 20,
             Kind::Gate => 15,
-            Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit => 10,
+            Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
             Kind::House | Kind::TownHouse | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Logistics | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::TileKiln | Kind::Potter => 25,
@@ -938,7 +945,7 @@ impl Kind {
             Kind::Logistics => LOGISTICS_STAFF + LOGISTICS_TEMPS,
             Kind::Woodcutter => 4,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => 3,
-            Kind::Forager | Kind::Hunter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
+            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::SheepFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
             Kind::Well | Kind::Graveyard | Kind::CharcoalBurner | Kind::Market => 1,
             Kind::DrainMill => DRAIN_CREW,
             _ => 0,
@@ -1638,6 +1645,13 @@ impl Pose {
             }
             // The hunter's lodge: a log cabin under shingles, and a frame of
             // poles with the hides of the last kills stretched on it.
+            // The hay cutter's shed, and its stack: rings of hay round a
+            // darker crown.
+            (Kind::HayCutter, 0) => gable_u(1),
+            (Kind::HayCutter, _) => {
+                let d = (pu * pu + pv * pv).sqrt();
+                if d < 1.2 || (d.round() as i32).rem_euclid(3) == 0 { M_SILO + 1 } else { M_HAY }
+            }
             (Kind::Hunter, 0) => gable_u(1),
             (Kind::Hunter, _) => {
                 if pu.abs() > 3.5 || (pv.round() as i32).rem_euclid(4) == 0 { M_FRAME } else { M_HIDE }

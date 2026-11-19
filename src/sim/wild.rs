@@ -381,6 +381,12 @@ impl Game {
             && !self.buildings.iter().flatten().any(|b| b.built && b.kind() == super::building::Kind::Farm)
     }
 
+    /// Whether a hay cutter's mowers are at work: outside winter, while the
+    /// stores hold less hay than the horses want.
+    pub(super) fn cutting_hay(&self) -> bool {
+        self.clock.season() != WINTER && self.stock(super::npc::Cargo::Hay) < self.hay_target()
+    }
+
     /// How much hay the village wants in store: HAY_DAYS a horse in spring;
     /// from summer on, enough for every horse until the next summer's
     /// mowing - autumn, winter and spring have none to cut. No more than the

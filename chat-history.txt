@@ -1329,6 +1329,21 @@ for reference i have 400 woods in storage when the wepon smith was not running
 2026-11-19 23:09 UTC
 build me a new verions when the smith works
 
+2026-11-19 23:17 UTC
+have you lookd at this nice versions of image for the interface. we wantto go toward this! [Image]
+
+2026-11-19 23:19 UTC
+Answered:
+  UI plan: Screens in one go
+  Left buttons: Town, stats, war, help (Recommended)
+  Hay cutter: Yes, before the interface (Recommended)
+
+2026-11-19 23:19 UTC
+did you also look at the "industry" image, we need to show input and out put and current progress of the current production of an item
+
+2026-11-19 23:22 UTC
+I also have like 18 without works 400 woods no one is moving anything no buildings arebeing built. we need test scenarios for everything. plan how to test small parts of the game
+
 == Session 5a6feed5 (2026-11-16 to 2026-11-17) ==
 
 2026-11-16 08:16 UTC

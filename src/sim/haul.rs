@@ -119,6 +119,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::IronMine => (&[Hay], &[IronOre]),
         Kind::Woodcutter => (&[], &[Wood]),
         Kind::Forager => (&[], &[Food]),
+        Kind::HayCutter => (&[], &[Hay]),
         Kind::Hunter => (&[], &[Meat, Hides]),
         Kind::Dock => (&[], &[Fish]),
         Kind::Well => (&[], &[Water]),
