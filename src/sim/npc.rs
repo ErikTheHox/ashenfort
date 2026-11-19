@@ -794,7 +794,7 @@ impl Game {
 
     /// Crown pixels on the ground a camp at (x, y) would take, counted every
     /// other pixel.
-    fn trees_on(&self, x: f32, y: f32) -> u32 {
+    pub fn trees_on(&self, x: f32, y: f32) -> u32 {
         let r = CAMP_ROOM as i32;
         let mut trees = 0;
         for dy in (-r..=r).step_by(2) {
@@ -843,7 +843,7 @@ impl Game {
             for off in [0.0, 20.0, -20.0, CAMP_ASIDE, -CAMP_ASIDE] {
                 let spot = (p.0 + side.0 * off, p.1 + side.1 * off);
                 if self.open_px(spot.0, spot.1) && self.clear_walk(p, spot) && self.trees_on(spot.0, spot.1) == 0 {
-                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3] });
+                    self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3], hold: false });
                     return (spot.0 - n.x).hypot(spot.1 - n.y) < CAMP_STOP;
                 }
             }
@@ -901,7 +901,8 @@ impl Game {
         if n.horse == 1 {
             return false;
         }
-        let Some(k) = self.party_camp(n).filter(|&k| self.camps[k].trees > CAMP_TREES_LEFT || (n.timer > 0 && self.camps[k].trees > 0)) else { return false };
+        // (A camp held for the trader is cleared but for CAMP_CLEARED.)
+        let Some(k) = self.party_camp(n).filter(|&k| self.camps[k].trees > if self.camps[k].hold { CAMP_CLEARED } else { CAMP_TREES_LEFT } || (n.timer > 0 && self.camps[k].trees > 0)) else { return false };
         let (cx, cy) = (self.camps[k].x, self.camps[k].y);
         if n.timer == 0 {
             // The nearest crown on the camp's ground.
@@ -951,7 +952,7 @@ impl Game {
                     }
                 }
             }
-            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0, guests: [0; 3] });
+            self.camps.push(Camp { x: best.1, y: best.2, party: n.party, people: 0, trees: best.0, logs: 0, guests: [0; 3], hold: false });
             self.camps.len() - 1
         });
         let camp = &mut self.camps[k];
@@ -1050,7 +1051,9 @@ impl Game {
                     let pace = if (n.tx - n.x).hypot(n.ty - n.y) > CAMP_ROOM { NPC_SPEED } else { 0.6 };
                     self.drift(n, pace);
                 }
-                if !(dark || dusk) {
+                // (The trader's people go on only once its camp is cleared.)
+                let clearing = self.party_camp(n).is_some_and(|k| self.camps[k].hold && self.camps[k].trees > CAMP_CLEARED);
+                if !(dark || dusk) && !clearing {
                     self.break_camp(n);
                 }
             }
