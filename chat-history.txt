@@ -2278,3 +2278,4 @@ another agent is doing 1 and 2. lets on the "war map" when pressing "M" show bro
 2026-11-19 11:52 UTC  PR #138: The trading post
 2026-11-19 11:59 UTC  PR #139: Hounds run ahead of the raids; the dead in kinds; shots aimed ahead (enemies plan phase 1)
 2026-11-19 12:06 UTC  PR #140: The trader's rarer things: horses, mercenaries, iron armour, bolts, seed
+2026-11-19 12:13 UTC  PR #141: War map: signs for breaches, garrisons short of kit or food, towers low on arrows
