@@ -2146,3 +2146,4 @@ Do "foresters" plant trees, they used to be called wood cuters, unless that has 
 2026-11-19 00:00 UTC  PR #116: War stable raises its raiders; stock counters never wrap; arms go to the garrisons
 2026-11-19 07:43 UTC  PR #118: The town grows: more sites with more people, houses in step with the homeless, the homeless at work
 2026-11-19 07:46 UTC  PR #119: Raiders ride out with a bow; the sword comes when one is made
+2026-11-19 07:56 UTC  PR #120: Headless scenario winter; warstable runs on with --ticks
