@@ -18,6 +18,8 @@ fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
 fn bare_game(seed: u64) -> Game {
     let mut game = Game::with_world(World::blank(512), seed);
     game.autonomy = false;
+    // (No trader: its caravan, people and settlers are tests of their own.)
+    game.trader_day = u32::MAX;
     game
 }
 
@@ -1380,6 +1382,8 @@ fn a_leatherworker_makes_coats_warmer_than_clothes() {
     game.set_stock(Cargo::Leather, 40);
     game.set_stock(Cargo::Wool, 20);
     game.set_stock(Cargo::Clothes, 20);
+    // (Those there now: a child born meanwhile has not been out for clothes yet.)
+    let first = game.npcs.iter().map(|n| n.id).max().unwrap_or(0);
     // Autumn.
     game.clock.tick = 2 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
     run(&mut game, 5 * DAY_TICKS);
@@ -1388,7 +1392,7 @@ fn a_leatherworker_makes_coats_warmer_than_clothes() {
     assert!(made >= 4 && game.wool < 20, "coats made from leather and wool ({made})");
     let coats = game.npcs.iter().filter(|n| !n.guest && n.dressed(day) && n.coat).count();
     assert!(coats > 0, "coats taken before clothes");
-    assert!(game.npcs.iter().filter(|n| !n.guest).all(|n| n.dressed(day)), "everyone dressed for the winter");
+    assert!(game.npcs.iter().filter(|n| !n.guest && n.id <= first).all(|n| n.dressed(day)), "everyone dressed for the winter");
 
     // Winter: a night in houses with no fuel, one in a coat, one in clothes.
     game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 3;
