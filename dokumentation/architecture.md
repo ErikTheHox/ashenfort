@@ -212,7 +212,12 @@ lived-in home sets `Building::needs` (a bit per `HouseNeed` met, `TAVERN_BIT` fo
 `tier` met, plus `TAVERN_CHEER`. `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
-for the town screen.
+for the town screen. What it does: `Game::mood_pace` (`HAPPY_PACE`, `UNHAPPY_PACE`) times the
+work - `pace_of` replaces `tool_pace` at the felling, bucking, digging and farm work, and
+`process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
+`Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
+multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
+the taxes weigh each grown-up by `TIER_TAX` of their house's tier.
 
 ## Clothing
 
