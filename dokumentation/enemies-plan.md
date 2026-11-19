@@ -1,0 +1,48 @@
+# More kinds of dead (plan, 2026-11-19)
+
+Until now the dead are skeletons (3 blows, slow, climb walls, set buildings alight) and, from
+the fourth raid, giants (40 blows, club down walls and timber). A raid is 4 skeletons (8 in
+later years) every 2 days. Each new kind is meant to ask the player for a different answer.
+
+## The owner's choices (2026-11-19)
+
+- First: **hounds, carrion crows, the necromancer**. Later: **armoured dead, bloated dead**.
+- **One new kind every few raids**, as giants come: each from a set raid on, its share growing
+  raid by raid, the same for a map every time.
+- **Raids grow with the town and the years**, toward hundreds; the dead off screen moved in bulk.
+- **Demons in the trees** (owner, 2026-11-19): demons that follow the raids and sneak between
+  the trees. A later phase.
+
+## The kinds
+
+| Kind | From raid | Blows | Pace | What it does | The answer |
+|---|---|---|---|---|---|
+| Skeleton | 1 | 3 | 0.35 | Walks in on the hall, cuts down whoever it meets, sets alight what it passes, climbs walls | anything |
+| Hound | 2 | 1 | 1.6 | Runs ahead of the raid; scents the living out in the open from 120 px and runs them down; burns nothing; cannot climb a wall, so it prowls outside | raiders, cavalry, walls with bowmen on them |
+| Giant | 4 | 40 | 0.18 | Clubs down walls and timber | ballista, many blades |
+| Carrion crows | 5 | 1 | 1.2, flying straight | A flock over walls and water, pecking at the living out of doors; out of reach of spears and swords | bows, towers, raiders |
+| Necromancer | 8 | 10 | 0.35 | Walks behind its raid and raises the fallen lying near it (`Game::bodies`) as skeletons; keeps away from soldiers | raiders and cavalry hunting it; the gravedigger |
+| Armoured dead | 10 | 6 | 0.3 | Iron on the bones: wooden arrows glance off, iron ones bite one time in three; spears and swords as on a skeleton | spearmen and swordsmen |
+| Bloated dead | 12 | 2 | 0.25 | Make for the nearest wall or building and burst there: fire round about, a quarter of a wall section knocked off; burst where they fall too | bows, before they arrive |
+| Demons in the trees | later | - | - | Follow the raids and sneak between the trees, under the crowns, unseen till they strike | to be planned |
+
+The figures are a first guess, tuned in each phase. (Hounds: planned at three times a skeleton's
+pace, 1.1, but a villager walks 1.4 on open ground and could never be caught; at 1.6 they run
+down those in fields and woods, while those on worn paths, 2.4, get away.) Tuned by running raids (`--scenario warstable
+--ticks`, the `winter` scenario) and watching them.
+
+## Phases (one PR each: tests, docs, chat history, token count)
+
+1. **Hounds**, and the dead of several kinds in the code: `Skeleton::kind` (`DeadKind`) in place
+   of `giant`, each kind's figures in `config.rs`; how many a raid brings (`Game::hounds_in`,
+   as `giants_in`); hounds drawn low and four-legged, bone-pale. *Done 2026-11-19.*
+2. **Carrion crows**: flying straight over anything, struck only by arrows and bolts; a black
+   flapping fleck, a flock of them.
+3. **The necromancer**: raising the fallen, keeping off soldiers; robed, a pale light.
+4. **Raids grow** with the town's people and the years; the dead off screen stepped less often
+   and further (*Lie wherever it cannot be seen*); prey looked up by a grid, not by every
+   villager. Bench before and after.
+5. **Armoured dead**.
+6. **Bloated dead**.
+7. **Demons in the trees**: following the raids, sneaking under the canopy (the tree map,
+   `World::trees`, knows where every crown is); planned with the owner first.

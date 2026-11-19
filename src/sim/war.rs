@@ -1015,7 +1015,7 @@ impl Game {
         let near = |giant: bool| {
             self.skeletons
                 .iter()
-                .filter(|s| s.giant || !giant)
+                .filter(|s| s.giant() || !giant)
                 .map(|s| ((s.x - at.0).powi(2) + (s.y - at.1).powi(2), (s.x, s.y)))
                 .filter(|&(d, _)| d < BALLISTA_RANGE * BALLISTA_RANGE)
                 .min_by(|a, c| a.0.total_cmp(&c.0))

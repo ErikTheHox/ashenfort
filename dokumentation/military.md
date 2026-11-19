@@ -242,6 +242,13 @@ other castle-building games; the rules are our own.
   - One blow kills an ordinary villager.
   - Soldiers take several, fewer with armour.
   - A house they strike catches fire and burns slowly down.
+- **Hounds** (since 2026-11-19, [enemies-plan.md](enemies-plan.md)) run ahead of every raid from
+  the second on: 2 of them, one more every second raid, up to 8. They run at 1.6 px a tick -
+  faster than a villager on open ground or in the woods, slower than one on a worn path - and
+  scent the living out in the open from 120 px (a skeleton sees 48). A bite every 40 ticks kills
+  a villager or wounds a soldier once; one blow or arrow fells a hound. They burn nothing and
+  cannot climb a wall: at one they run along it, one way for a while and then the other, nosing
+  for a way in, so bowmen on the wall or riders outside it deal with them.
 - **Giants** walk with the raids from the fourth on, by chance: each raid has two chances of
   one (a third every six raids), the chance growing from a quarter by a twentieth a raid up to
   nine in ten; several may come at once, and from the sixteenth raid on there is always at

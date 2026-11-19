@@ -931,7 +931,7 @@ pub fn run(args: &Args) {
             // The war map, zoomed out: a raid party coming in from the east.
             for k in 0..14 {
                 let a = k as f32 * 2.4;
-                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, giant: false });
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton });
             }
             let wide = Camera { x: 620.0, y: 512.0, zoom: 4 };
             let noon = |game: &mut Game, day: u64| game.clock.tick = day * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
@@ -1048,7 +1048,7 @@ pub fn run(args: &Args) {
             // at both ends: on the way, the club brought down on the wall, the
             // gap with the dead coming through, and the builders raising it
             // again once they are gone.
-            use crate::sim::dead::{Prey, Skeleton};
+            use crate::sim::dead::{DeadKind, Prey, Skeleton};
             let mut world = World::blank(512);
             for y in 180..320usize {
                 for x in (0..80usize).chain(432..512) {
@@ -1069,7 +1069,7 @@ pub fn run(args: &Args) {
             for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
                 game.tick();
             }
-            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, giant };
+            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton } };
             game.skeletons.push(dead(0, 256.0, 170.0, true));
             for k in 0..4 {
                 game.skeletons.push(dead(1 + k, 240.0 + k as f32 * 9.0, 158.0, false));
@@ -1079,7 +1079,7 @@ pub fn run(args: &Args) {
                 renderer.render(game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
             };
-            let giant = |game: &Game| game.skeletons.iter().find(|s| s.giant).map(|s| (s.x, s.y));
+            let giant = |game: &Game| game.skeletons.iter().find(|s| s.giant()).map(|s| (s.x, s.y));
             for _ in 0..300 {
                 game.tick();
             }
@@ -1087,7 +1087,7 @@ pub fn run(args: &Args) {
             // Mid-blow at the wall.
             for _ in 0..4000 {
                 game.tick();
-                if game.skeletons.iter().any(|s| s.giant && s.striking && s.wait < GIANT_SWING - 20) {
+                if game.skeletons.iter().any(|s| s.giant() && s.striking && s.wait < GIANT_SWING - 20) {
                     break;
                 }
             }

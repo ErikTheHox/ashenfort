@@ -1615,6 +1615,17 @@ Answered:
   No arrows: Wait at the stable (Recommended)
   Orders: Yes, riding out is Guard (Recommended)
 
+2026-11-19
+what is next in military, some more enemy types is wanted
+Answered:
+  First kinds: Hounds (Recommended), Carrion crows (Recommended), Necromancer (Recommended)
+  Later kinds: Armoured dead, Bloated dead
+  Arrival: One new kind every few raids (Recommended)
+  Horde size: Grow with town and years (Recommended)
+
+(during the work)
+add the demon in tree sugestions in the future taks. it will be demons that follows the rads and sneks between the tree
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC

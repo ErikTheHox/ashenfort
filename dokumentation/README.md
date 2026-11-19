@@ -40,6 +40,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [performance-plan.md](performance-plan.md) | Research and plan (2026-11-18): 100,000 villagers on 16+ cores - measured costs, lies off screen and zoomed out, a parallel villager step |
 | [audio-plan.md](audio-plan.md) | Research and plan (2026-11-18): music and sound effects generated with AI (ElevenLabs), played with kira |
 | [giants-plan.md](giants-plan.md) | Plan (2026-11-18): giants that break walls, ballistas and their bolts, repairs |
+| [enemies-plan.md](enemies-plan.md) | Plan (2026-11-19): more kinds of dead (hounds, carrion crows, the necromancer, armoured and bloated dead, demons in the trees) and raids that grow with the town |
 | [save-load-plan.md](save-load-plan.md) | Plan (2026-11-18): save and load (one save, one autosave), the Esc menu with settings and key bindings, the title menu and the loading screen |
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |
 | [buildings-life-plan.md](buildings-life-plan.md) | Research and plan (2026-11-17): workshops in several parts, outdoor work spots their people walk between, stock that shows |
