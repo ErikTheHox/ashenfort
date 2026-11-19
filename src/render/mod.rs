@@ -1051,6 +1051,11 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         }
         let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
         let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+        if s.kind == crate::sim::dead::DeadKind::Crow {
+            let beat = ((time + (hash2(s.id, 0, 31) & 255) as f32 / 64.0) * 7.0) as u32;
+            draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, s.striking, z);
+            continue;
+        }
         if s.kind == crate::sim::dead::DeadKind::Hound {
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 8.0) as u32;
             draw_hound(frame, fx, fy, face, step, s.striking, z);
@@ -1078,6 +1083,44 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 frame.put(fx + 1, fy, head);
             }
         }
+    }
+}
+
+/// A carrion crow of the dead from above, aloft: its shadow on the ground,
+/// and over it a black body, a pale beak the way it flies, the wings out
+/// and beating; dropping onto whoever it pecks. Further out, a black fleck
+/// over its shadow.
+fn draw_carrion_crow(frame: &mut Frame, x: i32, y: i32, face: u8, open: bool, pecking: bool, z: i32) {
+    const BLACK: Rgb = [20, 18, 22];
+    const WING: Rgb = [34, 30, 36];
+    let lift = if pecking { 1 } else { crate::config::CROW_LIFT };
+    for dx in -1..=1 {
+        frame.blend(x + dx, y, [0, 0, 0], 70);
+    }
+    let y = y - lift;
+    if 4 / z < 4 {
+        frame.put(x, y, BLACK);
+        return;
+    }
+    // (u along the way it flies, v across it.)
+    let mut put = |u: i32, v: i32, c: Rgb| {
+        let (dx, dy) = match face {
+            0 => (-v, u),
+            1 => (u, v),
+            2 => (v, -u),
+            _ => (-u, -v),
+        };
+        frame.put(x + dx, y + dy, c);
+    };
+    for u in -2..=0 {
+        put(u, 0, BLACK);
+    }
+    put(1, 0, [44, 40, 46]);
+    put(2, 0, [212, 200, 164]);
+    let wing: &[(i32, i32)] = if open { &[(0, 1), (0, 2), (-1, 3)] } else { &[(0, 1), (-1, 2)] };
+    for &(u, v) in wing {
+        put(u, v, WING);
+        put(u, -v, WING);
     }
 }
 

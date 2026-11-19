@@ -3,3 +3,7 @@
 `hounds.png`: four hounds of the dead running in on the town hall at full zoom: a pale spine,
 the ribs dark between, a skull, a tail and the legs going (`render::draw_hound`). Taken before
 the skull was drawn wider by a pixel each side.
+
+`crows.png`: carrion crows wheeling over open ground at full zoom: black, a pale beak the way
+each flies, the wings out or beating, each one's shadow on the ground below
+(`render::draw_carrion_crow`).
