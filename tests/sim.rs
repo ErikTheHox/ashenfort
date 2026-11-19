@@ -2063,7 +2063,7 @@ fn the_trader_buys_and_sells_by_standing_orders() {
 /// caravan is a pair smaller.
 #[test]
 fn the_dead_wreck_the_traders_carts() {
-    use final_defense::sim::dead::{Prey, Skeleton};
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
     let mut game = Game::with_world(World::blank(2048), 29);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
@@ -2076,7 +2076,7 @@ fn the_dead_wreck_the_traders_carts() {
     let (cart, wares) = (c.cart_at(0).unwrap(), c.wares.iter().sum::<u32>());
     for k in 0..3 {
         let (x, y) = (cart.0 + 4.0 + k as f32, cart.1 + 3.0);
-        game.skeletons.push(Skeleton { id: 900 + k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, giant: false });
+        game.skeletons.push(Skeleton { id: 900 + k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
     }
     for _ in 0..DAY_TICKS / 8 {
         game.tick();
