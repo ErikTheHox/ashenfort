@@ -2206,3 +2206,4 @@ Answered:
 2026-11-19 09:21 UTC  PR #125: Gold rework (soldiers and guards free) and the trader plan
 2026-11-19 09:26 UTC  PR #126: Felled trees lie on the ground until the feller chops them up
 2026-11-19 09:39 UTC  PR #127: Clothing plan: the weaver, the sheep farm, wool and leather coats
+2026-11-19 09:43 UTC  PR #128: The trader's caravan comes and camps

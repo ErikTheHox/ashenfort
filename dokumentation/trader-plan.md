@@ -1,7 +1,7 @@
 # Gold and the trader (plan)
 
 Status: plan 2026-11-19; the owner's choices at the end of this file. Phase 1 (the gold rework)
-built 2026-11-19.
+and phase 2 (the caravan comes) built 2026-11-19.
 
 The owner's ask (2026-11-19): soldiers no longer cost gold - they already eat, use up arrows and
 kit, and keep haulers busy. Gold still comes from visitors at the tavern. A trader comes with a
@@ -26,7 +26,9 @@ when it leaves is left lying where it camped. Extra people come to the tavern wi
 1. **Gold rework.** *Done:* soldiers and guards cost nothing; enlisting and keeping guards no
    longer wait for gold; mercenaries are still paid; taxes stay. The top bar's gold tip says where
    gold comes from and what it buys.
-2. **The caravan comes.** Every few days, out of winter, a caravan sets out from the map's edge
+2. **The caravan comes.** *Done* (three horse carts each with a wagon every visit until
+   phase 4; where forest reaches far past the town it camps among the trees, the fire and tents
+   left out where trees stand - its people could fell them, as road camps do, later). Every few days, out of winter, a caravan sets out from the map's edge
    along the roads: horse carts, each pulling a second wagon (drawn hitched behind), driven by
    the trader's people, and walks to the town - nothing appears out of nowhere. It camps on the
    nearest open ground outside the town (the road camps' search, made larger): the carts in a

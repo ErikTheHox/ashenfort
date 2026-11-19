@@ -280,6 +280,29 @@ pub const TRAVELLER_CHANCE: f32 = 0.7;
 /// that is short of food, in one that is fed, and what a tavern adds.
 pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 
+// --- The trader ------------------------------------------------------------------
+/// A trader's caravan (`sim::trader`) first comes on day TRADER_FIRST_DAY,
+/// then TRADER_DAYS after it last left, never in winter, setting out of a
+/// morning; it stays TRADER_STAY ticks (a day) and sets off home by day.
+pub const TRADER_FIRST_DAY: u32 = 3;
+pub const TRADER_DAYS: u32 = 6;
+pub const TRADER_STAY: u64 = DAY_TICKS as u64;
+/// Its horse carts, each pulling a wagon: CARAVAN_PAIRS_FIRST the first time,
+/// CARAVAN_PAIRS_MAX at most. A pair takes CARAVAN_GAP of the road (horse,
+/// cart and wagon, and the gap to the next) and drives at CARAVAN_SPEED, a
+/// horse cart's pace. It camps in a ring of its wagons - its radius at least
+/// CARAVAN_RING_MIN, room for the whole train - on ground beside its road,
+/// with nothing of the town's within CARAVAN_CLEAR of the ring.
+pub const CARAVAN_PAIRS_FIRST: u8 = 3;
+pub const CARAVAN_PAIRS_MAX: u8 = 10;
+pub const CARAVAN_GAP: f32 = 34.0;
+pub const CARAVAN_SPEED: f32 = NPC_SPEED * HORSE_CART_PACE;
+pub const CARAVAN_RING_MIN: f32 = 24.0;
+pub const CARAVAN_CLEAR: f32 = 16.0;
+/// It looks for the ground with fewest trees out to CARAVAN_REACH along its
+/// road beyond the first with room (stopping at the first with none).
+pub const CARAVAN_REACH: f32 = 600.0;
+
 // --- Market, mill, bakery and dock ----------------------------------------------
 /// Markets hand out food and water to the houses around them. Villagers
 /// found one for every MARKET_PEOPLE of them, in a neighbourhood with none

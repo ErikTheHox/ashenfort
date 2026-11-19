@@ -21,6 +21,7 @@ pub mod wall;
 pub mod walkway;
 pub mod camp;
 pub mod tents;
+pub mod trader;
 pub mod noise;
 pub mod plan;
 mod wild;
@@ -224,6 +225,11 @@ pub struct Game {
     /// The homeless's tent cities (`tents.rs`), and the night no ground was
     /// found for a new one (none is sought again that night).
     pub tent_cities: Vec<tents::TentCity>,
+    /// The trader's caravan, while there is one (`trader.rs`); the day the
+    /// next one is due; and how many have come and gone.
+    pub caravan: Option<trader::Caravan>,
+    pub trader_day: u32,
+    pub trader_visits: u32,
     pub no_tent_ground: u32,
     pub drained: u32,
     pub next_skeleton: u32,
@@ -491,6 +497,9 @@ impl Game {
             lines: Vec::new(),
             war_camps: Vec::new(),
             tent_cities: Vec::new(),
+            caravan: None,
+            trader_day: TRADER_FIRST_DAY,
+            trader_visits: 0,
             no_tent_ground: u32::MAX,
             next_skeleton: 0,
             raids: false,
@@ -677,6 +686,7 @@ impl Game {
         if tick % TRAVELLER_TICKS == 401 {
             self.visit();
         }
+        self.keep_caravan();
         // The day turns at midnight, and with it everyone's age.
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
