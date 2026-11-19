@@ -500,6 +500,18 @@ pub const TAVERN_NEAR: f32 = 200.0;
 pub const CONTENT_HAPPY: u8 = 70;
 pub const CONTENT_UNHAPPY: u8 = 40;
 pub const VARIETY_KINDS: usize = 3;
+/// What contentment does: a happy household's grown-ups work HAPPY_PACE as
+/// fast, an unhappy one's UNHAPPY_PACE; children come MOOD_BIRTHS times as
+/// often in happy, content and unhappy houses; the town's average
+/// contentment draws newcomers and keeps travellers, from DRAW_LEAST times
+/// as many (all at 0) to DRAW_MOST (all at 100); and a house's grown-ups pay
+/// TIER_TAX times a cottage's share of the taxes, by its tier.
+pub const HAPPY_PACE: f32 = 1.1;
+pub const UNHAPPY_PACE: f32 = 0.85;
+pub const MOOD_BIRTHS: [f32; 3] = [1.5, 1.0, 0.5];
+pub const DRAW_LEAST: f32 = 0.5;
+pub const DRAW_MOST: f32 = 1.5;
+pub const TIER_TAX: [u32; 3] = [1, 2, 3];
 /// A leatherworker makes a coat - leather lined with wool - from 2 leather
 /// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
 /// the people with nothing warm by spring and COATS_KEEP more (armour first,

@@ -2153,6 +2153,9 @@ Answered:
 2026-11-19 13:10 UTC
 close to a tavern can also brin up hapines. Household will not leave if there is enemies on the wold map, will keep people trapped when the war surges. Start phase 1
 
+2026-11-19 13:25 UTC
+continue on  phase 2
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2298,4 +2301,6 @@ close to a tavern can also brin up hapines. Household will not leave if there is
 2026-11-19 12:24 UTC  PR #143: Raids grow with the town and every raid, without end; newcomers grow with the town (enemies plan phase 4)
 2026-11-19 13:18 UTC  PR #144: Contentment phase 1: each household's, from its needs by tier
 2026-11-19 13:28 UTC  PR #145: Hemp seed from the start
+2026-11-19 13:31 UTC  PR #146: Debug view: draw time and pixels
+2026-11-19 13:34 UTC  PR #147: Contentment phase 2: what it does
 2026-11-19 13:34 UTC  PR #148: Game over and the scoreboard; no newcomers to an overrun town; gentler early raids; soldiers fed from the town's stores
