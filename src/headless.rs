@@ -2278,6 +2278,10 @@ fn ui_shots(game: Game, args: &Args) {
     session.notes.push(crate::ui::Note { title: "A TRADER HAS COME".to_string(), line: "6 CARTS - CLICK ITS CAMP TO TRADE".to_string(), warn: false, at: None });
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "notes");
     session.notes.clear();
+    // The statistics panel (a left-hand button).
+    session.stats = true;
+    snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats");
+    session.stats = false;
     session.trading = false;
     // The status overlay held: a sign over each building in trouble.
     snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, "status");

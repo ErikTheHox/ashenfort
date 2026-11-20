@@ -224,7 +224,6 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
 ];
 const HALL_BUTTON: (&str, Tool) = ("T TOWN HALL", Tool::Build(Kind::TownHall));
 /// The building whose picture each category's tab shows.
-const MENU_PICTURES: [Kind; 7] = [Kind::House, Kind::Farm, Kind::Mine, Kind::Warehouse, Kind::Bridge, Kind::Weaponsmith, Kind::Tower];
 
 /// A build menu label's key, if it has one, and its name: "H HOUSE",
 /// "F4 WEAPONS", "WALL".
@@ -301,7 +300,8 @@ fn category(tool: Tool) -> Option<usize> {
 }
 
 const BUTTON_W: i32 = 74;
-const BUTTON_H: i32 = 15;
+/// A build menu tab: its picture above its name (the owner's mock-up, 2026-11-20).
+const TAB_H: i32 = art::TAB_ICON + CHAR_H + 8;
 /// A building's row in the build menu's list.
 const LIST_H: i32 = 16;
 /// The top bar's plaques: their height, the room above them, and how far
@@ -436,9 +436,28 @@ fn menu_picture(tool: Tool) -> usize {
 /// Pause and the speeds, at the right of the top bar: each button's width.
 const SPEED_W: i32 = 7;
 
+/// The settings' gear, at the far right of the top bar (x, y, w, h).
+fn gear_button(fw: i32) -> (i32, i32, i32, i32) {
+    (fw - 2 - PLAQUE_H, 2, PLAQUE_H, PLAQUE_H)
+}
+
+/// The left-hand buttons, one under another at the middle of the left edge:
+/// the town screen, statistics, the war panel, help (x, y, w, h).
+fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 4] {
+    let s = art::SIDE_ICON + 6;
+    let y0 = fh / 2 - 2 * (s + 2);
+    std::array::from_fn(|k| (3, y0 + k as i32 * (s + 2), s, s))
+}
+
+/// The minimap: a square at the bottom right, above the build menu's tabs.
+fn minimap_rect(fw: i32, tabs_y: i32) -> (i32, i32, i32, i32) {
+    let side = MINIMAP;
+    (fw - side - 4, tabs_y - side - 8, side, side)
+}
+
 /// Where the pause button (k = 0) or the k-th speed is: x, y, width, height.
 fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
-    (fw - 10 - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1), 2 + (PLAQUE_H - 8) / 2, SPEED_W, 8)
+    (fw - 12 - PLAQUE_H - (SPEEDS.len() as i32 + 1 - k) * (SPEED_W + 1), 2 + (PLAQUE_H - 8) / 2, SPEED_W, 8)
 }
 
 /// The goods the top bar shows one by one, always; the food is one figure
@@ -664,6 +683,10 @@ pub struct Session {
     pub typing: Option<(u8, u8, String)>,
     /// The notices showing (`Note`), and the raids already told of.
     pub notes: Vec<Note>,
+    /// The statistics panel open (a left-hand button).
+    pub stats: bool,
+    /// The minimap as last drawn (fine pixels, a row at a time) and when.
+    minimap: std::cell::RefCell<(u64, Vec<[u8; 3]>)>,
     raids_seen: u32,
     /// The trader as last seen: 0 none, 1 on its way, 2 camped, 3 leaving.
     trader_seen: u8,
@@ -712,17 +735,16 @@ impl Layout {
     /// The build menu's categories, on one row: all of a width while they
     /// fit so, else each as wide as its picture and name need (wrapped, as
     /// a last resort, if even that is too wide for the screen).
+    /// All of a width - the widest name's - centred on one row, each its
+    /// picture above its name; wrapped if the screen is too narrow.
     fn tabs(tabs: &[(&str, Button)], fw: i32, bottom: i32) -> Layout {
-        let even = Layout::new(tabs.len(), fw, bottom, (BUTTON_W, BUTTON_H));
-        if even.per_row as usize >= tabs.len() {
-            return even;
+        let w = (tabs.iter().map(|(label, _)| text_width(label)).max().unwrap_or(0) + 16).max(art::TAB_ICON + 14);
+        let n = tabs.len().max(1) as i32;
+        let total = n * w + 2 * (n - 1);
+        if total <= fw - 10 {
+            return Layout { w, h: TAB_H, per_row: n, x: (fw - total) / 2, y: bottom - TAB_H - 4, widths: Vec::new() };
         }
-        let widths: Vec<i32> = tabs.iter().map(|(label, _)| (17 + text_width(label) + 10).min(BUTTON_W)).collect();
-        let total = widths.iter().sum::<i32>() + 2 * (tabs.len() as i32 - 1);
-        if total > fw - 4 {
-            return even;
-        }
-        Layout { w: BUTTON_W, h: BUTTON_H, per_row: tabs.len() as i32, x: (fw - total) / 2, y: bottom - (BUTTON_H + 2), widths }
+        Layout::new(tabs.len(), fw, bottom - 2, (w, TAB_H))
     }
 
     fn width(&self, i: usize) -> i32 {
@@ -814,6 +836,8 @@ impl Session {
             trading: false,
             typing: None,
             notes: Vec::new(),
+            stats: false,
+            minimap: std::cell::RefCell::new((u64::MAX, Vec::new())),
             raids_seen: 0,
             trader_seen: 0,
             dry_shown: 0,
@@ -1013,7 +1037,28 @@ impl Session {
                 (self.cam.x, self.cam.y) = (x, y);
             }
         }
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_army || on_detail || on_note.is_some();
+        // The left-hand buttons, the minimap and the settings' gear.
+        let side = side_buttons(fh as i32);
+        let on_side = side.iter().position(|&r| inside(r));
+        let mini = minimap_rect(fw as i32, tabs.y);
+        let on_mini = inside(mini) && self.game.hall.is_some();
+        if input.left_pressed {
+            match on_side {
+                Some(0) => self.people = !self.people,
+                Some(1) => self.stats = !self.stats,
+                Some(2) => (self.war, self.pinned) = (!self.war, None),
+                Some(3) => self.help = !self.help,
+                _ => {}
+            }
+            if inside(gear_button(fw as i32)) {
+                self.game_menu = true;
+            }
+            if on_mini {
+                let size = self.game.world.size as f32;
+                (self.cam.x, self.cam.y) = ((input.mx - mini.0) as f32 / mini.2 as f32 * size, (input.my - mini.1) as f32 / mini.3 as f32 * size);
+            }
+        }
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ army::ArmyAct::Share(..))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -2176,6 +2221,89 @@ impl Session {
     }
 
     /// The town screen: who does what, the work order, how the year looks.
+    /// The minimap: the whole map in a wooden frame, drawn again from the
+    /// world every MINIMAP_TICKS - water, forest, buildings, worn roads,
+    /// rock, grass - and the screen's view on it as a pale box.
+    fn draw_minimap(&self, frame: &mut Frame, (x, y, w, h): (i32, i32, i32, i32)) {
+        art::button_box(frame, x - 3, y - 3, w + 6, h + 6, art::Tone::Pressed);
+        let d = frame.detail as i32;
+        let (fw, fh) = (w * d, h * d);
+        let wld = &self.game.world;
+        let tick = self.game.clock.tick;
+        let mut cache = self.minimap.borrow_mut();
+        if cache.1.len() != (fw * fh) as usize || tick.abs_diff(cache.0) >= MINIMAP_TICKS {
+            let size = wld.size;
+            cache.1 = (0..fw * fh)
+                .map(|k| {
+                    let (u, v) = (k % fw, k / fw);
+                    let (wx, wy) = ((u as usize * size) / fw as usize, (v as usize * size) / fh as usize);
+                    let i = wld.idx(wx.min(size - 1), wy.min(size - 1));
+                    let (g, c) = (wld.ground[i], wld.cover[i]);
+                    if crate::world::is_water(g) {
+                        [52, 86, 120]
+                    } else if c >= crate::world::C_BUILDING {
+                        [150, 104, 62]
+                    } else if wld.canopy[i] != 0 {
+                        [40, 70, 38]
+                    } else if wld.wear[i] >= WEAR_DIRT {
+                        [128, 106, 74]
+                    } else if matches!(g, crate::world::G_ROCK | crate::world::G_MOUNTAIN | crate::world::G_GRAVEL) {
+                        [104, 102, 98]
+                    } else {
+                        [78, 110, 58]
+                    }
+                })
+                .collect();
+            cache.0 = tick;
+        }
+        for (k, c) in cache.1.iter().enumerate() {
+            let (u, v) = (k as i32 % fw, k as i32 / fw);
+            frame.paint_fine(x * d + u, y * d + v, [c[0], c[1], c[2], 255]);
+        }
+        // The view: where the screen looks.
+        let size = wld.size as f32;
+        let (vw, vh) = (frame.w as f32 * self.view(), frame.h as f32 * self.view());
+        let to = |wx: f32, wy: f32| (x + (wx / size * w as f32) as i32, y + (wy / size * h as f32) as i32);
+        let (x0, y0) = to(self.cam.x - vw / 2.0, self.cam.y - vh / 2.0);
+        let (x1, y1) = to(self.cam.x + vw / 2.0, self.cam.y + vh / 2.0);
+        let (x0, y0, x1, y1) = (x0.clamp(x, x + w - 1), y0.clamp(y, y + h - 1), x1.clamp(x, x + w - 1), y1.clamp(y, y + h - 1));
+        frame.outline(x0, y0, (x1 - x0).max(2), (y1 - y0).max(2), [240, 236, 220]);
+    }
+
+    /// The statistics panel: every good the town holds or makes - what is in
+    /// store, what was made yesterday and over the past year (`made_days`).
+    fn draw_stats(&self, frame: &mut Frame, x: i32, y: i32) {
+        let g = &self.game;
+        let yesterday = ((g.clock.day() + YEAR_DAYS - 1) % YEAR_DAYS) as usize;
+        let mut made = [(0u32, 0u32); GOODS];
+        for b in g.buildings.iter().flatten().filter(|b| b.built) {
+            if let Some(c) = crate::sim::npc::output_of(b) {
+                made[c as usize].0 += b.made_days[yesterday];
+                made[c as usize].1 += b.made_days.iter().sum::<u32>();
+            }
+        }
+        let rows: Vec<(Cargo, u32, u32, u32)> = Cargo::ALL.iter().map(|&c| (c, g.stock(c), made[c as usize].0, made[c as usize].1)).filter(|&(c, have, a, b)| (have > 0 || a > 0 || b > 0) && c != Cargo::Water).collect();
+        let cols = [CHAR_W * 14, CHAR_W * 10, CHAR_W * 11, CHAR_W * 10];
+        let w = cols.iter().sum::<i32>() + 2 * PANEL_PAD;
+        let h = (rows.len() as i32 + 2) * LINE + 2 * PANEL_PAD;
+        art::panel_box(frame, x, y, w, h);
+        let (mut cx, top) = (x + PANEL_PAD, y + PANEL_PAD);
+        for (k, head) in ["STATISTICS", "IN STORE", "YESTERDAY", "PAST YEAR"].iter().enumerate() {
+            text(frame, cx, top, head, ink(INK));
+            cx += cols[k];
+        }
+        for (r, &(c, have, a, b)) in rows.iter().enumerate() {
+            let ry = top + (r as i32 + 1) * LINE + 3;
+            let mut cx = x + PANEL_PAD;
+            text(frame, cx, ry, c.name(), ink(INK));
+            cx += cols[0];
+            for (k, v) in [have, a, b].iter().enumerate() {
+                text(frame, cx, ry, &v.to_string(), ink(if *v > 0 { INK } else { DIM }));
+                cx += cols[k + 1];
+            }
+        }
+    }
+
     fn draw_people(&self, frame: &mut Frame) {
         let Some((x, y, w, h, rows)) = self.town_panel(frame.w as i32, frame.h as i32) else { return };
         art::panel_box(frame, x, y, w, h);
@@ -2782,7 +2910,12 @@ impl Session {
         let date_w = text_width("Y00 AUT 00 00:00");
         let (px, ..) = speed_button(fw, 0);
         let clock_x = px - 6 - date_w - 8;
-        art::button_box(frame, clock_x, 2, fw - 2 - clock_x, PLAQUE_H, art::Tone::Pressed);
+        art::button_box(frame, clock_x, 2, fw - 4 - PLAQUE_H - clock_x, PLAQUE_H, art::Tone::Pressed);
+        // The settings' gear, a plank of its own at the far right.
+        let (gx, gy, gw, gh) = gear_button(fw);
+        let lit = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
+        art::button_box(frame, gx, gy, gw, gh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
+        art::side_icon(frame, 4, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
         text(frame, px - 6 - text_width(&date), 2 + (PLAQUE_H - CHAR_H) / 2, &date, INK);
         for k in 0..=SPEEDS.len() as i32 {
             let (bx, by, bw, bh) = speed_button(fw, k);
@@ -2873,9 +3006,10 @@ impl Session {
         // one's buildings in a list rising from its tab, each with its
         // picture, its name and its key.
         if !rows[1].is_empty() {
-            let top = layouts[1].y - 3;
-            art::button_box(frame, 0, top, fw, fh - top, art::Tone::Pressed);
-            art::beam(frame, 0, top, fw);
+            // A dark plank panel just behind the tabs, centred.
+            let t = layouts[1];
+            let (left, right) = (t.x - 4, t.x + t.per_row * (t.w + 2) - 2 + 4);
+            art::button_box(frame, left, t.y - 4, right - left, fh - t.y + 4, art::Tone::Pressed);
         }
         for (r, row) in rows.iter().enumerate() {
             for (i, (label, button)) in row.iter().enumerate() {
@@ -2913,11 +3047,33 @@ impl Session {
                         }
                     }
                     // A category: a picture for it, and its name.
+                    // (Its picture above its name; the open one in gold.)
                     Button::Tab(c) => {
-                        art::building_icon(frame, menu_picture(Tool::Build(MENU_PICTURES[c])), bx + 1, by + (h - art::BUILDING_ICON) / 2);
-                        text(frame, bx + 17, by + (h - CHAR_H) / 2, label, colour);
+                        if active {
+                            art::chosen_box(frame, bx, by, w, h);
+                        }
+                        art::tab_icon(frame, c, bx + (w - art::TAB_ICON) / 2, by + 4);
+                        text(frame, bx + (w - text_width(label)) / 2, by + 5 + art::TAB_ICON, label, if active { [255, 240, 200] } else { colour });
                     }
                 }
+            }
+        }
+        // The left-hand buttons: the town screen, statistics, the war
+        // panel, help - lit when open or pointed at.
+        if g.hall.is_some() {
+            for (k, (x, y, w, h)) in side_buttons(fh).into_iter().enumerate() {
+                let open = [self.people, self.stats, self.war, self.help][k];
+                let lit = (x..x + w).contains(&self.mouse.0) && (y..y + h).contains(&self.mouse.1);
+                if open {
+                    art::chosen_box(frame, x, y, w, h);
+                } else {
+                    art::button_box(frame, x, y, w, h, if lit { art::Tone::Lit } else { art::Tone::Plain });
+                }
+                art::side_icon(frame, k, x + 3, y + 3, art::SIDE_ICON);
+            }
+            self.draw_minimap(frame, minimap_rect(fw, layouts[1].y));
+            if self.stats {
+                self.draw_stats(frame, side_buttons(fh)[0].0 + art::SIDE_ICON + 10, TOP_BAR + 4);
             }
         }
         let layout = if rows[0].is_empty() { layouts[1] } else { layouts[0] };

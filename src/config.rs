@@ -167,6 +167,9 @@ pub const SNAP_TURN: f32 = 0.2;
 pub const WATER_NEEDED: bool = false;
 /// At most this many notices show under the top bar; a new one lets the oldest go.
 pub const NOTES_MOST: usize = 4;
+/// The minimap's side, in UI pixels; it is drawn again from the world every MINIMAP_TICKS.
+pub const MINIMAP: i32 = 72;
+pub const MINIMAP_TICKS: u64 = 40;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;

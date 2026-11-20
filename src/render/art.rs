@@ -118,9 +118,75 @@ pub fn note_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
     nine(frame, self::frame(), x, y, w, h, FRAME_EDGE, Tone::Plain);
 }
 
-/// A plank button, lit when pointed at, darker when pressed or chosen.
+/// A plank button, lit when pointed at, darker when pressed or chosen -
+/// drawn as the owner's mock-up has it (2026-11-20): smooth dark wood with a
+/// faint grain, a pale top edge and a shadowed bottom, a dark rim and an
+/// iron rivet at each corner.
 pub fn button_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
-    nine(frame, button(), x, y, w, h, BUTTON_EDGE, tone);
+    wood_box(frame, x, y, w, h, tone, false);
+}
+
+/// The same plank chosen: brighter, ringed in gold (a tab that is open).
+pub fn chosen_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
+    wood_box(frame, x, y, w, h, Tone::Lit, true);
+}
+
+/// A plank of smooth dark wood (`button_box`, `chosen_box`).
+pub fn wood_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone, chosen: bool) {
+    if w < 3 || h < 3 {
+        return;
+    }
+    let base: [i32; 3] = match (tone, chosen) {
+        (_, true) => [150, 92, 40],
+        (Tone::Lit, _) => [112, 72, 44],
+        (Tone::Plain, _) => [90, 57, 36],
+        (Tone::Pressed, _) => [74, 46, 30],
+    };
+    let px = |frame: &mut Frame, u: i32, v: i32, c: [i32; 3]| frame.put(x + u, y + v, [c[0].clamp(0, 255) as u8, c[1].clamp(0, 255) as u8, c[2].clamp(0, 255) as u8]);
+    for v in 0..h {
+        for u in 0..w {
+            // A faint grain along the plank, a few long streaks.
+            let grain = ((crate::rng::hash2((v + y) as u32 / 2, (u + x) as u32 / 9, 0x6D) & 7) as i32 - 3) * 2;
+            let c = if v == 1 {
+                [base[0] + 34, base[1] + 24, base[2] + 16]
+            } else if v == h - 2 {
+                [base[0] - 26, base[1] - 18, base[2] - 12]
+            } else {
+                [base[0] + grain, base[1] + grain, base[2] + grain / 2]
+            };
+            px(frame, u, v, c);
+        }
+    }
+    // The rim: dark, or gold for one chosen (two pixels).
+    let rim = if chosen { [236, 176, 70] } else { [34, 21, 14] };
+    for u in 0..w {
+        px(frame, u, 0, rim);
+        px(frame, u, h - 1, rim);
+    }
+    for v in 0..h {
+        px(frame, 0, v, rim);
+        px(frame, w - 1, v, rim);
+    }
+    if chosen {
+        let inner = [250, 214, 120];
+        for u in 1..w - 1 {
+            px(frame, u, 1, inner);
+            px(frame, u, h - 2, inner);
+        }
+        for v in 1..h - 1 {
+            px(frame, 1, v, inner);
+            px(frame, w - 2, v, inner);
+        }
+    }
+    // An iron rivet in each corner, lit on its top left.
+    if w >= 10 && h >= 8 {
+        for (cu, cv) in [(2, 2), (w - 4, 2), (2, h - 4), (w - 4, h - 4)] {
+            px(frame, cu, cv, [170, 168, 160]);
+            px(frame, cu + 1, cv, [120, 118, 112]);
+            px(frame, cu, cv + 1, [120, 118, 112]);
+            px(frame, cu + 1, cv + 1, [64, 62, 60]);
+        }
+    }
 }
 
 /// A beam `w` long, at its own height, centred on `y`.
@@ -291,6 +357,42 @@ const BUILDINGS: [&[u8]; 56] = [
     include_bytes!("../../assets/ui/buildings/town_hall.png"),
 ];
 pub const BUILDING_ICON: i32 = 14;
+
+/// The build menu's tab pictures (`assets/ui/tabs/`, `tools/tab_icons.txt`), in its order.
+const TABS: [&[u8]; 7] = [
+    include_bytes!("../../assets/ui/tabs/homes.png"),
+    include_bytes!("../../assets/ui/tabs/food.png"),
+    include_bytes!("../../assets/ui/tabs/industry.png"),
+    include_bytes!("../../assets/ui/tabs/storage.png"),
+    include_bytes!("../../assets/ui/tabs/town.png"),
+    include_bytes!("../../assets/ui/tabs/arms.png"),
+    include_bytes!("../../assets/ui/tabs/military.png"),
+];
+/// The left-hand buttons' pictures (`assets/ui/side/`, `tools/side_icons.txt`):
+/// the town screen, statistics, the war panel, help; and the settings' gear.
+const SIDE: [&[u8]; 5] = [
+    include_bytes!("../../assets/ui/side/town.png"),
+    include_bytes!("../../assets/ui/side/stats.png"),
+    include_bytes!("../../assets/ui/side/war.png"),
+    include_bytes!("../../assets/ui/side/help.png"),
+    include_bytes!("../../assets/ui/side/gear.png"),
+];
+/// The size of a tab's picture and of a left-hand button's.
+/// (Drawn at exactly twice their 32 pixels, so the pixels stay even.)
+pub const TAB_ICON: i32 = 16;
+pub const SIDE_ICON: i32 = 16;
+
+/// A build menu tab's picture (by the tab's place), its top left at (x, y).
+pub fn tab_icon(frame: &mut Frame, i: usize, x: i32, y: i32) {
+    static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&ICONS, &TABS, 32)[i], x, y, TAB_ICON);
+}
+
+/// A left-hand button's picture, its top left at (x, y).
+pub fn side_icon(frame: &mut Frame, i: usize, x: i32, y: i32, size: i32) {
+    static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&ICONS, &SIDE, 32)[i], x, y, size);
+}
 pub const BUILDING_PICTURES: usize = BUILDINGS.len();
 
 /// A build menu entry's picture (by its place in the menu), its top left at (x, y).
