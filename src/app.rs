@@ -117,7 +117,10 @@ fn game_keys(s: &Settings) -> Vec<(Key, String)> {
 enum Page {
     Main,
     Load([Option<Header>; 2]),
-    Settings,
+    /// The settings; whether the pixel size's dropdown is open.
+    Settings(bool),
+    /// Asking before leaving the game for the title (`TO_TITLE`) or the desktop (`QUIT_GAME`).
+    Confirm(usize),
     /// The key list: its first row shown, and the row waiting for a key.
     Keys(usize, Option<usize>),
     /// The town has fallen: the ten longest-held towns, and where this one came.
@@ -173,7 +176,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
         }
     };
     match page {
-        Page::Main | Page::Over(..) => Ask::Nothing,
+        Page::Main | Page::Over(..) | Page::Confirm(_) => Ask::Nothing,
         Page::Load(saves) => {
             let menu = load_menu(saves);
             let over = menu.hit(ui, input.mx, input.my);
@@ -184,30 +187,52 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                 _ => Ask::Nothing,
             }
         }
-        Page::Settings => {
-            let menu = settings_menu(settings);
-            let over = menu.hit(ui, input.mx, input.my);
-            menu.draw(ui, over);
-            match (esc, click.then_some(over).flatten()) {
-                (true, _) | (_, Some(SETTINGS_BACK)) => return Ask::Back,
-                (_, Some(PIXEL)) => settings.pixel = (settings.pixel + 1) % PIXEL_SCALES.len(),
-                (_, Some(FULLSCREEN)) => {
+        Page::Settings(open) => {
+            let over = {
+                let page = SettingsPage { s: settings, open: *open };
+                let over = page.hit(ui, input.mx, input.my);
+                page.draw(ui, over);
+                over
+            };
+            if esc {
+                if *open {
+                    *open = false;
+                    return Ask::Nothing;
+                }
+                return Ask::Back;
+            }
+            match over {
+                Some(SetHit::Back) if click => return Ask::Back,
+                Some(SetHit::Size(k)) if click => {
+                    settings.pixel = k;
+                    *open = false;
+                }
+                Some(SetHit::Row(PIXEL, _)) if click => {
+                    *open = true;
+                    return Ask::Nothing;
+                }
+                Some(SetHit::Row(FULLSCREEN, _)) if click => {
                     settings.fullscreen = !settings.fullscreen;
                     set_fullscreen(settings.fullscreen);
                 }
-                (_, Some(AUTOSAVE)) => settings.autosave = !settings.autosave,
-                // Up in twos, round to off.
-                (_, Some(EFFECTS)) => {
-                    settings.effects = (settings.effects / 2 + 1) % 6 * 2;
+                Some(SetHit::Row(AUTOSAVE, _)) if click => settings.autosave = !settings.autosave,
+                // A volume: set where the slider is pressed, and follows the mouse while held.
+                Some(SetHit::Row(k, level)) if input.left_down && (EFFECTS..=MUSIC).contains(&k) => {
+                    let v = match k {
+                        EFFECTS => &mut settings.effects,
+                        AMBIENCE => &mut settings.ambience,
+                        _ => &mut settings.music,
+                    };
+                    if *v == level {
+                        return Ask::Nothing;
+                    }
+                    *v = level;
                     audio.set_volumes(settings);
                 }
-                (_, Some(AMBIENCE)) => {
-                    settings.ambience = (settings.ambience / 2 + 1) % 6 * 2;
-                    audio.set_volumes(settings);
-                }
-                (_, Some(MUSIC)) => {
-                    settings.music = (settings.music / 2 + 1) % 6 * 2;
-                    audio.set_volumes(settings);
+                // A click off the open dropdown closes it.
+                _ if click && *open => {
+                    *open = false;
+                    return Ask::Nothing;
                 }
                 _ => return Ask::Nothing,
             }
@@ -335,7 +360,7 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                         Some(CONTINUE) => next = newest(saves).map(|slot| Some(load(slot))),
                         Some(NEW_GAME) => next = Some(Some(new_game())),
                         Some(LOAD) => *page = Page::Load(saves.clone()),
-                        Some(SETTINGS) => *page = Page::Settings,
+                        Some(SETTINGS) => *page = Page::Settings(false),
                         Some(KEYS) => *page = Page::Keys(0, None),
                         Some(QUIT) => return,
                         _ => {}
@@ -466,10 +491,25 @@ async fn main_loop(size: usize, seed: u64, selftest: Option<String>) {
                             Err(_) => *note = "COULD NOT SAVE".to_string(),
                         },
                         Some(LOAD) => *page = Page::Load(saves()),
-                        Some(SETTINGS) => *page = Page::Settings,
+                        Some(SETTINGS) => *page = Page::Settings(false),
                         Some(KEYS) => *page = Page::Keys(0, None),
-                        Some(TO_TITLE) => next = Some(Some(title(""))),
-                        Some(QUIT_GAME) => return,
+                        Some(TO_TITLE) => *page = Page::Confirm(TO_TITLE),
+                        Some(QUIT_GAME) => *page = Page::Confirm(QUIT_GAME),
+                        _ => {}
+                    }
+                } else if let Page::Confirm(what) = *page {
+                    // Leaving the game: asked first, unsaved play being lost.
+                    let ask = Confirm {
+                        title: "CONFIRMATION",
+                        question: if what == QUIT_GAME { "QUIT THE GAME?" } else { "QUIT TO THE TITLE?" },
+                        line: "WHAT IS NOT SAVED IS LOST",
+                    };
+                    let over = ask.hit(&ui, input.mx, input.my);
+                    ask.draw(&mut ui, over);
+                    match (input.keys.contains(&Key::Cancel), input.left_pressed.then_some(over).flatten()) {
+                        (true, _) | (_, Some(NO)) => *page = Page::Main,
+                        (_, Some(YES)) if what == QUIT_GAME => return,
+                        (_, Some(YES)) => next = Some(Some(title(""))),
                         _ => {}
                     }
                 } else {

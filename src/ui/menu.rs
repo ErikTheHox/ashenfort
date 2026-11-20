@@ -219,27 +219,133 @@ fn nth(n: usize) -> String {
     format!("{n}{th}")
 }
 
-/// The settings page's buttons, by place: each click changes what it shows.
+/// The settings page's rows, by place.
 pub const PIXEL: usize = 0;
 pub const FULLSCREEN: usize = 1;
 pub const AUTOSAVE: usize = 2;
 pub const EFFECTS: usize = 3;
 pub const AMBIENCE: usize = 4;
 pub const MUSIC: usize = 5;
-pub const SETTINGS_BACK: usize = 6;
+const SETTING_ROWS: usize = 6;
+const SETTING_NAMES: [&str; SETTING_ROWS] = ["PIXEL SIZE", "FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
 
-pub fn settings_menu(s: &Settings) -> Menu {
-    let on = |b: bool| if b { "ON" } else { "OFF" };
-    let items = vec![
-        (format!("PIXEL SIZE: {}", PIXEL_SCALES[s.pixel]), true),
-        (format!("FULLSCREEN: {}", on(s.fullscreen)), true),
-        (format!("AUTOSAVE EACH MIDNIGHT: {}", on(s.autosave)), true),
-        (if s.effects == 0 { "SOUND EFFECTS: OFF".to_string() } else { format!("SOUND EFFECTS: {} OF 10", s.effects) }, true),
-        (if s.ambience == 0 { "AMBIENCE: OFF".to_string() } else { format!("AMBIENCE: {} OF 10", s.ambience) }, true),
-        (if s.music == 0 { "MUSIC: OFF".to_string() } else { format!("MUSIC: {} OF 10", s.music) }, true),
-        ("BACK".to_string(), true),
-    ];
-    Menu { title: "SETTINGS".to_string(), note: "CLICK ONE TO CHANGE IT".to_string(), items }
+/// What is under the mouse on the settings page: a row's widget (and, on a
+/// slider, the level 0 to 10 at the mouse), one of the pixel sizes in the
+/// open dropdown, or BACK.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum SetHit {
+    Row(usize, u8),
+    Size(usize),
+    Back,
+}
+
+/// The settings, as the library's settings dialog: each row its name and a
+/// widget - the pixel size a dropdown, fullscreen a checkbox, the autosave
+/// a toggle, the three volumes sliders - and BACK under them. `open`: the
+/// dropdown is open.
+pub struct SettingsPage<'a> {
+    pub s: &'a Settings,
+    pub open: bool,
+}
+
+/// A settings row's height, and where its widget starts and how wide it is.
+const SET_ROW: i32 = 16;
+const SET_WIDGET_W: i32 = 90;
+
+/// The pixel sizes as the dropdown lists them, smallest first: their places
+/// in `PIXEL_SCALES`.
+fn sizes_in_order() -> Vec<usize> {
+    let mut order: Vec<usize> = (0..PIXEL_SCALES.len()).collect();
+    order.sort_by_key(|&k| PIXEL_SCALES[k]);
+    order
+}
+
+impl SettingsPage<'_> {
+    /// The panel, each row's widget box (x, y, w, h), the dropdown's list
+    /// (one box per size) and the BACK button.
+    #[allow(clippy::type_complexity)]
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), Vec<(i32, i32, i32, i32)>, Vec<(i32, i32, i32, i32)>, (i32, i32, i32, i32)) {
+        let label_w = SETTING_NAMES.iter().map(|n| text_width(n)).max().unwrap_or(0) + 12;
+        let pw = 2 * PAD + label_w + SET_WIDGET_W;
+        let ph = 2 * PAD + 2 * LINE + GAP + SETTING_ROWS as i32 * SET_ROW + GAP + PLANK_H;
+        let (px, py) = ((w - pw) / 2, (h - ph) / 2);
+        let top = py + PAD + 2 * LINE + GAP;
+        let wx = px + PAD + label_w;
+        let widgets = (0..SETTING_ROWS as i32)
+            .map(|k| {
+                let y = top + k * SET_ROW;
+                match k as usize {
+                    PIXEL => (wx, y + 1, 40, 13),
+                    FULLSCREEN => (wx, y + 3, 10, 10),
+                    AUTOSAVE => (wx, y + 3, 18, 9),
+                    _ => (wx + 3, y + 2, SET_WIDGET_W - 22, 11),
+                }
+            })
+            .collect::<Vec<_>>();
+        let (dx, dy, dw, dh) = widgets[PIXEL];
+        let sizes = (0..PIXEL_SCALES.len() as i32).map(|k| (dx, dy + dh + k * 11, dw, 11)).collect();
+        let back = ((w - WIDE) / 2, top + SETTING_ROWS as i32 * SET_ROW + GAP, WIDE, PLANK_H);
+        ((px, py, pw, ph), widgets, sizes, back)
+    }
+
+    pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<SetHit> {
+        let (_, widgets, sizes, back) = self.layout(frame.w as i32, frame.h as i32);
+        let inside = |(x, y, w, h): (i32, i32, i32, i32), pad: i32| mx >= x - pad && my >= y - pad && mx < x + w + pad && my < y + h + pad;
+        if self.open {
+            return sizes.iter().position(|&b| inside(b, 0)).map(|k| SetHit::Size(sizes_in_order()[k]));
+        }
+        if inside(back, 0) {
+            return Some(SetHit::Back);
+        }
+        widgets.iter().enumerate().find(|&(_, &b)| inside(b, 3)).map(|(k, &(x, _, w, _))| {
+            let level = (((mx - x) as f32 / (w - 1).max(1) as f32).clamp(0.0, 1.0) * 10.0).round() as u8;
+            SetHit::Row(k, level)
+        })
+    }
+
+    pub fn draw(&self, frame: &mut Frame, over: Option<SetHit>) {
+        let ((px, py, pw, _), widgets, sizes, back) = self.layout(frame.w as i32, frame.h as i32);
+        art::panel_box(frame, px, py, pw, (back.1 + back.3 + PAD) - py);
+        let title = "SETTINGS";
+        text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
+        let note = "CHANGES ARE KEPT AT ONCE";
+        text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, WRITING_DIM);
+        let s = self.s;
+        for (k, &(x, y, w, h)) in widgets.iter().enumerate() {
+            let lit = matches!(over, Some(SetHit::Row(r, _)) if r == k);
+            let row_y = y - (if k == PIXEL { 1 } else if k == FULLSCREEN || k == AUTOSAVE { 3 } else { 2 });
+            text(frame, px + PAD, row_y + (SET_ROW - CHAR_H) / 2 - 1, SETTING_NAMES[k], WRITING);
+            match k {
+                PIXEL => {
+                    art::dropdown(frame, x, y, w, h, lit || self.open);
+                    text(frame, x + 4, y + (h - CHAR_H) / 2, &PIXEL_SCALES[s.pixel].to_string(), WRITING);
+                }
+                FULLSCREEN => art::checkbox(frame, x, y, s.fullscreen, lit),
+                AUTOSAVE => art::toggle(frame, x, y, s.autosave, lit),
+                _ => {
+                    let v = [s.effects, s.ambience, s.music][k - EFFECTS];
+                    art::slider(frame, x, y, w, v as f32 / 10.0, lit);
+                    let shown = if v == 0 { "OFF".to_string() } else { v.to_string() };
+                    text(frame, x + w + 6, y + (h - CHAR_H) / 2, &shown, WRITING_DIM);
+                }
+            }
+        }
+        let (bx, by, bw, bh) = back;
+        art::button_box(frame, bx, by, bw, bh, if over == Some(SetHit::Back) { art::Tone::Lit } else { art::Tone::Plain });
+        text(frame, bx + (bw - text_width("BACK")) / 2, by + (bh - CHAR_H) / 2, "BACK", INK);
+        // The dropdown's list, over the rows under it.
+        // (One recess, the row pointed at in gold, the size set marked.)
+        if self.open && let (Some(&(x, y, w, _)), Some(&(_, ly, _, lh))) = (sizes.first(), sizes.last()) {
+            art::slot_box(frame, x, y, w, ly + lh - y, art::Tone::Lit);
+            for (&(x, y, w, h), k) in sizes.iter().zip(sizes_in_order()) {
+                if over == Some(SetHit::Size(k)) {
+                    frame.rect(x + 1, y, w - 2, h, art::pal::WOOD_LIGHT);
+                }
+                let colour = if k == s.pixel { art::pal::TRIM_LIGHT } else { WRITING };
+                text(frame, x + 4, y + (h - CHAR_H) / 2, &PIXEL_SCALES[k].to_string(), colour);
+            }
+        }
+    }
 }
 
 /// What is under the mouse on the key list.
@@ -358,6 +464,60 @@ pub fn draw_backdrop(frame: &mut Frame) {
             let n = crate::rng::hash2(x as u32, y as u32, 0xB4) % 7;
             let fade = (y * 24 / frame.h.max(1) as i32) as u8;
             frame.put(x, y, [26 + n as u8 + fade / 3, 24 + n as u8 + fade / 4, 22 + n as u8]);
+        }
+    }
+}
+
+/// The answers on a confirmation, by place.
+pub const YES: usize = 0;
+pub const NO: usize = 1;
+
+/// A question to answer before something that cannot be undone, as the
+/// library's confirmation: a title, the question, a line on what is lost,
+/// and YES (green, a check) and NO (red, a cross).
+pub struct Confirm<'a> {
+    pub title: &'a str,
+    pub question: &'a str,
+    pub line: &'a str,
+}
+
+impl Confirm<'_> {
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), [(i32, i32, i32, i32); 2]) {
+        let pw = (text_width(self.line).max(text_width(self.question)) + 2 * PAD + 8).max(2 * 70 + GAP + 2 * PAD);
+        let ph = 2 * PAD + 3 * LINE + 2 * GAP + PLANK_H;
+        let (px, py) = ((w - pw) / 2, (h - ph) / 2);
+        let by = py + ph - PAD - PLANK_H;
+        let bw = 70;
+        let mid = px + pw / 2;
+        ((px, py, pw, ph), [(mid - GAP - bw, by, bw, PLANK_H), (mid + GAP, by, bw, PLANK_H)])
+    }
+
+    /// YES or NO under the mouse.
+    pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<usize> {
+        let (_, buttons) = self.layout(frame.w as i32, frame.h as i32);
+        buttons.iter().position(|&(x, y, w, h)| mx >= x && my >= y && mx < x + w && my < y + h)
+    }
+
+    pub fn draw(&self, frame: &mut Frame, over: Option<usize>) {
+        let ((px, py, pw, ph), buttons) = self.layout(frame.w as i32, frame.h as i32);
+        art::panel_box(frame, px, py, pw, ph);
+        text(frame, px + (pw - text_width(self.title)) / 2, py + PAD, self.title, TITLE);
+        text(frame, px + (pw - text_width(self.question)) / 2, py + PAD + LINE + GAP, self.question, WRITING);
+        text(frame, px + (pw - text_width(self.line)) / 2, py + PAD + 2 * LINE + GAP, self.line, WRITING_DIM);
+        for (k, &(x, y, w, h)) in buttons.iter().enumerate() {
+            let lit = over == Some(k);
+            art::button_box(frame, x, y, w, h, if lit { art::Tone::Lit } else { art::Tone::Plain });
+            // Green for yes, red for no, as the library's.
+            let (tint, label) = if k == YES { ([0x3C, 0x8A, 0x3C], "YES") } else { ([0x9A, 0x30, 0x28], "NO") };
+            frame.rect_blend(x + 2, y + 2, w - 4, h - 4, tint, if lit { 150 } else { 110 });
+            let lw = 7 + 3 + text_width(label);
+            let lx = x + (w - lw) / 2;
+            if k == YES {
+                art::glyph(frame, &art::CHECK, lx, y + (h - 6) / 2, art::pal::TEXT);
+            } else {
+                art::glyph(frame, &art::CROSS, lx + 1, y + (h - 5) / 2, art::pal::TEXT);
+            }
+            text(frame, lx + 10, y + (h - CHAR_H) / 2, label, INK);
         }
     }
 }

@@ -1361,7 +1361,13 @@ left, a gold trim, gold brackets at the corners), `note_box` (the same in the li
 wood, a thinner band), `button_box` / `chosen_box` (`wood_box`: a plank with a bronze rim and
 gold studs; `Tone::Lit` brighter and ringed in gold, `Pressed` darker with its bevel turned over
 - also the plaques set into the bars - `Disabled` grey stone) and `slot_box` (a near-black
-recess: fields, bars' grooves, a workshop's recipe band). All writing is cream on the wood
+recess: fields, bars' grooves, a workshop's recipe band), and the widgets: `slider`, `toggle`,
+`checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
+`warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
+pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
+menu's two ways out ask first (`menu::Confirm`, `Page::Confirm`); the notices under the top bar
+are toasts (the card wood, a sign, the words, a cross); the war and town panels' steppers, fields,
+rules and sliders use the same pieces (`ui/army.rs`). All writing is cream on the wood
 (`ui::INK` = `pal::TEXT`, titles in `pal::ACCENT`). `--scenario style` draws every piece in
 every state on one sheet. Pictures - goods, buildings, signs, tabs - are still PixelLab's
 (`tools/pixellab.py`, token in `PIXELLAB_SECRET`, never printed), built in with `include_bytes!`

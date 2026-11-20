@@ -12,7 +12,8 @@ wood everywhere, all four phases, the 5x7 font kept):
 1. Palette, panels, notes, buttons with hover / pressed / disabled, recesses
    - built.
 2. Widgets: sliders, toggles, checkboxes in the settings; a Yes/No
-   confirmation; notices as toasts; the stepper; a dropdown.
+   confirmation before quitting; notices as toasts; the stepper; a dropdown
+   (the pixel size) - built.
 3. The HUD in the new trim (its layout was built from the owner's first
    mock-up, PR #194).
 4. Status badges.

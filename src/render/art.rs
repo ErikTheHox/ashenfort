@@ -610,3 +610,93 @@ pub fn ring(frame: &mut Frame, cx: i32, cy: i32, r: i32, filled: f32, colour: [u
         }
     }
 }
+
+/// A small one-colour picture from rows of '#' (the library's check, cross,
+/// arrow, plus and minus), its top left at (x, y).
+pub fn glyph(frame: &mut Frame, rows: &[&str], x: i32, y: i32, c: pal::Rgb) {
+    for (v, row) in rows.iter().enumerate() {
+        for (u, ch) in row.bytes().enumerate() {
+            if ch == b'#' {
+                frame.put(x + u as i32, y + v as i32, c);
+            }
+        }
+    }
+}
+
+pub const CHECK: [&str; 6] = ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."];
+pub const CROSS: [&str; 5] = ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"];
+pub const ARROW_DOWN: [&str; 3] = ["#####", ".###.", "..#.."];
+pub const PLUS: [&str; 5] = ["..#..", "..#..", "#####", "..#..", "..#.."];
+pub const MINUS: [&str; 1] = ["#####"];
+/// A warning: a gold triangle with a dark mark in it (`warning`).
+const TRIANGLE: [&str; 8] = ["....#....", "...###...", "...###...", "..#####..", "..#####..", ".#######.", ".#######.", "#########"];
+
+/// The warning sign: a gold triangle, outlined, a dark "!" in it; 9 x 8.
+pub fn warning(frame: &mut Frame, x: i32, y: i32) {
+    glyph(frame, &TRIANGLE, x, y, pal::WARNING);
+    for v in 3..6 {
+        frame.put(x + 4, y + v, pal::EDGE);
+    }
+    frame.put(x + 4, y + 7, pal::EDGE);
+}
+
+/// The check on a green button-like square, 10 x 10 (a notice that went
+/// well, the library's "OK").
+pub fn ok_sign(frame: &mut Frame, x: i32, y: i32) {
+    frame.rect(x, y, 10, 10, [0x3C, 0x8A, 0x3C]);
+    frame.outline(x, y, 10, 10, pal::EDGE);
+    glyph(frame, &CHECK, x + 2, y + 2, pal::TEXT);
+}
+
+/// A slider: a groove `w` long, gold up to `value` (0 to 1), and a gold knob
+/// there, 7 x 11, its top at `y`; the knob lighter when pointed at.
+pub fn slider(frame: &mut Frame, x: i32, y: i32, w: i32, value: f32, lit: bool) {
+    slot_box(frame, x, y + 3, w, 5, Tone::Plain);
+    let fill = ((w - 2) as f32 * value.clamp(0.0, 1.0)).round() as i32;
+    frame.rect(x + 1, y + 4, fill, 3, pal::TRIM);
+    frame.rect(x + 1, y + 4, fill, 1, pal::TRIM_LIGHT);
+    let kx = x + 1 + fill - 3;
+    frame.rect(kx, y, 7, 11, if lit { pal::TRIM_LIGHT } else { pal::TRIM });
+    frame.rect(kx + 1, y + 1, 5, 1, pal::TRIM_LIGHT);
+    frame.rect(kx + 1, y + 9, 5, 1, [0x9A, 0x66, 0x38]);
+    frame.outline(kx, y, 7, 11, pal::EDGE);
+    frame.rect(kx + 3, y + 3, 1, 5, [0x9A, 0x66, 0x38]);
+}
+
+/// A toggle, 18 x 9: a rounded track, gold with the knob at the right when
+/// on, dark with it at the left when off.
+pub fn toggle(frame: &mut Frame, x: i32, y: i32, on: bool, lit: bool) {
+    let track = if on { pal::TRIM } else { [0x30, 0x24, 0x1C] };
+    // The track, its ends rounded off.
+    for v in 0..9 {
+        let cut = if v == 0 || v == 8 { 2 } else if v == 1 || v == 7 { 1 } else { 0 };
+        for u in cut..18 - cut {
+            let edge = v == 0 || v == 8 || u == cut || u == 17 - cut;
+            frame.put(x + u, y + v, if edge { pal::EDGE } else { track });
+        }
+    }
+    // The knob: a round of light gold or grey.
+    let kx = if on { x + 10 } else { x + 1 };
+    let knob = if on { pal::TEXT } else if lit { pal::TEXT_DIM } else { [0x8A, 0x84, 0x7C] };
+    for v in 1..8 {
+        let cut = if v == 1 || v == 7 { 2 } else if v == 2 || v == 6 { 1 } else { 0 };
+        for u in cut..7 - cut {
+            frame.put(kx + u, y + v, knob);
+        }
+    }
+}
+
+/// A checkbox, 10 x 10: a recess, a green check in it when ticked.
+pub fn checkbox(frame: &mut Frame, x: i32, y: i32, on: bool, lit: bool) {
+    slot_box(frame, x, y, 10, 10, if lit { Tone::Lit } else { Tone::Plain });
+    if on {
+        glyph(frame, &CHECK, x + 2, y + 2, pal::SUCCESS);
+    }
+}
+
+/// A dropdown's box: a recess `w` x `h` with a gold arrow at its right;
+/// the writing is the caller's.
+pub fn dropdown(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, lit: bool) {
+    slot_box(frame, x, y, w, h, if lit { Tone::Lit } else { Tone::Plain });
+    glyph(frame, &ARROW_DOWN, x + w - 9, y + (h - 3) / 2, pal::TRIM_LIGHT);
+}
