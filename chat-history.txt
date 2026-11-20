@@ -2406,6 +2406,26 @@ i meant kiln be replaced by 2 buildings
 Answered:
   Kiln split: Tile kiln + potter
 
+2026-11-19 18:24 UTC
+is all pushed and merged to the main branch?
+
+2026-11-19 22:58 UTC
+is there any unmerged brances abywhere?
+
+2026-11-19 22:59 UTC
+for this game i mean
+
+2026-11-19 22:59 UTC
+is there a system for upgrading houses on hapiness?
+
+2026-11-20 18:56 UTC
+we want to allow multiple key bindings. x / delete should be fore deletion of buildings
+
+Answered:
+  Keys each: Two per action (Recommended)
+  Conflicts: Swap (Recommended)
+  Arrow keys: Yes, as second keys (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2716,3 +2736,4 @@ update the docs, drop anything with thirst. fix the water, it should no longer b
 2026-11-20 18:08 UTC  PR #218: Long check: soldiers fed without water; nobody needs water, thirst removed
 2026-11-20 18:37 UTC  PR #219: Library frames for windows and the minimap
 2026-11-20 18:55 UTC  PR #220: Menu closes on pick; minimap in the corner with home
+2026-11-20 19:06 UTC  PR #221: Key bindings: two keys an action - X or Delete removes a building

@@ -555,7 +555,7 @@ pub fn run(args: &Args) {
                 ("settings", &|ui| SettingsPage { s: &settings, open: false }.draw(ui, Some(SetHit::Row(MUSIC, 8)))),
                 ("settings_open", &|ui| SettingsPage { s: &settings, open: true }.draw(ui, Some(SetHit::Size(2)))),
                 ("confirm", &|ui| Confirm { title: "CONFIRMATION", question: "QUIT TO THE TITLE?", line: "WHAT IS NOT SAVED IS LOST" }.draw(ui, Some(YES))),
-                ("keys", &|ui| KeyList::new(&settings, 20, Some(22)).draw(ui, Some(KeyHit::Row(24)))),
+                ("keys", &|ui| KeyList::new(&settings, 0, Some((2, 1))).draw(ui, Some(KeyHit::Slot(13, 1)))),
             ];
             for (name, draw) in pages {
                 session.frame(&still, 0.0, &mut frame, &mut ui);

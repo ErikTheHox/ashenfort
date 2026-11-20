@@ -2585,7 +2585,7 @@ fn the_status_overlay_shows_troubles() {
     session.game.buildings[smithy as usize].as_mut().unwrap().burning = 1;
     assert_eq!(of(&session, smithy), Some(Trouble::Sign(Sign::Fire)), "fire comes first");
     assert_eq!(of(&session, house), None, "a house nobody lives in yet shows nothing");
-    assert!(Settings::default().keys.iter().any(|(a, k)| *a == Action::Status && k == "R"), "held on R");
+    assert!(Settings::default().keys.iter().any(|(a, k)| *a == Action::Status && k[0] == "R"), "held on R");
 }
 
 /// The village does not move as one: some are up before the common hour,
@@ -5259,7 +5259,7 @@ fn the_wheel_zooms_and_f_flips() {
     assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
     // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
-    assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" || *a == final_defense::settings::Action::Status), "no R for turning");
+    assert!(Settings::default().keys.iter().all(|(a, k)| !k.iter().any(|k| k == "R") || *a == final_defense::settings::Action::Status), "no R for turning");
     // Q/E: a press turns it a step (of TURNS) at once; held a second, on at
     // twice TURN_SPEED after TURN_DELAY.
     let step = std::f32::consts::TAU / TURNS;
