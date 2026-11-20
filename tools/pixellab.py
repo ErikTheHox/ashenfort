@@ -8,6 +8,10 @@ so building and playing the game never needs the API.
 Run:
   python3 tools/pixellab.py balance
   python3 tools/pixellab.py pixflux OUT.png WIDTH HEIGHT "description" [seed] [--palette REF.png]
+  python3 tools/pixellab.py bitforge OUT.png WIDTH HEIGHT "description" [seed] [--style REF.png [--strength 0-100]] [--init REF.png [--init-strength 1-999]]
+
+--style takes a reference piece's look (scaled to the output's size, as Bitforge wants it);
+--init starts from an image, kept as much as --init-strength says.
 
 --palette forces the colours of a reference piece (the chosen style), so
 every piece shares one set of oak, iron and parchment colours.
@@ -75,6 +79,23 @@ def main():
         body["seed"] = seed
     if palette:
         body["color_image"] = b64file(palette)
+    # Bitforge: a style image (scaled here to the output's size, as the API
+    # wants it), how strongly to follow it, and an image to start from.
+    opt = lambda name: rest[rest.index(name) + 1] if name in rest else None
+    for flag, field in (("--style", "style_image"), ("--init", "init_image")):
+        ref = opt(flag)
+        if ref:
+            sized = f"/tmp/pixellab-{field}-{w}x{h}.png"
+            import subprocess
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", ref, "-vf", f"scale={w}:{h}:flags=area", sized], check=True)
+            body[field] = b64file(sized)
+    # --background: keep the piece's own middle (a filled button), not a transparent one.
+    if "--background" in rest:
+        body["no_background"] = False
+    if opt("--style"):
+        body["style_strength"] = float(opt("--strength") or 60)
+    if opt("--init"):
+        body["init_image_strength"] = int(opt("--init-strength") or 300)
     r = call("/generate-image-" + kind, body)
     save(r["image"], out)
     print(f"{out}: {w}x{h}, cost {r.get('usage')}")
