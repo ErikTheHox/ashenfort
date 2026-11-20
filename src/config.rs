@@ -593,6 +593,15 @@ pub const SHEEP_ROUND: u32 = 600;
 /// SHEEP_PEOPLE more, while the stores hold under WOOL_WANTED wool.
 pub const SHEEP_PEOPLE: usize = 60;
 pub const WOOL_WANTED: u32 = 30;
+/// A pig farm starts with PIGS_START; each day they are fed, a piglet for every
+/// three head up to PIG_HERD; at PIG_HERD, PIGS_CULLED are slaughtered, each
+/// giving MEAT_PER_PIG meat and a hide. Villagers found one from PIG_PEOPLE
+/// people, one more for every PIG_PEOPLE more, while meat is short and there is grain.
+pub const PIGS_START: u8 = 2;
+pub const PIG_HERD: u8 = 12;
+pub const PIGS_CULLED: u8 = 2;
+pub const MEAT_PER_PIG: u8 = 4;
+pub const PIG_PEOPLE: usize = 80;
 /// In winter the farmers spin wool when there is no hemp, leaving WOOL_KEEP
 /// in store for the leatherworker's coats.
 pub const WOOL_KEEP: u32 = 10;

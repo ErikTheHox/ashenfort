@@ -2253,6 +2253,23 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     }
     // The sheep at the sheep farms, each grazing slowly round a spot of its
     // own in the pen: white, the head dark at full zoom.
+    // Pigs, pink, rooting about their pen.
+    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::PigFarm).enumerate() {
+        let (pu, pv) = SHEEP_PEN;
+        for k in 0..b.flock as u32 {
+            let h = hash2(k, s as u32, 93);
+            let (a, r) = ((h & 1023) as f32 / 1023.0 * TAU, ((h >> 10) & 255) as f32 / 255.0 * (SHEEP_PEN_RADIUS - 4.0));
+            let t = time * 0.07 + (h >> 18) as f32;
+            let (x, y) = b.pose.world(pu + a.cos() * r + t.cos() * 1.0, pv + a.sin() * r + (t * 0.6).sin() * 1.0);
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+            frame.put(fx, fy, [222, 150, 150]);
+            if cam.zoom == 1 {
+                let head = if t.cos() > 0.0 { 1 } else { -1 };
+                frame.put(fx - head, fy, [206, 136, 136]);
+                frame.put(fx + head, fy, [176, 102, 104]);
+            }
+        }
+    }
     for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm).enumerate() {
         let (pu, pv) = SHEEP_PEN;
         for k in 0..b.flock as u32 {

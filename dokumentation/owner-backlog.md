@@ -17,9 +17,9 @@ with your session's id while you work on it, and strike it through (with the PR)
 8. **Loose stones:** bigger (about 8 px across), of varied sizes, grouped in fields rather than
    scattered - as Banished does.
 9. **A building's card:** what it made yesterday and over the past year.
-10. **A pig farm**, for meat and hides.
+10. ~~**A pig farm**, for meat and hides.~~ (2026-11-20)
 11. ~~**Farms:** no horse pen.~~ (2026-11-20)
-12. **Animal farms' cards:** the pen's stock - how many animals, and the most it holds.
+12. ~~**Animal farms' cards:** the pen's stock - how many animals, and the most it holds.~~ (2026-11-20)
 13. **Top bar:** the "no work" icon a hammer (like the forester's wood), named "Available workers".
 14. **Clay pit:** square, with two work buildings at its side.
 15. **Notifications:** in the middle of the top of the screen, as wide as a top-bar plaque and

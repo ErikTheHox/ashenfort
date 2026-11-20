@@ -11,6 +11,7 @@ forager|small hut woven of branches with baskets of berries and mushrooms before
 hunter|small log hut with a deer hide stretched on a frame and a bow leaning by the door
 hay_cutter|small wooden shed with a round haystack beside it and a scythe and a wooden hay rake leaning against the wall
 sheep_farm|thatched shearing shed beside a round wooden pen of white woolly sheep, a fleece over the fence
+pig_farm|small wooden pigsty with a muddy fenced pen, two pink pigs and a feeding trough
 fishery|small wooden fishing hut at the water's edge with a short pier and a net drying on poles
 mill|round stone windmill tower with a red cap roof and four white canvas sails, grain sacks at its door
 drain_mill|wooden windmill with four sails standing on an earth dike, water running out through a ditch beside it

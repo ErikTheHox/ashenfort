@@ -158,7 +158,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 30] = [
+pub const TRADES: [Kind; 31] = [
     Kind::Farm,
     Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
@@ -167,6 +167,7 @@ pub const TRADES: [Kind; 30] = [
     Kind::Hunter,
     Kind::HayCutter,
     Kind::SheepFarm,
+    Kind::PigFarm,
     Kind::Dock,
     Kind::Woodcutter,
     // The crew of a drain mill, while it has earthworks to do.
@@ -1747,7 +1748,11 @@ impl Game {
             // A new horse farm has no horses yet to go hungry.
             horsed: pose.kind == Kind::Stable,
             yard_clear: false,
-            flock: if pose.kind == Kind::SheepFarm { FLOCK_START } else { 0 },
+            flock: match pose.kind {
+                Kind::SheepFarm => FLOCK_START,
+                Kind::PigFarm => PIGS_START,
+                _ => 0,
+            },
             tier: 1,
             content: CONTENT_START,
             needs: 0,
@@ -2570,18 +2575,16 @@ impl Game {
     /// wheat; poor soil is shared between potatoes and grazing - cattle, or
     /// sheep where it is poorest. While the village is not short of food, up
     /// to a third of the farms turn to hemp and hops, whichever there is less
-    /// of; and a large village with a surplus keeps pigs, which eat from the stores.
+    /// of. (Pigs are kept at the pig farms.)
     fn pick_crop(&self, x: f32, y: f32, farm: u16, chosen: &mut [usize; FARM_KINDS]) -> u8 {
         let count = |kinds: &[u8]| kinds.iter().map(|&k| chosen[k as usize]).sum::<usize>();
         let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP, HOPS, BARLEY]));
         let brewing = self.buildings.iter().flatten().any(|b| b.kind() == Kind::Brewery);
         let pop = self.npcs.len();
-        let plenty = self.edible() > pop as u32 * (self.lean_days() + 10);
         let fed = self.edible() > pop as u32 * self.lean_days();
         let poor = self.farm_potential(x, y, Some(farm)).poor;
-        let choice = if plenty && pop >= PIGS_MIN_PEOPLE && chosen[PIGS as usize] * 60 < pop {
-            PIGS
-        } else if fed && food_farms >= 2 && cash_farms * 2 < food_farms {
+        // (Pigs are kept at the pig farms only, since 2026-11-20.)
+        let choice = if fed && food_farms >= 2 && cash_farms * 2 < food_farms {
             // Whichever there is least of - barley only once there is a brewery,
             // and each only once the town has its seed (`seeds`).
             let mut cash = vec![(self.hemp, HEMP), (self.hops, HOPS)];
@@ -2639,6 +2642,42 @@ impl Game {
             }
         }
         self.tally(Cargo::Wool, wool, 0);
+        self.tally(Cargo::Meat, meat, 0);
+        self.tally(Cargo::Hides, hides, 0);
+        self.tend_pigs();
+    }
+
+    /// Each day, at every pig farm with its pen cleared and a swineherd: the
+    /// pigs eat a unit of grain for every two head, from what was carried
+    /// there; fed, a piglet for every three head up to PIG_HERD; at the
+    /// most, PIGS_CULLED are slaughtered, MEAT_PER_PIG meat and a hide each,
+    /// left in its yard for the haulers. Unfed, the herd does not grow.
+    fn tend_pigs(&mut self) {
+        const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
+        let (mut meat, mut hides, mut grain) = (0, 0, 0);
+        for i in 0..self.buildings.len() {
+            let Some(herd) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::PigFarm && b.yard_clear && b.workers > 0).map(|b| b.flock as u32) else { continue };
+            let feed = herd.div_ceil(2);
+            let eaten = self.take_here(i as u16, Cargo::Grain, feed);
+            grain += eaten;
+            let Some(b) = self.buildings[i].as_mut() else { continue };
+            if eaten < feed {
+                continue;
+            }
+            if b.flock < PIG_HERD {
+                b.flock = (b.flock + (b.flock / 3).max(1)).min(PIG_HERD);
+            } else {
+                let (m, h) = ((PIGS_CULLED * MEAT_PER_PIG).min(FULL - b.yard[0]), PIGS_CULLED.min(FULL - b.yard[1]));
+                if m > 0 {
+                    b.flock -= PIGS_CULLED;
+                    b.yard[0] += m;
+                    b.yard[1] += h;
+                    b.made[0] += m as u32;
+                    (meat, hides) = (meat + m as u32, hides + h as u32);
+                }
+            }
+        }
+        self.flow[Cargo::Grain as usize][1] += grain;
         self.tally(Cargo::Meat, meat, 0);
         self.tally(Cargo::Hides, hides, 0);
     }

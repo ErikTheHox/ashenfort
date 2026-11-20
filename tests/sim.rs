@@ -1441,6 +1441,38 @@ fn a_leatherworker_makes_coats_warmer_than_clothes() {
     assert_eq!((cold(warm), cold(plain)), (COLD_UNHEATED - COAT_WARMTH, COLD_UNHEATED), "a coat keeps a cold off");
 }
 
+/// A pig farm: fed on grain carried to it, its herd grows to PIG_HERD and
+/// is thinned for meat and hides, which reach the stores; with no grain the
+/// herd does not grow (the owner, 2026-11-20: "add a pig farm, for meat and
+/// hides").
+#[test]
+fn a_pig_farm_turns_grain_into_meat_and_hides() {
+    let mut game = bare_game(43);
+    game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [110.0, 140.0, 260.0, 290.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Warehouse, 120.0, 300.0, 0.0, 1.0)).unwrap();
+    let sty = game.place_built(pose(Kind::PigFarm, 380.0, 400.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Grain, 0);
+    game.set_stock(Cargo::Meat, 0);
+    let herd = |game: &Game| game.buildings[sty as usize].as_ref().map_or(0, |b| b.flock);
+    run(&mut game, 3 * DAY_TICKS);
+    assert_eq!(herd(&game), PIGS_START, "no grain, no piglets");
+    game.set_stock(Cargo::Grain, 200);
+    // (A week to fill the pen, then two slaughtered at a time: hides go in
+    // loads of five.)
+    run(&mut game, 14 * DAY_TICKS);
+    assert!(herd(&game) >= PIG_HERD - PIGS_CULLED, "fed, the herd grew: {}", herd(&game));
+    let made = game.buildings[sty as usize].as_ref().unwrap().made[0];
+    assert!(made > 0, "pigs slaughtered for meat");
+    assert!(game.stock(Cargo::Meat) > 0 && game.stock(Cargo::Hides) > 0, "meat {} and hides {} carried in", game.stock(Cargo::Meat), game.stock(Cargo::Hides));
+    assert!(game.stock(Cargo::Grain) < 200, "the pigs ate grain");
+}
+
 /// A sheep farm: its shepherds' flock grows with lambs in spring to
 /// FLOCK_SIZE, is shorn on the first day of summer - the wool brought in to
 /// the stores - and thinned on the first day of autumn to FLOCK_KEEP for
