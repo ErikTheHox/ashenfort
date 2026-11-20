@@ -1617,7 +1617,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                         Labour::Scrape => Act::Scrape,
                         Labour::Wind => Act::Crank,
                         Labour::Whittle => Act::Whittle,
-                        Labour::Shoot => Act::Shoot,
                         Labour::Peel => Act::Peel,
                         Labour::Knead => Act::Knead,
                         Labour::Pitch | Labour::Tip => Act::Pitch,
@@ -1687,9 +1686,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
             // The watch carry spears; up on a tower, the tower's bows.
             let up = game.on_tower(n).is_some();
-            // (And an arrowsmith trying a bow down the test lane.)
-            let trying = yard_work.is_some_and(|(l, at)| at && l == Labour::Shoot);
-            let kit = if up || trying { Kit::Bow } else if watch && n.adult(day) { Kit::Spear } else { Kit::None };
+            let kit = if up { Kit::Bow } else if watch && n.adult(day) { Kit::Spear } else { Kit::None };
             let act = if up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH) { Act::Shoot } else { act };
             let face = if up { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
