@@ -97,6 +97,13 @@ pub fn run(args: &Args) {
     match args.scenario.as_str() {
         "map" => {
             atlas(&game.world, &Path::new(&args.out).join("map_atlas.png"));
+            // The stoniest spot, close up: a field of loose stones.
+            let per_row = game.world.size / CHUNK;
+            if let Some((k, _)) = game.world.chunk_stones.iter().enumerate().max_by_key(|&(_, &n)| n) {
+                let (sx, sy) = (((k % per_row) * CHUNK + CHUNK / 2) as f32, ((k / per_row) * CHUNK + CHUNK / 2) as f32);
+                println!("loose stones: {} pixels; the stoniest chunk has {}", game.world.stones_left, game.world.chunk_stones[k]);
+                shot(&game, &mut renderer, sx, sy, 1, "map_stones", &args.out);
+            }
             for zoom in ZOOMS {
                 shot(&game, &mut renderer, c, c, zoom, &format!("map_z{zoom}"), &args.out);
             }
