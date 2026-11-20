@@ -15,12 +15,13 @@ const PAD: i32 = 14;
 const PLANK_H: i32 = 15;
 const GAP: i32 = 3;
 const WIDE: i32 = 150;
-/// Labels on the planks, and on planks that cannot be pressed now.
-const INK: [u8; 3] = [222, 214, 196];
-const DIM: [u8; 3] = [130, 122, 108];
-/// Writing on the paper: the title, and the line under it.
-const PAPER_INK: [u8; 3] = [46, 32, 22];
-const PAPER_DIM: [u8; 3] = [104, 80, 56];
+/// Labels on the planks, and on planks that cannot be pressed now (grey stone).
+const INK: [u8; 3] = art::pal::TEXT;
+const DIM: [u8; 3] = [0xA8, 0xA4, 0x9C];
+/// A panel's title, in gold; writing on it, and the dimmer line under the title.
+const TITLE: [u8; 3] = art::pal::ACCENT;
+const WRITING: [u8; 3] = art::pal::TEXT;
+const WRITING_DIM: [u8; 3] = art::pal::TEXT_DIM;
 
 /// A menu: its title, a line under it, and its buttons, each a label and
 /// whether it can be pressed now.
@@ -52,11 +53,11 @@ impl Menu {
     pub fn draw(&self, frame: &mut Frame, over: Option<usize>) {
         let ((px, py, pw, ph), buttons) = self.layout(frame.w as i32, frame.h as i32);
         art::panel_box(frame, px, py, pw, ph);
-        text(frame, px + (pw - text_width(&self.title)) / 2, py + PAD, &self.title, PAPER_INK);
-        text(frame, px + (pw - text_width(&self.note)) / 2, py + PAD + LINE, &self.note, PAPER_DIM);
+        text(frame, px + (pw - text_width(&self.title)) / 2, py + PAD, &self.title, TITLE);
+        text(frame, px + (pw - text_width(&self.note)) / 2, py + PAD + LINE, &self.note, WRITING_DIM);
         for (k, &(x, y, w, h)) in buttons.iter().enumerate() {
             let (label, live) = &self.items[k];
-            let tone = if over == Some(k) && *live { art::Tone::Lit } else { art::Tone::Plain };
+            let tone = if !*live { art::Tone::Disabled } else if over == Some(k) { art::Tone::Lit } else { art::Tone::Plain };
             art::button_box(frame, x, y, w, h, tone);
             text(frame, x + (w - text_width(label)) / 2, y + (h - CHAR_H) / 2, label, if *live { INK } else { DIM });
         }
@@ -126,7 +127,7 @@ pub const OVER_WATCH: usize = 1;
 pub const OVER_TITLE: usize = 2;
 const OVER_ITEMS: [&str; 3] = ["NEW GAME", "KEEP WATCHING", "QUIT TO THE TITLE"];
 /// This game's row in the table.
-const PAPER_RED: [u8; 3] = [140, 36, 24];
+const MARKED: [u8; 3] = art::pal::DANGER;
 
 /// The game over page: the fallen town's record and the ten longest-held
 /// towns on this machine (this one marked, where it came), with NEW GAME,
@@ -163,14 +164,14 @@ impl Board<'_> {
         let s = self.score;
         art::panel_box(frame, px, py, pw, buttons[0].1 + PLANK_H + PAD - py);
         let title = "THE TOWN HAS FALLEN";
-        text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, PAPER_INK);
+        text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
         let place = match self.rank {
             Some(0) => ", THE LONGEST ON THIS MACHINE".to_string(),
             Some(k) => format!(", THE {} LONGEST ON THIS MACHINE", nth(k + 1)),
             None => String::new(),
         };
         let note = format!("IT HELD {}{place}", s.held());
-        text(frame, px + (pw - text_width(&note)) / 2, py + PAD + LINE, &note, PAPER_DIM);
+        text(frame, px + (pw - text_width(&note)) / 2, py + PAD + LINE, &note, WRITING_DIM);
         // The record: what the town was, and what its people died of.
         let left = [("PEOPLE AT MOST", s.peak), ("CAME TO IT", s.immigrants), ("BORN IN IT", s.born), ("RAIDS", s.raids), ("THE DEAD SLAIN", s.slain), ("BUILDINGS BURNT", s.burnt), ("BUILDINGS SMASHED", s.smashed)];
         let right = [("DEATHS", s.deaths()), ("CUT DOWN BY THE DEAD", s.killed), ("SOLDIERS FALLEN", s.fallen), ("STARVED", s.starved), ("FROZEN", s.frozen), ("OF OLD AGE", s.old), ("OF THIRST", s.parched)];
@@ -180,18 +181,18 @@ impl Board<'_> {
             let (x0, x1) = (px + Self::IN + col * (half - 4), px + half * (col + 1) - Self::IN + (1 - col) * 4);
             for (k, (label, n)) in rows.iter().enumerate() {
                 let y = top + k as i32 * LINE;
-                let ink = if col == 1 && k == 0 { PAPER_INK } else { PAPER_DIM };
+                let ink = if col == 1 && k == 0 { WRITING } else { WRITING_DIM };
                 text(frame, x0 + if col == 1 && k > 0 { 6 } else { 0 }, y, label, ink);
                 let v = n.to_string();
-                text(frame, x1 - text_width(&v), y, &v, PAPER_INK);
+                text(frame, x1 - text_width(&v), y, &v, WRITING);
             }
         }
         // The ten longest-held towns, this one in red.
         let ty = top + Self::ROWS * LINE + GAP;
-        text(frame, px + Self::IN, ty, "THE LONGEST-HELD TOWNS ON THIS MACHINE", PAPER_INK);
+        text(frame, px + Self::IN, ty, "THE LONGEST-HELD TOWNS ON THIS MACHINE", WRITING);
         for (k, t) in self.table.iter().enumerate() {
             let y = ty + LINE * (1 + k as i32);
-            let ink = if self.rank == Some(k) { PAPER_RED } else { PAPER_DIM };
+            let ink = if self.rank == Some(k) { MARKED } else { WRITING_DIM };
             text(frame, px + Self::IN, y, &format!("{}.", k + 1), ink);
             text(frame, px + Self::IN + 18, y, &t.held(), ink);
             text(frame, px + Self::IN + 120, y, &format!("{} {}", t.map, t.seed), ink);
@@ -304,15 +305,15 @@ impl KeyList {
             None if self.rows.len() > shown => "CLICK ONE TO CHANGE IT - THE WHEEL SCROLLS",
             None => "CLICK ONE TO CHANGE IT",
         };
-        text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, PAPER_INK);
-        text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, PAPER_DIM);
+        text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
+        text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, WRITING_DIM);
         for (k, (label, key)) in self.rows.iter().enumerate().skip(self.scroll).take(shown) {
             let y = top + (k - self.scroll) as i32 * ROW;
             if over == Some(KeyHit::Row(k)) || self.picking == Some(k) {
-                frame.rect_blend(px + PAD - 2, y - 1, pw - 2 * PAD + 4, ROW, [120, 70, 30], 60);
+                frame.rect_blend(px + PAD - 2, y - 1, pw - 2 * PAD + 4, ROW, art::pal::TRIM, 40);
             }
-            text(frame, px + PAD, y, label, PAPER_INK);
-            let (key, colour) = if self.picking == Some(k) { ("PRESS A KEY", [150, 46, 26]) } else { (key.as_str(), PAPER_INK) };
+            text(frame, px + PAD, y, label, WRITING);
+            let (key, colour) = if self.picking == Some(k) { ("PRESS A KEY", art::pal::WARNING) } else { (key.as_str(), WRITING) };
             text(frame, px + pw - PAD - 6 - text_width(key), y, key, colour);
         }
         for (b, (label, hit)) in buttons.iter().zip([("RESET ALL", KeyHit::Reset), ("BACK", KeyHit::Back)]) {
@@ -331,12 +332,12 @@ pub fn draw_loading(frame: &mut Frame, done: f32, what: &str) {
     let (px, py) = ((w - pw) / 2, (h - ph) / 2);
     art::panel_box(frame, px, py, pw, ph);
     let title = "FINAL DEFENSE";
-    text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, PAPER_INK);
-    text(frame, px + (pw - text_width(what)) / 2, py + PAD + LINE + 2, what, PAPER_DIM);
+    text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
+    text(frame, px + (pw - text_width(what)) / 2, py + PAD + LINE + 2, what, WRITING_DIM);
     let (bx, by, bw) = (px + PAD, py + PAD + LINE * 2 + 6, pw - 2 * PAD);
     art::slot_box(frame, bx, by, bw, PLANK_H - 4, art::Tone::Plain);
     let fill = ((bw - 4) as f32 * done.clamp(0.0, 1.0)) as i32;
-    frame.rect(bx + 2, by + 2, fill, PLANK_H - 8, [196, 150, 72]);
+    frame.rect(bx + 2, by + 2, fill, PLANK_H - 8, art::pal::TRIM);
 }
 
 /// Darkens all of a layer, the game's panels and what shows through it

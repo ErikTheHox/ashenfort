@@ -1,8 +1,27 @@
-# UI art: oak, iron and parchment
+# UI art
 
-The UI's boxes are painted pieces made with PixelLab (2026-11-17), not flat
-dark rectangles: style sample 2 of `styles.png` chosen by the owner, the
-rest generated in its colours (`pieces.png`).
+**Since 2026-11-20: the owner's component library.** `component-library.png`
+is the owner's mock-up (made with ChatGPT): dark wood with a gold trim, cream
+writing, its palette, buttons in four states, fields, sliders, toggles,
+dialogs, badges. It is a painting, not pixel art (soft, off the pixel grid),
+so it is not cut up: the pieces are drawn in code in its look and palette
+(`render::art`, `art::pal`; see `architecture.md`, UI art). The parchment
+and its dark ink are gone. `style.png` (`--scenario style`) shows the pieces
+as built. Built in phases (owner's choices, 2026-11-20: drawn in code, dark
+wood everywhere, all four phases, the 5x7 font kept):
+1. Palette, panels, notes, buttons with hover / pressed / disabled, recesses
+   - built.
+2. Widgets: sliders, toggles, checkboxes in the settings; a Yes/No
+   confirmation; notices as toasts; the stepper; a dropdown.
+3. The HUD in the new trim (its layout was built from the owner's first
+   mock-up, PR #194).
+4. Status badges.
+
+## Before: oak, iron and parchment (2026-11-17)
+
+The UI's boxes were painted pieces made with PixelLab (2026-11-17): style
+sample 2 of `styles.png` chosen by the owner, the rest generated in its
+colours (`pieces.png`). Those PNGs were taken out on 2026-11-20.
 
 - `assets/ui/panel.png` - a window: oak frame, round iron bolts at the
   corners, parchment. The war panel, store panel, people panel and help.

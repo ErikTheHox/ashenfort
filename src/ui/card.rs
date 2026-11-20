@@ -85,13 +85,18 @@ const RECIPE_H: i32 = 26;
 
 /// A site's star, seven pixels square.
 const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
-/// Ink for the bars and marks on the parchment.
-const BAR_BACK: [u8; 3] = [178, 150, 108];
-const BAR_FILL: [u8; 3] = [86, 112, 58];
-const BAR_FULL: [u8; 3] = [196, 122, 40];
-const MARK_IN: [u8; 3] = [48, 104, 40];
-const MARK_OUT: [u8; 3] = [160, 58, 30];
-const MARK_KEEP: [u8; 3] = [112, 90, 66];
+/// The bars, rules and marks on the dark wood (`art::pal`): a bar's empty
+/// groove, its fill (warning colour near full); arrows in, out, kept.
+const BAR_BACK: [u8; 3] = [0x24, 0x18, 0x11];
+const RULE: [u8; 3] = art::pal::TRIM;
+const BAR_FILL: [u8; 3] = art::pal::SUCCESS;
+const BAR_FULL: [u8; 3] = art::pal::WARNING;
+const MARK_IN: [u8; 3] = [0x3C, 0x8A, 0x3C];
+const MARK_OUT: [u8; 3] = [0xB8, 0x3A, 0x2A];
+const MARK_KEEP: [u8; 3] = [0x6A, 0x50, 0x3A];
+/// Bright writing in a dark band, and the band's gold (arrows, ring, rim).
+const BRIGHT: [u8; 3] = art::pal::TEXT;
+const GOLD: [u8; 3] = art::pal::TRIM_LIGHT;
 
 impl Card {
     fn pad(&self) -> i32 {
@@ -187,7 +192,7 @@ fn draw_mark(frame: &mut Frame, x: i32, y: i32, flow: Flow, pinned: bool) {
     };
     // An arrow on a light chip, so it reads over the icon.
     if flow != Flow::Keep {
-        frame.rect(x - 1, y - 1, 7, 7, [232, 214, 176]);
+        frame.rect(x - 1, y - 1, 7, 7, art::pal::TEXT_DIM);
     }
     for (r, bits) in rows.iter().enumerate() {
         for c in 0..5 {
@@ -500,12 +505,12 @@ impl Session {
         let (px, mut py) = (x + card.pad(), y + card.pad());
         let inner = w - 2 * card.pad();
         // The name, centred, and a rule under it.
-        text(frame, px + (inner - text_width(&card.title)) / 2, py, &card.title, ink(INK));
+        text(frame, px + (inner - text_width(&card.title)) / 2, py, &card.title, art::pal::ACCENT);
         py += LINE;
         // A site's star: gold when starred, faded when not.
         if let Some(on) = card.star {
             let (sx, sy) = card.star_spot(x, y);
-            let colour = if on { [222, 168, 48] } else { [176, 148, 108] };
+            let colour = if on { art::pal::TRIM_LIGHT } else { art::pal::WOOD_LIGHT };
             for (r, row) in STAR.iter().enumerate() {
                 for (c, ch) in row.chars().enumerate() {
                     if ch == '#' {
@@ -514,54 +519,53 @@ impl Session {
                 }
             }
         }
-        frame.rect(px, py + 1, inner, 1, BAR_BACK);
+        frame.rect(px, py + 1, inner, 1, RULE);
         py += 5;
         for row in &card.rows {
             match row {
                 Row::Pair(label, value, colour) => {
-                    text(frame, px, py, label, ink(DIM));
-                    text(frame, px + inner - text_width(value), py, value, ink(*colour));
+                    text(frame, px, py, label, DIM);
+                    text(frame, px + inner - text_width(value), py, value, *colour);
                 }
-                Row::Line(t, colour) => text(frame, px, py, t, ink(*colour)),
-                Row::Heading(t) => text(frame, px, py, t, ink(DIM)),
-                Row::Rule => frame.rect(px, py + 2, inner, 1, BAR_BACK),
+                Row::Line(t, colour) => text(frame, px, py, t, *colour),
+                Row::Heading(t) => text(frame, px, py, t, DIM),
+                Row::Rule => frame.rect(px, py + 2, inner, 1, art::pal::WOOD_LIGHT),
                 Row::Recipe { from, secs, to, progress } => {
                     // In > time > out, in a dark band; the ring at the right.
                     let ring_r = RECIPE_H / 2 - 1;
                     let band_w = inner - 2 * ring_r - 4;
-                    frame.rect(px, py, band_w, RECIPE_H - 2, [58, 44, 32]);
-                    frame.outline(px, py, band_w, RECIPE_H - 2, [176, 132, 70]);
+                    art::slot_box(frame, px, py, band_w, RECIPE_H - 2, art::Tone::Plain);
                     let iy = py + (RECIPE_H - 2 - art::ICON) / 2;
                     let ty = py + (RECIPE_H - 2 - CHAR_H) / 2;
                     let mut x = px + 3;
                     if let Some((c, n)) = from {
                         art::goods_icon(frame, *c as usize, x, iy);
-                        text(frame, x + art::ICON + 1, ty, &n.to_string(), [250, 226, 170]);
+                        text(frame, x + art::ICON + 1, ty, &n.to_string(), BRIGHT);
                         x += art::ICON + 2 + text_width(&n.to_string()) + CHAR_W;
-                        text(frame, x, ty, ">", [236, 176, 70]);
+                        text(frame, x, ty, ">", GOLD);
                         x += 2 * CHAR_W;
                     }
                     let t = format!("{secs}S");
-                    text(frame, x, ty, &t, [250, 226, 170]);
+                    text(frame, x, ty, &t, BRIGHT);
                     x += text_width(&t) + CHAR_W;
-                    text(frame, x, ty, ">", [236, 176, 70]);
+                    text(frame, x, ty, ">", GOLD);
                     x += 2 * CHAR_W;
                     art::goods_icon(frame, to.0 as usize, x, iy);
-                    text(frame, x + art::ICON + 1, ty, &to.1.to_string(), [250, 226, 170]);
+                    text(frame, x + art::ICON + 1, ty, &to.1.to_string(), BRIGHT);
                     let (rx, ry) = (px + inner - ring_r - 1, py + RECIPE_H / 2 - 1);
-                    art::ring(frame, rx, ry, ring_r, progress.unwrap_or(0.0), [226, 200, 60]);
+                    art::ring(frame, rx, ry, ring_r, progress.unwrap_or(0.0), art::pal::TRIM_LIGHT);
                     let pct = progress.map_or("-".to_string(), |p| format!("{}", (p * 100.0) as u32));
-                    text(frame, rx - text_width(&pct) / 2, ry - CHAR_H / 2, &pct, [250, 226, 170]);
+                    text(frame, rx - text_width(&pct) / 2, ry - CHAR_H / 2, &pct, BRIGHT);
                 }
                 Row::Bar(label, have, room) => {
                     // A capacity bar: filled to what is held, the figures on it.
-                    frame.rect(px, py, inner, LINE + 1, [58, 44, 32]);
-                    let fill = if *room == 0 { 0 } else { (*have.min(room) as i64 * inner as i64 / *room as i64) as i32 };
-                    frame.rect(px, py, fill, LINE + 1, [196, 160, 92]);
-                    frame.outline(px, py, inner, LINE + 1, [120, 92, 62]);
-                    text(frame, px + 3, py + 2, label, [40, 28, 20]);
+                    art::slot_box(frame, px, py, inner, LINE + 1, art::Tone::Plain);
+                    let fill = if *room == 0 { 0 } else { (*have.min(room) as i64 * (inner - 2) as i64 / *room as i64) as i32 };
+                    frame.rect(px + 1, py + 1, fill, LINE - 1, art::pal::WOOD_LIGHT);
+                    frame.rect(px + 1, py + 1, fill, 1, art::pal::TRIM);
+                    text(frame, px + 3, py + 2, label, BRIGHT);
                     let f = format!("{have}/{room}");
-                    text(frame, px + inner - 3 - text_width(&f), py + 2, &f, if fill > inner - text_width(&f) - 6 { [40, 28, 20] } else { [250, 226, 170] });
+                    text(frame, px + inner - 3 - text_width(&f), py + 2, &f, BRIGHT);
                 }
                 Row::Tabs(logistics) => {
                     // Two tabs, the open one chosen (clicked: `tab_at`).
@@ -573,7 +577,7 @@ impl Session {
                         } else {
                             art::button_box(frame, x, py, half, LINE + 1, art::Tone::Plain);
                         }
-                        text(frame, x + (half - text_width(name)) / 2, py + 2, name, [250, 226, 170]);
+                        text(frame, x + (half - text_width(name)) / 2, py + 2, name, BRIGHT);
                     }
                 }
             }
@@ -583,14 +587,14 @@ impl Session {
         for (k, cell) in card.cells.iter().enumerate() {
             let (cx, cy) = (px + (k % card.per_row) as i32 * CELL_W, py + (k / card.per_row) as i32 * CELL_H);
             if over == Some(cell.cargo) {
-                frame.rect_blend(cx - 1, cy - 1, CELL_W - 1, CELL_H - 1, [120, 92, 62], 70);
+                frame.rect_blend(cx - 1, cy - 1, CELL_W - 1, CELL_H - 1, art::pal::TRIM, 50);
             }
             art::goods_icon(frame, cell.cargo as usize, cx, cy);
             let near_full = cell.room > 0 && cell.have * 10 >= cell.room * 9;
             // (Against what a site needs: red while short, ink once it has it.)
             let colour = if cell.of { if cell.have < cell.room { WARN } else { INK } } else if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
             let figure = if cell.of { format!("{}/{}", cell.have, cell.room) } else { cell.have.to_string() };
-            text(frame, cx + art::ICON + 2, cy + 1, &figure, ink(colour));
+            text(frame, cx + art::ICON + 2, cy + 1, &figure, colour);
             if cell.room > 0 && !cell.of {
                 let bw = CELL_W - art::ICON - 6;
                 let (bx, by) = (cx + art::ICON + 2, cy + LINE);
@@ -603,10 +607,10 @@ impl Session {
             }
             // A product switched off: greyed, crossed out.
             if cell.off == Some(true) {
-                frame.rect_blend(cx, cy, art::ICON, art::ICON, [40, 30, 24], 150);
+                frame.rect_blend(cx, cy, art::ICON, art::ICON, art::pal::EDGE, 150);
                 for k in 0..art::ICON {
-                    frame.put(cx + k, cy + k, [200, 60, 50]);
-                    frame.put(cx + art::ICON - 1 - k, cy + k, [200, 60, 50]);
+                    frame.put(cx + k, cy + k, art::pal::DANGER);
+                    frame.put(cx + art::ICON - 1 - k, cy + k, art::pal::DANGER);
                 }
             }
         }
@@ -628,7 +632,7 @@ impl Session {
             None => String::new(),
         };
         if !close.is_empty() {
-            text(frame, px, py + 2, &close, ink(DIM));
+            text(frame, px, py + 2, &close, DIM);
         }
     }
 }

@@ -1354,13 +1354,18 @@ Every number that shapes the game lives in `src/config.rs`.
 
 ## UI art
 
-The UI's boxes are painted pieces (`assets/ui/*.png`), made with the PixelLab API by
-`tools/pixellab.py` (token in `PIXELLAB_SECRET`, never printed; one generation per call, Tier 1
-has 2,000 a month). The PNGs are committed, so building and playing never need the API. They
-are built into the binary (`include_bytes!`) and decoded once (`render::art`), cropped to their
-painted part. A piece is drawn by 9-slicing (`art::nine`): its corners (`PANEL_EDGE` etc. in
-from each side) as painted, its edges and middle tiled to any size; `Tone` lightens it when
-pointed at or darkens it when pressed or chosen, so buttons need no extra pictures.
+The UI's boxes are drawn in code (since 2026-11-20) in the look of the owner's component
+library (`dokumentation/ui-art/component-library.png`), its palette in `art::pal`:
+`panel_box` (`art::board`: dark planks standing side by side, a wood band lit on its top and
+left, a gold trim, gold brackets at the corners), `note_box` (the same in the lighter "card"
+wood, a thinner band), `button_box` / `chosen_box` (`wood_box`: a plank with a bronze rim and
+gold studs; `Tone::Lit` brighter and ringed in gold, `Pressed` darker with its bevel turned over
+- also the plaques set into the bars - `Disabled` grey stone) and `slot_box` (a near-black
+recess: fields, bars' grooves, a workshop's recipe band). All writing is cream on the wood
+(`ui::INK` = `pal::TEXT`, titles in `pal::ACCENT`). `--scenario style` draws every piece in
+every state on one sheet. Pictures - goods, buildings, signs, tabs - are still PixelLab's
+(`tools/pixellab.py`, token in `PIXELLAB_SECRET`, never printed), built in with `include_bytes!`
+and decoded once, cropped to their painted part.
 Goods icons (`assets/ui/goods/`, one per `Cargo`, in `Cargo::ALL` order in `art::GOODS`) are
 64x64 as generated, take `art::ICON` (16) UI pixels in the layout, and are drawn in the UI
 layer's finer pixels at their full 64x64 (`art::goods_icon`; `Sprite::fit` crops each to what is
