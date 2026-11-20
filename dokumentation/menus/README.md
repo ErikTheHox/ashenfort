@@ -12,3 +12,6 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 | `keys.png` | The key list scrolled part way, one row waiting for a key, the mouse over another. |
 | `game_over.png` | The game over page (2026-11-19): a town fallen after 2 years and 5 days, its record, and the longest-held towns on this machine with it third, in red; the mouse on KEEP WATCHING. |
 | `status_counts.png` | The status overlay (R held, 2026-11-20): the strip of trouble counts at the top left (two sites short of wood, one short of hay, one of bread) over the dimmed town and its signs. |
+| `status_hauling.png` | The status overlay's hauling layer (Tab with R held, 2026-11-20): a line for every load waiting from the store to where it is wanted, red for urgent ones; a fill bar over every store; the layer's name and the next at the top right. |
+| `status_contentment.png` | The contentment layer: a mark on every lived-in house, green happy, gold content, red unhappy. |
+| `status_work.png` | The work layer: how many grown-ups without work live in each house (blue), and every workplace short of hands, green if one of them can walk to it, red if none can. |

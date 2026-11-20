@@ -163,4 +163,151 @@ impl Session {
         }
         pointed
     }
+
+    /// The layer the overlay shows, its name, and the line for what is
+    /// pointed at in it. TROUBLE draws nothing here (`draw_troubles`).
+    pub(super) fn draw_layer(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {
+        let (uw, uh) = (ui.w as i32, ui.h as i32);
+        let to_ui = |x: f32, y: f32| {
+            let (fx, fy) = self.cam.to_frame(fw, fh, x, y);
+            (fx * uw / fw.max(1) as i32, fy * uh / fh.max(1) as i32)
+        };
+        let near = |p: (i32, i32), r: i32| (p.0 - mouse.0).abs() <= r && (p.1 - mouse.1).abs() <= r;
+        let mut pointed = None;
+        let g = &self.game;
+        match LAYERS[self.status_layer as usize % LAYERS.len()] {
+            "HAULING" => {
+                // Every load waiting: a line from the store to where it is
+                // wanted, thicker the more is wanted, red if urgent.
+                for h in g.hauls.iter().filter(|h| h.loads > 0) {
+                    let (Some(f), Some(t)) = (g.buildings[h.from as usize].as_ref(), g.buildings[h.to as usize].as_ref()) else { continue };
+                    let (a, b) = (to_ui(f.pose.x, f.pose.y), to_ui(t.pose.x, t.pose.y));
+                    let width = if h.amount >= 30 { 3 } else if h.amount >= 10 { 2 } else { 1 };
+                    let colour = if h.urgent { art::pal::DANGER } else { art::pal::WARNING };
+                    ui_line(ui, a, b, width, colour);
+                    ui.rect(b.0 - 2, b.1 - 2, 5, 5, colour);
+                    if near(b, 3) {
+                        pointed = Some(format!("WANTS {} {}{}", h.amount, h.cargo.name(), if h.urgent { " - URGENT" } else { "" }));
+                    }
+                }
+                // Loads on their way: from the hauler to where it goes; a
+                // cart's or a horse cart's marked.
+                for n in g.npcs.iter().filter(|n| n.drop != crate::sim::building::NONE && n.visible()) {
+                    let Some(t) = g.buildings.get(n.drop as usize).and_then(|b| b.as_ref()) else { continue };
+                    let (a, b) = (to_ui(n.x, n.y), to_ui(t.pose.x, t.pose.y));
+                    ui_line(ui, a, b, 1, art::pal::TEXT_DIM);
+                    let mark = match n.cart {
+                        2 => Some(art::pal::TRIM_LIGHT),
+                        1 => Some(art::pal::TRIM),
+                        _ => None,
+                    };
+                    if let Some(c) = mark {
+                        ui.rect(a.0 - 2, a.1 - 2, 4, 4, c);
+                    }
+                }
+                // A fill bar over every store.
+                for (i, b) in g.buildings.iter().enumerate() {
+                    let Some(b) = b.as_ref().filter(|b| b.built && b.kind().is_store()) else { continue };
+                    let (room, held): (u32, u32) = (0..crate::config::GOODS).map(|c| (b.room(c), b.goods[c].min(b.room(c)))).fold((0, 0), |a, x| (a.0 + x.0, a.1 + x.1));
+                    if room == 0 {
+                        continue;
+                    }
+                    let (x, y) = to_ui(b.pose.x, b.pose.y);
+                    let (bx, by) = (x - 8, y - 10);
+                    ui.rect(bx - 1, by - 1, 18, 4, art::pal::EDGE);
+                    ui.rect(bx, by, (16 * held / room) as i32, 2, art::pal::SUCCESS);
+                    if near((x, by), 8) && pointed.is_none() {
+                        pointed = Some(format!("{} - {} OF {} ROOM USED", g.buildings[i].as_ref().map_or("", |b| b.kind().name()), held, room));
+                    }
+                }
+            }
+            "CONTENTMENT" => {
+                for b in g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0) {
+                    let mood = crate::sim::content::Mood::of(b.content);
+                    let colour = match mood {
+                        crate::sim::content::Mood::Happy => art::pal::SUCCESS,
+                        crate::sim::content::Mood::Content => art::pal::WARNING,
+                        crate::sim::content::Mood::Unhappy => art::pal::DANGER,
+                    };
+                    let (x, y) = to_ui(b.pose.x, b.pose.y);
+                    ui.rect(x - 3, y - 3, 7, 7, art::pal::EDGE);
+                    ui.rect(x - 2, y - 2, 5, 5, colour);
+                    if near((x, y), 4) {
+                        let wants: Vec<&str> = b.wants().iter().map(|n| n.name()).collect();
+                        let word = match mood {
+                            crate::sim::content::Mood::Happy => "HAPPY",
+                            crate::sim::content::Mood::Content => "CONTENT",
+                            crate::sim::content::Mood::Unhappy => "UNHAPPY",
+                        };
+                        pointed = Some(if wants.is_empty() { word.to_string() } else { format!("{word} - WANTS {}", wants.join(", ")) });
+                    }
+                }
+            }
+            "WORK" => {
+                // The grown-ups without work, by home; and every workplace
+                // short of hands, green if one of them can walk to it, red if
+                // none can.
+                let day = g.clock.day();
+                let idle: Vec<&crate::sim::npc::Npc> = g.npcs.iter().filter(|n| !n.guest && n.adult(day) && !n.on_the_way() && n.job == crate::sim::building::NONE).collect();
+                let mut by_home: Vec<(u16, u32)> = Vec::new();
+                for n in &idle {
+                    match by_home.iter_mut().find(|(h, _)| *h == n.home) {
+                        Some((_, k)) => *k += 1,
+                        None => by_home.push((n.home, 1)),
+                    }
+                }
+                for &(h, k) in by_home.iter().filter(|(h, _)| *h != crate::sim::building::NONE) {
+                    let Some(b) = g.buildings.get(h as usize).and_then(|b| b.as_ref()) else { continue };
+                    let (x, y) = to_ui(b.pose.x, b.pose.y);
+                    let label = k.to_string();
+                    ui.rect(x - 4, y - 5, text_width(&label) + 4, CHAR_H + 3, art::pal::INFO);
+                    text(ui, x - 2, y - 4, &label, art::pal::EDGE);
+                    if near((x, y), 5) {
+                        pointed = Some(format!("{k} WITHOUT WORK HERE"));
+                    }
+                }
+                let doors: Vec<(f32, f32)> = idle.iter().filter_map(|n| g.buildings.get(n.home as usize).and_then(|b| b.as_ref()).map(|b| b.door_px())).collect();
+                for (i, b) in g.buildings.iter().enumerate() {
+                    let Some(b) = b.as_ref().filter(|b| b.built && b.kind().jobs() > 0 && b.workers < b.wanted && !b.kind().is_home()) else { continue };
+                    let reached = g.fields.get(i).and_then(|f| f.as_ref()).is_some_and(|f| doors.iter().any(|d| f.reaches(d.0, d.1)));
+                    let (x, y) = to_ui(b.pose.x, b.pose.y);
+                    ui.rect(x - 3, y - 3, 7, 7, art::pal::EDGE);
+                    ui.rect(x - 2, y - 2, 5, 5, if reached { art::pal::SUCCESS } else { art::pal::DANGER });
+                    if near((x, y), 4) {
+                        let short = b.wanted - b.workers;
+                        pointed = Some(format!("{} WANTS {short} MORE - {}", b.kind().name(), if reached { "SOMEONE WITHOUT WORK CAN COME" } else { "NO ONE WITHOUT WORK CAN REACH IT" }));
+                    }
+                }
+            }
+            _ => {}
+        }
+        // The layer's name, and how to change it.
+        let name = LAYERS[self.status_layer as usize % LAYERS.len()];
+        let label = format!("{name} - TAB: {}", LAYERS[(self.status_layer as usize + 1) % LAYERS.len()]);
+        let w = text_width(&label) + 8;
+        let (x, y) = (ui.w as i32 - w - 8, TOP_BAR + 4);
+        art::note_box(ui, x, y, w, art::SIGN_ICON + 4);
+        text(ui, x + 4, y + (art::SIGN_ICON + 4 - CHAR_H) / 2, &label, WARN);
+        pointed
+    }
+}
+
+/// The overlay's layers, in the order Tab goes through them (R held).
+pub const LAYERS: [&str; 4] = ["TROUBLE", "HAULING", "CONTENTMENT", "WORK"];
+
+/// A line `width` pixels wide on the interface, from `a` to `b`.
+fn ui_line(ui: &mut Frame, a: (i32, i32), b: (i32, i32), width: i32, colour: [u8; 3]) {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let steps = dx.abs().max(dy.abs()).max(1);
+    for k in 0..=steps {
+        let (x, y) = (a.0 + dx * k / steps, a.1 + dy * k / steps);
+        for o in 0..width {
+            let off = o - width / 2;
+            if dx.abs() > dy.abs() {
+                ui.put(x, y + off, colour);
+            } else {
+                ui.put(x + off, y, colour);
+            }
+        }
+    }
 }

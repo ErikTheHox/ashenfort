@@ -623,6 +623,8 @@ pub struct Session {
     pub game_menu: bool,
     /// The status overlay's counts: which building a click goes to next.
     trouble_next: usize,
+    /// The status overlay's layer (`status::LAYERS`), changed by Tab.
+    pub status_layer: u8,
     /// The game over page has been shown for this town's fall (`app.rs`).
     pub over_seen: bool,
     /// The key each game action is bound to, as shown (`settings::shown`):
@@ -806,6 +808,7 @@ impl Session {
             menu: None,
             game_menu: false,
             trouble_next: 0,
+            status_layer: 0,
             over_seen: false,
             keys: Vec::new(),
             magnified: false,
@@ -944,6 +947,8 @@ impl Session {
                 // (Taken up by the wall tool, below.)
                 Key::Confirm => {}
                 Key::Help => self.help = !self.help,
+                // (R held: Tab goes through the overlay's layers.)
+                Key::People if input.status => self.status_layer = (self.status_layer + 1) % status::LAYERS.len() as u8,
                 Key::People => self.people = !self.people,
                 Key::Snap => {
                     self.snap = !self.snap;
@@ -1663,7 +1668,15 @@ impl Session {
         self.draw_badges(ui, wfw, wfh, hovered);
         // The status overlay: a sign over each building in trouble; the one
         // pointed at says what it is.
-        if input.status {
+        let trouble = status::LAYERS[self.status_layer as usize % status::LAYERS.len()] == "TROUBLE";
+        if input.status && !trouble {
+            if let Some(line) = self.draw_layer(ui, wfw, wfh, (input.mx, input.my)) {
+                note = Some((line, WARN));
+                details.clear();
+            }
+        }
+        if input.status && trouble {
+            let _ = self.draw_layer(ui, wfw, wfh, (input.mx, input.my));
             if let Some((line, i)) = self.draw_troubles(ui, wfw, wfh, (input.mx, input.my)) {
                 // A click on a sign opens its building's card.
                 if input.left_pressed && self.card(i, true).is_some() {
