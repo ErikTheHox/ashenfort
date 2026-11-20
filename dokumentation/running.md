@@ -87,6 +87,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a house or a workplace | A thin white line to each grown-up who lives or works there; a second click or `Esc` clears it |
 | Click a villager | Thin white lines to their home and their workplace; `Esc` clears them |
 | A building picked from the build menu's list | In hand, and the list closes at once (since 2026-11-20); a build key still opens its tab |
+| Point at a building in the build menu | Every one of its kind on the map marked in green, sites too (since 2026-11-20) |
+| Point at the food in the top bar | Each food in store and yesterday's change, and how many days it lasts the people there are now - red if not till the harvest (since 2026-11-20) |
 | The left-hand buttons (since 2026-11-20) | Top to bottom: the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open |
 | The minimap, in the bottom-right corner | The whole map (94 UI pixels square since 2026-11-20, 30% larger; the build tabs centre left of it), drawn again every 40 ticks: water, forest, fields, buildings, worn roads, rock, grass, the town hall as a small house, the screen's view as a pale box; click it to look there |
 | The gear, top right | The game menu (as `Esc`) |
@@ -112,7 +114,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `X` or `Delete` | Remove a building or site (`Delete` since 2026-11-20) |
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
-| Press and drag | Aim the door, release to mark |
+| Press and drag | Aim the door, release to mark - once the mouse is 40 screen px from where it went down (`DRAG_AIM`); a shorter slip, or the view moving while the button is down, aims nothing (since 2026-11-20). An aimed angle is kept for the next building |
 | Placing a house | Near a free plot beside a house or a house site (along its row, or across the street) it snaps into it while turned the row's way (within about 11 degrees); turned away with `Q` or `E` it goes free, turned back it snaps again; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
 | `Q` `E` | Turn the building being placed a step - one of 24 set angles, every 15 degrees - at each press; held past a quarter second, on by itself about twelve steps a second (since 2026-11-20; before: smoothly, then 12 angles); a drag aims to the nearest angle |
 | `R` (hold) | The status overlay: the world dimmed, and a sign over every building in trouble - on fire, knocked down, nobody working, full and waiting for carriers, unhappy or packing up to leave, cold, or short of a good (that good's own icon: no food, short of what it works, out of a supply, a site with nothing to build with, horses not fed). Pointing at a sign gives its line; a click on it opens the building's card. Across the top, a strip counts each trouble there is (worst first): pointing at one says what it is, a click takes the view to the next building with it, one after another (since 2026-11-20). Tab, with R held, goes through its layers (since 2026-11-20): TROUBLE (the signs); HAULING (a line for every load waiting from the store to where it is wanted, thicker the more is wanted, red if urgent; fainter lines from loads on their way, carts and horse carts marked; a fill bar over every store); CONTENTMENT (a mark over every lived-in house, green happy, gold content, red unhappy, pointing gives what it wants); WORK (how many without work in each house; every workplace short of hands green if one of them can walk to it, red if none can). The layer's name is at the top right. Let go, it is gone |
@@ -354,7 +356,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
 130. The tree map: a felled tree takes its whole crown, its neighbours' crowns stay whole, and a gap is left where it stood.
 131. A forester's felled tree lies with its crown gone and no wood made, until the same forester has chopped it up there; then it is gone from the map and the wood is made.
-132. The trader: on the day due, of a morning, three horse carts each pulling a wagon drive in and camp in a ring of their wagons outside the town, a fire and two tents inside, their people off to the village; a day on they drive out the way they came, the camp struck, the next due 6 days later; no cart ever moves more than a horse cart's step in a tick.
+132. The trader: on the day due, of a morning, three horse carts each pulling a wagon drive in and camp in a ring of their wagons outside the town, a fire and two tents inside, their people off to the village and staying there, none on the road out two days in; four days on they drive out the way they came, the camp struck, the next due 6 days later; no cart ever moves more than a horse cart's step in a tick.
 133. A weaver weaves yarn into clothes in autumn, and everyone fetches a set; in winter one with nothing warm walks slower than one dressed and gains a cold more a night in an unheated house.
 134. A deal with the trader: 20 tools for 40 coal - refused before it camps and for more than the town has; the difference paid at once, the coal set aside, one deal at a time; the tools carried to its yard, the coal handed over and carried home, the gold exactly the deal (and beds); the yard taken down once it is gone; a trader that traded well comes back with a pair more. And: what is bought is handed over the dearest first (a coal waits behind a sword); a deal undone keeps the trader past its time but no longer than TRADER_WAIT, and the gold on account comes back.
 135. Raiders on guard ride out by themselves against the dead 300 px past a far house, over 1,000 px from their stable, and shoot; one far from every building is left alone.
@@ -386,7 +388,9 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 161. Tab with R held goes through the status overlay's layers and round again; without R it opens the town screen (`tests/menus.rs`).
 162. A horse farm cannot be marked before a hay cutter, but a hay cutter's site is enough; a smelter names the first of its two needs; houses, farms, foragers, foresters, hay cutters, pig farms and stone mines are open from the start.
 163. A pig farm's herd does not grow with only meat in the stores, and grows on potatoes: pigs eat any food but meat.
-164. A villager says what they do and why: a builder that it builds the fire pit, a site needing hands; an idle one that there is no site, and no felling needed.
+164. People keep to the road there is: an L of road from the hall round to the houses - no more than one walker in 25 off it across the corner (8% before 2026-11-20), and the road stays worn. (With it: a forester never chops in the other hut's area; a hunter's list holds only spots under trees as they stood when claimed.)
+165. A click does not turn a house: a clean click, the mouse slipping just short of `DRAG_AIM`, or W held (the view moving) while the button is down all place it facing as held; a drag of `DRAG_AIM` and more aims it, and the next house keeps that (`tests/menus.rs`).
+166. A villager says what they do and why: a builder that it builds the fire pit, a site needing hands; an idle one that there is no site, and no felling needed.
 
 ## Measured performance
 

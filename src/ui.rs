@@ -670,8 +670,10 @@ pub struct Session {
     /// The building in hand is flipped side to side.
     pub mirror: bool,
     /// Where the mouse went down with a build tool: the building goes there,
-    /// and dragging away from it aims the door.
+    /// and dragging away from it aims the door; and where it went down on
+    /// the screen (UI pixels), for how far it has been dragged.
     anchor: Option<(f32, f32)>,
+    pressed_at: (i32, i32),
     /// A wall or moat being drawn out (`Draft`).
     draft: Option<Draft>,
     /// The goods whose makers are listed (the top bar's goods, clicked), and,
@@ -848,6 +850,7 @@ impl Session {
             angle: std::f32::consts::FRAC_PI_2,
             mirror: false,
             anchor: None,
+            pressed_at: (0, 0),
             draft: None,
             detail: None,
             top_goods: Default::default(),
@@ -1339,15 +1342,20 @@ impl Session {
             Tool::Build(kind) => {
                 if input.left_pressed && !over_ui {
                     self.anchor = Some((wx, wy));
+                    self.pressed_at = (input.mx, input.my);
                 }
                 // The building stands where the mouse went down; dragging away
                 // from there aims its door. Otherwise it keeps the angle it
                 // was last given - it is never turned for the player.
                 let (x, y) = self.anchor.unwrap_or((wx, wy));
                 let (ax, ay) = (wx - x, wy - y);
+                // Aimed: the mouse itself dragged DRAG_AIM screen pixels -
+                // not the view moving under it, nor a click that slipped.
+                let (dmx, dmy) = ((input.mx - self.pressed_at.0) as f32, (input.my - self.pressed_at.1) as f32);
+                let aimed = self.anchor.is_some() && (dmx * dmx + dmy * dmy) * (UI_SCALE * UI_SCALE) as f32 >= DRAG_AIM * DRAG_AIM;
                 // One of TURNS set angles: the nearest to where it was turned or aimed.
                 let step = std::f32::consts::TAU / TURNS;
-                if ax * ax + ay * ay > (3.0 * self.view()).powi(2) {
+                if aimed && ax * ax + ay * ay > 0.0 {
                     self.angle = ay.atan2(ax);
                 } else if input.rotate != 0.0 {
                     // Q or E pressed: a step at once; held past TURN_DELAY, a
@@ -1383,7 +1391,7 @@ impl Session {
                     Kind::Farm => free,
                     _ => self.game.fit_layout(free),
                 };
-                let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3.0 * self.view()).powi(2)) {
+                let pose = if kind.is_home() && self.snap && !input.shift && !aimed {
                     self.game.plot_beside_house(kind, x, y, angle).unwrap_or(free)
                 } else {
                     free
@@ -1665,6 +1673,15 @@ impl Session {
             // The store whose goods are showing is marked.
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
+            }
+            // A building pointed at in the build menu: every one of its kind
+            // marked on the map, sites too (the owner, 2026-11-20).
+            if let Some((r, i)) = hover
+                && let Button::Pick(Tool::Build(kind)) = rows[r][i].1
+            {
+                for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.line.is_none()) {
+                    self.draw_ghost(&b.pose, true, target);
+                }
             }
             // Sites still under the trees: outlined over the canopy, so one
             // marked in the forest shows until it is cleared.
@@ -2829,13 +2846,21 @@ impl Session {
         let col_w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 };
         let row_h = art::ICON + 2;
         let ty = TOP_BAR + 3;
-        let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
+        // The food: how many days it lasts the people there are now (the
+        // owner, 2026-11-20) - red if not till the harvest comes in.
+        let pop = g.npcs.len() as u32;
+        let lasts = (goods == Cargo::EDIBLE.as_slice()).then(|| {
+            let days = g.edible() / pop.max(1);
+            (format!("LASTS {days} DAYS FOR {pop} PEOPLE"), if days < g.days_to_harvest() { WARN } else { GOOD })
+        });
+        let extra = if lasts.is_some() { LINE } else { 0 };
+        let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE + extra;
         let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
         let per = rows.len().div_ceil(cols);
         // (Room on the right too for the frame, thicker than the pad.)
         let w = cols as i32 * col_w + (cols as i32 - 1) * gap + 2 * NOTE_PAD + 3;
         let hint = "CLICK: WHERE IT IS MADE";
-        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3);
+        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(lasts.as_ref().map_or(0, |l| text_width(&l.0) + 2 * NOTE_PAD + 3));
         let h = height(per);
         let fw = frame.w as i32;
         let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
@@ -2858,7 +2883,10 @@ impl Session {
             text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, colour);
             text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), DIM);
         }
-        text(frame, left, y0 + LINE + per as i32 * row_h, hint, DIM);
+        if let Some((line, colour)) = &lasts {
+            text(frame, left, y0 + LINE + per as i32 * row_h, line, *colour);
+        }
+        text(frame, left, y0 + LINE + per as i32 * row_h + extra, hint, DIM);
     }
 
     /// The buildings that make these goods, those that made most this year

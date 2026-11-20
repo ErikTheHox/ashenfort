@@ -89,6 +89,54 @@ fn foot_traffic_wears_a_consolidated_path() {
     assert!(game.world.ruts.iter().all(|c| c.is_none()), "feet alone wear no wheel ruts");
 }
 
+/// People keep to the road there is (the owner, 2026-11-20): an L of road
+/// from the hall round to the houses stays walked and worn, and the straight
+/// way across the corner - shorter, over grass - wears no new road.
+#[test]
+fn people_keep_to_the_road_round_a_corner() {
+    let mut game = bare_game(1);
+    game.place_built(pose(Kind::TownHall, 110.0, 120.0, 1.0, 0.0)).unwrap();
+    for y in [300.0, 324.0, 348.0, 372.0] {
+        game.place_built(pose(Kind::House, 420.0, y, -1.0, 0.0)).unwrap();
+    }
+    let ((beds, grown), day) = (Kind::House.beds(), game.clock.day());
+    let (mut adults, mut young) = (0, 0);
+    game.npcs.retain(|n| if n.adult(day) { adults += 1; adults <= 4 * grown } else { young += 1; young <= 4 * (beds - grown) });
+    game.settlers_due = -1_000.0;
+    // The road: east from the hall's door, then south down to the houses.
+    let road = |x: usize, y: usize| ((140..=400).contains(&x) && (117..=123).contains(&y)) || ((394..=400).contains(&x) && (117..=372).contains(&y));
+    for y in 100..400 {
+        for x in 100..440 {
+            if road(x, y) {
+                game.world.add_wear(x, y, 255);
+            }
+        }
+    }
+    // Who walks between the hall and the houses, now and then: on the road
+    // (within 10 px of it), or off it across the corner.
+    let (mut on, mut off) = (0u32, 0u32);
+    for t in 0..5 * DAY_TICKS {
+        game.tick();
+        if t % 10 == 0 {
+            for n in game.npcs.iter().filter(|n| n.visible() && n.next < n.path.len() && (160.0..410.0).contains(&n.x) && (110.0..360.0).contains(&n.y)) {
+                if (n.y - 120.0).abs() < 10.0 || (n.x - 397.0).abs() < 10.0 {
+                    on += 1;
+                } else {
+                    off += 1;
+                }
+            }
+        }
+    }
+    // (Before 2026-11-20, 8% of them cut across; now some 2%, mostly
+    // stepping from a door to the road.)
+    assert!(on > 1000 && off * 25 <= on + off, "keeping to the road: {on} on it, {off} off it");
+    let w = &game.world;
+    let worn = |x: usize, y: usize| w.wear[w.idx(x, y)] >= WEAR_DIRT;
+    // Along the road, every few pixels, the middle of it still worn.
+    let kept = (150..390).step_by(10).filter(|&x| worn(x, 120)).count() + (130..360).step_by(10).filter(|&y| worn(397, y)).count();
+    assert!(kept >= 45, "the road stays worn: {kept} of 47 points");
+}
+
 /// A farm sows the free ground around it; the crop then grows through its
 /// stages to ripeness; and a house built on the field replaces what is under it.
 #[test]
@@ -250,12 +298,22 @@ fn hunters_hunt_under_trees_and_not_twice_in_one_spot() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 20);
     only_the_housed(&mut game);
-    run(&mut game, 2 * DAY_TICKS);
+    // Each spot looked at against the trees as the hunter saw them when it
+    // claimed it - those standing as that tick began: crowns grow over the
+    // days, trails wear them away, free hands fell them, so neither the
+    // trees at the start, nor at the end, nor after the tick tell.
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..2 * DAY_TICKS {
+        let canopy = game.world.canopy.clone();
+        game.tick();
+        for &(x, y) in &game.buildings[lodge as usize].as_ref().unwrap().trail {
+            if seen.insert((x, y)) {
+                assert!(canopy[game.world.idx(x as usize, y as usize)] != 0, "hunted at {x},{y}, not under trees");
+            }
+        }
+    }
     let trail = game.buildings[lodge as usize].as_ref().unwrap().trail.clone();
     assert!(trail.len() >= 4, "the hunters should have hunted ({} spots)", trail.len());
-    for &(x, y) in &trail {
-        assert!(game.world.canopy[game.world.idx(x as usize, y as usize)] != 0, "hunted at {x},{y}, not under trees");
-    }
     for (i, a) in trail.iter().enumerate() {
         for b in &trail[i + 1..] {
             let d = (a.0 as f32 - b.0 as f32).hypot(a.1 as f32 - b.1 as f32);
@@ -2318,8 +2376,9 @@ fn groups_near_each_other_camp_together() {
 /// The trader: on the day due, of a morning, a caravan of three horse carts,
 /// each pulling a wagon, drives in by a road and camps in a ring of its
 /// wagons on open ground outside the town, a fire and tents inside, its
-/// people off to the village; a day on it drives out the way it came, the
-/// camp struck, and the next is due TRADER_DAYS later. No cart ever moves
+/// people off to the village, lodging there for its stay (TRADER_STAY, four
+/// days); then it drives out the way it came, the camp struck, and the next
+/// is due TRADER_DAYS later. No cart ever moves
 /// more than a horse cart's step in a tick.
 #[test]
 fn a_trader_comes_camps_and_goes() {
@@ -2337,8 +2396,8 @@ fn a_trader_comes_camps_and_goes() {
     let (mut camped, mut came, mut jump, mut camp) = (false, false, 0.0f32, (0.0, 0.0, 0.0));
     // (The most villagers seen, and guests: the settlers and the trader's
     // people come in over a few ticks.)
-    let (mut most, mut most_guests) = (0, 0);
-    for _ in 0..3 * DAY_TICKS {
+    let (mut most, mut most_guests, mut late_guests, mut camped_at, mut came_folk) = (0, 0, 0, 0, 0);
+    for _ in 0..(TRADER_STAY / DAY_TICKS as u64 + 2) as u32 * DAY_TICKS {
         game.tick();
         most = most.max(game.npcs.len());
         most_guests = most_guests.max(game.guests());
@@ -2356,8 +2415,15 @@ fn a_trader_comes_camps_and_goes() {
             continue;
         };
         came = true;
+        // (Two days into its stay, its people are still about: none of them
+        // on the road out.)
+        if camped && game.clock.tick == camped_at + 2 * DAY_TICKS as u64 {
+            let folk = |going: bool| game.npcs.iter().filter(|n| n.party == c.folk && (!going || n.state == final_defense::sim::npc::State::Leave)).count();
+            late_guests = if folk(true) == 0 { folk(false) } else { 0 };
+        }
         if c.camped() && !camped {
-            (camped, camp) = (true, (c.centre.0, c.centre.1, c.radius));
+            (camped, camp, camped_at) = (true, (c.centre.0, c.centre.1, c.radius), game.clock.tick);
+            came_folk = game.npcs.iter().filter(|n| n.party == c.folk).count();
             assert_eq!(c.pairs, CARAVAN_PAIRS_FIRST);
             let away = (c.centre.0 - 1024.0).hypot(c.centre.1 - 1024.0);
             assert!(away > c.radius + CARAVAN_CLEAR, "outside the town: {away:.0} px from the hall");
@@ -2370,6 +2436,7 @@ fn a_trader_comes_camps_and_goes() {
     assert!(camped, "it camped");
     assert!(most_guests >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village: {most_guests} guests at most, {guests} before");
     assert!(most >= people + (CARAVAN_PAIRS_FIRST as u32 * (1 + CARAVAN_SETTLERS)) as usize, "and settlers with it: {most} of {people}");
+    assert!(came_folk > 0 && late_guests == came_folk, "its people stay while it does: {late_guests} of {came_folk} about two days in, none leaving");
     assert!(game.caravan.is_none() && game.trader_visits == 1, "and drove off");
     // (Its yard, empty, is taken down soon after.)
     run(&mut game, 200);
@@ -2409,11 +2476,13 @@ fn the_trader_deals() {
     assert_eq!(game.coin, coin - cost.saturating_sub(worth), "what is bought over what is sold, paid at once");
     assert_eq!(game.caravan.as_ref().unwrap().wares[k], 20, "the coal set aside for the town");
     assert!(game.apply(Command::Deal(vec![], vec![(Cargo::Coal, 1)], vec![])).is_err(), "one deal at a time");
-    // (Gold changes as the day turns are taxes; any other, the deal and beds.)
+    // (Gold changes as the day turns are taxes - over a four-day stay, four
+    // of them; any other, the deal and beds.)
     let (mut traded, mut day, mut last, mut yard) = (game.coin as i64 - coin as i64, game.clock.day(), game.coin, None);
-    for _ in 0..3 * DAY_TICKS {
+    for _ in 0..(TRADER_STAY / DAY_TICKS as u64 + 2) as u32 * DAY_TICKS {
         game.tick();
-        if game.clock.day() == day {
+        // (The taxes land a tick after the day turns.)
+        if game.clock.day() == day && game.clock.tick % DAY_TICKS as u64 > 1 {
             traded += game.coin as i64 - last as i64;
         }
         (day, last) = (game.clock.day(), game.coin);
@@ -3424,17 +3493,23 @@ fn foresters_keep_to_their_own_area() {
     game.add_settlers(10);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 0);
-    let mut farthest = [0.0f32; 2];
+    // Each forester's farthest chop from its own hut, and nearest to the
+    // other's. (Trunks free hands felled by the town are chopped up by
+    // whichever forester is nearest - by the storage yard half way between,
+    // some 250 px from either hut - but never in the other hut's area.)
+    let (mut farthest, mut nearest_other) = ([0.0f32; 2], [f32::MAX; 2]);
     for _ in 0..2 * DAY_TICKS {
         game.tick();
         for n in game.npcs.iter().filter(|n| n.state == State::Chop) {
             if let Some(k) = huts.iter().position(|&h| h == n.job) {
-                let b = game.buildings[huts[k] as usize].as_ref().unwrap();
-                farthest[k] = farthest[k].max((n.x - b.pose.x).hypot(n.y - b.pose.y));
+                let d = |h: u16| game.buildings[h as usize].as_ref().map_or(0.0, |b| (n.x - b.pose.x).hypot(n.y - b.pose.y));
+                farthest[k] = farthest[k].max(d(huts[k]));
+                nearest_other[k] = nearest_other[k].min(d(huts[1 - k]));
             }
         }
     }
-    assert!(farthest.iter().all(|&d| d > 0.0 && d < 250.0), "each fells round its own hut: {farthest:?}");
+    assert!(farthest.iter().all(|&d| d > 0.0 && d < 300.0), "each fells round its own hut: {farthest:?}");
+    assert!(nearest_other.iter().all(|&d| d > 150.0), "never in the other's area: {nearest_other:?}");
 }
 
 /// A forester's hut fells for FELL_DAYS days, setting no saplings, then

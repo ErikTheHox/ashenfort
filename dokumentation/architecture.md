@@ -160,15 +160,26 @@ Each footstep adds wear to the two-by-two pixels under the foot and a little to 
 them; villagers walk 1.4 pixels a tick, so at twice the scale a road wears as fast per pixel as it
 did before, only twice as wide. Wear decays
 *proportionally*, so it settles at a level that reflects traffic: a faint trace for one walker,
-packed dirt for a main street, and nothing a year after a path is abandoned. Wear kills crops
-and, at high levels, tree canopy — so forest trails become visible.
+packed dirt for a main street. Wear kills crops and, at high levels, tree canopy — so forest
+trails become visible.
+
+**People keep to the roads there are** (since 2026-11-20, the owner: roads straightened
+themselves toward ruler lines over a long game). Off the roads - ground under `WEAR_DIRT` that is
+not an old road - a step wears only 1/`OFF_ROAD_WEAR` (a quarter) as much (`World::add_wear`), so
+a new road needs lasting traffic and a few cutting a corner leave nothing. Packed road
+(`WEAR_PACKED` and up) decays one point a turn instead of a 32nd of its wear (`decay_wear`): it
+stays while walked at all and fades only unwalked for a season and a half. Worn ground is five
+times as cheap as grass (`COST_ROAD` 4 against `COST_GRASS` 20), and a cell's own wear counts in
+full in its cost (`nav::cell_cost`: the blur no longer drowns a narrow road's wear in the grass
+round it, which made a road barely cheaper than the corner beside it).
 
 Worn ground is cheaper to walk, which is the feedback loop that turns traffic into roads. Three
 measures keep it from degenerating into grid staircases or a star of separate lines:
 
 - Wear is blurred over the cells four either way before it becomes a cost, so trails running
-  close together merge into one.
-- Worn ground is at most about three times as cheap as grass. More gives absurd detours.
+  close together merge into one - a cell's own wear counting in full beside it.
+- Worn ground is at most five times as cheap as grass: people go round by road unless the way
+  round is five times as long.
 - A bridge costs ten times ordinary ground, so people cross one only when they must.
 - Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
   and each walker strays up to three pixels (`STRAY`, passed to `Nav::route`), so busy roads
@@ -956,7 +967,7 @@ and its wagon 23 px behind the horse (`Caravan::at`, by `lengths`); a point befo
 past the end is not drawn (beyond the map's edge). At the ring's end `make_trader_camp` pitches a
 `CampFire` (lit) and two `Tent`s where no crown stands, and spawns its people as travellers
 (`spawn_group`, out by its gate) and `CARAVAN_SETTLERS` a pair as settlers. Its `wares` are drawn
-at setting out: each kind with `WARE_CHANCE`, 0.5 to 1.5 times `CARAVAN_WARES` a pair. After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
+at setting out: each kind with `WARE_CHANCE`, 0.5 to 1.5 times `CARAVAN_WARES` a pair. After `TRADER_STAY` (four days), by day, `break_trader_camp` bulldozes them
 and appends the inbound path reversed; the train drives round and out, and once its tail is past
 the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::caravan_pass` draws it;
 the window says when it has come (`Session::trader_seen`) and shows it on the top bar

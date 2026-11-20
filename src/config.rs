@@ -90,7 +90,12 @@ pub const IDLE_PAUSE: (u32, u32) = (12, 30);
 /// Wear added to the pixel an NPC steps on, and to its 4 neighbours.
 pub const WEAR_STEP: u8 = 7;
 pub const WEAR_SPILL: u8 = 2;
-/// Every pixel of a worn chunk decays once per this many ticks, by max(1, wear/32).
+/// Off the roads (ground under WEAR_DIRT that is not an old road) a step
+/// wears 1/OFF_ROAD_WEAR as much, rounded up.
+pub const OFF_ROAD_WEAR: u8 = 4;
+/// Every pixel of a worn chunk decays once per this many ticks, by max(1,
+/// wear/32) - packed road (WEAR_PACKED and up) by 1 only, so a road stays
+/// unless left unwalked for a season and more.
 pub const WEAR_DECAY_TICKS: u32 = 800;
 /// Wear levels at which the ground changes look.
 pub const WEAR_TRAMPLED: u8 = 24;
@@ -111,7 +116,9 @@ pub const TREE_R_STEP: f32 = 0.4;
 /// A cell is blocked when at least this many of its 16 pixels are built on.
 /// Lower and narrow gaps between houses seal shut; higher and people cut corners.
 pub const BLOCK_PIXELS: u32 = 7;
-pub const COST_ROAD: u32 = 6;
+/// A road is five times cheaper to walk than grass (the owner, 2026-11-20):
+/// people keep to the roads unless the way round is five times as long.
+pub const COST_ROAD: u32 = 4;
 /// A bridge costs ten times ordinary ground to cross, so people take one
 /// only when they must cross the water.
 pub const COST_BRIDGE: u32 = 200;
@@ -163,6 +170,13 @@ pub const SUNSET: f32 = 0.825 + 1.0 / 24.0;
 /// A building in hand takes one of TURNS angles (every 15 degrees since 2026-11-20; 30 before): Q and E
 /// step through them, a drag aims to the nearest (the owner, 2026-11-20).
 pub const TURNS: f32 = 24.0;
+/// The mouse must move DRAG_AIM screen pixels from where it went down before
+/// dragging aims a building: a click that slips - the hand already off to
+/// the next spot as the button comes up - or the view moving under a still
+/// mouse, turns nothing. (Until 2026-11-20 it was 3 world pixels, 12 screen
+/// pixels zoomed in, and counted the view moving: houses turned by
+/// themselves, and the next kept the turn.)
+pub const DRAG_AIM: f32 = 40.0;
 /// A house in hand snaps beside a house only while turned to within this
 /// of the row's way (radians): turned further it is free.
 pub const SNAP_TURN: f32 = 0.2;
@@ -332,11 +346,12 @@ pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 // --- The trader ------------------------------------------------------------------
 /// A trader's caravan (`sim::trader`) first comes on day TRADER_FIRST_DAY,
 /// then TRADER_DAYS after it last left, never in winter, setting out of a
-/// morning; it stays TRADER_STAY ticks (a day) and sets off home by day.
+/// morning; it stays TRADER_STAY ticks (four days since 2026-11-20, the
+/// owner's; a day before) and sets off home by day.
 /// (The first day of autumn since 2026-11-20, the owner's; day 3 before.)
 pub const TRADER_FIRST_DAY: u32 = 2 * SEASON_DAYS;
 pub const TRADER_DAYS: u32 = 6;
-pub const TRADER_STAY: u64 = DAY_TICKS as u64;
+pub const TRADER_STAY: u64 = 4 * DAY_TICKS as u64;
 /// A deal still under way when its time is up: it waits for it up to
 /// TRADER_WAIT more (three hours).
 pub const TRADER_WAIT: u64 = DAY_TICKS as u64 / 8;

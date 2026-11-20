@@ -2803,8 +2803,9 @@ impl Game {
             State::ToStore | State::Arrive => {
                 n.at = n.dest;
                 if n.state == State::Arrive && n.guest {
-                    // A night's rest, then on.
-                    n.leave_day = day + 1;
+                    // A night's rest, then on - the trader's people on the
+                    // day it leaves, lodging at the tavern till then.
+                    n.leave_day = self.caravan.as_ref().filter(|c| c.leaves > 0 && c.folk == n.party).map_or(day + 1, |c| (c.leaves / DAY_TICKS as u64) as u32);
                     self.visitors += 1;
                 } else if n.state == State::Arrive {
                     self.arrived += 1;
@@ -3842,8 +3843,11 @@ impl Game {
             n.carry += found;
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.made[0] += found as u32;
-                // (A hunter's spots go on the list as they are picked.)
-                if !hunting {
+                // (A hunter's spots go on the list as they are picked; a
+                // forager's as it gathers - but only gathering for its own
+                // hut: a hunter foraging as a free hand, for a store, put
+                // its open-ground spots on its lodge's hunting list.)
+                if !hunting && n.dest == n.job {
                     b.note_work(n.x, n.y);
                 }
             }
