@@ -955,7 +955,7 @@ and its wagon 23 px behind the horse (`Caravan::at`, by `lengths`); a point befo
 past the end is not drawn (beyond the map's edge). At the ring's end `make_trader_camp` pitches a
 `CampFire` (lit) and two `Tent`s where no crown stands, and spawns its people as travellers
 (`spawn_group`, out by its gate) and `CARAVAN_SETTLERS` a pair as settlers. Its `wares` are drawn
-at setting out: each kind with `WARE_CHANCE`, 0.5 to 1.5 times `CARAVAN_WARES` a pair. After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
+at setting out: each kind with `WARE_CHANCE`, 0.5 to 1.5 times `CARAVAN_WARES` a pair. After `TRADER_STAY` (four days), by day, `break_trader_camp` bulldozes them
 and appends the inbound path reversed; the train drives round and out, and once its tail is past
 the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::caravan_pass` draws it;
 the window says when it has come (`Session::trader_seen`) and shows it on the top bar
