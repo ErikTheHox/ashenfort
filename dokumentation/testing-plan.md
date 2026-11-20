@@ -48,6 +48,16 @@ Workers help build (`Game::builders_short`, `gameplay.md`). Test
 `workers_help_build_when_hands_are_short`. In a small settled town it changes nothing - free hands
 keep up with the few sites - it is for the large, fast-growing town.
 
+## Phase 4 built (2026-11-20)
+
+The chains end to end, each in a small town (`chain_town`) from raw goods in store: ore and coal
+to iron to spears (`chain_ore_to_iron_to_weapons`), grain to flour to bread
+(`chain_grain_to_flour_to_bread`), hides and wood to leather to leather armour
+(`chain_hides_to_leather_to_armour`), a horse farm and a hay cutter to a fed horse at the
+logistics center and its haulers out with horse carts (`chain_hay_and_horses_to_horse_carts`).
+Already covered: clay to tiles (`a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles`), a site cleared
+then built (`a_site_in_the_forest_is_cleared_before_it_is_built`), sheep to clothes.
+
 ## The owner's answers (2026-11-20)
 
 - All four testing parts, in order; workers help build (rather than fewer sites at once or a

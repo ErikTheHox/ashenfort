@@ -43,8 +43,10 @@ with your session's id while you work on it, and strike it through (with the PR)
 22. ~~**Foresters fell in their own area**, not 500 px off in another's: today nearly all fell
     round one of the first foresters.~~ (this PR)
 23. ~~**Contentment's icon** a heart.~~ (2026-11-20)
-24. **Horse carts first:** a logistics hub's haulers use its horse carts before its hand carts
-    (today none does, with many haulers) - a horse cart carries the most.
+24. ~~**Horse carts first:** a logistics hub's haulers use its horse carts before its hand carts
+    (today none does, with many haulers) - a horse cart carries the most.~~ (2026-11-20: they did
+    already, with a horse fed that day; the horses went unfed for want of hay - the hay cutter, and
+    feeding once hay comes, PRs #170 and #172; `chain_hay_and_horses_to_horse_carts`)
 25. **Production cards, as Whisker Wood's** (the owner's screenshot of its sawmill, 2026-11-19):
     what goes in and what comes out (`Logs 1 > 233.0 s > Planks 5`), how far along the work is,
     with a round progress ring - made once as a reusable component, with a border - the workers
