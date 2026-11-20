@@ -228,7 +228,7 @@ renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for 
 ## Contentment
 
 `sim/content.rs`: `Game::tend_contentment` runs once a day (after the herds and flocks). It gathers
-each house's household from the villagers (`Npc::hunger`, `thirst`, `worn_out` against
+each house's household from the villagers (`Npc::hunger`, `worn_out` against
 `Clock::next_spring`, `ale_day`), finds the built markets, fire pits and taverns, and for each
 lived-in home sets `Building::needs` (a bit per `HouseNeed` met, `TAVERN_BIT` for a tavern within
 `TAVERN_NEAR`) and moves `Building::content` `CONTENT_STEP` toward the share of the needs of its
@@ -802,9 +802,9 @@ only for tools wearing out. A building that uses goods keeps a supply in its own
 (`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
 sites), which `plan_hauls` tops up from the nearest store and haulers set down there; it is used
 with `Game::take_here` (a store's own stock, or that supply). Goods outside the stores - a
-supply, a market's stalls, a house's pantry and water, a load in hand - are not in the village's
+supply, a market's stalls, a house's pantry, a load in hand - are not in the village's
 totals. Wood felled at a building lies in `Building::felled` until fetched like a mine's output. A
-house's water is carried home by its people (`needs_water`). `set_stock` puts an amount into the
+`set_stock` puts an amount into the
 hall, for tests and scenarios. A bulldozed store's goods are lost.
 
 Villagers go to the nearest store that serves what they need (`nearest_store` with a `Need`): room
@@ -1132,7 +1132,7 @@ line breaks up. The charred roof pixels (`M_ASH`) stay.
 
 ## What the village remembers (`sim/remember.rs`)
 
-Every death pushes a `Body` where it happened (`Game::lay_out`: old age, cold and thirst at
+Every death pushes a `Body` where it happened (`Game::lay_out`: old age and cold at
 midnight, hunger, the dead's blows, soldiers fallen or starved). A graveyard (`Kind::Graveyard`)
 is a standing stone (its footprint) beside a gate; its fence is a yard thing, a ring round
 `GRAVE_PEN` open at the gate, like the horse farm's pen, and its trees are cleared first by the

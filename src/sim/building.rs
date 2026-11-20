@@ -1089,7 +1089,6 @@ impl Kind {
                 use super::npc::Cargo;
                 match Cargo::ALL[cargo] {
                     c if super::npc::MEALS.contains(&c) => CAMP_FOOD,
-                    Cargo::Water => CAMP_WATER,
                     Cargo::Arrows | Cargo::WoodArrows => CAMP_ARROWS,
                     Cargo::Hay => CAMP_HAY,
                     _ => 0,
@@ -3243,11 +3242,9 @@ pub struct Building {
     /// carried away yet; and what a mill or bakery has been brought to work on.
     pub stored: u8,
     pub input: u8,
-    /// How far it is to open water, up to WATER_SEARCH: what a farm's fields,
-    /// a mill's wheel and a household's drinking water depend on.
+    /// How far it is to open water, up to WATER_SEARCH: what a farm's fields
+    /// and a mill's wheel depend on.
     pub water: f32,
-    /// A house that had no water this morning.
-    pub dry: bool,
     /// The day it was finished: a mine digs less as it ages.
     pub since: u32,
     /// What it has made: so far this year, and all of last year.

@@ -162,9 +162,6 @@ pub const TURNS: f32 = 24.0;
 /// A house in hand snaps beside a house only while turned to within this
 /// of the row's way (radians): turned further it is free.
 pub const SNAP_TURN: f32 = 0.2;
-/// Do households need water (wells, carrying it home, thirst)? Not since
-/// 2026-11-20 (the owner: wells were a strange building, little used).
-pub const WATER_NEEDED: bool = false;
 /// At most this many notices show under the top bar; a new one lets the oldest go.
 pub const NOTES_MOST: usize = 4;
 /// The minimap's side, in UI pixels; it is drawn again from the world every MINIMAP_TICKS.
@@ -194,8 +191,6 @@ pub const START_SETTLERS: u32 = 50;
 pub const START_CHILDREN: u32 = 8;
 /// (As much as the town hall holds: about 17 days for all of them.)
 pub const START_FOOD: u32 = 1000;
-/// Water the settlers bring, for the days before the first well is dug.
-pub const START_WATER: u32 = 180;
 /// Wood for ten houses.
 pub const START_WOOD: u32 = 200;
 /// And 30% more when the player places the hall to start a game (`Command::Place`).
@@ -398,17 +393,16 @@ pub const CARAVAN_REACH: f32 = 600.0;
 pub const POST_REACH: f32 = 120.0;
 
 // --- Market, mill, bakery and dock ----------------------------------------------
-/// Markets hand out food and water to the houses around them. Villagers
-/// found one for every MARKET_PEOPLE of them, in a neighbourhood with none
-/// within MARKET_SPACING; households eat and draw water at a market within
-/// MARKET_REACH. Carters keep each one stocked with up to MARKET_FOOD food and
-/// MARKET_WATER water from the stores. Travellers buy up to PROVISIONS things
+/// Markets hand out food to the houses around them. Villagers found one for
+/// every MARKET_PEOPLE of them, in a neighbourhood with none within
+/// MARKET_SPACING; households eat at a market within MARKET_REACH. Carters
+/// keep each one stocked with up to MARKET_FOOD food from the stores.
+/// Travellers buy up to PROVISIONS things
 /// there for the road, at these prices in coin (in `Cargo` order).
 pub const MARKET_PEOPLE: usize = 40;
 pub const MARKET_SPACING: f32 = 250.0;
 pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_FOOD: u32 = 60;
-pub const MARKET_WATER: u32 = 30;
 pub const PROVISIONS: u8 = 3;
 pub const PRICE: [u32; GOODS] = [1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 1, 2, 4, 3, 1, 1, 1, 1, 3, 1, 2, 6, 10, 4, 2, 4, 3, 5, 8, 6, 1, 1, 4, 6, 2, 5, 8, 1, 3, 3];
 /// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
@@ -658,23 +652,15 @@ pub const PEOPLE_PER_DOCK: usize = 20;
 pub const DOCK_SEARCH: f32 = 700.0;
 
 // --- Water --------------------------------------------------------------------
-/// A household needs water every day. One with open water (a lake, the river)
-/// within WELL_REACH pixels drinks from it; any other draws a unit a day from
-/// the stores, which the wells fill. Without water a house has no children,
-/// and its people die of thirst after THIRST_DAYS (the young and old sooner).
-pub const WELL_REACH: f32 = 120.0;
-/// A well's keeper draws a unit of water every WELL_TICKS; a well within
-/// WELL_SOURCE pixels of open water is a water source and draws SOURCE_FACTOR
-/// times as fast. Villagers dig a well for every WELL_HOUSES houses that need
-/// one (a source counts SOURCE_FACTOR times).
+/// Nobody needs water to live since 2026-11-20 (the owner: the well was a
+/// strange building, little used). A well (the town hall's, or one the player
+/// places) is where the bucket lines draw when a fire breaks out; nobody
+/// keeps it (`Kind::jobs`). Its recipe still reads: a unit of water every
+/// WELL_TICKS, SOURCE_FACTOR times as fast within WELL_SOURCE pixels of open
+/// water.
 pub const WELL_TICKS: u32 = 200;
 pub const WELL_SOURCE: f32 = 30.0;
 pub const SOURCE_FACTOR: u32 = 3;
-pub const WELL_HOUSES: usize = 10;
-/// A water source is looked for only by docks and bridges this close to the hall.
-pub const WELL_SEARCH: f32 = 300.0;
-pub const THIRST_DAYS: u8 = 10;
-pub const THIRST_DAYS_FRAIL: u8 = 6;
 /// How far out water is looked for, at most.
 pub const WATER_SEARCH: f32 = 400.0;
 /// Fields near water give up to WATER_BONUS percent more, falling to nothing
@@ -685,9 +671,6 @@ pub const WATER_REACH: f32 = 200.0;
 pub const WATER_DRY: i32 = 10;
 /// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
 pub const MILL_WATER: f32 = 30.0;
-/// A house away from open water keeps up to HOUSE_WATER days of water,
-/// carried home from the stores by its people of an evening.
-pub const HOUSE_WATER: u32 = 4;
 /// A drain mill stands by the river at the edge of a marsh. Once built its
 /// crew of DRAIN_CREW throws up a dike round the marsh joined to it within
 /// DRAIN_REACH and digs DRAIN_DITCHES ditches out through it, a pixel every
@@ -800,10 +783,9 @@ pub const RAIDS_SIDES: u32 = 4;
 /// post; one at home turns out against those within GUARD_REACH of its
 /// garrison.
 pub const GUARD_REACH: f32 = 500.0;
-/// A camp's kitchen tent keeps CAMP_FOOD of each food, CAMP_WATER of water
-/// and CAMP_ARROWS sheaves of arrows for its company's soldiers.
+/// A camp's kitchen tent keeps CAMP_FOOD of each food and CAMP_ARROWS
+/// sheaves of arrows for its company's soldiers.
 pub const CAMP_FOOD: u32 = 60;
-pub const CAMP_WATER: u32 = 60;
 pub const CAMP_ARROWS: u32 = 30;
 /// And CAMP_HAY of hay for the horses of riders stationed by it.
 pub const CAMP_HAY: u32 = 30;

@@ -24,7 +24,7 @@ home and lasting three years, a tier 2 need. All phases built.
 
 ## What there is
 
-- **Needs only kill.** Hunger, cold (now with clothing) and thirst kill when they run too long;
+- **Needs only kill.** Hunger and cold (now with clothing) kill (thirst did too until 2026-11-20) when they run too long;
   nothing makes anyone unhappy or slower first. The roadmap's open question - "should hunger,
   cold and crowding also cause unrest, or only death?" - is still open.
 - **Ale** is the one mood today: the more of the grown-ups had ale the evening before, the faster

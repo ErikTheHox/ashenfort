@@ -18,8 +18,7 @@ it, and uses only that - a fire pit's logs, a tavern's ale and hay, a brewery's 
 iron and coal, a farm's pig feed and fence wood, hay for horses wherever they
 stand, and a building site's wood and stone for its next stretch of work. Trees felled clearing a
 site, a mine's yard or a farm's land lie there in a pile to be fetched (a site's builders use them
-first). A house away from open water has its water carried home by its people of an evening, as
-they carry fuel and food; a kitchen garden's food goes into its own house's pantry. The town hall
+first). A house's people carry its fuel and food home of an evening; a kitchen garden's food goes into its own house's pantry. The town hall
 and the garrisons use what is in their own store. Only tools wear out where they are kept.
 
 ## The land
@@ -137,11 +136,13 @@ On a small map (the tests use 512 px) there are no mountains: the start's clear 
 
 ## Water
 
-No household needs water since 2026-11-20 (the owner: the well was a strange building, little
-used): nobody goes thirsty, no house goes dry, the well is gone from the menu and nobody keeps
-one, villagers found none, and water is gone from the top bar, the houses' cards and the markets.
-(Before: a unit a day each, from open water within 120 px or from the stores, filled by the
-wells' keepers; with none, death by thirst. The rule stays in the code behind `WATER_NEEDED`.)
+Nobody needs water since 2026-11-20 (the owner: the well was a strange building, little used):
+no villager or soldier drinks, nobody dies of thirst, the well is gone from the menu and nobody
+keeps one, villagers found none, settlers bring none, and water is gone from the top bar, the
+houses' cards, the markets, the kitchen tents and the game over record. A well (the town hall's)
+is where bucket lines draw when a fire breaks out. (Before: a unit a day each household, from
+open water within 120 px or from the stores, filled by the wells' keepers; with none, death by
+thirst. The code for it was removed on 2026-11-20.)
 
 Water helps the fields: a farm near water gives up to 25% more, falling to nothing 200 pixels
 out, and one with no water within 400 pixels gives 10% less.
@@ -249,7 +250,7 @@ Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Key | Shape | Workers | Wood | What it does |
 |---|---|---|---|---|---|
-| Town hall | `T` | Cross of tiled roofs within coursed stone walls, windows lit at night, benches by the door | Guards | 0 | The centre, and the store for food (forage, fish, potatoes, grain, flour, bread, meat), barley, water and barrels - no materials. Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first; and two storage yards stand with it in the back corners of the cross, holding the settlers' wood and hay. Its own fire burns coal or wood from the stores nearest |
+| Town hall | `T` | Cross of tiled roofs within coursed stone walls, windows lit at night, benches by the door | Guards | 0 | The centre, and the store for food (forage, fish, potatoes, grain, flour, bread, meat), barley and barrels - no materials. Only one. Marking it marks a well with it, tight against its wall in a corner of the cross beside the door, which is built first; and two storage yards stand with it in the back corners of the cross, holding the settlers' wood and hay. Its own fire burns coal or wood from the stores nearest |
 | House | `H` | 19 px square, roofed by its tier (since 2026-11-19: thatch, wood shingles, clay tiles; before, thatch or shingles at random), in one of three shapes: an L - a gabled house across the back and a gabled wing down to the door, a garden bed in the corner between; a T - the same house across the back and the wing down the middle, beds in both front corners; or narrow and gabled, a bed all down one side (mirrored for some). The plot is the same square for all. Windows in its walls lit at night; a porch with a bench and a firewood box; a kitchen garden behind it, or beside it on whichever side has the most free ground that grows (chosen when it is marked), fenced where it meets a road or path; some have crates stacked behind, a rain barrel and a washing line | — | 20 | One household: two adults, up to three children. Its garden gives a unit of food every second day in summer and autumn; a third more with the L's corner bed, half again with the T's two, twice as much with the narrow house's side bed. Pointing at it shows everything it holds by name (each kind of food, water), its fuel in days of winter, and its garden's food this year and last |
 | Farm | `.` | Planked barn, hay bales before its door, a round silo and a shingled shed: the silo at one side or behind, the shed at the other side or behind - whichever fits the ground with least in the way, by chance among those as good, so no two farms need look alike (shown on the ghost before it is placed). By the shed a water barrel, always, and two to four crates and barrels | 4 | 25 | Sows and reaps the ground around it |
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
@@ -259,7 +260,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Small yard | menu | Two squares of crates on open ground, a post at each corner | — | 4 | A storage yard of two squares (holding 50 wood, or 100 coal): for a mine or a workplace far out |
 | Storage yard | `5` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores anything but what spoils (forage, bread, meat, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
-| Market | `,` | A single striped stall with a row of stock behind it - two crates between two barrels - no wider than the stall, so two can stand side by side. The villagers set them up in pairs, 15 px apart, close among the houses (on a kitchen garden or its fence if need be) | 1 | 20 | Hands out food and water to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin While its keeper is there, its counter shows the foods the town holds most of. |
+| Market | `,` | A single striped stall with a row of stock behind it - two crates between two barrels - no wider than the stall, so two can stand side by side. The villagers set them up in pairs, 15 px apart, close among the houses (on a kitchen garden or its fence if need be) | 1 | 20 | Hands out food to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin While its keeper is there, its counter shows the foods the town holds most of. |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour Before its shed a sack bay: the millers carry grain from it in at the door, are out of sight a while at the stones, and come out with the flour. Its bay shows the grain sacks waiting and the flour sacks ground, side by side. |
 | Drain mill | menu | A windmill like the mill, its sails turning; a dike of raw earth round the marsh and ditches of water fanning out from it through it | 3 | 30 | Built by the river (it must touch the water), at a marsh (within 40 px) - it may stand in the marsh itself. It takes the marsh joined to it within 360 px (across any road over it, a causeway). Its crew of three first throws up a dike all round that marsh, a pixel at a time, then digs six ditches out through it, spread over the way the marsh lies, and one down to the river - never across a road. Only then does the marsh dry, the far edge first and its own ground last: 80,000 pixels take a year, a smaller marsh less (never under a season), while the crew fells the trees standing on it (wood for the village). Drained ground is polder for good: the richest farmland, for farms alone. The mill stays a drain mill; its crew is let go once the earthworks and the felling are done |
 | Bakery | `B` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour into three loaves Its oven stands beside the bakehouse with a work floor before its mouth: firewood stacked by the oven, a kneading table and a cooling rack. The bakers set loaves on the rack, feed the oven, work the peel at its mouth and knead at the table. Loaves made stand on the rack, flour sacks by the oven. |
@@ -301,7 +302,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Smithy | `Y` | Soot-banded workshop with a glowing stone forge at its side, and before the forge a work yard of trodden earth with a low rail, open toward the door: the anvil in the middle, the quenching trough at the far side, coal by the forge, the rack for bars and tools along the front. The smiths go round it - a bar from the rack, the bellows, the anvil (sparks fly), the trough, the rack - the second half a round behind, striking at the anvil's other side. The walking is only to look at: tools are made as fast as ever | 2 | 25 | Forges two tools from an iron ingot Its work yard stands before the forge, or beyond it where there is room (chosen by free ground when placed). Bars of iron to work and tools made lie on the rack. |
 | Smelter | menu | A soot-banded plank workshop and a round furnace of coursed stone at its side, the glow at its mouth; before the furnace a railed work floor with heaps of ore, coal and slag. The smelters go round it: ore from its heap, the bellows, coal from its heap, the bellows | 2 | 25 wood, 15 stone | Smelts an iron ingot from a unit of iron ore and one of coal (the coal carried to it). Out of either, its smelters fetch it themselves from the nearest store - or straight from a mine's yard or a charcoal burner's kiln, as do all workshops for their input and supplies (iron for the smiths, wood for the tannery). Ingots are the iron every smith works Ingots made are stacked by the slag. |
 | Charcoal burner | menu | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
-| Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 1 | 8 | Its keeper draws water for the stores; at the water's edge it is a water source, three times as fast Its keeper winds the windlass and empties the bucket into the barrel beside it. Full water barrels stand beside it. |
+| Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 0 | 8 | Where the bucket lines draw when a fire breaks out. Nobody keeps it and nobody needs its water (since 2026-11-20). |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
 | Forester | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 0 | Fells trees, as far away as it takes, and replants; chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
 | Forager | `U` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods for mushrooms, berries and roots (food); not in winter, when there is nothing to gather |
@@ -506,8 +507,8 @@ their line of text.
   mark for what the store does with it: a green arrow down (gathers), a red arrow up (sends away),
   a dot (keeps, on the pinned card only). Pinned it lists every good it can keep, to be set by a
   click; the good under the mouse is named under the grid with what the store does with it.
-- **A house**: grown-ups and children against its beds; "No food", "No water", "Cold" in red;
-  then its food, its water (if carried home) and its fuel as icons. Clicked, thin white lines run
+- **A house**: grown-ups and children against its beds; "No food", "Cold" in red;
+  then its food and its fuel as icons. Clicked, thin white lines run
   from its door to each of its grown-ups (see *Who lives and works where*).
 - **A building site**: "Under construction", builders against how many it takes, how far built;
   "Waiting for wood" in red; then **Needed**: its wood and stone on the site against what it still
@@ -913,7 +914,7 @@ still on the road do not count) and no soldier (since 2026-11-19). The raids gro
 The game pauses under the **game over** page: how long the town held, and its record - the most
 who lived in it at once, the newcomers, the born, the raids, the dead slain, the buildings burnt
 and smashed, and the deaths by cause (cut down by the dead, soldiers fallen, starved, frozen, of
-old age, of thirst) - and the ten longest-held towns on this machine, this one in red if it is
+old age) - and the ten longest-held towns on this machine, this one in red if it is
 among them, each with its map's kind and number. `NEW GAME`, `KEEP WATCHING` (the game runs on
 among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in the save folder.
 (`dokumentation/menus/game_over.png`)
@@ -1167,8 +1168,7 @@ where the dead come (their next raid's side) - the other side of the map: three
   With nothing warm to wear, each cold night counts one more (see Clothing).
 - **Contentment** (since 2026-11-19, `happiness-plan.md`): every lived-in house has a household
   contentment of 0 to 100, starting at 50. Once a day its needs are reckoned, by its house's tier - every house is tier 1 for now:
-  - tier 1 (thatch): food (nobody in the house went hungry), water (nobody thirsty, the house not
-    dry), warmth (fuel burning when the season calls for it);
+  - tier 1 (thatch): food (nobody in the house went hungry), warmth (fuel burning when the season calls for it);
   - tier 2 (wood shingles) also: clothes (everyone dressed until spring), a market within 250 px,
     a fire pit within 110 px, and pottery (since 2026-11-19): one of the household fetches a piece
     from a store of an evening when the house has none and carries it home, and it lasts three
@@ -1249,7 +1249,7 @@ where the dead come (their next raid's side) - the other side of the map: three
 The top bar is three plaques with the world between them, each figure a picture and a number.
 The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
 work, the travellers and who is on the way), those without work (and what they do instead),
-free beds, and - only when there are any - the homeless, houses with no water, soldiers and the
+free beds, and - only when there are any - the homeless, soldiers and the
 dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
 (Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**
 took its place - the lived-in houses' average, 0 to 100, with a smiling face; pointing at it

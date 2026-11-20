@@ -162,12 +162,11 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 31] = [
+pub const TRADES: [Kind; 30] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
     Kind::Farm,
-    Kind::Well,
     // One hand each, who does other work while nobody waits to be buried.
     Kind::Graveyard,
     Kind::Forager,
@@ -437,9 +436,6 @@ pub struct Game {
     pub starved: u32,
     pub frozen: u32,
     pub died_old: u32,
-    pub parched: u32,
-    /// Lived-in houses with no drinking water within reach, as of this morning.
-    pub dry: usize,
     /// The day the town hall was marked.
     pub founded: u32,
     /// Travellers who have come by, and those of them who stayed.
@@ -689,8 +685,6 @@ impl Game {
             starved: 0,
             frozen: 0,
             died_old: 0,
-            parched: 0,
-            dry: 0,
             founded: 0,
             visitors: 0,
             stayed: 0,
@@ -1476,7 +1470,7 @@ impl Game {
 
     /// Everyone who has died, of whatever cause.
     pub fn deaths(&self) -> u32 {
-        self.starved + self.frozen + self.died_old + self.parched + self.killed + self.fallen
+        self.starved + self.frozen + self.died_old + self.killed + self.fallen
     }
 
     /// Days until the harvest starts coming in (0 while it is).
@@ -1515,15 +1509,11 @@ impl Game {
         Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum()
     }
 
-    /// What a market most wants brought from the stores, if anything: water
-    /// when it runs low and the stores have some, else food - the kind the
-    /// stores hold most of.
+    /// What a market most wants brought from the stores, if anything: food,
+    /// the kind the stores hold most of.
     pub fn market_needs(&self, b: &Building) -> Option<Cargo> {
         if b.kind() != Kind::Market || !b.built {
             return None;
-        }
-        if b.goods[Cargo::Water as usize] < MARKET_WATER && self.water > 0 {
-            return Some(Cargo::Water);
         }
         if Self::market_food(b) >= MARKET_FOOD {
             return None;
@@ -1746,7 +1736,6 @@ impl Game {
             stored: 0,
             input: 0,
             water,
-            dry: false,
             since: 0,
             made: [0; 2],
             made_days: [0; YEAR_DAYS as usize],
@@ -1877,7 +1866,6 @@ impl Game {
             // corners of the hall: it keeps only food, water and barrels.
             self.found_hall_yards(idx as u16);
             self.put(idx as u16, Cargo::Food, START_FOOD);
-            self.put(idx as u16, Cargo::Water, START_WATER);
             self.put_near(idx as u16, Cargo::Wood, START_WOOD);
             self.put_near(idx as u16, Cargo::Hay, START_HAY);
             self.put(idx as u16, Cargo::Barrels, START_BARRELS);
@@ -2784,37 +2772,6 @@ impl Game {
             }
         }
 
-        // Water for the day: a house beside open water drinks from it; any
-        // other draws a unit from the market near it, or else from what its
-        // people have carried home.
-        let mut wet = vec![false; self.buildings.len()];
-        let mut drawn = 0;
-        let markets: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Market)).collect();
-        for i in 0..self.buildings.len() {
-            let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && b.kind().is_home()) else { continue };
-            // (No house needs water since 2026-11-20, the owner's: wells were
-            // a strange building, little used. The old rule stays, switched off.)
-            let (x, y, needs) = (b.pose.x, b.pose.y, WATER_NEEDED && b.water > WELL_REACH && b.residents > 0);
-            wet[i] = !needs;
-            if needs {
-                let near = |m: &&usize| self.buildings[**m].as_ref().is_some_and(|m| m.workers > 0 && m.goods[Cargo::Water as usize] > 0 && (m.pose.x - x).powi(2) + (m.pose.y - y).powi(2) < MARKET_REACH * MARKET_REACH);
-                if let Some(&m) = markets.iter().find(near) {
-                    if let Some(m) = self.buildings[m].as_mut() {
-                        m.goods[Cargo::Water as usize] -= 1;
-                    }
-                    wet[i] = true;
-                } else if self.take_here(i as u16, Cargo::Water, 1) == 1 {
-                    drawn += 1;
-                    wet[i] = true;
-                }
-            }
-            if let Some(b) = self.buildings[i].as_mut() {
-                b.dry = !wet[i];
-            }
-        }
-        self.tally(Cargo::Water, 0, drawn);
-        self.dry = self.buildings.iter().flatten().filter(|b| b.dry && b.residents > 0).count();
-
         let adults = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count();
         let merry = self.npcs.iter().filter(|n| !n.guest && n.ale_day.checked_add(1) == Some(day)).count();
         self.cheer = merry as f32 / adults.max(1) as f32;
@@ -2831,15 +2788,12 @@ impl Game {
                 let cold = if home.is_some() { COLD_UNHEATED } else { COLD_HOMELESS } + if n.dressed(day) { 0 } else { COLD_UNDRESSED };
                 n.cold += cold.saturating_sub(if n.dressed(day) && n.coat { COAT_WARMTH } else { 0 });
             }
-            n.thirst = if home.is_some() && !wet[n.home as usize] { n.thirst + 1 } else { 0 };
             let frail = !n.adult(day) || n.dies - day as i32 <= FRAIL_DAYS;
             let (old, frozen) = (day as i32 >= n.dies, n.cold >= if frail { COLD_LIMIT_FRAIL } else { COLD_LIMIT });
-            let parched = n.thirst >= if frail { THIRST_DAYS_FRAIL } else { THIRST_DAYS };
-            if old || frozen || parched {
+            if old || frozen {
                 self.lay_out(n.x, n.y);
                 self.died_old += old as u32;
                 self.frozen += (frozen && !old) as u32;
-                self.parched += (parched && !frozen && !old) as u32;
                 self.release(n);
                 return false;
             }
@@ -2859,7 +2813,7 @@ impl Game {
         });
         self.npcs = npcs;
 
-        self.births(season, &wet);
+        self.births(season);
         self.fuel_houses(season);
         self.fuel_fires(season);
         self.make_honey(season);
@@ -2893,9 +2847,9 @@ impl Game {
         self.renew_wild(season);
     }
 
-    /// A house with two adults, a free bed, water and a fed village may have
+    /// A house with two adults, a free bed and a fed village may have
     /// a child; most are born in spring.
-    fn births(&mut self, season: usize, wet: &[bool]) {
+    fn births(&mut self, season: usize) {
         if self.edible() <= self.npcs.len() as u32 * (self.lean_days() / 2) {
             return;
         }
@@ -2903,7 +2857,7 @@ impl Game {
             let room = self.buildings[i].as_ref().is_some_and(|b| b.residents < b.kind().beds().0 && !b.leaving);
             // (More often in a happy house, seldom in an unhappy one.)
             let mood = self.buildings[i].as_ref().map_or(1.0, |b| MOOD_BIRTHS[content::Mood::of(b.content) as usize]);
-            if grown >= 2 && room && wet[i] && self.rng.f32() < BIRTH_CHANCE[season] * mood {
+            if grown >= 2 && room && self.rng.f32() < BIRTH_CHANCE[season] * mood {
                 self.add_child(i as u16);
             }
         }
