@@ -256,7 +256,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fire pit | `P` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 5 | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Barn (once warehouse) | `G` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Adds storage; people eat at the nearest store Crates before the door, as many as it is full, in the colours of what it holds. |
 | Small barn (once storehouse) | menu | A short planked shed, a third of a barn, a crate and a barrel by the door | — | 12 | Holds a third of what a barn does: for a workplace far out |
-| Trading post | menu | A planked shed a little longer than a small barn, crates either side of its door and a barrel | — | 20 | Holds 400 of each good the trader deals in. What the town sells gathers here at all times (all it has past what it keeps); the trader's caravan camps as near it as there is room and trades through it - no yard of its own - and what the town buys is unloaded here |
+| Trading post | menu | A planked shed a little longer than a small barn, crates either side of its door and a barrel | — | 20 | Holds 400 of each good the trader deals in. The trader's caravan camps as near it as there is room and trades through it - no yard of its own: what the town sells in a deal is carried here, and what it buys is unloaded here. With no trader, what is left in it goes back to the town's stores. Clicked, it opens the trade panel |
 | Small yard | menu | Two squares of crates on open ground, a post at each corner | — | 4 | A storage yard of two squares (holding 50 wood, or 100 coal): for a mine or a workplace far out |
 | Storage yard | `5` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores anything but what spoils (forage, bread, meat, fish) and water: six squares of 100 space each. Wood, stone, coal and iron take whole squares to themselves (a log, a stone or a lump of ore 4 space, coal 2); everything else shares the squares left (light goods - honey, tools, yarn, arrows - 1, a cart 20, a horse cart 34, hay 4, the rest 2). So a yard holds 150 wood, or 300 coal. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
@@ -377,7 +377,7 @@ the town may have open. In order of urgency:
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
-| 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px |
+| 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No iron mine until a coal mine is marked, by the villagers or the player (since 2026-11-20) - for the plan's iron too |
 | Iron ore in store and an iron mine | A smelter 40-100 px from the iron mine, and a storage yard beside it at the same time |
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |
 | Iron ingots in store | A smithy with the industry; one for every 150 people |
@@ -840,7 +840,8 @@ switched off or on); LOGISTICS - everything it has in stock and its supplies, wi
 STATISTICS - what it made yesterday and over the past year, how many the town plan wants there,
 and the most the player allows. **The - and +** set the most who may work there (down to none,
 up to all its places): those over it are let go, and the town plan fills no more than that; the
-figure shows gold while set, and + back up to all its places hands the building back to the plan.
+figure shows gold while set, and + back up to all its places hands the building back to the plan;
+with Ctrl or Shift held, - goes straight to none and + to all.
 Not on a logistics center (its staff and temps), the hall or a market.
 
 ## What a building made
@@ -859,6 +860,13 @@ A farm that grows a crop keeps no animals and no pen (since 2026-11-20; before, 
 barn with a few cattle and spare horses, put up wherever it fell - on a house too). A farm that
 lives by its animals fences its pasture round the barn; each way out the fence stops 3 px short
 of the first building in its way, so it never closes round a house or a workshop.
+
+## Which site is built first
+
+A starred site first; then a forester's hut, the nearest first, before any other site however
+near (since 2026-11-20, the owner's: wood first; before, it only counted as four times as near,
+as a well still does); a wall a giant broke counts as eight times as near; the rest by how near
+they are.
 
 ## Workers help build
 
@@ -1099,29 +1107,41 @@ where the dead come (their next raid's side) - the other side of the map: three
   lost - and the next caravan is a horse cart smaller for each wrecked (down to one); with every
   cart wrecked the trader leaves at once.
 - **The trading post** (since 2026-11-19, optional): with one built, the caravan camps beside it,
-  as near as there is room (out to 120 px further), driving off its road to it; what the town
-  sells is carried there all the time, so trading starts the moment the trader has camped. Without
-  one, it camps by its road with a yard of its own, as below.
+  as near as there is room (out to 120 px further), driving off its road to it, and deals through
+  it - the goods sold are carried there, the goods bought unloaded there. Without one, it camps by
+  its road with a yard of its own, as below.
 - **Rarer things** (since 2026-11-19): besides goods, a caravan now and then brings horses (one a
   horse cart, a third of the time), mercenaries (four a horse cart, a quarter of the time), iron
   armour and bolts (among its goods, a third of the time), and seed of hemp, hops or barley (each
   a third of the time, while the town has none). **Farms grow hops and barley only once the
   town has bought their seed**; wheat, potatoes and hemp a town has seed for from the start
-  (hemp since 2026-11-19, for yarn and the clothes that see people through the winter). In the trade panel: horses to have
-  up to (25 gold each, led from its camp to the nearest stable with room), bought mercenaries to
-  have up to (15 gold each: they walk to a garrison with room, armed and in leather, cost nothing
-  a day, and stay until the next raid is over), and each seed to buy (40 gold, for good).
-- **Trading** is by standing orders, set in the trade panel at any time (click the gold on the
-  top bar): of each good the trader buys - swords, spears, bows, shields, leather and iron
-  armour, arrows, wooden arrows, bolts, clothes, barrels, carts, horse carts, tools, ale, yarn - how many
-  the town keeps (the rest is sold; to begin with it keeps all), and of each it sells - leather,
-  iron ingots, stone, coal, swords, spears, bows, shields, arrows - how many the town buys up to
-  (none, to begin with), ten at a time. Its price for what it buys is the good's price; for what
-  it sells, that and half again. While it is camped its yard, a small yard of crates in the
-  middle of its ring, gathers what is to be sold - haulers carry it there - and the trader pays
-  for each as it comes; what the town buys it unloads there, while the town has the gold and is
-  short of it (counting what is being carried), and haulers carry it to the town's stores. When
-  the trader leaves, its yard stays until the haulers have emptied it.
+  (hemp since 2026-11-19, for yarn and the clothes that see people through the winter). They are
+  bought in a deal like its goods: horses 25 gold each (led from its camp to the nearest stable
+  with room), mercenaries 15 gold each (they walk to a garrison with room, armed and in leather,
+  cost nothing a day, and stay until the next raid is over), and each seed 40 gold, for good.
+- **Trading is by a deal** (the owner, 2026-11-20; it replaced the standing orders), struck in
+  the trade panel while the trader is camped (click the gold on the top bar, its camp or the
+  trading post). At the left, **sell**: each good it takes the town has - swords, spears, bows,
+  shields, leather and iron armour, arrows, wooden arrows, bolts, clothes, barrels, carts, horse
+  carts, tools, ale, yarn - with how many the town has, the price, and `-` figure `+`; at the
+  right, **buy**: only what the trader has left - of leather, iron ingots, stone, coal, swords,
+  spears, bows, shields, arrows, iron armour, bolts, and its rarer things - with how many it has,
+  its price, and `-` figure `+`. Under them what the deal comes to: "You pay N gold - now" or "You
+  get N gold - as the goods arrive", and ACCEPT (grey while there is nothing in it or the gold
+  falls short) and CLEAR. Its price for what it buys is the good's price; for what it sells, that
+  and half again. No more can be sold than the town has, nor bought than the trader has.
+  **Struck:** what the town buys over what it sells is paid at once, and what it buys is set aside
+  for it. The haulers carry what is sold to the trader's yard - a small yard of crates in the
+  middle of its ring - or to the trading post; each piece, as it arrives, is worth its price to the
+  town on account. **What is bought is handed over the dearest first**, each as soon as what has
+  been paid and brought covers it - a cheaper thing does not go ahead of a dearer one still
+  waiting: goods unloaded in the yard for the haulers to carry to the town's stores, horses led to
+  a stable, mercenaries to a garrison, seed learned. Once all is handed over, what is left on
+  account is paid to the town. One deal at a time; the panel shows how far each side has come.
+  **The trader waits** for a deal under way: past its time, up to 3 more hours (by day or not);
+  when it goes with the deal undone, the gold on account comes back to the town, what was bought
+  and not handed over goes with it, and what was not brought stays the town's (the yard sends it
+  home). When the trader leaves, its yard stays until the haulers have emptied it.
 - **Travellers** walk in by the old roads by day outside winter, two or three together, rest a night at the tavern (the town
   hall if there is none) - in one of its 20 beds, at 2 coin a night, while there are beds free - buy provisions at the market if a stall is minded and the village has
   food to spare, and walk on. Some stay for good: 3% in a hungry village, 10% in a fed one, 20%
@@ -1134,7 +1154,8 @@ where the dead come (their next raid's side) - the other side of the map: three
 - **Hunger:** four days with nothing to eat kills.
 - **Tent cities** (since 2026-11-18): the homeless sleep in tents of their own ("HOMELESS TENT"
   on its card; a company's are "TENT"), two to a tent,
-  six tents round a fire, on open ground beyond the town's last house that way (at least
+  six tents round a fire, on the open ground nearest the town hall, every way round looked at (since
+  2026-11-20; before, the first way round with room, which could be far out across a forest), beyond the town's last house that way (at least
   120 px from the town hall, nothing built, sown or fenced within 40 px, off any farm's land and
   off busy paths). At bedtime each walks to their place; the first there pitches the tent (and lays
   the fire, lit with what they find lying about - no wood from the stores). A tent is free and

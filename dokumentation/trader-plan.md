@@ -101,3 +101,17 @@ caravan is a horse cart smaller for each lost; the trading post is optional.
    store gathers goods for sale before it comes.
 8. **Rare goods** *(done)*: horses (led to the stable), a mercenary company (for the next raid), iron
    armour and bolts, seed for hemp, hops and barley.
+
+## Deals (the owner, 2026-11-20)
+
+"for the trader we want 2 lists, left list sell, row item like (icon, name, (- numberInput +)). and
+the second list is the buy (only the items he have available). and beneath the 2 lists we get the
+gold how much we need to pay or gain. once it is accepted. the trader will take in gold directly
+and then he will move each item over from the storage, or a hauler will have to cart it to him.
+once the trader receives it then he will release the most expensive item the user bought. as long
+as items are moving the trader stays, he will wait up to 3h more for the moving of goods."
+
+The owner's answers: the town is paid as its goods arrive (when it sells more than it buys); a
+bought item is handed over, the dearest first, once what has been paid and brought covers it;
+the standing orders are replaced by deals; the rarer things are in the buy list. Built: see
+`gameplay.md` (*Trading is by a deal*) and `architecture.md` (*Trading*).

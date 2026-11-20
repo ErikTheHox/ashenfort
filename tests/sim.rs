@@ -1117,6 +1117,37 @@ fn the_homeless_pitch_tents_and_strike_them_unused() {
     assert!(kinds(&game, Kind::Tent).is_empty() && kinds(&game, Kind::CampFire).is_empty(), "tents and fires taken down");
 }
 
+/// A tent city goes up on the nearest open ground to the town hall, every
+/// way round looked at - not far out across a forest (the owner, 2026-11-20).
+#[test]
+fn a_tent_city_is_pitched_nearest_the_hall() {
+    // A ring of forest round the town but a clearing to the south-east, near.
+    let mut world = World::blank(1024);
+    for y in (0..1024).step_by(6) {
+        for x in (0..1024).step_by(6) {
+            let (dx, dy) = (x as f32 - 512.0, y as f32 - 512.0);
+            let d = dx.hypot(dy);
+            let clearing = dx > 60.0 && dy > 60.0 && d < 280.0;
+            // (A ring of forest, open land beyond it: room far out too.)
+            if d > 110.0 && d < 400.0 && !clearing {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 23);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 1_000);
+    game.settlers_due = -1_000.0;
+    while game.clock.day() < 2 || game.clock.day_frac() < 0.04 {
+        game.tick();
+    }
+    let fires: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::CampFire).map(|b| (b.pose.x, b.pose.y)).collect();
+    assert!(!fires.is_empty(), "a tent city");
+    assert!(fires.iter().all(|f| (f.0 - 512.0).hypot(f.1 - 512.0) < 260.0), "in the near clearing, not out across the forest: {fires:?}");
+}
+
 /// A fishery set down by a lake turns its pier to the water by itself, lays
 /// its deck along the water's edge both ways from the pier, and lifts it
 /// again when it is pulled down.
@@ -2291,13 +2322,14 @@ fn a_trader_comes_camps_and_goes() {
     assert!(jump <= CARAVAN_SPEED + 0.01, "nothing jumps: {jump}");
 }
 
-/// Trading by standing orders: told to keep no tools, the town's 20 are
-/// carried to the trader's yard and paid for as they come; told to buy coal
-/// up to 40, it buys what it can pay for, unloaded at the yard and carried
-/// home by the haulers; the yard is taken down once the trader has gone and
-/// it is empty. A trader that sold well comes back with more carts.
+/// A deal with the trader (the owner, 2026-11-20): 20 tools sold for 40
+/// coal. The coal costs more than the tools fetch: the difference is paid at
+/// once. The haulers carry the tools to its yard, each worth its price as it
+/// comes; the coal is handed over as that covers it and carried home. The
+/// gold in the end is exactly the deal; the yard comes down once the trader
+/// has gone and it is empty; a trader that sold well comes back bigger.
 #[test]
-fn the_trader_buys_and_sells_by_standing_orders() {
+fn the_trader_deals() {
     let mut game = Game::with_world(World::blank(2048), 31);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
@@ -2305,49 +2337,87 @@ fn the_trader_buys_and_sells_by_standing_orders() {
     game.set_stock(Cargo::Food, 3000);
     assert_eq!(game.put(barn, Cargo::Tools, 20), 20);
     game.set_stock(Cargo::Coal, 0);
-    game.coin = 100;
-    game.apply(Command::Trade(Cargo::Tools, 0, 0)).unwrap();
-    game.apply(Command::Trade(Cargo::Coal, u32::MAX, 40)).unwrap();
-    assert_eq!(game.trade_keep[Cargo::Coal as usize], u32::MAX, "coal is not the trader's to buy: never sold");
+    game.coin = 200;
     game.trader_day = 0;
-    // (Gold changes as the day turns are taxes; any other, trade and beds.)
-    let (mut camped, mut yard, mut traded, mut bought, mut day, mut coin) = (false, None, 0i64, 0, game.clock.day(), game.coin);
+    assert_eq!(game.apply(Command::Deal(vec![(Cargo::Tools, 20)], vec![], vec![])), Err("THE TRADER IS NOT HERE"));
+    while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
+        game.tick();
+    }
+    // (What it brings is by chance: this one brings coal.)
     let k = TRADE_BUYS.iter().position(|&c| c == Cargo::Coal).unwrap();
-    let mut brought = None;
+    game.caravan.as_mut().unwrap().wares[k] = 60;
+    let (worth, cost) = (20 * PRICE[Cargo::Tools as usize], 40 * trader_price(Cargo::Coal as usize));
+    let coin = game.coin;
+    assert_eq!(game.apply(Command::Deal(vec![(Cargo::Tools, 21)], vec![], vec![])), Err("THE TOWN HAS NOT SO MUCH"));
+    game.apply(Command::Deal(vec![(Cargo::Tools, 20)], vec![(Cargo::Coal, 40)], vec![])).unwrap();
+    assert_eq!(game.coin, coin - cost.saturating_sub(worth), "what is bought over what is sold, paid at once");
+    assert_eq!(game.caravan.as_ref().unwrap().wares[k], 20, "the coal set aside for the town");
+    assert!(game.apply(Command::Deal(vec![], vec![(Cargo::Coal, 1)], vec![])).is_err(), "one deal at a time");
+    // (Gold changes as the day turns are taxes; any other, the deal and beds.)
+    let (mut traded, mut day, mut last, mut yard) = (game.coin as i64 - coin as i64, game.clock.day(), game.coin, None);
     for _ in 0..3 * DAY_TICKS {
         game.tick();
         if game.clock.day() == day {
-            traded += game.coin as i64 - coin as i64;
+            traded += game.coin as i64 - last as i64;
         }
-        (day, coin) = (game.clock.day(), game.coin);
-        // (What it brings is by chance: this one brings coal.)
-        if let Some(c) = game.caravan.as_mut() {
-            if brought.is_none() {
-                c.wares[k] = c.wares[k].max(60);
-                brought = Some(c.wares[k]);
-            }
-            bought = brought.unwrap() - c.wares[k];
-        }
-        if game.caravan.as_ref().is_some_and(|c| c.camped()) {
-            camped = true;
-            yard = yard.or(game.trader_yard);
-        }
-        if camped && game.caravan.is_none() && game.trader_yard.is_none() {
+        (day, last) = (game.clock.day(), game.coin);
+        yard = yard.or(game.trader_yard);
+        if game.caravan.is_none() && game.trader_yard.is_none() {
             break;
         }
     }
-    assert!(camped && yard.is_some(), "it camped, its yard set out");
+    assert!(game.deal.is_none(), "the deal done and settled");
     assert_eq!(game.stock(Cargo::Tools), 0, "all the tools sold");
-    // (Houses burn some of the coal for warmth.)
-    assert!(bought > 0 && bought <= 40 && game.stock(Cargo::Coal) <= bought, "coal bought: {bought}");
-    // (Besides, the trader's people and other travellers pay for their beds.)
-    let trade = (20 * PRICE[Cargo::Tools as usize]) as i64 - (bought * trader_price(Cargo::Coal as usize)) as i64;
-    assert!(traded >= trade && (traded - trade) % TAVERN_NIGHT as i64 == 0, "paid for the tools, paid for the coal: {traded} (trade {trade})");
+    let trade = worth as i64 - cost as i64;
+    assert!(traded >= trade && (traded - trade) % TAVERN_NIGHT as i64 == 0, "paid for the coal, paid for the tools: {traded} (the deal {trade})");
     assert!(game.trader_yard.is_none() && game.buildings.get(yard.unwrap() as usize).is_none_or(|b| b.as_ref().is_none_or(|b| !b.trade)), "its yard emptied and taken down");
+    // (Houses burn some of the coal for warmth.)
     assert!(game.buildings.iter().flatten().any(|b| !b.trade && b.kind().is_store() && b.goods[Cargo::Coal as usize] > 0), "the coal carried home, to the town's own stores");
-    assert_eq!(game.trader_pairs, CARAVAN_PAIRS_FIRST + 1, "it traded well: a pair more next time");
+    assert_eq!(game.trader_pairs, CARAVAN_PAIRS_FIRST + 1, "it traded well (TRADE_GROW a pair or more): a pair more next time");
 }
 
+/// What is bought is handed over the dearest first, once what is paid and
+/// brought covers it; a deal not done keeps the trader up to TRADER_WAIT
+/// past its time, and when it goes the gold on account comes back.
+#[test]
+fn the_trader_waits_for_a_deal_and_settles_it() {
+    let mut game = Game::with_world(World::blank(2048), 31);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    game.set_stock(Cargo::Tools, 2);
+    game.coin = 100;
+    game.trader_day = 0;
+    while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
+        game.tick();
+    }
+    let (ks, kc) = (TRADE_BUYS.iter().position(|&c| c == Cargo::Swords).unwrap(), TRADE_BUYS.iter().position(|&c| c == Cargo::Coal).unwrap());
+    let c = game.caravan.as_mut().unwrap();
+    (c.wares[ks], c.wares[kc]) = (5, 5);
+    // 2 tools (8) for 2 swords and a coal (9 + 9 + 2): 12 paid now.
+    let (worth, cost) = (2 * PRICE[Cargo::Tools as usize], 2 * trader_price(Cargo::Swords as usize) + trader_price(Cargo::Coal as usize));
+    let coin = game.coin;
+    game.apply(Command::Deal(vec![(Cargo::Tools, 2)], vec![(Cargo::Swords, 2), (Cargo::Coal, 1)], vec![])).unwrap();
+    assert_eq!(game.coin, coin - (cost - worth));
+    // The tools gone before anyone can carry them: nothing is brought.
+    game.set_stock(Cargo::Tools, 0);
+    run(&mut game, 60);
+    let d = game.deal.as_ref().unwrap();
+    assert_eq!((d.got[Cargo::Swords as usize], d.got[Cargo::Coal as usize]), (1, 0), "a sword handed over; the coal waits behind the dearer sword");
+    let leaves = game.caravan.as_ref().unwrap().leaves;
+    while game.clock.tick < leaves + 10 {
+        game.tick();
+    }
+    assert!(game.caravan.as_ref().is_some_and(|c| c.camped()), "it waits for the deal past its time");
+    let credit = game.deal.as_ref().unwrap().credit;
+    let coin = game.coin;
+    while game.caravan.as_ref().is_some_and(|c| c.camped()) {
+        game.tick();
+    }
+    assert!(game.clock.tick <= leaves + TRADER_WAIT + 20, "but no longer than TRADER_WAIT");
+    assert!(game.deal.is_none());
+    assert_eq!(game.coin, coin + credit, "the gold on account back");
+}
 /// The dead go for the trader's carts: three of them by its camp wreck a
 /// cart - it lies where it stood, its share of the goods lost - and the next
 /// caravan is a pair smaller.
@@ -2386,45 +2456,8 @@ fn the_dead_wreck_the_traders_carts() {
     assert_eq!(game.trader_pairs, CARAVAN_PAIRS_FIRST - lost, "the next is smaller");
 }
 
-/// A trading post: what the town sells is carried there before the trader
-/// comes; the caravan camps beside it, sets out no yard of its own, and buys
-/// what is waiting as soon as it has camped.
-#[test]
-fn the_trader_camps_by_the_trading_post() {
-    let mut game = Game::with_world(World::blank(2048), 31);
-    game.autonomy = false;
-    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
-    let barn = game.place_built(pose(Kind::Warehouse, 1024.0, 1110.0, 0.0, -1.0)).unwrap();
-    let post = game.place_built(pose(Kind::TradingPost, 930.0, 1024.0, 1.0, 0.0)).unwrap();
-    game.set_stock(Cargo::Food, 3000);
-    assert_eq!(game.put(barn, Cargo::Tools, 20), 20);
-    game.apply(Command::Trade(Cargo::Tools, 0, 0)).unwrap();
-    game.trader_day = 2;
-    while game.caravan.is_none() {
-        game.tick();
-    }
-    let at_post = |game: &Game| game.buildings[post as usize].as_ref().unwrap().goods[Cargo::Tools as usize];
-    assert_eq!(at_post(&game), 20, "the tools wait at the post before the trader comes");
-    let coin = game.coin;
-    let mut camped = None;
-    for _ in 0..2 * DAY_TICKS {
-        game.tick();
-        if let Some(c) = game.caravan.as_ref().filter(|c| c.camped()) {
-            camped = Some(c.centre);
-            break;
-        }
-    }
-    let centre = camped.expect("the trader came and camped");
-    let p = game.buildings[post as usize].as_ref().unwrap().pose;
-    let apart = (centre.0 - p.x).hypot(centre.1 - p.y);
-    assert!(apart < Kind::TradingPost.radius() + 100.0, "beside the post: {apart:.0} px");
-    assert!(game.trader_yard.is_none(), "no yard of its own");
-    run(&mut game, 40);
-    assert!(at_post(&game) == 0 && game.coin >= coin + 20 * PRICE[Cargo::Tools as usize], "bought at once");
-}
-
-/// The trader's rarer things, by standing orders: horses led from its camp
-/// to a stable, a mercenary company walking to the garrison - paid already,
+/// The trader's rarer things, bought in a deal: horses led from its camp to
+/// a stable, a mercenary company walking to the garrison - paid already,
 /// costing nothing a day, staying through peace until the next raid is
 /// over - and hops seed, after which farms may grow hops.
 #[test]
@@ -2438,27 +2471,23 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     assert!(game.seeds[WHEAT as usize] && game.seeds[HEMP as usize] && !game.seeds[HOPS as usize], "wheat and hemp seed, no hops, to begin with");
     game.coin = 1_000;
     let horses = game.horses;
-    game.trade_rare = [horses + 2, 5, 0, 1, 0];
     game.trader_day = 0;
-    let mut forced = false;
     while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
         game.tick();
-        if let Some(c) = game.caravan.as_mut().filter(|_| !forced) {
-            // (What it brings is by chance: this one brings all three.)
-            c.rare = vec![2, 5, 0, 1, 0];
-            forced = true;
-        }
     }
+    // (What it brings is by chance: this one brings all three.)
+    game.caravan.as_mut().unwrap().rare = vec![2, 5, 0, 1, 0];
+    assert!(game.apply(Command::Deal(vec![], vec![], vec![(2, 1)])).is_err(), "no hemp seed to buy: the town has it");
+    let coin = game.coin;
+    game.apply(Command::Deal(vec![], vec![], vec![(0, 2), (1, 5), (3, 1)])).unwrap();
+    assert_eq!(game.coin, coin - 2 * RARE_PRICE[0] - 5 * RARE_PRICE[1] - RARE_PRICE[3], "paid at once");
     run(&mut game, 40);
-    // (The settlers who came with it may bring a wagon and its horse too,
-    // and that one counts toward the order: then one fewer is bought.)
-    let bought = 2 - game.caravan.as_ref().unwrap().rare[0] as usize;
-    assert!(game.horses >= horses + 2 && bought >= 1, "horses up to the order, {bought} bought: {}", game.horses);
-    assert!(game.led.len() >= bought, "led off toward a stable");
+    assert!(game.horses >= horses + 2, "two horses: {}", game.horses);
+    assert!(game.led.len() >= 2, "led off toward a stable");
     let mercs = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).count();
     assert_eq!(mercs, 5, "a company of mercenaries");
     assert!(game.seeds[HOPS as usize], "hops seed bought");
-    assert!(game.coin <= 1_000 - bought as u32 * RARE_PRICE[0] - 5 * RARE_PRICE[1] - RARE_PRICE[3] + 20, "paid for: {}", game.coin);
+    assert!(game.deal.as_ref().is_some_and(|d| !d.open() && d.credit == 0), "all handed over");
     assert_eq!(RARES.len(), 5);
     // Through peace they stay; once a raid has come and gone, they walk on.
     run(&mut game, DAY_TICKS / 2);
@@ -2467,7 +2496,6 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     run(&mut game, DAY_TICKS / 4);
     assert_eq!(game.soldiers.iter().filter(|s| s.stay.is_some()).count(), 0, "the raid over, they walk on");
 }
-
 /// A caravan that must camp in the forest: its people fell every tree on its
 /// ground - by day too, before they go on to the village - and the fire and
 /// tents go up once it is clear.
@@ -3194,6 +3222,31 @@ fn removing_an_untouched_site_leaves_no_footprint() {
     game.place_built(pose(Kind::StorageYard, 330.0, 320.0, 0.0, 1.0)).unwrap();
     game.bulldoze(330.0, 320.0).unwrap();
     assert!(worn(&game, 330.0, 320.0) > 0, "a yard that stood leaves trodden earth");
+}
+
+/// A forester's hut is built before any other site, however far (the
+/// owner, 2026-11-20: "woodcutters should always be built first").
+#[test]
+fn a_foresters_site_is_built_first() {
+    let mut game = bare_game(71);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 300.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 190.0, 0.0, 1.0)).unwrap();
+    }
+    game.npcs.clear();
+    game.add_settlers(3);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 300);
+    // A barn beside the hall, its wood on hand; the forester's hut far off.
+    let near = game.place(pose(Kind::Warehouse, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let hut = game.place(pose(Kind::Woodcutter, 420.0, 400.0, -1.0, 0.0)).unwrap();
+    game.buildings[near as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = Kind::Warehouse.wood_cost();
+    game.buildings[hut as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = Kind::Woodcutter.wood_cost();
+    let progress = |game: &Game, s: u16| game.buildings[s as usize].as_ref().map_or(0, |b| b.progress);
+    while progress(&game, near) + progress(&game, hut) == 0 && game.clock.tick < 2 * DAY_TICKS as u64 {
+        run(&mut game, 20);
+    }
+    assert!(progress(&game, hut) > 0 && progress(&game, near) == 0, "the forester's hut is begun first (hut {}, barn {})", progress(&game, hut), progress(&game, near));
 }
 
 /// A hay cutter's mowers cut the open grass round it while the horses want
@@ -5140,9 +5193,10 @@ fn the_dead_coming_raises_a_notice_that_can_be_dismissed() {
     assert!(session.notes.is_empty(), "its X dismisses it");
 }
 
-/// A trade figure typed: clicked, its digits typed, Enter sets it - and the
-/// digits do not change the game's speed while typed (the owner, 2026-11-20:
-/// an input field to type in, as well as - and +).
+/// A trade figure typed: clicked, its digits typed, Enter sets it - no more
+/// than the town has to sell - and the digits do not change the game's speed
+/// while typed (the owner, 2026-11-20: an input field to type in, as well as
+/// - and +).
 #[test]
 fn a_trade_figure_is_typed_in() {
     use final_defense::render::Frame;
@@ -5150,17 +5204,21 @@ fn a_trade_figure_is_typed_in() {
     let mut session = Session::new(64, 67);
     let c = session.game.world.size as f32 / 2.0;
     session.game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
+    session.game.set_stock(Cargo::Tools, 40);
     let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
     session.trading = true;
-    session.typing = Some((1, Cargo::Coal as u8, String::new()));
+    session.typing = Some((0, Cargo::Tools as u8, String::new()));
     let speed = session.speed;
     session.frame(&Input { typed: vec!['3', '5'], keys: vec![Key::Speed(3)], ..Default::default() }, 0.0, &mut world, &mut ui);
     assert_eq!(session.speed, speed, "digits typed do not change the speed");
     session.frame(&Input { keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
-    assert_eq!(session.game.trade_buy[Cargo::Coal as usize], 35, "Enter sets what the town buys coal up to");
+    assert_eq!(session.trade_draft.sell[Cargo::Tools as usize], 35, "Enter sets how many tools to sell");
     assert!(session.typing.is_none(), "and the field is left");
+    session.typing = Some((0, Cargo::Tools as u8, String::new()));
+    session.frame(&Input { typed: vec!['9', '9'], ..Default::default() }, 0.0, &mut world, &mut ui);
+    session.frame(&Input { keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert_eq!(session.trade_draft.sell[Cargo::Tools as usize], 40, "no more than the town has");
 }
-
 /// With a building in hand the wheel only zooms; F flips it front to back -
 /// a point ahead of its middle is as far behind it, the door on the other
 /// side, a house's too - and a second F flips it back; there is no R; and
@@ -5197,8 +5255,20 @@ fn the_wheel_zooms_and_f_flips() {
     let a0 = session.angle;
     // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
     assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" || *a == final_defense::settings::Action::Status), "no R for turning");
+    // Q/E: a press turns it a step (of TURNS) at once; held a second, on at
+    // twice TURN_SPEED after TURN_DELAY.
+    let step = std::f32::consts::TAU / TURNS;
+    let snapped = (a0 / step).round() * step;
+    session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!((session.angle - snapped - step).abs() < 1e-4, "a press, a step: {}", session.angle - snapped);
+    let pressed = session.angle;
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
-    assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
+    let held = session.angle - pressed;
+    assert!((held - 2.0 * TURN_SPEED * (1.0 - TURN_DELAY)).abs() <= step + 1e-3, "held a second: {held}");
+    session.frame(&Input { mx: 240, my: 130, ..Default::default() }, 0.1, &mut world, &mut ui);
+    let let_go = session.angle;
+    session.frame(&Input { mx: 240, my: 130, rotate: -1.0, ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!((session.angle - let_go + step).abs() < 1e-4, "let go and pressed the other way: a step back");
 }
 
 /// Zooming out keeps as many pixels as the screen has: the frame's pixels

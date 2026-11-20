@@ -238,3 +238,12 @@ footsteps, doors) sounded bad and repetitive and were taken out.
    night sparse; rain muffles everything under it.
 5. Each new sound tried in the game, at x1 and x8, before it stays.
 
+**Built (2026-11-20, the owner: "go for town sounds, make it little lower than earlier tests,
+background music is wanted").** All five, the music untouched: the crowd's murmur in two beds
+(few and many voices, low-passed to sound far off), carts and horse carts rolling and doors shut
+as single sounds with four takes each and 10-20 s gaps, all well under the old town beds; zoomed
+out only a faint murmur; night, winter and rain quieter. The bed levels had slipped a place when
+the town beds were taken out (#168: birds at full, river and rain 6 and 12 dB down) and are set
+by name again. Not yet tried at x1 and x8 by ear (no sound device on the VM): the owner's to
+judge.
+

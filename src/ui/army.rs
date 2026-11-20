@@ -5,6 +5,7 @@
 use super::*;
 use crate::sim::plan::{reshare, GROUP_LIST, GROUP_NAMES, PRESETS};
 use crate::sim::trader::{Rare, RARES};
+use super::TradeDraft;
 use crate::sim::war::{arm_of, is_garrison, kit, Company};
 
 /// What a click on a garrison's panel or a company's order menu does.
@@ -26,15 +27,18 @@ pub(super) enum ArmyAct {
     /// The town plan: a group's share set (group, percent), or a ready-made plan.
     Share(u8, u8),
     Preset(u8),
-    /// The trade panel: of a good (its place in `Cargo::ALL`), keep fewer
-    /// (sell more) or more; buy up to fewer or more.
-    Keep(u8, bool),
+    /// The trade panel's deal in the making (`Session::trade_draft`): of a good
+    /// (its place in `Cargo::ALL`), sell one fewer or more; buy one fewer or
+    /// more; of a rarer thing (`trader::RARES`), one fewer or more.
+    Sell(u8, bool),
     Buy(u8, bool),
-    /// Of the rarer things (`trader::RARES`), the order down or up.
     Rare(u8, bool),
-    /// A trade figure clicked, to type it: 0 keep, 1 buy, 2 a rare thing's
-    /// order; of which good (its place in `Cargo::ALL`) or thing.
+    /// A trade figure clicked, to type it: 0 sell, 1 buy, 2 a rarer thing;
+    /// of which good (its place in `Cargo::ALL`) or thing.
     Type(u8, u8),
+    /// The deal struck, or the draft cleared.
+    Accept,
+    Clear,
 }
 
 /// How a piece of a panel looks.
@@ -46,6 +50,8 @@ enum Look {
     Row,
     /// A plank button, pressed in when `chosen`.
     Plank { chosen: bool },
+    /// A plank button that cannot be pressed now: grey stone.
+    Off,
     /// A figure in an iron-rimmed recess.
     Slot,
     /// A small button the height of a line of text (the trade panel's - and +).
@@ -180,6 +186,10 @@ impl ArmyPanel {
                         "+" => art::glyph(frame, &art::PLUS, x + (p.w - 5) / 2, y + (p.h - 5) / 2, gold),
                         t => text(frame, x + (p.w - text_width(t)) / 2, y + (p.h - CHAR_H) / 2, t, colour),
                     }
+                }
+                Look::Off => {
+                    art::button_box(frame, x, y, p.w, p.h, art::Tone::Disabled);
+                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, [0xA8, 0xA4, 0x9C]);
                 }
                 Look::Mini => {
                     // A stepper's small square button: a gold - or + on a plank.
@@ -423,162 +433,231 @@ impl Session {
         Some(p)
     }
 
-    /// The trade panel, opened by the gold on the top bar, at the top
-    /// right: the standing orders with the trader. At the left what the
-    /// trader buys - how much the town has, the price, and how much it keeps
-    /// (the rest is sold; never, to begin with); at the right what it sells -
-    /// how much the town has, its price, how much it has brought (while it
-    /// is here), and how much the town buys up to.
+    /// The trade panel, opened by the gold on the top bar, the trader's camp
+    /// or the trading post, at the top right. While the trader is camped and
+    /// no deal is under way: what the town can sell at the left and what the
+    /// trader has at the right, each a row of icon, name, how many there
+    /// are, the price and - figure + to set how many in the deal; under
+    /// them what the deal comes to - gold to pay, or to get - and ACCEPT.
+    /// While a deal is under way: how far each side of it has come.
     pub(super) fn trade_panel(&self, fw: i32, fh: i32) -> Option<ArmyPanel> {
         if !self.trading {
             return None;
         }
         let game = &self.game;
-        // Columns, left to right: the good (icon and name), how much the
-        // town has, the price, (what the trader brings,) and the order with
-        // - and + either side.
+        let caravan = game.caravan.as_ref();
+        let camped = caravan.is_some_and(|c| c.camped());
+        let deal = game.deal.as_ref().filter(|d| d.open());
+        // The goods each side, as rows: (good or rarer thing, how many there
+        // are, price, in the deal / deal's progress).
+        let sells: Vec<Cargo> = TRADE_SELLS.iter().copied().filter(|&c| match deal {
+            Some(d) => d.sell[c as usize] + d.sold[c as usize] > 0,
+            None => game.has(c) > 0 || self.trade_draft.sell[c as usize] > 0,
+        }).collect();
+        let buys: Vec<(usize, Cargo)> = TRADE_BUYS.iter().copied().enumerate().filter(|&(k, c)| match deal {
+            Some(d) => d.buy[c as usize] + d.got[c as usize] > 0,
+            None => caravan.is_some_and(|cv| cv.wares[k] > 0),
+        }).collect();
+        let rares: Vec<(usize, Rare)> = RARES.iter().copied().enumerate().filter(|&(k, r)| match deal {
+            Some(d) => d.rare[k] + d.got_rare[k] > 0,
+            None => caravan.is_some_and(|cv| cv.rare.get(k).copied().unwrap_or(0) > 0) && !matches!(r, Rare::Seed(crop) if game.seeds[crop as usize]),
+        }).collect();
         let name_w = |names: &mut dyn Iterator<Item = &str>| names.map(text_width).max().unwrap_or(0) + art::TOP_ICON + 2 + CHAR_W;
         let (sell_name, buy_name) = (name_w(&mut TRADE_SELLS.iter().map(|c| c.name())), name_w(&mut TRADE_BUYS.iter().map(|c| c.name()).chain(RARES.iter().map(|r| r.name()))));
         let col = |chars: i32| chars * CHAR_W;
-        let step = CHAR_W + 3;
-        let order = |chars: i32| 2 * step + 2 + col(chars);
-        let sell_cols = [sell_name, col(4), col(6)];
-        let buy_cols = [buy_name, col(4), col(6), col(7)];
-        let sell_w: i32 = sell_cols.iter().sum::<i32>() + order(5);
-        let buy_w: i32 = buy_cols.iter().sum::<i32>() + order(4).max(col(9));
-        let gap = 2 * CHAR_W;
+        let step = CHAR_W + 5;
+        let order = 2 * step + 2 + col(5);
+        let cols = [col(5), col(5)];
+        let side = |name: i32| name + cols[0] + cols[1] + order;
+        let (sell_w, buy_w) = (side(sell_name), side(buy_name));
+        let gap = 3 * CHAR_W;
         let mut p = ArmyPanel::new(sell_w + gap + buy_w + 2 * PANEL_PAD);
         let mut y = PANEL_PAD;
-        let caravan = game.caravan.as_ref();
+        let hours = |ticks: u64| ticks * 24 / DAY_TICKS as u64;
         let status = match caravan {
             Some(c) if c.going => "THE TRADER IS LEAVING".to_string(),
-            Some(c) if c.camped() => format!("THE TRADER IS HERE - LEAVES IN {} HOURS", c.leaves.saturating_sub(game.clock.tick) * 24 / DAY_TICKS as u64),
+            Some(c) if c.camped() && deal.is_some() => match c.leaves.saturating_sub(game.clock.tick) {
+                0 => format!("THE TRADER WAITS FOR THE DEAL - {} HOURS MORE AT MOST", hours((c.leaves + TRADER_WAIT).saturating_sub(game.clock.tick)).max(1)),
+                left => format!("A DEAL IS UNDER WAY - THE TRADER LEAVES IN {} HOURS, OR UP TO {} LATER FOR IT", hours(left), hours(TRADER_WAIT)),
+            },
+            Some(c) if c.camped() => format!("THE TRADER IS HERE - LEAVES IN {} HOURS", hours(c.leaves.saturating_sub(game.clock.tick))),
             Some(_) => "THE TRADER IS ON ITS WAY".to_string(),
             None => format!("THE TRADER COMES IN {} DAYS", game.trader_day.saturating_sub(game.clock.day()).max(1)),
         };
-        p.line(&mut y, format!("TRADE - GOLD {}", game.coin), INK);
+        p.line(&mut y, format!("TRADE - GOLD {}", game.coin), art::pal::ACCENT);
         p.line(&mut y, status, DIM);
+        if !camped && deal.is_none() {
+            p.h = y + PANEL_PAD - 3;
+            p.w = p.pieces.iter().map(|q| q.x + q.w).max().unwrap_or(0) + PANEL_PAD;
+            (p.x, p.y) = on_screen((fw - p.w - 2, TOP_BAR + 2), p.w, p.h, fw, fh);
+            return Some(p);
+        }
         p.rule(&mut y);
         let (sx, bx) = (PANEL_PAD, PANEL_PAD + sell_w + gap);
-        p.put(sx, y, sell_w, LINE, "THE TOWN SELLS".to_string(), INK, None, Look::Text);
-        p.put(bx, y, buy_w, LINE, "THE TOWN BUYS".to_string(), INK, None, Look::Text);
+        p.put(sx, y, sell_w, LINE, "SELL".to_string(), art::pal::ACCENT, None, Look::Text);
+        p.put(bx, y, buy_w, LINE, "BUY".to_string(), art::pal::ACCENT, None, Look::Text);
         y += LINE;
-        // Each column's heading over it.
-        let heads = |p: &mut ArmyPanel, x: i32, cols: &[i32], names: &[&str]| {
-            let mut x = x + cols[0];
-            for (k, name) in names.iter().enumerate() {
-                p.put(x, y, text_width(name), LINE, name.to_string(), DIM, None, Look::Text);
-                x += cols.get(k + 1).copied().unwrap_or(0);
+        let heads = |p: &mut ArmyPanel, x: i32, name: i32, names: [&str; 3]| {
+            let xs = [x + name, x + name + cols[0], x + name + cols[0] + cols[1]];
+            for (k, h) in names.iter().enumerate() {
+                p.put(xs[k], y, text_width(h), LINE, h.to_string(), DIM, None, Look::Text);
             }
         };
-        heads(&mut p, sx, &sell_cols, &["HAS", "PRICE", "KEEPS"]);
-        heads(&mut p, bx, &buy_cols, &["HAS", "PRICE", "BRINGS", "BUYS TO"]);
+        if deal.is_some() {
+            heads(&mut p, sx, sell_name, ["HAS", "PRICE", "BROUGHT"]);
+            heads(&mut p, bx, buy_name, ["LEFT", "PRICE", "HANDED"]);
+        } else {
+            heads(&mut p, sx, sell_name, ["HAS", "PRICE", "SELL"]);
+            heads(&mut p, bx, buy_name, ["HAS", "PRICE", "BUY"]);
+        }
         y += LINE;
         let top = y;
-        // An order's figure, with - and + either side of it.
-        // A figure between - and + plank buttons, as a garrison's hire size;
-        // clicked, it is typed (Enter sets it).
         let typing = self.typing.clone();
-        let stepper = |p: &mut ArmyPanel, x: i32, y: i32, value: String, less: ArmyAct, more: ArmyAct, chars: i32| {
-            let field = match less {
-                ArmyAct::Keep(g, _) => (0, g),
-                ArmyAct::Buy(g, _) => (1, g),
-                ArmyAct::Rare(k, _) => (2, k),
-                _ => (9, 0),
-            };
+        let stepper = |p: &mut ArmyPanel, x: i32, y: i32, value: u32, less: ArmyAct, more: ArmyAct, field: (u8, u8)| {
             let shown = match &typing {
                 Some((kind, idx, digits)) if (*kind, *idx) == field => format!("{digits}_"),
-                _ => value,
+                _ => value.to_string(),
             };
             p.put(x, y, step - 1, LINE - 1, "-".to_string(), INK, Some(less), Look::Mini);
-            p.put(x + step + 1, y, col(chars), LINE - 1, shown, INK, Some(ArmyAct::Type(field.0, field.1)), Look::Field);
-            p.put(x + step + col(chars) + 2, y, step - 1, LINE - 1, "+".to_string(), INK, Some(more), Look::Mini);
+            p.put(x + step + 1, y, col(5), LINE - 1, shown, INK, Some(ArmyAct::Type(field.0, field.1)), Look::Field);
+            p.put(x + step + col(5) + 2, y, step - 1, LINE - 1, "+".to_string(), INK, Some(more), Look::Mini);
         };
-        // The figures of a row, column by column.
-        let figures = |p: &mut ArmyPanel, x: i32, y: i32, cols: &[i32], values: &[String]| {
-            let mut x = x + cols[0];
-            for (k, v) in values.iter().enumerate() {
-                p.put(x, y, cols[k + 1], LINE, v.clone(), DIM, None, Look::Text);
-                x += cols[k + 1];
-            }
-            x
-        };
-        for c in TRADE_SELLS {
-            let g = c as usize;
-            let keep = game.trade_keep[g];
-            let selling = keep != u32::MAX;
-            p.put(sx, y, sell_name, LINE, c.name().to_string(), if selling { INK } else { DIM }, None, Look::Small(c));
-            let x = figures(&mut p, sx, y, &sell_cols, &[game.stock(c).to_string(), PRICE[g].to_string()]);
-            let keeps = if selling { keep.to_string() } else { "ALL".to_string() };
-            stepper(&mut p, x, y, keeps, ArmyAct::Keep(g as u8, false), ArmyAct::Keep(g as u8, true), 5);
-            y += LINE;
-        }
-        let mut y = top;
-        for (k, c) in TRADE_BUYS.into_iter().enumerate() {
-            let g = c as usize;
-            let buy = game.trade_buy[g];
-            p.put(bx, y, buy_name, LINE, c.name().to_string(), if buy > 0 { INK } else { DIM }, None, Look::Small(c));
-            let brings = caravan.map_or(String::from("-"), |cv| cv.wares[k].to_string());
-            let x = figures(&mut p, bx, y, &buy_cols, &[game.stock(c).to_string(), trader_price(g).to_string(), brings]);
-            stepper(&mut p, x, y, buy.to_string(), ArmyAct::Buy(g as u8, false), ArmyAct::Buy(g as u8, true), 4);
-            y += LINE;
-        }
-        // The rarer things: horses and bought mercenaries to have up to, seed
-        // to buy (or not).
-        for (k, rare) in RARES.into_iter().enumerate() {
-            let order = game.trade_rare[k];
-            let has = match rare {
-                Rare::Horse => game.horses.to_string(),
-                Rare::Mercenary => game.soldiers.iter().filter(|s| s.stay.is_some()).count().to_string(),
-                Rare::Seed(crop) => if game.seeds[crop as usize] { "YES" } else { "NO" }.to_string(),
+        // One row: icon and name, how many there are, price, then the
+        // stepper (a draft) or the progress (a deal under way).
+        let row = |p: &mut ArmyPanel, x: i32, y: i32, name_w: i32, icon: Cargo, name: &str, has: String, price: u32, end: Result<(u32, ArmyAct, ArmyAct, (u8, u8)), String>| {
+            let set = match &end {
+                Ok((n, ..)) => *n > 0,
+                Err(_) => true,
             };
-            p.put(bx, y, buy_name, LINE, rare.name().to_string(), if order > 0 { INK } else { DIM }, None, Look::Small(rare.icon()));
-            let brings = caravan.map_or(String::from("-"), |cv| cv.rare.get(k).copied().unwrap_or(0).to_string());
-            let x = figures(&mut p, bx, y, &buy_cols, &[has, RARE_PRICE[k].to_string(), brings]);
-            let shown = if matches!(rare, Rare::Seed(_)) { if order > 0 { "BUY" } else { "NO" }.to_string() } else { order.to_string() };
-            stepper(&mut p, x, y, shown, ArmyAct::Rare(k as u8, false), ArmyAct::Rare(k as u8, true), 4);
-            y += LINE;
+            p.put(x, y, name_w, LINE, name.to_string(), if set { INK } else { DIM }, None, Look::Small(icon));
+            p.put(x + name_w, y, cols[0], LINE, has, DIM, None, Look::Text);
+            p.put(x + name_w + cols[0], y, cols[1], LINE, price.to_string(), DIM, None, Look::Text);
+            let ox = x + name_w + cols[0] + cols[1];
+            match end {
+                Ok((n, less, more, field)) => stepper(p, ox, y, n, less, more, field),
+                Err(progress) => p.put(ox, y, order, LINE, progress, INK, None, Look::Text),
+            }
+        };
+        let mut ly = top;
+        for &c in &sells {
+            let g = c as usize;
+            let end = match deal {
+                Some(d) => Err(format!("{}/{}", d.sold[g], d.sold[g] + d.sell[g])),
+                None => Ok((self.trade_draft.sell[g], ArmyAct::Sell(g as u8, false), ArmyAct::Sell(g as u8, true), (0, g as u8))),
+            };
+            row(&mut p, sx, ly, sell_name, c, c.name(), game.has(c).to_string(), PRICE[g], end);
+            ly += LINE;
         }
-        let y = top + TRADE_SELLS.len().max(TRADE_BUYS.len() + RARES.len()) as i32 * LINE;
+        let mut ry = top;
+        for &(k, c) in &buys {
+            let g = c as usize;
+            let left = caravan.map_or(0, |cv| cv.wares[k]);
+            let end = match deal {
+                Some(d) => Err(format!("{}/{}", d.got[g], d.got[g] + d.buy[g])),
+                None => Ok((self.trade_draft.buy[g], ArmyAct::Buy(g as u8, false), ArmyAct::Buy(g as u8, true), (1, g as u8))),
+            };
+            row(&mut p, bx, ry, buy_name, c, c.name(), left.to_string(), trader_price(g), end);
+            ry += LINE;
+        }
+        for &(k, r) in &rares {
+            let left = caravan.map_or(0, |cv| cv.rare.get(k).copied().unwrap_or(0));
+            let end = match deal {
+                Some(d) => Err(format!("{}/{}", d.got_rare[k], d.got_rare[k] + d.rare[k])),
+                None => Ok((self.trade_draft.rare[k], ArmyAct::Rare(k as u8, false), ArmyAct::Rare(k as u8, true), (2, k as u8))),
+            };
+            row(&mut p, bx, ry, buy_name, r.icon(), r.name(), left.to_string(), RARE_PRICE[k], end);
+            ry += LINE;
+        }
+        if sells.is_empty() {
+            p.put(sx, ly, sell_w, LINE, "NOTHING THE TRADER TAKES".to_string(), DIM, None, Look::Text);
+            ly += LINE;
+        }
+        if buys.is_empty() && rares.is_empty() {
+            p.put(bx, ry, buy_w, LINE, "NOTHING LEFT TO SELL".to_string(), DIM, None, Look::Text);
+            ry += LINE;
+        }
+        let mut y = ly.max(ry);
+        p.rule(&mut y);
+        // What the deal comes to.
+        match deal {
+            Some(d) => {
+                p.line(&mut y, format!("ON ACCOUNT {} GOLD - PAID OUT ONCE ALL IS HANDED OVER", d.credit), INK);
+                p.line(&mut y, "THE DEAREST IS HANDED OVER FIRST, AS WHAT IS PAID AND BROUGHT COVERS IT".to_string(), DIM);
+            }
+            None => {
+                let (sell, buy, rare) = self.draft_lists();
+                let (worth, cost) = crate::sim::trader::deal_worth(&sell, &buy, &rare);
+                let (line, colour) = match cost.cmp(&worth) {
+                    std::cmp::Ordering::Greater => (format!("YOU PAY {} GOLD - NOW", cost - worth), if cost - worth > game.coin { WARN } else { art::pal::ACCENT }),
+                    std::cmp::Ordering::Less => (format!("YOU GET {} GOLD - AS THE GOODS ARRIVE", worth - cost), GOOD),
+                    _ => ("EVEN - NO GOLD CHANGES HANDS".to_string(), INK),
+                };
+                p.line(&mut y, format!("YOU SELL FOR {worth} - YOU BUY FOR {cost}"), DIM);
+                p.line(&mut y, line, colour);
+                let empty = worth == 0 && cost == 0;
+                let can = !empty && cost.saturating_sub(worth) <= game.coin;
+                y += 2;
+                let (aw, cw) = (plank_w("ACCEPT"), plank_w("CLEAR"));
+                p.put(PANEL_PAD, y, aw, PLANK_H, "ACCEPT".to_string(), INK, can.then_some(ArmyAct::Accept), if can { Look::Plank { chosen: false } } else { Look::Off });
+                p.put(PANEL_PAD + aw + GAP, y, cw, PLANK_H, "CLEAR".to_string(), INK, (!empty).then_some(ArmyAct::Clear), if empty { Look::Off } else { Look::Plank { chosen: false } });
+                y += PLANK_H;
+            }
+        }
         p.h = y + PANEL_PAD - 3;
         (p.x, p.y) = on_screen((fw - p.w - 2, TOP_BAR + 2), p.w, p.h, fw, fh);
         Some(p)
     }
 
-    /// A trade figure typed in: what the town keeps of a good (selling the
-    /// rest), buys a good up to, or orders of a rarer thing.
-    pub(super) fn set_trade(&mut self, kind: u8, idx: u8, n: u32) {
-        let result = match kind {
-            0 => {
-                let (c, buy) = (Cargo::ALL[idx as usize], self.game.trade_buy[idx as usize]);
-                self.game.apply(Command::Trade(c, n.min(TRADE_MOST), buy.min(n)))
-            }
-            1 => {
-                let (c, keep) = (Cargo::ALL[idx as usize], self.game.trade_keep[idx as usize]);
-                let buy = n.min(TRADE_MOST);
-                self.game.apply(Command::Trade(c, keep.max(buy), buy))
-            }
-            _ => {
-                let most = [40, 60, 1, 1, 1][idx as usize];
-                self.game.trade_rare[idx as usize] = n.min(most);
-                Ok(())
-            }
-        };
-        if let Err(why) = result {
-            self.say(why);
+    /// The draft deal as lists: what to sell, to buy, and of the rarer things.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn draft_lists(&self) -> (Vec<(Cargo, u32)>, Vec<(Cargo, u32)>, Vec<(u8, u32)>) {
+        let d = &self.trade_draft;
+        let sell = TRADE_SELLS.iter().filter(|&&c| d.sell[c as usize] > 0).map(|&c| (c, d.sell[c as usize])).collect();
+        let buy = TRADE_BUYS.iter().filter(|&&c| d.buy[c as usize] > 0).map(|&c| (c, d.buy[c as usize])).collect();
+        let rare = (0..RARES.len()).filter(|&k| d.rare[k] > 0).map(|k| (k as u8, d.rare[k])).collect();
+        (sell, buy, rare)
+    }
+
+    /// The most of a good or rarer thing the draft may hold: what the town
+    /// has to sell, what the trader has left to sell (seed: one, if the town
+    /// has none yet).
+    fn draft_most(&self, kind: u8, idx: u8) -> u32 {
+        let game = &self.game;
+        let caravan = game.caravan.as_ref();
+        match kind {
+            0 => game.has(Cargo::ALL[idx as usize]),
+            1 => TRADE_BUYS.iter().position(|&c| c as u8 == idx).and_then(|k| caravan.map(|cv| cv.wares[k])).unwrap_or(0),
+            _ => match RARES[idx as usize] {
+                Rare::Seed(crop) if game.seeds[crop as usize] => 0,
+                _ => caravan.and_then(|cv| cv.rare.get(idx as usize).copied()).unwrap_or(0),
+            },
         }
+    }
+
+    /// A figure of the draft set, typed or stepped: within what there is.
+    pub(super) fn set_trade(&mut self, kind: u8, idx: u8, n: u32) {
+        let n = n.min(self.draft_most(kind, idx));
+        let slot = match kind {
+            0 => &mut self.trade_draft.sell[idx as usize],
+            1 => &mut self.trade_draft.buy[idx as usize],
+            _ => &mut self.trade_draft.rare[idx as usize],
+        };
+        *slot = n;
     }
 
     /// What a click on the garrison panel or the order menu does.
     pub(super) fn army_act(&mut self, act: ArmyAct) {
         let most = self.pinned.and_then(|g| self.game.buildings.get(g as usize)?.as_ref()).map_or(GARRISON_SIZE, |b| arm_of(b).most()) as u8;
         let result = match act {
-            ArmyAct::Less => {
-                self.hire_size = self.hire_size.saturating_sub(HIRE_STEP).max(HIRE_STEP);
-                Ok(())
-            }
-            ArmyAct::More => {
-                self.hire_size = (self.hire_size + HIRE_STEP).min(most);
+            // A company's size: HIRE_STEP, Shift two steps, Ctrl five, both all the way.
+            ArmyAct::Less | ArmyAct::More => {
+                let by = match self.mods {
+                    (true, true) => most,
+                    (true, false) => 5 * HIRE_STEP,
+                    (false, true) => 2 * HIRE_STEP,
+                    _ => HIRE_STEP,
+                };
+                self.hire_size = if act == ArmyAct::More { self.hire_size.saturating_add(by).min(most) } else { self.hire_size.saturating_sub(by).max(HIRE_STEP) };
                 Ok(())
             }
             ArmyAct::Hire(g) => self.game.apply(Command::Hire(g, self.hire_size)).map(|()| {
@@ -610,32 +689,32 @@ impl Session {
                 None => Ok(()),
             },
             ArmyAct::Order(c, order) => self.game.apply(Command::Order(c, order)),
-            ArmyAct::Keep(g, more) => {
-                let (c, keep, buy) = (Cargo::ALL[g as usize], self.game.trade_keep[g as usize], self.game.trade_buy[g as usize]);
-                // Fewer kept is more sold: from selling none, it starts at
-                // what the town has, rounded down.
-                let keep = match (keep, more) {
-                    (u32::MAX, true) => u32::MAX,
-                    (u32::MAX, false) => self.game.stock(c) / TRADE_STEP * TRADE_STEP,
-                    (k, true) if k + TRADE_STEP > TRADE_MOST => u32::MAX,
-                    (k, true) => k + TRADE_STEP,
-                    (k, false) => k.saturating_sub(TRADE_STEP),
+            ArmyAct::Sell(g, more) | ArmyAct::Buy(g, more) | ArmyAct::Rare(g, more) => {
+                let kind = match act {
+                    ArmyAct::Sell(..) => 0,
+                    ArmyAct::Buy(..) => 1,
+                    _ => 2,
                 };
-                self.game.apply(Command::Trade(c, keep, buy.min(keep)))
+                // One, Shift ten, Ctrl a hundred, both all the way.
+                let now = [&self.trade_draft.sell, &self.trade_draft.buy, &self.trade_draft.rare][kind as usize][g as usize];
+                let to = match (self.step(1), more) {
+                    (None, true) => u32::MAX,
+                    (None, false) => 0,
+                    (Some(by), true) => now.saturating_add(by),
+                    (Some(by), false) => now.saturating_sub(by),
+                };
+                self.set_trade(kind, g, to);
+                Ok(())
             }
-            ArmyAct::Buy(g, more) => {
-                let (c, keep, buy) = (Cargo::ALL[g as usize], self.game.trade_keep[g as usize], self.game.trade_buy[g as usize]);
-                let buy = if more { (buy + TRADE_STEP).min(TRADE_MOST) } else { buy.saturating_sub(TRADE_STEP) };
-                // (Buying more than is kept would sell it straight back: the
-                // town keeps at least what it buys up to.)
-                self.game.apply(Command::Trade(c, keep.max(buy), buy))
+            ArmyAct::Accept => {
+                let (sell, buy, rare) = self.draft_lists();
+                self.game.apply(Command::Deal(sell, buy, rare)).map(|()| {
+                    self.trade_draft = TradeDraft::default();
+                    self.say("THE DEAL IS STRUCK - THE HAULERS CARRY WHAT IS SOLD TO THE TRADER");
+                })
             }
-            ArmyAct::Rare(k, more) => {
-                // Horses one at a time, mercenaries five, seed yes or no.
-                let step = [1, 5, 1, 1, 1][k as usize];
-                let most = [40, 60, 1, 1, 1][k as usize];
-                let order = &mut self.game.trade_rare[k as usize];
-                *order = if more { (*order + step).min(most) } else { order.saturating_sub(step) };
+            ArmyAct::Clear => {
+                self.trade_draft = TradeDraft::default();
                 Ok(())
             }
             ArmyAct::Type(kind, idx) => {
@@ -677,5 +756,41 @@ impl Session {
             self.mark(frame, at, (-1, -up), [250, 226, 120], 120);
             self.mark(frame, at, (1, -up), [250, 226, 120], 120);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// - and + step one, Shift ten, Ctrl a hundred, both all the way - no
+    /// further than there is; a company's size five, ten, twenty-five, all.
+    #[test]
+    fn shift_and_ctrl_step_further() {
+        let mut s = Session::new(64, 3);
+        let c = s.game.world.size as f32 / 2.0;
+        s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).unwrap();
+        s.game.set_stock(Cargo::Tools, 500);
+        let t = Cargo::Tools as u8;
+        let mut step = |mods: (bool, bool), more: bool| {
+            s.mods = mods;
+            s.army_act(ArmyAct::Sell(t, more));
+            s.trade_draft.sell[t as usize]
+        };
+        assert_eq!(step((false, false), true), 1);
+        assert_eq!(step((false, true), true), 11);
+        assert_eq!(step((true, false), true), 111);
+        assert_eq!(step((true, true), true), 500, "all the town has");
+        assert_eq!(step((false, true), false), 490);
+        assert_eq!(step((true, true), false), 0);
+        s.hire_size = HIRE_STEP;
+        for (mods, size) in [((false, false), 10u32), ((false, true), 20), ((true, false), 45), ((true, true), GARRISON_SIZE)] {
+            s.mods = mods;
+            s.army_act(ArmyAct::More);
+            assert_eq!(s.hire_size as u32, size.min(GARRISON_SIZE), "{mods:?}");
+        }
+        s.mods = (true, true);
+        s.army_act(ArmyAct::Less);
+        assert_eq!(s.hire_size, HIRE_STEP, "down to the least");
     }
 }

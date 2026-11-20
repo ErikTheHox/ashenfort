@@ -578,6 +578,22 @@ pub fn note_close((x, y, w, _): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
     (x + w - 13, y + 3, 10, 10)
 }
 
+/// A deal with the trader in the making: of each good (by its place in
+/// `Cargo::ALL`) how many to sell and to buy, and of each rarer thing
+/// (`trader::RARES`) how many to buy.
+#[derive(Clone)]
+pub struct TradeDraft {
+    pub sell: Vec<u32>,
+    pub buy: Vec<u32>,
+    pub rare: Vec<u32>,
+}
+
+impl Default for TradeDraft {
+    fn default() -> TradeDraft {
+        TradeDraft { sell: vec![0; GOODS], buy: vec![0; GOODS], rare: vec![0; crate::sim::trader::RARES.len()] }
+    }
+}
+
 pub struct Session {
     pub game: Game,
     pub cam: Camera,
@@ -669,10 +685,14 @@ pub struct Session {
     /// A trade figure being typed: which (0 keep, 1 buy, 2 a rare thing's
     /// order), of which good or thing, and the digits so far.
     pub typing: Option<(u8, u8, String)>,
+    /// The deal with the trader in the making (the trade panel's figures).
+    pub trade_draft: TradeDraft,
     /// The notices showing (`Note`), and the raids already told of.
     pub notes: Vec<Note>,
     /// The statistics panel open (a left-hand button).
     pub stats: bool,
+    /// Q or E held: which way, and for how long (seconds).
+    turn_held: Option<(f32, f32)>,
     /// A pinned store's card on its logistics tab (else its storage tab).
     /// The pinned card's open tab (`card::STORE_TABS`, `card::WORK_TABS`),
     /// and the building it was opened on - another pinned opens at the first.
@@ -696,6 +716,8 @@ pub struct Session {
     form_from: Option<(f32, f32)>,
     /// Where the mouse is, in UI pixels.
     mouse: (i32, i32),
+    /// Ctrl and Shift held this frame: how far a - or + steps (`Session::step`).
+    mods: (bool, bool),
     /// Where the town screen and the war panel were dragged to (None: where
     /// they open), and the one being dragged with where it was taken hold of.
     town_at: Option<(i32, i32)>,
@@ -828,8 +850,10 @@ impl Session {
             top_gold: Default::default(),
             trading: false,
             typing: None,
+            trade_draft: TradeDraft::default(),
             notes: Vec::new(),
             stats: false,
+            turn_held: None,
             card_tab: 0,
             card_tab_of: None,
             minimap: std::cell::RefCell::new((u64::MAX, Vec::new())),
@@ -844,6 +868,7 @@ impl Session {
             right_was_down: false,
             form_from: None,
             mouse: (0, 0),
+            mods: (false, false),
             town_at: None,
             war_at: None,
             moving: None,
@@ -900,6 +925,7 @@ impl Session {
         let (vw, vh) = (world.w, world.h);
         let (wmx, wmy) = input.world_mouse.unwrap_or((input.mx * vw as i32 / fw.max(1) as i32, input.my * vh as i32 / fh.max(1) as i32));
         self.mouse = (input.mx, input.my);
+        self.mods = (input.ctrl, input.shift);
         // A figure being typed takes the keys: digits, Backspace, Enter to
         // set it, Escape to leave it - and nothing else reacts to them.
         let mut keys = input.keys.clone();
@@ -1019,8 +1045,10 @@ impl Session {
             && let (Some(i), Some(step)) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.step_at(*x, *y, input.mx, input.my)))
             && let Some(b) = self.game.buildings[i as usize].as_ref()
         {
+            // (Ctrl or Shift held: all the way, to none or all.)
             let jobs = b.kind().jobs() as i32;
-            let now = b.staff.map_or(jobs, |m| m as i32) + step as i32;
+            let step = if input.ctrl || input.shift { step as i32 * jobs } else { step as i32 };
+            let now = b.staff.map_or(jobs, |m| m as i32) + step;
             let most = if now >= jobs { None } else { Some(now.max(0) as u8) };
             let _ = self.game.apply(Command::Staff(i, most));
         }
@@ -1294,13 +1322,28 @@ impl Session {
                 // was last given - it is never turned for the player.
                 let (x, y) = self.anchor.unwrap_or((wx, wy));
                 let (ax, ay) = (wx - x, wy - y);
-                if ax * ax + ay * ay > (3.0 * self.view()).powi(2) {
-                    self.angle = ay.atan2(ax);
-                } else {
-                    self.angle += input.rotate * TURN_SPEED * dt;
-                }
                 // One of TURNS set angles: the nearest to where it was turned or aimed.
                 let step = std::f32::consts::TAU / TURNS;
+                if ax * ax + ay * ay > (3.0 * self.view()).powi(2) {
+                    self.angle = ay.atan2(ax);
+                } else if input.rotate != 0.0 {
+                    // Q or E pressed: a step at once; held past TURN_DELAY, a
+                    // step every so often, at twice TURN_SPEED (the owner,
+                    // 2026-11-20: smooth turning felt awful).
+                    let dir = input.rotate.signum();
+                    if self.turn_held.is_none_or(|(d, _)| d != dir) {
+                        self.angle = (self.angle / step).round() * step + dir * step;
+                        self.turn_held = Some((dir, 0.0));
+                    } else if let Some((_, held)) = self.turn_held.as_mut() {
+                        let every = step / (2.0 * TURN_SPEED);
+                        let before = ((*held - TURN_DELAY) / every).floor().max(-1.0);
+                        *held += dt;
+                        let after = ((*held - TURN_DELAY) / every).floor().max(-1.0);
+                        self.angle += dir * step * (after - before);
+                    }
+                } else {
+                    self.turn_held = None;
+                }
                 let angle = (self.angle / step).round() * step;
                 let free = Pose { mirror: self.mirror, span: 0, kind, x, y, dx: angle.cos(), dy: angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
@@ -1815,6 +1858,18 @@ impl Session {
             None => {}
         }
         self.links = lines;
+    }
+
+    /// How far a - or + steps, `unit` the plain step: Shift ten units, Ctrl a
+    /// hundred, both together all the way (None) - as Surviving Mars's
+    /// amounts.
+    pub(crate) fn step(&self, unit: u32) -> Option<u32> {
+        match self.mods {
+            (true, true) => None,
+            (true, false) => Some(unit * 100),
+            (false, true) => Some(unit * 10),
+            _ => Some(unit),
+        }
     }
 
     /// Frame pixels to a pixel of the setting's size.

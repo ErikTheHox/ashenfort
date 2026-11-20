@@ -2342,15 +2342,9 @@ fn ui_shots(game: Game, args: &Args) {
     session.detail = Some(Cargo::EDIBLE.to_vec());
     snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_food");
     session.detail = None;
-    // The trade panel, with a few standing orders.
-    let _ = session.game.apply(crate::sim::Command::Trade(Cargo::Barrels, 20, 0));
-    let _ = session.game.apply(crate::sim::Command::Trade(Cargo::Coal, u32::MAX, 50));
+    // The trade panel with no trader here.
     session.trading = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade");
-    // A figure being typed: what the town buys coal up to.
-    session.typing = Some((1, Cargo::Coal as u8, "35".to_string()));
-    snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade_typing");
-    session.typing = None;
     session.trading = false;
     // Notices under the top bar: the dead, and a trader.
     session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None });
@@ -2667,6 +2661,41 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(cv) = session.game.caravan.clone().filter(|c| c.camped()) {
         (session.cam.x, session.cam.y) = cv.centre;
         snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "badge_trader");
+        // The trade panel with the trader camped: a deal in the making (a
+        // figure being typed), then struck and under way.
+        session.game.set_stock(Cargo::Tools, 30);
+        session.game.set_stock(Cargo::Barrels, 12);
+        session.game.coin += 200;
+        if let Some(c) = session.game.caravan.as_mut() {
+            for (k, n) in [(3, 40), (4, 4), (8, 30)] {
+                c.wares[k] = c.wares[k].max(n);
+            }
+            c.rare = vec![2, 0, 0, 1, 0];
+        }
+        session.trading = true;
+        for (cargo, n) in [(Cargo::Tools, 10), (Cargo::Barrels, 6)] {
+            session.trade_draft.sell[cargo as usize] = n;
+        }
+        for (cargo, n) in [(Cargo::Coal, 20), (Cargo::Swords, 2)] {
+            session.trade_draft.buy[cargo as usize] = n;
+        }
+        session.trade_draft.rare[0] = 1;
+        session.typing = Some((1, Cargo::Coal as u8, "2".to_string()));
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade_draft");
+        session.typing = None;
+        let deal = crate::sim::Command::Deal(vec![(Cargo::Tools, 10), (Cargo::Barrels, 6)], vec![(Cargo::Coal, 20), (Cargo::Swords, 2)], vec![(0, 1)]);
+        let struck = session.game.apply(deal);
+        if let Err(why) = &struck {
+            println!("  the deal was refused: {why}");
+        }
+        if struck.is_ok() {
+            session.trade_draft = crate::ui::TradeDraft::default();
+            for _ in 0..DAY_TICKS / 16 {
+                session.game.tick();
+            }
+            snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade_deal");
+        }
+        session.trading = false;
         for _ in 0..TRADER_STAY / 2 {
             session.game.tick();
         }

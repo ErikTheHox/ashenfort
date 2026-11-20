@@ -44,6 +44,20 @@ its takes `NAME_1.ogg`, `NAME_2.ogg` in turn, its loudness varied by up to 1 dB 
 4%. `build.rs` lists whatever Ogg files there are (`$OUT_DIR/sounds.rs`, `include_bytes!`), so
 the game builds with any or none of them; a test checks each reads and each noise has a take.
 
+**The town's sounds** (2026-11-20, the research's five recommendations; `audio-plan.md`): no
+bed of voices or steps. `BEDS` are the forest by day and night, the river, the rain and two
+murmurs, `amb_crowd_small` (a few voices) and `amb_crowd` (many), each at `BED_DB` by its place
+(birds -6, night -12, river and rain 0, murmurs -14 and -16: under the music, lower than the old
+town beds). `crowd_on_screen` counts villagers out and in sight within `CROWD_REACH` of a market,
+tavern or town hall: the few-voiced bed rises to full at `CROWD_FEW`, the many-voiced one from
+there to `CROWD_MANY` - more voices, not a louder one; zoomed out only faintly (1/view, at least
+a fifth), at night half, in winter 0.6, in rain down to 0.4. Single sounds of what is seen doing
+something: a cart rolling (the moving one with a cart nearest the middle, `horse_cart` for a horse
+cart) every `CART_GAP` to twice that, and a door shut as one goes in (`State::Home` since the last
+look, `Audio::indoors`) every `DOOR_GAP` to twice that - both zoomed in a little (view 2 at most),
+gaps doubled at night, muffled by rain and winter; four takes each, pitch and loudness varied by
+`play_on`. The crowd beds were low-passed at 2.2 kHz (twice) after generation, to sound far off.
+
 **The music follows the war** (2026-11-19). Once a second `Audio::life` asks `Game::war(300.0)`
 (`sim/dead.rs`): `Battle` while any of the dead stands within about 300 px of a building or a
 soldier (a grid of 64 px cells, each building's and soldier's neighbourhood marked), `Threat`
@@ -945,19 +959,18 @@ the window says when it has come (`Session::trader_seen`) and shows it on the to
 
 **The trading post** (`Kind::TradingPost`): a store whose `store_room` is `TRADE_YARD` for the
 goods in `TRADE_SELLS` and `TRADE_BUYS`, nothing else. `Game::trading_post` finds the first built.
-Every 20 ticks (unless the caravan is camped, when `trade` does it) `gather_for_sale` sets its
-policy and flow - `Pull` while it holds less than the town's surplus (`has`, stores and hands, past
-`trade_keep`), `Keep` once it holds it, `Empty` for the rest - straight onto `flow` too, as
-`plan_flows` knows only `STORE_KINDS` and refreshes now and then. `set_out` tries `post_ground`
+Every 20 ticks `gather_for_sale` sets its policy and flow - `Pull` while it holds less of a good
+than the deal still has to be brought (`Deal::sell`), `Keep` once it holds that, `Empty` for the
+rest (all, with no deal) - straight onto `flow` too, as `plan_flows` knows only `STORE_KINDS` and
+refreshes now and then. `set_out` tries `post_ground`
 first: rings round the post from just clear of it out to `POST_REACH` further, nearest first, that
 pass `open_ring` and can be driven to straight from the nearest point of the road in. With a post
 the camp sets out no yard; `trade` uses the post.
 
 **Rarer things** (`trader::Rare`, `RARES`: horse, mercenary, seed of hemp, hops, barley):
 `Caravan::rare` is drawn at setting out (`RARE_CHANCE`, `RARE_LOAD`; seed only while
-`Game::seeds` lacks it); `Game::trade_rare` holds the orders. In `trade`: horses up to the order
-(`Game::horses`) via `stable_horse` from the camp's middle; mercenaries up to the order (soldiers
-with `stay`) via `war::sign_mercenaries` - new soldiers at the camp, `merc`, `stay =
+`Game::seeds` lacks it); they are bought in a deal (`Deal::rare`). Handed over in `trade`: a
+horse via `stable_horse` from the camp's middle; a mercenary via `war::sign_mercenaries` - a new soldier at the camp, `merc`, `stay =
 Some(raids_sent)`, leather, a full quiver, into a garrison with room - who are paid nothing a day
 (`Soldier::pay`) and leave at their garrison only once `raids_sent` has passed `stay` with no dead
 near; seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat,
@@ -978,22 +991,34 @@ in `Game::cart_wrecks` (drawn tipped and dark, gone after `WRECK_DAYS`), each of
 its share, and `lost` grows; leaving, `trader_pairs` drops by `lost` (to one at least) instead
 of growing. With every pair wrecked in camp, it leaves at once.
 
-**Trading** (`trader.rs`, `ui/army.rs` `trade_panel`): `Command::Trade(cargo, keep, buy)` sets
-`Game::trade_keep` (u32::MAX: sell none) and `trade_buy` (0: none) for the goods in
-`TRADE_SELLS` / `TRADE_BUYS`, buy never above keep. On camping, the caravan sets out a
-`SmallYard` in its ring with `Building::trade` set: its `room` is `TRADE_YARD` of any good (the
-flow refresh in `haul.rs` lets it pull and send goods its kind has no room for). Every 20 ticks while camped
-`trade` runs: what the town has of a good counts its stores and what is being carried (`n.carry`);
-of each sold good, the yard's goods past `trade_keep` are `take`n and paid at `PRICE`; of each
-bought good, up to `trade_buy` less what the town has, as far as its `wares` and the gold go, is
-`put` in the yard and paid at `trader_price`; the yard's `policy` is set to `Pull` for goods to
-sell (the town holds more outside the yard than it keeps) and `Empty` for the rest, so
-`plan_hauls` carries goods there and away with no new hauling code. `Caravan::traded` counts both
-ways; on leaving, `trader_pairs` grows or shrinks (`TRADE_GROW`, `TRADE_SHRINK`). The yard's
-policy turns all `Empty` when it leaves, and once empty it is bulldozed; a yard still standing
-when the next comes loses its flag (the town's to empty). The trade panel is an `ArmyPanel`
-(`ArmyAct::Keep`, `Buy`; `Look::Small`), opened by the top bar's gold (`Session::trading`, `Esc`
-closes it).
+**Trading** (`trader.rs`, `ui/army.rs` `trade_panel`; since 2026-11-20 by deals):
+`Command::Deal(sell, buy, rare)` (`Game::strike_deal`) needs the caravan camped and no open
+`Game::deal`; it checks each sold good is in `TRADE_SELLS` and the town `has` it (stores and
+hands), each bought one is left in `Caravan::wares` / `rare` (seed only while unknown), and
+the gold covers `cost - worth` (`deal_worth`: `PRICE` for what is sold, `trader_price` and
+`RARE_PRICE` for what is bought). That is paid at once and becomes `Deal::credit`; the bought
+amounts are taken out of `wares` / `rare` into `Deal::buy` / `rare`. On camping, the caravan sets
+out a `SmallYard` in its ring with `Building::trade` set (`TRADE_YARD` of any good; the flow
+refresh in `haul.rs` lets it pull and send goods its kind has no room for) - or uses the trading
+post. Every 20 ticks while camped `trade` runs: of each sold good the yard holds, up to
+`Deal::sell` is `take`n, moved to `sold` and credited at `PRICE`; then, while the dearest item
+still to hand over (`buy` at `trader_price`, `rare` at `RARE_PRICE`) costs no more than the
+credit, one is handed over - `put` in the yard, or a horse, mercenary or seed as above - and its
+price comes off the credit (a dearer one waiting blocks the cheaper); once `buy` and `rare` are
+all 0 the credit is paid into `Game::coin`. `gather_for_sale` sets the yard `Pull` for what is
+still to be brought and `Empty` for the rest, so `plan_hauls` carries goods there and away with
+no new hauling code. In `keep_caravan` a camped caravan with an open deal leaves at `leaves +
+TRADER_WAIT` (3 hours), not at `leaves` by day; `break_trader_camp` refunds the credit and drops
+the deal. `Caravan::traded` counts what is brought and handed over; on leaving, `trader_pairs`
+grows or shrinks (`TRADE_GROW`, `TRADE_SHRINK`). The yard's policy turns all `Empty` when it
+leaves, and once empty it is bulldozed; a yard still standing when the next comes loses its flag
+(the town's to empty). The trade panel is an `ArmyPanel`: `Session::trade_draft` (`TradeDraft`)
+holds the figures, set by `ArmyAct::Sell`, `Buy`, `Rare` (one at a time) or typed
+(`ArmyAct::Type`, `Session::typing`, `set_trade` clamps to `draft_most`); a step is one, ten with
+Shift, a hundred with Ctrl, all the way with both (`Session::mods`, `Session::step`; a company's
+hire size 5/10/25/all, a card's workers 1/all); `ArmyAct::Accept`
+sends `Command::Deal` from `draft_lists`; `Look::Off` is a grey plank. Opened by the top bar's
+gold, the trader's camp or the trading post (`Session::trading`, `Esc` closes it).
 
 **Tent cities** (`sim/tents.rs`): `Game::tent_cities`, each a centre, its `CampFire` once laid and
 `CAMP_RING` places (`Place`: the tent once pitched, sleepers, the last night slept, by

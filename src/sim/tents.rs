@@ -200,8 +200,8 @@ impl Game {
         }
     }
 
-    /// A new tent city: the first open ground going out from the town hall a
-    /// way round at a time, beyond the town's last home that way (and
+    /// A new tent city: the nearest open ground to the town hall, every way
+    /// round, beyond the town's last home that way (and
     /// TENT_CITY_CLEAR past it; a mill or mine out on its own is no edge), with nothing of the town within
     /// TENT_CITY_CLEAR (nothing built, sown or fenced), off any farm's land,
     /// and room for its fire and most of its tents. An empty city's record
@@ -222,13 +222,17 @@ impl Game {
         };
         let start = hash2(self.clock.day(), self.tent_cities.len() as u32, 0x7E) as usize;
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x - cx, b.pose.y - cy)).collect();
+        // Every way round looked at, the nearest open ground to the hall
+        // taken (since 2026-11-20, the owner's: a city far out across a
+        // forest before; the first way that had room was taken).
+        let mut best: Option<(f32, TentCity)> = None;
         for j in 0..16 {
             let (ux, uy) = ROUND[(start + j * 7) % 16];
             // The town's edge that way: its furthest home within an eighth
             // of the way round either side.
             let edge = homes.iter().filter(|&&(dx, dy)| dx * ux + dy * uy > 0.7 * dx.hypot(dy)).map(|&(dx, dy)| dx.hypot(dy)).fold(0.0, f32::max);
             let mut r = TENT_CITY_FROM.max(edge + TENT_CITY_CLEAR);
-            while r < TENT_CITY_REACH {
+            while r < TENT_CITY_REACH.min(best.as_ref().map_or(f32::MAX, |b| b.0)) {
                 let at = ((cx + ux * r).floor() + 0.5, (cy + uy * r).floor() + 0.5);
                 r += 8.0;
                 let crowded = self.tent_cities.iter().any(|c| !c.empty() && (c.centre.0 - at.0).hypot(c.centre.1 - at.1) < 3.0 * CAMP_RING_R);
@@ -239,19 +243,21 @@ impl Game {
                 if !self.pitchable(&city.fire_pose()) || (0..CAMP_RING).filter(|&k| self.pitchable(&city.pose(k))).count() < CAMP_RING / 2 + 1 {
                     continue;
                 }
-                return Some(match self.tent_cities.iter().position(|c| c.empty() && c.fire.is_none()) {
-                    Some(i) => {
-                        self.tent_cities[i] = city;
-                        i
-                    }
-                    None => {
-                        self.tent_cities.push(city);
-                        self.tent_cities.len() - 1
-                    }
-                });
+                best = Some((r - 8.0, city));
+                break;
             }
         }
-        None
+        let (_, city) = best?;
+        Some(match self.tent_cities.iter().position(|c| c.empty() && c.fire.is_none()) {
+            Some(i) => {
+                self.tent_cities[i] = city;
+                i
+            }
+            None => {
+                self.tent_cities.push(city);
+                self.tent_cities.len() - 1
+            }
+        })
     }
 
     /// Can a tent or fire go here: open ground with nothing on it - no
