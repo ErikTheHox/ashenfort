@@ -2435,6 +2435,15 @@ make traders stay atleast 4days
 2026-11-20 19:33 UTC
 soddy  i might have stoped you
 
+2026-11-20 19:50 UTC
+I have a tannery 0/2 workers i see 40 hides in the global inventory i have 85 unemployed how can this be possible, it should not be possible yes i have 24 leather and a popolation of 271
+
+2026-11-20 19:51 UTC
+need any other info?
+
+Answered:
+  Tannery: Tan all hides (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2835,4 +2844,5 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-20 19:46 UTC  PR #229: The trader stays four days, its people with it
 2026-11-20 19:54 UTC  PR #231: A click does not turn a house: drag-aim only on a real drag of the mouse
 2026-11-20 19:55 UTC  PR #233: Menu hover marks buildings; food lasts N days
+2026-11-20 20:02 UTC  PR #234: The tannery tans every hide while there is room for the leather
 2026-11-20 20:10 UTC  PR #235: A clicked villager says what they do and why
