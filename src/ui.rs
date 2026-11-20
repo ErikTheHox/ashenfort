@@ -2221,7 +2221,7 @@ impl Session {
     /// world every MINIMAP_TICKS - water, forest, buildings, worn roads,
     /// rock, grass - and the screen's view on it as a pale box.
     fn draw_minimap(&self, frame: &mut Frame, (x, y, w, h): (i32, i32, i32, i32)) {
-        art::button_box(frame, x - 3, y - 3, w + 6, h + 6, art::Tone::Pressed);
+        art::board(frame, x - 5, y - 5, w + 10, h + 10, 3, art::pal::PANEL_DARK);
         let d = frame.detail as i32;
         let (fw, fh) = (w * d, h * d);
         let wld = &self.game.world;
@@ -2906,7 +2906,7 @@ impl Session {
         let date_w = text_width("Y00 AUT 00 00:00");
         let (px, ..) = speed_button(fw, 0);
         let clock_x = px - 6 - date_w - 8;
-        art::button_box(frame, clock_x, 2, fw - 4 - PLAQUE_H - clock_x, PLAQUE_H, art::Tone::Pressed);
+        art::plaque(frame, clock_x, 2, fw - 4 - PLAQUE_H - clock_x, PLAQUE_H);
         // The settings' gear, a plank of its own at the far right.
         let (gx, gy, gw, gh) = gear_button(fw);
         let lit = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
@@ -2941,7 +2941,7 @@ impl Session {
             if shown == 0 {
                 break;
             }
-            art::button_box(frame, x, 2, w, PLAQUE_H, art::Tone::Pressed);
+            art::plaque(frame, x, 2, w, PLAQUE_H);
             let mut ix = x + 8;
             for (pic, label, colour, item_tip) in items.iter().take(shown) {
                 let iy = 2 + (PLAQUE_H - art::TOP_ICON) / 2;
@@ -3011,7 +3011,7 @@ impl Session {
             // A dark plank panel just behind the tabs, centred.
             let t = layouts[1];
             let (left, right) = (t.x - 4, t.x + t.per_row * (t.w + 2) - 2 + 4);
-            art::button_box(frame, left, t.y - 4, right - left, fh - t.y + 4, art::Tone::Pressed);
+            art::plaque(frame, left, t.y - 4, right - left, fh - t.y + 4);
         }
         for (r, row) in rows.iter().enumerate() {
             for (i, (label, button)) in row.iter().enumerate() {

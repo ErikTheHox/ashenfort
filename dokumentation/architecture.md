@@ -1366,7 +1366,8 @@ recess: fields, bars' grooves, a workshop's recipe band), and the widgets: `slid
 `warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
 menu's two ways out ask first (`menu::Confirm`, `Page::Confirm`); the notices under the top bar
-are toasts (the card wood, a sign, the words, a cross); the war and town panels' steppers, fields,
+are toasts (the card wood, a sign, the words, a cross); the HUD's top bar, clock and build menu board are `art::plaque`s (a gold rim lit on its top
+and left round a dark inset, gold corner studs) and the minimap sits in a `board`; the war and town panels' steppers, fields,
 rules and sliders use the same pieces (`ui/army.rs`). All writing is cream on the wood
 (`ui::INK` = `pal::TEXT`, titles in `pal::ACCENT`). `--scenario style` draws every piece in
 every state on one sheet. Pictures - goods, buildings, signs, tabs - are still PixelLab's

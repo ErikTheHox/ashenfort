@@ -15,7 +15,9 @@ wood everywhere, all four phases, the 5x7 font kept):
    confirmation before quitting; notices as toasts; the stepper; a dropdown
    (the pixel size) - built.
 3. The HUD in the new trim (its layout was built from the owner's first
-   mock-up, PR #194).
+   mock-up, PR #194): the top bar's figures and the clock on inset plaques
+   with a gold rim (`art::plaque`), the build menu's board likewise, the
+   minimap in a framed board with gold corners - built.
 4. Status badges.
 
 ## Before: oak, iron and parchment (2026-11-17)
