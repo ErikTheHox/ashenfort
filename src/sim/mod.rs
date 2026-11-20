@@ -2491,10 +2491,17 @@ impl Game {
                 // A wheat farm grows potatoes too, on the side behind the barn.
                 sweep.second = (choice == WHEAT).then_some((POTATO, -b.pose.dx, -b.pose.dy));
             }
-            // Every farm keeps animals. One that grows a crop has a pen at
-            // the side of the barn, away from the silo and standing clear of
-            // the barn, so the fields flow around it; one that lives by its
-            // animals fences the whole pasture around it.
+            // A farm that grows a crop keeps no animals and no pen (since
+            // 2026-11-20 - its side pen stood where it would, houses or
+            // not); one that lives by its animals fences the whole pasture
+            // around it.
+            if sweep.crop < CATTLE {
+                if sweep.has_fence() || sweep.fencing() {
+                    sweep.unfence(&mut self.world);
+                }
+                calendars.push((i, land));
+                continue;
+            }
             let p = &b.pose;
             let pen = SIDE_PEN_RADIUS + (hash2(i as u32, 0, 91) % SIDE_PEN_SPREAD) as f32;
             let (px, py) = p.world(-(9.5 + pen), -1.0);
@@ -2528,7 +2535,7 @@ impl Game {
             if sweep.ring_at != want {
                 sweep.unfence(&mut self.world);
                 sweep.animals = if sweep.crop >= CATTLE { sweep.crop } else { CATTLE };
-                sweep.begin_fence(want.0, want.1, want.2, gate);
+                sweep.begin_fence(want.0, want.1, want.2, gate, &self.world, &b.pose);
                 continue;
             }
             // Every farm grows a crop, those that keep animals too.

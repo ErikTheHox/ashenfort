@@ -18,7 +18,7 @@ with your session's id while you work on it, and strike it through (with the PR)
    scattered - as Banished does.
 9. **A building's card:** what it made yesterday and over the past year.
 10. **A pig farm**, for meat and hides.
-11. **Farms:** no horse pen.
+11. ~~**Farms:** no horse pen.~~ (2026-11-20)
 12. **Animal farms' cards:** the pen's stock - how many animals, and the most it holds.
 13. **Top bar:** the "no work" icon a hammer (like the forester's wood), named "Available workers".
 14. **Clay pit:** square, with two work buildings at its side.
@@ -29,8 +29,8 @@ with your session's id while you work on it, and strike it through (with the PR)
     without picking the trader out.
 17. **The trade window:** two columns, sell and buy; each good with `-` and `+` buttons as the
     garrison's hire size has, and a field to type the amount in.
-18. **Animal pens** cannot be placed over buildings: placing a farm, its pen may today land on a
-    standing house.
+18. ~~**Animal pens** cannot be placed over buildings: placing a farm, its pen may today land on a
+    standing house.~~ (2026-11-20)
 19. **Water and wells:** water no longer a good, and nobody works at a well - a strange building,
     little used.
 20. **The menus** as the owner's mock-up (2026-11-19): top bar of goods plaques, play/speed/date

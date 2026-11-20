@@ -238,8 +238,8 @@ pub const HOMELESS_PEOPLE: usize = 20;
 pub const WAGON_GROUP: u32 = 6;
 /// A group of HORSE_GROUP or more leads a second horse in besides.
 pub const HORSE_GROUP: u32 = 10;
-/// A farm keeps up to FARM_HORSES spare horses in its pen.
-pub const FARM_HORSES: u8 = 2;
+/// A farm keeps up to FARM_HORSES spare horses (none since 2026-11-20: farms have no pen for them).
+pub const FARM_HORSES: u8 = 0;
 pub const WAGON_FOOD: u32 = 60;
 /// Nobody walks the roads by night: whoever is still more than CAMP_FAR from
 /// the town hall at bedtime makes camp - a fire, and a tent for every two -

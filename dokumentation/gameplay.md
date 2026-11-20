@@ -660,8 +660,8 @@ A new mine's first work is clearing the ground for its horse gin and pen: until 
 there, its miners fell trees instead of digging, and the trees are wood for the village.
 
 Every horse belongs somewhere: to a mine, to a horse farm, to a war stable's riders, or - one
-that came with settlers - to the nearest horse farm, else a farm with room in its pen (a farm
-keeps up to two spare horses, grazing in its pen), else a logistics center, else the town
+that came with settlers - to the nearest horse farm, else a logistics center (farms kept two in a pen
+by the barn until 2026-11-20; no longer), else the town
 hall. Each morning a
 mine short of its pair is sent a horse, from the nearest horse farm with more than its breeding
 pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
@@ -822,6 +822,13 @@ on. As a farm's field is large, villagers found another farm for every 40 of the
 A crop is sown pixel by pixel, and each pixel grows on its own through visible stages, so a
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.
 What still stands in winter dies.
+
+## Farm pens
+
+A farm that grows a crop keeps no animals and no pen (since 2026-11-20; before, a pen by the
+barn with a few cattle and spare horses, put up wherever it fell - on a house too). A farm that
+lives by its animals fences its pasture round the barn; each way out the fence stops 3 px short
+of the first building in its way, so it never closes round a house or a workshop.
 
 ## Workers help build
 
