@@ -384,6 +384,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 159. A hauler weighs a load by the most wanted for the walk: ten wood 30 px further before one wood near, five near before ten far off, more for a cart.
 160. The status overlay (R held) counts two houses on fire in its strip; a click on the count takes the view to one and then the other; a click on a sign opens its card (`tests/menus.rs`).
 161. Tab with R held goes through the status overlay's layers and round again; without R it opens the town screen (`tests/menus.rs`).
+162. People keep to the road there is: an L of road from the hall round to the houses - no more than one walker in 25 off it across the corner (8% before 2026-11-20), and the road stays worn. (With it: a forester never chops in the other hut's area; a hunter's list holds only spots under trees as they stood when claimed.)
 
 ## Measured performance
 

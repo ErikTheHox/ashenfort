@@ -2,11 +2,13 @@
 //! path smoothing.
 //!
 //! Costs fall as ground wears, which is the feedback that turns foot traffic
-//! into roads. Three things keep the result from locking into grid staircases:
-//! wear is blurred across cells four either way before it becomes a cost (nearby
-//! trails merge into one), worn ground is at most about three times as cheap as
-//! grass (no absurd detours), and grid paths are replaced by straight chords
-//! wherever the chord costs at most a little more. A bridge costs ten times
+//! into roads. Since 2026-11-20 people keep to the roads there are rather
+//! than wear new straight ones: a cell's own wear counts in full (a road is
+//! as cheap as it is worn; the blur over the cells four either way only
+//! helps ground near a trail, so nearby trails still merge), worn ground is
+//! five times as cheap as grass, wear off the roads builds at a quarter of
+//! the rate, and packed road fades only slowly. Grid paths are replaced by
+//! straight chords wherever the chord costs at most a little more. A bridge costs ten times
 //! ordinary ground, so it is crossed only when the water must be.
 
 use crate::config::*;
@@ -140,10 +142,15 @@ fn cell_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize) -> u8 {
             weight += k;
         }
     }
-    let w = (sum / weight).min(WEAR_FULL_ROAD);
+    // (A cell's own wear counts in full: a road is as cheap as it is worn,
+    // and the grass beside it does not share in that - so a corner of the
+    // road is not cut short. The blur only helps ground near a trail.)
+    let own = wear[cy * n + cx] as u32;
+    let w = own.max(sum / weight).min(WEAR_FULL_ROAD);
     let mut c = b - b.saturating_sub(COST_ROAD) * w / WEAR_FULL_ROAD;
-    // A touch of fixed noise keeps paths from running ruler-straight.
-    c = c * (97 + hash2(cx as u32, cy as u32, 11) % 7) / 100;
+    // A touch of fixed noise keeps paths from running ruler-straight
+    // (rounded, so a road's low cost is not floored away).
+    c = (c * (97 + hash2(cx as u32, cy as u32, 11) % 7) + 50) / 100;
     // Keep people from scraping along walls.
     if beside_wall {
         c += 5;
