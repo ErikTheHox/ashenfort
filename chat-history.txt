@@ -2752,3 +2752,4 @@ Answered:
 2026-11-20 19:06 UTC  PR #221: Key bindings: two keys an action - X or Delete removes a building
 2026-11-20 19:09 UTC  PR #222: Trader first comes in autumn
 2026-11-20 19:12 UTC  PR #223: Build menu: the carpenter under INDUSTRY, after the smithy
+2026-11-20 19:27 UTC  PR #225: Kept ground: tavern yard, trading post ring; rounder clay pit

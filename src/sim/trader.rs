@@ -394,6 +394,18 @@ impl Game {
     /// the path, and the ring's middle.
     fn post_ground(&self, path: &[(f32, f32)], post: u16, radius: f32) -> Option<(usize, (f32, f32))> {
         let p = self.buildings[post as usize].as_ref()?.pose;
+        // Its own ring first (since 2026-11-20): kept clear for the largest
+        // caravan, so any caravan camps there, while it can be driven to.
+        // (From the nearest point of the road it can be driven straight
+        // from - the shed may stand in the way from the nearest.)
+        let ring = p.post_ring();
+        let mut ks: Vec<usize> = (1..path.len()).collect();
+        ks.sort_by(|&a, &b| (path[a].0 - ring.0).hypot(path[a].1 - ring.1).total_cmp(&(path[b].0 - ring.0).hypot(path[b].1 - ring.1)));
+        if radius <= POST_RING
+            && let Some(k) = ks.into_iter().take(40).find(|&k| self.clear_walk(path[k], ring))
+        {
+            return Some((k, ring));
+        }
         let near = p.kind.radius() + radius + CARAVAN_CLEAR + 2.0;
         let mut spots: Vec<(f32, (usize, (f32, f32)))> = (0..=(POST_REACH / 15.0) as usize)
             .flat_map(|k| ROUND.iter().map(move |&(ux, uy)| (near + k as f32 * 15.0, ux, uy)))

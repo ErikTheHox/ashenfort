@@ -3261,6 +3261,23 @@ fn a_foresters_site_is_built_first() {
     assert!(progress(&game, hut) > 0 && progress(&game, near) == 0, "the forester's hut is begun first (hut {}, barn {})", progress(&game, hut), progress(&game, near));
 }
 
+/// A tavern keeps its drinking yard, a trading post its ring for the
+/// largest caravan: no house goes up on either (the owner, 2026-11-20).
+#[test]
+fn a_tavern_and_a_trading_post_keep_their_ground() {
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let tavern = pose(Kind::Tavern, 250.0, 150.0, 0.0, 1.0);
+    game.place_built(tavern).unwrap();
+    let yard = tavern.world(10.0, tavern.front() + 8.0);
+    assert!(game.check_place(&pose(Kind::House, yard.0, yard.1, 0.0, 1.0)).is_err(), "not on the tavern's tables");
+    let post = pose(Kind::TradingPost, 250.0, 300.0, 0.0, -1.0);
+    game.place_built(post).unwrap();
+    let ring = post.post_ring();
+    assert!(game.check_place(&pose(Kind::House, ring.0 + 20.0, ring.1, 0.0, 1.0)).is_err(), "not in the trader's ring");
+    assert!(game.check_place(&pose(Kind::House, ring.0 + POST_RING + 20.0, ring.1, 0.0, 1.0)).is_ok(), "beside it, yes");
+}
+
 /// A hay cutter's mowers cut the open grass round it while the horses want
 /// more hay than the stores hold, and the hay is carried to the stores
 /// (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).
