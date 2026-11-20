@@ -332,11 +332,12 @@ pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 // --- The trader ------------------------------------------------------------------
 /// A trader's caravan (`sim::trader`) first comes on day TRADER_FIRST_DAY,
 /// then TRADER_DAYS after it last left, never in winter, setting out of a
-/// morning; it stays TRADER_STAY ticks (a day) and sets off home by day.
+/// morning; it stays TRADER_STAY ticks (four days since 2026-11-20, the
+/// owner's; a day before) and sets off home by day.
 /// (The first day of autumn since 2026-11-20, the owner's; day 3 before.)
 pub const TRADER_FIRST_DAY: u32 = 2 * SEASON_DAYS;
 pub const TRADER_DAYS: u32 = 6;
-pub const TRADER_STAY: u64 = DAY_TICKS as u64;
+pub const TRADER_STAY: u64 = 4 * DAY_TICKS as u64;
 /// A deal still under way when its time is up: it waits for it up to
 /// TRADER_WAIT more (three hours).
 pub const TRADER_WAIT: u64 = DAY_TICKS as u64 / 8;

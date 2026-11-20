@@ -2318,8 +2318,9 @@ fn groups_near_each_other_camp_together() {
 /// The trader: on the day due, of a morning, a caravan of three horse carts,
 /// each pulling a wagon, drives in by a road and camps in a ring of its
 /// wagons on open ground outside the town, a fire and tents inside, its
-/// people off to the village; a day on it drives out the way it came, the
-/// camp struck, and the next is due TRADER_DAYS later. No cart ever moves
+/// people off to the village, lodging there for its stay (TRADER_STAY, four
+/// days); then it drives out the way it came, the camp struck, and the next
+/// is due TRADER_DAYS later. No cart ever moves
 /// more than a horse cart's step in a tick.
 #[test]
 fn a_trader_comes_camps_and_goes() {
@@ -2337,8 +2338,8 @@ fn a_trader_comes_camps_and_goes() {
     let (mut camped, mut came, mut jump, mut camp) = (false, false, 0.0f32, (0.0, 0.0, 0.0));
     // (The most villagers seen, and guests: the settlers and the trader's
     // people come in over a few ticks.)
-    let (mut most, mut most_guests) = (0, 0);
-    for _ in 0..3 * DAY_TICKS {
+    let (mut most, mut most_guests, mut late_guests, mut camped_at, mut came_folk) = (0, 0, 0, 0, 0);
+    for _ in 0..(TRADER_STAY / DAY_TICKS as u64 + 2) as u32 * DAY_TICKS {
         game.tick();
         most = most.max(game.npcs.len());
         most_guests = most_guests.max(game.guests());
@@ -2356,8 +2357,15 @@ fn a_trader_comes_camps_and_goes() {
             continue;
         };
         came = true;
+        // (Two days into its stay, its people are still about: none of them
+        // on the road out.)
+        if camped && game.clock.tick == camped_at + 2 * DAY_TICKS as u64 {
+            let folk = |going: bool| game.npcs.iter().filter(|n| n.party == c.folk && (!going || n.state == final_defense::sim::npc::State::Leave)).count();
+            late_guests = if folk(true) == 0 { folk(false) } else { 0 };
+        }
         if c.camped() && !camped {
-            (camped, camp) = (true, (c.centre.0, c.centre.1, c.radius));
+            (camped, camp, camped_at) = (true, (c.centre.0, c.centre.1, c.radius), game.clock.tick);
+            came_folk = game.npcs.iter().filter(|n| n.party == c.folk).count();
             assert_eq!(c.pairs, CARAVAN_PAIRS_FIRST);
             let away = (c.centre.0 - 1024.0).hypot(c.centre.1 - 1024.0);
             assert!(away > c.radius + CARAVAN_CLEAR, "outside the town: {away:.0} px from the hall");
@@ -2370,6 +2378,7 @@ fn a_trader_comes_camps_and_goes() {
     assert!(camped, "it camped");
     assert!(most_guests >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village: {most_guests} guests at most, {guests} before");
     assert!(most >= people + (CARAVAN_PAIRS_FIRST as u32 * (1 + CARAVAN_SETTLERS)) as usize, "and settlers with it: {most} of {people}");
+    assert!(came_folk > 0 && late_guests == came_folk, "its people stay while it does: {late_guests} of {came_folk} about two days in, none leaving");
     assert!(game.caravan.is_none() && game.trader_visits == 1, "and drove off");
     // (Its yard, empty, is taken down soon after.)
     run(&mut game, 200);
@@ -2409,11 +2418,13 @@ fn the_trader_deals() {
     assert_eq!(game.coin, coin - cost.saturating_sub(worth), "what is bought over what is sold, paid at once");
     assert_eq!(game.caravan.as_ref().unwrap().wares[k], 20, "the coal set aside for the town");
     assert!(game.apply(Command::Deal(vec![], vec![(Cargo::Coal, 1)], vec![])).is_err(), "one deal at a time");
-    // (Gold changes as the day turns are taxes; any other, the deal and beds.)
+    // (Gold changes as the day turns are taxes - over a four-day stay, four
+    // of them; any other, the deal and beds.)
     let (mut traded, mut day, mut last, mut yard) = (game.coin as i64 - coin as i64, game.clock.day(), game.coin, None);
-    for _ in 0..3 * DAY_TICKS {
+    for _ in 0..(TRADER_STAY / DAY_TICKS as u64 + 2) as u32 * DAY_TICKS {
         game.tick();
-        if game.clock.day() == day {
+        // (The taxes land a tick after the day turns.)
+        if game.clock.day() == day && game.clock.tick % DAY_TICKS as u64 > 1 {
             traded += game.coin as i64 - last as i64;
         }
         (day, last) = (game.clock.day(), game.coin);

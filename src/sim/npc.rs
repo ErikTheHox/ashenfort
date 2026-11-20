@@ -2752,8 +2752,9 @@ impl Game {
             State::ToStore | State::Arrive => {
                 n.at = n.dest;
                 if n.state == State::Arrive && n.guest {
-                    // A night's rest, then on.
-                    n.leave_day = day + 1;
+                    // A night's rest, then on - the trader's people on the
+                    // day it leaves, lodging at the tavern till then.
+                    n.leave_day = self.caravan.as_ref().filter(|c| c.leaves > 0 && c.folk == n.party).map_or(day + 1, |c| (c.leaves / DAY_TICKS as u64) as u32);
                     self.visitors += 1;
                 } else if n.state == State::Arrive {
                     self.arrived += 1;

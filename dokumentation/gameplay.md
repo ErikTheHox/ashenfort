@@ -1140,8 +1140,9 @@ where the dead come (their next raid's side) - the other side of the map: three
   settlers first fell them - a road camp held there by day too - and only then go on; the fire
   and tents go up once their ground is clear. What it brings to sell is by chance: each kind of its
   goods two times in three, half to half again its usual load for each horse cart. A notice says it has come, and while it is about the top
-  bar shows it (its carts; pointing at it, how long it stays; a click shows it). After a day it
-  drives out of its ring and back down its road by day, the camp struck. The dead go for its
+  bar shows it (its carts; pointing at it, how long it stays; a click shows it). After four days
+  (one before 2026-11-20) it drives out of its ring and back down its road by day, the camp
+  struck; its people stay at the tavern for as long, and leave on that day. The dead go for its
   horse carts as for villagers, on the road or in camp: six blows (a giant's count three) wreck
   one - it lies tipped over where it stood for six days, its horse bolted, its share of the goods
   lost - and the next caravan is a horse cart smaller for each wrecked (down to one); with every
