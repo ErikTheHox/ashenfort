@@ -187,8 +187,15 @@ pub const MINIMAP: i32 = 94;
 /// The town hall's house on the minimap, in UI pixels.
 pub const MINIMAP_HOME: i32 = 9;
 /// A trading post's ring before it: room for the largest caravan to camp
-/// (CARAVAN_PAIRS_MAX pairs: CARAVAN_PAIRS_MAX x CARAVAN_GAP / 6.2 + 2), marked with stones.
+/// (CARAVAN_PAIRS_MAX pairs: CARAVAN_PAIRS_MAX x CARAVAN_GAP / 6.2 + 2).
+/// Since 2026-11-20 (the owner) the ring is the post's own compound, the
+/// trader's permanent ground: fenced POST_FENCE from its middle (clear of
+/// the largest caravan's wagons), a wagon gate POST_GATE either side of
+/// the middle of its far side, and open either side of the shed for people
+/// on foot; the trader's fire and two tents stand in it for good.
 pub const POST_RING: f32 = CARAVAN_PAIRS_MAX as f32 * CARAVAN_GAP / 6.2 + 2.0;
+pub const POST_FENCE: f32 = POST_RING + 6.0;
+pub const POST_GATE: f32 = 12.0;
 pub const MINIMAP_TICKS: u64 = 40;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.

@@ -855,7 +855,7 @@ impl Kind {
             Kind::StoneWall => 7680,
             Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::Storehouse => 4800,
-            Kind::TradingPost => 6000,
+            Kind::TradingPost => 18000,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -884,7 +884,7 @@ impl Kind {
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             Kind::SmallYard => 4,
             Kind::Storehouse => 12,
-            Kind::TradingPost => 20,
+            Kind::TradingPost => 60,
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
@@ -1341,7 +1341,7 @@ impl Pose {
             Kind::Tavern => u.abs() <= 25.0 && v >= front && v <= front + 16.0,
             Kind::TradingPost => {
                 let (cx, cy) = self.post_ring();
-                (px - cx).hypot(py - cy) <= POST_RING
+                (px - cx).hypot(py - cy) <= POST_FENCE
             }
             _ => false,
         }
@@ -1350,6 +1350,18 @@ impl Pose {
     /// A trading post's ring: its middle, before the shed (radius POST_RING).
     pub fn post_ring(&self) -> (f32, f32) {
         self.world(0.0, self.front() + 3.0 + POST_RING)
+    }
+
+    /// Just outside a trading post's wagon gate, on the far side of its
+    /// ring from the shed: where the caravan turns in.
+    pub fn post_gate(&self) -> (f32, f32) {
+        self.world(0.0, self.front() + 3.0 + POST_RING + POST_FENCE + 8.0)
+    }
+
+    /// How far from its middle a building's ground reaches: its footprint,
+    /// or for a trading post, the far side of its fence.
+    pub fn reach_all(&self) -> f32 {
+        if self.kind == Kind::TradingPost { self.front() + 3.0 + POST_RING + POST_FENCE } else { self.radius() }
     }
 
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
@@ -2352,7 +2364,7 @@ impl Pose {
         }
         // A tavern's yard, a trading post's ring: clear of anything built.
         if reason.is_none() && matches!(self.kind, Kind::Tavern | Kind::TradingPost) {
-            let r = (POST_RING + 40.0) as i32;
+            let r = self.reach_all().max(40.0) as i32 + 2;
             'look: for dy in (-r..=r).step_by(2) {
                 for dx in (-r..=r).step_by(2) {
                     let (x, y) = (self.x as i32 + dx, self.y as i32 + dy);
@@ -2690,7 +2702,9 @@ impl Pose {
                     put(-6.0 + du, front + dv, m);
                 }
             }
-            // Crates either side of its door, and a barrel.
+            // Crates either side of its door, and a barrel; and round its
+            // ring, the trader's ground, a fence: the wagon gate on the far
+            // side, a post either side of it, and open beside the shed.
             Kind::TradingPost => {
                 for u in [-8.0, 4.0, 8.0] {
                     for (du, dv, m) in CRATE {
@@ -2699,6 +2713,18 @@ impl Pose {
                 }
                 for (du, dv, m) in BARREL {
                     put(-4.0 + du, front + dv, m);
+                }
+                let (near, mid) = (self.front() + 3.0, self.front() + 3.0 + POST_RING);
+                let n = (std::f32::consts::TAU * POST_FENCE * 2.0) as u32;
+                for k in 0..n {
+                    let a = k as f32 / n as f32 * std::f32::consts::TAU;
+                    let (u, v) = (a.cos() * POST_FENCE, mid + a.sin() * POST_FENCE);
+                    let far = v > mid;
+                    if v < near || (far && u.abs() < POST_GATE) {
+                        continue;
+                    }
+                    let post = (far && u.abs() < POST_GATE + 1.5) || v < near + 1.5;
+                    put(u, v, if post { M_FRAME } else { C_FENCE });
                 }
             }
             Kind::Warehouse => {

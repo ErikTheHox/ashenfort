@@ -992,6 +992,19 @@ first: rings round the post from just clear of it out to `POST_REACH` further, n
 pass `open_ring` and can be driven to straight from the nearest point of the road in. With a post
 the camp sets out no yard; `trade` uses the post.
 
+Since 2026-11-20 the post is the trader's compound (the owner: a permanent place for the trader).
+Its ring (`Pose::post_ring`, `POST_RING`, room for the largest caravan) is its own ground
+(`Pose::owns` out to `POST_FENCE`), fenced by yard things (`Pose::yard`: `C_FENCE`, which
+walkers and `clear_line` do not cross) all round but the wagon gate (`POST_GATE` either side of
+the far side's middle) and beside the shed, where people on foot go in. `Pose::reach_all` is its
+reach to the far side of the fence, for `rebuild_nav_around` and `can_place`. On `finish` the trees
+left in the ring are felled and `pitch_post_camp` sets the trader's fire and two tents in it for good
+(`trader::camp_poses`, where `pitch_trader_camp` would pitch them, so a caravan pitches no more;
+it lights the fire, and `break_trader_camp` lets it go out). `post_ground` takes the ring first if a
+point of the road can be driven straight from to `Pose::post_gate`; `set_out` then adds the gate
+to the path, so the wagons go in and out by it. Bulldozing the post takes the fire and tents with it.
+It costs 60 wood and 18,000 ticks of work (three times what the shed alone did).
+
 **Rarer things** (`trader::Rare`, `RARES`: horse, mercenary, seed of hemp, hops, barley):
 `Caravan::rare` is drawn at setting out (`RARE_CHANCE`, `RARE_LOAD`; seed only while
 `Game::seeds` lacks it); they are bought in a deal (`Deal::rare`). Handed over in `trade`: a
