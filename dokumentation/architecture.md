@@ -44,6 +44,20 @@ its takes `NAME_1.ogg`, `NAME_2.ogg` in turn, its loudness varied by up to 1 dB 
 4%. `build.rs` lists whatever Ogg files there are (`$OUT_DIR/sounds.rs`, `include_bytes!`), so
 the game builds with any or none of them; a test checks each reads and each noise has a take.
 
+**The town's sounds** (2026-11-20, the research's five recommendations; `audio-plan.md`): no
+bed of voices or steps. `BEDS` are the forest by day and night, the river, the rain and two
+murmurs, `amb_crowd_small` (a few voices) and `amb_crowd` (many), each at `BED_DB` by its place
+(birds -6, night -12, river and rain 0, murmurs -14 and -16: under the music, lower than the old
+town beds). `crowd_on_screen` counts villagers out and in sight within `CROWD_REACH` of a market,
+tavern or town hall: the few-voiced bed rises to full at `CROWD_FEW`, the many-voiced one from
+there to `CROWD_MANY` - more voices, not a louder one; zoomed out only faintly (1/view, at least
+a fifth), at night half, in winter 0.6, in rain down to 0.4. Single sounds of what is seen doing
+something: a cart rolling (the moving one with a cart nearest the middle, `horse_cart` for a horse
+cart) every `CART_GAP` to twice that, and a door shut as one goes in (`State::Home` since the last
+look, `Audio::indoors`) every `DOOR_GAP` to twice that - both zoomed in a little (view 2 at most),
+gaps doubled at night, muffled by rain and winter; four takes each, pitch and loudness varied by
+`play_on`. The crowd beds were low-passed at 2.2 kHz (twice) after generation, to sound far off.
+
 **The music follows the war** (2026-11-19). Once a second `Audio::life` asks `Game::war(300.0)`
 (`sim/dead.rs`): `Battle` while any of the dead stands within about 300 px of a building or a
 soldier (a grid of 64 px cells, each building's and soldier's neighbourhood marked), `Threat`

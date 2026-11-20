@@ -72,11 +72,28 @@ pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize, view: f32) -> Opt
 }
 
 /// The ambience beds, looped all the time and faded to what is on screen.
-/// (No bed for the town itself: its voices and footsteps sounded poor - the music carries it.)
-const BEDS: [&str; 4] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain"];
-/// Each bed's loudness at its fullest, in dB: the forest's birds at half,
-/// and the night's crickets and owls at half again.
-const BED_DB: [f32; 5] = [0.0, -6.0, -6.0, -12.0, 0.0];
+/// (No bed of the town's own voices and steps: they sounded poor. The town
+/// is heard in a murmur only where a crowd is seen - a few voices, or many
+/// - and in single sounds of what is seen doing something.)
+const BEDS: [&str; 6] = ["amb_forest_day", "amb_forest_night", "amb_river", "amb_rain", "amb_crowd_small", "amb_crowd"];
+/// Each bed's loudness at its fullest, in dB, by its place in BEDS: the
+/// forest's birds at half, the night's crickets and owls at half again; the
+/// river and the rain as they are; the town's murmur well under them (the
+/// owner, 2026-11-20: lower than the town's old beds, the music kept).
+const BED_DB: [f32; 6] = [-6.0, -12.0, 0.0, 0.0, -14.0, -16.0];
+/// Seconds between a cart heard rolling, or a door shut, at least (to twice
+/// that, at random) - doubled at night - and how loud each is against a
+/// stroke of work, in dB.
+const CART_GAP: f32 = 10.0;
+const DOOR_GAP: f32 = 10.0;
+const CART_DB: f32 = -12.0;
+const DOOR_DB: f32 = -14.0;
+/// A crowd: villagers in sight within CROWD_REACH of a market, tavern or
+/// town hall; CROWD_FEW of them a full murmur of a few voices, CROWD_MANY
+/// more the many-voiced one at full.
+const CROWD_REACH: f32 = 70.0;
+const CROWD_FEW: f32 = 4.0;
+const CROWD_MANY: f32 = 24.0;
 /// Seconds of quiet after a tune before the next, and of a fade from one
 /// tune to another when the hour turns.
 const MUSIC_QUIET: f32 = 8.0;
@@ -113,6 +130,11 @@ pub struct Audio {
     /// Seconds to the next building heard at work.
     building_in: f32,
     work_in: f32,
+    /// Seconds to the next cart heard and the next door; who was indoors at
+    /// the last look (a door is heard as one goes in).
+    cart_in: f32,
+    door_in: f32,
+    indoors: std::collections::HashSet<u32>,
     /// Tunes started, to take each set's (the day's, the night's) in turn.
     played: usize,
     /// The music: its track, the tune playing (its place in MUSIC) and
@@ -151,7 +173,7 @@ impl Audio {
                 }
             }
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9 };
+        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, cart_in: 3.0, door_in: 5.0, indoors: std::collections::HashSet::new(), played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9 };
         audio.set_volumes(settings);
         audio
     }
@@ -214,6 +236,7 @@ impl Audio {
         self.fade(&[0.0; BEDS.len()]);
         self.music(None, 0.0);
         (self.war, self.cooling, self.war_in) = (War::Calm, 0.0, 0.0);
+        self.indoors.clear();
     }
 
     /// Fades each bed toward its level (0 to 1) over a second, if it has moved.
@@ -241,9 +264,18 @@ impl Audio {
         let far = 1.0 / view.max(1.0).sqrt();
         // The birds as the forest: as much of them as there is of it on screen.
         let wild = forest * far;
-        // Rain over everything, music and all, as hard as it falls.
+        // Rain over everything, music and all, as hard as it falls - and
+        // muffling the town under it.
         let rain = game.clock.weather().rain.clamp(0.0, 1.0);
-        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain]);
+        let hush = (1.0 - 0.6 * rain) * if game.clock.season() == final_defense::time::WINTER { 0.6 } else { 1.0 };
+        // The town's murmur: as many voices as villagers are seen by the
+        // market, a tavern or the hall - a few, or, with many, the crowd
+        // besides; zoomed out only faintly; at night half (the tavern's).
+        let crowd = crowd_on_screen(game, cam, fw, fh) as f32;
+        let near = (1.0 / view.max(1.0)).max(0.2) * hush * (0.5 + 0.5 * day);
+        let few = (crowd / CROWD_FEW).min(1.0) * near;
+        let many = ((crowd - CROWD_FEW) / (CROWD_MANY - CROWD_FEW)).clamp(0.0, 1.0) * near;
+        self.fade(&[wild * day, wild * (1.0 - day), water * far, rain, few, many]);
         // The war before the hour: the threat's tunes from the horn while
         // the dead march in, the battle's while they are close; the town's
         // again once it has eased for WAR_COOL seconds.
@@ -289,6 +321,42 @@ impl Audio {
             {
                 self.work_in = WORK_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
             }
+        }
+        // A cart rolling along, now and then - the moving one nearest the
+        // middle of the screen, zoomed in a little - and a door shut as
+        // someone goes in. Each kind with a gap of its own, longer at night,
+        // quieter in the rain.
+        let sparse = 1.0 + (1.0 - day);
+        let muffle = 20.0 * hush.max(0.05).log10();
+        self.cart_in -= dt;
+        if self.cart_in <= 0.0 && view <= 2.0 {
+            self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            self.cart_in = CART_GAP * sparse * (1.0 + (self.seed >> 24) as f32 / 255.0);
+            let near = |x: f32, y: f32| (x - cam.x).hypot(y - cam.y);
+            let moving = game.npcs.iter().filter(|n| n.cart > 0 && n.visible() && n.next < n.path.len()).min_by(|a, b| near(a.x, a.y).total_cmp(&near(b.x, b.y)));
+            if let Some(n) = moving
+                && let Some((db, pan)) = heard_as(&Heard { noise: Noise::Finished, x: n.x, y: n.y, everywhere: false }, cam, fw, fh, view)
+            {
+                self.play_on(true, if n.cart >= 2 { "horse_cart" } else { "cart" }, db + CART_DB + muffle, pan);
+            }
+        }
+        self.door_in -= dt;
+        if self.door_in <= 0.0 {
+            let inside: std::collections::HashSet<u32> = game.npcs.iter().filter(|n| n.state == final_defense::sim::npc::State::Home).map(|n| n.id).collect();
+            // (The first look, or after a load, only learns who is in.)
+            if view <= 2.0 && !self.indoors.is_empty() {
+                let near = |x: f32, y: f32| (x - cam.x).hypot(y - cam.y);
+                let gone_in = game.npcs.iter().filter(|n| inside.contains(&n.id) && !self.indoors.contains(&n.id)).min_by(|a, b| near(a.x, a.y).total_cmp(&near(b.x, b.y)));
+                if let Some(n) = gone_in
+                    && let Some((db, pan)) = heard_as(&Heard { noise: Noise::Finished, x: n.x, y: n.y, everywhere: false }, cam, fw, fh, view)
+                    && self.play_on(true, "door", db + DOOR_DB + muffle, pan)
+                {
+                    self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    self.door_in = DOOR_GAP * sparse * (1.0 + (self.seed >> 24) as f32 / 255.0);
+                }
+            }
+            self.indoors = inside;
+            self.door_in = self.door_in.max(0.5);
         }
         // Now and then an animal - only where there is one to see: cattle or
         // sheep by a farm that keeps them, zoomed in a little; at night,
@@ -368,6 +436,22 @@ impl Audio {
     }
 }
 
+/// How many villagers are seen gathered: out and about on screen within
+/// CROWD_REACH of a market, a tavern or the town hall.
+pub fn crowd_on_screen(game: &Game, cam: &Camera, fw: usize, fh: usize) -> usize {
+    let spots: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Market | Kind::Tavern | Kind::TownHall)).map(|b| (b.pose.x, b.pose.y)).collect();
+    if spots.is_empty() {
+        return 0;
+    }
+    let (x0, y0) = cam.to_world(fw, fh, 0, 0);
+    let (x1, y1) = cam.to_world(fw, fh, fw as i32, fh as i32);
+    game.npcs
+        .iter()
+        .filter(|n| n.visible() && (x0..x1).contains(&n.x) && (y0..y1).contains(&n.y))
+        .filter(|n| spots.iter().any(|&(x, y)| (n.x - x).hypot(n.y - y) < CROWD_REACH))
+        .count()
+}
+
 /// What fills the screen, each 0 to 1: the town (its people, and its
 /// buildings), the forest (trees) and water (rivers and lakes, the sea).
 pub fn view_of(game: &Game, cam: &Camera, fw: usize, fh: usize) -> (f32, f32, f32) {
@@ -408,6 +492,40 @@ mod tests {
         for n in Noise::ALL {
             assert!(takes(n) > 0, "no sound for {n:?} ({}.ogg)", file_of(n));
         }
+    }
+
+    /// The town's sounds are built in: the murmur's two beds, and four takes
+    /// each of a cart, a horse cart and a door.
+    #[test]
+    fn the_town_has_its_sounds() {
+        for name in ["amb_crowd_small", "amb_crowd"] {
+            assert!(SFX.iter().any(|(n, _)| *n == name), "no {name}.ogg");
+        }
+        for name in ["cart", "horse_cart", "door"] {
+            let takes = SFX.iter().filter(|(n, _)| n.strip_prefix(name).is_some_and(|r| r.starts_with('_') && r[1..].bytes().all(|b| b.is_ascii_digit()))).count();
+            assert!(takes >= 4, "{name}: {takes} takes");
+        }
+        assert!(BEDS.iter().all(|b| SFX.iter().any(|(n, _)| n == b)), "every bed has its sound (else the levels slip a place)");
+    }
+
+    /// A crowd is counted only by the hall (a market, a tavern) and only on
+    /// screen: villagers out in the fields are not one.
+    #[test]
+    fn a_crowd_is_where_people_gather_in_sight() {
+        use final_defense::sim::building::Pose;
+        use final_defense::world::World;
+        let mut game = Game::with_world(World::blank(1024), 5);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.add_settlers(1);
+        for (k, n) in game.npcs.iter_mut().enumerate() {
+            (n.x, n.y) = if k % 2 == 0 { (540.0, 560.0) } else { (900.0, 900.0) };
+        }
+        let half = game.npcs.len().div_ceil(2);
+        let cam = Camera { x: 512.0, y: 512.0, zoom: 1 };
+        assert_eq!(crowd_on_screen(&game, &cam, 480, 270), half, "those by the hall, not those far off");
+        let away = Camera { x: 100.0, y: 100.0, zoom: 1 };
+        assert_eq!(crowd_on_screen(&game, &away, 480, 270), 0, "none when the hall is out of sight");
     }
 
     /// Each building heard at work has a sound built in, and it opens.

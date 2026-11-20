@@ -50,3 +50,18 @@ mill_1|3|0|a wooden windmill turning slowly in the wind, sails creaking and wood
 mine_1|1.5|0|a pickaxe striking rock deep inside a mine, two blows with a faint echo
 mine_2|2.5|0|a small wooden ore cart rumbling over wooden rails outside a mine
 amb_rain|20|1|steady soft rain falling on a small village, on thatched roofs, wooden eaves and muddy ground, gentle and even, no thunder, no voices, no music
+# Town life, heard only where it is seen (audio.rs, 2026-11-20 - the town's own beds were taken out):
+amb_crowd_small|20|1|a few villagers talking quietly some way off outdoors in a small medieval village, an indistinct soft murmur, no clear words, muffled, calm, no music
+amb_crowd|20|1|a busy crowd murmuring in a medieval market square heard from a little distance, many indistinct voices overlapping, no clear words, muffled, no music
+cart_1|2|0|a small wooden hand cart rolling past on a dirt road, wooden wheels rumbling softly and creaking
+cart_2|2|0|a wooden handcart pushed over a bumpy earth track, wheels knocking and a soft creak of the axle
+cart_3|2|0|a light wooden barrow cart rolling slowly on packed dirt, gentle rumble and a faint squeak
+cart_4|2|0|a peasant's wooden cart wheeled along a muddy village lane, a soft rolling rumble and wooden rattle
+horse_cart_1|3|0|a single horse pulling a wooden cart past on a dirt road, slow hoof clops and creaking wooden wheels
+horse_cart_2|3|0|a horse and wooden wagon passing on a village track, steady hooves on earth, wheels rumbling and creaking
+horse_cart_3|3|0|a farm horse drawing a loaded wooden cart slowly along a dirt lane, soft hoof falls and a creaking axle
+horse_cart_4|3|0|a cart horse walking past with a wooden wagon on a muddy road, muffled hooves and rattling wheels
+door_1|0.8|0|a heavy wooden cottage door closing, one soft thud and a latch click, outdoors
+door_2|0.8|0|an old plank door pulled shut, a dull wooden knock and the creak of iron hinges
+door_3|0.8|0|a wooden hut door closing gently, a short muffled thump
+door_4|0.8|0|a rustic wooden door shutting with a latch falling into place, short and soft
