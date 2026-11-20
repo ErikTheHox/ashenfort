@@ -1676,11 +1676,18 @@ impl Session {
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
-            // A building pointed at in the build menu: every one of its kind
-            // marked on the map, sites too (the owner, 2026-11-20).
-            if let Some((r, i)) = hover
-                && let Button::Pick(Tool::Build(kind)) = rows[r][i].1
-            {
+            // A building pointed at in the build menu, or one being placed:
+            // every one of its kind marked on the map, sites too (the owner,
+            // 2026-11-20 and 21).
+            let pointed = hover.and_then(|(r, i)| match rows[r][i].1 {
+                Button::Pick(Tool::Build(kind)) => Some(kind),
+                _ => None,
+            });
+            let placing = match self.tool {
+                Tool::Build(kind) => Some(kind),
+                _ => None,
+            };
+            if let Some(kind) = pointed.or(placing) {
                 for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.line.is_none()) {
                     self.draw_ghost(&b.pose, true, target);
                 }
@@ -3074,7 +3081,9 @@ impl Session {
         let full = |have: u32, room: u32| have * 10 >= room * 9;
         let change = |cs: &[Cargo]| cs.iter().map(|&c| g.flow_yesterday[c as usize][0] as i64 - g.flow_yesterday[c as usize][1] as i64).sum::<i64>();
         let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
-        goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        // (With the days it lasts the people there are now: the owner, 2026-11-21.)
+        let food_days = food.0 / (g.npcs.len() as u32).max(1);
+        goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days}D)", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));
