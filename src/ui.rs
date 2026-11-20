@@ -542,6 +542,36 @@ fn ink(c: [u8; 3]) -> [u8; 3] {
 const PANEL_PAD: i32 = 14;
 const NOTE_PAD: i32 = 7;
 
+/// A notice under the top bar, in the middle of the screen, kept till it is
+/// dismissed (its X): what happened, a line more, and where - a click on it
+/// takes the camera there.
+pub struct Note {
+    pub title: String,
+    pub line: String,
+    pub warn: bool,
+    pub at: Option<(f32, f32)>,
+}
+
+/// Where the notices stand: each as wide as a top-bar plaque and three
+/// times as tall, one under another (x, y, w, h).
+/// (Wider, if its lines need it.)
+pub fn note_rects(fw: i32, notes: &[Note]) -> Vec<(i32, i32, i32, i32)> {
+    let h = 3 * PLAQUE_H;
+    notes
+        .iter()
+        .enumerate()
+        .map(|(k, n)| {
+            let w = (fw * 3 / 10).max(text_width(&n.title).max(text_width(&n.line)) + 36).min(fw - 8);
+            ((fw - w) / 2, TOP_BAR + 2 + k as i32 * (h + 2), w, h)
+        })
+        .collect()
+}
+
+/// A notice's X, top right.
+pub fn note_close((x, y, w, _): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    (x + w - 13, y + 3, 10, 10)
+}
+
 pub struct Session {
     pub game: Game,
     pub cam: Camera,
@@ -632,6 +662,9 @@ pub struct Session {
     /// A trade figure being typed: which (0 keep, 1 buy, 2 a rare thing's
     /// order), of which good or thing, and the digits so far.
     pub typing: Option<(u8, u8, String)>,
+    /// The notices showing (`Note`), and the raids already told of.
+    pub notes: Vec<Note>,
+    raids_seen: u32,
     /// The trader as last seen: 0 none, 1 on its way, 2 camped, 3 leaving.
     trader_seen: u8,
     dry_shown: usize,
@@ -780,6 +813,8 @@ impl Session {
             top_gold: Default::default(),
             trading: false,
             typing: None,
+            notes: Vec::new(),
+            raids_seen: 0,
             trader_seen: 0,
             dry_shown: 0,
             detail_rows: Default::default(),
@@ -795,6 +830,14 @@ impl Session {
             war_at: None,
             moving: None,
             seen: (0, 0, 0),
+        }
+    }
+
+    /// A new notice, the oldest let go past NOTES_MOST.
+    fn note(&mut self, note: Note) {
+        self.notes.push(note);
+        if self.notes.len() > NOTES_MOST {
+            self.notes.remove(0);
         }
     }
 
@@ -958,7 +1001,19 @@ impl Session {
         // The list of where a good is made: a row under the mouse, if any.
         let detail_row = self.detail_rows.borrow().iter().find(|&&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my)).map(|r| r.4);
         let on_detail = self.detail.is_some() && self.detail_rows.borrow().iter().any(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y - LINE..y + h + LINE).contains(&input.my));
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_army || on_detail;
+        // A notice: its X dismisses it; a click elsewhere on it takes the
+        // camera to where it happened.
+        let notes = note_rects(fw as i32, &self.notes);
+        let inside = |(x, y, w, h): (i32, i32, i32, i32)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my);
+        let on_note = notes.iter().position(|&r| inside(r));
+        if let (Some(k), true) = (on_note, input.left_pressed) {
+            if inside(note_close(notes[k])) {
+                self.notes.remove(k);
+            } else if let Some((x, y)) = self.notes[k].at {
+                (self.cam.x, self.cam.y) = (x, y);
+            }
+        }
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_army || on_detail || on_note.is_some();
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ army::ArmyAct::Share(..))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -1344,10 +1399,29 @@ impl Session {
         }
         self.seen = (starved, frozen, parched);
         // The trader: a notice when it has come, and when it leaves.
+        // The dead: a notice when a raid sets out, saying which way it comes.
+        if self.game.raids_sent > self.raids_seen {
+            if self.raids_seen > 0 || self.game.raids_sent == 1 {
+                let at = self.game.raid_from;
+                let way = at.map_or(String::new(), |(x, y)| {
+                    let (hx, hy) = self.game.centre();
+                    let (dx, dy) = (x - hx, y - hy);
+                    let ns = if dy < -dx.abs() * 0.4 { "NORTH" } else if dy > dx.abs() * 0.4 { "SOUTH" } else { "" };
+                    let ew = if dx < -dy.abs() * 0.4 { "WEST" } else if dx > dy.abs() * 0.4 { "EAST" } else { "" };
+                    format!("FROM THE {ns}{}{ew} - CLICK TO SEE", if !ns.is_empty() && !ew.is_empty() { "-" } else { "" })
+                });
+                self.note(Note { title: "THE DEAD HAVE COME".to_string(), line: way, warn: true, at });
+            }
+            self.raids_seen = self.game.raids_sent;
+        }
         let trader = self.game.caravan.as_ref().map_or((0, 0), |c| (if c.going { 3 } else if c.camped() { 2 } else { 1 }, c.pairs as u32 * 2));
         if trader.0 != self.trader_seen {
             match trader.0 {
-                2 => self.say(&format!("A TRADER HAS COME WITH {} CARTS", trader.1)),
+                2 => {
+                    self.say(&format!("A TRADER HAS COME WITH {} CARTS", trader.1));
+                    let at = self.game.caravan.as_ref().map(|c| c.centre);
+                    self.note(Note { title: "A TRADER HAS COME".to_string(), line: format!("{} CARTS - CLICK ITS CAMP TO TRADE", trader.1), warn: false, at });
+                }
                 3 => self.say("THE TRADER IS LEAVING"),
                 _ => {}
             }
@@ -2778,6 +2852,19 @@ impl Session {
             None => {}
         }
 
+        // The notices, in the middle under the top bar.
+        for (note, r) in self.notes.iter().zip(note_rects(fw, &self.notes)) {
+            let (x, y, w, h) = r;
+            art::button_box(frame, x, y, w, h, art::Tone::Pressed);
+            let ty = y + (h - 2 * LINE) / 2 + 1;
+            text(frame, x + (w - text_width(&note.title)) / 2, ty, &note.title, if note.warn { WARN } else { [250, 226, 170] });
+            text(frame, x + (w - text_width(&note.line)) / 2, ty + LINE, &note.line, [214, 196, 160]);
+            let (cx, cy, cw, ch) = note_close(r);
+            let lit = (cx..cx + cw).contains(&self.mouse.0) && (cy..cy + ch).contains(&self.mouse.1);
+            frame.rect(cx, cy, cw, ch, if lit { [150, 70, 40] } else { [96, 60, 40] });
+            frame.outline(cx, cy, cw, ch, [58, 40, 26]);
+            text(frame, cx + (cw - text_width("X")) / 2, cy + (ch - CHAR_H) / 2, "X", [250, 226, 170]);
+        }
         if self.people && g.hall.is_some() {
             self.draw_people(frame);
         }

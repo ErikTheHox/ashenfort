@@ -5100,6 +5100,29 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
+/// A notice under the top bar when the dead set out, saying from where; its
+/// X dismisses it (the owner, 2026-11-20).
+#[test]
+fn the_dead_coming_raises_a_notice_that_can_be_dismissed() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{note_close, note_rects, Input, Session};
+    let mut session = Session::new(64, 68);
+    let c = session.game.world.size as f32 / 2.0;
+    session.game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
+    let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    session.paused = true;
+    session.frame(&Input::default(), 0.0, &mut world, &mut ui);
+    assert!(session.notes.is_empty(), "no notice before a raid");
+    session.game.raids_sent += 1;
+    session.game.raid_from = Some((c + 300.0, c - 300.0));
+    session.frame(&Input::default(), 0.0, &mut world, &mut ui);
+    assert_eq!(session.notes.len(), 1, "the dead have come");
+    assert!(session.notes[0].title.contains("DEAD") && session.notes[0].line.contains("NORTH-EAST"), "{} - {}", session.notes[0].title, session.notes[0].line);
+    let (x, y, w, h) = note_close(note_rects(ui.w as i32, &session.notes)[0]);
+    session.frame(&Input { mx: x + w / 2, my: y + h / 2, left_pressed: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!(session.notes.is_empty(), "its X dismisses it");
+}
+
 /// A trade figure typed: clicked, its digits typed, Enter sets it - and the
 /// digits do not change the game's speed while typed (the owner, 2026-11-20:
 /// an input field to type in, as well as - and +).

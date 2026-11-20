@@ -165,6 +165,8 @@ pub const SNAP_TURN: f32 = 0.2;
 /// Do households need water (wells, carrying it home, thirst)? Not since
 /// 2026-11-20 (the owner: wells were a strange building, little used).
 pub const WATER_NEEDED: bool = false;
+/// At most this many notices show under the top bar; a new one lets the oldest go.
+pub const NOTES_MOST: usize = 4;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;

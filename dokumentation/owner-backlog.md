@@ -24,9 +24,9 @@ with your session's id while you work on it, and strike it through (with the PR)
 12. ~~**Animal farms' cards:** the pen's stock - how many animals, and the most it holds.~~ (2026-11-20)
 13. ~~**Top bar:** the "no work" icon a hammer (like the forester's wood), named "Available workers".~~ (2026-11-20)
 14. ~~**Clay pit:** square, with two work buildings at its side.~~ (2026-11-20)
-15. **Notifications:** in the middle of the top of the screen, as wide as a top-bar plaque and
+15. ~~**Notifications:** in the middle of the top of the screen, as wide as a top-bar plaque and
     three times as tall, each dismissable; to start with "The dead have come" and "A trader has
-    come".
+    come".~~ (2026-11-20)
 16. ~~**Traders:** clicking the trade circle, or any trader's tent, opens the trade window -
     without picking the trader out.~~ (2026-11-20)
 17. ~~**The trade window:** two columns, sell and buy; each good with `-` and `+` buttons as the
