@@ -1072,9 +1072,10 @@ impl World {
         }
     }
 
-    /// Marsh only where it can be drained: a patch of marsh that touches no
-    /// open water (a lake, a river or the sea) for a drain mill to pump it
-    /// into is grass instead.
+    /// Marsh only where it can be drained, and worth it: a patch of marsh
+    /// that touches no open water (a lake, a river or the sea) for a drain
+    /// mill to pump it into, or smaller than a farm's field
+    /// (`config::FIELD_CAP`; the owner, 2026-11-21), is grass instead.
     fn keep_drainable_marsh(&mut self) {
         // (Marked while the patches are walked: seen, and kept.)
         const SEEN: u8 = u8::MAX;
@@ -1103,7 +1104,7 @@ impl World {
                     }
                 }
             }
-            let g = if wet { KEPT } else { G_GRASS };
+            let g = if wet && patch.len() >= crate::config::FIELD_CAP as usize { KEPT } else { G_GRASS };
             for &i in &patch {
                 self.ground[i as usize] = g;
             }
