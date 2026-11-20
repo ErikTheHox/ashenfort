@@ -137,13 +137,11 @@ On a small map (the tests use 512 px) there are no mountains: the start's clear 
 
 ## Water
 
-Every household needs a unit of water a day. A house with open water within 120 pixels drinks
-from it; any other draws its water from the stores. Water is a good like any other: a well's
-keeper draws it and carries it to a store, so paths wear in to the wells. A well within 30
-pixels of a river or lake is a water source and draws three times as much. A house that gets no
-water has no children, and its people die of thirst after ten days (the young and the old after
-six). The top bar shows how many lived-in houses had no water this morning, and pointing at a
-house says so.
+No household needs water since 2026-11-20 (the owner: the well was a strange building, little
+used): nobody goes thirsty, no house goes dry, the well is gone from the menu and nobody keeps
+one, villagers found none, and water is gone from the top bar, the houses' cards and the markets.
+(Before: a unit a day each, from open water within 120 px or from the stores, filled by the
+wells' keepers; with none, death by thirst. The rule stays in the code behind `WATER_NEEDED`.)
 
 Water helps the fields: a farm near water gives up to 25% more, falling to nothing 200 pixels
 out, and one with no water within 400 pixels gives 10% less.

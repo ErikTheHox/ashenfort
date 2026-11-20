@@ -282,7 +282,7 @@ impl Session {
         }
         rows.push(Row::Rule);
         let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false }).collect();
-        if b.water > WELL_REACH {
+        if WATER_NEEDED && b.water > WELL_REACH {
             cells.push(Cell { cargo: Cargo::Water, have: b.goods[Cargo::Water as usize], room: HOUSE_WATER, flow: None, off: None, of: false });
         }
         cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false });

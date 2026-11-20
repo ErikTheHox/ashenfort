@@ -95,8 +95,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         };
     }
     match b.kind() {
-        Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Potatoes, Water, Wood, Coal], &[]),
-        Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes, Water], &[]),
+        Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Potatoes, Wood, Coal], &[]),
+        Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes], &[]),
         Kind::Tavern => (&[Ale, Hay], &[]),
         Kind::FirePit => (&[Wood], &[]),
         Kind::Mill => (&[Grain], &[Flour]),

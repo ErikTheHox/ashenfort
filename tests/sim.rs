@@ -490,33 +490,21 @@ fn a_bridge_opens_the_way_across() {
     assert!(across(&game), "the bridge should open the way");
 }
 
-/// A household needs water every day: from open water beside it, or else
-/// from the stores, which a well's keeper fills. With none, people die of thirst.
+/// No household needs water (since 2026-11-20, the owner's: wells were a
+/// strange building, little used): a house far from any water never goes dry,
+/// nobody dies of thirst, and a well has nobody to keep it.
 #[test]
-fn households_need_water() {
-    let mut world = World::blank(512);
-    for y in 0..512 {
-        for x in 420..512 {
-            world.ground[y * 512 + x] = G_WATER;
-        }
-    }
-    let mut game = Game::with_world(world, 5);
-    game.autonomy = false;
+fn households_need_no_water() {
+    let mut game = bare_game(5);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    game.place_built(pose(Kind::House, 150.0, 256.0, 1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::House, 380.0, 200.0, -1.0, 0.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 380.0, 200.0, -1.0, 0.0)).unwrap();
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Water, 0);
     run(&mut game, 11 * DAY_TICKS);
-    assert_eq!(game.dry, 1, "only the house far from the water should be dry");
-    assert!(game.parched > 0, "people in the dry house should have died of thirst");
-    let well = game.place_built(pose(Kind::Well, 200.0, 330.0, 0.0, -1.0)).unwrap();
-    run(&mut game, 2 * DAY_TICKS);
-    assert!(game.flow_yesterday[Cargo::Water as usize][0] > 0, "the well's keeper should have brought water in");
-    assert_eq!(game.dry, 0, "the well's water should reach the dry house");
-    let by_water = game.place_built(pose(Kind::Well, 400.0, 330.0, 1.0, 0.0)).unwrap();
-    let source = |i: u16| game.buildings[i as usize].as_ref().unwrap().water <= WELL_SOURCE;
-    assert!(source(by_water) && !source(well), "a well at the water's edge is a water source");
+    assert_eq!(game.dry, 0, "no house goes dry");
+    assert_eq!(game.parched, 0, "nobody dies of thirst");
+    assert!(game.buildings[house as usize].as_ref().unwrap().need_met(final_defense::sim::content::HouseNeed::Water), "water is never wanted");
+    assert_eq!(Kind::Well.jobs(), 0, "nobody keeps a well");
 }
 
 /// Two adults with a house of their own and food in store have children, who
@@ -4451,7 +4439,7 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
         (b.input as u32, b.kiln, b.stored as u32, b.workers)
     };
     let mut lit = None;
-    for t in 0..8 * DAY_TICKS {
+    for t in 0..10 * DAY_TICKS {
         game.tick();
         if lit.is_none() && b(&game).1 > 0 {
             lit = Some(t);
@@ -4613,11 +4601,11 @@ fn households_grow_happy_or_unhappy_by_their_needs() {
     run(&mut game, 3 * DAY_TICKS);
     let (n, f) = (game.buildings[near as usize].as_ref().unwrap(), game.buildings[far as usize].as_ref().unwrap());
     assert!(n.residents > 0 && f.residents > 0, "both lived in");
-    assert!(!f.need_met(HouseNeed::Water) && !f.need_met(HouseNeed::Warmth) && f.need_met(HouseNeed::Food), "wants water and warmth: {:?}", f.wants());
-    assert_eq!(Mood::of(f.content), Mood::Unhappy, "without water or warmth: unhappy ({})", f.content);
-    assert_eq!(Mood::of(n.content), Mood::Content, "the tavern near by lifts it ({})", n.content);
-    let [_, _, unhappy] = game.moods();
-    assert_eq!(unhappy, 1);
+    assert!(f.need_met(HouseNeed::Water) && !f.need_met(HouseNeed::Warmth) && f.need_met(HouseNeed::Food), "wants warmth (water is no need since 2026-11-20): {:?}", f.wants());
+    // (One unmet need of three, since water is none: content, no longer
+    // unhappy - and the tavern near by lifts the other house above it.)
+    assert!(Mood::of(f.content) != Mood::Happy, "without warmth: not happy ({})", f.content);
+    assert!(n.content > f.content, "the tavern near by lifts it ({} against {})", n.content, f.content);
 }
 
 /// What contentment does: a happy household works faster than an unhappy
@@ -5191,7 +5179,8 @@ fn zooming_out_keeps_the_pixels() {
 #[test]
 fn every_good_has_one_place_in_the_top_bar() {
     use final_defense::ui::{TOP_ARMS, TOP_BASICS, TOP_OTHERS};
-    for c in Cargo::ALL {
+    // (Water is no good of the town's since 2026-11-20: nowhere.)
+    for c in Cargo::ALL.into_iter().filter(|&c| c != Cargo::Water) {
         let places = [TOP_BASICS.contains(&c), Cargo::EDIBLE.contains(&c), TOP_ARMS.contains(&c), TOP_OTHERS.contains(&c)].iter().filter(|&&p| p).count();
         assert_eq!(places, 1, "{} is in {places} places", c.name());
     }

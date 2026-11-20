@@ -164,7 +164,7 @@ impl Game {
             let kinds = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).count();
             let met = |need: HouseNeed| match need {
                 HouseNeed::Food => !h.hungry,
-                HouseNeed::Water => !h.thirsty && !b.dry,
+                HouseNeed::Water => !WATER_NEEDED || (!h.thirsty && !b.dry),
                 HouseNeed::Warmth => !cold || b.heat > 0,
                 HouseNeed::Clothes => !h.bare,
                 HouseNeed::Pottery => b.pots_until > day as i32,

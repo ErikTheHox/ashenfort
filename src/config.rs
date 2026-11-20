@@ -162,6 +162,9 @@ pub const TURNS: f32 = 12.0;
 /// A house in hand snaps beside a house only while turned to within this
 /// of the row's way (radians): turned further it is free.
 pub const SNAP_TURN: f32 = 0.2;
+/// Do households need water (wells, carrying it home, thirst)? Not since
+/// 2026-11-20 (the owner: wells were a strange building, little used).
+pub const WATER_NEEDED: bool = false;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;
