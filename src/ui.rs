@@ -3075,6 +3075,11 @@ impl Session {
                     art::button_box(frame, x, y, w, h, if lit { art::Tone::Lit } else { art::Tone::Plain });
                 }
                 art::side_icon(frame, k, x + 3, y + 3, art::SIDE_ICON);
+                // The war button: how many of the dead are on the map.
+                let dead = g.skeletons.len() as u32;
+                if k == 2 && dead > 0 {
+                    art::count_badge(frame, x + w + 2, y + 2, dead);
+                }
             }
             self.draw_minimap(frame, minimap_rect(fw, layouts[1].y));
             if self.stats {

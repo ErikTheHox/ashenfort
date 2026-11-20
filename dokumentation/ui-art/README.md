@@ -18,7 +18,11 @@ wood everywhere, all four phases, the 5x7 font kept):
    mock-up, PR #194): the top bar's figures and the clock on inset plaques
    with a gold rim (`art::plaque`), the build menu's board likewise, the
    minimap in a framed board with gold corners - built.
-4. Status badges.
+4. Status badges: `art::badge_box` and the OK (green, a check), danger
+   (red, a cross) and info (blue, an "i") signs; a count on a gold-rimmed
+   plaque (`count_badge`) beside the war button - how many of the dead are
+   on the map; the status overlay's signs (held R) on dark plates ringed in
+   red (fire, knocked down) or gold - built.
 
 ## Before: oak, iron and parchment (2026-11-17)
 
