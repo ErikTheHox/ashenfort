@@ -70,7 +70,8 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   python3-pil git gh ffmpeg xvfb xdotool imagemagick` and Rust from rustup. Linux builds need
   `libasound2-dev` (the sound, `kira` over `cpal`); the Windows build does not.
 - `cargo build --release`; `cargo test --release` (sim tests in `tests/sim.rs`, plus
-  `tests/old_roads.rs` and `tests/land.rs` on generated maps, about 25 and 10 s).
+  `tests/old_roads.rs` and `tests/land.rs` on generated maps, about 25 and 10 s; `tests/town.rs`
+  a season of a town of its own, failing on a stall, about 16 s).
 - Windows build: `cargo xwin build --release --target x86_64-pc-windows-msvc` (only on the
   owner's machine; this VM has no `xwin`).
 - Look at changes, do not guess: `./target/release/final-defense --headless --scenario NAME --out
