@@ -2585,3 +2585,4 @@ Answered:
 2026-11-19 23:56 UTC  PR #174: Testing 1-2: why each building is not working; the save inspector
 2026-11-20 00:14 UTC  PR #175: Workers help build when sites want more hands than are free
 2026-11-20 00:20 UTC  PR #176: Fishery pier half as long
+2026-11-20 00:27 UTC  PR #177: Farms: no horse pen; pastures never fenced round buildings
