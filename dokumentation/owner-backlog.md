@@ -33,8 +33,8 @@ with your session's id while you work on it, and strike it through (with the PR)
     garrison's hire size has, and a field to type the amount in.
 18. ~~**Animal pens** cannot be placed over buildings: placing a farm, its pen may today land on a
     standing house.~~ (2026-11-20)
-19. **Water and wells:** water no longer a good, and nobody works at a well - a strange building,
-    little used.
+19. ~~**Water and wells:** water no longer a good, and nobody works at a well - a strange building,
+    little used.~~ (2026-11-20)
 20. **The menus** as the owner's mock-up (2026-11-19): top bar of goods plaques, play/speed/date
     and settings top right, the build menu as wide tabs at the bottom (Homes, Food, Industry,
     Storage, Town, Arms, Military), small square buttons (map, statistics, world, help) at the

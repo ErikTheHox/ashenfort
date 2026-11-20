@@ -137,7 +137,7 @@ impl Game {
         // (the player's sites included) comes first.
         // Then water, which people cannot do without for long: a well may
         // take wood already spoken for by other sites.
-        if self.wood >= Kind::Well.wood_cost() && !waiting(Kind::Well) && self.found_well() {
+        if WATER_NEEDED && self.wood >= Kind::Well.wood_cost() && !waiting(Kind::Well) && self.found_well() {
             return;
         }
         if self.sites.len() >= MAX_OPEN_SITES + pop / SITES_PEOPLE {

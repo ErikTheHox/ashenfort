@@ -133,7 +133,6 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
         &[
             ("H HOUSE", Tool::Build(Kind::House)),
             ("7 TOWN HOUSE", Tool::Build(Kind::TownHouse)),
-            ("V WELL", Tool::Build(Kind::Well)),
             ("P FIRE PIT", Tool::Build(Kind::FirePit)),
             ("K TAVERN", Tool::Build(Kind::Tavern)),
             (", MARKET", Tool::Build(Kind::Market)),
@@ -328,9 +327,9 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
     }
     let lines: &[&str] = match kind {
-        Kind::TownHall => &["STORES FOOD AND WATER - THE VILLAGE EATS HERE - TWO YARDS COME WITH IT", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
-        Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN"],
-        Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES 1 WATER A DAY, AND FUEL FROM AUTUMN - NO GARDEN"],
+        Kind::TownHall => &["STORES FOOD - THE VILLAGE EATS HERE - TWO YARDS COME WITH IT", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
+        Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES FUEL FROM AUTUMN"],
+        Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES, HEMP OR HOPS - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
@@ -348,7 +347,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
-        Kind::Market => &["FOOD AND WATER FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
+        Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF GRAIN A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
@@ -445,8 +444,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 9] = [Cargo::Swords, Cargo::Spears, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
-pub const TOP_OTHERS: [Cargo; 21] = [
-    Cargo::Water,
+pub const TOP_OTHERS: [Cargo; 20] = [
     Cargo::Hemp,
     Cargo::Hops,
     Cargo::Barley,

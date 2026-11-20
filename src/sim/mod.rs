@@ -2775,7 +2775,9 @@ impl Game {
         let markets: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::Market)).collect();
         for i in 0..self.buildings.len() {
             let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && b.kind().is_home()) else { continue };
-            let (x, y, needs) = (b.pose.x, b.pose.y, b.water > WELL_REACH && b.residents > 0);
+            // (No house needs water since 2026-11-20, the owner's: wells were
+            // a strange building, little used. The old rule stays, switched off.)
+            let (x, y, needs) = (b.pose.x, b.pose.y, WATER_NEEDED && b.water > WELL_REACH && b.residents > 0);
             wet[i] = !needs;
             if needs {
                 let near = |m: &&usize| self.buildings[**m].as_ref().is_some_and(|m| m.workers > 0 && m.goods[Cargo::Water as usize] > 0 && (m.pose.x - x).powi(2) + (m.pose.y - y).powi(2) < MARKET_REACH * MARKET_REACH);

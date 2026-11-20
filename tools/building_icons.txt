@@ -2,7 +2,6 @@
 # python3 tools/pixellab.py pixflux assets/ui/buildings/NAME.png 56 56 "pixel art game icon of a DESCRIPTION, three-quarter view from the front, single subject, large, filling the frame, centered, muted earthy colours, dark outline, no background, no ground, no text" 11
 house|small medieval timber cottage with a steep thatched roof and a stone chimney
 town_house|two-storey medieval town house with a red tiled roof, two chimneys and lit windows
-well|round stone village well with a small wooden roof, a rope and a bucket on a winch
 fire_pit|ring of grey stones with a glowing campfire inside and four wooden benches around it
 tavern|thatched medieval inn with two chimneys and lit windows, a hanging sign, a bench and a lantern before it
 market|single market stall with a red and white striped awning, crates and barrels of goods

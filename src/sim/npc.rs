@@ -2164,7 +2164,7 @@ impl Game {
     /// keeps a few days of it, which its people bring from the stores.
     fn needs_water(&self, n: &Npc, day: u32) -> bool {
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
-        n.adult(day) && n.carry == 0 && !n.guest && home.kind().is_home() && home.water > WELL_REACH && home.goods[Cargo::Water as usize] < HOUSE_WATER && self.water > 0
+        WATER_NEEDED && n.adult(day) && n.carry == 0 && !n.guest && home.kind().is_home() && home.water > WELL_REACH && home.goods[Cargo::Water as usize] < HOUSE_WATER && self.water > 0
     }
 
     /// Should this villager go for clothes? Anyone, children too, from
