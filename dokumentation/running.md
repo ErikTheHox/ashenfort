@@ -386,7 +386,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 161. Tab with R held goes through the status overlay's layers and round again; without R it opens the town screen (`tests/menus.rs`).
 162. A horse farm cannot be marked before a hay cutter, but a hay cutter's site is enough; a smelter names the first of its two needs; houses, farms, foragers, foresters, hay cutters, pig farms and stone mines are open from the start.
 163. A pig farm's herd does not grow with only meat in the stores, and grows on potatoes: pigs eat any food but meat.
-164. A click does not turn a house: a clean click, the mouse slipping just short of `DRAG_AIM`, or W held (the view moving) while the button is down all place it facing as held; a drag of `DRAG_AIM` and more aims it, and the next house keeps that (`tests/menus.rs`).
+164. People keep to the road there is: an L of road from the hall round to the houses - no more than one walker in 25 off it across the corner (8% before 2026-11-20), and the road stays worn. (With it: a forester never chops in the other hut's area; a hunter's list holds only spots under trees as they stood when claimed.)
+165. A click does not turn a house: a clean click, the mouse slipping just short of `DRAG_AIM`, or W held (the view moving) while the button is down all place it facing as held; a drag of `DRAG_AIM` and more aims it, and the next house keeps that (`tests/menus.rs`).
 
 ## Measured performance
 

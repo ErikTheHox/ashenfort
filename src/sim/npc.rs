@@ -3792,8 +3792,11 @@ impl Game {
             n.carry += found;
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.made[0] += found as u32;
-                // (A hunter's spots go on the list as they are picked.)
-                if !hunting {
+                // (A hunter's spots go on the list as they are picked; a
+                // forager's as it gathers - but only gathering for its own
+                // hut: a hunter foraging as a free hand, for a store, put
+                // its open-ground spots on its lodge's hunting list.)
+                if !hunting && n.dest == n.job {
                     b.note_work(n.x, n.y);
                 }
             }
