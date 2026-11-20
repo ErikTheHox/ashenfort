@@ -860,6 +860,13 @@ barn with a few cattle and spare horses, put up wherever it fell - on a house to
 lives by its animals fences its pasture round the barn; each way out the fence stops 3 px short
 of the first building in its way, so it never closes round a house or a workshop.
 
+## Which site is built first
+
+A starred site first; then a forester's hut, the nearest first, before any other site however
+near (since 2026-11-20, the owner's: wood first; before, it only counted as four times as near,
+as a well still does); a wall a giant broke counts as eight times as near; the rest by how near
+they are.
+
 ## Workers help build
 
 While more building sites want hands (their material there or on its way) than there are

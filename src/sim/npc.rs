@@ -2101,11 +2101,15 @@ impl Game {
         }
         for &s in self.sites.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
-            // A well, and a woodcutter's hut, are wanted before anything: they
-            // count as four times as near; a wall a giant broke, eight times.
-            let d = if b.broken {
+            // A forester's hut is built before any other site (the owner,
+            // 2026-11-20) - the nearest first, but after a starred one (-1);
+            // then a wall a giant broke counts as eight times as near, a well
+            // four times; the rest by how near they are.
+            let d = if b.kind() == Kind::Woodcutter {
+                dist2(b) / 1e9 - 0.5
+            } else if b.broken {
                 dist2(b) / 64.0
-            } else if matches!(b.kind(), Kind::Well | Kind::Woodcutter) {
+            } else if b.kind() == Kind::Well {
                 dist2(b) / 16.0
             } else {
                 dist2(b)
