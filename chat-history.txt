@@ -2870,3 +2870,4 @@ smae for gatherers
 2026-11-20 20:10 UTC  PR #235: A clicked villager says what they do and why
 2026-11-20 21:03 UTC  PR #237: Free hands fell and gather from the whole town; full stores get a new store
 2026-11-20 23:05 UTC  PR #238: Drop the auto-building countdown line
+2026-11-20 23:15 UTC  PR #239: Menu: locked vs short of goods
