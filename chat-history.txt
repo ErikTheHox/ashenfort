@@ -2649,3 +2649,4 @@ Go with A
 2026-11-20 09:09 UTC  PR #199: Component library phase 2: widgets - settings sliders/toggle/checkbox/dropdown, Yes/No, toasts, steppers
 2026-11-20 09:14 UTC  PR #200: Component library phase 3: HUD plaques and minimap frame
 2026-11-20 09:20 UTC  PR #201: Component library phase 4: badges
+2026-11-20 11:44 UTC  PR #203: Garrisons and kitchen tents fed by their food altogether, any kind soldiers eat (haulers phase 1)
