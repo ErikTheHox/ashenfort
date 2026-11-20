@@ -58,6 +58,14 @@ logistics center and its haulers out with horse carts (`chain_hay_and_horses_to_
 Already covered: clay to tiles (`a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles`), a site cleared
 then built (`a_site_in_the_forest_is_cleared_before_it_is_built`), sheep to clothes.
 
+## Phase 5 built (2026-11-20)
+
+`tests/town.rs`: a town of its own on a generated 2048 map, nobody playing, for a season (8 days,
+about 16 s) rather than a year, to keep the test run short. Every working hour it asks each
+workplace and site why it is not working; what holds a whole working day fails the test (workers
+with nothing to do; a site with its material and no builder; a site short of wood with 50 or more
+in store). It passes today.
+
 ## The owner's answers (2026-11-20)
 
 - All four testing parts, in order; workers help build (rather than fewer sites at once or a
