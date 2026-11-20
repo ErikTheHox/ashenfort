@@ -124,7 +124,10 @@ impl Game {
         // the work the people are to do.)
         let house_sites = (homeless / HOMELESS_PER_HOUSE_SITE).clamp(2, ((MAX_OPEN_SITES + pop / SITES_PEOPLE) / 2).max(2));
         let waiting = |kind: Kind| pending[kind as usize] >= if kind == Kind::House { house_sites } else { 1 };
-        let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind);
+        // (Nor one still locked, `Game::locked`: what it needs stands nowhere.)
+        let locks_off = self.locks_off;
+        let unlocked = |kind: Kind| locks_off || kind.requires().iter().all(|(any, _)| any.iter().any(|k| count[*k as usize] > 0));
+        let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind) && unlocked(kind);
 
         // Timber first, because everything else is built of it: a woodcutter's
         // hut costs nothing and is always allowed. One to begin with, and more
@@ -272,7 +275,13 @@ impl Game {
         }
         // A horse farm, once there is a mine for its horses to work - or at
         // once for a war stable's riders.
-        if afford(Kind::Stable) && of(Kind::Stable) == 0 && ((pop >= HORSE_PEOPLE && self.mines().count() > 0) || of(Kind::WarStable) > 0) && self.found_in_town(Kind::Stable, centre, (80.0, 160.0)) {
+        // (A horse farm is locked till a hay cutter stands, `Kind::requires`:
+        // when one is wanted, the hay cutter first.)
+        let horse_farm_wanted = of(Kind::Stable) == 0 && ((pop >= HORSE_PEOPLE && self.mines().count() > 0) || of(Kind::WarStable) > 0);
+        if horse_farm_wanted && of(Kind::HayCutter) == 0 && afford(Kind::HayCutter) && self.found_lodge(Kind::HayCutter, centre, town) {
+            return;
+        }
+        if afford(Kind::Stable) && horse_farm_wanted && self.found_in_town(Kind::Stable, centre, (80.0, 160.0)) {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
@@ -359,7 +368,7 @@ impl Game {
         // A pig farm on open ground outside the town from PIG_PEOPLE people,
         // one more for every PIG_PEOPLE more, while there is grain to feed
         // pigs and the stores are short of meat.
-        if afford(Kind::PigFarm) && !waiting(Kind::PigFarm) && pop >= PIG_PEOPLE * (of(Kind::PigFarm) as usize + 1) && self.stock(super::npc::Cargo::Grain) > 0 && self.stock(super::npc::Cargo::Meat) < self.capacity(super::npc::Cargo::Meat) / 2 && self.found_lodge(Kind::PigFarm, centre, town) {
+        if afford(Kind::PigFarm) && !waiting(Kind::PigFarm) && pop >= PIG_PEOPLE * (of(Kind::PigFarm) as usize + 1) && super::npc::PIG_FEED.iter().any(|&c| self.stock(c) > 0) && self.stock(super::npc::Cargo::Meat) < self.capacity(super::npc::Cargo::Meat) / 2 && self.found_lodge(Kind::PigFarm, centre, town) {
             return;
         }
         // A sheep farm on open ground outside the town, from SHEEP_PEOPLE
@@ -387,11 +396,14 @@ impl Game {
         if afford(Kind::Potter) && of(Kind::Potter) == 0 && shingled && self.found_in_town(Kind::Potter, centre, (48.0, 120.0)) {
             return;
         }
-        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && of(Kind::TileKiln) + of(Kind::Potter) > 0 && self.found_clay_pit(centre) {
+        // The clay pit first: the kiln and the potter are locked till it stands.
+        if afford(Kind::ClayPit) && of(Kind::ClayPit) == 0 && (of(Kind::TileKiln) + of(Kind::Potter) > 0 || shingled) && self.found_clay_pit(centre) {
             return;
         }
-        // A tannery once there is a leatherworker, and hides to tan.
-        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && of(Kind::Leatherworker) > 0 && self.hides > 0 && self.found_in_town(Kind::Tannery, centre, (48.0, 120.0)) {
+        // A tannery once a leatherworker is wanted (wool, and people with
+        // nothing warm to wear) or stands, and hides to tan: the leatherworker
+        // is locked till it does (`Kind::requires`).
+        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (self.wool > 0 && self.undressed > 0)) && self.hides > 0 && self.found_in_town(Kind::Tannery, centre, (48.0, 120.0)) {
             return;
         }
         if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Barracks) + of(Kind::Archery) + of(Kind::Swordsmen) > 0 && self.found_in_town(Kind::Armory, centre, (48.0, 120.0)) {

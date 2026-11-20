@@ -579,6 +579,10 @@ const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 /// porridge. (Honey is for the brewery, no longer eaten.)
 pub const MEALS: [Cargo; 7] = [Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour];
 
+/// What pigs eat: any food but meat (owner, 2026-11-20), in the order it is
+/// fed to them - the plainest first.
+pub const PIG_FEED: [Cargo; 6] = [Cargo::Grain, Cargo::Potatoes, Cargo::Food, Cargo::Flour, Cargo::Fish, Cargo::Bread];
+
 impl Game {
     pub(super) fn step_npcs(&mut self) {
         let (wake, evening, sleep) = self.clock.schedule();
@@ -1660,7 +1664,7 @@ impl Game {
             && let Some(Some(b)) = self.buildings.get_mut(n.at as usize)
         {
             // So does a building's supply (`haul::supplies`), a site's wood and stone.
-            if b.kind() == Kind::Market || super::haul::supplies(b).iter().any(|&(c, _)| c == n.cargo) {
+            if b.kind() == Kind::Market || super::haul::supplies(b).iter().any(|&(c, _)| c == n.cargo) || (super::haul::pig_feed(b) > 0 && PIG_FEED.contains(&n.cargo)) {
                 b.goods[n.cargo as usize] += n.carry as u32;
                 n.carry = 0;
             } else {

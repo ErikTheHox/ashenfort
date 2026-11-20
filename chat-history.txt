@@ -2497,6 +2497,16 @@ yes final-defense
 2026-11-20 15:45 UTC
 update the docs, drop anything with thirst. fix the water, it should no longer be needed
 
+2026-11-20 18:20 UTC
+Now lets make the buildings disabled / locked untill the player builds the previous required building. if they want to build something and it is not available, then tell them the must build the "Hay cutter" before building the horse farm. Pigs should take any food pretty much to fead the animals
+
+2026-11-20 18:30 UTC
+Answered:
+  Unlock table: Proposed table (Recommended)
+  Counts as: A marked site is enough
+  Villagers: Villagers too
+  Pig feed: Any food but meat (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

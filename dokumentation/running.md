@@ -341,7 +341,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 123. Every good has one place in the top bar: on its own (wood, stone, coal, iron), in the food, in the arms, or among the other goods.
 124. Weapons before armour: for a spearmen's garrison alone a weaponsmith's makes spears first, then shields, and no mail till the stores hold 10 weapons.
 125. A forester's hut fells two days, setting no saplings, then plants a day round the spots felled, felling nothing; with the stores full of wood it plants on a felling day too.
-126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within a week.
+126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within eight days (a day longer since 2026-11-20: the horse farm waits on a hay cutter).
 127. A store's site finished with wood left over counts that wood, and pulled down takes no more than that with it.
 128. Raiders ride out with a bow, arrows and a horse and no sword yet, their swords counted as wanted; issued one each as the stable gets them; let go, they give back only what they had.
 129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
@@ -377,6 +377,8 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 159. A hauler weighs a load by the most wanted for the walk: ten wood 30 px further before one wood near, five near before ten far off, more for a cart.
 160. The status overlay (R held) counts two houses on fire in its strip; a click on the count takes the view to one and then the other; a click on a sign opens its card (`tests/menus.rs`).
 161. Tab with R held goes through the status overlay's layers and round again; without R it opens the town screen (`tests/menus.rs`).
+162. A horse farm cannot be marked before a hay cutter, but a hay cutter's site is enough; a smelter names the first of its two needs; houses, farms, foragers, foresters, hay cutters, pig farms and stone mines are open from the start.
+163. A pig farm's herd does not grow with only meat in the stores, and grows on potatoes: pigs eat any food but meat.
 
 ## Measured performance
 

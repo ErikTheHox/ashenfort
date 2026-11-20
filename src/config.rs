@@ -611,7 +611,8 @@ pub const WOOL_WANTED: u32 = 30;
 /// A pig farm starts with PIGS_START; each day they are fed, a piglet for every
 /// three head up to PIG_HERD; at PIG_HERD, PIGS_CULLED are slaughtered, each
 /// giving MEAT_PER_PIG meat and a hide. Villagers found one from PIG_PEOPLE
-/// people, one more for every PIG_PEOPLE more, while meat is short and there is grain.
+/// people, one more for every PIG_PEOPLE more, while meat is short and there is
+/// feed - any food but meat (`npc::PIG_FEED`).
 pub const PIGS_START: u8 = 2;
 pub const PIG_HERD: u8 = 12;
 pub const PIGS_CULLED: u8 = 2;

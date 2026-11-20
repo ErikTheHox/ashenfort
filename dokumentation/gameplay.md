@@ -246,6 +246,31 @@ buildings above it. A building the woodpile cannot pay for is dimmed. Pointing a
 card: its cost in wood and in hours of labour, how many it houses or employs, what it makes and
 from what, and whether its workers use tools. Every building also has its own key.
 
+**Locked buildings** (since 2026-11-20, the owner's). Some buildings can be marked only once a
+building they need stands somewhere in the town - finished, or only marked as a site. Until then
+the button is dimmed, its card says what to build first in red, and clicking it or pressing its
+key leaves the tool down and says so ("BUILD A HAY CUTTER BEFORE A HORSE FARM"). The villagers are
+held to the same: they found none of a locked kind, and found what it needs first when they want
+one (a hay cutter for a horse farm, a clay pit for a tile kiln or a potter, a tannery for a
+leatherworker). Pulling down the last of what a building needs locks it again.
+
+| Building | Needs one of |
+|---|---|
+| Horse farm | hay cutter |
+| Mill | farm |
+| Bakery | mill |
+| Brewery | farm |
+| Tavern | brewery |
+| Smelter | iron mine, and a coal mine or charcoal burner |
+| Smithy, weaponsmith | smelter |
+| Arrowsmith, carpenter | forester |
+| Tannery | hunter's lodge, sheep farm or pig farm |
+| Leatherworker | tannery |
+| Weaver | farm or sheep farm |
+| Tile kiln, potter | clay pit |
+
+Everything else is open from the start.
+
 Each kind has its own outline so it can be recognised at a glance.
 
 | Building | Key | Shape | Workers | Wood | What it does |
@@ -267,7 +292,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fishery (a fishing dock before 2026-11-18) | `O` | Hut on the bank, a short pier out from it into the water (8 px past the landing since 2026-11-20, half what it was), and a deck of planks along the water's edge both ways from the pier, about 25 px each way, following the bends of the bank (two planks wide, railed on the water side, laid when it is finished and walked like a bridge); its two boats moored either side of the pier; barrels for the catch along the hut's side, crates of gear by the door | 2 | 20 | Food from the water whenever the stores have room, except in winter; much more while the salmon run. The pier must reach open water. It turns itself to the water when placed, the player's as the villagers': the pier out the way with the most water, the door to the land Before the hut, nets hang drying on poles and the year's catch fills the drying racks; in winter the racks are bare and the boats lie upturned on the shore beside the hut. Where there is dry ground beside the hut, it may have a smokehouse there (chosen when placed), smoking while there is a catch, outside winter. |
 | Town house | `7` | Two-storey row house as wide as two cottages, roofed by its tier as a cottage is (it was always tiled before 2026-11-19), two chimneys, windows in its walls lit at night, a bench by the door | - | 20 wood, 20 stone | Two households: 4 adults and 2 children; no garden. Villagers build them instead of cottages from 100 people, when there is stone |
 | Hay cutter | menu (Food) | A small shed under shingles, and beside it a round stack of hay (since 2026-11-20) | 2 | 10 | Its mowers cut the open grass 25 to 140 px round it with scythes, 5 px of grass to a unit of hay, and carry it to the stores in loads of five - spring to autumn, while the stores hold less hay than the horses want (`hay_target`). Villagers found one on open ground outside the town while the horses want more hay than there is, and another for every 12 horses. One makes some 50-75 hay a day. |
-| Pig farm | menu (Food) | A sty under planks and a feed shed with grain sacks at its door, as the sheep farm's; behind them a round fenced pen of trodden ground (radius 20 px) with a trough by the gate, pink pigs rooting about it (since 2026-11-20) | 2 | 25 | Starts with 2 pigs. Each day its swineherds tend them, the pigs eat a unit of grain for every two head, carried to it; fed, a piglet for every three head up to 12; at 12, two are slaughtered for 4 meat and a hide each, left in its yard for the haulers. Unfed, the herd does not grow. Its card shows the pen: pigs 7/12. Villagers found one from 80 people, one more for every 80, while there is grain and the stores are short of meat. |
+| Pig farm | menu (Food) | A sty under planks and a feed shed with grain sacks at its door, as the sheep farm's; behind them a round fenced pen of trodden ground (radius 20 px) with a trough by the gate, pink pigs rooting about it (since 2026-11-20) | 2 | 25 | Starts with 2 pigs. Each day its swineherds tend them, the pigs eat a unit of feed for every two head, carried to it - any food but meat (grain, potatoes, forage, flour, fish, bread; since 2026-11-20, before grain only), the haulers bringing whichever kind the stores hold most of, the plainest eaten first; fed, a piglet for every three head up to 12; at 12, two are slaughtered for 4 meat and a hide each, left in its yard for the haulers. Unfed, the herd does not grow. Its card shows the pen: pigs 7/12. Villagers found one from 80 people, one more for every 80, while there is food but meat and the stores are short of meat. |
 | Horse farm | `8` | Stable with a barn for hay beside it; a large fenced pen behind (radius 22 px) where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair, horse carts lack horses or a war stable has riders still to raise, and while its herd is fed. Each horse it can spare goes where it is wanted - a war stable's riders first, then a mine short of its pair - and stays there. Villagers raise one once there are 70 people and a mine, or at once for a war stable (since 2026-11-19) Its pen has a gate toward the stable. The breeders go round: hay from the stack before the stable, round the stable's side and in by the gate to fork it onto a bale, a horse groomed, and back out for water at the trough. |
 | Sheep farm | menu | A shearing shed under thatch and a plank fold beside it, hay at its loft door; a fenced round pen behind (radius 20 px), its gate toward the shed and a hay rack inside it, where the flock grazes, each sheep slowly round a spot of its own; a trough before the shed (since 2026-11-19) | 2 | 25 | Starts with 4 ewes. Its shepherds clear the pen of trees first, then go round it all year: hay to the rack, a sheep tended, water. While it has a shepherd, each spring day brings a lamb for every three head, up to 16; from the first day of summer the flock is shorn, a unit of wool a head, as fast as the shed has room, the wool left for the haulers; on the first day of autumn it is thinned to 12, each sheep culled giving 3 meat and a hide. Villagers found one on open ground outside the town from 60 people (one more for every 60 more) while the stores hold under 30 wool. The only sheep: farms keep none since 2026-11-19 |
 | Brewery | `6` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 barley, honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first Its vats stand on a work floor that reaches out before the brewhouse: the brewers fetch barrels from the store by it and stir the vats from their far side. Two vats, or three in a row on a longer floor where there is room. Its barrel store shows the empty barrels waiting and the full ones brewed. |

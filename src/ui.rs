@@ -353,7 +353,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
-        Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF GRAIN A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
+        Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
         Kind::Graveyard => &["ITS GRAVEDIGGER FETCHES THE DEAD FROM WHERE THEY LIE AND BURIES THEM", "THE FENCED GROUND BEHIND THE STONE HOLDS ABOUT 20 GRAVES"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 BARLEY, HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
@@ -899,9 +899,20 @@ impl Session {
         [items, MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()]
     }
 
-    /// Picks up a tool (or puts it away if it is already in hand), opening its category.
+    /// Picks up a tool (or puts it away if it is already in hand), opening
+    /// its category. A building still locked is not picked up: the player is
+    /// told what to build first (`Game::locked`).
     pub fn pick(&mut self, tool: Tool) {
         let offered = if self.game.hall.is_none() { tool == HALL_BUTTON.1 } else { category(tool).is_some() };
+        if let Tool::Build(kind) = tool
+            && offered
+            && self.tool != tool
+            && let Some(why) = self.game.locked(kind)
+        {
+            self.say(why);
+            self.menu = category(tool).or(self.menu);
+            return;
+        }
         if offered {
             self.tool = if self.tool == tool { Tool::None } else { tool };
             self.menu = category(tool).or(self.menu);
@@ -3130,10 +3141,10 @@ impl Session {
                     Button::Tab(c) => self.menu == Some(c),
                 };
                 let (w, h) = (layouts[r].width(i), layouts[r].h);
-                // A building the stores cannot pay for: grey stone, as the
-                // library's disabled buttons.
+                // A building the stores cannot pay for, or still locked
+                // (`Game::locked`): grey stone, as the library's disabled buttons.
                 let short = match *button {
-                    Button::Pick(Tool::Build(k)) => k.wood_cost() > g.wood || k.stone_cost() > g.stone,
+                    Button::Pick(Tool::Build(k)) => k.wood_cost() > g.wood || k.stone_cost() > g.stone || g.locked(k).is_some(),
                     _ => false,
                 };
                 let tone = if short { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
@@ -3216,6 +3227,9 @@ impl Session {
                 _ => None,
             });
             let mut lines: Vec<(String, [u8; 3])> = vec![(key_and_name(label).1.to_string(), [250, 226, 170])];
+            if let Some(why) = kind.and_then(|k| g.locked(k)) {
+                lines.push((why.to_string(), WARN));
+            }
             if let Some(kind) = kind {
                 let hours = kind.build_work() / (DAY_TICKS / 24);
                 let stone = if kind.stone_cost() > 0 { format!(" AND {} STONE", kind.stone_cost()) } else { String::new() };
