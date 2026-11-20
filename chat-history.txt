@@ -2479,6 +2479,8 @@ Answered:
 2026-11-20 13:07 UTC
 Answered:
   Step sizes: 1 / Shift 10 / Ctrl 100 (Recommended)
+2026-11-20 13:25 UTC
+go for town sounds, make it little lower than earlier tests, background music is wanted
 
 == What came of it: pull requests merged into main ==
 
@@ -2689,3 +2691,4 @@ Answered:
 2026-11-20 12:29 UTC  PR #208: R view layers: Tab cycles trouble, hauling, contentment and work (R view phase 2)
 2026-11-20 12:36 UTC  PR #207: Cards as Whisker Wood's: workplace tabs, workers - and +, store goods in groups
 2026-11-20 13:08 UTC  PR #209: Trading by deals: sell and buy lists, gold to pay or get, dearest handed over first, trader waits up to 3 h
+2026-11-20 13:21 UTC  PR #210: - and + with Shift and Ctrl: ten, a hundred, all the way
