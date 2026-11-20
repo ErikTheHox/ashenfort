@@ -2694,3 +2694,4 @@ go for town sounds, make it little lower than earlier tests, background music is
 2026-11-20 13:21 UTC  PR #210: - and + with Shift and Ctrl: ten, a hundred, all the way
 2026-11-20 15:45 UTC  PR #212: Turning: a step per press, faster held, 24 angles
 2026-11-20 15:56 UTC  PR #213: Foresters built first
+2026-11-20 16:05 UTC  PR #214: Tent cities nearest the hall
