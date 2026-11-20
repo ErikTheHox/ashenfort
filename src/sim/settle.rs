@@ -943,8 +943,11 @@ impl Game {
                 let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
                 let (dx, dy) = self.face_path(x, y);
                 let pose = Pose { mirror: false, span: 0, kind, x, y, dx, dy };
-                // A hunter's lodge is no use where the game has been hunted out.
-                if !self.free_ground(&pose) || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
+                // A hunter's lodge is no use where the game has been hunted out;
+                // a hunter or forager none where another of its kind's woods
+                // would overlap it much (they would share them).
+                let crowded = matches!(kind, Kind::Hunter | Kind::Forager) && self.buildings.iter().flatten().any(|b| b.kind() == kind && (b.pose.x - x).hypot(b.pose.y - y) < WOODS_APART);
+                if !self.free_ground(&pose) || crowded || (kind == Kind::Hunter && self.game_around(x, y) < GAME_WORTH_HUNTING) {
                     continue;
                 }
                 fallback.get_or_insert(pose);

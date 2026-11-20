@@ -322,6 +322,68 @@ fn hunters_hunt_under_trees_and_not_twice_in_one_spot() {
     }
 }
 
+/// Hunters and foragers do not stack (the owner, 2026-11-20): each hut works
+/// the woods within WOODS_REACH of it, as a dock its water, so huts built
+/// side by side share them - three make well under three times one. A hut
+/// with no woods round it - among fields, grass or houses - brings in
+/// nothing worth having, and none works beyond its reach.
+#[test]
+fn hunters_and_foragers_share_their_woods() {
+    // `clear`: the half-width of the open square round the town.
+    let made = |kind: Kind, huts: usize, clear: i32| -> u32 {
+        let mut world = World::blank(2048);
+        for y in (20..2028).step_by(6) {
+            for x in (20..2028).step_by(6) {
+                if (x as i32 - 1024).abs() > clear || (y as i32 - 1024).abs() > clear {
+                    world.plant(x as f32, y as f32, 4.0);
+                }
+            }
+        }
+        let mut game = Game::with_world(world, 9);
+        game.autonomy = false;
+        game.trader_day = u32::MAX;
+        game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+        for k in 0..8 {
+            game.place_built(pose(Kind::House, 940.0 + k as f32 * 24.0, 940.0, 0.0, 1.0)).unwrap();
+        }
+        let lodges: Vec<u16> = (0..huts).map(|k| game.place_built(pose(kind, 960.0 + k as f32 * 50.0, 1110.0, 0.0, -1.0)).unwrap()).collect();
+        game.npcs.clear();
+        game.add_settlers(24);
+        game.set_stock(Cargo::Wood, 300);
+        let total = |g: &Game| lodges.iter().map(|&l| g.buildings[l as usize].as_ref().unwrap().made[0]).sum::<u32>();
+        let mut first = 0;
+        for day in 0..7 {
+            // Hungry for what they bring, so they keep at it.
+            game.set_stock(Cargo::Food, 40);
+            game.set_stock(Cargo::Meat, 0);
+            game.set_stock(Cargo::Bread, 0);
+            game.set_stock(Cargo::Fish, 0);
+            run(&mut game, DAY_TICKS);
+            if day == 2 {
+                first = total(&game);
+            }
+            for &l in &lodges {
+                let b = game.buildings[l as usize].as_ref().unwrap();
+                for &(x, y) in &b.trail {
+                    let d = (x as f32 - b.pose.x).hypot(y as f32 - b.pose.y);
+                    assert!(d <= WOODS_REACH + 2.0, "{kind:?} worked at {x},{y}, {d:.0} px from its hut");
+                }
+            }
+        }
+        // The last four days: once the woods' first plenty is taken.
+        total(&game) - first
+    };
+    for kind in [Kind::Hunter, Kind::Forager] {
+        let one = made(kind, 1, 160);
+        let three = made(kind, 3, 160);
+        let open = made(kind, 1, 400);
+        println!("{kind:?}: one {one}, three side by side {three}, one in the open {open}");
+        assert!(one >= 100, "{kind:?}: one hut by the woods should bring in plenty ({one})");
+        assert!(three * 10 <= one * 22, "{kind:?}: three side by side should share the woods ({three} against {one})");
+        assert!(open * 10 <= one, "{kind:?}: a hut in the open should find little ({open} against {one})");
+    }
+}
+
 /// Villagers put town buildings where they belong: industry by industry -
 /// the first out toward the woodcutter its goods come from - the armory by
 /// the industry, food trades and barns by the farms and houses; never out

@@ -1649,11 +1649,13 @@ impl Session {
                 if pose.kind.quarries().is_some() {
                     self.draw_nodes(pose.kind, target);
                 }
+                self.draw_reaches(pose.kind, (pose.x, pose.y), target);
                 self.draw_ghost(pose, problem.is_none(), target);
             } else if let Some(b) = hovered_building {
                 if self.tool == Tool::Bulldoze {
                     self.draw_ghost(&b.pose, false, target);
-                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter) {
+                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock) {
+                    self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
                         let at = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
@@ -2181,6 +2183,28 @@ impl Session {
     }
 
     /// A ring of the given radius round a world point.
+    /// A hunter's, forager's or dock's area - the woods or water it works,
+    /// within which others of its kind share what there is: its ring at
+    /// `at` in gold, and the rings of the others of its kind in a paler
+    /// tone, so overlaps show (the owner, 2026-11-20).
+    fn draw_reaches(&self, kind: Kind, at: (f32, f32), frame: &mut Frame) {
+        let (reach, middle): (f32, fn(&crate::sim::building::Building) -> (f32, f32)) = match kind {
+            Kind::Hunter | Kind::Forager => (WOODS_REACH, |b| (b.pose.x, b.pose.y)),
+            Kind::Dock => (DOCK_REACH, |b| b.pose.pier_tip()),
+            _ => return,
+        };
+        // (A dock's reach is from its pier's tip; for the one being placed,
+        // its middle.)
+        for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind) {
+            let m = middle(b);
+            if (m.0 - at.0).hypot(m.1 - at.1) > 1.0 && (b.pose.x - at.0).hypot(b.pose.y - at.1) > 1.0 {
+                self.draw_ring(frame, m, reach, [200, 170, 120]);
+            }
+        }
+        let own = self.game.buildings.iter().flatten().find(|b| b.kind() == kind && b.pose.x == at.0 && b.pose.y == at.1).map_or(at, middle);
+        self.draw_ring(frame, own, reach, art::pal::TRIM_LIGHT);
+    }
+
     fn draw_ring(&self, frame: &mut Frame, (x, y): (f32, f32), r: f32, colour: [u8; 3]) {
         let steps = ((r * 7.0 / self.cam.zoom as f32) as i32).max(24);
         for k in 0..steps {
