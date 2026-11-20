@@ -2774,3 +2774,4 @@ For the trader we want it alway to have mercenaries available if the player can 
 2026-11-20 19:12 UTC  PR #223: Build menu: the carpenter under INDUSTRY, after the smithy
 2026-11-20 19:27 UTC  PR #225: Kept ground: tavern yard, trading post ring; rounder clay pit
 2026-11-20 19:27 UTC  PR #226: Mercenaries with every caravan, as a company of their own (no garrison, a season)
+2026-11-20 19:35 UTC  PR #227: Saw for building, softer; bridge sites can be starred
