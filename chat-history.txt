@@ -1834,6 +1834,15 @@ Answered:
   How many: one per 80 people
   Priority: Most need per step (Recommended)
 
+how is it going
+
+continue
+
+Look into what we can do with the "R" map view
+Answered:
+  R view: Trouble counts + jump (Recommended), Hauling layer (Recommended), Click a sign to open it, Layers to cycle
+  Key: Hold, as now (Recommended)
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -2652,3 +2661,4 @@ Go with A
 2026-11-20 11:44 UTC  PR #203: Garrisons and kitchen tents fed by their food altogether, any kind soldiers eat (haulers phase 1)
 2026-11-20 11:53 UTC  PR #204: The hauler: four haulers of its own, first in the work order, one per 80 people (haulers phase 2)
 2026-11-20 12:02 UTC  PR #205: Haulers take the load with the most wanted for the walk (haulers phase 3)
+2026-11-20 12:22 UTC  PR #206: R view: a strip counting each trouble, a click goes to the next; a click on a sign opens its card
