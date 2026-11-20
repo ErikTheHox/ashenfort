@@ -54,11 +54,11 @@ with your session's id while you work on it, and strike it through (with the PR)
     what goes in and what comes out (`Logs 1 > 233.0 s > Planks 5`), how far along the work is,
     with a round progress ring - made once as a reusable component, with a border - the workers
     with + and - and their count (3/3), tabs Production / Logistics / Statistics.~~ (2026-11-20: the recipe band and the ring; workers
-    +/- and the tabs not yet)
+    +/- and the three tabs - this PR, `Command::Staff`)
 26. ~~**Store cards, as Whisker Wood's warehouse:** by default only what is there - a capacity bar
     (306/377), then the goods as icons with counts, in groups (raw food, raw material, ores,
     refined, supplies); the limits and logistics on a tab of their own.~~ (2026-11-20: tabs, capacity bar,
-    only what it holds; goods not yet grouped by kind)
+    only what it holds; goods grouped by kind - this PR)
 27. ~~**Day and night the same length all year** - in summer the sun is up at 3 while everyone
     sleeps, which is confusing.~~ (this PR)
 28. ~~**Hay, a chain of its own:** a hay cutter's workplace (asked 2026-11-19, "this is key chain").

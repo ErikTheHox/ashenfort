@@ -1431,10 +1431,15 @@ laid ones and bridges - a store, a house, a site (`site_card`) or any other (`wo
 `Card::size` and `Card::cell_at` lay it out, `draw_card` draws it in the thin frame (hover) or
 the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's cells send
 `Command::Flow` with the next setting. They replaced the store panel.
-Text on parchment is drawn in dark ink: `ui::ink` maps the board's light colours (`INK`, `DIM`,
-`WARN`, `GOOD`) to inks. To make more pieces in the same colours, pass the chosen panel as the
-palette: `python3 tools/pixellab.py pixflux OUT.png W H "description" SEED --palette
-assets/ui/panel.png` (at least 32x32 in area; transparent up to 200x200; one job at a time).
+A pinned card's tabs are `Row::Tabs(names, open)` (`card::STORE_TABS`, `card::WORK_TABS`), the
+open one `Session::card_tab` (back to the first when another building is pinned, `card_tab_of`),
+clicked through `Card::tab_at`. `work_card(b, i, pinned)` builds every row, then pinned sorts them
+into the tabs. `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
+`Command::Staff(i, most)`: `Building::staff` (None: as the plan wants), which caps `places()` -
+hiring stops at it and those over it are let go as when the plan wants fewer (`card::staffed`
+says which kinds have one). `Card::groups` splits a store's goods into named groups
+(`card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
+`size`, `cell_at` and `draw_card` alike.
 
 ## Food cuts (2026-11-19)
 

@@ -828,7 +828,19 @@ A workshop's card shows what it makes as a band - what goes in and how much, the
 takes, what comes out and how much (GRAIN 1 > 3S > FLOUR 1) - and beside it a ring, filled as far
 as the batch at hand has gone (`art::ring`, a piece any card or panel can use). A store's card,
 pinned, has two tabs: STORAGE - its capacity as a bar and only the goods it holds - and
-LOGISTICS - every good it has room for, to set what it gathers and sends.
+LOGISTICS - every good it has room for, to set what it gathers and sends. On both, pinned, the
+goods stand in groups under their names, as Whisker Wood's warehouse (2026-11-20): FOOD (what is
+eaten), RAW MATERIALS (wood, stone, clay, hemp, hops, barley, grain, hides, wool, hay, water), ORES
+AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
+
+A workplace's card, pinned, has three tabs (2026-11-20): PRODUCTION - its workers with a - and a
++, what it makes as the band and ring, its pen, problems, and what it makes (a product clicked is
+switched off or on); LOGISTICS - everything it has in stock and its supplies, with problems;
+STATISTICS - what it made yesterday and over the past year, how many the town plan wants there,
+and the most the player allows. **The - and +** set the most who may work there (down to none,
+up to all its places): those over it are let go, and the town plan fills no more than that; the
+figure shows gold while set, and + back up to all its places hands the building back to the plan.
+Not on a logistics center (its staff and temps), the hall or a market.
 
 ## What a building made
 

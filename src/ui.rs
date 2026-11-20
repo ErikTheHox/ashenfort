@@ -677,7 +677,10 @@ pub struct Session {
     /// The statistics panel open (a left-hand button).
     pub stats: bool,
     /// A pinned store's card on its logistics tab (else its storage tab).
-    pub store_logistics: bool,
+    /// The pinned card's open tab (`card::STORE_TABS`, `card::WORK_TABS`),
+    /// and the building it was opened on - another pinned opens at the first.
+    pub card_tab: usize,
+    card_tab_of: Option<u16>,
     /// The minimap as last drawn (fine pixels, a row at a time) and when.
     minimap: std::cell::RefCell<(u64, Vec<[u8; 3]>)>,
     raids_seen: u32,
@@ -832,7 +835,8 @@ impl Session {
             typing: None,
             notes: Vec::new(),
             stats: false,
-            store_logistics: false,
+            card_tab: 0,
+            card_tab_of: None,
             minimap: std::cell::RefCell::new((u64::MAX, Vec::new())),
             raids_seen: 0,
             trader_seen: 0,
@@ -1006,11 +1010,25 @@ impl Session {
         let pinned = self.pinned_card(fw as i32);
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, input.mx, input.my).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, input.mx, input.my));
-        // A store card's tab: storage, or logistics.
+        // A card's tab: another building pinned opens at its first.
+        if self.pinned != self.card_tab_of {
+            (self.card_tab, self.card_tab_of) = (0, self.pinned);
+        }
         if input.left_pressed
             && let Some(tab) = pinned.as_ref().and_then(|(x, y, card)| card.tab_at(*x, *y, input.mx, input.my))
         {
-            self.store_logistics = tab;
+            self.card_tab = tab;
+        }
+        // A workplace's - and +: the most allowed to work there, down to
+        // none, up to all its places (then as the town plan wants).
+        if input.left_pressed
+            && let (Some(i), Some(step)) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.step_at(*x, *y, input.mx, input.my)))
+            && let Some(b) = self.game.buildings[i as usize].as_ref()
+        {
+            let jobs = b.kind().jobs() as i32;
+            let now = b.staff.map_or(jobs, |m| m as i32) + step as i32;
+            let most = if now >= jobs { None } else { Some(now.max(0) as u8) };
+            let _ = self.game.apply(Command::Staff(i, most));
         }
         let on_card = pinned.as_ref().is_some_and(|(x, y, card)| {
             let (w, h) = card.size();

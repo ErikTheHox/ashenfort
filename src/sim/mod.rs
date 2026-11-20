@@ -149,6 +149,9 @@ pub enum Command {
     CutGate(f32, f32),
     /// Switches a good a workshop makes off, or on again (`Building::off`).
     Product(u16, Cargo, bool),
+    /// The most that may work at a workplace, or None: as the town plan
+    /// wants (`Building::staff`).
+    Staff(u16, Option<u8>),
     /// The town plan's shares, one per group, adding up to 100.
     Plan([u8; plan::GROUPS]),
     /// Stars a building site - free hands build it, and bring it what it
@@ -1614,6 +1617,15 @@ impl Game {
                 }
                 Ok(())
             }
+            Command::Staff(i, most) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                let jobs = b.kind().jobs();
+                if jobs == 0 {
+                    return Err("NOBODY WORKS HERE");
+                }
+                b.staff = most.filter(|&m| m < jobs);
+                Ok(())
+            }
             Command::Product(i, cargo, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let bit = 1u64 << cargo as u64;
@@ -1773,6 +1785,7 @@ impl Game {
             making: if pose.kind == Kind::Leatherworker { Cargo::LeatherArmour } else { Cargo::Barrels },
             pantry_due: 0,
             off: 0,
+            staff: None,
             kiln: 0,
             drain: None,
             line: piece,
@@ -3513,9 +3526,9 @@ pub(crate) const YARD_GOODS: [Cargo; 5] = [Cargo::Meat, Cargo::Hides, Cargo::Hon
 
 /// How many can work at a building just now: its jobs, and on a farm that is
 /// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
-/// wants filled.
+/// wants filled, nor than the player allows (`Building::staff`).
 pub(super) fn places(b: &Building) -> u8 {
-    open_places(b).min(b.wanted)
+    open_places(b).min(b.wanted).min(b.staff.unwrap_or(u8::MAX))
 }
 
 fn open_places(b: &Building) -> u8 {

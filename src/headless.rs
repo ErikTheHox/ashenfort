@@ -2361,13 +2361,22 @@ fn ui_shots(game: Game, args: &Args) {
         }
         session.pinned = Some(mill);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop");
+        // Its other tabs, and the most allowed set to one.
+        for (tab, name) in [(1, "card_workshop_logistics"), (2, "card_workshop_stats")] {
+            session.card_tab = tab;
+            snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
+        }
+        session.card_tab = 0;
+        let _ = session.game.apply(crate::sim::Command::Staff(mill, Some(1)));
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop_staff");
+        let _ = session.game.apply(crate::sim::Command::Staff(mill, None));
     }
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
-        session.store_logistics = true;
+        session.card_tab = 1;
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store_logistics");
-        session.store_logistics = false;
+        session.card_tab = 0;
     }
     session.pinned = None;
     session.trading = false;

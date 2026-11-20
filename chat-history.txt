@@ -2456,6 +2456,14 @@ yes do that
 
 2026-11-20 10:00 UTC
 Go with A
+2026-11-20 10:30 UTC
+how is it going
+
+2026-11-20 10:35 UTC
+what next?
+
+2026-11-20 10:40 UTC
+start with 1
 
 == What came of it: pull requests merged into main ==
 
@@ -2658,6 +2666,7 @@ Go with A
 2026-11-20 09:09 UTC  PR #199: Component library phase 2: widgets - settings sliders/toggle/checkbox/dropdown, Yes/No, toasts, steppers
 2026-11-20 09:14 UTC  PR #200: Component library phase 3: HUD plaques and minimap frame
 2026-11-20 09:20 UTC  PR #201: Component library phase 4: badges
+2026-11-20 09:54 UTC  PR #202: Font: PixelLab bold 12 px (pick A), proportional, 2 screen px a pixel
 2026-11-20 11:44 UTC  PR #203: Garrisons and kitchen tents fed by their food altogether, any kind soldiers eat (haulers phase 1)
 2026-11-20 11:53 UTC  PR #204: The hauler: four haulers of its own, first in the work order, one per 80 people (haulers phase 2)
 2026-11-20 12:02 UTC  PR #205: Haulers take the load with the most wanted for the walk (haulers phase 3)
