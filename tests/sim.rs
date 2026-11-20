@@ -5202,8 +5202,20 @@ fn the_wheel_zooms_and_f_flips() {
     let a0 = session.angle;
     // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
     assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" || *a == final_defense::settings::Action::Status), "no R for turning");
+    // Q/E: a press turns it a step (of TURNS) at once; held a second, on at
+    // twice TURN_SPEED after TURN_DELAY.
+    let step = std::f32::consts::TAU / TURNS;
+    let snapped = (a0 / step).round() * step;
+    session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!((session.angle - snapped - step).abs() < 1e-4, "a press, a step: {}", session.angle - snapped);
+    let pressed = session.angle;
     session.frame(&Input { mx: 240, my: 130, rotate: 1.0, ..Default::default() }, 1.0, &mut world, &mut ui);
-    assert!((session.angle - a0 - TURN_SPEED).abs() < 0.05, "Q/E: {} a second", session.angle - a0);
+    let held = session.angle - pressed;
+    assert!((held - 2.0 * TURN_SPEED * (1.0 - TURN_DELAY)).abs() <= step + 1e-3, "held a second: {held}");
+    session.frame(&Input { mx: 240, my: 130, ..Default::default() }, 0.1, &mut world, &mut ui);
+    let let_go = session.angle;
+    session.frame(&Input { mx: 240, my: 130, rotate: -1.0, ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!((session.angle - let_go + step).abs() < 1e-4, "let go and pressed the other way: a step back");
 }
 
 /// Zooming out keeps as many pixels as the screen has: the frame's pixels
