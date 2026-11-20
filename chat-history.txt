@@ -2856,6 +2856,7 @@ smae for gatherers
 2026-11-20 19:35 UTC  PR #227: Saw for building, softer; bridge sites can be starred
 2026-11-20 19:39 UTC  PR #228: Locked buildings until what they need stands; pigs eat any food but meat
 2026-11-20 19:46 UTC  PR #229: The trader stays four days, its people with it
+2026-11-20 19:53 UTC  PR #232: People keep to the roads there are; roads no longer straighten themselves
 2026-11-20 19:54 UTC  PR #231: A click does not turn a house: drag-aim only on a real drag of the mouse
 2026-11-20 19:55 UTC  PR #233: Menu hover marks buildings; food lasts N days
 2026-11-20 20:02 UTC  PR #234: The tannery tans every hide while there is room for the leather
