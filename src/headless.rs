@@ -2329,6 +2329,14 @@ fn ui_shots(game: Game, args: &Args) {
     for ((mx, _), name) in groups.iter().zip(["top_arms", "top_goods"]) {
         snap(&mut session, Input { mx: *mx, my: 8, ..Default::default() }, name);
     }
+    // The food, pointed at: what of it there is, and how long it lasts.
+    let food = (100..400).step_by(3).find(|&mx| {
+        session.frame(&Input { mx, my: 8, ..Default::default() }, 0.0, &mut probe, &mut probe_ui);
+        session.top_goods.borrow().as_ref().is_some_and(|g| g.first() == Some(&Cargo::Food))
+    });
+    if let Some(mx) = food {
+        snap(&mut session, Input { mx, my: 8, ..Default::default() }, "top_food");
+    }
     // The town plan under the hall's pinned card, even and at war.
     session.pinned = session.game.hall;
     snap(&mut session, Input { mx: 160, my: 170, ..Default::default() }, "plan");
