@@ -2587,3 +2587,4 @@ Answered:
 2026-11-20 00:20 UTC  PR #176: Fishery pier half as long
 2026-11-20 00:27 UTC  PR #177: Farms: no horse pen; pastures never fenced round buildings
 2026-11-20 00:36 UTC  PR #178: Pig farm; animal farm cards show the pen's stock
+2026-11-20 00:43 UTC  PR #179: Top bar: available workers (hammer), contentment (heart)
