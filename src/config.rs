@@ -163,6 +163,13 @@ pub const SUNSET: f32 = 0.825 + 1.0 / 24.0;
 /// A building in hand takes one of TURNS angles (every 15 degrees since 2026-11-20; 30 before): Q and E
 /// step through them, a drag aims to the nearest (the owner, 2026-11-20).
 pub const TURNS: f32 = 24.0;
+/// The mouse must move DRAG_AIM screen pixels from where it went down before
+/// dragging aims a building: a click that slips - the hand already off to
+/// the next spot as the button comes up - or the view moving under a still
+/// mouse, turns nothing. (Until 2026-11-20 it was 3 world pixels, 12 screen
+/// pixels zoomed in, and counted the view moving: houses turned by
+/// themselves, and the next kept the turn.)
+pub const DRAG_AIM: f32 = 40.0;
 /// A house in hand snaps beside a house only while turned to within this
 /// of the row's way (radians): turned further it is free.
 pub const SNAP_TURN: f32 = 0.2;

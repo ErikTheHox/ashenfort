@@ -670,8 +670,10 @@ pub struct Session {
     /// The building in hand is flipped side to side.
     pub mirror: bool,
     /// Where the mouse went down with a build tool: the building goes there,
-    /// and dragging away from it aims the door.
+    /// and dragging away from it aims the door; and where it went down on
+    /// the screen (UI pixels), for how far it has been dragged.
     anchor: Option<(f32, f32)>,
+    pressed_at: (i32, i32),
     /// A wall or moat being drawn out (`Draft`).
     draft: Option<Draft>,
     /// The goods whose makers are listed (the top bar's goods, clicked), and,
@@ -848,6 +850,7 @@ impl Session {
             angle: std::f32::consts::FRAC_PI_2,
             mirror: false,
             anchor: None,
+            pressed_at: (0, 0),
             draft: None,
             detail: None,
             top_goods: Default::default(),
@@ -1326,15 +1329,20 @@ impl Session {
             Tool::Build(kind) => {
                 if input.left_pressed && !over_ui {
                     self.anchor = Some((wx, wy));
+                    self.pressed_at = (input.mx, input.my);
                 }
                 // The building stands where the mouse went down; dragging away
                 // from there aims its door. Otherwise it keeps the angle it
                 // was last given - it is never turned for the player.
                 let (x, y) = self.anchor.unwrap_or((wx, wy));
                 let (ax, ay) = (wx - x, wy - y);
+                // Aimed: the mouse itself dragged DRAG_AIM screen pixels -
+                // not the view moving under it, nor a click that slipped.
+                let (dmx, dmy) = ((input.mx - self.pressed_at.0) as f32, (input.my - self.pressed_at.1) as f32);
+                let aimed = self.anchor.is_some() && (dmx * dmx + dmy * dmy) * (UI_SCALE * UI_SCALE) as f32 >= DRAG_AIM * DRAG_AIM;
                 // One of TURNS set angles: the nearest to where it was turned or aimed.
                 let step = std::f32::consts::TAU / TURNS;
-                if ax * ax + ay * ay > (3.0 * self.view()).powi(2) {
+                if aimed && ax * ax + ay * ay > 0.0 {
                     self.angle = ay.atan2(ax);
                 } else if input.rotate != 0.0 {
                     // Q or E pressed: a step at once; held past TURN_DELAY, a
@@ -1370,7 +1378,7 @@ impl Session {
                     Kind::Farm => free,
                     _ => self.game.fit_layout(free),
                 };
-                let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3.0 * self.view()).powi(2)) {
+                let pose = if kind.is_home() && self.snap && !input.shift && !aimed {
                     self.game.plot_beside_house(kind, x, y, angle).unwrap_or(free)
                 } else {
                     free

@@ -2549,6 +2549,12 @@ For the trader we want it alway to have mercenaries available if the player can 
 2026-11-20 19:19 UTC
 (Asked: post, arms, stay.) Near the town hall (Recommended). Swords only (Recommended). 8 days from arrival (Recommended).
 
+2026-11-20 19:49 UTC
+ Somtimes when placing houses they rotate like 90 deg, but id did not mean to. it happens afeter placing a house. try to find this bug
+
+2026-11-20 19:49 UTC
+(Asked: apply the fix - drag measured on screen, a larger threshold, a regression test?) Yes, as proposed (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

@@ -115,3 +115,53 @@ fn tab_with_r_held_goes_through_the_overlays_layers() {
     s.frame(&tab(false), 0.0, &mut world, &mut ui);
     assert_ne!(s.people, people, "without R, Tab opens the town screen");
 }
+
+/// A house is turned only by Q/E or by a deliberate drag: a click whose
+/// mouse slips a few pixels, or the view moved (W held) while the button
+/// is down, places it as it was held and leaves the next one so too
+/// (2026-11-20: houses turned by a quarter by themselves). A drag of
+/// DRAG_AIM screen pixels and more still aims it, and the next keeps that.
+#[test]
+fn a_click_does_not_turn_the_house() {
+    use final_defense::config::{DRAG_AIM, UI_SCALE};
+    use final_defense::sim::building::Pose;
+    let session = || {
+        let mut g = Game::with_world(World::blank(1024), 1);
+        g.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 200.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(g, Camera { x: 600.0, y: 600.0, zoom: 1 });
+        s.tool = Tool::Build(Kind::House);
+        s
+    };
+    let at = |mx, my, pressed, down| Input { mx, my, left_pressed: pressed, left_down: down, ..Default::default() };
+    let click = |s: &mut Session, held: Input, up: Input| {
+        let (mut world, mut ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
+        for f in [at(160, 90, false, false), at(160, 90, true, true), held, up] {
+            s.frame(&f, 0.05, &mut world, &mut ui);
+        }
+        let b = s.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).last().expect("a house placed");
+        (b.pose.dx.round(), b.pose.dy.round())
+    };
+    let down = (0.0, 1.0);
+    // A clean click.
+    let mut s = session();
+    assert_eq!(click(&mut s, at(160, 90, false, true), at(160, 90, false, false)), down);
+    // The mouse slipping - off toward the next spot as the button comes up -
+    // just short of DRAG_AIM.
+    let slip = ((DRAG_AIM / UI_SCALE as f32) as i32 - 1).max(0);
+    let mut s = session();
+    assert_eq!(click(&mut s, at(160 + slip, 90, false, true), at(160 + slip, 90, false, false)), down, "a slip turns nothing");
+    // The view moving up while the button is down.
+    let mut s = session();
+    let panning = Input { pan: (0.0, -1.0), ..at(160, 90, false, true) };
+    assert_eq!(click(&mut s, panning, at(160, 90, false, false)), down, "the view moving turns nothing");
+    // A drag to the right aims it right; the next house keeps that.
+    let mut s = session();
+    let drag = 160 + (DRAG_AIM / UI_SCALE as f32) as i32 + 5;
+    assert_eq!(click(&mut s, at(drag, 90, false, true), at(drag, 90, false, false)), (1.0, 0.0), "a drag aims");
+    let (mut world, mut ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
+    s.frame(&at(240, 90, false, false), 0.05, &mut world, &mut ui);
+    s.frame(&at(240, 90, true, true), 0.05, &mut world, &mut ui);
+    s.frame(&at(240, 90, false, false), 0.05, &mut world, &mut ui);
+    let last = s.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House).last().unwrap();
+    assert_eq!((last.pose.dx.round(), last.pose.dy.round()), (1.0, 0.0), "and the next keeps it");
+}
