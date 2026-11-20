@@ -48,8 +48,12 @@ impl Action {
     }
 }
 
-/// The keys as the game comes.
-pub fn default_keys() -> Vec<(Action, String)> {
+/// How many keys an action may have: a main key and a second one.
+pub const SLOTS: usize = 2;
+
+/// The keys as the game comes: each action's main key, and for a few a
+/// second one (the arrow keys move the view too, Delete removes a building).
+pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
     let build = |k: Kind| Action::Game(Key::Tool(Tool::Build(k)));
     let list = [
         (Action::Game(Key::Pause), "SPACE"),
@@ -57,15 +61,15 @@ pub fn default_keys() -> Vec<(Action, String)> {
         (Action::Game(Key::Speed(1)), "2"),
         (Action::Game(Key::Speed(2)), "3"),
         (Action::Game(Key::Speed(3)), "4"),
-        (Action::Pan(0), "W"),
-        (Action::Pan(1), "S"),
-        (Action::Pan(2), "A"),
-        (Action::Pan(3), "D"),
+        (Action::Pan(0), "W UP"),
+        (Action::Pan(1), "S DOWN"),
+        (Action::Pan(2), "A LEFT"),
+        (Action::Pan(3), "D RIGHT"),
         (Action::Turn(-1), "Q"),
         (Action::Turn(1), "E"),
         (Action::Game(Key::Flip), "F"),
         (Action::Status, "R"),
-        (Action::Game(Key::Tool(Tool::Bulldoze)), "X"),
+        (Action::Game(Key::Tool(Tool::Bulldoze)), "X DELETE"),
         (Action::Game(Key::Confirm), "ENTER"),
         (Action::Game(Key::Help), "F1"),
         (Action::Game(Key::People), "TAB"),
@@ -108,7 +112,12 @@ pub fn default_keys() -> Vec<(Action, String)> {
         (build(Kind::Barracks), "F8"),
         (build(Kind::Swordsmen), "F12"),
     ];
-    list.iter().map(|&(a, k)| (a, k.to_string())).collect()
+    list.iter()
+        .map(|&(a, k)| {
+            let (main, second) = k.split_once(' ').unwrap_or((k, ""));
+            (a, [main.to_string(), second.to_string()])
+        })
+        .collect()
 }
 
 /// A key's name as the menus show it: one character where it has one.
@@ -121,6 +130,7 @@ pub fn shown(name: &str) -> &str {
         "EQUAL" => "=",
         "SEMICOLON" => ";",
         "APOSTROPHE" => "'",
+        "DELETE" => "DEL",
         _ => name,
     }
 }
@@ -137,8 +147,8 @@ pub struct Settings {
     pub ambience: u8,
     /// The music's volume, 0 to 10.
     pub music: u8,
-    /// Each action and the name of its key.
-    pub keys: Vec<(Action, String)>,
+    /// Each action and the names of its keys, main and second ("" for none).
+    pub keys: Vec<(Action, [String; SLOTS])>,
 }
 
 impl Default for Settings {
@@ -148,28 +158,48 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// The key `action` is bound to, if any.
+    /// The first key `action` is bound to, if any.
     pub fn key(&self, action: Action) -> Option<&str> {
-        self.keys.iter().find(|(a, _)| *a == action).map(|(_, k)| k.as_str())
+        self.keys_of(action).next()
     }
 
-    /// Binds row `row` of the key list to `name`; an action that had that key
-    /// takes the row's old key instead.
-    pub fn rebind(&mut self, row: usize, name: &str) {
-        let old = std::mem::replace(&mut self.keys[row].1, name.to_string());
-        for (k, (_, key)) in self.keys.iter_mut().enumerate() {
-            if k != row && key == name {
-                *key = old.clone();
+    /// Every key `action` is bound to.
+    pub fn keys_of(&self, action: Action) -> impl Iterator<Item = &str> {
+        self.keys.iter().filter(move |(a, _)| *a == action).flat_map(|(_, k)| k.iter()).filter(|k| !k.is_empty()).map(|k| k.as_str())
+    }
+
+    /// Binds key `slot` (0 main, 1 second) of row `row` of the key list to
+    /// `name`; whatever had that key - another action, or the row's other
+    /// slot - takes this slot's old key instead (none, if it had none).
+    pub fn rebind(&mut self, row: usize, slot: usize, name: &str) {
+        let old = std::mem::replace(&mut self.keys[row].1[slot], name.to_string());
+        for (k, (_, keys)) in self.keys.iter_mut().enumerate() {
+            for (j, key) in keys.iter_mut().enumerate() {
+                if (k, j) != (row, slot) && key == name {
+                    *key = old.clone();
+                }
             }
         }
+    }
+
+    /// Takes key `slot` of row `row` away.
+    pub fn clear(&mut self, row: usize, slot: usize) {
+        self.keys[row].1[slot].clear();
     }
 
     /// As `settings.txt` keeps them: one `name = value` a line.
     pub fn to_text(&self) -> String {
         let on = |b: bool| if b { "on" } else { "off" };
         let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.effects, self.ambience, self.music);
-        for (action, key) in &self.keys {
-            out += &format!("key {} = {key}\n", action.label());
+        // Each action's keys, main first; NONE for a slot left empty. (A
+        // second left empty is written out where the game has one, which a
+        // line with one key keeps.)
+        let defaults = default_keys();
+        for (action, keys) in &self.keys {
+            let name = |k: &String| if k.is_empty() { "NONE".to_string() } else { k.clone() };
+            let has_second = defaults.iter().any(|(a, d)| a == action && !d[1].is_empty());
+            let line = if keys[1].is_empty() && !has_second { name(&keys[0]) } else { format!("{}, {}", name(&keys[0]), name(&keys[1])) };
+            out += &format!("key {} = {line}\n", action.label());
         }
         out
     }
@@ -188,10 +218,14 @@ impl Settings {
                 "ambience volume" => s.ambience = value.parse::<u8>().map_or(s.ambience, |v| v.min(10)),
                 "music volume" => s.music = value.parse::<u8>().map_or(s.music, |v| v.min(10)),
                 _ => {
+                    // "X" (one key, as before 2026-11-20: the second stays the
+                    // game's), or "X, DELETE"; NONE for an empty slot.
                     if let Some(row) = name.strip_prefix("key ").and_then(|label| s.keys.iter().position(|(a, _)| a.label() == label))
                         && !value.is_empty()
                     {
-                        s.keys[row].1 = value.to_string();
+                        for (slot, key) in value.split(',').map(str::trim).take(SLOTS).enumerate() {
+                            s.keys[row].1[slot] = if key == "NONE" { String::new() } else { key.to_string() };
+                        }
                     }
                 }
             }
