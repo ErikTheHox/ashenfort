@@ -33,6 +33,39 @@ impl Sprite {
         Sprite { w: x1 - x0, h: y1 - y0, px }
     }
 
+    /// Its top-left corner (`e` square) copied, mirrored, into the other three.
+    fn mirrored_corner(mut self, e: i32) -> Sprite {
+        let (w, h) = (self.w, self.h);
+        for v in 0..e.min(h / 2) {
+            for u in 0..e.min(w / 2) {
+                let c = self.px[(v * w + u) as usize];
+                for (x, y) in [(w - 1 - u, v), (u, h - 1 - v), (w - 1 - u, h - 1 - v)] {
+                    self.px[(y * w + x) as usize] = c;
+                }
+            }
+        }
+        self
+    }
+
+    /// The dark ground round a piece cut from a picture made clear: from
+    /// each corner inwards, while a pixel is darker than `dark`.
+    fn cleared_outside(mut self, dark: u8) -> Sprite {
+        let mut stack: Vec<(i32, i32)> = vec![(0, 0), (self.w - 1, 0), (0, self.h - 1), (self.w - 1, self.h - 1)];
+        while let Some((x, y)) = stack.pop() {
+            if x < 0 || y < 0 || x >= self.w || y >= self.h {
+                continue;
+            }
+            let i = (y * self.w + x) as usize;
+            let c = self.px[i];
+            if c[3] == 0 || c[0].max(c[1]).max(c[2]) >= dark {
+                continue;
+            }
+            self.px[i][3] = 0;
+            stack.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
+        }
+        self
+    }
+
     #[inline]
     fn at(&self, x: i32, y: i32) -> [u8; 4] {
         self.px[(y * self.w + x) as usize]
@@ -79,13 +112,65 @@ pub enum Tone {
 /// A window: dark planks in a wood frame with a gold trim and gold corner
 /// brackets (the library's "Panel" in its "Frames & Corners").
 pub fn panel_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
-    board(frame, x, y, w, h, 3, pal::PANEL_DARK);
+    planks(frame, x + 2, y + 2, w - 4, h - 4, pal::PANEL_DARK);
+    library_frame(frame, x, y, w, h, 3);
 }
 
 /// A small note: the lighter "Card" wood in a thinner frame.
 pub fn note_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
-    board(frame, x, y, w, h, 2, pal::PANEL);
+    planks(frame, x + 2, y + 2, w - 4, h - 4, pal::PANEL);
+    library_frame(frame, x, y, w, h, 2);
 }
+
+/// The component library's frame (its "Frames & Corners": copper-wood
+/// sides, a brass plate and a rivet at each corner - cut from
+/// `dokumentation/ui-art/component-library.png`, `assets/ui/library/`),
+/// its ring only, stretched round (x, y, w, h) with its corners whole: each
+/// pixel of it `scale` fine pixels across (3 for a window, 2 for a note).
+pub fn library_frame(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, scale: i32) {
+    static FRAME: OnceLock<Sprite> = OnceLock::new();
+    // (Its large top-left plate mirrored into every corner.)
+    let s = FRAME.get_or_init(|| Sprite::load(include_bytes!("../../assets/ui/library/frame.png")).mirrored_corner(LIBRARY_FRAME_EDGE).cleared_outside(52));
+    let d = frame.detail as i32;
+    let (fx, fy, fw, fh) = (x * d, y * d, w * d, h * d);
+    let (sw, sh) = (s.w * scale, s.h * scale);
+    let edge = LIBRARY_FRAME_EDGE * scale;
+    let (ex, ey) = (edge.min(fw / 2), edge.min(fh / 2));
+    // (In the scaled piece: its corners as they are, its sides stretched.)
+    let src = |p: i32, len: i32, size: i32, e: i32| -> i32 {
+        if p < e {
+            p
+        } else if p >= len - e {
+            size - (len - p)
+        } else {
+            e + (p - e) * (size - 2 * e).max(1) / (len - 2 * e).max(1)
+        }
+    };
+    for v in 0..fh {
+        let sv = src(v, fh, sh, ey) / scale;
+        let in_v = v >= ey && v < fh - ey;
+        for u in 0..fw {
+            let in_u = u >= ex && u < fw - ex;
+            // The ring only: what is inside it is the window's own - but
+            // a corner's brass plate, which reaches in further, is kept.
+            let su = src(u, fw, sw, ex) / scale;
+            let (iu, iv) = (su.min(s.w - 1 - su), sv.min(s.h - 1 - sv));
+            let c = s.at(su, sv);
+            let inside = iu >= LIBRARY_FRAME_BAND && iv >= LIBRARY_FRAME_BAND;
+            let plate = !in_u && !in_v && c[0].max(c[1]).max(c[2]) >= 110;
+            if inside && !plate {
+                continue;
+            }
+            if c[3] > 0 {
+                frame.paint_fine(fx + u, fy + v, c);
+            }
+        }
+    }
+}
+
+/// The library frame's corners (its brass plates), and its band, in its own pixels.
+const LIBRARY_FRAME_EDGE: i32 = 22;
+const LIBRARY_FRAME_BAND: i32 = 9;
 
 /// One pixel of a piece, its colour worked out in i32 and clamped.
 fn put(frame: &mut Frame, x: i32, y: i32, c: [i32; 3]) {

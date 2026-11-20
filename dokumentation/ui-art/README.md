@@ -83,3 +83,14 @@ How the pieces are made and drawn: `dokumentation/architecture.md`, "UI art".
 ## The kit from the mock-up (2026-11-20)
 
 `kit.md`: UI parts made by PixelLab from the owner's mock-up (`mockup.png`) - tab, chosen tab, square button, plaque frame, picture frame, field frame - in `assets/ui/kit/`, a preview in `kit.png`.
+
+## The library's frame (2026-11-20)
+
+Windows, notes and the minimap are framed in the component library's own frame
+(`component-library.png`, *Frames & Corners*), cut from it as `assets/ui/library/frame.png`:
+copper-wood sides, a brass plate and a rivet at each corner (its large top-left plate mirrored
+into all four). `art::library_frame` stretches it round any box with its corners whole, drawn in
+the UI's fine pixels (3 to an art pixel for a window and the minimap, 2 for a note) and clearing
+the dark ground the cut picked up; only its ring and plates are drawn, the window's planks or
+the map show within. The minimap's colours follow the library's map: bright grass, a dappled
+forest, tan fields, blue water.

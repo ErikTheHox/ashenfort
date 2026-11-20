@@ -2303,7 +2303,7 @@ impl Session {
     /// world every MINIMAP_TICKS - water, forest, buildings, worn roads,
     /// rock, grass - and the screen's view on it as a pale box.
     fn draw_minimap(&self, frame: &mut Frame, (x, y, w, h): (i32, i32, i32, i32)) {
-        art::board(frame, x - 5, y - 5, w + 10, h + 10, 3, art::pal::PANEL_DARK);
+
         let d = frame.detail as i32;
         let (fw, fh) = (w * d, h * d);
         let wld = &self.game.world;
@@ -2317,18 +2317,23 @@ impl Session {
                     let (wx, wy) = ((u as usize * size) / fw as usize, (v as usize * size) / fh as usize);
                     let i = wld.idx(wx.min(size - 1), wy.min(size - 1));
                     let (g, c) = (wld.ground[i], wld.cover[i]);
+                    // As the library's map: bright, the forest dappled by its
+                    // crowns, fields tan, water blue (since 2026-11-20).
+                    let dapple = crate::rng::hash2((wx / 6) as u32, (wy / 6) as u32, 0x4D) & 3;
                     if crate::world::is_water(g) {
-                        [52, 86, 120]
+                        [70, 128, 186]
                     } else if c >= crate::world::C_BUILDING {
-                        [150, 104, 62]
+                        [190, 140, 86]
                     } else if wld.canopy[i] != 0 {
-                        [40, 70, 38]
+                        [[46, 96, 44], [58, 112, 50], [70, 124, 56], [52, 104, 48]][dapple as usize]
+                    } else if crate::world::is_field(c) {
+                        [196, 174, 104]
                     } else if wld.wear[i] >= WEAR_DIRT {
-                        [128, 106, 74]
+                        [158, 128, 88]
                     } else if matches!(g, crate::world::G_ROCK | crate::world::G_MOUNTAIN | crate::world::G_GRAVEL) {
-                        [104, 102, 98]
+                        [140, 136, 128]
                     } else {
-                        [78, 110, 58]
+                        [104, 150, 68]
                     }
                 })
                 .collect();
@@ -2346,6 +2351,8 @@ impl Session {
         let (x1, y1) = to(self.cam.x + vw / 2.0, self.cam.y + vh / 2.0);
         let (x0, y0, x1, y1) = (x0.clamp(x, x + w - 1), y0.clamp(y, y + h - 1), x1.clamp(x, x + w - 1), y1.clamp(y, y + h - 1));
         frame.outline(x0, y0, (x1 - x0).max(2), (y1 - y0).max(2), [240, 236, 220]);
+        // The library's frame round it, its brass corners over the map's edge.
+        art::library_frame(frame, x - 4, y - 4, w + 8, h + 8, 3);
     }
 
     /// The statistics panel: every good the town holds or makes - what is in
