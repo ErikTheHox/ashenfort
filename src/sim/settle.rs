@@ -307,8 +307,8 @@ impl Game {
         if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_in_town(Kind::Smithy, centre, (48.0, 120.0)) {
             return;
         }
-        // A logistics center, once there are carts and people enough to keep them busy.
-        if afford(Kind::Logistics) && of(Kind::Logistics) == 0 && pop >= LOGISTICS_PEOPLE && self.carts + self.horse_carts > 0 && self.found_in_town(Kind::Logistics, centre, (48.0, 120.0)) {
+        // A hauler for every LOGISTICS_PEOPLE people.
+        if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.found_in_town(Kind::Logistics, centre, (48.0, 120.0)) {
             return;
         }
         // Garrisons are the player's to raise. Once there is one, the

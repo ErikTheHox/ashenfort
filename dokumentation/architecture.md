@@ -1226,6 +1226,10 @@ figures tab apart). The window (`app.rs`) opens `Page::Over` once a town falls
 game paused, drawn by `ui::menu::Board`. `gather_settlers` brings no one to a fallen town, nor
 while the dead outnumber the living.
 
+**The hauler** (2026-11-20, `Kind::Logistics`, shown as HAULER): first in `TRADES`;
+`LOGISTICS_STAFF` (4) places, `LOGISTICS_TEMPS` 0, so `plan_logistics` always wants the four and
+the temp code finds no room; `settle` founds one for every `LOGISTICS_PEOPLE` (80) people.
+
 **Soldiers' food** (2026-11-20): garrisons and kitchen tents keep every kind in `npc::MEALS`
 (`Kind::store_room`); `plan_hauls` fills them by their food altogether, from the store holding
 most of any one kind, as it does a store among houses.
