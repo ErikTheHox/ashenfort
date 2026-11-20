@@ -529,6 +529,12 @@ pub fn tab_icon(frame: &mut Frame, i: usize, x: i32, y: i32) {
     icon(frame, &fitted(&ICONS, &TABS, 32)[i], x, y, TAB_ICON);
 }
 
+/// A build menu tab's picture at any size (the minimap's home: the Homes tab's house).
+pub fn tab_icon_sized(frame: &mut Frame, i: usize, x: i32, y: i32, size: i32) {
+    static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&ICONS, &TABS, 32)[i], x, y, size);
+}
+
 /// A left-hand button's picture, its top left at (x, y).
 pub fn side_icon(frame: &mut Frame, i: usize, x: i32, y: i32, size: i32) {
     static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
