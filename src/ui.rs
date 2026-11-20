@@ -110,6 +110,9 @@ pub struct Input {
     /// The status overlay's key held down.
     pub status: bool,
     pub keys: Vec<Key>,
+    /// What was typed this frame: digits, and '\u{8}' for Backspace (a
+    /// figure being typed into a field, `Session::typing`).
+    pub typed: Vec<char>,
 }
 
 /// A wall or moat being drawn out: where it starts, where it ends (None
@@ -626,6 +629,9 @@ pub struct Session {
     top_trader: std::cell::Cell<bool>,
     top_gold: std::cell::Cell<bool>,
     pub trading: bool,
+    /// A trade figure being typed: which (0 keep, 1 buy, 2 a rare thing's
+    /// order), of which good or thing, and the digits so far.
+    pub typing: Option<(u8, u8, String)>,
     /// The trader as last seen: 0 none, 1 on its way, 2 camped, 3 leaving.
     trader_seen: u8,
     dry_shown: usize,
@@ -773,6 +779,7 @@ impl Session {
             top_trader: Default::default(),
             top_gold: Default::default(),
             trading: false,
+            typing: None,
             trader_seen: 0,
             dry_shown: 0,
             detail_rows: Default::default(),
@@ -818,13 +825,41 @@ impl Session {
     /// One frame: handle input, advance the simulation, draw. `dt` in seconds.
     /// The world is drawn into `world`; the menus, cards and notes into `ui`,
     /// a clear layer laid over it (F2 sizes only the world's pixels).
+    /// Is (x, y) the trader's: within its camp's ring while it is camped,
+    /// or on the trading post?
+    fn on_trader(&self, x: f32, y: f32) -> bool {
+        let camp = self.game.caravan.as_ref().is_some_and(|c| c.camped() && (c.centre.0 - x).hypot(c.centre.1 - y) <= c.radius + 4.0);
+        let post = self.game.building_at(x, y).is_some_and(|i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::TradingPost));
+        camp || post
+    }
+
     pub fn frame(&mut self, input: &Input, dt: f32, world: &mut Frame, ui: &mut Frame) {
         ui.clear();
         let (fw, fh) = (ui.w, ui.h);
         let (vw, vh) = (world.w, world.h);
         let (wmx, wmy) = input.world_mouse.unwrap_or((input.mx * vw as i32 / fw.max(1) as i32, input.my * vh as i32 / fh.max(1) as i32));
         self.mouse = (input.mx, input.my);
-        for key in &input.keys {
+        // A figure being typed takes the keys: digits, Backspace, Enter to
+        // set it, Escape to leave it - and nothing else reacts to them.
+        let mut keys = input.keys.clone();
+        if let Some((kind, idx, mut digits)) = self.typing.take() {
+            for &ch in &input.typed {
+                if ch == '\u{8}' {
+                    digits.pop();
+                } else if ch.is_ascii_digit() && digits.len() < 5 {
+                    digits.push(ch);
+                }
+            }
+            if keys.contains(&Key::Confirm) {
+                if let Ok(n) = digits.parse::<u32>() {
+                    self.set_trade(kind, idx, n);
+                }
+            } else if !keys.contains(&Key::Cancel) && self.trading {
+                self.typing = Some((kind, idx, digits));
+            }
+            keys.clear();
+        }
+        for key in &keys {
             match *key {
                 Key::Pause => self.paused = !self.paused,
                 Key::Speed(i) => {
@@ -1227,6 +1262,12 @@ impl Session {
                     None => self.say("NO COMPANY THERE"),
                 }
                 self.tool = Tool::None;
+            }
+            // The trader's camp - its ring of carts, its tents - or the
+            // trading post: the trade window opens, nothing is picked out.
+            Tool::None if input.left_pressed && !over_ui && self.on_trader(wx, wy) => {
+                self.trading = true;
+                (self.pinned, self.picked, self.linked, self.watched) = (None, None, None, None);
             }
             // A company's soldiers or its flag: picked out, for its orders.
             Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {

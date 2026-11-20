@@ -5100,6 +5100,27 @@ fn the_dead_climb_a_wall_slowly() {
     assert!(climb > walk * 5, "the climb is slow: {climb} ticks for {WALL_WIDTH} px (walking it takes {walk})");
 }
 
+/// A trade figure typed: clicked, its digits typed, Enter sets it - and the
+/// digits do not change the game's speed while typed (the owner, 2026-11-20:
+/// an input field to type in, as well as - and +).
+#[test]
+fn a_trade_figure_is_typed_in() {
+    use final_defense::render::Frame;
+    use final_defense::ui::{Input, Key, Session};
+    let mut session = Session::new(64, 67);
+    let c = session.game.world.size as f32 / 2.0;
+    session.game.place_built(pose(Kind::TownHall, c, c, 0.0, 1.0)).unwrap();
+    let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    session.trading = true;
+    session.typing = Some((1, Cargo::Coal as u8, String::new()));
+    let speed = session.speed;
+    session.frame(&Input { typed: vec!['3', '5'], keys: vec![Key::Speed(3)], ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert_eq!(session.speed, speed, "digits typed do not change the speed");
+    session.frame(&Input { keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert_eq!(session.game.trade_buy[Cargo::Coal as usize], 35, "Enter sets what the town buys coal up to");
+    assert!(session.typing.is_none(), "and the field is left");
+}
+
 /// With a building in hand the wheel only zooms; F flips it front to back -
 /// a point ahead of its middle is as far behind it, the door on the other
 /// side, a house's too - and a second F flips it back; there is no R; and
