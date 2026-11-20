@@ -2610,6 +2610,13 @@ Answered:
   Content: Full (Recommended)
   Idle work: After the NPC note (Recommended)
 
+2026-11-20 20:40 UTC
+Answered:
+  Search reach: Whole town reach (Recommended)
+  Felling cap: No cap for the idle (Recommended)
+  If needed: While stores have room (Recommended)
+  New storage: When a good is full (Recommended)
+
 2026-11-20 20:20 UTC
 Then check idle npc wh dont the move items when storages are full. are there not empyt places then new storage places are needed to be created! check do tests for it
 

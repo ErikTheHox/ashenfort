@@ -243,6 +243,18 @@ impl Game {
         if afford(Kind::Warehouse) && room < pop as u32 * STORE_FOOD_DAYS && self.found_in_town(Kind::Warehouse, centre, (40.0, 110.0)) {
             return;
         }
+        // A good whose stores are nine tenths full, or waiting at its makers
+        // with no room left for it: a store that keeps the most of it - a
+        // storage yard, or a barn - beside its makers, one site at a time
+        // (owner, 2026-11-20: "if there are no empty places, new storage is
+        // needed").
+        if let Some((kind, makers)) = self.store_wanted()
+            && afford(kind)
+            && (makers.is_empty() || !self.found_at(kind, &makers, (30.0, 90.0)))
+            && self.found_in_town(kind, centre, (40.0, 110.0))
+        {
+            return;
+        }
         // A tavern for every two hundred people and a market for a village
         // of some size, both where it is busiest.
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect();
@@ -950,6 +962,32 @@ impl Game {
         }
         // No forest anywhere near: build close by and let them walk.
         fallback.is_some_and(|pose| self.place(pose).is_ok())
+    }
+
+    /// The store a full good wants (`settle`), and where its makers stand:
+    /// the first good, in `Cargo` order, whose stores are nine tenths full or
+    /// that waits at a maker with no room for it - and the kind that keeps
+    /// the most of it (`settle` founds it while none of that kind is a site
+    /// already).
+    fn store_wanted(&self) -> Option<(Kind, Vec<(f32, f32)>)> {
+        use super::npc::{output_of, Cargo};
+        for c in Cargo::ALL {
+            let cap = self.capacity(c);
+            if cap == 0 || c == Cargo::Water {
+                continue;
+            }
+            let makes = |b: &Building| b.built && (output_of(b) == Some(c) || super::haul::trades(b).1.contains(&c));
+            let waits = self.buildings.iter().flatten().any(|b| makes(b) && output_of(b) == Some(c) && b.stored >= SLOT_UNITS);
+            let stock = self.stock(c);
+            if stock * 10 < cap * 9 && !(waits && stock >= cap) {
+                continue;
+            }
+            let (yard, barn) = (Kind::StorageYard.store_room(c as usize), Kind::Warehouse.store_room(c as usize));
+            let kind = if yard > barn { Kind::StorageYard } else if barn > 0 { Kind::Warehouse } else { continue };
+            let makers = self.buildings.iter().flatten().filter(|b| makes(b)).map(|b| (b.pose.x, b.pose.y)).collect();
+            return Some((kind, makers));
+        }
+        None
     }
 
     /// A bridge where it opens up land the village cannot reach yet: over

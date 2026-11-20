@@ -391,6 +391,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 164. People keep to the road there is: an L of road from the hall round to the houses - no more than one walker in 25 off it across the corner (8% before 2026-11-20), and the road stays worn. (With it: a forester never chops in the other hut's area; a hunter's list holds only spots under trees as they stood when claimed.)
 165. A click does not turn a house: a clean click, the mouse slipping just short of `DRAG_AIM`, or W held (the view moving) while the button is down all place it facing as held; a drag of `DRAG_AIM` and more aims it, and the next house keeps that (`tests/menus.rs`).
 166. A villager says what they do and why: a builder that it builds the fire pit, a site needing hands; an idle one that there is no site, and no felling needed.
+167. Stores full of wood, logs waiting at the forester's hut: a new barn or yard is marked by the hut.
+168. Free hands at the hall with no tree in its reach walk to a forester's hut with trees in reach and fell there, three or more at once.
 
 ## Measured performance
 

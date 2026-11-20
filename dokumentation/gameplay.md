@@ -400,6 +400,7 @@ the town may have open. In order of urgency:
 | Other people working more than 240 px from any store (not at a drain mill: its crew is there for a while only, since 2026-11-18) | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
 | A workplace (not a farm, market, well, graveyard or drain mill) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
 | Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
+| A good's stores nine tenths full, or a load of it waiting at its maker with no room for it (since 2026-11-20) | The store that holds the most of it - a storage yard (stone, coal, ore) or a barn (wood, food, the rest) - beside its makers, else in town; one of a kind at a time |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
@@ -445,9 +446,15 @@ lodges and mines, farms, docks and the graveyard; the yards and small barns by f
 smelter by its iron mine. Villagers build storage yards only by far-off work, so in the town only
 the armory joins the industry.
 
-Nobody with free hands sits idle: while the stores have room for wood they fell the nearest
-trees - at most a quarter of the village at once, so the rest build, fetch and carry - with
-less than ten days of food per head they go foraging, and failing both they pick up loose stones.
+Nobody with free hands sits idle: with no site to build and no load to carry, they fell the
+nearest trees while the stores have room for wood (up to twice the plan's aim for it), with less
+than ten days of food per head they go foraging, and failing both they pick up loose stones (up
+to twice the aim for stone). Since 2026-11-20 (the owner's) there is no cap on how many fell -
+sites and loads always come first - and with no tree or stones in reach of the fire or hall they
+stand at (the middle of a grown town is cleared), they walk to the town hall, or the nearest
+forester's hut, that has some in reach, and gather there. (Before: at most a quarter of the
+village felled, and only up to the aim, from where they stood - in a grown town dozens stood
+about with wood short.) Clicking one standing about says why there is nothing for them.
 
 A new village does not all crowd round the hall. Once the settlers know the lie of the land
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
@@ -622,8 +629,8 @@ Those not wanted are let go, the one living furthest from the work first, and be
 (hauling, building, felling) - and the first the garrisons recruit. Any other workplace (a mill,
 a bakery, a smithy and so on) lets its people go once it has had nothing to do for a whole day,
 and takes people on again as soon as there is work. Farms keep their seasons. Free hands fell
-trees only while the town holds less wood than its target, and pick up loose stones only while it
-holds less stone than its target. In a village built by the headless `ui` scenario, after twelve
+trees only while the town holds less wood than twice its target (and the stores have room), and
+pick up loose stones likewise (only up to the target before 2026-11-20). In a village built by the headless `ui` scenario, after twelve
 days 34 of 94 villagers are free (21 of 97 before), with wood at 450 against a target of about 376
 (751 before).
 
