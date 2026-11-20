@@ -4674,8 +4674,9 @@ fn a_smelter_makes_ingots_from_ore_and_coal() {
 }
 
 /// A tannery tans hides into leather, three at a batch, a unit of wood (its
-/// bark) carried to it for each; with no wood it makes none, and it stops
-/// once the stores hold enough leather.
+/// bark) carried to it for each; with no wood it makes none. Leather in store
+/// does not stop it (the owner, 2026-11-20: it stopped at 20 before, its
+/// hands let go with hides waiting) - only having no room for more.
 #[test]
 fn a_tannery_tans_hides_with_wood_into_leather() {
     let mut game = bare_game(45);
@@ -4695,10 +4696,16 @@ fn a_tannery_tans_hides_with_wood_into_leather() {
     run(&mut game, 2 * DAY_TICKS);
     assert!(made(&game) > 0 && made(&game) % 3 == 0, "with hides and wood it tans, three at a batch ({})", made(&game));
     assert!(game.hides < 30, "from the hides in store ({} left)", game.hides);
-    game.set_stock(Cargo::Leather, LEATHER_KEEP);
+    game.set_stock(Cargo::Hides, 30);
+    game.set_stock(Cargo::Leather, 24);
     let before = made(&game);
     run(&mut game, DAY_TICKS);
-    assert!(made(&game) <= before + 3, "with enough leather in store it stops (at most the batch under way)");
+    assert!(made(&game) >= before + 3, "with 24 leather in store it still tans ({} more)", made(&game) - before);
+    let room = game.capacity(Cargo::Leather);
+    game.set_stock(Cargo::Leather, room);
+    let before = made(&game);
+    run(&mut game, DAY_TICKS);
+    assert!(made(&game) <= before + 3, "with no room for more leather it stops (at most the batch under way)");
 }
 
 /// A charcoal burner fells wood and stacks it in the kiln; full, the kiln
