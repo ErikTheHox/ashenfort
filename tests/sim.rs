@@ -272,6 +272,8 @@ fn hunters_hunt_under_trees_and_not_twice_in_one_spot() {
 fn town_buildings_go_to_their_quarter() {
     let town = |industry: bool| {
         let mut game = bare_game(61);
+        // (A smithy without a smelter: locks are not what is tested.)
+        game.locks_off = true;
         game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
         for (x, y) in [(220.0, 200.0), (256.0, 200.0), (292.0, 200.0), (220.0, 320.0), (256.0, 320.0), (292.0, 320.0)] {
             game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
@@ -339,6 +341,8 @@ fn a_starred_site_is_built_first() {
             game.tick();
         }
         let near = game.place(pose(Kind::Warehouse, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        // (A carpenter without a forester: locks are not what is tested.)
+        game.locks_off = true;
         let far = game.place(pose(Kind::Carpenter, 420.0, 400.0, -1.0, 0.0)).unwrap();
         // The near site has its wood on hand already; the far one waits for its.
         game.buildings[near as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = Kind::Warehouse.wood_cost();
@@ -1287,6 +1291,12 @@ fn war_stable_town() -> (Game, u16) {
     game.settlers_due = -1000.0;
     let stable = game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.apply(Command::Hire(stable, RAIDERS_SIZE as u8)).unwrap();
+    // A forester, a smelter and a hay cutter, as a played town has: what the
+    // smiths' and the horse farm's locks ask for (`Kind::requires`). (On
+    // this small map a hay cutter's open ground is not always found.)
+    game.place_built(pose(Kind::Woodcutter, 470.0, 120.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::HayCutter, 470.0, 460.0, -1.0, 0.0)).unwrap();
     for (c, n) in [(Cargo::Food, 3000), (Cargo::Wood, 3000), (Cargo::Iron, 80), (Cargo::Coal, 40)] {
         game.set_stock(c, n);
     }
@@ -1305,7 +1315,10 @@ fn a_war_stable_raises_its_raiders_within_a_week() {
     let (mut game, _) = war_stable_town();
     run(&mut game, 7 * DAY_TICKS);
     let built = |k: Kind| game.buildings.iter().flatten().any(|b| b.built && b.kind() == k);
-    assert!(built(Kind::Weaponsmith) && built(Kind::Arrowsmith) && built(Kind::Stable), "its smiths and a horse farm");
+    let mut kinds: Vec<String> = game.buildings.iter().flatten().map(|b| format!("{}{}", b.kind().name(), if b.built { "" } else { "*" })).collect();
+    kinds.sort();
+    kinds.dedup();
+    assert!(built(Kind::Weaponsmith) && built(Kind::Arrowsmith) && built(Kind::Stable), "its smiths and a horse farm: {kinds:?}");
     let raiders: Vec<_> = game.soldiers.iter().filter(|s| s.arm == final_defense::sim::war::Arm::Raider).collect();
     assert!(raiders.len() >= 5, "{} raiders in a week", raiders.len());
 }
@@ -1464,12 +1477,12 @@ fn a_leatherworker_makes_coats_warmer_than_clothes() {
     assert_eq!((cold(warm), cold(plain)), (COLD_UNHEATED - COAT_WARMTH, COLD_UNHEATED), "a coat keeps a cold off");
 }
 
-/// A pig farm: fed on grain carried to it, its herd grows to PIG_HERD and
-/// is thinned for meat and hides, which reach the stores; with no grain the
-/// herd does not grow (the owner, 2026-11-20: "add a pig farm, for meat and
-/// hides").
+/// A pig farm: fed on any food but meat carried to it (owner, 2026-11-20),
+/// its herd grows to PIG_HERD and is thinned for meat and hides, which reach
+/// the stores; with only meat in the stores the herd does not grow (the
+/// owner, 2026-11-20: "add a pig farm, for meat and hides").
 #[test]
-fn a_pig_farm_turns_grain_into_meat_and_hides() {
+fn a_pig_farm_turns_any_food_but_meat_into_meat_and_hides() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [110.0, 140.0, 260.0, 290.0] {
@@ -1479,21 +1492,55 @@ fn a_pig_farm_turns_grain_into_meat_and_hides() {
     let sty = game.place_built(pose(Kind::PigFarm, 380.0, 400.0, 0.0, 1.0)).unwrap();
     game.npcs.clear();
     game.add_settlers(10);
-    game.set_stock(Cargo::Food, 3_000);
-    game.set_stock(Cargo::Grain, 0);
-    game.set_stock(Cargo::Meat, 0);
+    for c in final_defense::sim::npc::PIG_FEED {
+        game.set_stock(c, 0);
+    }
+    game.set_stock(Cargo::Meat, 400);
     let herd = |game: &Game| game.buildings[sty as usize].as_ref().map_or(0, |b| b.flock);
-    run(&mut game, 3 * DAY_TICKS);
-    assert_eq!(herd(&game), PIGS_START, "no grain, no piglets");
-    game.set_stock(Cargo::Grain, 200);
+    // (Food the town brings in - forage at midnight - is cleared away each
+    // hour: only meat is left.)
+    for _ in 0..3 * 24 {
+        for c in final_defense::sim::npc::PIG_FEED {
+            game.set_stock(c, 0);
+            game.buildings[sty as usize].as_mut().unwrap().goods[c as usize] = 0;
+        }
+        run(&mut game, DAY_TICKS / 24);
+    }
+    assert_eq!(herd(&game), PIGS_START, "only meat: no piglets");
+    // Potatoes, not grain: pigs eat any food but meat.
+    game.set_stock(Cargo::Potatoes, 400);
+    let meat = game.stock(Cargo::Meat);
     // (A week to fill the pen, then two slaughtered at a time: hides go in
     // loads of five.)
     run(&mut game, 14 * DAY_TICKS);
-    assert!(herd(&game) >= PIG_HERD - PIGS_CULLED, "fed, the herd grew: {}", herd(&game));
+    assert!(herd(&game) >= PIG_HERD - PIGS_CULLED, "fed on potatoes, the herd grew: {}", herd(&game));
     let made = game.buildings[sty as usize].as_ref().unwrap().made[0];
     assert!(made > 0, "pigs slaughtered for meat");
-    assert!(game.stock(Cargo::Meat) > 0 && game.stock(Cargo::Hides) > 0, "meat {} and hides {} carried in", game.stock(Cargo::Meat), game.stock(Cargo::Hides));
-    assert!(game.stock(Cargo::Grain) < 200, "the pigs ate grain");
+    let yard = game.buildings[sty as usize].as_ref().unwrap().yard;
+    assert!(game.stock(Cargo::Hides) > 0, "hides carried in (yard {yard:?}, meat {meat} -> {})", game.stock(Cargo::Meat));
+}
+
+/// Buildings are locked until one of what they need stands, a marked site
+/// enough (owner, 2026-11-20): a horse farm until a hay cutter, a smelter
+/// until an iron mine and a coal mine or charcoal burner; the player is
+/// told what to build first, and the villagers found none either.
+#[test]
+fn buildings_are_locked_until_what_they_need_stands() {
+    let mut game = bare_game(7);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let stable = pose(Kind::Stable, 120.0, 380.0, 0.0, -1.0);
+    assert_eq!(game.place(stable), Err("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
+    assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
+    // A marked hay cutter's site unlocks it.
+    game.place(pose(Kind::HayCutter, 400.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Stable), None);
+    assert!(game.place(stable).is_ok(), "unlocked by the hay cutter's site");
+    // Two needs: the first missing one is named.
+    assert_eq!(game.locked(Kind::Smelter), Some("BUILD AN IRON MINE BEFORE A SMELTER"));
+    // Open kinds stay open.
+    for k in [Kind::House, Kind::Farm, Kind::Forager, Kind::Woodcutter, Kind::HayCutter, Kind::PigFarm, Kind::Mine] {
+        assert_eq!(game.locked(k), None, "{} is open", k.name());
+    }
 }
 
 /// A sheep farm: its shepherds' flock grows with lambs in spring to
@@ -2271,8 +2318,9 @@ fn groups_near_each_other_camp_together() {
 /// The trader: on the day due, of a morning, a caravan of three horse carts,
 /// each pulling a wagon, drives in by a road and camps in a ring of its
 /// wagons on open ground outside the town, a fire and tents inside, its
-/// people off to the village; a day on it drives out the way it came, the
-/// camp struck, and the next is due TRADER_DAYS later. No cart ever moves
+/// people off to the village, lodging there for its stay (TRADER_STAY, four
+/// days); then it drives out the way it came, the camp struck, and the next
+/// is due TRADER_DAYS later. No cart ever moves
 /// more than a horse cart's step in a tick.
 #[test]
 fn a_trader_comes_camps_and_goes() {
@@ -2290,8 +2338,8 @@ fn a_trader_comes_camps_and_goes() {
     let (mut camped, mut came, mut jump, mut camp) = (false, false, 0.0f32, (0.0, 0.0, 0.0));
     // (The most villagers seen, and guests: the settlers and the trader's
     // people come in over a few ticks.)
-    let (mut most, mut most_guests) = (0, 0);
-    for _ in 0..3 * DAY_TICKS {
+    let (mut most, mut most_guests, mut late_guests, mut camped_at, mut came_folk) = (0, 0, 0, 0, 0);
+    for _ in 0..(TRADER_STAY / DAY_TICKS as u64 + 2) as u32 * DAY_TICKS {
         game.tick();
         most = most.max(game.npcs.len());
         most_guests = most_guests.max(game.guests());
@@ -2309,8 +2357,15 @@ fn a_trader_comes_camps_and_goes() {
             continue;
         };
         came = true;
+        // (Two days into its stay, its people are still about: none of them
+        // on the road out.)
+        if camped && game.clock.tick == camped_at + 2 * DAY_TICKS as u64 {
+            let folk = |going: bool| game.npcs.iter().filter(|n| n.party == c.folk && (!going || n.state == final_defense::sim::npc::State::Leave)).count();
+            late_guests = if folk(true) == 0 { folk(false) } else { 0 };
+        }
         if c.camped() && !camped {
-            (camped, camp) = (true, (c.centre.0, c.centre.1, c.radius));
+            (camped, camp, camped_at) = (true, (c.centre.0, c.centre.1, c.radius), game.clock.tick);
+            came_folk = game.npcs.iter().filter(|n| n.party == c.folk).count();
             assert_eq!(c.pairs, CARAVAN_PAIRS_FIRST);
             let away = (c.centre.0 - 1024.0).hypot(c.centre.1 - 1024.0);
             assert!(away > c.radius + CARAVAN_CLEAR, "outside the town: {away:.0} px from the hall");
@@ -2323,6 +2378,7 @@ fn a_trader_comes_camps_and_goes() {
     assert!(camped, "it camped");
     assert!(most_guests >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village: {most_guests} guests at most, {guests} before");
     assert!(most >= people + (CARAVAN_PAIRS_FIRST as u32 * (1 + CARAVAN_SETTLERS)) as usize, "and settlers with it: {most} of {people}");
+    assert!(came_folk > 0 && late_guests == came_folk, "its people stay while it does: {late_guests} of {came_folk} about two days in, none leaving");
     assert!(game.caravan.is_none() && game.trader_visits == 1, "and drove off");
     // (Its yard, empty, is taken down soon after.)
     run(&mut game, 200);
@@ -2362,11 +2418,13 @@ fn the_trader_deals() {
     assert_eq!(game.coin, coin - cost.saturating_sub(worth), "what is bought over what is sold, paid at once");
     assert_eq!(game.caravan.as_ref().unwrap().wares[k], 20, "the coal set aside for the town");
     assert!(game.apply(Command::Deal(vec![], vec![(Cargo::Coal, 1)], vec![])).is_err(), "one deal at a time");
-    // (Gold changes as the day turns are taxes; any other, the deal and beds.)
+    // (Gold changes as the day turns are taxes - over a four-day stay, four
+    // of them; any other, the deal and beds.)
     let (mut traded, mut day, mut last, mut yard) = (game.coin as i64 - coin as i64, game.clock.day(), game.coin, None);
-    for _ in 0..3 * DAY_TICKS {
+    for _ in 0..(TRADER_STAY / DAY_TICKS as u64 + 2) as u32 * DAY_TICKS {
         game.tick();
-        if game.clock.day() == day {
+        // (The taxes land a tick after the day turns.)
+        if game.clock.day() == day && game.clock.tick % DAY_TICKS as u64 > 1 {
             traded += game.coin as i64 - last as i64;
         }
         (day, last) = (game.clock.day(), game.coin);
@@ -2739,6 +2797,8 @@ fn villagers_sit_by_the_fire_and_take_breaks() {
 #[test]
 fn a_finished_building_draws_a_crowd() {
     let mut game = bare_game(26);
+    // (A bakery without a mill: locks are not what is tested.)
+    game.locks_off = true;
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     for x in [120.0, 150.0, 180.0, 210.0, 300.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 180.0, 0.0, 1.0)).unwrap();
@@ -4028,6 +4088,10 @@ fn a_stand_in_defends_a_village_nobody_plays() {
     game.autonomy = true;
     game.stand_in = true;
     game.raids = true;
+    // A forester and a smelter, as a played town has: what the smiths' locks
+    // ask for (`Kind::requires`).
+    game.place_built(pose(Kind::Woodcutter, 1300.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Smelter, 750.0, 1024.0, 1.0, 0.0)).unwrap();
     game.add_settlers(70);
     game.set_stock(Cargo::Food, 5_000);
     game.set_stock(Cargo::Wood, 2_000);
@@ -6762,6 +6826,8 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     }
     game.place_built(pose(Kind::Barracks, 360.0, 230.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
+    // A smelter, as a played town has: the weaponsmith's lock (`Kind::requires`).
+    game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
     game.add_settlers(18);
     game.set_stock(Cargo::Bread, 3_000);
     game.set_stock(Cargo::Wood, 3_000);

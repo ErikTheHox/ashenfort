@@ -295,7 +295,9 @@ impl Session {
     pub(super) fn card(&self, i: u16, pinned: bool) -> Option<Card> {
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let kind = b.kind();
-        if kind.laid() || kind == Kind::Bridge {
+        // (A bridge being built has its site's card - to star it, the owner's
+        // ask, 2026-11-20; a finished one, none.)
+        if kind.laid() || (kind == Kind::Bridge && b.built) {
             return None;
         }
         let card = if !b.built {
@@ -556,6 +558,10 @@ impl Session {
                 Some(cell) => cell.have += have,
                 None => cells.push(cell(c, have, keep)),
             }
+        }
+        // Pigs' feed: any food but meat, all kinds together.
+        if crate::sim::haul::pig_feed(b) > 0 && crate::sim::npc::PIG_FEED.iter().all(|&c| b.goods[c as usize] == 0) {
+            problems.push("OUT OF PIG FEED".to_string());
         }
         // A market's stalls.
         if kind == Kind::Market {

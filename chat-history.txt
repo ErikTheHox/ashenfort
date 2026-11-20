@@ -2429,6 +2429,12 @@ Answered:
 2026-11-20 19:10 UTC
 Make carpetener part if industry
 
+2026-11-20 19:30 UTC
+make traders stay atleast 4days
+
+2026-11-20 19:33 UTC
+soddy  i might have stoped you
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2548,6 +2554,20 @@ For the trader we want it alway to have mercenaries available if the player can 
 
 2026-11-20 19:19 UTC
 (Asked: post, arms, stay.) Near the town hall (Recommended). Swords only (Recommended). 8 days from arrival (Recommended).
+
+2026-11-20 18:20 UTC
+Now lets make the buildings disabled / locked untill the player builds the previous required building. if they want to build something and it is not available, then tell them the must build the "Hay cutter" before building the horse farm. Pigs should take any food pretty much to fead the animals
+
+2026-11-20 18:30 UTC
+Answered:
+  Unlock table: Proposed table (Recommended)
+  Counts as: A marked site is enough
+  Villagers: Villagers too
+  Pig feed: Any food but meat (Recommended)
+
+2026-11-20 19:10 UTC
+Answered:
+  Town stall: Fix the hauling gap (Recommended)
 
 2026-11-20 19:49 UTC
  Somtimes when placing houses they rotate like 90 deg, but id did not mean to. it happens afeter placing a house. try to find this bug
@@ -2780,3 +2800,6 @@ For the trader we want it alway to have mercenaries available if the player can 
 2026-11-20 19:12 UTC  PR #223: Build menu: the carpenter under INDUSTRY, after the smithy
 2026-11-20 19:27 UTC  PR #225: Kept ground: tavern yard, trading post ring; rounder clay pit
 2026-11-20 19:27 UTC  PR #226: Mercenaries with every caravan, as a company of their own (no garrison, a season)
+2026-11-20 19:35 UTC  PR #227: Saw for building, softer; bridge sites can be starred
+2026-11-20 19:39 UTC  PR #228: Locked buildings until what they need stands; pigs eat any food but meat
+2026-11-20 19:46 UTC  PR #229: The trader stays four days, its people with it
