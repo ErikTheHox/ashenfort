@@ -2580,6 +2580,12 @@ Answered:
 Answered:
   Town stall: Fix the hauling gap (Recommended)
 
+2026-11-20 19:49 UTC
+ Somtimes when placing houses they rotate like 90 deg, but id did not mean to. it happens afeter placing a house. try to find this bug
+
+2026-11-20 19:49 UTC
+(Asked: apply the fix - drag measured on screen, a larger threshold, a regression test?) Yes, as proposed (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -2809,4 +2815,5 @@ Answered:
 2026-11-20 19:35 UTC  PR #227: Saw for building, softer; bridge sites can be starred
 2026-11-20 19:39 UTC  PR #228: Locked buildings until what they need stands; pigs eat any food but meat
 2026-11-20 19:46 UTC  PR #229: The trader stays four days, its people with it
+2026-11-20 19:54 UTC  PR #231: A click does not turn a house: drag-aim only on a real drag of the mouse
 2026-11-20 19:55 UTC  PR #233: Menu hover marks buildings; food lasts N days
