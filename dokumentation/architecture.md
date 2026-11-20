@@ -1226,6 +1226,10 @@ figures tab apart). The window (`app.rs`) opens `Page::Over` once a town falls
 game paused, drawn by `ui::menu::Board`. `gather_settlers` brings no one to a fallen town, nor
 while the dead outnumber the living.
 
+**Soldiers' food** (2026-11-20): garrisons and kitchen tents keep every kind in `npc::MEALS`
+(`Kind::store_room`); `plan_hauls` fills them by their food altogether, from the store holding
+most of any one kind, as it does a store among houses.
+
 **Raiders** (2026-11-19): a raider company on `Guard` picks its target with `raid_quarry`, at
 home and out: the nearest of the dead lying in `Game::town_reach`, the `TOWN_SQUARE` (64 px)
 squares within `RAIDER_REACH` of any building or site. `keep_town_reach` works it out again only

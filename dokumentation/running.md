@@ -209,7 +209,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 180 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 196 integration tests (`tests/sim.rs`), 4 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -373,6 +373,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 155. The status overlay (R held): a building on fire shows fire, a workshop nobody works at shows it, a house nobody lives in yet nothing.
 156. The bloated dead come from the twelfth raid; one makes its way to a wall and bursts there, knocking the section about; one cut down near a house bursts and sets it alight.
 157. A potter makes pottery of clay in store, and a shingled house's household fetches a piece and carries it home - its need met for three years - while a cottage takes none.
+158. A war stable is brought food from the town hall holding only a little bread and fish and many potatoes.
 
 ## Measured performance
 

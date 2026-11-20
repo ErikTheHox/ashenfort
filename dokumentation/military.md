@@ -123,7 +123,12 @@ other castle-building games; the rules are our own.
     - **What:** a tent for every 4 soldiers, up to 6 round each camp fire, each facing its fire;
       beyond the fires the kitchen tent, and the wood pile beside it.
       - The **kitchen tent** is the camp's store: 60 of each food, 60 water, 30 sheaves of arrows,
-        30 hay, gathered from the other stores by carts and horse carts. Soldiers out there live
+        30 hay, gathered from the other stores by carts and horse carts. Since 2026-11-20 it (and
+        every garrison) keeps any kind of food soldiers eat - potatoes, grain, flour, milk and
+        honey too - and is filled by its food altogether: under half full, it is brought a load of
+        whatever kind the town's stores hold most of, from any store with some (before, a store
+        had to hold three loads of one kind before it gave any, and companies starved beside a
+        town's thinly spread food). Soldiers out there live
         on it - a meal and water a day (with no meal there, one from their own garrison's store, else
         from the nearest store in town that has one; with no water there, a drink from the
         nearest store that has some - both since 2026-11-19, after raider companies starved

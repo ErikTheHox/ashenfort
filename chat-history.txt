@@ -1827,6 +1827,13 @@ did you have questions here?
 
 skip that monster for now
 
+check the kitchen tents and stables. Lets rework the "Hauler" building, make it a high priority building, have 4 employes, these will use horse carts if available, else carts else manual moving. no dynamic hiering. they will always work, prioritization of places that need resources most efficently, so we dont run and deliver 1 wood to a place when another place 30px farther ways wanted 10 wood.
+Answered:
+  Building: Rework the logistics center (Recommended)
+  Others: Only when idle (Recommended)
+  How many: one per 80 people
+  Priority: Most need per step (Recommended)
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -2642,3 +2649,4 @@ Go with A
 2026-11-20 09:09 UTC  PR #199: Component library phase 2: widgets - settings sliders/toggle/checkbox/dropdown, Yes/No, toasts, steppers
 2026-11-20 09:14 UTC  PR #200: Component library phase 3: HUD plaques and minimap frame
 2026-11-20 09:20 UTC  PR #201: Component library phase 4: badges
+2026-11-20 11:44 UTC  PR #203: Garrisons and kitchen tents fed by their food altogether, any kind soldiers eat (haulers phase 1)
