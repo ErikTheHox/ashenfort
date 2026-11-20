@@ -7182,3 +7182,94 @@ fn the_war_is_calm_then_a_threat_then_a_battle() {
     (game.skeletons[0].x, game.skeletons[0].y) = (350.0, 260.0);
     assert_eq!(game.war(300.0), War::Battle, "close to the hall");
 }
+
+// The production chains end to end (`dokumentation/testing-plan.md`, phase
+// 4): from raw goods in store to what the chain is for, each in a small
+// town, within a few days.
+
+/// A small town for a chain: the hall, four houses, a barn, settlers, food.
+fn chain_town(seed: u64, settlers: u32) -> Game {
+    let mut game = bare_game(seed);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Warehouse, 200.0, 140.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(settlers);
+    game.set_stock(Cargo::Food, 3_000);
+    game
+}
+
+/// Ore and coal -> iron ingots (smelter) -> spears (weaponsmith).
+#[test]
+fn chain_ore_to_iron_to_weapons() {
+    let mut game = chain_town(71, 14);
+    let smelter = game.place_built(pose(Kind::Smelter, 300.0, 256.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Weaponsmith, 300.0, 360.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Barracks, 330.0, 150.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::IronOre, 40);
+    game.set_stock(Cargo::Coal, 40);
+    game.set_stock(Cargo::Iron, 0);
+    game.set_stock(Cargo::Wood, 200);
+    run(&mut game, 6 * DAY_TICKS);
+    assert!(game.buildings[smelter as usize].as_ref().unwrap().made[0] > 0, "ore smelted into iron");
+    assert!(game.spears > 0, "spears forged from the iron");
+}
+
+/// Grain -> flour (mill) -> bread (bakery).
+#[test]
+fn chain_grain_to_flour_to_bread() {
+    let mut game = chain_town(72, 12);
+    let mill = game.place_built(pose(Kind::Mill, 300.0, 256.0, -1.0, 0.0)).unwrap();
+    let bakery = game.place_built(pose(Kind::Bakery, 300.0, 360.0, -1.0, 0.0)).unwrap();
+    game.set_stock(Cargo::Grain, 80);
+    game.set_stock(Cargo::Bread, 0);
+    game.set_stock(Cargo::Wood, 200);
+    run(&mut game, 5 * DAY_TICKS);
+    assert!(game.buildings[mill as usize].as_ref().unwrap().made[0] > 0, "grain ground into flour");
+    // (Bakers take bread home too: what was baked, wherever it went.)
+    assert!(game.buildings[bakery as usize].as_ref().unwrap().made[0] > 0, "bread baked from the flour");
+}
+
+/// Hides and wood -> leather (tannery) -> leather armour (leatherworker),
+/// for a bowmen's garrison.
+#[test]
+fn chain_hides_to_leather_to_armour() {
+    let mut game = chain_town(73, 14);
+    let tannery = game.place_built(pose(Kind::Tannery, 300.0, 256.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Leatherworker, 300.0, 360.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Archery, 330.0, 150.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Hides, 30);
+    game.set_stock(Cargo::Leather, 0);
+    game.set_stock(Cargo::Wood, 200);
+    // (Armour comes once the stores hold weapons enough: ARMOUR_AFTER_WEAPONS.)
+    game.set_stock(Cargo::Spears, ARMOUR_AFTER_WEAPONS);
+    run(&mut game, 8 * DAY_TICKS);
+    assert!(game.buildings[tannery as usize].as_ref().unwrap().made[0] > 0, "hides tanned into leather");
+    assert!(game.stock(Cargo::LeatherArmour) > 0, "leather armour made from the leather");
+}
+
+/// A horse farm and a hay cutter -> a horse at the logistics center, fed ->
+/// its haulers out with horse carts.
+#[test]
+fn chain_hay_and_horses_to_horse_carts() {
+    let mut game = chain_town(74, 20);
+    game.place_built(pose(Kind::Farm, 420.0, 420.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Stable, 330.0, 130.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::HayCutter, 400.0, 250.0, -1.0, 0.0)).unwrap();
+    let center = game.place_built(pose(Kind::Logistics, 250.0, 330.0, 0.0, -1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 440.0, 330.0, -1.0, 0.0)).unwrap();
+    game.put(center, Cargo::HorseCarts, 2);
+    game.set_stock(Cargo::Hay, 0);
+    let mut horse_cart = false;
+    for t in 0..8 * DAY_TICKS {
+        if t % 200 == 0 {
+            game.put(yard, Cargo::Wood, 100);
+        }
+        game.tick();
+        horse_cart |= game.npcs.iter().any(|n| n.job == center && n.cart == 2);
+    }
+    assert!(game.stock(Cargo::Hay) > 0 || game.horses > 0, "hay mown, horses raised");
+    assert!(horse_cart, "a hauler out with a horse cart");
+}
