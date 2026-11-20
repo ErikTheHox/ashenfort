@@ -2435,6 +2435,15 @@ make traders stay atleast 4days
 2026-11-20 19:33 UTC
 soddy  i might have stoped you
 
+2026-11-20 19:50 UTC
+I have a tannery 0/2 workers i see 40 hides in the global inventory i have 85 unemployed how can this be possible, it should not be possible yes i have 24 leather and a popolation of 271
+
+2026-11-20 19:51 UTC
+need any other info?
+
+Answered:
+  Tannery: Tan all hides (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC

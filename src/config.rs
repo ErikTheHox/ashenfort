@@ -760,9 +760,9 @@ pub const SWORD_HIT: u8 = 2;
 pub const SWORD_SWING: u16 = 28;
 pub const LEATHER_TICKS: u32 = 600;
 /// A tannery's batch: 3 hides and a unit of wood (the bark) make 3 leather,
-/// in TAN_TICKS; it tans while the stores hold less than LEATHER_KEEP.
+/// in TAN_TICKS; it tans every hide there is while there is room for the
+/// leather (it stopped at 20 leather in store before 2026-11-20).
 pub const TAN_TICKS: u32 = 1200;
-pub const LEATHER_KEEP: u32 = 20;
 pub const LEATHER_WOUNDS: u8 = 1;
 pub const IRON_WOUNDS: u8 = 3;
 pub const KIT_STOCK: u32 = 20;

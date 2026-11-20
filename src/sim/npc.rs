@@ -1494,8 +1494,9 @@ impl Game {
             Kind::Smithy => self.tools < self.tool_demand && self.can_process(b, recipe(b.kind())),
             Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
             Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
-            // A tannery tans while the stores are short of leather.
-            Kind::Tannery => self.stock(Cargo::Leather) < LEATHER_KEEP && self.can_process(b, recipe(b.kind())),
+            // A tannery tans every hide there is while there is room for the
+            // leather (the owner, 2026-11-20: it stopped at 20 leather before).
+            Kind::Tannery => self.stock(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
             // A weaver weaves while people will go without by spring.
             Kind::Weaver => self.clothes < self.undressed as u32 + CLOTHES_KEEP && self.can_process(b, recipe(b.kind())),
             // A clay pit digs while the stores are short of clay; a tile kiln
@@ -2862,6 +2863,7 @@ impl Game {
         let unwanted = match self.kind_of(n.job) {
             Some(Kind::Carpenter) => self.carpentry_but(off_of(self, n.job)).is_none(),
             Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
+            Some(Kind::Tannery) => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
             Some(Kind::ClayPit) => self.clay >= CLAY_KEEP,
             Some(Kind::TileKiln) => self.roof_tiles >= self.tiles_wanted + TILES_KEEP,
             Some(Kind::Potter) => self.pottery >= self.pots_wanted + POTTERY_KEEP,

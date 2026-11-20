@@ -323,7 +323,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 98. Piles show the stock: a mill's bay its grain and flour sacks, no more than it has room for; a half-full warehouse half its crates; and every pile (mill, bakery, brewery, smiths, smelter, tannery, well, stores, dock, logistics center, market) lies on its building, in every layout, mirrored or not, at every turn.
 99. The breeders go round the horse farm by the gate in the pen's fence: into the pen and back out to the front, never over the fence, never jumping.
 100. A dock's smokehouse stands on the bank: placed on dry ground it smokes from there; where it would stand in the water that layout is refused and the plain dock is chosen.
-101. A tannery tans hides into leather, three at a batch, with a unit of wood carried to it for each; with no wood it makes none, and it stops once the stores hold enough leather.
+101. A tannery tans hides into leather, three at a batch, with a unit of wood carried to it for each; with no wood it makes none; leather in store does not stop it, only having no room for more.
 102. Hunters from a lodge in the town walk out to a wood and hunt only under its trees; no two spots on the lodge's list are within `HUNT_SPACING` of each other.
 103. A giant at a wall sealed against rock clubs a section down and walks through the gap, never standing on the wall; nobody works on the broken section while the giant is within `REPAIR_SAFE` of it, and once the dead are gone the builders raise it again.
 104. Giants come by chance from the fourth raid: none before it; over forty maps, raids with none, with one and with several; from `GIANT_ALWAYS` on, always at least one.
