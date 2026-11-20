@@ -1716,7 +1716,15 @@ impl Game {
             }
             return;
         }
-        let working = (adult || keeper) && !guard && self.has_work(n.job) && self.farm_hand(n);
+        // While more sites want hands than there are free hands, workmates
+        // beyond the first of each workplace help build and carry for them -
+        // all but those who make food, and the haulers.
+        let helping = self.builders_short
+            && phase == Phase::Day
+            && n.rank >= 1
+            && !keeper
+            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::Well | Kind::Graveyard | Kind::DrainMill | Kind::HayCutter | Kind::Market | Kind::TownHall));
+        let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
         // (A well needs nothing brought: its keeper only carries water away.)

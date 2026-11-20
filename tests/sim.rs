@@ -3068,6 +3068,36 @@ fn every_building_says_why_it_is_not_working() {
     assert_eq!(game.why(supplied), Some(Why::Evening), "at night everyone rests");
 }
 
+/// While more sites want hands than there are free hands, the workmates
+/// beyond the first of each workplace help build (the owner, 2026-11-20: a
+/// growing town's 45 sites waited on a handful of jobless builders).
+#[test]
+fn workers_help_build_when_hands_are_short() {
+    let mut game = bare_game(23);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 190.0, 320.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 130.0, 0.0, 1.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 120.0, 300.0, 0.0, 1.0)).unwrap();
+    let sites: Vec<u16> = [(220.0, 320.0), (270.0, 320.0), (320.0, 320.0), (370.0, 320.0)].iter().map(|&(x, y)| game.place(pose(Kind::House, x, y, 0.0, 1.0)).unwrap()).collect();
+    for &s in &sites {
+        game.buildings[s as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = 20;
+    }
+    game.npcs.clear();
+    // Hands for the forester's places only: nobody left over to build.
+    game.add_settlers(Kind::Woodcutter.jobs() as u32);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 0);
+    let mut helped = false;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        helped |= game.npcs.iter().any(|n| n.job == hut && n.rank >= 1 && matches!(n.state, State::Build | State::ToBuild));
+    }
+    assert!(game.buildings[hut as usize].as_ref().unwrap().workers >= 2, "the foresters hired");
+    assert!(helped, "a forester beyond the first helped build");
+    assert!(sites.iter().any(|&s| game.buildings[s as usize].as_ref().is_some_and(|b| b.progress > 0)), "the sites went up");
+}
+
 /// A hay cutter's mowers cut the open grass round it while the horses want
 /// more hay than the stores hold, and the hay is carried to the stores
 /// (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).

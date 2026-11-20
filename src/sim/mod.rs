@@ -344,6 +344,10 @@ pub struct Game {
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
     pub haulers_free: usize,
+    /// More sites want hands than there are free hands: workmates beyond
+    /// the first of each workplace (not food, not haulers) help build.
+    #[serde(skip)]
+    pub builders_short: bool,
     /// What the village has in store. The town hall and the warehouses set how
     /// much of each can be kept (`capacity`).
     pub food: u32,
@@ -619,6 +623,7 @@ impl Game {
             start: false,
             fellers: 0,
             haulers_free: 0,
+            builders_short: false,
             undressed: 0,
             tiles_wanted: 0,
             pots_wanted: 0,
@@ -794,6 +799,10 @@ impl Game {
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
             self.plan_flows();
             self.plan_hauls();
+            let day = self.clock.day();
+            let wanting = self.sites.iter().filter(|&&s| self.buildings[s as usize].as_ref().is_some_and(|b| !b.built && b.builders < b.kind().max_builders()) && (self.can_build(s) || self.hauls.iter().any(|h| h.to == s && h.loads > 0))).count();
+            let free = self.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.job == NONE && n.state != State::Arrive).count();
+            self.builders_short = wanting > free;
         }
         if tick % 40 == 7 {
             self.assign();
