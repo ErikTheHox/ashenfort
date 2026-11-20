@@ -559,6 +559,10 @@ impl Session {
                 None => cells.push(cell(c, have, keep)),
             }
         }
+        // Pigs' feed: any food but meat, all kinds together.
+        if crate::sim::haul::pig_feed(b) > 0 && crate::sim::npc::PIG_FEED.iter().all(|&c| b.goods[c as usize] == 0) {
+            problems.push("OUT OF PIG FEED".to_string());
+        }
         // A market's stalls.
         if kind == Kind::Market {
             cells.extend(Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| cell(c, b.goods[c as usize], 0)));
