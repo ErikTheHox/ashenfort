@@ -685,6 +685,8 @@ pub struct Session {
     pub notes: Vec<Note>,
     /// The statistics panel open (a left-hand button).
     pub stats: bool,
+    /// A pinned store's card on its logistics tab (else its storage tab).
+    pub store_logistics: bool,
     /// The minimap as last drawn (fine pixels, a row at a time) and when.
     minimap: std::cell::RefCell<(u64, Vec<[u8; 3]>)>,
     raids_seen: u32,
@@ -837,6 +839,7 @@ impl Session {
             typing: None,
             notes: Vec::new(),
             stats: false,
+            store_logistics: false,
             minimap: std::cell::RefCell::new((u64::MAX, Vec::new())),
             raids_seen: 0,
             trader_seen: 0,
@@ -1008,6 +1011,12 @@ impl Session {
         let pinned = self.pinned_card(fw as i32);
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, input.mx, input.my).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, input.mx, input.my));
+        // A store card's tab: storage, or logistics.
+        if input.left_pressed
+            && let Some(tab) = pinned.as_ref().and_then(|(x, y, card)| card.tab_at(*x, *y, input.mx, input.my))
+        {
+            self.store_logistics = tab;
+        }
         let on_card = pinned.as_ref().is_some_and(|(x, y, card)| {
             let (w, h) = card.size();
             (*x..x + w).contains(&input.mx) && (*y..y + h).contains(&input.my)

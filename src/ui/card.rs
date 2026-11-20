@@ -33,11 +33,24 @@ pub(super) enum Row {
     Heading(String),
     /// A rule between sections.
     Rule,
+    /// What a workshop makes, as Whisker Wood shows it: what goes in (if
+    /// anything) > how long a batch takes > what comes out, and how far
+    /// along the batch at hand is, as a ring (0..=1; None: idle).
+    Recipe { from: Option<(Cargo, u32)>, secs: u32, to: (Cargo, u32), progress: Option<f32> },
+    /// A bar: a label, how much against how much (a store's capacity).
+    Bar(String, u32, u32),
+    /// A store's two tabs: what it holds, or how it gathers and sends (true).
+    Tabs(bool),
 }
 
 impl Row {
     fn height(&self) -> i32 {
-        if matches!(self, Row::Rule) { 5 } else { LINE }
+        match self {
+            Row::Rule => 5,
+            Row::Recipe { .. } => RECIPE_H,
+            Row::Bar(..) | Row::Tabs(_) => LINE + 3,
+            _ => LINE,
+        }
     }
 
     fn width(&self) -> i32 {
@@ -45,6 +58,9 @@ impl Row {
             Row::Pair(l, v, _) => text_width(l) + 3 * CHAR_W + text_width(v),
             Row::Line(t, _) | Row::Heading(t) => text_width(t),
             Row::Rule => 0,
+            Row::Recipe { .. } => 2 * (art::ICON + 2 + 3 * CHAR_W) + 2 * 3 * CHAR_W + 5 * CHAR_W + RECIPE_H + 4,
+            Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
+            Row::Tabs(_) => text_width("STORAGE") + text_width("LOGISTICS") + 6 * CHAR_W,
         }
     }
 }
@@ -64,6 +80,8 @@ pub(super) struct Card {
 /// A cell's size: the icon, its figure beside it, a fill bar under that.
 const CELL_W: i32 = art::ICON + 2 + 4 * CHAR_W + 3;
 const CELL_H: i32 = art::ICON + 3;
+/// A recipe row's height: room for its ring.
+const RECIPE_H: i32 = 26;
 
 /// A site's star, seven pixels square.
 const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
@@ -121,6 +139,21 @@ impl Card {
         let (sx, sy) = self.star_spot(x, y);
         let n = STAR.len() as i32;
         self.star.is_some() && (sx - 2..sx + n + 2).contains(&mx) && (sy - 2..sy + n + 2).contains(&my)
+    }
+
+    /// Which of a store's tabs is at (mx, my), for a card drawn at (x, y):
+    /// Some(true) the logistics tab, Some(false) the storage tab.
+    pub fn tab_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<bool> {
+        let mut ry = y + self.pad() + LINE + 5;
+        for row in &self.rows {
+            if matches!(row, Row::Tabs(_)) {
+                let inner = self.size().0 - 2 * self.pad();
+                let (u, v) = (mx - x - self.pad(), my - ry);
+                return ((0..LINE + 1).contains(&v) && (0..inner).contains(&u)).then_some(u >= inner / 2);
+            }
+            ry += row.height();
+        }
+        None
     }
 
     /// The cell at (mx, my), for a card drawn at (x, y).
@@ -199,15 +232,24 @@ impl Session {
     /// A store: its goods - every one it can keep, to be set, pinned - and
     /// whether it is nearly full.
     fn store_card(&self, b: &Building, i: u16, pinned: bool) -> Card {
+        // Pinned, its storage tab shows only what it holds; its logistics
+        // tab every good it has room for, to set what it gathers and sends.
+        let logistics = pinned && self.store_logistics;
         let mut cells: Vec<Cell> = Cargo::ALL
             .iter()
-            .filter(|&&c| b.room(c as usize) > 0 && (pinned || b.goods[c as usize] > 0 || b.flow[c as usize] == Flow::Pull))
+            .filter(|&&c| b.room(c as usize) > 0 && (logistics || b.goods[c as usize] > 0 || (!pinned && b.flow[c as usize] == Flow::Pull)))
             .map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: b.room(c as usize), flow: Some(b.flow[c as usize]), off: None, of: false })
             .collect();
         if !pinned {
             cells.sort_by_key(|c| c.have == 0);
         }
         let mut rows = Vec::new();
+        if pinned {
+            rows.push(Row::Tabs(logistics));
+            // The whole store's room, as Whisker Wood's warehouse shows it.
+            let (have, room) = Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + b.goods[c as usize], r + b.room(c as usize)) } else { (h, r) });
+            rows.push(Row::Bar("CAPACITY".to_string(), have, room));
+        }
         if b.burning > 0 {
             rows.push(Row::Line("ON FIRE".to_string(), WARN));
         }
@@ -362,6 +404,11 @@ impl Session {
             rows.push(Row::Pair(format!("{} YESTERDAY", c.name()), b.made_days[yesterday as usize].to_string(), INK));
             rows.push(Row::Pair(format!("{} PAST YEAR", c.name()), b.made_days.iter().sum::<u32>().to_string(), INK));
         }
+        // What it makes: in > time > out, and the batch at hand as a ring.
+        if let Some((from, to, need, gives, ticks)) = g.recipe_of(i) {
+            let progress = g.npcs.iter().filter(|n| n.job == i && n.state == crate::sim::npc::State::Work).map(|n| (n.work % ticks.max(1)) as f32 / ticks.max(1) as f32).fold(None, |a: Option<f32>, p| Some(a.map_or(p, |a| a.max(p))));
+            rows.push(Row::Recipe { from: (need > 0).then_some((from, need as u32)), secs: ticks / crate::config::TICKS_PER_SEC as u32, to: (to, gives as u32), progress });
+        }
         let mut problems = Vec::new();
         if b.burning > 0 {
             problems.push("ON FIRE".to_string());
@@ -478,6 +525,57 @@ impl Session {
                 Row::Line(t, colour) => text(frame, px, py, t, ink(*colour)),
                 Row::Heading(t) => text(frame, px, py, t, ink(DIM)),
                 Row::Rule => frame.rect(px, py + 2, inner, 1, BAR_BACK),
+                Row::Recipe { from, secs, to, progress } => {
+                    // In > time > out, in a dark band; the ring at the right.
+                    let ring_r = RECIPE_H / 2 - 1;
+                    let band_w = inner - 2 * ring_r - 4;
+                    frame.rect(px, py, band_w, RECIPE_H - 2, [58, 44, 32]);
+                    frame.outline(px, py, band_w, RECIPE_H - 2, [176, 132, 70]);
+                    let iy = py + (RECIPE_H - 2 - art::ICON) / 2;
+                    let ty = py + (RECIPE_H - 2 - CHAR_H) / 2;
+                    let mut x = px + 3;
+                    if let Some((c, n)) = from {
+                        art::goods_icon(frame, *c as usize, x, iy);
+                        text(frame, x + art::ICON + 1, ty, &n.to_string(), [250, 226, 170]);
+                        x += art::ICON + 2 + text_width(&n.to_string()) + CHAR_W;
+                        text(frame, x, ty, ">", [236, 176, 70]);
+                        x += 2 * CHAR_W;
+                    }
+                    let t = format!("{secs}S");
+                    text(frame, x, ty, &t, [250, 226, 170]);
+                    x += text_width(&t) + CHAR_W;
+                    text(frame, x, ty, ">", [236, 176, 70]);
+                    x += 2 * CHAR_W;
+                    art::goods_icon(frame, to.0 as usize, x, iy);
+                    text(frame, x + art::ICON + 1, ty, &to.1.to_string(), [250, 226, 170]);
+                    let (rx, ry) = (px + inner - ring_r - 1, py + RECIPE_H / 2 - 1);
+                    art::ring(frame, rx, ry, ring_r, progress.unwrap_or(0.0), [226, 200, 60]);
+                    let pct = progress.map_or("-".to_string(), |p| format!("{}", (p * 100.0) as u32));
+                    text(frame, rx - text_width(&pct) / 2, ry - CHAR_H / 2, &pct, [250, 226, 170]);
+                }
+                Row::Bar(label, have, room) => {
+                    // A capacity bar: filled to what is held, the figures on it.
+                    frame.rect(px, py, inner, LINE + 1, [58, 44, 32]);
+                    let fill = if *room == 0 { 0 } else { (*have.min(room) as i64 * inner as i64 / *room as i64) as i32 };
+                    frame.rect(px, py, fill, LINE + 1, [196, 160, 92]);
+                    frame.outline(px, py, inner, LINE + 1, [120, 92, 62]);
+                    text(frame, px + 3, py + 2, label, [40, 28, 20]);
+                    let f = format!("{have}/{room}");
+                    text(frame, px + inner - 3 - text_width(&f), py + 2, &f, if fill > inner - text_width(&f) - 6 { [40, 28, 20] } else { [250, 226, 170] });
+                }
+                Row::Tabs(logistics) => {
+                    // Two tabs, the open one chosen (clicked: `tab_at`).
+                    let half = (inner - 2) / 2;
+                    for (k, name) in ["STORAGE", "LOGISTICS"].iter().enumerate() {
+                        let x = px + k as i32 * (half + 2);
+                        if (k == 1) == *logistics {
+                            art::chosen_box(frame, x, py, half, LINE + 1);
+                        } else {
+                            art::button_box(frame, x, py, half, LINE + 1, art::Tone::Plain);
+                        }
+                        text(frame, x + (half - text_width(name)) / 2, py + 2, name, [250, 226, 170]);
+                    }
+                }
             }
             py += row.height();
         }
