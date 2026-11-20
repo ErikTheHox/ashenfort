@@ -3498,11 +3498,69 @@ fn a_tavern_and_a_trading_post_keep_their_ground() {
     game.place_built(tavern).unwrap();
     let yard = tavern.world(10.0, tavern.front() + 8.0);
     assert!(game.check_place(&pose(Kind::House, yard.0, yard.1, 0.0, 1.0)).is_err(), "not on the tavern's tables");
-    let post = pose(Kind::TradingPost, 250.0, 300.0, 0.0, -1.0);
+    let post = pose(Kind::TradingPost, 250.0, 420.0, 0.0, -1.0);
     game.place_built(post).unwrap();
     let ring = post.post_ring();
     assert!(game.check_place(&pose(Kind::House, ring.0 + 20.0, ring.1, 0.0, 1.0)).is_err(), "not in the trader's ring");
-    assert!(game.check_place(&pose(Kind::House, ring.0 + POST_RING + 20.0, ring.1, 0.0, 1.0)).is_ok(), "beside it, yes");
+    assert!(game.check_place(&pose(Kind::House, ring.0 + POST_FENCE + 16.0, ring.1, 0.0, 1.0)).is_ok(), "beside it, yes");
+}
+
+/// A trading post is the trader's permanent ground (the owner, 2026-11-20):
+/// its ring, room for the largest caravan, fenced round with a wagon gate
+/// on the far side; the trader's fire and two tents stand in it from the
+/// day it is finished. A caravan drives in by the gate and camps in it, the
+/// fire lit; when it has gone, the fire and tents are still there.
+#[test]
+fn a_trading_post_is_the_traders_ground() {
+    let mut game = Game::with_world(World::blank(2048), 29);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    // West of the hall, its ring further west, the gate toward the road in.
+    let post = pose(Kind::TradingPost, 880.0, 1024.0, -1.0, 0.0);
+    game.place_built(post).unwrap();
+    let (ring, gate) = (post.post_ring(), post.post_gate());
+    let cover = |game: &Game, (x, y): (f32, f32)| game.world.cover[game.world.idx(x as usize, y as usize)];
+    // The fence: all round but the gate and beside the shed.
+    let fenced = (0..64)
+        .filter(|&k| {
+            let a = k as f32 / 64.0 * std::f32::consts::TAU;
+            let at = (ring.0 + a.cos() * POST_FENCE, ring.1 + a.sin() * POST_FENCE);
+            (-1..=1).any(|d| cover(&game, (at.0 + d as f32, at.1)) == C_FENCE || cover(&game, (at.0, at.1 + d as f32)) == C_FENCE)
+        })
+        .count();
+    assert!(fenced >= 48, "fenced round: {fenced} of 64 points");
+    let mid_gate = ((ring.0 + gate.0) / 2.0, (ring.1 + gate.1) / 2.0);
+    assert!(game.world.clear_line(mid_gate, gate), "the gate is open");
+    let camp = |game: &Game, kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && (b.pose.x - ring.0).hypot(b.pose.y - ring.1) < POST_RING).count();
+    assert!(camp(&game, Kind::CampFire) == 1 && camp(&game, Kind::Tent) == 2, "its fire and two tents stand from the first");
+    let lit = |game: &Game| game.buildings.iter().flatten().any(|b| b.kind() == Kind::CampFire && b.heat > 0 && (b.pose.x - ring.0).hypot(b.pose.y - ring.1) < POST_RING);
+    assert!(!lit(&game), "the fire cold with no trader");
+    game.trader_day = 0;
+    let (mut camped, mut came, mut was_lit, mut through_gate) = (false, false, false, false);
+    for _ in 0..(TRADER_STAY / DAY_TICKS as u64 + 2) as u32 * DAY_TICKS {
+        game.tick();
+        let Some(c) = game.caravan.as_ref() else {
+            if came {
+                break;
+            }
+            continue;
+        };
+        came = true;
+        if c.camped() && !camped {
+            camped = true;
+            assert!((c.centre.0 - ring.0).hypot(c.centre.1 - ring.1) < 1.0, "in the post's ring: {:?} against {:?}", c.centre, ring);
+            through_gate = c.path.iter().any(|&p| (p.0 - gate.0).hypot(p.1 - gate.1) < 1.0);
+            assert_eq!(camp(&game, Kind::Tent), 2, "no more tents pitched");
+        }
+        was_lit |= camped && lit(&game);
+    }
+    assert!(camped && through_gate, "it camped in the ring (in by the gate: {through_gate})");
+    assert!(was_lit, "the fire lit while it was there");
+    assert!(game.caravan.is_none(), "and drove off");
+    run(&mut game, 200);
+    assert!(camp(&game, Kind::CampFire) == 1 && camp(&game, Kind::Tent) == 2, "the fire and tents still stand");
+    assert!(!lit(&game), "the fire let go out");
 }
 
 /// A hay cutter's mowers cut the open grass round it while the horses want

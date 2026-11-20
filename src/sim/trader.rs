@@ -313,10 +313,14 @@ impl Game {
             // by its road.
             let Some((k, centre)) = self.trading_post().and_then(|post| self.post_ground(&path, post, radius)).or_else(|| self.trader_ground(&path, radius)) else { continue };
             path.truncate(k + 1);
+            // (Into a trading post's ring by its gate.)
+            if let Some(gate) = self.trading_post().and_then(|t| self.buildings[t as usize].as_ref()).map(|b| b.pose).filter(|p| p.post_ring() == centre).map(|p| p.post_gate()) {
+                path.push(gate);
+            }
             let inbound = path.len();
-            // Off the road onto the ring at its point nearest the road, and
-            // once round (the ring's points from the 16 ways round).
-            let p = path[k];
+            // Off the road onto the ring at its point nearest the road (or
+            // the gate), and once round (the ring's points from the 16 ways round).
+            let p = path[inbound - 1];
             let entry = (0..16).min_by(|&a, &b| {
                 let d = |i: usize| (centre.0 + ROUND[i].0 * radius - p.0).hypot(centre.1 + ROUND[i].1 * radius - p.1);
                 d(a).total_cmp(&d(b))
@@ -394,15 +398,15 @@ impl Game {
     /// the path, and the ring's middle.
     fn post_ground(&self, path: &[(f32, f32)], post: u16, radius: f32) -> Option<(usize, (f32, f32))> {
         let p = self.buildings[post as usize].as_ref()?.pose;
-        // Its own ring first (since 2026-11-20): kept clear for the largest
-        // caravan, so any caravan camps there, while it can be driven to.
-        // (From the nearest point of the road it can be driven straight
-        // from - the shed may stand in the way from the nearest.)
-        let ring = p.post_ring();
+        // Its own ring first (since 2026-11-20): kept for the largest
+        // caravan, so any caravan camps there, while it can be driven to -
+        // in at its gate, from the nearest point of the road it can be
+        // driven straight from.
+        let (ring, gate) = (p.post_ring(), p.post_gate());
         let mut ks: Vec<usize> = (1..path.len()).collect();
-        ks.sort_by(|&a, &b| (path[a].0 - ring.0).hypot(path[a].1 - ring.1).total_cmp(&(path[b].0 - ring.0).hypot(path[b].1 - ring.1)));
+        ks.sort_by(|&a, &b| (path[a].0 - gate.0).hypot(path[a].1 - gate.1).total_cmp(&(path[b].0 - gate.0).hypot(path[b].1 - gate.1)));
         if radius <= POST_RING
-            && let Some(k) = ks.into_iter().take(40).find(|&k| self.clear_walk(path[k], ring))
+            && let Some(k) = ks.into_iter().take(40).find(|&k| self.clear_walk(path[k], gate))
         {
             return Some((k, ring));
         }
@@ -515,9 +519,29 @@ impl Game {
         self.pitch_trader_camp();
     }
 
+    /// A trading post's fire and two tents, pitched in its ring when it is
+    /// finished, to stand there for good (the owner, 2026-11-20: the trader's
+    /// permanent ground); the fire is lit while a trader is camped.
+    pub(super) fn pitch_post_camp(&mut self, post: Pose) {
+        for p in camp_poses(post.post_ring()) {
+            if self.building_at(p.x, p.y).is_none() {
+                let _ = self.place_built(p);
+            }
+        }
+    }
+
     /// The fire lit and two tents pitched in its ring, those not yet up -
-    /// only where no tree stands (its people fell those first).
+    /// only where no tree stands (its people fell those first). A fire
+    /// already standing there - a trading post's - is lit.
     fn pitch_trader_camp(&mut self) {
+        let Some(c) = self.caravan.as_ref() else { return };
+        let [fire_at, ..] = camp_poses(c.centre);
+        if let Some(f) = self.building_at(fire_at.x, fire_at.y)
+            && let Some(b) = self.buildings[f as usize].as_mut().filter(|b| b.kind() == Kind::CampFire && b.heat == 0)
+        {
+            b.heat = 1;
+            b.pose.set_heat(&mut self.world, 255);
+        }
         let Some(c) = self.caravan.as_ref() else { return };
         let centre = (c.centre.0, c.centre.1 + 8.0);
         let up = |game: &Game, kind: Kind| c.pitched.iter().filter(|&&b| game.buildings.get(b as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == kind)).count();
@@ -570,6 +594,14 @@ impl Game {
             if let Some(p) = self.buildings.get(b as usize).and_then(|b| b.as_ref()).map(|b| b.pose) {
                 let _ = self.bulldoze(p.x, p.y);
             }
+        }
+        // (A trading post's fire, which stays, is let go out.)
+        let [fire_at, ..] = camp_poses(self.caravan.as_ref().map_or((0.0, 0.0), |c| c.centre));
+        if let Some(f) = self.building_at(fire_at.x, fire_at.y)
+            && let Some(b) = self.buildings[f as usize].as_mut().filter(|b| b.kind() == Kind::CampFire)
+        {
+            b.heat = 0;
+            b.pose.set_heat(&mut self.world, 0);
         }
         if let Some(b) = self.trader_yard.and_then(|y| self.buildings.get_mut(y as usize)).and_then(|b| b.as_mut()) {
             b.policy = [Flow::Empty; GOODS];
@@ -793,4 +825,16 @@ impl Game {
             self.hear(super::noise::Noise::Smash, p.0, p.1);
         }
     }
+}
+
+/// The trader's fire and its two tents in a ring about `centre`: the fire a
+/// little below the middle, a tent either side of it facing it.
+pub(super) fn camp_poses(centre: (f32, f32)) -> [Pose; 3] {
+    let c = (centre.0, centre.1 + 8.0);
+    let tent = |i: usize| {
+        let (ux, uy) = ROUND[i];
+        let at = ((c.0 + ux * CAMP_RING_R).floor() + 0.5, (c.1 + uy * CAMP_RING_R).floor() + 0.5);
+        Pose { mirror: false, span: 0, kind: Kind::Tent, x: at.0, y: at.1, dx: -ux, dy: -uy }
+    };
+    [Pose { mirror: false, span: 0, kind: Kind::CampFire, x: c.0, y: c.1, dx: 0.0, dy: 1.0 }, tent(0), tent(8)]
 }

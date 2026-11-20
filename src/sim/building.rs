@@ -233,8 +233,6 @@ pub enum Labour {
     Whittle,
     /// Indoors, out of sight (the miller at the stones).
     Inside,
-    /// Shooting a new bow down the test lane.
-    Shoot,
     /// The peel at the oven's mouth: loaves in, loaves out.
     Peel,
     /// Kneading dough at the table.
@@ -416,8 +414,6 @@ pub const BREWERY3_SPOTS: [Spot; 8] = [
     spot((5.0, 7.5), (-2.0, 7.5), Labour::Stir),
     spot((6.5, 13.5), (8.0, 14.5), Labour::Fetch),
 ];
-/// The arrowsmith's with a test lane: a bow tried at the butt.
-pub const ARROW_LANE_SPOTS: [Spot; 4] = [ARROW_SPOTS[0], ARROW_SPOTS[1], ARROW_SPOTS[2], spot((0.0, 8.5), (0.0, 29.0), Labour::Shoot)];
 /// The baker's: loaves set on the rack, wood from the pile into the oven,
 /// the peel at its mouth, the dough kneaded at the table, the peel again.
 pub const BAKERY_SPOTS: [Spot; 5] = [
@@ -579,8 +575,6 @@ const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 
 const WEAPONSMITH: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 6.0), rect(18.0, 12.0, 6.5, 6.0)];
 // An arrowsmith's: a thatched workshop, and a lean-to where the shafts dry.
 const ARROWSMITH: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(-16.5, -1.0, 5.5, 6.5)];
-// Or with a test lane out before the lean-to, a straw butt at its end.
-const ARROWSMITH_LANE: [Part; 3] = [ARROWSMITH[0], ARROWSMITH[1], rect(-16.5, 17.5, 2.5, 12.0)];
 // The armory: a strong stone house.
 const ARMORY: [Part; 1] = [rect(0.0, 0.0, 14.5, 10.5)];
 // A camp's kitchen tent: a long tent of canvas over the stores, the pot
@@ -825,7 +819,7 @@ impl Kind {
     pub fn layouts(self) -> u8 {
         match self {
             Kind::Farm => FARM_LAYOUTS.len() as u8,
-            Kind::Brewery | Kind::Arrowsmith | Kind::Smithy | Kind::Dock => 2,
+            Kind::Brewery | Kind::Smithy | Kind::Dock => 2,
             _ => 1,
         }
     }
@@ -861,7 +855,7 @@ impl Kind {
             Kind::StoneWall => 7680,
             Kind::FirePit | Kind::StorageYard | Kind::SmallYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::HorsePen => 1280,
             Kind::Storehouse => 4800,
-            Kind::TradingPost => 6000,
+            Kind::TradingPost => 18000,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -890,7 +884,7 @@ impl Kind {
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             Kind::SmallYard => 4,
             Kind::Storehouse => 12,
-            Kind::TradingPost => 20,
+            Kind::TradingPost => 60,
             Kind::Gate => 15,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
@@ -1168,7 +1162,6 @@ impl Pose {
             match (self.kind, self.layout()) {
                 (Kind::Farm, k) => &FARM_LAYOUTS[k as usize],
                 (Kind::Brewery, 1) => &BREWERY_3,
-                (Kind::Arrowsmith, 1) => &ARROWSMITH_LANE,
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
                 (Kind::Dock, 1) => &DOCK_SMOKE,
                 _ => self.kind.parts(),
@@ -1181,10 +1174,10 @@ impl Pose {
         if self.kind == Kind::Brewery && self.layout() == 1 { Some(4) } else { self.kind.floor_part() }
     }
 
-    /// Is its part `k` walked on - a work floor, or an arrowsmith's test
-    /// lane - so that its rim is open ground, not an outline?
+    /// Is its part `k` walked on - a work floor - so that its rim is open
+    /// ground, not an outline?
     pub fn walked_part(&self, k: usize) -> bool {
-        self.floor_part() == Some(k) || (self.kind == Kind::Arrowsmith && self.layout() == 1 && k == 2)
+        self.floor_part() == Some(k)
     }
 
     /// Which of its kind's layouts it has.
@@ -1277,7 +1270,6 @@ impl Pose {
             (Kind::Mill, _) => &MILL_SPOTS,
             (Kind::Brewery, 1) => &BREWERY3_SPOTS,
             (Kind::Brewery, _) => &BREWERY_SPOTS,
-            (Kind::Arrowsmith, 1) => &ARROW_LANE_SPOTS,
             (Kind::Arrowsmith, _) => &ARROW_SPOTS,
             (Kind::Bakery, _) => &BAKERY_SPOTS,
             (Kind::Stable, _) => &STABLE_SPOTS,
@@ -1349,7 +1341,7 @@ impl Pose {
             Kind::Tavern => u.abs() <= 25.0 && v >= front && v <= front + 16.0,
             Kind::TradingPost => {
                 let (cx, cy) = self.post_ring();
-                (px - cx).hypot(py - cy) <= POST_RING
+                (px - cx).hypot(py - cy) <= POST_FENCE
             }
             _ => false,
         }
@@ -1358,6 +1350,18 @@ impl Pose {
     /// A trading post's ring: its middle, before the shed (radius POST_RING).
     pub fn post_ring(&self) -> (f32, f32) {
         self.world(0.0, self.front() + 3.0 + POST_RING)
+    }
+
+    /// Just outside a trading post's wagon gate, on the far side of its
+    /// ring from the shed: where the caravan turns in.
+    pub fn post_gate(&self) -> (f32, f32) {
+        self.world(0.0, self.front() + 3.0 + POST_RING + POST_FENCE + 8.0)
+    }
+
+    /// How far from its middle a building's ground reaches: its footprint,
+    /// or for a trading post, the far side of its fence.
+    pub fn reach_all(&self) -> f32 {
+        if self.kind == Kind::TradingPost { self.front() + 3.0 + POST_RING + POST_FENCE } else { self.radius() }
     }
 
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
@@ -1986,10 +1990,6 @@ impl Pose {
             }
             // The arrowsmith's under thatch; in the lean-to, shafts drying in racks.
             (Kind::Arrowsmith, 0) => gable_u(0),
-            // The test lane: trodden earth, a straw butt at its end.
-            (Kind::Arrowsmith, 2) => {
-                if pv > 9.0 { M_HAY } else { M_YARD }
-            }
             // The lean-to: drying racks of shafts along its back, the
             // fletching bench along its far side, trodden earth between.
             (Kind::Arrowsmith, _) => {
@@ -2364,7 +2364,7 @@ impl Pose {
         }
         // A tavern's yard, a trading post's ring: clear of anything built.
         if reason.is_none() && matches!(self.kind, Kind::Tavern | Kind::TradingPost) {
-            let r = (POST_RING + 40.0) as i32;
+            let r = self.reach_all().max(40.0) as i32 + 2;
             'look: for dy in (-r..=r).step_by(2) {
                 for dx in (-r..=r).step_by(2) {
                     let (x, y) = (self.x as i32 + dx, self.y as i32 + dy);
@@ -2702,7 +2702,9 @@ impl Pose {
                     put(-6.0 + du, front + dv, m);
                 }
             }
-            // Crates either side of its door, and a barrel.
+            // Crates either side of its door, and a barrel; and round its
+            // ring, the trader's ground, a fence: the wagon gate on the far
+            // side, a post either side of it, and open beside the shed.
             Kind::TradingPost => {
                 for u in [-8.0, 4.0, 8.0] {
                     for (du, dv, m) in CRATE {
@@ -2711,6 +2713,18 @@ impl Pose {
                 }
                 for (du, dv, m) in BARREL {
                     put(-4.0 + du, front + dv, m);
+                }
+                let (near, mid) = (self.front() + 3.0, self.front() + 3.0 + POST_RING);
+                let n = (std::f32::consts::TAU * POST_FENCE * 2.0) as u32;
+                for k in 0..n {
+                    let a = k as f32 / n as f32 * std::f32::consts::TAU;
+                    let (u, v) = (a.cos() * POST_FENCE, mid + a.sin() * POST_FENCE);
+                    let far = v > mid;
+                    if v < near || (far && u.abs() < POST_GATE) {
+                        continue;
+                    }
+                    let post = (far && u.abs() < POST_GATE + 1.5) || v < near + 1.5;
+                    put(u, v, if post { M_FRAME } else { C_FENCE });
                 }
             }
             Kind::Warehouse => {
