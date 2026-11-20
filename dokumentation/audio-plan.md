@@ -197,3 +197,44 @@ never shut). Generated with ElevenLabs, levels and spectrograms checked.
 - Suno: [partner program](https://www.digitalmusicnews.com/2026/07/03/suno-is-opening-an-api-partner-program/).
 - Game music services compared: [cinevva](https://app.cinevva.com/guides/ai-music-generators-games).
 - Kira: [docs.rs](https://docs.rs/kira/).
+
+## Town sounds: research (2026-11-20)
+
+The owner's ask: how other games make a town sound alive, after the town's own beds (voices,
+footsteps, doors) sounded bad and repetitive and were taken out.
+
+**What others do**
+- *Banished* plays plain mono or stereo samples tied to actions - an axe on a tree, a hoe in
+  the soil - panned and set in volume by where they are; weather mutes and muffles the mix
+  (a snowstorm: the wind comes forward) ([Shining Rock, 2013](https://shiningrocksoftware.com/2013-09-25-audio/)).
+- *Manor Lords*: from up close you hear the firewood crackle, livestock in the fields, the
+  villagers about their work, and workers talking at their worksites; you can almost tell by ear
+  whether the village thrives; winter is sparse and quiet ([GameGeeker](https://gamegeeker.com/games/manor-lords/review?market=PL), [PC Gamer](https://pcgamer.com/games/city-builder/a-medievalists-take-on-manor-lords-it-represents-medieval-peasants-and-their-lives-more-fully-than-most-games)).
+- *Farthest Frontier*: wind, birds, water and an axe where they should be - "no more, no less"
+  ([GameGeeker](https://gamegeeker.com/games/farthest-frontier/review?market=US)).
+- *Crusader Kings III*: one map-wide ambience parameter instead of hundreds of emitters
+  ([dev diary](https://forum.paradoxplaza.com/forum/threads/crusader-kings-iii-dev-diary-54-a-sound-plan.1465030/post-27409650));
+  *Cities: Skylines II* weighs distance and the number of sources against the camera
+  ([Paradox](https://paradoxinteractive.com/games/cities-skylines-ii/features/sound-music)).
+- Detail sounds (a voice, a door) do not belong in a looping bed: the ear learns them and the
+  loop shows; play them as separate events at random times instead ([Splice](https://splice.com/blog/audio-soundscape-for-video-games)).
+  Repetition tires the ear - vary the takes, the timing and the pitch ([A Sound Effect](https://asoundeffect.com/game-audio-immersion/)).
+- A crowd's size is not well told by volume alone: more voices, not a louder one
+  ([Prototype's New York](https://www.gamedeveloper.com/audio/dynamic-game-audio-ambience-bringing-i-prototype-i-s-new-york-city-to-life)).
+- Close sounds plain, far ones a little exaggerated in distance (muffled, diffuse); and test
+  them in the game, not alone ([Designing Sound](https://designingsound.org/2012/12/creating-the-spaces-of-ambience)).
+
+**What this means here (recommended, not built)**
+1. No town bed with words, steps or doors in it again. Keep the beds to what has no detail:
+   birds, river, rain, wind.
+2. The town is heard through what is seen doing something, as now (work strokes, animals, a
+   mill, a mine): one at a time, near the middle of the screen. Add more acts the same way -
+   a cart's wheels on a road, a door shut by someone going in - each with four or more takes,
+   pitch varied a little, and a gap of 10-20 s between any two of a kind.
+3. A murmur only where a crowd is seen: by the market, the tavern, the hall, with many villagers
+   on screen and zoomed in - indistinct, no words (ElevenLabs: "distant indistinct murmur of a
+   crowd, no words"), muffled, more of it with more people rather than louder.
+4. Zoomed out: only the beds and a faint, muffled murmur; zoomed in: the details. Winter and
+   night sparse; rain muffles everything under it.
+5. Each new sound tried in the game, at x1 and x8, before it stays.
+
