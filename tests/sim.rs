@@ -2466,9 +2466,10 @@ fn the_dead_wreck_the_traders_carts() {
 }
 
 /// The trader's rarer things, bought in a deal: horses led from its camp to
-/// a stable, a mercenary company walking to the garrison - paid already,
-/// costing nothing a day, staying through peace until the next raid is
-/// over - and hops seed, after which farms may grow hops.
+/// a stable; mercenaries - though a garrison has room - formed up as a company
+/// of their own that marches to its post before the town hall, paid already,
+/// wanting nothing from the town, and marching off the map MERCENARY_DAYS
+/// later; and hops seed, after which farms may grow hops.
 #[test]
 fn the_trader_sells_horses_mercenaries_and_seed() {
     use final_defense::sim::trader::RARES;
@@ -2484,7 +2485,8 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
         game.tick();
     }
-    // (What it brings is by chance: this one brings all three.)
+    assert!(game.caravan.as_ref().unwrap().rare[1] > 0, "every caravan brings mercenaries");
+    // (The rest of what it brings is by chance: this one brings all three.)
     game.caravan.as_mut().unwrap().rare = vec![2, 5, 0, 1, 0];
     assert!(game.apply(Command::Deal(vec![], vec![], vec![(2, 1)])).is_err(), "no hemp seed to buy: the town has it");
     let coin = game.coin;
@@ -2493,18 +2495,59 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     run(&mut game, 40);
     assert!(game.horses >= horses + 2, "two horses: {}", game.horses);
     assert!(game.led.len() >= 2, "led off toward a stable");
-    let mercs = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).count();
-    assert_eq!(mercs, 5, "a company of mercenaries");
+    let mercs = |game: &Game| game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).count();
+    assert_eq!(mercs(&game), 5, "a company of mercenaries");
+    assert!(game.soldiers.iter().filter(|s| s.merc).all(|s| s.garrison == NONE), "of no garrison");
+    let company = game.companies.iter().find(|c| c.free()).expect("a company of their own");
+    assert_eq!((company.members.len(), company.name().as_str()), (5, "MERCENARIES"));
+    assert!(game.soldiers.iter().filter(|s| s.merc).all(|s| s.arm == final_defense::sim::war::Arm::Sword && s.armour == 1), "swordsmen in leather");
     assert!(game.seeds[HOPS as usize], "hops seed bought");
     assert!(game.deal.as_ref().is_some_and(|d| !d.open() && d.credit == 0), "all handed over");
     assert_eq!(RARES.len(), 5);
-    // Through peace they stay; once a raid has come and gone, they walk on.
-    run(&mut game, DAY_TICKS / 2);
-    assert_eq!(game.soldiers.iter().filter(|s| s.stay.is_some()).count(), 5, "they stay through peace");
-    game.raids_sent += 1;
-    run(&mut game, DAY_TICKS / 4);
-    assert_eq!(game.soldiers.iter().filter(|s| s.stay.is_some()).count(), 0, "the raid over, they walk on");
+    // Out to their post before the hall; against the dead that come near
+    // it; there through their days, unfed and costing nothing a day; then
+    // off the map, walking - never a jump - to a gate at its edge.
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    let coin = game.coin;
+    run(&mut game, DAY_TICKS);
+    let c = game.companies.iter().find(|c| c.free()).expect("still here");
+    assert!((c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0, "at its post");
+    assert!((c.post.0 - 1024.0).hypot(c.post.1 - 1024.0) < MERCENARY_POST + 200.0, "before the town hall");
+    let post = c.post;
+    for k in 0..4 {
+        let (x, y) = (post.0 + 150.0 + k as f32 * 6.0, post.1);
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    }
+    let (slain, fallen) = (game.slain, game.fallen);
+    let gates: Vec<(f32, f32)> = (0..game.world.roads()).map(|r| game.world.gate(r)).collect();
+    // (The trader's: not the hired swords the town takes on as the dead come.)
+    let mut seen: std::collections::HashMap<u32, (f32, f32)> = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).map(|s| (s.id, (s.x, s.y))).collect();
+    let mut jumps = Vec::new();
+    for _ in 0..DAY_TICKS * (MERCENARY_DAYS + 3) {
+        let was = game.fallen;
+        game.tick();
+        // (One cut down by the dead is gone where they fell.)
+        let fell = game.fallen > was;
+        let now: std::collections::HashMap<u32, (f32, f32)> = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).map(|s| (s.id, (s.x, s.y))).collect();
+        for (id, &(x, y)) in &seen {
+            match now.get(id) {
+                Some(&(nx, ny)) if (nx - x).hypot(ny - y) > 4.0 => jumps.push(format!("{id} from ({x:.0},{y:.0}) to ({nx:.0},{ny:.0})")),
+                None if !fell && gates.iter().all(|g| (g.0 - x).hypot(g.1 - y) > 8.0) => jumps.push(format!("{id} gone at ({x:.0},{y:.0}), no gate there")),
+                _ => {}
+            }
+        }
+        seen = now;
+        if game.clock.day() < MERCENARY_DAYS {
+            assert_eq!(mercs(&game) as u32 + game.fallen - fallen, 5, "they stay their days, but for the fallen (day {})", game.clock.day());
+        }
+    }
+    assert!(jumps.is_empty(), "mercenaries jumped: {jumps:#?}");
+    assert_eq!(game.slain - slain, 4, "the dead put down");
+    assert!(game.coin >= coin, "no gold a day");
+    assert!(game.companies.iter().all(|c| !c.free()), "the company gone");
+    assert_eq!(mercs(&game), 0, "gone off the map");
 }
+
 /// A caravan that must camp in the forest: its people fell every tree on its
 /// ground - by day too, before they go on to the village - and the fire and
 /// tents go up once it is clear.

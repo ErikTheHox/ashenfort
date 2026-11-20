@@ -13,7 +13,7 @@
 //! each piece worth its price to the town as it arrives; what was bought is
 //! handed over, the dearest first, as soon as what has been paid and
 //! brought covers it - unloaded in the yard for the haulers to carry off,
-//! horses led to a stable, mercenaries to a garrison, seed learned. Once all
+//! horses led to a stable, mercenaries formed up as a company, seed learned. Once all
 //! is handed over the rest is paid out. It waits for a deal still under way
 //! up to TRADER_WAIT past its time. The yard stays after the trader has
 //! gone, until it is empty.
@@ -28,7 +28,7 @@ use crate::world::{BARLEY, HEMP, HOPS};
 use crate::world::*;
 
 /// The rarer things the trader may bring besides goods: a horse (led to a
-/// stable), a mercenary (to a garrison, until the next raid is over), and
+/// stable), a mercenary (in a company of their own, for MERCENARY_DAYS), and
 /// seed for a crop farms cannot grow without it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Rare {

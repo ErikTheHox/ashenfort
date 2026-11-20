@@ -1126,14 +1126,22 @@ where the dead come (their next raid's side) - the other side of the map: three
   it - the goods sold are carried there, the goods bought unloaded there. Without one, it camps by
   its road with a yard of its own, as below.
 - **Rarer things** (since 2026-11-19): besides goods, a caravan now and then brings horses (one a
-  horse cart, a third of the time), mercenaries (four a horse cart, a quarter of the time), iron
+  horse cart, a third of the time), mercenaries (four a horse cart, **every time** since
+  2026-11-20, so a town gone wrong can still buy a defence before the first raid), iron
   armour and bolts (among its goods, a third of the time), and seed of hemp, hops or barley (each
   a third of the time, while the town has none). **Farms grow hops and barley only once the
   town has bought their seed**; wheat, potatoes and hemp a town has seed for from the start
   (hemp since 2026-11-19, for yarn and the clothes that see people through the winter). They are
   bought in a deal like its goods: horses 25 gold each (led from its camp to the nearest stable
-  with room), mercenaries 15 gold each (they walk to a garrison with room, armed and in leather,
-  cost nothing a day, and stay until the next raid is over), and each seed 40 gold, for good.
+  with room), mercenaries 15 gold each, and each seed 40 gold, for good.
+- **Mercenaries** (since 2026-11-20, the owner's): a company of their own, **MERCENARIES**, with
+  no garrison - swordsmen in leather, paid in full when bought, who want nothing more: no food,
+  no kit, no gold a day, no camp. They form up at the trader's camp and march to a post 90 px out
+  from the town hall toward where the dead come from, on guard; the player orders and moves them
+  like any company. Bought again while they are here, the new ones join them. Eight days (a
+  season) after they were handed over they march off the map by the nearest old road, and are
+  gone at its edge; disbanded, they go the same way. (Before: they went into a garrison with
+  room - with none, the deal stalled - and stayed until the next raid was over.)
 - **Trading is by a deal** (the owner, 2026-11-20; it replaced the standing orders), struck in
   the trade panel while the trader is camped (click the gold on the top bar, its camp or the
   trading post). At the left, **sell**: each good it takes the town has - swords, spears, bows,
