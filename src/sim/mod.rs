@@ -1939,7 +1939,7 @@ impl Game {
         // A trading post's ring is cleared with it, for the caravan to camp
         // in and its stones to be seen (every third pixel looked at).
         if b.kind() == Kind::TradingPost {
-            let ((cx, cy), r) = (b.pose.post_ring(), POST_RING as i32);
+            let ((cx, cy), r) = (b.pose.post_ring(), POST_FENCE as i32 + 1);
             for dy in (-r..=r).step_by(3) {
                 for dx in (-r..=r).step_by(3) {
                     if dx * dx + dy * dy <= r * r {
@@ -2111,9 +2111,23 @@ impl Game {
         {
             b.rally = self.spawn_point;
         }
-        // A finished bridge opens the way across.
+        // A finished bridge opens the way across; a trading post's fence
+        // closes it round its ring, and the trader's fire and tents are
+        // pitched there for good.
         if kind == Kind::Bridge {
             self.rebuild_nav_around(&pose);
+        }
+        if kind == Kind::TradingPost {
+            // (Its builders fell the trees in its ring; any left - one put
+            // up whole - come down now: the compound is open ground.)
+            let ring = pose.post_ring();
+            let reach = (POST_FENCE / TREE_CELL as f32).ceil() as i32 + 1;
+            let inside: Vec<usize> = self.world.cells_round(ring.0, ring.1, reach).filter(|&c| self.world.standing(c).is_some_and(|t| (t.cx() - ring.0).hypot(t.cy() - ring.1) <= POST_FENCE)).collect();
+            for c in inside {
+                self.world.fell_tree(c, None);
+            }
+            self.rebuild_nav_around(&pose);
+            self.pitch_post_camp(pose);
         }
         // A fishery's deck is laid along the water's edge.
         if kind == Kind::Dock {
@@ -2199,6 +2213,14 @@ impl Game {
         }
         self.stamp_deck(&b.deck, false);
         self.rebuild_nav_around(&b.pose);
+        // (A trading post's fire and tents go with it.)
+        if b.kind() == Kind::TradingPost {
+            for p in trader::camp_poses(b.pose.post_ring()) {
+                if self.building_at(p.x, p.y).and_then(|i| self.buildings[i as usize].as_ref()).is_some_and(|t| t.kind() == p.kind) {
+                    let _ = self.bulldoze(p.x, p.y);
+                }
+            }
+        }
         for n in self.npcs.iter_mut() {
             let walking_there = n.dest == idx && !matches!(n.state, State::Home | State::Work | State::Loiter | State::Wait);
             if n.home == idx {
@@ -2368,7 +2390,7 @@ impl Game {
     }
 
     fn rebuild_nav_around(&mut self, pose: &Pose) {
-        let r = pose.radius() as i32 + 8;
+        let r = pose.reach_all() as i32 + 8;
         let (x, y) = (pose.x as i32, pose.y as i32);
         self.nav.rebuild_rect(&self.world, x - r, y - r, x + r, y + r);
         // Fields whose window covers this spot are now out of date.
