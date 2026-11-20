@@ -1482,4 +1482,7 @@ inspector (`headless::inspect`) lists them all; the tests assert them
 `draw_troubles` draws the signs and returns the one pointed at (a click pins its card);
 `draw_trouble_counts` (2026-11-20) groups them by trouble into the strip under the top bar and,
 on a click, moves the camera to the next of that group (`Session::trouble_next`); clicks there
-never reach the map (`over_ui`).
+never reach the map (`over_ui`). `Session::status_layer` (Tab while R is held) picks one of `status::LAYERS`;
+`draw_layer` draws HAULING (from `Game::hauls`, loads in flight by `Npc::drop`, store fill),
+CONTENTMENT (`Mood` per house) and WORK (the jobless by home; workplaces short of hands, reached
+or not by their field from a jobless door), with lines by `status::ui_line` on the interface.
