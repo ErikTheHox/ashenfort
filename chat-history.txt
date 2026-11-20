@@ -1820,6 +1820,13 @@ continue witht the next plan
 
 continue witht the next plan
 
+(asked about demons in the trees; the question was interrupted)
+
+2026-11-20
+did you have questions here?
+
+skip that monster for now
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
@@ -2608,3 +2615,4 @@ Answered:
 2026-11-20 02:09 UTC  PR #194: Interface: mock-up planks, tabs, left buttons, minimap, gear
 2026-11-20 02:17 UTC  PR #195: Cards: recipe band, progress ring, store tabs
 2026-11-20 07:02 UTC  PR #196: Token usage and chat history
+2026-11-20 08:48 UTC  PR #197: Demons in the trees on hold; the questions kept in the plan
