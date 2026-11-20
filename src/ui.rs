@@ -1668,6 +1668,15 @@ impl Session {
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
+            // A building pointed at in the build menu: every one of its kind
+            // marked on the map, sites too (the owner, 2026-11-20).
+            if let Some((r, i)) = hover
+                && let Button::Pick(Tool::Build(kind)) = rows[r][i].1
+            {
+                for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.line.is_none()) {
+                    self.draw_ghost(&b.pose, true, target);
+                }
+            }
             // Sites still under the trees: outlined over the canopy, so one
             // marked in the forest shows until it is cleared.
             for b in self.game.buildings.iter().flatten().filter(|b| !b.built && b.trees) {
@@ -2836,13 +2845,21 @@ impl Session {
         let col_w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 };
         let row_h = art::ICON + 2;
         let ty = TOP_BAR + 3;
-        let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
+        // The food: how many days it lasts the people there are now (the
+        // owner, 2026-11-20) - red if not till the harvest comes in.
+        let pop = g.npcs.len() as u32;
+        let lasts = (goods == Cargo::EDIBLE.as_slice()).then(|| {
+            let days = g.edible() / pop.max(1);
+            (format!("LASTS {days} DAYS FOR {pop} PEOPLE"), if days < g.days_to_harvest() { WARN } else { GOOD })
+        });
+        let extra = if lasts.is_some() { LINE } else { 0 };
+        let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE + extra;
         let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
         let per = rows.len().div_ceil(cols);
         // (Room on the right too for the frame, thicker than the pad.)
         let w = cols as i32 * col_w + (cols as i32 - 1) * gap + 2 * NOTE_PAD + 3;
         let hint = "CLICK: WHERE IT IS MADE";
-        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3);
+        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(lasts.as_ref().map_or(0, |l| text_width(&l.0) + 2 * NOTE_PAD + 3));
         let h = height(per);
         let fw = frame.w as i32;
         let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
@@ -2865,7 +2882,10 @@ impl Session {
             text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, colour);
             text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), DIM);
         }
-        text(frame, left, y0 + LINE + per as i32 * row_h, hint, DIM);
+        if let Some((line, colour)) = &lasts {
+            text(frame, left, y0 + LINE + per as i32 * row_h, line, *colour);
+        }
+        text(frame, left, y0 + LINE + per as i32 * row_h + extra, hint, DIM);
     }
 
     /// The buildings that make these goods, those that made most this year

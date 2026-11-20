@@ -87,6 +87,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a house or a workplace | A thin white line to each grown-up who lives or works there; a second click or `Esc` clears it |
 | Click a villager | Thin white lines to their home and their workplace; `Esc` clears them |
 | A building picked from the build menu's list | In hand, and the list closes at once (since 2026-11-20); a build key still opens its tab |
+| Point at a building in the build menu | Every one of its kind on the map marked in green, sites too (since 2026-11-20) |
+| Point at the food in the top bar | Each food in store and yesterday's change, and how many days it lasts the people there are now - red if not till the harvest (since 2026-11-20) |
 | The left-hand buttons (since 2026-11-20) | Top to bottom: the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open |
 | The minimap, in the bottom-right corner | The whole map (94 UI pixels square since 2026-11-20, 30% larger; the build tabs centre left of it), drawn again every 40 ticks: water, forest, fields, buildings, worn roads, rock, grass, the town hall as a small house, the screen's view as a pale box; click it to look there |
 | The gear, top right | The game menu (as `Esc`) |
