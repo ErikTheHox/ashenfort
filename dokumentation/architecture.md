@@ -634,7 +634,7 @@ sunrise and sunset. `decide` picks what to do and can be called at any time: if 
 already doing the right thing, nothing changes.
 
 **Layouts.** A kind with several layouts (`Kind::layouts`: the farm's six, `FARM_LAYOUTS`; the
-brewery's three vats, `BREWERY_3`; the arrowsmith's test lane, `ARROWSMITH_LANE`; the smithy's
+brewery's three vats, `BREWERY_3`; the smithy's
 yard beyond the forge, `SMITHY_BEYOND`; the dock's smokehouse on the bank, `DOCK_SMOKE` - only a
 dock's deck and pier may stand on water, so where the smokehouse would, that layout is refused) keeps its choice in `Pose::span` (`Pose::layout`), and
 `Pose::parts` returns that layout's parts (main part first,
@@ -644,8 +644,8 @@ layout, `Kind::radius` from the largest. `Game::fit_layout` chooses: of the layo
 within 3 px of its parts beyond the main one, ties broken by a hash of the position. `place_with`
 calls it for everything placed with `span` 0 (not a wall's sections; a span already set - the
 ghost's choice - is kept), the build tool calls it for the ghost, and `found_farm` before its
-free-ground test, so all three agree. A layout may move the floor (`Pose::floor_part`), add
-walked parts (`Pose::walked_part`: the lane), its own spots (`work_spots`) and route
+free-ground test, so all three agree. A layout may move the floor (`Pose::floor_part`; `Pose::walked_part`
+makes it open ground at its rim), its own spots (`work_spots`) and route
 (`Pose::route`). The smithy's yard beyond the forge is turned a quarter round
 (`Pose::yard_turned`): its spots and things are kept in the yard's own terms (a, b) = (-v, u),
 so the anvil still faces the forge.

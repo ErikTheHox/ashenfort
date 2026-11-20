@@ -786,7 +786,6 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 0, kind: Kind::Mill, x: 150.5, y: 270.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Well, x: 300.5, y: 270.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 3, kind: Kind::Brewery, x: 150.5, y: 360.5, dx: 0.0, dy: 1.0 },
-                Pose { mirror: false, span: 3, kind: Kind::Arrowsmith, x: 300.5, y: 340.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 3, kind: Kind::Smithy, x: 120.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Bakery, x: 300.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Stable, x: 430.5, y: 330.5, dx: 0.0, dy: 1.0 },
@@ -836,7 +835,7 @@ pub fn run(args: &Args) {
                     }
                     game.tick();
                 }
-                for (name, at) in [("brewery", (140.0, 185.0)), ("arrowsmith", (312.0, 182.0)), ("mill", (160.0, 275.0)), ("well", (300.0, 272.0)), ("brewery3", (140.0, 365.0)), ("lane", (315.0, 352.0)), ("smithy_beyond", (100.0, 452.0)), ("bakery", (290.0, 455.0)), ("stable", (425.0, 312.0))] {
+                for (name, at) in [("brewery", (140.0, 185.0)), ("arrowsmith", (312.0, 182.0)), ("mill", (160.0, 275.0)), ("well", (300.0, 272.0)), ("brewery3", (140.0, 365.0)), ("smithy_beyond", (100.0, 452.0)), ("bakery", (290.0, 455.0)), ("stable", (425.0, 312.0))] {
                     renderer.render(&game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, k as f32 * 0.7);
                     save_png(&frame, &Path::new(&args.out).join(format!("floors_{name}_{k}.png")), 6);
                 }
