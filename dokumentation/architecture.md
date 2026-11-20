@@ -1574,3 +1574,17 @@ choice. `Game::explain(npc)` puts them into lines - interruptions (fleeing, the 
 talk, a break, no way found) by their state, a trade's own work by state and job, the rest by the
 reason, with names and figures from the game; `idle_why` lists why a free hand has nothing to
 do. The UI's watched villager (`Session::watched`, any villager clicked) shows them as a note.
+
+## Free hands and full stores (2026-11-20)
+
+A free hand's odd jobs (`step_npc`, after `claim_errand` finds nothing): wood and stone while
+the stock is under `Game::odd_job_aim` (twice the plan's target, at most the stores' capacity),
+food while short, hay while short; no cap on fellers. `find_tree`/`find_stones` look only within
+the field of the hub they stand at; when nothing is found there, `odd_job_hub` tries the hall and
+the two nearest forester's huts, and they walk to the first with some in reach (`ToStore`,
+`Npc::reason` Fell or Stones) and pick from there on arrival - no jump. `settle`'s
+`store_wanted` finds the first good, in `Cargo` order, whose stores are nine tenths full or that
+waits at a maker with no room, and founds the store kind that holds the most of it beside its
+makers (`afford` keeps it to one site of a kind at a time). And a building placed where people
+are camped (`State::Camp`) moves them off its footprint without breaking their camp: a tent
+pitched in the trader's ring had sent its people on before their ground was cleared.

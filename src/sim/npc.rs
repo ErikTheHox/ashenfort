@@ -1787,13 +1787,14 @@ impl Game {
             && !dedicated
             && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
         {
-            // At most a quarter of the village fells trees at once; the rest
-            // build, fetch and carry.
             // Trees first, then food if it is short, then loose stones lying
-            // about while the stores have room for them: whichever is found.
-            let felling = self.fellers < (self.pop as usize / 4).max(4);
+            // about: wood and stone while the stores have room for them, up
+            // to twice what the plan wants (`odd_job_aim`). No cap on how
+            // many fell (owner, 2026-11-20): sites and loads came first.
+            let wood_wanted = self.wood < self.odd_job_aim(Cargo::Wood);
+            let stone_wanted = self.stone < self.odd_job_aim(Cargo::Stone);
             let mut pick = None;
-            if self.wood_wanted() && felling {
+            if wood_wanted {
                 pick = self.find_tree(from, n.at, true).map(|spot| (spot, State::ToSpot));
             }
             if pick.is_none() && self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
@@ -1802,7 +1803,7 @@ impl Game {
             if pick.is_none() && self.hay_short() {
                 pick = self.find_grass(from).map(|spot| (spot, State::ToMow));
             }
-            if pick.is_none() && self.stock(Cargo::Stone) < self.target(plan::Aim::Good(Cargo::Stone)) {
+            if pick.is_none() && stone_wanted {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if let Some((spot, state)) = pick
@@ -1816,6 +1817,18 @@ impl Game {
                     _ => super::explain::Reason::Stones,
                 };
                 self.fellers += (state == State::ToSpot) as usize;
+                return;
+            }
+            // Nothing in reach of the hub they stand at (the middle of a
+            // grown town is cleared): to the hall, or a forester's hut, with
+            // trees or stones in reach of it - walked to first, nothing jumps.
+            if pick.is_none()
+                && (wood_wanted || stone_wanted)
+                && let Some((hub, reason)) = self.odd_job_hub(n.at, wood_wanted, stone_wanted)
+                && self.route_hub(n, hub)
+            {
+                n.state = State::ToStore;
+                n.reason = reason;
                 return;
             }
         }
@@ -2076,6 +2089,37 @@ impl Game {
     /// do fells trees.
     fn wood_wanted(&self) -> bool {
         self.wood < self.target(plan::Aim::Good(Cargo::Wood))
+    }
+
+    /// How much of wood or stone the free hands gather up to: twice what the
+    /// plan wants, while the stores have room (owner, 2026-11-20).
+    pub(super) fn odd_job_aim(&self, c: Cargo) -> u32 {
+        (2 * self.target(plan::Aim::Good(c))).min(self.capacity(c))
+    }
+
+    /// A hub other than `at` from which a free hand can find a tree (or
+    /// loose stones) to gather: the hall, else the nearest forester's hut
+    /// with one in reach - and why they go there.
+    fn odd_job_hub(&mut self, at: u16, wood: bool, stone: bool) -> Option<(u16, super::explain::Reason)> {
+        let pos = |g: &Game, i: u16| g.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| b.built).map(|b| (b.pose.x, b.pose.y));
+        let here = pos(self, at)?;
+        let mut hubs: Vec<u16> = self.hall.into_iter().collect();
+        let mut huts: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| self.kind_of(i) == Some(Kind::Woodcutter)).collect();
+        huts.sort_by(|&a, &b| {
+            let d = |i: u16| pos(self, i).map_or(f32::MAX, |p| (p.0 - here.0).hypot(p.1 - here.1));
+            d(a).total_cmp(&d(b))
+        });
+        hubs.extend(huts.into_iter().take(2));
+        for hub in hubs.into_iter().filter(|&h| h != at) {
+            let Some(from) = pos(self, hub) else { continue };
+            if wood && self.find_tree(from, hub, true).is_some() {
+                return Some((hub, super::explain::Reason::Fell));
+            }
+            if stone && self.find_stones(from, hub).is_some() {
+                return Some((hub, super::explain::Reason::Stones));
+            }
+        }
+        None
     }
 
     /// The errand this villager should run: the one already taken on, or else

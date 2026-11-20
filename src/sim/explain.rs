@@ -97,7 +97,6 @@ pub enum Errand {
 
 use super::building::{Kind, NONE};
 use super::npc::{Npc, State};
-use super::plan::Aim;
 use super::Game;
 use crate::config::*;
 
@@ -217,7 +216,7 @@ impl Game {
             return (format!("CLEARING TREES FROM THE SITE OF {}", place(n.site)), v("IT CANNOT BE BUILT TILL THE TREES ON IT ARE DOWN - THEIR WOOD GOES TO IT"));
         }
         let cargo = n.cargo.name();
-        let (target, wood) = (self.target(Aim::Good(super::npc::Cargo::Wood)), self.wood);
+        let (target, wood) = (self.odd_job_aim(super::npc::Cargo::Wood), self.wood);
         match n.reason {
             Reason::CartBack => (format!("TAKING THE EMPTY CART TO {}", place(n.dest)), v("ITS LOAD IS DELIVERED: CARTS ARE KEPT AT A STORE OR WHERE THEY BELONG")),
             Reason::GameHome => (s("BRINGING THE KILL TO THE LODGE"), v("MEAT AND HIDES ARE DRESSED AT THE LODGE, AND WAIT THERE FOR THE HAULERS")),
@@ -243,11 +242,14 @@ impl Game {
                 (doing, self.errand_why(n))
             }
             Reason::HaulerWaits => (s("WAITING AT THE CENTER"), v("NO LOAD ON THE HAULERS' LIST")),
+            Reason::NothingToDo if !n.adult(self.clock.day()) => (s("STANDING ABOUT"), v("A CHILD: TOO YOUNG TO WORK, AND NO HOUSE TO PLAY BY")),
             Reason::NothingToDo => (s("STANDING ABOUT"), self.idle_why(n)),
-            Reason::Fell => (s("FELLING TREES"), self.odd_job(n, format!("THE STORES ARE SHORT OF WOOD: {wood} OF {target} WANTED"))),
+            Reason::Fell if n.state == State::ToStore => (format!("WALKING TO {}, TO FELL TREES IN REACH OF IT", place(n.dest)), self.odd_job(n, format!("WOOD {wood} OF {target} - NO TREE IN REACH OF WHERE THEY STOOD"))),
+            Reason::Stones if n.state == State::ToStore => (format!("WALKING TO {}, TO PICK UP STONES IN REACH OF IT", place(n.dest)), self.odd_job(n, s("NO LOOSE STONES IN REACH OF WHERE THEY STOOD"))),
+            Reason::Fell => (s("FELLING TREES"), self.odd_job(n, format!("THE STORES HAVE ROOM FOR WOOD: {wood} OF {target} GATHERED"))),
             Reason::Forage => (s("FORAGING IN THE WOODS"), self.odd_job(n, s("FOOD IS SHORT"))),
             Reason::Mow => (s("MOWING GRASS FOR HAY"), self.odd_job(n, s("THE HORSES WANT MORE HAY"))),
-            Reason::Stones => (s("PICKING UP LOOSE STONES"), self.odd_job(n, format!("THE STORES ARE SHORT OF STONE: {} OF {} WANTED", self.stone, self.target(Aim::Good(super::npc::Cargo::Stone))))),
+            Reason::Stones => (s("PICKING UP LOOSE STONES"), self.odd_job(n, format!("THE STORES HAVE ROOM FOR STONE: {} OF {} GATHERED", self.stone, self.odd_job_aim(super::npc::Cargo::Stone)))),
             Reason::HomeLoad => (format!("CARRYING {cargo} HOME"), v("EVENING: WHAT THE HOUSE NEEDS GOES HOME")),
             Reason::FoodHome => (s("TAKING FOOD HOME"), v("EVENING: FOOD FROM WORK OR THE CATCH GOES TO THE PANTRY")),
             Reason::SupperHome => (s("GOING HOME FOR SUPPER"), v("EVENING, NOT EATEN TODAY, FOOD IN THE PANTRY")),
@@ -322,19 +324,17 @@ impl Game {
         } else if self.hauls.iter().all(|h| h.loads == 0) {
             why.push("NO LOAD TO CARRY".to_string());
         }
-        let (wood, wood_aim) = (self.wood, self.target(Aim::Good(Cargo::Wood)));
+        let (wood, wood_aim) = (self.wood, self.odd_job_aim(Cargo::Wood));
         why.push(if wood >= wood_aim {
-            format!("WOOD {wood} OF {wood_aim} WANTED: NO FELLING NEEDED")
-        } else if self.fellers >= (self.pop as usize / 4).max(4) {
-            format!("WOOD IS SHORT, BUT {} ARE FELLING ALREADY - AT MOST A QUARTER OF THE TOWN", self.fellers)
+            format!("WOOD {wood} - AS MUCH AS IS GATHERED ({wood_aim}): NO FELLING NEEDED")
         } else {
-            format!("WOOD IS SHORT ({wood} OF {wood_aim}), BUT NO TREE WAS FOUND IN REACH")
+            format!("WOOD {wood} OF {wood_aim}, BUT NO TREE IN REACH OF THE HALL OR A FORESTER'S HUT")
         });
         if self.edible() >= self.pop as u32 * FOOD_SHORT_DAYS {
             why.push("FOOD ENOUGH: NO FORAGING NEEDED".to_string());
         }
-        let (stone, stone_aim) = (self.stone, self.target(Aim::Good(Cargo::Stone)));
-        why.push(if stone >= stone_aim { format!("STONE {stone} OF {stone_aim} WANTED: NO STONES TO PICK UP") } else { format!("STONE IS SHORT ({stone} OF {stone_aim}), BUT NO LOOSE STONES WERE FOUND IN REACH") });
+        let (stone, stone_aim) = (self.stone, self.odd_job_aim(Cargo::Stone));
+        why.push(if stone >= stone_aim { format!("STONE {stone} - AS MUCH AS IS GATHERED ({stone_aim}): NO STONES TO PICK UP") } else { format!("STONE {stone} OF {stone_aim}, BUT NO LOOSE STONES IN REACH") });
         why
     }
 }
