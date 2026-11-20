@@ -505,7 +505,7 @@ pub fn run(args: &Args) {
             // autosave from another version; the load list LOAD opens; the
             // loading screen part way through making the world.
             use crate::save::{Header, LAYOUT};
-            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, settings_menu, title_menu, KeyHit, KeyList, CONTINUE, SAVE};
+            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, title_menu, Confirm, KeyHit, KeyList, SetHit, SettingsPage, CONTINUE, MUSIC, SAVE, YES};
             let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
             let saves = [
                 Some(Header { layout: LAYOUT.to_string(), label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2 }),
@@ -534,10 +534,12 @@ pub fn run(args: &Args) {
                 .map(|(days, map, seed, peak)| Score { days, peak, seed, map: map.to_string(), ..Score::default() })
                 .collect();
             let rank = crate::sim::score::rank(&mut table, fell.clone());
-            let pages: [(&str, &dyn Fn(&mut Frame)); 4] = [
+            let pages: [(&str, &dyn Fn(&mut Frame)); 6] = [
                 ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
                 ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE").draw(ui, Some(SAVE))),
-                ("settings", &|ui| settings_menu(&settings).draw(ui, Some(0))),
+                ("settings", &|ui| SettingsPage { s: &settings, open: false }.draw(ui, Some(SetHit::Row(MUSIC, 8)))),
+                ("settings_open", &|ui| SettingsPage { s: &settings, open: true }.draw(ui, Some(SetHit::Size(2)))),
+                ("confirm", &|ui| Confirm { title: "CONFIRMATION", question: "QUIT TO THE TITLE?", line: "WHAT IS NOT SAVED IS LOST" }.draw(ui, Some(YES))),
                 ("keys", &|ui| KeyList::new(&settings, 20, Some(22)).draw(ui, Some(KeyHit::Row(24)))),
             ];
             for (name, draw) in pages {
@@ -2182,7 +2184,7 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
 /// and disabled - to look at them all at once.
 fn style_sheet(args: &Args) {
     use crate::render::art::{self, Tone};
-    use crate::render::font::{text, CHAR_H};
+    use crate::render::font::{text, CHAR_H, LINE};
     let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
     crate::ui::menu::draw_backdrop(&mut frame);
     ui.clear();
@@ -2205,6 +2207,31 @@ fn style_sheet(args: &Args) {
     for (k, c) in [art::pal::SUCCESS, art::pal::WARNING, art::pal::DANGER, art::pal::INFO, art::pal::ACCENT].iter().enumerate() {
         ui.rect(330 + k as i32 * 16, 100, 12, 12, *c);
     }
+    // The widgets: sliders, toggles, checkboxes, a dropdown, a stepper, the signs.
+    art::panel_box(&mut ui, 8, 136, 220, 120);
+    text(&mut ui, 24, 150, "WIDGETS", art::pal::ACCENT);
+    art::slider(&mut ui, 24, 164, 90, 0.7, false);
+    art::slider(&mut ui, 24, 180, 90, 0.3, true);
+    art::toggle(&mut ui, 130, 165, true, false);
+    art::toggle(&mut ui, 130, 181, false, false);
+    art::checkbox(&mut ui, 160, 165, true, false);
+    art::checkbox(&mut ui, 160, 181, false, true);
+    art::dropdown(&mut ui, 24, 198, 60, 13, false);
+    text(&mut ui, 28, 198 + (13 - CHAR_H) / 2, "SELECT", art::pal::TEXT);
+    art::button_box(&mut ui, 100, 198, 15, 13, Tone::Plain);
+    art::glyph(&mut ui, &art::MINUS, 105, 204, art::pal::TRIM);
+    art::slot_box(&mut ui, 117, 198, 26, 13, Tone::Plain);
+    text(&mut ui, 125, 198 + (13 - CHAR_H) / 2, "10", art::pal::TEXT);
+    art::button_box(&mut ui, 145, 198, 15, 13, Tone::Lit);
+    art::glyph(&mut ui, &art::PLUS, 150, 202, art::pal::TRIM_LIGHT);
+    art::ok_sign(&mut ui, 24, 222);
+    art::warning(&mut ui, 40, 223);
+    art::glyph(&mut ui, &art::CROSS, 56, 224, art::pal::DANGER);
+    // A toast.
+    art::note_box(&mut ui, 240, 136, 170, 34);
+    art::warning(&mut ui, 248, 149);
+    text(&mut ui, 262, 145, "NOT ENOUGH RESOURCES", art::pal::WARNING);
+    text(&mut ui, 262, 145 + LINE, "A LINE MORE", art::pal::TEXT_DIM);
     save_png(&under(&frame, &ui), &Path::new(&args.out).join("style.png"), 1);
 }
 

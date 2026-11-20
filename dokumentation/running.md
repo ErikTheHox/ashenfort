@@ -120,7 +120,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a drain mill's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home; and under the top bar how long the world took to draw (last frame, and on average), the world frame's size, screen pixels to a frame pixel, the zoom, and the fewest screen pixels a world pixel may be (`FINEST`: 1, or 2 when the screen is very wide or the machine too slow, `DRAW_SLOW_MS`) |
 | Right click, `Esc` | Put the tool away; `Esc` again closes the menu |
 | Right click or right drag, a company picked | Move it there; dragged, the line is its new front: as many across as the line is long, facing to the line's left |
-| `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT`. `Esc` closes it (or goes back from a page in it) |
+| `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT` (both ask first: YES or NO, `Esc` is no). `Esc` closes it (or goes back from a page in it) |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | Speed ×1, ×2, ×4, ×8 |
 | `F1` | Help |
@@ -131,9 +131,10 @@ Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the t
 the game menu lists them all. Click one and press a key; an action that had that key takes the
 old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
-`SETTINGS` holds the pixel size, fullscreen, the autosave (on or off), the sound effects'
-volume, the ambience's (the town, forest and river beds, work and animals) and the music's - a
-click steps each 0, 2, 4 ... 10; 0 is off (music starts at 6, the others at 8). Both are kept in `settings.txt` beside the
+`SETTINGS` holds the pixel size (a dropdown: click it, pick a size), fullscreen (a checkbox), the
+autosave (a toggle), and sliders for the sound effects' volume, the ambience's (the town, forest
+and river beds, work and animals) and the music's - press and drag, 0 (off) to 10 (music starts
+at 6, the others at 8). Both are kept in `settings.txt` beside the
 saves, read at start and written on every change.
 
 Sound: blows, bows, arrows and bolts striking, the dead falling, walls clubbed down, buildings
@@ -189,7 +190,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `trader` | A village three days old with a trading post, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door |
 | `style` | Every interface piece in every state on one sheet (`style.png`): a panel and a note, buttons default, hover, pressed, disabled and chosen, the recess, the palette's signal colours |
-| `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings and the key list (see `dokumentation/menus/`) |
+| `menus` | The title menu, the load list, the loading screen, and over a game the game over page, the game menu, the settings (`settings`, and its pixel-size dropdown open, `settings_open`), the confirmation before quitting (`confirm`) and the key list (see `dokumentation/menus/`) |
 
 `final-defense --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and

@@ -161,32 +161,44 @@ impl ArmyPanel {
             match p.look {
                 Look::Text => text(frame, x, y, &p.text, p.colour),
                 Look::Row => {
-                    frame.rect_blend(x - 2, y - 2, p.w + 4, p.h, if lit { [120, 70, 30] } else { [120, 92, 62] }, if lit { 110 } else { 35 });
+                    if lit {
+                        frame.rect_blend(x - 2, y - 2, p.w + 4, p.h, art::pal::TRIM, 45);
+                    }
                     text(frame, x, y, &p.text, p.colour);
                 }
                 Look::Plank { chosen } => {
-                    let tone = if chosen { art::Tone::Pressed } else if lit { art::Tone::Lit } else { art::Tone::Plain };
-                    art::button_box(frame, x, y, p.w, p.h, tone);
-                    let colour = if chosen { [250, 226, 170] } else { p.colour };
-                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, colour);
                     if chosen {
-                        frame.outline(x, y, p.w, p.h, [226, 172, 88]);
+                        art::chosen_box(frame, x, y, p.w, p.h);
+                    } else {
+                        art::button_box(frame, x, y, p.w, p.h, if lit { art::Tone::Lit } else { art::Tone::Plain });
+                    }
+                    let colour = if chosen { art::pal::TRIM_LIGHT } else { p.colour };
+                    // A stepper's - and + as the library's: gold marks.
+                    let gold = if lit { art::pal::TRIM_LIGHT } else { art::pal::TRIM };
+                    match p.text.as_str() {
+                        "-" => art::glyph(frame, &art::MINUS, x + (p.w - 5) / 2, y + p.h / 2, gold),
+                        "+" => art::glyph(frame, &art::PLUS, x + (p.w - 5) / 2, y + (p.h - 5) / 2, gold),
+                        t => text(frame, x + (p.w - text_width(t)) / 2, y + (p.h - CHAR_H) / 2, t, colour),
                     }
                 }
                 Look::Mini => {
-                    frame.rect(x, y - 1, p.w, p.h + 1, if lit { [150, 104, 56] } else { [104, 76, 48] });
-                    frame.outline(x, y - 1, p.w, p.h + 1, [58, 40, 26]);
-                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, [250, 226, 170]);
+                    // A stepper's small square button: a gold - or + on a plank.
+                    art::button_box(frame, x, y - 1, p.w, p.h + 1, if lit { art::Tone::Lit } else { art::Tone::Plain });
+                    let c = if lit { art::pal::TRIM_LIGHT } else { art::pal::TRIM };
+                    match p.text.as_str() {
+                        "-" => art::glyph(frame, &art::MINUS, x + (p.w - 5) / 2, y + (p.h - 1) / 2, c),
+                        "+" => art::glyph(frame, &art::PLUS, x + (p.w - 5) / 2, y + (p.h - 5) / 2, c),
+                        t => text(frame, x + (p.w - text_width(t)) / 2, y + (p.h - CHAR_H) / 2, t, art::pal::TEXT),
+                    }
                 }
                 Look::Field => {
                     let typing = p.text.ends_with('_');
-                    frame.rect(x, y - 1, p.w, p.h + 1, if typing { [70, 50, 30] } else { [52, 40, 30] });
-                    frame.outline(x, y - 1, p.w, p.h + 1, if typing || lit { [226, 172, 88] } else { [120, 96, 62] });
-                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, [250, 226, 170]);
+                    art::slot_box(frame, x, y - 1, p.w, p.h + 1, if typing || lit { art::Tone::Lit } else { art::Tone::Plain });
+                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, art::pal::TEXT);
                 }
                 Look::Slot => {
                     art::slot_box(frame, x, y, p.w, p.h, art::Tone::Plain);
-                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, [250, 226, 170]);
+                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, art::pal::TEXT);
                 }
                 Look::Icon(c) => {
                     art::goods_icon(frame, c as usize, x, y);
@@ -197,16 +209,10 @@ impl ArmyPanel {
                     text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
                 }
                 Look::Rule => {
-                    frame.rect_blend(x, y, p.w, 1, [96, 70, 46], 150);
-                    frame.rect_blend(x, y + 1, p.w, 1, [255, 240, 210], 90);
+                    frame.rect(x, y, p.w, 1, art::pal::WOOD_LIGHT);
+                    frame.rect(x, y + 1, p.w, 1, art::pal::EDGE);
                 }
-                Look::Slider(share) => {
-                    let fill = (p.w - 2) * share as i32 / 100;
-                    frame.rect_blend(x, y + 2, p.w, p.h - 4, [60, 40, 24], 170);
-                    frame.rect(x + 1, y + 3, fill, p.h - 6, if lit { [214, 150, 70] } else { [176, 120, 58] });
-                    frame.rect(x + 1 + fill - 1, y, 3, p.h, [250, 226, 170]);
-                    frame.outline(x + fill - 1, y, 4, p.h, [96, 70, 46]);
-                }
+                Look::Slider(share) => art::slider(frame, x, y + (p.h - 11) / 2, p.w, share as f32 / 100.0, lit),
             }
         }
     }

@@ -567,7 +567,7 @@ pub fn note_rects(fw: i32, notes: &[Note]) -> Vec<(i32, i32, i32, i32)> {
         .iter()
         .enumerate()
         .map(|(k, n)| {
-            let w = (fw * 3 / 10).max(text_width(&n.title).max(text_width(&n.line)) + 36).min(fw - 8);
+            let w = (fw * 3 / 10).max(text_width(&n.title).max(text_width(&n.line)) + 44).min(fw - 8);
             ((fw - w) / 2, TOP_BAR + 2 + k as i32 * (h + 2), w, h)
         })
         .collect()
@@ -2983,16 +2983,22 @@ impl Session {
 
         // The notices, in the middle under the top bar.
         for (note, r) in self.notes.iter().zip(note_rects(fw, &self.notes)) {
+            // A toast, as the library's: on the card wood, a warning sign
+            // or a green check at the left, the words beside it, a cross to
+            // close it at the right.
             let (x, y, w, h) = r;
-            art::button_box(frame, x, y, w, h, art::Tone::Pressed);
+            art::note_box(frame, x, y, w, h);
+            if note.warn {
+                art::warning(frame, x + 8, y + (h - 8) / 2);
+            } else {
+                art::ok_sign(frame, x + 7, y + (h - 10) / 2);
+            }
             let ty = y + (h - 2 * LINE) / 2 + 1;
-            text(frame, x + (w - text_width(&note.title)) / 2, ty, &note.title, if note.warn { WARN } else { [250, 226, 170] });
-            text(frame, x + (w - text_width(&note.line)) / 2, ty + LINE, &note.line, [214, 196, 160]);
+            text(frame, x + 22, ty, &note.title, if note.warn { WARN } else { art::pal::ACCENT });
+            text(frame, x + 22, ty + LINE, &note.line, DIM);
             let (cx, cy, cw, ch) = note_close(r);
             let lit = (cx..cx + cw).contains(&self.mouse.0) && (cy..cy + ch).contains(&self.mouse.1);
-            frame.rect(cx, cy, cw, ch, if lit { [150, 70, 40] } else { [96, 60, 40] });
-            frame.outline(cx, cy, cw, ch, [58, 40, 26]);
-            text(frame, cx + (cw - text_width("X")) / 2, cy + (ch - CHAR_H) / 2, "X", [250, 226, 170]);
+            art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, if lit { art::pal::TEXT } else { art::pal::TEXT_DIM });
         }
         if self.people && g.hall.is_some() {
             self.draw_people(frame);
