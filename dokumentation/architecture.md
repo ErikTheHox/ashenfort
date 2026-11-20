@@ -1000,7 +1000,9 @@ grows or shrinks (`TRADE_GROW`, `TRADE_SHRINK`). The yard's policy turns all `Em
 leaves, and once empty it is bulldozed; a yard still standing when the next comes loses its flag
 (the town's to empty). The trade panel is an `ArmyPanel`: `Session::trade_draft` (`TradeDraft`)
 holds the figures, set by `ArmyAct::Sell`, `Buy`, `Rare` (one at a time) or typed
-(`ArmyAct::Type`, `Session::typing`, `set_trade` clamps to `draft_most`); `ArmyAct::Accept`
+(`ArmyAct::Type`, `Session::typing`, `set_trade` clamps to `draft_most`); a step is one, ten with
+Shift, a hundred with Ctrl, all the way with both (`Session::mods`, `Session::step`; a company's
+hire size 5/10/25/all, a card's workers 1/all); `ArmyAct::Accept`
 sends `Command::Deal` from `draft_lists`; `Look::Off` is a grey plank. Opened by the top bar's
 gold, the trader's camp or the trading post (`Session::trading`, `Esc` closes it).
 
