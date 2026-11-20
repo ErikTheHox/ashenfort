@@ -105,7 +105,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `8` | Mark a horse farm |
 | `5` | Mark a storage yard |
 | `0` | Mark a carpenter's |
-| `F3` | Mark a logistics center |
+| `F3` | Mark a hauler (the logistics center until 2026-11-20) |
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
 | `X` | Remove a building or site |
@@ -334,7 +334,7 @@ action that had it, and is written to and read back from `settings.txt`'s text),
 116. A drain mill far out gets neither a house nor a barn beside it: its crew is there for a while only.
 117. Two groups within 140 px of each other at dusk camp as one: the group nearer the map's edge walks to the other's camp; a group far off camps alone; in the morning all go on.
 118. The homeless pitch tents, two to a tent, round fires beyond the town's edge and sleep in them, still counted homeless; with nobody left, the tents and fires are taken down by the second noon.
-119. A logistics center has two staff with homes and takes temps from those without work, the homeless among them - half of those without work, four at most; those hired leave the building to the others; with fewer without work the temps are let go, not the staff.
+119. A hauler's four places are filled before any other trade (after the town hall's watch), no temps; its haulers stay on with nothing to carry.
 120. The logistics center's haulers bring wood in all day on foot with no carts, by hand cart with six, by horse cart with six, by both with three of each - nearly every load by what there is - and carts bring more in; horse carts with no horses keep nobody walking back for them, the haulers carry on foot.
 121. A fishery set down by a lake facing away from it turns its pier to the water, lays its deck over the water along the edge both ways from the pier, and lifts it when pulled down.
 122. Zooming out keeps the pixels: the wheel steps 4, 2, 1 screen pixels to a world pixel, then 1:2 to 1:8, each step twice the world across, the spot under the mouse kept; a change of the pixel size or the finest allowed keeps the step.

@@ -713,7 +713,7 @@ impl Kind {
             Kind::Smelter => "SMELTER",
             Kind::CharcoalBurner => "CHARCOAL BURNER",
             Kind::Carpenter => "CARPENTER",
-            Kind::Logistics => "LOGISTICS",
+            Kind::Logistics => "HAULER",
             Kind::Weaponsmith => "WEAPONSMITH",
             Kind::Arrowsmith => "ARROWSMITH",
             Kind::Armory => "ARMORY",

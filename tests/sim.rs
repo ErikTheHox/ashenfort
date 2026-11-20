@@ -2965,66 +2965,38 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     assert!(pulled[1], "with no horses, hand carts ({pulled:?})");
 }
 
-/// A logistics center has LOGISTICS_STAFF haulers of its own - an ordinary
-/// job, for those with a home - and takes temps from the jobless, the
-/// homeless among them: as many as half of those without work (the temps
-/// counted in), at most LOGISTICS_TEMPS. The center is put up by the player
-/// and built by the jobless; those of them hired leave the building to the
-/// others, though there is more to build. Once fewer are without work, the
-/// temps are let go, not the staff.
+/// A hauler (owner, 2026-11-20) has LOGISTICS_STAFF haulers of its own and
+/// no temps, filled first of all the trades: with a woodcutter's hut also
+/// wanting hands and only that many free, the haulers are hired. They stay
+/// on with nothing to carry.
 #[test]
-fn the_jobless_and_homeless_fill_the_logistics_center() {
+fn a_hauler_is_staffed_first_and_keeps_its_haulers() {
     let mut game = bare_game(31);
-    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [170.0, 200.0, 330.0] {
+    let hall = game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [170.0, 200.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
     }
-    let center = game.place(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
-    game.place(pose(Kind::Warehouse, 330.0, 150.0, 0.0, 1.0)).unwrap();
+    let hut = game.place_built(pose(Kind::Woodcutter, 330.0, 150.0, 0.0, 1.0)).unwrap();
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
     game.npcs.clear();
-    game.add_settlers(10);
-    // (No newcomers: they would be more without work.)
+    game.add_settlers(2);
     game.settlers_due = -1_000.0;
     game.set_stock(Cargo::Food, 1_000);
-    game.set_stock(Cargo::Wood, 300);
-    let built = |game: &Game| game.buildings[center as usize].as_ref().unwrap().built;
-    for _ in 0..3 * DAY_TICKS / 20 {
-        run(&mut game, 20);
-        if built(&game) {
-            break;
-        }
-    }
-    assert!(built(&game), "the jobless build the center");
-    let mut building = 0;
-    for _ in 0..DAY_TICKS / 4 {
-        game.tick();
-        building += game.npcs.iter().filter(|n| n.job == center && matches!(n.state, State::Build | State::ToBuild | State::Chop)).count();
-    }
-    assert_eq!(building, 0, "haulers do not build");
-    let crew = |game: &Game| {
-        let day = game.clock.day();
-        let staff: Vec<_> = game.npcs.iter().filter(|n| n.job == center && !n.temp).map(|n| n.home).collect();
-        let temps: Vec<_> = game.npcs.iter().filter(|n| n.job == center && n.temp).map(|n| n.home).collect();
-        let free = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && !n.on_the_way() && (n.job == NONE || n.temp)).count();
-        (staff, temps, free)
-    };
-    let (staff, temps, free) = crew(&game);
-    assert_eq!(staff.len(), LOGISTICS_STAFF as usize, "its own staff");
-    assert!(staff.iter().all(|&h| h != NONE), "the staff have homes");
-    assert_eq!(temps.len(), (free / 2).min(LOGISTICS_TEMPS as usize), "temps: half of those without work ({free}), four at most");
-    assert!(temps.iter().any(|&h| h == NONE), "the homeless among the temps");
-    // Homes for the homeless, and work for them in trades ranked below the
-    // center's (so its staff stay): fewer without work, fewer temps.
-    for y in [360.0, 390.0, 420.0, 450.0] {
-        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
-    }
-    for (kind, y) in [(Kind::Tannery, 60.0), (Kind::Leatherworker, 120.0), (Kind::Tannery, 460.0), (Kind::Leatherworker, 330.0)] {
-        game.place_built(pose(kind, 440.0, y, -1.0, 0.0)).unwrap();
-    }
+    let day = game.clock.day();
+    let grown = game.npcs.iter().filter(|n| n.adult(day)).count();
     run(&mut game, DAY_TICKS / 2);
-    let (staff, later, free) = crew(&game);
-    assert_eq!(staff.len(), LOGISTICS_STAFF as usize, "the staff stay");
-    assert!(later.len() <= (free / 2).min(LOGISTICS_TEMPS as usize) && later.len() < temps.len(), "temps let go: {} then {} with {free} free", temps.len(), later.len());
+    let crew = |game: &Game, j: u16| game.npcs.iter().filter(|n| n.job == j).count();
+    // (The town hall's watch comes before any trade.)
+    let free = grown - crew(&game, hall);
+    assert_eq!(crew(&game, center), (LOGISTICS_STAFF as usize).min(free), "the hauler's places filled first ({free} free)");
+    assert!(game.npcs.iter().all(|n| !n.temp), "no temps");
+    if free <= LOGISTICS_STAFF as usize {
+        assert_eq!(crew(&game, hut), 0, "nobody left for the woodcutter");
+    }
+    // Nothing to carry for a day: they stay.
+    let before = crew(&game, center);
+    run(&mut game, DAY_TICKS);
+    assert!(crew(&game, center) >= before, "kept on with nothing to carry");
 }
 
 /// The center's haulers bring wood in from a yard far out all day - on foot
