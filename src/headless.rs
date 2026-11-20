@@ -703,7 +703,7 @@ pub fn run(args: &Args) {
             game.add_settlers(10);
             game.set_stock(Cargo::Food, 2_000);
             // (With its smokehouse: a span past its layouts keeps the second.)
-            let dock = game.place_built(Pose { mirror: false, span: 3, kind: Kind::Dock, x: 260.5, y: 322.5, dx: 0.0, dy: 1.0 });
+            let dock = game.place_built(Pose { mirror: false, span: 3, kind: Kind::Dock, x: 260.5, y: 314.5, dx: 0.0, dy: 1.0 });
             if let Err(e) = dock {
                 println!("  could not place a dock: {e}");
             }

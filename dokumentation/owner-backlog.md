@@ -13,7 +13,7 @@ with your session's id while you work on it, and strike it through (with the PR)
 5. **Felled trees:** the tree that falls has a crown as big as the standing trees'.
 6. **Removing a site** nobody has cleared yet (a yard placed and at once removed) leaves no bare
    footprint behind.
-7. **Fishing dock:** the pier half as long; it fits a river badly.
+7. ~~**Fishing dock:** the pier half as long; it fits a river badly.~~ (2026-11-20)
 8. **Loose stones:** bigger (about 8 px across), of varied sizes, grouped in fields rather than
    scattered - as Banished does.
 9. **A building's card:** what it made yesterday and over the past year.

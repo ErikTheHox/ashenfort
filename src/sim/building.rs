@@ -529,7 +529,8 @@ const MARKET: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
 // A fishery: a hut on the bank, a landing of planks behind it toward the
 // water, and a short pier out from it. Its deck along the water's edge is
 // laid to the bank when it is finished (`Pose::shore_deck`).
-const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 2.5, 3.0), rect(0.0, -20.5, 2.5, 8.0)];
+// (Its pier 8 px past the landing since 2026-11-20 - 16 before; long piers sat badly in rivers.)
+const DOCK: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), rect(0.0, -9.5, 2.5, 3.0), rect(0.0, -16.5, 2.5, 4.0)];
 // Or with a smokehouse on the bank beside the hut, where it stands on dry
 // ground.
 const DOCK_SMOKE: [Part; 4] = [DOCK[0], DOCK[1], DOCK[2], rect(SMOKEHOUSE.0, SMOKEHOUSE.1, 4.0, 4.0)];
@@ -658,7 +659,7 @@ const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9
 // A long stable of stalls, and the riding ground fenced behind it.
 const WAR_STABLE: [Part; 2] = [rect(0.0, 0.0, 18.5, 8.5), rect(0.0, -21.5, 19.5, 12.0)];
 /// Where a dock's pier ends, in local coordinates: this must be over water.
-const PIER_TIP: (f32, f32) = (0.0, -27.0);
+const PIER_TIP: (f32, f32) = (0.0, -19.0);
 
 impl Kind {
     pub fn name(self) -> &'static str {
@@ -2979,7 +2980,7 @@ impl Pose {
     /// Where a dock's fisher stands on the pier, by their boat (`k`: which of
     /// the dock's boats is theirs).
     pub fn pier_spot(&self, k: usize) -> (f32, f32) {
-        self.world(0.0, -16.0 - (k % 2) as f32 * 5.0)
+        self.world(0.0, -14.0 - (k % 2) as f32 * 4.0)
     }
 
     /// A graveyard's plots, in its own terms: the corner of each grave at the
@@ -3003,7 +3004,7 @@ impl Pose {
 
     /// Where a dock's boats lie moored: alongside the pier, one either side.
     pub fn mooring(&self, k: usize) -> (f32, f32) {
-        self.world(if k % 2 == 0 { 6.0 } else { -6.0 }, -21.0)
+        self.world(if k % 2 == 0 { 6.0 } else { -6.0 }, -17.0)
     }
 
     /// The end of a dock's pier, out over the water.
