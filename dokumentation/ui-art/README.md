@@ -8,7 +8,8 @@ so it is not cut up: the pieces are drawn in code in its look and palette
 (`render::art`, `art::pal`; see `architecture.md`, UI art). The parchment
 and its dark ink are gone. `style.png` (`--scenario style`) shows the pieces
 as built. Built in phases (owner's choices, 2026-11-20: drawn in code, dark
-wood everywhere, all four phases, the 5x7 font kept):
+wood everywhere, all four phases, the 5x7 font kept - then replaced by a
+PixelLab font, see below):
 1. Palette, panels, notes, buttons with hover / pressed / disabled, recesses
    - built.
 2. Widgets: sliders, toggles, checkboxes in the settings; a Yes/No
@@ -52,8 +53,13 @@ at 64x64 screen pixels, one icon pixel to a screen pixel, cropped to what is
 painted (`art::goods_icon`). In the top bar each good sits on a small parchment chip,
 its number in dark ink; in notes, on the parchment.
 
-The text is a 5x7 pixel font with lowercase and descenders, drawn by hand in
-`tools/font5x7.py` (which writes `src/render/font_glyphs.rs`), shown in
+The text (since 2026-11-20) is a PixelLab font: `generate-font-pro`, "bold
+medieval fantasy game UI font, clean and very readable, sturdy even strokes,
+warm and friendly", Bold, 12 px, seed 1 (15 generations). Four were made and
+compared (`fonts/`: A bold 12, B bold 16, C serif 16, D rustic 12); the owner
+chose A, drawn at two screen pixels a font pixel. `tools/font_atlas.py` turns
+its atlas (`assets/ui/font/a_bold12.png`) into the game's glyph table; the
+marks it lacks keep the old hand-drawn 5x7 (`tools/font5x7.py`). Shown in
 sentence case: "People 41", "War - click for the war panel"; keys and figures
 (F8, X2, Y1, 606/1100, M) as written.
 
@@ -70,3 +76,6 @@ Pictures (480x270 UI, the default on a 1080p screen):
 - `ui_start.png` - the first screen.
 
 How the pieces are made and drawn: `dokumentation/architecture.md`, "UI art".
+
+`fonts/` holds the four candidate fonts as sample text (2026-11-20, made with
+`tools/pixellab_font.py`), the chosen one A.

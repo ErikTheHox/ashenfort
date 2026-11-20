@@ -3,6 +3,7 @@
 pub mod art;
 pub mod figure;
 pub mod font;
+mod font_atlas;
 mod font_glyphs;
 mod bubbles;
 mod life;
