@@ -42,6 +42,12 @@ with their wood and nobody building them, and 20 house sites without wood while 
 foresters not needed with 1,055 wood in store, their logs left at the huts; a horse farm
 full; 19 without work, most of them building or carrying.
 
+## Phase 3 built (2026-11-20)
+
+Workers help build (`Game::builders_short`, `gameplay.md`). Test
+`workers_help_build_when_hands_are_short`. In a small settled town it changes nothing - free hands
+keep up with the few sites - it is for the large, fast-growing town.
+
 ## The owner's answers (2026-11-20)
 
 - All four testing parts, in order; workers help build (rather than fewer sites at once or a

@@ -823,6 +823,15 @@ A crop is sown pixel by pixel, and each pixel grows on its own through visible s
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.
 What still stands in winter dies.
 
+## Workers help build
+
+While more building sites want hands (their material there or on its way) than there are
+villagers without work, the workmates beyond the first of every workplace leave their work to
+build and carry for the sites - all but those who make food (farms, foragers, hunters, fishers,
+millers, bakers, hay cutters), the logistics haulers, the well keepers and the gravediggers
+(since 2026-11-20; before, only villagers without work built, and a fast-growing town's sites
+waited on a handful of them).
+
 ## Seasons
 
 A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year is a little over three hours.
