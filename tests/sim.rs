@@ -2631,7 +2631,7 @@ fn the_status_overlay_shows_troubles() {
     session.game.buildings[smithy as usize].as_mut().unwrap().burning = 1;
     assert_eq!(of(&session, smithy), Some(Trouble::Sign(Sign::Fire)), "fire comes first");
     assert_eq!(of(&session, house), None, "a house nobody lives in yet shows nothing");
-    assert!(Settings::default().keys.iter().any(|(a, k)| *a == Action::Status && k == "R"), "held on R");
+    assert!(Settings::default().keys.iter().any(|(a, k)| *a == Action::Status && k[0] == "R"), "held on R");
 }
 
 /// The village does not move as one: some are up before the common hour,
@@ -3602,6 +3602,9 @@ fn horse_farms_deliver_horses_to_mines() {
     let mut game = Game::with_world(world, 32);
     game.autonomy = false;
     game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    // (The trader on day 3, as it came before 2026-11-20: its settlers are
+    // the hands that clear the mine's gin.)
+    game.trader_day = 3;
     game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
     for y in [150.0, 180.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
@@ -3620,7 +3623,9 @@ fn horse_farms_deliver_horses_to_mines() {
     game.set_stock(Cargo::Food, 2000);
     game.set_stock(Cargo::Hay, 300);
     let (mut fewest, mut bred_before_clear, mut walked, mut longest) = (u8::MAX, false, false, 0.0f32);
-    let mut was: Vec<(f32, f32)> = Vec::new();
+    // (Each horse known by where it goes and where its path began: one
+    // arriving and another setting out in the same tick are not one horse.)
+    let mut was: Vec<(u16, Option<(f32, f32)>, f32, f32)> = Vec::new();
     for _ in 0..6 * DAY_TICKS {
         game.tick();
         let s = game.buildings[stable as usize].as_ref().unwrap();
@@ -3628,12 +3633,12 @@ fn horse_farms_deliver_horses_to_mines() {
         bred_before_clear |= !s.yard_clear && s.made[0] > 0;
         // A horse sent to the mine walks there, a step a tick.
         walked |= game.led.iter().any(|h| h.to == mine);
-        if game.led.len() == was.len() {
-            for (h, &(x, y)) in game.led.iter().zip(&was) {
+        for h in &game.led {
+            if let Some(&(.., x, y)) = was.iter().find(|w| w.0 == h.to && w.1 == h.path.first().copied()) {
                 longest = longest.max((h.x - x).hypot(h.y - y));
             }
         }
-        was = game.led.iter().map(|h| (h.x, h.y)).collect();
+        was = game.led.iter().map(|h| (h.to, h.path.first().copied(), h.x, h.y)).collect();
     }
     assert!(walked && longest <= NPC_SPEED + 0.01, "horses walk to the mine (longest step {longest})");
     let (s, m) = (game.buildings[stable as usize].as_ref().unwrap(), game.buildings[mine as usize].as_ref().unwrap());
@@ -5306,7 +5311,7 @@ fn the_wheel_zooms_and_f_flips() {
     assert!([(5.0, 3.0), (-7.0, -2.0)].iter().all(|&(u, v)| near(back.world(u, v), before.world(u, v))), "and back");
     let a0 = session.angle;
     // (R no longer turns or flips: since 2026-11-19 it is held for the status overlay.)
-    assert!(Settings::default().keys.iter().all(|(a, k)| k != "R" || *a == final_defense::settings::Action::Status), "no R for turning");
+    assert!(Settings::default().keys.iter().all(|(a, k)| !k.iter().any(|k| k == "R") || *a == final_defense::settings::Action::Status), "no R for turning");
     // Q/E: a press turns it a step (of TURNS) at once; held a second, on at
     // twice TURN_SPEED after TURN_DELAY.
     let step = std::f32::consts::TAU / TURNS;

@@ -450,9 +450,11 @@ fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 4] {
 }
 
 /// The minimap: a square at the bottom right, above the build menu's tabs.
-fn minimap_rect(fw: i32, tabs_y: i32) -> (i32, i32, i32, i32) {
+/// (In the very corner since 2026-11-20, the owner's; the build menu's tabs
+/// centre in the room left of it.)
+fn minimap_rect(fw: i32, fh: i32) -> (i32, i32, i32, i32) {
     let side = MINIMAP;
-    (fw - side - 4, tabs_y - side - 8, side, side)
+    (fw - side - 6, fh - side - 6, side, side)
 }
 
 /// Where the pause button (k = 0) or the k-th speed is: x, y, width, height.
@@ -756,7 +758,10 @@ impl Layout {
         let n = tabs.len().max(1) as i32;
         let total = n * w + 2 * (n - 1);
         if total <= fw - 10 {
-            return Layout { w, h: TAB_H, per_row: n, x: (fw - total) / 2, y: bottom - TAB_H - 4, widths: Vec::new() };
+            // (Centred in the room left of the minimap, while they fit there.)
+            let room = fw - MINIMAP - 14;
+            let x = if total <= room - 4 { (room - total) / 2 } else { (fw - total) / 2 };
+            return Layout { w, h: TAB_H, per_row: n, x, y: bottom - TAB_H - 4, widths: Vec::new() };
         }
         Layout::new(tabs.len(), fw, bottom - 2, (w, TAB_H))
     }
@@ -1095,7 +1100,7 @@ impl Session {
         // The left-hand buttons, the minimap and the settings' gear.
         let side = side_buttons(fh as i32);
         let on_side = side.iter().position(|&r| inside(r));
-        let mini = minimap_rect(fw as i32, tabs.y);
+        let mini = minimap_rect(fw as i32, fh as i32);
         let on_mini = inside(mini) && self.game.hall.is_some();
         if input.left_pressed {
             match on_side {
@@ -1178,9 +1183,16 @@ impl Session {
                 let _ = self.game.apply(Command::Promote(kind));
             }
             match hover.map(|(r, i)| rows[r][i].1) {
+                // A building picked from the list: in hand, and the list
+                // closed at once (the owner, 2026-11-20) - left open when it
+                // is locked and only says what to build first.
                 Some(Button::Pick(tool)) => {
+                    let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
                     self.pick(tool);
                     self.picked = None;
+                    if self.game.hall.is_some() && !refused {
+                        self.menu = None;
+                    }
                 }
                 Some(Button::Tab(c)) => {
                     self.menu = if self.menu == Some(c) { None } else { Some(c) };
@@ -2362,6 +2374,11 @@ impl Session {
         let (x1, y1) = to(self.cam.x + vw / 2.0, self.cam.y + vh / 2.0);
         let (x0, y0, x1, y1) = (x0.clamp(x, x + w - 1), y0.clamp(y, y + h - 1), x1.clamp(x, x + w - 1), y1.clamp(y, y + h - 1));
         frame.outline(x0, y0, (x1 - x0).max(2), (y1 - y0).max(2), [240, 236, 220]);
+        // Home: the town hall, a small house on the map.
+        if let Some(b) = self.game.hall.and_then(|h| self.game.buildings[h as usize].as_ref()) {
+            let (hx, hy) = to(b.pose.x, b.pose.y);
+            art::tab_icon_sized(frame, 0, hx - MINIMAP_HOME / 2, hy - MINIMAP_HOME / 2, MINIMAP_HOME);
+        }
         // The library's frame round it, its brass corners over the map's edge.
         art::library_frame(frame, x - 4, y - 4, w + 8, h + 8, 3);
     }
@@ -3201,7 +3218,7 @@ impl Session {
                     art::count_badge(frame, x + w + 2, y + 2, dead);
                 }
             }
-            self.draw_minimap(frame, minimap_rect(fw, layouts[1].y));
+            self.draw_minimap(frame, minimap_rect(fw, fh));
             if self.stats {
                 self.draw_stats(frame, side_buttons(fh)[0].0 + art::SIDE_ICON + 10, TOP_BAR + 4);
             }
