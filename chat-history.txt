@@ -2589,3 +2589,4 @@ Answered:
 2026-11-20 00:36 UTC  PR #178: Pig farm; animal farm cards show the pen's stock
 2026-11-20 00:43 UTC  PR #179: Top bar: available workers (hammer), contentment (heart)
 2026-11-20 00:45 UTC  PR #180: Slower rain
+2026-11-20 00:51 UTC  PR #181: 12 building angles; snapped houses turn free and snap again
