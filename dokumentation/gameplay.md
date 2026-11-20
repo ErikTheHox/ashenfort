@@ -873,6 +873,9 @@ of the first building in its way, so it never closes round a house or a workshop
 
 ## Which site is built first
 
+A bridge being built can be clicked like any site: its card, and the star to put it first
+(since 2026-11-20; before, a bridge had no card at all).
+
 A starred site first; then a forester's hut, the nearest first, before any other site however
 near (since 2026-11-20, the owner's: wood first; before, it only counted as four times as near,
 as a well still does); a wall a giant broke counts as eight times as near; the rest by how near
