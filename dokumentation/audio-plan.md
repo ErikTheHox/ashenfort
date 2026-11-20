@@ -6,7 +6,9 @@ built 2026-11-18: five ambience beds (`amb_town_day`, `amb_town_night`, `amb_for
 to what fills the screen (people and buildings, trees, water, sampled on a 9 x 9 grid) and the
 hour (dusk and dawn between), quieter zoomed out; the strokes of work drawn on screen
 (`Renderer::beats`: axe, hammer - an anvil at a smith's - saw, scythe, spade, fork); animals by
-the town; an ambience volume. The builders' cheer only for the first building of each kind.
+the town; an ambience volume. The builders' cheer only for the first building of each kind - and
+since 2026-11-20 not at all (the owner: "the cheering when finishing needs to stop"; the crowd,
+hearts and flag round a finished building are still seen).
 Phase 3 (music) built the same day: `town_day` and `town_night` (2.5 min each, ElevenLabs music,
 prompts in `tools/music.txt`), streamed on a music track, a 6 s fade from one to the other when
 the hour turns, none out of a game; a music volume. The threat and battle tunes (two each,
@@ -246,4 +248,10 @@ out only a faint murmur; night, winter and rain quieter. The bed levels had slip
 the town beds were taken out (#168: birds at full, river and rain 6 and 12 dB down) and are set
 by name again. Not yet tried at x1 and x8 by ear (no sound device on the VM): the owner's to
 judge.
+
+## The saw (2026-11-20)
+
+The owner liked the saw ("strong and fits the game"): it is heard on building sites too - a
+builder's stroke one time in four (`SAW_SHARE`) - as at a carpenter's, but at most every 6 s
+(`SAW_GAP`) and 2.5 dB (25%) quieter (`SAW_DB`); otherwise the hammer.
 

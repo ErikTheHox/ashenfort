@@ -295,7 +295,9 @@ impl Session {
     pub(super) fn card(&self, i: u16, pinned: bool) -> Option<Card> {
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let kind = b.kind();
-        if kind.laid() || kind == Kind::Bridge {
+        // (A bridge being built has its site's card - to star it, the owner's
+        // ask, 2026-11-20; a finished one, none.)
+        if kind.laid() || (kind == Kind::Bridge && b.built) {
             return None;
         }
         let card = if !b.built {

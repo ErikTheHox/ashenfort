@@ -334,6 +334,12 @@ fn a_starred_site_is_built_first() {
         game.add_settlers(3);
         game.set_stock(Cargo::Food, 3_000);
         game.set_stock(Cargo::Wood, 300);
+        // (The sites marked as a work day begins, so both runs start alike
+        // whatever the hours: where in their morning the builders are
+        // decides which site they take up.)
+        while !(game.clock.day() == 1 && game.clock.day_frac() >= game.clock.schedule().0) {
+            game.tick();
+        }
         let near = game.place(pose(Kind::Warehouse, 256.0, 330.0, 0.0, -1.0)).unwrap();
         // (A carpenter without a forester: locks are not what is tested.)
         game.locks_off = true;
@@ -345,7 +351,7 @@ fn a_starred_site_is_built_first() {
             game.apply(Command::Star(far)).unwrap();
         }
         let built = |game: &Game| game.buildings[far as usize].as_ref().is_none_or(|b| b.built);
-        while !built(&game) && game.clock.tick < 4 * DAY_TICKS as u64 {
+        while !built(&game) && game.clock.tick < 5 * DAY_TICKS as u64 {
             run(&mut game, 20);
         }
         assert!(built(&game) && game.buildings[near as usize].is_some(), "the far site stands");
@@ -1100,8 +1106,8 @@ fn the_homeless_pitch_tents_and_strike_them_unused() {
     // (No trader: its camp has a fire and tents too.)
     game.trader_day = u32::MAX;
     let homeless = game.npcs.len();
-    // To an hour past midnight.
-    while game.clock.day() < 2 || game.clock.day_frac() < 0.04 {
+    // To two hours past midnight (the last abed, the first not yet up).
+    while game.clock.day() < 2 || game.clock.day_frac() < 0.09 {
         game.tick();
     }
     let kinds = |game: &Game, kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).collect::<Vec<_>>();
@@ -1109,7 +1115,8 @@ fn the_homeless_pitch_tents_and_strike_them_unused() {
     let asleep = game.npcs.iter().filter(|n| n.state == State::Tent).count();
     // (All but those keeping the night watch: since 2026-11-19 the homeless take any work.)
     let guards = game.npcs.iter().filter(|n| Some(n.job) == game.hall).count();
-    assert!(asleep + guards >= homeless && tents.len() == asleep.div_ceil(2), "{asleep} of {homeless} asleep in {} tents ({guards} guards)", tents.len());
+    // (Two to a tent; the night watch, abed by day, may have one of its own.)
+    assert!(asleep + guards >= homeless && (asleep.div_ceil(2)..=(asleep + guards).div_ceil(2)).contains(&tents.len()), "{asleep} of {homeless} asleep in {} tents ({guards} guards)", tents.len());
     assert!(fires.iter().all(|f| (f.0 - 256.0).hypot(f.1 - 256.0) >= TENT_CITY_CLEAR), "beyond the town's edge: {fires:?}");
     assert!(tents.iter().all(|t| fires.iter().any(|f| ((t.0 - f.0).hypot(t.1 - f.1) - CAMP_RING_R).abs() < 1.5)), "round the fires: {tents:?} {fires:?}");
     assert!(game.homeless() >= homeless, "still homeless, so houses are still built for them: {} of {homeless}", game.homeless());
@@ -2328,11 +2335,13 @@ fn a_trader_comes_camps_and_goes() {
     };
     let mut last = carts(&game);
     let (mut camped, mut came, mut jump, mut camp) = (false, false, 0.0f32, (0.0, 0.0, 0.0));
-    // (The most villagers seen: the settlers come in over a few ticks.)
-    let mut most = 0;
+    // (The most villagers seen, and guests: the settlers and the trader's
+    // people come in over a few ticks.)
+    let (mut most, mut most_guests) = (0, 0);
     for _ in 0..3 * DAY_TICKS {
         game.tick();
         most = most.max(game.npcs.len());
+        most_guests = most_guests.max(game.guests());
         let now = carts(&game);
         for (a, b) in last.iter().zip(&now) {
             if let (Some(a), Some(b)) = (a, b) {
@@ -2354,12 +2363,12 @@ fn a_trader_comes_camps_and_goes() {
             assert!(away > c.radius + CARAVAN_CLEAR, "outside the town: {away:.0} px from the hall");
             let near = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == kind && (b.pose.x - c.centre.0).hypot(b.pose.y - c.centre.1) < c.radius).count();
             assert!(near(Kind::CampFire) == 1 && near(Kind::Tent) == 2, "a fire and two tents in its ring");
-            assert!(game.guests() >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village");
             assert!(c.centre.0 < 1024.0, "from the west, away from the dead's first raids in the east: {:?}", c.centre);
             assert!(last.iter().all(|p| p.is_some_and(|p| ((p.0 - c.centre.0).hypot(p.1 - c.centre.1) - c.radius).abs() < 3.0)), "every cart on its ring");
         }
     }
     assert!(camped, "it camped");
+    assert!(most_guests >= guests + CARAVAN_PAIRS_FIRST as usize, "its people come into the village: {most_guests} guests at most, {guests} before");
     assert!(most >= people + (CARAVAN_PAIRS_FIRST as u32 * (1 + CARAVAN_SETTLERS)) as usize, "and settlers with it: {most} of {people}");
     assert!(game.caravan.is_none() && game.trader_visits == 1, "and drove off");
     // (Its yard, empty, is taken down soon after.)
@@ -2504,9 +2513,10 @@ fn the_dead_wreck_the_traders_carts() {
 }
 
 /// The trader's rarer things, bought in a deal: horses led from its camp to
-/// a stable, a mercenary company walking to the garrison - paid already,
-/// costing nothing a day, staying through peace until the next raid is
-/// over - and hops seed, after which farms may grow hops.
+/// a stable; mercenaries - though a garrison has room - formed up as a company
+/// of their own that marches to its post before the town hall, paid already,
+/// wanting nothing from the town, and marching off the map MERCENARY_DAYS
+/// later; and hops seed, after which farms may grow hops.
 #[test]
 fn the_trader_sells_horses_mercenaries_and_seed() {
     use final_defense::sim::trader::RARES;
@@ -2522,7 +2532,8 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     while !game.caravan.as_ref().is_some_and(|c| c.camped()) {
         game.tick();
     }
-    // (What it brings is by chance: this one brings all three.)
+    assert!(game.caravan.as_ref().unwrap().rare[1] > 0, "every caravan brings mercenaries");
+    // (The rest of what it brings is by chance: this one brings all three.)
     game.caravan.as_mut().unwrap().rare = vec![2, 5, 0, 1, 0];
     assert!(game.apply(Command::Deal(vec![], vec![], vec![(2, 1)])).is_err(), "no hemp seed to buy: the town has it");
     let coin = game.coin;
@@ -2531,18 +2542,59 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
     run(&mut game, 40);
     assert!(game.horses >= horses + 2, "two horses: {}", game.horses);
     assert!(game.led.len() >= 2, "led off toward a stable");
-    let mercs = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).count();
-    assert_eq!(mercs, 5, "a company of mercenaries");
+    let mercs = |game: &Game| game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).count();
+    assert_eq!(mercs(&game), 5, "a company of mercenaries");
+    assert!(game.soldiers.iter().filter(|s| s.merc).all(|s| s.garrison == NONE), "of no garrison");
+    let company = game.companies.iter().find(|c| c.free()).expect("a company of their own");
+    assert_eq!((company.members.len(), company.name().as_str()), (5, "MERCENARIES"));
+    assert!(game.soldiers.iter().filter(|s| s.merc).all(|s| s.arm == final_defense::sim::war::Arm::Sword && s.armour == 1), "swordsmen in leather");
     assert!(game.seeds[HOPS as usize], "hops seed bought");
     assert!(game.deal.as_ref().is_some_and(|d| !d.open() && d.credit == 0), "all handed over");
     assert_eq!(RARES.len(), 5);
-    // Through peace they stay; once a raid has come and gone, they walk on.
-    run(&mut game, DAY_TICKS / 2);
-    assert_eq!(game.soldiers.iter().filter(|s| s.stay.is_some()).count(), 5, "they stay through peace");
-    game.raids_sent += 1;
-    run(&mut game, DAY_TICKS / 4);
-    assert_eq!(game.soldiers.iter().filter(|s| s.stay.is_some()).count(), 0, "the raid over, they walk on");
+    // Out to their post before the hall; against the dead that come near
+    // it; there through their days, unfed and costing nothing a day; then
+    // off the map, walking - never a jump - to a gate at its edge.
+    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
+    let coin = game.coin;
+    run(&mut game, DAY_TICKS);
+    let c = game.companies.iter().find(|c| c.free()).expect("still here");
+    assert!((c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0, "at its post");
+    assert!((c.post.0 - 1024.0).hypot(c.post.1 - 1024.0) < MERCENARY_POST + 200.0, "before the town hall");
+    let post = c.post;
+    for k in 0..4 {
+        let (x, y) = (post.0 + 150.0 + k as f32 * 6.0, post.1);
+        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
+    }
+    let (slain, fallen) = (game.slain, game.fallen);
+    let gates: Vec<(f32, f32)> = (0..game.world.roads()).map(|r| game.world.gate(r)).collect();
+    // (The trader's: not the hired swords the town takes on as the dead come.)
+    let mut seen: std::collections::HashMap<u32, (f32, f32)> = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).map(|s| (s.id, (s.x, s.y))).collect();
+    let mut jumps = Vec::new();
+    for _ in 0..DAY_TICKS * (MERCENARY_DAYS + 3) {
+        let was = game.fallen;
+        game.tick();
+        // (One cut down by the dead is gone where they fell.)
+        let fell = game.fallen > was;
+        let now: std::collections::HashMap<u32, (f32, f32)> = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).map(|s| (s.id, (s.x, s.y))).collect();
+        for (id, &(x, y)) in &seen {
+            match now.get(id) {
+                Some(&(nx, ny)) if (nx - x).hypot(ny - y) > 4.0 => jumps.push(format!("{id} from ({x:.0},{y:.0}) to ({nx:.0},{ny:.0})")),
+                None if !fell && gates.iter().all(|g| (g.0 - x).hypot(g.1 - y) > 8.0) => jumps.push(format!("{id} gone at ({x:.0},{y:.0}), no gate there")),
+                _ => {}
+            }
+        }
+        seen = now;
+        if game.clock.day() < MERCENARY_DAYS {
+            assert_eq!(mercs(&game) as u32 + game.fallen - fallen, 5, "they stay their days, but for the fallen (day {})", game.clock.day());
+        }
+    }
+    assert!(jumps.is_empty(), "mercenaries jumped: {jumps:#?}");
+    assert_eq!(game.slain - slain, 4, "the dead put down");
+    assert!(game.coin >= coin, "no gold a day");
+    assert!(game.companies.iter().all(|c| !c.free()), "the company gone");
+    assert_eq!(mercs(&game), 0, "gone off the map");
 }
+
 /// A caravan that must camp in the forest: its people fell every tree on its
 /// ground - by day too, before they go on to the village - and the fire and
 /// tents go up once it is clear.
@@ -2665,7 +2717,10 @@ fn villagers_keep_their_own_hours_and_stop_to_talk() {
             talks += (*ticks == 0) as u32;
             *ticks += 1;
             longest = longest.max(*ticks);
-            by_night += (t < wake - 0.06 || t > sleep + 0.09) as u32;
+            // (The dead of night: from well after the latest bedtime to well
+            // before the earliest waking - past midnight, if bedtime is late.)
+            let (late, early) = ((sleep + 0.09).fract(), wake - 0.06);
+            by_night += if late < early { t > late && t < early } else { t > late || t < early } as u32;
         }
         // (From the second day: on the first everyone starts at the hall door.)
         if game.clock.day() >= 1 {
@@ -3298,6 +3353,23 @@ fn a_foresters_site_is_built_first() {
     assert!(progress(&game, hut) > 0 && progress(&game, near) == 0, "the forester's hut is begun first (hut {}, barn {})", progress(&game, hut), progress(&game, near));
 }
 
+/// A tavern keeps its drinking yard, a trading post its ring for the
+/// largest caravan: no house goes up on either (the owner, 2026-11-20).
+#[test]
+fn a_tavern_and_a_trading_post_keep_their_ground() {
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let tavern = pose(Kind::Tavern, 250.0, 150.0, 0.0, 1.0);
+    game.place_built(tavern).unwrap();
+    let yard = tavern.world(10.0, tavern.front() + 8.0);
+    assert!(game.check_place(&pose(Kind::House, yard.0, yard.1, 0.0, 1.0)).is_err(), "not on the tavern's tables");
+    let post = pose(Kind::TradingPost, 250.0, 300.0, 0.0, -1.0);
+    game.place_built(post).unwrap();
+    let ring = post.post_ring();
+    assert!(game.check_place(&pose(Kind::House, ring.0 + 20.0, ring.1, 0.0, 1.0)).is_err(), "not in the trader's ring");
+    assert!(game.check_place(&pose(Kind::House, ring.0 + POST_RING + 20.0, ring.1, 0.0, 1.0)).is_ok(), "beside it, yes");
+}
+
 /// A hay cutter's mowers cut the open grass round it while the horses want
 /// more hay than the stores hold, and the hay is carried to the stores
 /// (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).
@@ -3390,6 +3462,11 @@ fn foresters_fell_two_days_then_plant_one() {
     game.add_settlers(6);
     game.set_stock(Cargo::Food, 1_000);
     let mut days = Vec::new();
+    // (Days counted midnight to midnight, as the huts choose their day's
+    // work at midnight: work starts before the game's first 06:00.)
+    while game.clock.day_frac() > 0.0 {
+        game.tick();
+    }
     for _ in 0..6 {
         // Each morning the wood is wanted, but not short. (The whole day
         // counted: a few spots are planted by first light.)
@@ -3415,13 +3492,14 @@ fn foresters_fell_two_days_then_plant_one() {
     // filled late the night before (people take wood home of an evening):
     // planting.
     let planting = |game: &Game| game.buildings[hut as usize].as_ref().is_some_and(|b| b.planting);
-    run(&mut game, 2 * DAY_TICKS + 17 * DAY_TICKS / 24);
+    // (From midnight: to 23:00 the day after next, then past midnight.)
+    run(&mut game, DAY_TICKS + 23 * DAY_TICKS / 24);
     for i in 0..game.buildings.len() as u16 {
         if game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store()) {
             game.put(i, Cargo::Wood, 10_000);
         }
     }
-    run(&mut game, 7 * DAY_TICKS / 24);
+    run(&mut game, 2 * DAY_TICKS / 24);
     assert!(planting(&game), "the stores full of wood: a planting day");
 }
 
@@ -4768,7 +4846,9 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
         }
         let draw = game.draw();
         let before = game.buildings[mill as usize].as_ref().unwrap().made[0];
-        run(&mut game, 2 * DAY_TICKS);
+        // (One day: by the second, the town has the flour it wants and the
+        // plan stops the mill either way.)
+        run(&mut game, DAY_TICKS);
         (game.buildings[mill as usize].as_ref().unwrap().made[0] - before, game.taxed, draw)
     };
     let (happy, taxed, draw_happy) = town(100, 1);
@@ -5382,10 +5462,10 @@ fn every_good_has_one_place_in_the_top_bar() {
     assert!(Cargo::ARMS.iter().all(|c| TOP_ARMS.contains(c)), "the arms are the arms");
 }
 
-/// The builders cheer only for the first building of its kind finished:
-/// two houses built one after the other, one cheer heard.
+/// No cheer is heard when a building is finished (the owner, 2026-11-20:
+/// "the cheering when finishing needs to stop"): two houses built, no cheer.
 #[test]
-fn a_cheer_only_for_the_first_of_a_kind() {
+fn no_cheer_when_a_building_is_finished() {
     use final_defense::sim::noise::Noise;
     let mut game = bare_game(21);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
@@ -5401,7 +5481,7 @@ fn a_cheer_only_for_the_first_of_a_kind() {
         cheers += game.sounds.drain(..).filter(|h| h.noise == Noise::Finished).count();
     }
     let houses = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House && b.built).count();
-    assert_eq!((houses, cheers), (2, 1), "both built, one cheer");
+    assert_eq!((houses, cheers), (2, 0), "both built, no cheer");
 }
 
 /// The ends of every wall laid, as clicked, are remembered for the wall

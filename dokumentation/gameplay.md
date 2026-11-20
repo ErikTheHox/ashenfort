@@ -305,7 +305,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Leatherworker | `F10` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 25 | Leather armour from 2 leather (from the tannery), for every bowman without armour and every free place in the bowmen's garrisons; and, while no garrison wants armour, coats (since 2026-11-19): 2 leather and a unit of wool each, while the stores hold fewer coats than the people with nothing warm by spring and 5 more - the wool brought to it with the leather. Villagers raise one once a bowmen's garrison wants it and there is leather or hides, or once there is wool, hides or leather, and people with nothing warm by spring |
 | Tannery | menu | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), while the stores hold less than 20 leather. Villagers raise one once there is a leatherworker and hides to tan |
 | Weaver | menu | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves 2 yarn into a set of clothes, while the stores hold fewer clothes than the people who will have nothing warm to wear by spring, and 10 more. Villagers found one once the stores hold 10 yarn and someone will go without |
-| Clay pit | menu | Two work sheds under thatch side by side - tools, and the clay cut to blocks - and behind them the square pit (22 px), dug earth round its rim and the wet clay cut in streaks; its diggers work from the pit's sides and stack at the sheds' doors (square with two sheds since 2026-11-20; round with one shed before) | 2 | 10 | Digs a unit of clay every 240 ticks while the stores hold under 40. Must stand by water - some within 8 px of it ("A CLAY PIT MUST STAND BY WATER"). Villagers found one at the shore nearest the town hall, within 320 px, once there is a tile kiln or a potter |
+| Clay pit | menu | Two work sheds under thatch side by side - tools, and the clay cut to blocks - and behind them the square pit (22 px), dug earth round its rim and the wet clay cut in streaks, its corners rounded; its diggers work from the pit's sides and stack at the sheds' doors (square with two sheds since 2026-11-20; round with one shed before) | 2 | 10 | Digs a unit of clay every 240 ticks while the stores hold under 40. Must stand by water - some within 8 px of it ("A CLAY PIT MUST STAND BY WATER"). Villagers found one at the shore nearest the town hall, within 320 px, once there is a tile kiln or a potter |
 | Tile kiln | menu | A workshop under red clay tiles; at one side a round brick kiln - a rim of stone, a ring of mortar, the smoke hole and the fire mouth glowing in front - at the other racks of tiles drying (since 2026-11-19) | 2 | 25 and 15 stone | Fires 2 clay into 2 roof tiles, with a unit of wood a batch, while the stores hold fewer tiles than the houses earning tiled roofs still want, and 10 more. Villagers found one with the industry once a house has reached tier 2 |
 | Potter | menu | A workshop under wood shingles; at one side its small round kiln, the fire mouth glowing in front, at the other shelves of pots drying (since 2026-11-19) | 2 | 25 | Throws and fires 2 clay into 2 pottery, with a unit of wood a batch, while the stores hold fewer than the houses of tier 2 or more whose pottery is gone or will be within a season, and 5 more. Villagers found one with the industry once a house has reached tier 2 |
 | Swordsmen's garrison | `F12` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Raises companies of swordsmen (sword and shield), who fight in the front line beside the spearmen, and houses up to 60. Hired in its panel, as a bowmen's garrison; keeps its soldiers' kit and food |
@@ -874,6 +874,16 @@ Not on a logistics center (its staff and temps), the hall or a market.
 A workplace's card shows what it made yesterday and over the past year - the last 32 days,
 whatever the date (`Building::made_days`, since 2026-11-20; before, this calendar year only).
 
+## Ground a building keeps
+
+Since 2026-11-20 two buildings keep ground beyond their footprint, which nothing else may be built
+on ("THAT GROUND IS KEPT CLEAR"), and neither is placed where its ground is built on: a tavern
+its drinking yard before it - the tables and benches, 50 px across and 16 deep; and a trading
+post a ring before its shed, room for the largest caravan to camp (`POST_RING`, about 57 px: ten
+carts), marked out with grey stones and a gap on the far side for the carts. Its builders fell
+the trees in the ring too; any caravan then camps there, driven in from the nearest point of its
+road with a clear way.
+
 ## Removing a building
 
 A building removed leaves trodden earth where it stood. A site removed before anyone worked on it
@@ -887,6 +897,9 @@ lives by its animals fences its pasture round the barn; each way out the fence s
 of the first building in its way, so it never closes round a house or a workshop.
 
 ## Which site is built first
+
+A bridge being built can be clicked like any site: its card, and the star to put it first
+(since 2026-11-20; before, a bridge had no card at all).
 
 A starred site first; then a forester's hut, the nearest first, before any other site however
 near (since 2026-11-20, the owner's: wood first; before, it only counted as four times as near,
@@ -908,8 +921,8 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 
 | | Spring | Summer | Autumn | Winter |
 |---|---|---|---|---|
-| Daylight | 65% of the day, sunrise 04:12, sunset 19:48 - the same all year (since 2026-11-20; before, 90% in summer and 40% in winter) | 65% | 65% | 65% |
-| Work hours | The same all year | | | |
+| Daylight | 73% of the day, sunrise 03:12, sunset 20:48 - the same all year (since 2026-11-20; before, 90% in summer and 40% in winter; the same day an hour longer at each end, the owner: 04:12-19:48 before) | 73% | 73% | 73% |
+| Work hours | The same all year: from 03:48 to 18:38 (an hour earlier and later since 2026-11-20) | | | |
 | Fields | Sowing | Growing, first reaping | Reaping; clearing forest if short of land | Clearing forest if short of land; standing crops die |
 | Woods | Forage and game | Forage and game | Forage and game | Game only: foragers rest, hunters hunt |
 | Births | Most | Some | Few | Rare |
@@ -1058,7 +1071,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   may wander over to a neighbouring fire, tavern or market: it is these walks between
   neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
   where they sit out the evening before going in: some 4 hours after sunset, and never after
-  22:36 (since 2026-11-18 an hour later than before, for shorter nights; the sun keeps its hours).
+  22:36 (since 2026-11-18 an hour later than before, for shorter nights; kept so when the day
+  grew an hour at each end on 2026-11-20 - the night is an hour shorter, from 22:36 to 03:48).
 - **Their own hours:** nobody keeps exactly the common hours. Each villager's day is shifted,
   the same every day: about a third rise up to an hour before the rest, the others up to an hour
   and three quarters later. So a morning starts with a few early risers.
@@ -1137,14 +1151,22 @@ where the dead come (their next raid's side) - the other side of the map: three
   it - the goods sold are carried there, the goods bought unloaded there. Without one, it camps by
   its road with a yard of its own, as below.
 - **Rarer things** (since 2026-11-19): besides goods, a caravan now and then brings horses (one a
-  horse cart, a third of the time), mercenaries (four a horse cart, a quarter of the time), iron
+  horse cart, a third of the time), mercenaries (four a horse cart, **every time** since
+  2026-11-20, so a town gone wrong can still buy a defence before the first raid), iron
   armour and bolts (among its goods, a third of the time), and seed of hemp, hops or barley (each
   a third of the time, while the town has none). **Farms grow hops and barley only once the
   town has bought their seed**; wheat, potatoes and hemp a town has seed for from the start
   (hemp since 2026-11-19, for yarn and the clothes that see people through the winter). They are
   bought in a deal like its goods: horses 25 gold each (led from its camp to the nearest stable
-  with room), mercenaries 15 gold each (they walk to a garrison with room, armed and in leather,
-  cost nothing a day, and stay until the next raid is over), and each seed 40 gold, for good.
+  with room), mercenaries 15 gold each, and each seed 40 gold, for good.
+- **Mercenaries** (since 2026-11-20, the owner's): a company of their own, **MERCENARIES**, with
+  no garrison - swordsmen in leather, paid in full when bought, who want nothing more: no food,
+  no kit, no gold a day, no camp. They form up at the trader's camp and march to a post 90 px out
+  from the town hall toward where the dead come from, on guard; the player orders and moves them
+  like any company. Bought again while they are here, the new ones join them. Eight days (a
+  season) after they were handed over they march off the map by the nearest old road, and are
+  gone at its edge; disbanded, they go the same way. (Before: they went into a garrison with
+  room - with none, the deal stalled - and stayed until the next raid was over.)
 - **Trading is by a deal** (the owner, 2026-11-20; it replaced the standing orders), struck in
   the trade panel while the trader is camped (click the gold on the top bar, its camp or the
   trading post). At the left, **sell**: each good it takes the town has - swords, spears, bows,

@@ -165,6 +165,7 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
             ("C COAL", Tool::Build(Kind::CoalMine)),
             ("I IRON", Tool::Build(Kind::IronMine)),
             ("Y SMITHY", Tool::Build(Kind::Smithy)),
+            ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("SMELTER", Tool::Build(Kind::Smelter)),
             ("CHARCOAL", Tool::Build(Kind::CharcoalBurner)),
             ("TANNERY", Tool::Build(Kind::Tannery)),
@@ -191,7 +192,6 @@ const MENU: [(&str, &[(&str, Tool)]); 7] = [
     (
         "TOWN",
         &[
-            ("0 CARPENTER", Tool::Build(Kind::Carpenter)),
             ("Z BRIDGE", Tool::Build(Kind::Bridge)),
             ("GRAVEYARD", Tool::Build(Kind::Graveyard)),
             ("X CLEAR", Tool::Bulldoze),

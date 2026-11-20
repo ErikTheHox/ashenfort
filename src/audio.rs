@@ -110,6 +110,12 @@ const WAR_COOL: f32 = 20.0;
 /// at random), one at a time, the nearest the middle of the screen: a
 /// crowd of builders is a steady knocking, not a din.
 const WORK_GAP: f32 = 0.5;
+/// The saw: heard at most every SAW_GAP seconds - at a carpenter's or on a
+/// building site, a stroke in SAW_SHARE of a builder's - and SAW_DB quieter
+/// (25% lower; the owner, 2026-11-20: it fits building, less often, softer).
+const SAW_GAP: f32 = 6.0;
+const SAW_SHARE: u32 = 4;
+const SAW_DB: f32 = -2.5;
 /// Seconds between animals heard, at least (to twice that, at random), and
 /// how much quieter they are at night, in dB.
 const ANIMAL_GAP: f32 = 12.0;
@@ -130,6 +136,8 @@ pub struct Audio {
     /// Seconds to the next building heard at work.
     building_in: f32,
     work_in: f32,
+    /// Seconds before the saw may be heard again (SAW_GAP).
+    saw_in: f32,
     /// Seconds to the next cart heard and the next door; who was indoors at
     /// the last look (a door is heard as one goes in).
     cart_in: f32,
@@ -173,7 +181,7 @@ impl Audio {
                 }
             }
         }
-        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, cart_in: 3.0, door_in: 5.0, indoors: std::collections::HashSet::new(), played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9 };
+        let mut audio = Audio { _manager: manager, effects, ambience, beds, animal_in: 4.0, building_in: 2.0, work_in: 0.0, saw_in: 0.0, cart_in: 3.0, door_in: 5.0, indoors: std::collections::HashSet::new(), played: 0, music_track, tune: None, quiet: 3.0, war: War::Calm, war_in: 0.0, cooling: 0.0, sounds, turn: 0, seed: 0x9E37_79B9 };
         audio.set_volumes(settings);
         audio
     }
@@ -301,13 +309,19 @@ impl Audio {
         self.music(Some(tunes), dt);
         // The strokes of work: one now and then, the nearest the middle of the screen.
         self.work_in -= dt;
+        self.saw_in -= dt;
         if self.work_in <= 0.0 {
+            self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let (saw_free, saw_roll) = (self.saw_in <= 0.0, (self.seed >> 20).is_multiple_of(SAW_SHARE));
             let sound = |&(act, trade, x, y): &(Act, Option<Kind>, f32, f32)| {
                 let name = match act {
                     Act::Chop => "axe",
                     Act::Hammer if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Smelter)) => "anvil",
+                    // Building: now and then the saw instead of the hammer.
+                    Act::Hammer if saw_free && saw_roll => "saw",
                     Act::Hammer => "hammer",
-                    Act::Saw => "saw",
+                    Act::Saw if saw_free => "saw",
+                    Act::Saw => "hammer",
                     Act::Mow => "scythe",
                     Act::Dig => "spade",
                     Act::Pitch => "fork",
@@ -317,9 +331,12 @@ impl Audio {
             };
             if let Some((name, x, y, _)) = beats.iter().filter_map(sound).min_by(|a, b| a.3.total_cmp(&b.3))
                 && let Some((db, pan)) = heard_as(&Heard { noise: Noise::Finished, x, y, everywhere: false }, cam, fw, fh, view)
-                && self.play_on(true, name, db - 8.0, pan)
+                && self.play_on(true, name, db - 8.0 + if name == "saw" { SAW_DB } else { 0.0 }, pan)
             {
                 self.work_in = WORK_GAP * (1.0 + (self.seed >> 24) as f32 / 255.0);
+                if name == "saw" {
+                    self.saw_in = SAW_GAP;
+                }
             }
         }
         // A cart rolling along, now and then - the moving one nearest the

@@ -1924,6 +1924,18 @@ impl Game {
             Some(p) => p.px.iter().for_each(|&(x, y, ..)| look(x as i32, y as i32)),
             None => b.pose.pixels(SITE_MARGIN, |x, y, _, _| look(x, y)),
         }
+        // A trading post's ring is cleared with it, for the caravan to camp
+        // in and its stones to be seen (every third pixel looked at).
+        if b.kind() == Kind::TradingPost {
+            let ((cx, cy), r) = (b.pose.post_ring(), POST_RING as i32);
+            for dy in (-r..=r).step_by(3) {
+                for dx in (-r..=r).step_by(3) {
+                    if dx * dx + dy * dy <= r * r {
+                        look(cx as i32 + dx, cy as i32 + dy);
+                    }
+                }
+            }
+        }
         best.map(|(_, p)| p)
     }
 

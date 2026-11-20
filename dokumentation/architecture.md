@@ -975,10 +975,16 @@ the camp sets out no yard; `trade` uses the post.
 **Rarer things** (`trader::Rare`, `RARES`: horse, mercenary, seed of hemp, hops, barley):
 `Caravan::rare` is drawn at setting out (`RARE_CHANCE`, `RARE_LOAD`; seed only while
 `Game::seeds` lacks it); they are bought in a deal (`Deal::rare`). Handed over in `trade`: a
-horse via `stable_horse` from the camp's middle; a mercenary via `war::sign_mercenaries` - a new soldier at the camp, `merc`, `stay =
-Some(raids_sent)`, leather, a full quiver, into a garrison with room - who are paid nothing a day
-(`Soldier::pay`) and leave at their garrison only once `raids_sent` has passed `stay` with no dead
-near; seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat,
+horse via `stable_horse` from the camp's middle; a mercenary via `war::sign_mercenaries` - a new
+`Arm::Sword` soldier at the camp, `merc`, `garrison = NONE`, `stay = Some(day + MERCENARY_DAYS)`,
+leather, `Duty::Line` at once, in the one free company (`Company::free`: `home == NONE`, made
+formed and out at the camp with its post at `mercenary_post`, `MERCENARY_POST` from the hall
+toward `find_raid_from`). Being free: `step_companies` takes the company's anchor for its door;
+`may_camp` refuses it; `keep_soldiers` neither feeds nor pays a soldier with `stay`, and at
+`stay` sets their company to `NO_COMPANY` (and `step_companies` drops them from the free
+company's roll). A soldier with no company falls to `route_soldier` (from `fight`), which for
+`NONE` is `march_off`: the hall's `far` field to the nearest gate it reaches, by way of the hall's
+way out; at the path's end `step_soldiers` lets them go (`dismiss`, nothing to give back). seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat,
 potatoes and hemp from the start, `first_seeds`). Iron armour and bolts are among `TRADE_BUYS`, with lower
 `WARE_CHANCE`.
 

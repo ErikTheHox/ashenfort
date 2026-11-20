@@ -363,6 +363,8 @@ other castle-building games; the rules are our own.
    - **Kit:** they bring their own weapons and leather armour.
    - **Cost:** 3 coin a day, and they are only hired while the coin covers 4 days of all their pay.
    - **Afterwards:** once the dead are gone and they are back at the garrison, they walk on.
+   - These are the *hired swords*. Mercenaries **bought from the trader** are another thing: a
+     company of their own with no garrison, for a season (`gameplay.md`, *Mercenaries*).
 6. Walls and towers; the town guards on them; swords and the swordsmen's garrison.
    - *Walls and gates done;* reworked 2026-11-17 as lines with gatehouses ([walls-plan.md](walls-plan.md)). Soldiers no
      longer step over walls: they go by the gatehouses.

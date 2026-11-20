@@ -45,9 +45,11 @@ pub const WAKE_BEFORE_SUNRISE: f32 = 0.01;
 pub const EVENING_BEFORE_SUNSET: f32 = 0.09;
 pub const SLEEP_AFTER_SUNSET: f32 = 0.13 + 1.0 / 24.0;
 /// However long the summer day, nobody rises before this, works past this,
-/// or stays up past this.
-pub const WORK_EARLIEST: f32 = 0.20;
-pub const WORK_LATEST: f32 = 0.75;
+/// or stays up past this (work an hour wider each way since 2026-11-20, with
+/// the day; bedtime kept, as the evening's rules assume it ends well before
+/// midnight - the porch's `bed` at 0.97, `dark` not wrapping).
+pub const WORK_EARLIEST: f32 = 0.20 - 1.0 / 24.0;
+pub const WORK_LATEST: f32 = 0.75 + 1.0 / 24.0;
 pub const SLEEP_LATEST: f32 = 0.90 + 1.0 / 24.0;
 /// How long people sit on their porches before going in for the night.
 pub const PORCH_TIME: f32 = 0.09;
@@ -153,9 +155,11 @@ pub const LATE_FEED_TICKS: u64 = 150;
 pub const ARMS_FLOOR: u32 = 10;
 /// Villagers found a hay cutter while the horses want more hay, and another for every so many horses.
 pub const HORSES_PER_HAY_CUTTER: u32 = 12;
-/// Sunrise and sunset as fractions of the day, the same in every season.
-pub const SUNRISE: f32 = 0.175;
-pub const SUNSET: f32 = 0.825;
+/// Sunrise and sunset as fractions of the day, the same in every season:
+/// 03:12 and 20:48 (an hour earlier and an hour later since 2026-11-20, the
+/// owner: a longer day, at both ends).
+pub const SUNRISE: f32 = 0.175 - 1.0 / 24.0;
+pub const SUNSET: f32 = 0.825 + 1.0 / 24.0;
 /// A building in hand takes one of TURNS angles (every 15 degrees since 2026-11-20; 30 before): Q and E
 /// step through them, a drag aims to the nearest (the owner, 2026-11-20).
 pub const TURNS: f32 = 24.0;
@@ -168,6 +172,9 @@ pub const NOTES_MOST: usize = 4;
 pub const MINIMAP: i32 = 94;
 /// The town hall's house on the minimap, in UI pixels.
 pub const MINIMAP_HOME: i32 = 9;
+/// A trading post's ring before it: room for the largest caravan to camp
+/// (CARAVAN_PAIRS_MAX pairs: CARAVAN_PAIRS_MAX x CARAVAN_GAP / 6.2 + 2), marked with stones.
+pub const POST_RING: f32 = CARAVAN_PAIRS_MAX as f32 * CARAVAN_GAP / 6.2 + 2.0;
 pub const MINIMAP_TICKS: u64 = 40;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
@@ -365,7 +372,9 @@ pub const WARE_CHANCE: [f32; 11] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6,
 /// The rarer things it may bring (`trader::RARES`: horses, mercenaries, and
 /// seed of hemp, hops and barley): each with RARE_CHANCE; horses and
 /// mercenaries RARE_LOAD a pair, seed one of each; at RARE_PRICE apiece.
-pub const RARE_CHANCE: [f32; 5] = [0.35, 0.25, 0.3, 0.3, 0.3];
+/// Mercenaries come with every caravan (the owner, 2026-11-20: a town gone
+/// wrong can still buy a defence before the first raid).
+pub const RARE_CHANCE: [f32; 5] = [0.35, 1.0, 0.3, 0.3, 0.3];
 pub const RARE_LOAD: [u32; 5] = [1, 4, 1, 1, 1];
 pub const RARE_PRICE: [u32; 5] = [25, 15, 40, 40, 40];
 pub const CARAVAN_SETTLERS: u32 = 2;
@@ -860,6 +869,13 @@ pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// GUARD_FUNDED days. They walk on once the dead are gone.
 pub const COUNTER_SOLDIERS: usize = 3;
 pub const MERCENARY_PAY: u32 = 3;
+/// Mercenaries bought from the trader are a company of their own, with no
+/// garrison: swordsmen in leather, paid in full when bought, who need no
+/// food or kit from the town. They stand MERCENARY_POST px out from the
+/// town hall toward the dead, and march off the map MERCENARY_DAYS after
+/// they were handed over.
+pub const MERCENARY_POST: f32 = 90.0;
+pub const MERCENARY_DAYS: u32 = SEASON_DAYS;
 /// While any of the dead are within THREAT_RADIUS of the town hall, nobody
 /// drills and travellers may be hired. A company stands with its front line
 /// in ranks of COMPANY_RANK, the bowmen in rows of eight behind; it musters

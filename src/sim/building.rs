@@ -1338,6 +1338,28 @@ impl Pose {
     }
 
     #[inline]
+    /// The ground a building keeps for itself beyond its footprint, that
+    /// nothing else may be built on (since 2026-11-20, the owner's): a
+    /// tavern's drinking yard, its tables and benches; a trading post's ring
+    /// before it, room for the largest caravan to camp (`post_ring`).
+    pub fn owns(&self, px: f32, py: f32) -> bool {
+        let (u, v) = self.local(px, py);
+        let front = self.front();
+        match self.kind {
+            Kind::Tavern => u.abs() <= 25.0 && v >= front && v <= front + 16.0,
+            Kind::TradingPost => {
+                let (cx, cy) = self.post_ring();
+                (px - cx).hypot(py - cy) <= POST_RING
+            }
+            _ => false,
+        }
+    }
+
+    /// A trading post's ring: its middle, before the shed (radius POST_RING).
+    pub fn post_ring(&self) -> (f32, f32) {
+        self.world(0.0, self.front() + 3.0 + POST_RING)
+    }
+
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
         let (u, v) = self.local(px, py);
         self.parts().iter().any(|p| p.holds(u, v, margin))
@@ -2081,7 +2103,10 @@ impl Pose {
             // round its rim and the wet clay cut in streaks.
             (Kind::ClayPit, 0 | 1) => gable_u(0),
             (Kind::ClayPit, _) => {
-                if pu.abs() > 9.0 || pv.abs() > 8.0 {
+                // (Its corners rounded, the dug earth filling them: since 2026-11-20.)
+                let (cu, cv) = (pu.abs() - 9.0 + 4.0, pv.abs() - 8.0 + 4.0);
+                let corner = cu > 0.0 && cv > 0.0 && cu * cu + cv * cv > 16.0;
+                if pu.abs() > 9.0 || pv.abs() > 8.0 || corner {
                     M_TRENCH
                 } else if ((pu + pv).round() as i32).rem_euclid(4) == 0 {
                     M_RUST
@@ -2305,8 +2330,11 @@ impl Pose {
             let pier = dock && self.parts()[1..3].iter().any(|p| p.holds(u, v, 0.0)) && !self.parts()[0].holds(u, v, 0.0);
             // (A tower may be set on a wall: the wall under it is cut away.)
             let ours = fort && (is_wall(world.cover[i]) || world.cover[i] == M_MOAT) || self.kind == Kind::Tower && is_wall(world.cover[i]) && world.cover[i] != M_GATE;
-            if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) {
-                reason = Some("SOMETHING IS IN THE WAY");
+            // (Not on what a tavern or a trading post keeps - but the
+            // trader's own tents and fire go up in its ring.)
+            let kept = !matches!(self.kind, Kind::Tent | Kind::CampFire) && buildings.iter().flatten().any(|b| b.pose.owns(x as f32 + 0.5, y as f32 + 0.5) && !(b.pose.x == self.x && b.pose.y == self.y && b.pose.kind == self.kind));
+            if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) || kept {
+                reason = Some(if kept { "THAT GROUND IS KEPT CLEAR" } else { "SOMETHING IS IN THE WAY" });
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
                 reason = Some("CANNOT BUILD ON WATER");
@@ -2332,6 +2360,23 @@ impl Pose {
                 reason = Some("A DRAIN MILL MUST STAND BY THE RIVER");
             } else if !marsh {
                 reason = Some("NO MARSH HERE TO DRAIN");
+            }
+        }
+        // A tavern's yard, a trading post's ring: clear of anything built.
+        if reason.is_none() && matches!(self.kind, Kind::Tavern | Kind::TradingPost) {
+            let r = (POST_RING + 40.0) as i32;
+            'look: for dy in (-r..=r).step_by(2) {
+                for dx in (-r..=r).step_by(2) {
+                    let (x, y) = (self.x as i32 + dx, self.y as i32 + dy);
+                    if !world.inside(x, y) || !self.owns(x as f32 + 0.5, y as f32 + 0.5) || self.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) {
+                        continue;
+                    }
+                    let c = world.cover[world.idx(x as usize, y as usize)];
+                    if c >= C_BUILDING || is_bridge(c) {
+                        reason = Some("ITS GROUND IS NOT CLEAR");
+                        break 'look;
+                    }
+                }
             }
         }
         // A clay pit by the water: some of it within CLAY_WATER.
