@@ -1672,7 +1672,7 @@ impl World {
 
     /// The squares round a point, `reach` squares each way, in the map's
     /// order (the order the trees were grown in, the later on top).
-    fn cells_round(&self, x: f32, y: f32, reach: i32) -> impl Iterator<Item = usize> + '_ {
+    pub fn cells_round(&self, x: f32, y: f32, reach: i32) -> impl Iterator<Item = usize> + '_ {
         let cols = self.size.div_ceil(TREE_CELL) as i32;
         let (gx, gy) = (x as i32 / TREE_CELL as i32, y as i32 / TREE_CELL as i32);
         (gy - reach..=gy + reach).filter(move |&cy| cy >= 0 && cy < cols).flat_map(move |cy| (gx - reach..=gx + reach).filter(move |&cx| cx >= 0 && cx < cols).map(move |cx| (cy * cols + cx) as usize))
