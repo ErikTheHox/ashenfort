@@ -2019,7 +2019,7 @@ impl Session {
         rows.extend([
             row("AT THE MARKET", INK, job(Kind::Market).to_string(), INK),
             row("GUARDS", INK, job(Kind::TownHall).to_string(), INK),
-            row("WITHOUT WORK", INK, c.no_job.to_string(), if c.no_job > 0 { WARN } else { INK }),
+            row("AVAILABLE WORKERS", INK, c.no_job.to_string(), if c.no_job > 0 { WARN } else { INK }),
             row(" BUILDING", DIM, c.building.to_string(), DIM),
             row(" CARRYING", DIM, c.carrying.to_string(), DIM),
             row(" IDLE", DIM, (c.no_job - c.building - c.carrying).to_string(), DIM),
@@ -2610,7 +2610,7 @@ impl Session {
             census.no_job.to_string(),
             if census.no_job > 0 { INK } else { DIM },
             Tip::Lines(vec![
-                format!("WITHOUT WORK {}", census.no_job),
+                format!("AVAILABLE WORKERS {}", census.no_job),
                 format!("BUILDING {}, CARRYING {}, IDLE {}", census.building, census.carrying, census.no_job - census.building - census.carrying),
             ]),
         ));

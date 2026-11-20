@@ -20,7 +20,7 @@ with your session's id while you work on it, and strike it through (with the PR)
 10. ~~**A pig farm**, for meat and hides.~~ (2026-11-20)
 11. ~~**Farms:** no horse pen.~~ (2026-11-20)
 12. ~~**Animal farms' cards:** the pen's stock - how many animals, and the most it holds.~~ (2026-11-20)
-13. **Top bar:** the "no work" icon a hammer (like the forester's wood), named "Available workers".
+13. ~~**Top bar:** the "no work" icon a hammer (like the forester's wood), named "Available workers".~~ (2026-11-20)
 14. **Clay pit:** square, with two work buildings at its side.
 15. **Notifications:** in the middle of the top of the screen, as wide as a top-bar plaque and
     three times as tall, each dismissable; to start with "The dead have come" and "A trader has
@@ -40,7 +40,7 @@ with your session's id while you work on it, and strike it through (with the PR)
 21. ~~**Hay:** too little, even with several farms - find why and fix.~~ (this PR)
 22. ~~**Foresters fell in their own area**, not 500 px off in another's: today nearly all fell
     round one of the first foresters.~~ (this PR)
-23. **Contentment's icon** a heart.
+23. ~~**Contentment's icon** a heart.~~ (2026-11-20)
 24. **Horse carts first:** a logistics hub's haulers use its horse carts before its hand carts
     (today none does, with many haulers) - a horse cart carries the most.
 25. **Production cards, as Whisker Wood's** (the owner's screenshot of its sawmill, 2026-11-19):
