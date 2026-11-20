@@ -18,7 +18,7 @@ with your session's id while you work on it, and strike it through (with the PR)
 7. ~~**Fishing dock:** the pier half as long; it fits a river badly.~~ (2026-11-20)
 8. **Loose stones:** bigger (about 8 px across), of varied sizes, grouped in fields rather than
    scattered - as Banished does.
-9. **A building's card:** what it made yesterday and over the past year.
+9. ~~**A building's card:** what it made yesterday and over the past year.~~ (2026-11-20)
 10. ~~**A pig farm**, for meat and hides.~~ (2026-11-20)
 11. ~~**Farms:** no horse pen.~~ (2026-11-20)
 12. ~~**Animal farms' cards:** the pen's stock - how many animals, and the most it holds.~~ (2026-11-20)

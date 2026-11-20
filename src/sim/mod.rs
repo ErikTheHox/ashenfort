@@ -1742,6 +1742,8 @@ impl Game {
             dry: false,
             since: 0,
             made: [0; 2],
+            made_days: [0; YEAR_DAYS as usize],
+            made_at_dawn: 0,
             burning: 0,
             quench: 0,
             fishing_at: (0.0, 0.0),
@@ -2760,10 +2762,17 @@ impl Game {
         self.coin += self.taxed;
         self.pay_guards();
         self.keep_soldiers();
+        // What each building made yesterday, into its record of the year.
+        let yesterday = (day + YEAR_DAYS - 1) % YEAR_DAYS;
+        for b in self.buildings.iter_mut().flatten() {
+            b.made_days[yesterday as usize] = b.made[0].saturating_sub(b.made_at_dawn);
+            b.made_at_dawn = b.made[0];
+        }
         if day.is_multiple_of(YEAR_DAYS) {
             self.year_start = [self.born + self.arrived, self.deaths()];
             for b in self.buildings.iter_mut().flatten() {
                 b.made = [0, b.made[0]];
+                b.made_at_dawn = 0;
             }
         }
 

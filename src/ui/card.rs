@@ -356,8 +356,11 @@ impl Session {
             rows.push(Row::Pair(name.to_string(), format!("{have}/{most}"), INK));
         }
         let output = crate::sim::npc::output_of(b);
+        // What it made yesterday, and over the past year (`made_days`).
         if let Some(c) = output {
-            rows.push(Row::Pair(format!("{} THIS YEAR", c.name()), b.made[0].to_string(), INK));
+            let yesterday = (g.clock.day() + crate::config::YEAR_DAYS - 1) % crate::config::YEAR_DAYS;
+            rows.push(Row::Pair(format!("{} YESTERDAY", c.name()), b.made_days[yesterday as usize].to_string(), INK));
+            rows.push(Row::Pair(format!("{} PAST YEAR", c.name()), b.made_days.iter().sum::<u32>().to_string(), INK));
         }
         let mut problems = Vec::new();
         if b.burning > 0 {
