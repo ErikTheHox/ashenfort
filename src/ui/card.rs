@@ -418,17 +418,11 @@ impl Session {
         if b.residents > 0 && pantry == 0 {
             rows.push(Row::Line("NO FOOD".to_string(), WARN));
         }
-        if b.dry {
-            rows.push(Row::Line("NO WATER".to_string(), WARN));
-        }
         if b.residents > 0 && HEAT_BY_SEASON[g.clock.season()] > 0 && b.heat == 0 {
             rows.push(Row::Line("COLD".to_string(), WARN));
         }
         rows.push(Row::Rule);
         let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false }).collect();
-        if WATER_NEEDED && b.water > WELL_REACH {
-            cells.push(Cell { cargo: Cargo::Water, have: b.goods[Cargo::Water as usize], room: HOUSE_WATER, flow: None, off: None, of: false });
-        }
         cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false });
         Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() }
     }

@@ -370,8 +370,6 @@ pub struct Npc {
     /// The neighbouring fire, tavern or market this villager has wandered
     /// over to this evening, if any.
     pub stroll: u16,
-    /// Days the household has gone without water.
-    pub thirst: u8,
     /// The last day this villager had ale.
     pub ale_day: u32,
     /// The store a load fetched from another store is being carried to.
@@ -437,7 +435,6 @@ impl Npc {
             stroll: NONE,
             drop: NONE,
             from: NONE,
-            thirst: 0,
             ale_day: u32::MAX,
             home_load: false,
             chore_day: u32::MAX,
@@ -1621,10 +1618,7 @@ impl Game {
             }
             // Of an evening, a load of fuel to carry home - or of food for
             // the pantry, of what is eaten first.
-            if phase == Phase::Evening && self.needs_water(n, day) && self.held_at(n.at, Cargo::Water) > 0 {
-                let load = self.take(n.at, Cargo::Water, CARRY_MAX as u32);
-                (n.cargo, n.carry, n.home_load) = (Cargo::Water, load as u8, true);
-            } else if phase == Phase::Evening && self.needs_fuel(n, day) {
+            if phase == Phase::Evening && self.needs_fuel(n, day) {
                 // Wood while there is any: the coal is for the furnaces and forges.
                 let cargo = if self.held_at(n.at, Cargo::Wood) > 0 { Cargo::Wood } else { Cargo::Coal };
                 let load = self.take(n.at, cargo, CARRY_MAX as u32);
@@ -1710,7 +1704,7 @@ impl Game {
             self.eat_at_home(n, day);
         }
         let hungry = phase == Phase::Evening && n.fed_day != day;
-        let chore = phase == Phase::Evening && (self.needs_water(n, day) || self.needs_fuel(n, day) || self.pantry_room(n, day).is_some() || n.home_load);
+        let chore = phase == Phase::Evening && (self.needs_fuel(n, day) || self.pantry_room(n, day).is_some() || n.home_load);
         if !adult && !hungry && !chore && !(keeper && phase == Phase::Day) && n.home != NONE && matches!(n.state, State::Home | State::Porch | State::Play) {
             if n.state != State::Play {
                 n.state = State::Play;
@@ -2163,16 +2157,6 @@ impl Game {
         best
     }
 
-    /// Should this villager fetch fuel for the house? A grown-up, or a child
-    /// past half its childhood, with nothing in hand, from summer on, while
-    /// the house has room for a load and the stores have fuel.
-    /// Should this villager carry water home? A house away from open water
-    /// keeps a few days of it, which its people bring from the stores.
-    fn needs_water(&self, n: &Npc, day: u32) -> bool {
-        let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
-        WATER_NEEDED && n.adult(day) && n.carry == 0 && !n.guest && home.kind().is_home() && home.water > WELL_REACH && home.goods[Cargo::Water as usize] < HOUSE_WATER && self.water > 0
-    }
-
     /// Should this villager go for clothes? Anyone, children too, from
     /// autumn, with nothing warm to wear by spring - while the stores have
     /// clothes.
@@ -2187,6 +2171,9 @@ impl Game {
         !n.guest && n.adult(day) && n.carry == 0 && self.pottery > 0 && home.kind().is_home() && home.tier >= 2 && home.pots_until <= day as i32
     }
 
+    /// Should this villager fetch fuel for the house? A grown-up, or a child
+    /// past half its childhood, with nothing in hand, from summer on, while
+    /// the house has room for a load and the stores have fuel.
     fn needs_fuel(&self, n: &Npc, day: u32) -> bool {
         let old_enough = day as i32 - n.born >= CHILD_DAYS / 2;
         let Some(Some(home)) = self.buildings.get(n.home as usize) else { return false };
@@ -2574,11 +2561,9 @@ impl Game {
                 if n.home_load
                     && let Some(Some(home)) = self.buildings.get_mut(n.home as usize)
                 {
-                    if Cargo::EDIBLE.contains(&n.cargo) || n.cargo == Cargo::Water {
+                    if Cargo::EDIBLE.contains(&n.cargo) {
                         home.goods[n.cargo as usize] += n.carry as u32;
-                        if Cargo::EDIBLE.contains(&n.cargo) {
-                            home.pantry_due = home.pantry_due.saturating_sub(n.carry as u32);
-                        }
+                        home.pantry_due = home.pantry_due.saturating_sub(n.carry as u32);
                     } else if n.cargo == Cargo::Pottery {
                         // (On the shelf: the house's since it was taken.)
                     } else {

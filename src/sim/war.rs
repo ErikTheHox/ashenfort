@@ -652,25 +652,18 @@ impl Game {
             if let Some(company) = out {
                 // A meal from the camp's kitchen, else from their own
                 // garrison's store, which haulers keep stocked, else from
-                // the nearest store in town that has one; water from the
-                // kitchen, else from the nearest store that has some. (Fed
-                // only from the kitchen and the garrison, companies starved
-                // beside full stores: ten raiders with 73 meals in their
-                // tent and no water, and ten whose tent and stable the
-                // haulers left without food while the town had 1,800.)
+                // the nearest store in town that has one. (Fed only from the
+                // kitchen and the garrison, companies starved beside full
+                // stores: ten whose tent and stable the haulers left without
+                // food while the town had 1,800.) No drink: since 2026-11-20
+                // nobody needs water, the owner's. (Needed by soldiers alone,
+                // it starved whole companies beside full kitchen tents.)
                 let camp = self.kitchen_of(company);
                 let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1)).or_else(|| MEALS.into_iter().find(|&m| self.take(s.garrison, m, 1) == 1)).or_else(|| self.from_town(s.x, s.y, &MEALS));
-                // (Water only while villagers need it too, `WATER_NEEDED`:
-                // with it off, towns make little, and whole companies
-                // starved beside full kitchen tents for want of a drink.)
-                let drink = !WATER_NEEDED || camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1) || self.from_town(s.x, s.y, &[Cargo::Water]).is_some();
                 if let Some(m) = meal {
                     self.tally(m, 0, 1);
                 }
-                if drink {
-                    self.tally(Cargo::Water, 0, 1);
-                }
-                if meal.is_some() && drink {
+                if meal.is_some() {
                     s.hunger = 0;
                     return true;
                 }

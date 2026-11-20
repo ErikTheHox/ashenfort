@@ -48,9 +48,6 @@ impl Session {
             if pantry == 0 {
                 return short(Cargo::Food, "NO FOOD IN THE HOUSE".to_string());
             }
-            if b.dry {
-                return short(Cargo::Water, "NO WATER".to_string());
-            }
             if HEAT_BY_SEASON[g.clock.season()] > 0 && b.heat == 0 {
                 return sign(Sign::Cold, "COLD - NO FIRE IN THE HEARTH");
             }

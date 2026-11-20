@@ -383,7 +383,7 @@ impl Game {
             let Some(market) = market.as_ref().filter(|b| b.built && b.kind() == Kind::Market && b.workers > 0) else { continue };
             let Some(cargo) = self.market_needs(market) else { continue };
             let due = |c: Cargo| market.goods[c as usize] + coming(i as u16, c);
-            let (have, most) = if cargo == Cargo::Water { (due(cargo), MARKET_WATER) } else { (Cargo::EDIBLE.iter().map(|&c| due(c)).sum(), MARKET_FOOD) };
+            let (have, most) = (Cargo::EDIBLE.iter().map(|&c| due(c)).sum::<u32>(), MARKET_FOOD);
             if have >= most {
                 continue;
             }

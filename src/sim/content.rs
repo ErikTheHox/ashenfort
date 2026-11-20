@@ -7,11 +7,11 @@ use super::Game;
 use crate::config::*;
 
 /// What a household needs, by the tier of its house: a cottage the first
-/// three, a shingled house the next three as well, a tiled one all.
+/// two, a shingled house the next four as well, a tiled one all. (Water
+/// was one until 2026-11-20, when nobody needed it any more.)
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum HouseNeed {
     Food,
-    Water,
     Warmth,
     Clothes,
     Pottery,
@@ -23,12 +23,11 @@ pub enum HouseNeed {
 }
 
 /// How many needs there are (`HouseNeed::ALL`).
-pub const NEEDS: usize = 10;
+pub const NEEDS: usize = 9;
 
 impl HouseNeed {
     pub const ALL: [HouseNeed; NEEDS] = [
         HouseNeed::Food,
-        HouseNeed::Water,
         HouseNeed::Warmth,
         HouseNeed::Clothes,
         HouseNeed::Pottery,
@@ -42,7 +41,7 @@ impl HouseNeed {
     /// The tier from which a house needs it.
     pub fn tier(self) -> u8 {
         match self {
-            HouseNeed::Food | HouseNeed::Water | HouseNeed::Warmth => 1,
+            HouseNeed::Food | HouseNeed::Warmth => 1,
             HouseNeed::Clothes | HouseNeed::Pottery | HouseNeed::Market | HouseNeed::FirePit => 2,
             HouseNeed::Ale | HouseNeed::Variety | HouseNeed::Safe => 3,
         }
@@ -51,7 +50,6 @@ impl HouseNeed {
     pub fn name(self) -> &'static str {
         match self {
             HouseNeed::Food => "FOOD",
-            HouseNeed::Water => "WATER",
             HouseNeed::Warmth => "WARMTH",
             HouseNeed::Clothes => "CLOTHES",
             HouseNeed::Pottery => "POTTERY",
@@ -121,13 +119,12 @@ impl Building {
     }
 }
 
-/// What each lived-in house's household is: all fed, all with water, all
+/// What each lived-in house's household is: all fed, all
 /// dressed for the winter, any of the grown-ups with ale last evening.
 #[derive(Clone, Copy, Default)]
 struct Household {
     people: u32,
     hungry: bool,
-    thirsty: bool,
     bare: bool,
     ale: bool,
 }
@@ -143,7 +140,6 @@ impl Game {
             let Some(h) = homes.get_mut(n.home as usize) else { continue };
             h.people += 1;
             h.hungry |= n.hunger > 0;
-            h.thirsty |= n.thirst > 0;
             h.bare |= n.worn_out < spring;
             h.ale |= n.adult(day) && n.ale_day + 1 >= day && n.ale_day > 0;
         }
@@ -164,7 +160,6 @@ impl Game {
             let kinds = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).count();
             let met = |need: HouseNeed| match need {
                 HouseNeed::Food => !h.hungry,
-                HouseNeed::Water => !WATER_NEEDED || (!h.thirsty && !b.dry),
                 HouseNeed::Warmth => !cold || b.heat > 0,
                 HouseNeed::Clothes => !h.bare,
                 HouseNeed::Pottery => b.pots_until > day as i32,

@@ -491,8 +491,9 @@ fn a_bridge_opens_the_way_across() {
 }
 
 /// No household needs water (since 2026-11-20, the owner's: wells were a
-/// strange building, little used): a house far from any water never goes dry,
-/// nobody dies of thirst, and a well has nobody to keep it.
+/// strange building, little used): with no water in the stores, a house far
+/// from any stays lived in past the 10 days thirst once took, nobody dies but
+/// of old age, and a well has nobody to keep it.
 #[test]
 fn households_need_no_water() {
     let mut game = bare_game(5);
@@ -501,9 +502,8 @@ fn households_need_no_water() {
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Water, 0);
     run(&mut game, 11 * DAY_TICKS);
-    assert_eq!(game.dry, 0, "no house goes dry");
-    assert_eq!(game.parched, 0, "nobody dies of thirst");
-    assert!(game.buildings[house as usize].as_ref().unwrap().need_met(final_defense::sim::content::HouseNeed::Water), "water is never wanted");
+    assert!(game.buildings[house as usize].as_ref().unwrap().residents > 0, "still lived in");
+    assert_eq!(game.deaths(), game.died_old, "nobody dies but of old age");
     assert_eq!(Kind::Well.jobs(), 0, "nobody keeps a well");
 }
 
@@ -516,9 +516,6 @@ fn households_have_children() {
     for (x, y) in [(200.0, 320.0), (256.0, 320.0), (312.0, 320.0), (200.0, 190.0), (256.0, 190.0), (312.0, 190.0), (150.0, 256.0), (360.0, 256.0)] {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
-    // No water on this map but what the wells give.
-    game.place_built(pose(Kind::Well, 212.0, 256.0, 1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::Well, 300.0, 256.0, 1.0, 0.0)).unwrap();
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 100_000);
     run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);
@@ -3863,17 +3860,17 @@ fn stationed_soldiers_camp_and_are_supplied() {
     let c = pitched.expect("a kitchen tent should have been pitched") as u16;
     let b = game.buildings[c as usize].as_ref().unwrap();
     assert!((b.pose.x - 680.0).hypot(b.pose.y - 512.0) < CAMP_REACH + 40.0, "near the rally point");
-    assert!(b.goods[Cargo::Water as usize] > 0 || game.flow[Cargo::Water as usize][1] > 0, "water hauled out to it");
+    assert_eq!(b.goods[Cargo::Water as usize], 0, "no water hauled out to it: nobody needs it");
     assert!(game.soldiers.iter().all(|s| s.hunger == 0), "the soldiers fed from the camp: {:?}", game.soldiers.iter().map(|s| s.hunger).collect::<Vec<_>>());
-    // The kitchen tent run dry of water and food, and the garrison of food,
-    // at each midnight's meal: they eat and drink from the town's stores
+    // The kitchen tent and the garrison run dry of food at each midnight's
+    // meal: they eat from the town's stores
     // and do not starve beside them.
     for _ in 0..STARVE_DAYS as u32 + 1 {
         while (game.clock.tick + 1) % DAY_TICKS as u64 != 0 {
             game.tick();
         }
         for b in game.buildings.iter_mut().flatten().filter(|b| matches!(b.kind(), Kind::FieldCamp | Kind::Barracks)) {
-            for k in final_defense::sim::npc::MEALS.into_iter().chain([Cargo::Water]) {
+            for k in final_defense::sim::npc::MEALS {
                 b.goods[k as usize] = 0;
             }
         }
@@ -4608,11 +4605,11 @@ fn households_grow_happy_or_unhappy_by_their_needs() {
     let lived: Vec<_> = houses.iter().map(|&h| game.buildings[h as usize].as_ref().unwrap()).filter(|b| b.residents > 0).collect();
     assert!(!lived.is_empty());
     for b in &lived {
-        assert_eq!(Mood::of(b.content), Mood::Happy, "fed, watered and warm in spring: happy ({}, wants {:?})", b.content, b.wants());
+        assert_eq!(Mood::of(b.content), Mood::Happy, "fed and warm in spring: happy ({}, wants {:?})", b.content, b.wants());
         assert_eq!(b.tier, 1, "every house starts under thatch");
     }
 
-    // Winter, no water and no fuel - but food enough.
+    // Winter, no fuel - but food enough.
     let mut game = bare_game(54);
     game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
     let near = game.place_built(pose(Kind::House, 120.0, 140.0, 0.0, 1.0)).unwrap();
@@ -4627,7 +4624,7 @@ fn households_grow_happy_or_unhappy_by_their_needs() {
     run(&mut game, 3 * DAY_TICKS);
     let (n, f) = (game.buildings[near as usize].as_ref().unwrap(), game.buildings[far as usize].as_ref().unwrap());
     assert!(n.residents > 0 && f.residents > 0, "both lived in");
-    assert!(f.need_met(HouseNeed::Water) && !f.need_met(HouseNeed::Warmth) && f.need_met(HouseNeed::Food), "wants warmth (water is no need since 2026-11-20): {:?}", f.wants());
+    assert!(!f.need_met(HouseNeed::Warmth) && f.need_met(HouseNeed::Food), "wants warmth (water is no need since 2026-11-20): {:?}", f.wants());
     // (One unmet need of three, since water is none: content, no longer
     // unhappy - and the tavern near by lifts the other house above it.)
     assert!(Mood::of(f.content) != Mood::Happy, "without warmth: not happy ({})", f.content);

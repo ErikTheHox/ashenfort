@@ -316,7 +316,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {gives} {} FROM {need} {}", to.name(), from.name()) };
         let extra = match kind {
             Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
-            Kind::Well => format!("ENOUGH FOR {WELL_HOUSES} HOUSES - {} AT THE WATER'S EDGE", WELL_HOUSES * SOURCE_FACTOR as usize),
+            Kind::Well => "WATER FOR THE BUCKET LINES WHEN A FIRE BREAKS OUT".to_string(),
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => format!("AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - WHILE THE STORES HOLD UNDER {LEATHER_KEEP} LEATHER"),
@@ -661,9 +661,6 @@ pub struct Session {
     /// list's rows (where on the screen, which building).
     pub detail: Option<Vec<Cargo>>,
     pub(crate) top_goods: std::cell::RefCell<Option<Vec<Cargo>>>,
-    /// Whether the top bar's dry houses were under the mouse as last drawn,
-    /// and how many times they were clicked (each click shows the next).
-    top_dry: std::cell::Cell<bool>,
     /// Whether the top bar's trader, or its gold, was under the mouse as
     /// last drawn; and whether the trade panel is open (the gold clicked).
     top_trader: std::cell::Cell<bool>,
@@ -686,7 +683,6 @@ pub struct Session {
     raids_seen: u32,
     /// The trader as last seen: 0 none, 1 on its way, 2 camped, 3 leaving.
     trader_seen: u8,
-    dry_shown: usize,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     message: String,
     message_time: f32,
@@ -706,7 +702,7 @@ pub struct Session {
     war_at: Option<(i32, i32)>,
     moving: Option<(Panel, i32, i32)>,
     /// Deaths already reported: starved, frozen.
-    seen: (u32, u32, u32),
+    seen: (u32, u32),
 }
 
 /// Where a row of buttons goes: wrapped onto as many rows as it takes, the
@@ -828,7 +824,6 @@ impl Session {
             draft: None,
             detail: None,
             top_goods: Default::default(),
-            top_dry: Default::default(),
             top_trader: Default::default(),
             top_gold: Default::default(),
             trading: false,
@@ -840,7 +835,6 @@ impl Session {
             minimap: std::cell::RefCell::new((u64::MAX, Vec::new())),
             raids_seen: 0,
             trader_seen: 0,
-            dry_shown: 0,
             detail_rows: Default::default(),
             message: String::new(),
             message_time: 0.0,
@@ -853,7 +847,7 @@ impl Session {
             town_at: None,
             war_at: None,
             moving: None,
-            seen: (0, 0, 0),
+            seen: (0, 0),
         }
     }
 
@@ -1099,13 +1093,6 @@ impl Session {
                 // The trader: its camp, or where its first cart is.
                 if let Some(c) = self.game.caravan.as_ref() {
                     (self.cam.x, self.cam.y) = if c.camped() { c.centre } else { c.at(c.along).map_or(c.centre, |(at, _)| at) };
-                }
-            } else if self.top_dry.get() {
-                // The houses gone dry, one after another, click by click.
-                let dry: Vec<(f32, f32)> = self.game.buildings.iter().flatten().filter(|b| b.dry && b.residents > 0).map(|b| (b.pose.x, b.pose.y)).collect();
-                if !dry.is_empty() {
-                    (self.cam.x, self.cam.y) = dry[self.dry_shown % dry.len()];
-                    self.dry_shown += 1;
                 }
             } else if let Some(i) = detail_row
                 && let Some(b) = self.game.buildings[i as usize].as_ref()
@@ -1458,15 +1445,12 @@ impl Session {
             self.ticks_owed = (self.ticks_owed - n as f32).min(1.0);
         }
         let (starved, frozen) = (self.game.starved, self.game.frozen);
-        let parched = self.game.parched;
-        if parched > self.seen.2 {
-            self.say("A VILLAGER HAS DIED OF THIRST - BUILD A WELL");
-        } else if starved > self.seen.0 {
+        if starved > self.seen.0 {
             self.say("A VILLAGER HAS STARVED");
         } else if frozen > self.seen.1 {
             self.say("A VILLAGER HAS FROZEN TO DEATH");
         }
-        self.seen = (starved, frozen, parched);
+        self.seen = (starved, frozen);
         // The trader: a notice when it has come, and when it leaves.
         // The dead: a notice when a raid sets out, saying which way it comes.
         if self.game.raids_sent > self.raids_seen {
@@ -1933,9 +1917,8 @@ impl Session {
                 let adults = index.map_or(0, |i| g.adults_by_home()[i as usize]);
                 let children = b.residents.saturating_sub(adults);
                 let warm = if b.heat > 0 { " - WARM" } else { "" };
-                let dry = if b.dry { " - NO WATER" } else { "" };
                 let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
-                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}{dry}", k.name(), beds - grown, b.input, PANTRY_DAYS * beds as u32)
+                format!("{} - {adults}/{grown} ADULTS, {children}/{} CHILDREN - FUEL {}/{HOUSE_FUEL} - FOOD {pantry}/{}{warm}", k.name(), beds - grown, b.input, PANTRY_DAYS * beds as u32)
             }
             Kind::Farm if g.clock.season() == crate::time::WINTER => format!("{workers} - SPINNING YARN FROM HEMP{held}"),
             Kind::Farm => match b.sweep.as_ref() {
@@ -2036,7 +2019,7 @@ impl Session {
             let stalls = if held.is_empty() { "NOTHING".to_string() } else { held.join(", ") };
             return vec![
                 format!("ON THE STALLS: {stalls}"),
-                format!("FEEDS AND WATERS THE HOUSES WITHIN {MARKET_REACH:.0} PX - HAULERS BRING UP TO {MARKET_FOOD} FOOD AND {MARKET_WATER} WATER"),
+                format!("FEEDS THE HOUSES WITHIN {MARKET_REACH:.0} PX - HAULERS BRING UP TO {MARKET_FOOD} FOOD"),
             ];
         }
         if b.kind().is_store() {
@@ -2927,9 +2910,6 @@ impl Session {
         if g.homeless() > 0 {
             people.push((TopPic::Pic(art::Pic::Homeless), g.homeless().to_string(), WARN, Tip::Lines(vec![format!("HOMELESS {} - THEY NEED HOUSES", g.homeless())])));
         }
-        if g.dry > 0 {
-            people.push((TopPic::Good(Cargo::Water as usize), g.dry.to_string(), WARN, Tip::Lines(vec![format!("NO WATER: {} HOUSES WENT DRY THIS MORNING - BUILD A WELL", g.dry), "CLICK TO SEE THEM, ONE BY ONE".to_string()])));
-        }
         let (soldiers, bowmen) = g.under_arms();
         if soldiers > 0 {
             people.push((TopPic::Good(Cargo::Swords as usize), soldiers.to_string(), INK, Tip::Lines(vec![format!("SOLDIERS {soldiers}, {bowmen} OF THEM WITH BOWS")])));
@@ -2992,7 +2972,6 @@ impl Session {
 
         // The plaques at the left, the second stopping short of the clock.
         let mut tip: Option<(i32, &Tip)> = None;
-        let mut dry_hover = false;
         let mut trader_hover = false;
         let mut gold_hover = false;
         let mut x = 2;
@@ -3022,7 +3001,6 @@ impl Session {
                 text(frame, ix + art::TOP_ICON + 2, 2 + (PLAQUE_H - CHAR_H) / 2, label, *colour);
                 if (ix..ix + item_w(label)).contains(&self.mouse.0) && (2..2 + PLAQUE_H).contains(&self.mouse.1) {
                     tip = Some((ix, item_tip));
-                    dry_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::Water as usize);
                     trader_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::HorseCarts as usize);
                     gold_hover = matches!(*pic, TopPic::Pic(art::Pic::Gold));
                 }
@@ -3030,7 +3008,6 @@ impl Session {
             }
             x += w + 4;
         }
-        self.top_dry.set(dry_hover);
         self.top_trader.set(trader_hover);
         self.top_gold.set(gold_hover);
         *self.top_goods.borrow_mut() = match tip {

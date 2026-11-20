@@ -135,11 +135,6 @@ impl Game {
         }
         // Beyond that, only while few sites are open: what has been started
         // (the player's sites included) comes first.
-        // Then water, which people cannot do without for long: a well may
-        // take wood already spoken for by other sites.
-        if WATER_NEEDED && self.wood >= Kind::Well.wood_cost() && !waiting(Kind::Well) && self.found_well() {
-            return;
-        }
         if self.sites.len() >= MAX_OPEN_SITES + pop / SITES_PEOPLE {
             return;
         }
@@ -940,30 +935,6 @@ impl Game {
         }
         // No forest anywhere near: build close by and let them walk.
         fallback.is_some_and(|pose| self.place(pose).is_ok())
-    }
-
-    /// A well, when the houses that need one outnumber what the wells there
-    /// are can serve: at the water's edge if it can be - a water source -
-    /// else among the houses.
-    fn found_well(&mut self) -> bool {
-        let at = |b: &Building| (b.pose.x, b.pose.y);
-        let needing = self.buildings.iter().flatten().filter(|b| b.kind().is_home() && b.water > WELL_REACH).count();
-        let serve: usize = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Well).map(|b| if b.water <= WELL_SOURCE { SOURCE_FACTOR as usize } else { 1 }).sum::<usize>() * WELL_HOUSES;
-        if needing <= serve {
-            return false;
-        }
-        // Among the houses - or at the water by a dock or bridge, if that is
-        // close to the village: a well far out would be slow to build and to serve.
-        let Some(hall) = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(at) else { return false };
-        let close = |b: &&Building| (b.pose.x - hall.0).powi(2) + (b.pose.y - hall.1).powi(2) < WELL_SEARCH * WELL_SEARCH;
-        let anchors: Vec<(f32, f32)> = self
-            .buildings
-            .iter()
-            .flatten()
-            .filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall || (matches!(b.kind(), Kind::Dock | Kind::Bridge) && close(b)))
-            .map(at)
-            .collect();
-        self.found_at(Kind::Well, &anchors, (28.0, 120.0))
     }
 
     /// A bridge where it opens up land the village cannot reach yet: over

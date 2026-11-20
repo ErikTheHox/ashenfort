@@ -19,13 +19,12 @@ pub struct Score {
     pub immigrants: u32,
     pub born: u32,
     /// The dead of each cause: cut down by the dead, soldiers fallen,
-    /// starved, frozen, of old age, of thirst.
+    /// starved, frozen, of old age.
     pub killed: u32,
     pub fallen: u32,
     pub starved: u32,
     pub frozen: u32,
     pub old: u32,
-    pub parched: u32,
     /// The dead brought down, and buildings burnt and smashed.
     pub slain: u32,
     pub burnt: u32,
@@ -36,7 +35,7 @@ pub struct Score {
 
 impl Score {
     pub fn deaths(&self) -> u32 {
-        self.killed + self.fallen + self.starved + self.frozen + self.old + self.parched
+        self.killed + self.fallen + self.starved + self.frozen + self.old
     }
 
     /// How long it held, in words: "2 YEARS 5 DAYS".
@@ -48,7 +47,7 @@ impl Score {
 
     /// As the table file keeps it: the figures, tab apart.
     pub fn line(&self) -> String {
-        let n = [self.days, self.raids, self.peak, self.immigrants, self.born, self.killed, self.fallen, self.starved, self.frozen, self.old, self.parched, self.slain, self.burnt, self.smashed];
+        let n = [self.days, self.raids, self.peak, self.immigrants, self.born, self.killed, self.fallen, self.starved, self.frozen, self.old, self.slain, self.burnt, self.smashed];
         let mut s: Vec<String> = n.iter().map(u32::to_string).collect();
         s.push(self.seed.to_string());
         s.push(self.map.clone());
@@ -56,9 +55,14 @@ impl Score {
     }
 
     /// From a line of the table file; None for one that does not read.
+    /// (A line written before 2026-11-20 has a 16th field, the dead of
+    /// thirst, after those of old age: it is dropped.)
     pub fn parse(line: &str) -> Option<Score> {
-        let f: Vec<&str> = line.trim_end().split('\t').collect();
-        if f.len() != 16 {
+        let mut f: Vec<&str> = line.trim_end().split('\t').collect();
+        if f.len() == 16 {
+            f.remove(10);
+        }
+        if f.len() != 15 {
             return None;
         }
         let n = |k: usize| f[k].parse::<u32>().ok();
@@ -73,12 +77,11 @@ impl Score {
             starved: n(7)?,
             frozen: n(8)?,
             old: n(9)?,
-            parched: n(10)?,
-            slain: n(11)?,
-            burnt: n(12)?,
-            smashed: n(13)?,
-            seed: f[14].parse().ok()?,
-            map: f[15].to_string(),
+            slain: n(10)?,
+            burnt: n(11)?,
+            smashed: n(12)?,
+            seed: f[13].parse().ok()?,
+            map: f[14].to_string(),
         })
     }
 }
@@ -127,7 +130,6 @@ impl Game {
             starved: self.starved,
             frozen: self.frozen,
             old: self.died_old,
-            parched: self.parched,
             slain: self.slain,
             burnt: self.burnt,
             smashed: self.smashed,

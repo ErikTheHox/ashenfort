@@ -85,9 +85,6 @@ fn topic(game: &Game, n: &Npc, salt: u32) -> Icon {
     if n.guest {
         return if h.is_multiple_of(2) { Icon::Traveller } else { Icon::Heart };
     }
-    if n.thirst > 0 {
-        return Icon::Water;
-    }
     if n.hunger > 0 {
         return Icon::Food;
     }

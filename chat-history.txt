@@ -2469,6 +2469,17 @@ what next?
 2026-11-20 10:40 UTC
 start with 1
 
+== Session cceac610 (2026-11-20) ==
+
+2026-11-20 15:30 UTC
+What is working on in this machine
+
+2026-11-20 15:35 UTC
+yes final-defense
+
+2026-11-20 15:45 UTC
+update the docs, drop anything with thirst. fix the water, it should no longer be needed
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

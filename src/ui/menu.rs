@@ -174,10 +174,10 @@ impl Board<'_> {
         text(frame, px + (pw - text_width(&note)) / 2, py + PAD + LINE, &note, WRITING_DIM);
         // The record: what the town was, and what its people died of.
         let left = [("PEOPLE AT MOST", s.peak), ("CAME TO IT", s.immigrants), ("BORN IN IT", s.born), ("RAIDS", s.raids), ("THE DEAD SLAIN", s.slain), ("BUILDINGS BURNT", s.burnt), ("BUILDINGS SMASHED", s.smashed)];
-        let right = [("DEATHS", s.deaths()), ("CUT DOWN BY THE DEAD", s.killed), ("SOLDIERS FALLEN", s.fallen), ("STARVED", s.starved), ("FROZEN", s.frozen), ("OF OLD AGE", s.old), ("OF THIRST", s.parched)];
+        let right = [("DEATHS", s.deaths()), ("CUT DOWN BY THE DEAD", s.killed), ("SOLDIERS FALLEN", s.fallen), ("STARVED", s.starved), ("FROZEN", s.frozen), ("OF OLD AGE", s.old)];
         let top = py + PAD + LINE * 2 + GAP;
         let half = pw / 2;
-        for (col, rows) in [(0, left), (1, right)] {
+        for (col, rows) in [(0, &left[..]), (1, &right[..])] {
             let (x0, x1) = (px + Self::IN + col * (half - 4), px + half * (col + 1) - Self::IN + (1 - col) * 4);
             for (k, (label, n)) in rows.iter().enumerate() {
                 let y = top + k as i32 * LINE;

@@ -346,8 +346,8 @@ pub fn run(args: &Args) {
                     let cold = homes.iter().filter(|b| b.heat == 0).count();
                     let fuel: u32 = homes.iter().map(|b| b.input as u32).sum();
                     println!(
-                        "day {day:>2} {:<6} pop {:>3} adults {:>3} homeless {:>3} | born {} arrived {} | old {} starved {} frozen {} parched {} killed {} | edible {} wood {} coal {} | homes {} cold {} fuel at homes {} | soldiers {} dead walking {} slain {} burnt {}",
-                        SEASON_NAMES[game.clock.season()], game.pop, adults, game.homeless(), game.born, game.arrived, game.died_old, game.starved, game.frozen, game.parched, game.killed, game.edible(), game.wood, game.coal, homes.len(), cold, fuel, game.soldiers.len(), game.skeletons.len(), game.slain, game.burnt
+                        "day {day:>2} {:<6} pop {:>3} adults {:>3} homeless {:>3} | born {} arrived {} | old {} starved {} frozen {} killed {} | edible {} wood {} coal {} | homes {} cold {} fuel at homes {} | soldiers {} dead walking {} slain {} burnt {}",
+                        SEASON_NAMES[game.clock.season()], game.pop, adults, game.homeless(), game.born, game.arrived, game.died_old, game.starved, game.frozen, game.killed, game.edible(), game.wood, game.coal, homes.len(), cold, fuel, game.soldiers.len(), game.skeletons.len(), game.slain, game.burnt
                     );
                     // The raids, the haulers' backlog, and the town's fall.
                     let loads: u32 = game.hauls.iter().map(|h| h.loads as u32).sum();
@@ -396,7 +396,7 @@ pub fn run(args: &Args) {
                 println!("house spacing {near:.0}");
                 println!("hay {} horses {} (spare {}) horse carts out {}", game.stock(Cargo::Hay), game.horses, game.spare_horses, game.carts_out[1]);
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} dry {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {} thirst {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -427,7 +427,6 @@ pub fn run(args: &Args) {
                     game.horses,
                     game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or(0, |b| b.workers),
                     count(Kind::Well),
-                    game.dry,
                     game.water,
                     count(Kind::Bridge),
                     game.sites.len(),
@@ -452,7 +451,6 @@ pub fn run(args: &Args) {
                     game.died_old,
                     game.starved,
                     game.frozen,
-                    game.parched,
                     game.soldiers.len(),
                     game.skeletons.len(),
                     game.slain,
@@ -545,7 +543,7 @@ pub fn run(args: &Args) {
             let settings = crate::settings::Settings::default();
             // A town fallen after 2 years and 5 days, the third longest held.
             use crate::sim::score::Score;
-            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, parched: 0, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "FJORD COAST".to_string() };
+            let fell = Score { days: 69, raids: 25, peak: 412, immigrants: 690, born: 148, killed: 371, fallen: 46, starved: 12, frozen: 9, old: 31, slain: 1830, burnt: 64, smashed: 11, seed: 482113, map: "FJORD COAST".to_string() };
             let mut table: Vec<Score> = [(131, "HIGHLANDS", 77012, 655), (90, "LAKE LAND", 3301, 520), (52, "RIVER PLAINS", 918, 300), (21, "FJORD COAST", 12, 90)]
                 .into_iter()
                 .map(|(days, map, seed, peak)| Score { days, peak, seed, map: map.to_string(), ..Score::default() })
@@ -2048,7 +2046,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
     shot(game, renderer, c, c, 1, "life_winter", &args.out);
     println!("  snowmen: {}", game.snowmen.len());
     let graveyards: Vec<String> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Graveyard).map(|b| format!("{:.0} px out{} workers {} clear {} free {}", (b.pose.x - c).hypot(b.pose.y - c), if b.built { "" } else { " (site)" }, b.workers, b.yard_clear, game.free_plots(b))).collect();
-    println!("  day {}: {} villagers ({} grown), {} homeless, food {}; died: old {} cold {} thirst {} hunger {} killed {} fallen {}", game.clock.day(), game.npcs.len(), game.npcs.iter().filter(|n| n.adult(game.clock.day())).count(), game.npcs.iter().filter(|n| n.home == NONE && !n.guest).count(), game.edible(), game.died_old, game.frozen, game.parched, game.starved, game.killed, game.fallen);
+    println!("  day {}: {} villagers ({} grown), {} homeless, food {}; died: old {} cold {} hunger {} killed {} fallen {}", game.clock.day(), game.npcs.len(), game.npcs.iter().filter(|n| n.adult(game.clock.day())).count(), game.npcs.iter().filter(|n| n.home == NONE && !n.guest).count(), game.edible(), game.died_old, game.frozen, game.starved, game.killed, game.fallen);
     println!("  deaths {} (killed {}) graves {} waiting {} carried {} remains {} (bones {}) ruins {} slain {} graveyards {graveyards:?}", game.deaths(), game.killed, game.graves.len(), game.bodies.len(), game.npcs.iter().map(|n| n.corpses as u32).sum::<u32>(), game.remains.len(), game.remains.iter().filter(|r| r.bones).count(), game.ruins.len(), game.slain);
     if let Some(b) = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Graveyard) {
         let (x, y) = b.pose.world(crate::sim::building::GRAVE_PEN.0, crate::sim::building::GRAVE_PEN.1 + 6.0);
