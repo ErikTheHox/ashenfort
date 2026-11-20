@@ -2697,3 +2697,4 @@ go for town sounds, make it little lower than earlier tests, background music is
 2026-11-20 16:05 UTC  PR #214: Tent cities nearest the hall
 2026-11-20 16:13 UTC  PR #215: Fix: placement near the map's edge panicked
 2026-11-20 16:35 UTC  PR #216: Iron mine only after a coal mine
+2026-11-20 18:07 UTC  PR #217: UI kit generated from the mock-up
