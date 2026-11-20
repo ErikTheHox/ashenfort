@@ -700,3 +700,33 @@ pub fn dropdown(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, lit: bool) {
     slot_box(frame, x, y, w, h, if lit { Tone::Lit } else { Tone::Plain });
     glyph(frame, &ARROW_DOWN, x + w - 9, y + (h - 3) / 2, pal::TRIM_LIGHT);
 }
+
+/// A plaque set into the HUD, as the library's "common widgets": an
+/// outline, a gold rim lit along its top and left, a dark inset within it,
+/// a gold stud in each corner - the top bar's figures, the clock, the
+/// build menu's board.
+pub fn plaque(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
+    if w < 6 || h < 6 {
+        return;
+    }
+    planks(frame, x + 3, y + 3, w - 6, h - 6, [0x2A, 0x1B, 0x13]);
+    for v in 0..h {
+        for u in 0..w {
+            let d = u.min(v).min(w - 1 - u).min(h - 1 - v);
+            let lit = u.min(v) == d;
+            let c = match d {
+                0 => rgb(pal::EDGE),
+                1 => rgb(if lit { pal::TRIM_LIGHT } else { pal::TRIM }),
+                2 => rgb(pal::EDGE),
+                _ => continue,
+            };
+            put(frame, x + u, y + v, c);
+        }
+    }
+    for (cu, cv) in [(1, 1), (w - 3, 1), (1, h - 3), (w - 3, h - 3)] {
+        put(frame, x + cu, y + cv, add(pal::TRIM_LIGHT, 20));
+        put(frame, x + cu + 1, y + cv, rgb(pal::TRIM_LIGHT));
+        put(frame, x + cu, y + cv + 1, rgb(pal::TRIM_LIGHT));
+        put(frame, x + cu + 1, y + cv + 1, rgb(pal::TRIM));
+    }
+}
