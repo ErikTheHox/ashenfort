@@ -2712,3 +2712,4 @@ update the docs, drop anything with thirst. fix the water, it should no longer b
 2026-11-20 16:05 UTC  PR #214: Tent cities nearest the hall
 2026-11-20 16:13 UTC  PR #215: Fix: placement near the map's edge panicked
 2026-11-20 16:35 UTC  PR #216: Iron mine only after a coal mine
+2026-11-20 18:08 UTC  PR #218: Long check: soldiers fed without water; nobody needs water, thirst removed
