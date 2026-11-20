@@ -6,12 +6,17 @@
 //! TRADER_STAY it drives out the way it came. The whole train follows one
 //! path from the map's edge and back, at a horse cart's pace: nothing jumps.
 //!
-//! Trading is by the town's standing orders (`Command::Trade`): of each good
-//! the trader takes (`TRADE_SELLS`), keep so many and sell the rest; of each
-//! it brings (`TRADE_BUYS`), buy up to so many. Its yard at the camp gathers
-//! what is for sale - haulers bring it - and the trader pays as it comes;
-//! what the town buys is unloaded there, paid for, and the haulers carry it
-//! off. The yard stays after the trader has gone, until it is empty.
+//! Trading is by a deal struck while it is camped (`Command::Deal`, `Deal`):
+//! so much of what it takes (`TRADE_SELLS`) for so much of what it brought
+//! (`TRADE_BUYS`, `RARES`). What the town owes over what it sells is paid at
+//! once; the haulers carry what is sold to its yard (or the trading post),
+//! each piece worth its price to the town as it arrives; what was bought is
+//! handed over, the dearest first, as soon as what has been paid and
+//! brought covers it - unloaded in the yard for the haulers to carry off,
+//! horses led to a stable, mercenaries to a garrison, seed learned. Once all
+//! is handed over the rest is paid out. It waits for a deal still under way
+//! up to TRADER_WAIT past its time. The yard stays after the trader has
+//! gone, until it is empty.
 
 use super::Game;
 use super::building::{Flow, Kind, Pose};
@@ -99,6 +104,38 @@ pub struct Caravan {
     pub folk: u32,
 }
 
+/// A deal with the trader (`Command::Deal`), while it is under way. Goods by
+/// their place in `Cargo::ALL`; the rarer things in `RARES` order.
+#[derive(Clone, Default, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Deal {
+    /// Of what the town sells: still to be brought, and brought already.
+    pub sell: Vec<u32>,
+    pub sold: Vec<u32>,
+    /// Of what it buys: still to be handed over, and handed over already.
+    pub buy: Vec<u32>,
+    pub got: Vec<u32>,
+    pub rare: Vec<u32>,
+    pub got_rare: Vec<u32>,
+    /// Gold on account: paid in at the start and earned by what has been
+    /// brought, less what has been handed over; paid out at the end.
+    pub credit: u32,
+}
+
+impl Deal {
+    /// Is anything still to be brought or handed over?
+    pub fn open(&self) -> bool {
+        self.sell.iter().chain(&self.buy).chain(&self.rare).any(|&n| n > 0)
+    }
+}
+
+/// What a deal comes to: the worth of what the town sells, and the cost of
+/// what it buys, of goods and rarer things.
+pub fn deal_worth(sell: &[(Cargo, u32)], buy: &[(Cargo, u32)], rare: &[(u8, u32)]) -> (u32, u32) {
+    let worth = sell.iter().map(|&(c, n)| n * PRICE[c as usize]).sum();
+    let cost = buy.iter().map(|&(c, n)| n * trader_price(c as usize)).sum::<u32>() + rare.iter().map(|&(k, n)| n * RARE_PRICE[k as usize]).sum::<u32>();
+    (worth, cost)
+}
+
 /// A horse cart of the trader's the dead wrecked: where it lies, the way it
 /// was heading, and the day; gone after WRECK_DAYS.
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
@@ -164,7 +201,8 @@ impl Game {
         let day = self.clock.day();
         let morning = self.daytime(0.05..0.4);
         let by_day = self.daytime(0.0..0.6);
-        // The trading post gathers what is for sale, trader or none.
+        // The trading post, the trader away, sends what it holds back to
+        // the town.
         if self.clock.tick % 20 == 7
             && self.caravan.as_ref().is_none_or(|c| !c.camped())
             && let Some(post) = self.trading_post()
@@ -217,7 +255,11 @@ impl Game {
             self.trader_day = day + TRADER_DAYS;
             self.trader_visits += 1;
         } else if c.camped() {
-            let leave = self.clock.tick >= c.leaves && by_day;
+            // (A deal still under way: it waits for it, up to TRADER_WAIT
+            // past its time, by day or not.)
+            let waiting = self.deal.as_ref().is_some_and(|d| d.open());
+            let tick = self.clock.tick;
+            let leave = if waiting { tick >= c.leaves + TRADER_WAIT } else { tick >= c.leaves && by_day };
             if self.clock.tick % 100 == 41 {
                 self.pitch_trader_camp();
             }
@@ -505,6 +547,12 @@ impl Game {
     /// Off home: the camp struck, and the train drives on out of its ring
     /// back down its road to the map's edge.
     fn break_trader_camp(&mut self) {
+        // A deal not done: the gold on account comes back; what was bought
+        // and not handed over goes with it, what was not brought stays the
+        // town's (the yard sends it home).
+        if let Some(d) = self.deal.take() {
+            self.coin += d.credit;
+        }
         let Some(pitched) = self.caravan.as_mut().map(|c| std::mem::take(&mut c.pitched)) else { return };
         for b in pitched {
             if let Some(p) = self.buildings.get(b as usize).and_then(|b| b.as_ref()).map(|b| b.pose) {
@@ -527,87 +575,148 @@ impl Game {
         c.going = true;
     }
 
-    /// The standing orders for a good: keep `keep` and sell the rest
-    /// (u32::MAX: none), buy up to `buy` (0: none) - never more than is kept.
-    pub(super) fn set_trade(&mut self, cargo: Cargo, keep: u32, buy: u32) -> Result<(), &'static str> {
-        let g = cargo as usize;
-        let keep = if TRADE_SELLS.contains(&cargo) { keep } else { u32::MAX };
-        let buy = if TRADE_BUYS.contains(&cargo) { buy.min(keep) } else { 0 };
-        (self.trade_keep[g], self.trade_buy[g]) = (keep, buy);
+    /// A deal struck (`Command::Deal`): only while the trader is camped and
+    /// no other is under way; no more sold than the town has, nor bought
+    /// than the trader has left; what is bought over what is sold paid now.
+    /// What it buys is set aside for the town at once.
+    pub(super) fn strike_deal(&mut self, sell: &[(Cargo, u32)], buy: &[(Cargo, u32)], rare: &[(u8, u32)]) -> Result<(), &'static str> {
+        if !self.caravan.as_ref().is_some_and(|c| c.camped()) {
+            return Err("THE TRADER IS NOT HERE");
+        }
+        if self.deal.as_ref().is_some_and(|d| d.open()) {
+            return Err("A DEAL IS UNDER WAY");
+        }
+        if sell.iter().chain(buy).all(|&(_, n)| n == 0) && rare.iter().all(|&(_, n)| n == 0) {
+            return Err("NOTHING TO TRADE");
+        }
+        let c = self.caravan.as_ref().unwrap();
+        for &(cargo, n) in sell {
+            if n > 0 && (!TRADE_SELLS.contains(&cargo) || n > self.has(cargo)) {
+                return Err("THE TOWN HAS NOT SO MUCH");
+            }
+        }
+        for &(cargo, n) in buy {
+            let left = TRADE_BUYS.iter().position(|&b| b == cargo).map_or(0, |k| c.wares[k]);
+            if n > left {
+                return Err("THE TRADER HAS NOT SO MUCH");
+            }
+        }
+        for &(k, n) in rare {
+            let left = c.rare.get(k as usize).copied().unwrap_or(0);
+            let seed_known = matches!(RARES.get(k as usize), Some(Rare::Seed(crop)) if self.seeds[*crop as usize]);
+            if n > left || (n > 0 && seed_known) {
+                return Err("THE TRADER HAS NOT SO MUCH");
+            }
+        }
+        let (worth, cost) = deal_worth(sell, buy, rare);
+        let owed = cost.saturating_sub(worth);
+        if owed > self.coin {
+            return Err("NOT ENOUGH GOLD");
+        }
+        self.coin -= owed;
+        let mut d = Deal { sell: vec![0; GOODS], sold: vec![0; GOODS], buy: vec![0; GOODS], got: vec![0; GOODS], rare: vec![0; RARES.len()], got_rare: vec![0; RARES.len()], credit: owed };
+        let cv = self.caravan.as_mut().unwrap();
+        for &(cargo, n) in sell {
+            d.sell[cargo as usize] += n;
+        }
+        for &(cargo, n) in buy {
+            d.buy[cargo as usize] += n;
+            if let Some(k) = TRADE_BUYS.iter().position(|&b| b == cargo) {
+                cv.wares[k] -= n;
+            }
+        }
+        for &(k, n) in rare {
+            d.rare[k as usize] += n;
+            if let Some(r) = cv.rare.get_mut(k as usize) {
+                *r -= n;
+            }
+        }
+        self.deal = Some(d);
         Ok(())
     }
 
-    /// While camped, every so often: the trader takes what has been brought
-    /// to its yard for sale, past what the town keeps, and pays for it; it
-    /// unloads into the yard what the town buys, while the town is short of
-    /// it and has the gold, and is paid; and the yard is set to gather what
-    /// is to be sold and send off everything else.
+    /// While camped, every so often: the deal moves on. What the haulers
+    /// have brought to the yard of what is sold is taken and credited; what
+    /// was bought is handed over, the dearest first, as far as the credit
+    /// covers it; once all is handed over the credit is paid out. The yard
+    /// is set to gather what is still to be brought and send off the rest.
     fn trade(&mut self) {
         let yard = self.trader_yard.filter(|&y| self.buildings.get(y as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.trade));
         let Some(y) = yard.or_else(|| self.trading_post()) else { return };
+        let Some(mut d) = self.deal.take() else {
+            self.gather_for_sale(y);
+            return;
+        };
         let mut traded = 0;
-        let has = |game: &Game, c: Cargo| game.has(c);
+        // Brought: taken, and its worth credited.
         for c in TRADE_SELLS {
             let g = c as usize;
-            let surplus = has(self, c).saturating_sub(self.trade_keep[g]);
+            if d.sell[g] == 0 {
+                continue;
+            }
             let held = self.buildings[y as usize].as_ref().map_or(0, |b| b.goods[g]);
-            let sold = self.take(y, c, held.min(surplus));
-            self.tally(c, 0, sold);
-            self.coin += sold * PRICE[g];
-            traded += sold;
+            let taken = self.take(y, c, held.min(d.sell[g]));
+            (d.sell[g], d.sold[g]) = (d.sell[g] - taken, d.sold[g] + taken);
+            self.tally(c, 0, taken);
+            d.credit += taken * PRICE[g];
+            traded += taken;
         }
-        for (k, c) in TRADE_BUYS.into_iter().enumerate() {
-            let g = c as usize;
-            let price = trader_price(g);
-            let short = self.trade_buy[g].saturating_sub(has(self, c));
-            let left = self.caravan.as_ref().map_or(0, |cv| cv.wares[k]);
-            let n = short.min(left).min(self.coin / price);
-            let n = self.put(y, c, n);
-            self.tally(c, n, 0);
-            self.coin -= n * price;
-            if let Some(cv) = self.caravan.as_mut() {
-                cv.wares[k] -= n;
-            }
-            traded += n;
-        }
-        // The rarer things, as far as the orders, its load and the gold go:
-        // horses led from its camp to a stable, mercenaries walking to a
-        // garrison, seed sown in the town's knowledge for good.
+        // Handed over, the dearest first, one at a time once the credit
+        // covers it (and, for goods, the yard has room): a cheaper one does
+        // not go ahead of a dearer still waiting.
         let at = self.caravan.as_ref().map_or((0.0, 0.0), |c| c.centre);
-        for (k, rare) in RARES.into_iter().enumerate() {
-            let left = self.caravan.as_ref().map_or(0, |c| c.rare.get(k).copied().unwrap_or(0));
-            let (order, price) = (self.trade_rare[k], RARE_PRICE[k]);
-            let mut n = match rare {
-                Rare::Horse => order.saturating_sub(self.horses),
-                Rare::Mercenary => order.saturating_sub(self.soldiers.iter().filter(|s| s.stay.is_some()).count() as u32),
-                Rare::Seed(crop) => (order > 0 && !self.seeds[crop as usize]) as u32,
-            }
-            .min(left)
-            .min(self.coin / price);
-            match rare {
-                Rare::Horse => (0..n).for_each(|_| self.stable_horse(at)),
-                Rare::Mercenary => n = self.sign_mercenaries(at, n),
-                Rare::Seed(crop) => {
+        loop {
+            let goods = TRADE_BUYS.iter().filter(|&&c| d.buy[c as usize] > 0).map(|&c| (trader_price(c as usize), Ok(c)));
+            let rares = (0..RARES.len()).filter(|&k| d.rare[k] > 0).map(|k| (RARE_PRICE[k], Err(k)));
+            let Some((price, item)) = goods.chain(rares).max_by_key(|&(p, _)| p).filter(|&(p, _)| p <= d.credit) else { break };
+            let handed = match item {
+                Ok(c) => {
+                    let n = self.put(y, c, 1);
                     if n > 0 {
-                        self.seeds[crop as usize] = true;
+                        self.tally(c, n, 0);
+                        (d.buy[c as usize], d.got[c as usize]) = (d.buy[c as usize] - 1, d.got[c as usize] + 1);
                     }
+                    n > 0
                 }
+                Err(k) => {
+                    let done = match RARES[k] {
+                        Rare::Horse => {
+                            self.stable_horse(at);
+                            true
+                        }
+                        Rare::Mercenary => self.sign_mercenaries(at, 1) > 0,
+                        Rare::Seed(crop) => {
+                            self.seeds[crop as usize] = true;
+                            true
+                        }
+                    };
+                    if done {
+                        (d.rare[k], d.got_rare[k]) = (d.rare[k] - 1, d.got_rare[k] + 1);
+                    }
+                    done
+                }
+            };
+            if !handed {
+                break;
             }
-            self.coin -= n * price;
-            if let Some(r) = self.caravan.as_mut().and_then(|c| c.rare.get_mut(k)) {
-                *r -= n;
-            }
-            traded += n;
+            d.credit -= price;
+            traded += 1;
+        }
+        // All handed over: what is left on account is the town's.
+        if d.buy.iter().chain(&d.rare).all(|&n| n == 0) {
+            self.coin += d.credit;
+            d.credit = 0;
         }
         if let Some(cv) = self.caravan.as_mut() {
             cv.traded += traded;
         }
+        self.deal = Some(d);
         self.gather_for_sale(y);
     }
 
     /// What the town has of a good: in its stores, and in the hands of
     /// those carrying it between them.
-    fn has(&self, c: Cargo) -> u32 {
+    pub fn has(&self, c: Cargo) -> u32 {
         self.stock(c) + self.npcs.iter().filter(|n| n.carry > 0 && n.cargo == c).map(|n| n.carry as u32).sum::<u32>()
     }
 
@@ -616,18 +725,18 @@ impl Game {
         (0..self.buildings.len()).find(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind() == Kind::TradingPost)).map(|i| i as u16)
     }
 
-    /// The trader's yard, or the trading post, set to gather what is to be
-    /// sold - all the town has past what it keeps - and hold it, and to
-    /// send off everything else.
+    /// The trader's yard, or the trading post, set to gather what the deal
+    /// still has to be brought and hold it, and to send off everything else.
     fn gather_for_sale(&mut self, y: u16) {
         let policy: Vec<Flow> = Cargo::ALL
             .iter()
             .map(|&c| {
                 let g = c as usize;
-                let (surplus, here) = (self.has(c).saturating_sub(self.trade_keep[g]), self.buildings[y as usize].as_ref().map_or(0, |b| b.goods[g]));
+                let due = self.deal.as_ref().map_or(0, |d| d.sell[g]);
+                let here = self.buildings[y as usize].as_ref().map_or(0, |b| b.goods[g]);
                 match () {
-                    _ if !TRADE_SELLS.contains(&c) || surplus == 0 => Flow::Empty,
-                    _ if here < surplus => Flow::Pull,
+                    _ if due == 0 => Flow::Empty,
+                    _ if here < due => Flow::Pull,
                     _ => Flow::Keep,
                 }
             })

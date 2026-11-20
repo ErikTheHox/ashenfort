@@ -2464,6 +2464,15 @@ what next?
 
 2026-11-20 10:40 UTC
 start with 1
+2026-11-20 12:40 UTC
+lets continue with the trader and its connected building. for the trader we want 2 lists, left list sell, row item like (icon, name, (- numberInput +)). and the second list is the buy(only the items he have available). and beneth the 2 lists we get the gold how much we need to pay or gain. once it is accepted. the trader will take in gold directly and then he will move each item over from the storage, or a "haluer" will have to cart it to him. once the trader recives it then he will release the most expensive item the user baught. as long as item are moving the trader stays, he will wait up to 3h more for the moving of gods.
+
+2026-11-20 12:45 UTC
+Answered:
+  Payment: As goods arrive (Recommended)
+  Release: Value covered (Recommended)
+  Old orders: Replace with deals (Recommended)
+  Rare goods: In the buy list (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -2672,3 +2681,4 @@ start with 1
 2026-11-20 12:02 UTC  PR #205: Haulers take the load with the most wanted for the walk (haulers phase 3)
 2026-11-20 12:22 UTC  PR #206: R view: a strip counting each trouble, a click goes to the next; a click on a sign opens its card
 2026-11-20 12:29 UTC  PR #208: R view layers: Tab cycles trouble, hauling, contentment and work (R view phase 2)
+2026-11-20 12:36 UTC  PR #207: Cards as Whisker Wood's: workplace tabs, workers - and +, store goods in groups
