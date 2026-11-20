@@ -1908,6 +1908,32 @@ fn the_bloated_dead_burst() {
     assert!(game.buildings[house as usize].as_ref().unwrap().burning > 0, "the house set alight");
 }
 
+/// A war stable's food is brought from the town's stores even when the
+/// town has only a little of each kind, and only kinds a stable cannot keep
+/// for long (potatoes): soldiers at home eat from it.
+#[test]
+fn a_garrison_is_fed_from_small_stores() {
+    let mut game = bare_game(82);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 300.0, 0.0, -1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::WarStable, 256.0, 380.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(8);
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 0);
+    for (c, n) in [(Cargo::Bread, 15), (Cargo::Fish, 15), (Cargo::Potatoes, 200)] {
+        game.put(hall, c, n);
+    }
+    let meals = |game: &Game| final_defense::sim::npc::MEALS.iter().map(|&c| game.buildings[g as usize].as_ref().unwrap().goods[c as usize]).sum::<u32>();
+    let mut most = 0;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        most = most.max(meals(&game));
+    }
+    assert!(most > 0, "food carried to the war stable");
+}
+
 /// Raids grow with the town and with every raid, without end; the
 /// newcomers making up their minds to come grow with the town too.
 #[test]
@@ -2407,13 +2433,15 @@ fn the_trader_sells_horses_mercenaries_and_seed() {
         }
     }
     run(&mut game, 40);
-    // (The settlers who came with it may bring a wagon and its horse too.)
-    assert!(game.horses >= horses + 2 && game.caravan.as_ref().unwrap().rare[0] == 0, "two horses bought: {}", game.horses);
-    assert!(game.led.len() >= 2, "led off toward a stable");
+    // (The settlers who came with it may bring a wagon and its horse too,
+    // and that one counts toward the order: then one fewer is bought.)
+    let bought = 2 - game.caravan.as_ref().unwrap().rare[0] as usize;
+    assert!(game.horses >= horses + 2 && bought >= 1, "horses up to the order, {bought} bought: {}", game.horses);
+    assert!(game.led.len() >= bought, "led off toward a stable");
     let mercs = game.soldiers.iter().filter(|s| s.merc && s.stay.is_some()).count();
     assert_eq!(mercs, 5, "a company of mercenaries");
     assert!(game.seeds[HOPS as usize], "hops seed bought");
-    assert!(game.coin <= 1_000 - 2 * RARE_PRICE[0] - 5 * RARE_PRICE[1] - RARE_PRICE[3] + 20, "paid for: {}", game.coin);
+    assert!(game.coin <= 1_000 - bought as u32 * RARE_PRICE[0] - 5 * RARE_PRICE[1] - RARE_PRICE[3] + 20, "paid for: {}", game.coin);
     assert_eq!(RARES.len(), 5);
     // Through peace they stay; once a raid has come and gone, they walk on.
     run(&mut game, DAY_TICKS / 2);

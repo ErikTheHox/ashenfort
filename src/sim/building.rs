@@ -1088,7 +1088,7 @@ impl Kind {
             Kind::FieldCamp => {
                 use super::npc::Cargo;
                 match Cargo::ALL[cargo] {
-                    Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat => CAMP_FOOD,
+                    c if super::npc::MEALS.contains(&c) => CAMP_FOOD,
                     Cargo::Water => CAMP_WATER,
                     Cargo::Arrows | Cargo::WoodArrows => CAMP_ARROWS,
                     Cargo::Hay => CAMP_HAY,
@@ -1108,7 +1108,7 @@ impl Kind {
                 };
                 if kit {
                     GARRISON_KIT
-                } else if matches!(c, Cargo::Food | Cargo::Bread | Cargo::Fish | Cargo::Meat) {
+                } else if super::npc::MEALS.contains(&c) {
                     GARRISON_FOOD
                 } else {
                     0

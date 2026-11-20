@@ -339,6 +339,29 @@ impl Game {
                 hauls.push(Haul { from: s, to: t, cargo: c, loads: 1, urgent: true });
             }
         }
+        // A soldiers' store (a garrison, a kitchen tent) under half full of
+        // food altogether is brought a load of whatever kind of meal the
+        // town's stores hold most of - from any store with some, urgently
+        // once it has none. (By kind alone, a store had to hold three loads
+        // of one before it gave any, and companies starved beside full
+        // stores.)
+        for &(t, tb) in stores.iter().filter(|(_, b)| matches!(b.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp)) {
+            let room = tb.room(Cargo::Food as usize);
+            let due: u32 = super::npc::MEALS.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
+            if room == 0 || due * 2 >= room {
+                continue;
+            }
+            let most = stores
+                .iter()
+                .filter(|&&(s, b)| s != t && !matches!(b.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp))
+                .flat_map(|&(s, b)| super::npc::MEALS.iter().map(move |&c| (free(s, b, c), s, c)))
+                .filter(|&(amount, ..)| amount > 0)
+                .max_by(|a, b| a.0.cmp(&b.0).then_with(|| apart(stores.iter().find(|x| x.0 == b.1).unwrap().1, tb).total_cmp(&apart(stores.iter().find(|x| x.0 == a.1).unwrap().1, tb))));
+            if let Some((amount, s, c)) = most {
+                let loads = ((room / 2 - due).div_ceil(load)).min(amount.div_ceil(load)).clamp(1, HAUL_LOADS);
+                hauls.push(Haul { from: s, to: t, cargo: c, loads: loads as u8, urgent: due == 0 });
+            }
+        }
         // A market with someone minding a stall is brought what it most
         // wants: urgently, if it has none of it.
         for (i, market) in self.buildings.iter().enumerate() {
