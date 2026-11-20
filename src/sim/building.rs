@@ -625,8 +625,18 @@ pub const SHEEP_SPOTS: [Spot; 3] = [
 ];
 /// A weaver's cottage, and the lean-to at its side where the loom stands.
 const WEAVER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.0), rect(15.0, 0.0, 5.5, 6.0)];
-/// A clay pit's tool shed, and the pit behind it.
-const CLAY_PIT: [Part; 2] = [rect(0.0, 0.0, 5.5, 4.5), disc(0.0, -14.0, 9.0)];
+/// A clay pit: two work sheds side by side - tools, and the clay cut to
+/// blocks - and the square pit behind them (square since 2026-11-20, round
+/// with one shed before).
+const CLAY_PIT: [Part; 3] = [rect(-8.0, 0.0, 5.5, 4.5), rect(8.0, 0.0, 5.5, 4.5), rect(0.0, -17.0, 11.0, 10.0)];
+/// The clay diggers at the pit's sides, cutting into it; and at the sheds'
+/// doors, stacking what was cut.
+pub const CLAY_SPOTS: [Spot; 4] = [
+    spot((-13.0, -17.0), (-9.0, -17.0), Labour::Pitch),
+    spot((13.0, -17.0), (9.0, -17.0), Labour::Pitch),
+    spot((-8.0, 6.5), (-8.0, 4.5), Labour::Fetch),
+    spot((8.0, 6.5), (8.0, 4.5), Labour::Fetch),
+];
 /// A tile kiln's workshop, its round kiln at one side and the racks where
 /// the tiles dry at the other.
 const TILE_KILN: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), disc(17.0, -1.0, 7.0), rect(-15.0, 0.0, 4.5, 6.5)];
@@ -1262,6 +1272,7 @@ impl Pose {
             (Kind::Leatherworker, _) => &LEATHER_SPOTS,
             (Kind::Tannery, _) => &TANNERY_SPOTS,
             (Kind::SheepFarm | Kind::PigFarm, _) => &SHEEP_SPOTS,
+            (Kind::ClayPit, _) => &CLAY_SPOTS,
             (Kind::Well, _) => &WELL_SPOTS,
             (Kind::Mill, _) => &MILL_SPOTS,
             (Kind::Brewery, 1) => &BREWERY3_SPOTS,
@@ -2068,9 +2079,9 @@ impl Pose {
             }
             // The clay pit's tool shed under thatch; the pit, the dug earth
             // round its rim and the wet clay cut in streaks.
-            (Kind::ClayPit, 0) => gable_u(0),
+            (Kind::ClayPit, 0 | 1) => gable_u(0),
             (Kind::ClayPit, _) => {
-                if pu * pu + pv * pv > 56.0 {
+                if pu.abs() > 9.0 || pv.abs() > 8.0 {
                     M_TRENCH
                 } else if ((pu + pv).round() as i32).rem_euclid(4) == 0 {
                     M_RUST

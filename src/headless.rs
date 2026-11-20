@@ -1103,7 +1103,7 @@ pub fn run(args: &Args) {
             let mut game = Game::with_world(world, args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 420.5, dx: 0.0, dy: -1.0 });
-            let pit = game.place_built(Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: 284.5, y: 245.5, dx: -1.0, dy: 0.0 });
+            let pit = game.place_built(Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: 277.5, y: 245.5, dx: -1.0, dy: 0.0 });
             let kiln = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TileKiln, x: 215.5, y: 235.5, dx: 0.0, dy: 1.0 });
             let potter = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Potter, x: 215.5, y: 268.5, dx: 0.0, dy: 1.0 });
             println!("clay pit {pit:?}, tile kiln {kiln:?}, potter {potter:?}");
