@@ -87,7 +87,9 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a house or a workplace | A thin white line to each grown-up who lives or works there; a second click or `Esc` clears it |
 | Click a villager | Thin white lines to their home and their workplace; `Esc` clears them |
 | A building picked from the build menu's list | In hand, and the list closes at once (since 2026-11-20); a build key still opens its tab |
-| Point at a building in the build menu | Every one of its kind on the map marked in green, sites too (since 2026-11-20) |
+| Build menu colours | Grey stone: locked, something must be built first (the tooltip says what). Wood with an orange name: the stores lack its wood or stone for now (since 2026-11-21) |
+| Point at a building in the build menu, or place one | Every one of its kind on the map marked in green, sites too (since 2026-11-20; while placing since 2026-11-21) |
+| The food in the top bar | The food in store, and in brackets the days it lasts the people there are now (`739 (14D)`, since 2026-11-21) |
 | Point at the food in the top bar | Each food in store and yesterday's change, and how many days it lasts the people there are now - red if not till the harvest (since 2026-11-20) |
 | The left-hand buttons (since 2026-11-20) | Top to bottom: the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open |
 | The minimap, in the bottom-right corner | The whole map (94 UI pixels square since 2026-11-20, 30% larger; the build tabs centre left of it), drawn again every 40 ticks: water, forest, fields, buildings, worn roads, rock, grass, the town hall as a small house, the screen's view as a pale box; click it to look there |
@@ -390,6 +392,10 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 163. A pig farm's herd does not grow with only meat in the stores, and grows on potatoes: pigs eat any food but meat.
 164. People keep to the road there is: an L of road from the hall round to the houses - no more than one walker in 25 off it across the corner (8% before 2026-11-20), and the road stays worn. (With it: a forester never chops in the other hut's area; a hunter's list holds only spots under trees as they stood when claimed.)
 165. A click does not turn a house: a clean click, the mouse slipping just short of `DRAG_AIM`, or W held (the view moving) while the button is down all place it facing as held; a drag of `DRAG_AIM` and more aims it, and the next house keeps that (`tests/menus.rs`).
+166. A villager says what they do and why: a builder that it builds the fire pit, a site needing hands; an idle one that there is no site, and no felling needed.
+167. Hunters and foragers do not stack: no hut works beyond 250 px (`WOODS_REACH`); three side by side make at most 2.2 times one (about 1.25 hunting, 1.7 gathering; 2.7 before 2026-11-20); one with no woods round it makes under a tenth of one by the woods (nothing).
+168. Stores full of wood, logs waiting at the forester's hut: a new barn or yard is marked by the hut.
+169. Free hands at the hall with no tree in its reach walk to a forester's hut with trees in reach and fell there, three or more at once.
 
 ## Measured performance
 

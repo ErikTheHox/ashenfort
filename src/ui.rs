@@ -1461,16 +1461,14 @@ impl Session {
             }
             Tool::None if input.left_pressed && !over_ui => {
                 self.picked = None;
-                // A villager with a cart or a horse cart, close under the
-                // click: where it comes from and goes is shown.
                 let near = |n: &&crate::sim::npc::Npc| (n.x - wx).hypot(n.y - wy);
-                let carter = self.game.npcs.iter().filter(|n| n.cart > 0).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| near(n) < 6.0).map(|n| n.id);
-                self.watched = carter;
                 let hit = self.game.building_at(wx, wy);
-                // A villager under the click: lines to their home and work;
+                // A villager under the click: lines to their home and work,
+                // and their note - what they do and why (`Game::explain`);
                 // else a house or a workplace: lines to its grown-ups.
                 let grab = 6.0 * self.view().max(1.0);
                 let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| near(n) < grab).map(|n| n.id);
+                self.watched = villager;
                 let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
                 self.linked = match (villager, place) {
                     (Some(id), _) => Some(Link::Npc(id)),
@@ -1479,7 +1477,7 @@ impl Session {
                 };
                 // A store or a house: its card pinned, or unpinned.
                 let carded = hit.filter(|&i| self.card(i, true).is_some());
-                if carter.is_some() {
+                if villager.is_some() {
                     self.pinned = None;
                 } else if hit.is_some() && hit == self.game.hall {
                     self.people = !self.people;
@@ -1651,11 +1649,13 @@ impl Session {
                 if pose.kind.quarries().is_some() {
                     self.draw_nodes(pose.kind, target);
                 }
+                self.draw_reaches(pose.kind, (pose.x, pose.y), target);
                 self.draw_ghost(pose, problem.is_none(), target);
             } else if let Some(b) = hovered_building {
                 if self.tool == Tool::Bulldoze {
                     self.draw_ghost(&b.pose, false, target);
-                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter) {
+                } else if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock) {
+                    self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
                         let at = self.cam.to_frame(target.w, target.h, x as f32, y as f32);
@@ -1676,11 +1676,18 @@ impl Session {
             if let Some(b) = self.pinned.and_then(|s| self.game.buildings[s as usize].as_ref()) {
                 self.draw_ghost(&b.pose, true, target);
             }
-            // A building pointed at in the build menu: every one of its kind
-            // marked on the map, sites too (the owner, 2026-11-20).
-            if let Some((r, i)) = hover
-                && let Button::Pick(Tool::Build(kind)) = rows[r][i].1
-            {
+            // A building pointed at in the build menu, or one being placed:
+            // every one of its kind marked on the map, sites too (the owner,
+            // 2026-11-20 and 21).
+            let pointed = hover.and_then(|(r, i)| match rows[r][i].1 {
+                Button::Pick(Tool::Build(kind)) => Some(kind),
+                _ => None,
+            });
+            let placing = match self.tool {
+                Tool::Build(kind) => Some(kind),
+                _ => None,
+            };
+            if let Some(kind) = pointed.or(placing) {
                 for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind && b.line.is_none()) {
                     self.draw_ghost(&b.pose, true, target);
                 }
@@ -1690,7 +1697,7 @@ impl Session {
             for b in self.game.buildings.iter().flatten().filter(|b| !b.built && b.trees) {
                 self.draw_outline(&b.pose, target);
             }
-            // A watched carter: where it set out from, and a dotted line to
+            // A watched villager: where they set out from, and a dotted line to
             // where it is going, both buildings marked.
             if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
                 let building = |i: u16| self.game.buildings.get(i as usize).and_then(|b| b.as_ref());
@@ -1791,21 +1798,16 @@ impl Session {
             }
         }
 
-        // The watched carter's note, at the top left: what it carries, from
-        // where and to where.
+        // The watched villager's note, at the top left, kept up to date: who
+        // they are, what they do and why, what they carry, from where to
+        // where, their cart, home and work (`Game::explain`).
         if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
-            let name = |i: u16| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).map_or("NOWHERE".to_string(), |b| b.kind().name().to_string());
-            let mut lines = vec![if n.cart == 2 { "A HAULER WITH A HORSE CART".to_string() } else { "A HAULER WITH A HAND CART".to_string() }];
-            lines.push(if n.carry > 0 { format!("CARRYING {} {}", n.carry, n.cargo.name()) } else { "EMPTY".to_string() });
-            lines.push(format!("FROM {}", name(n.from)));
-            lines.push(format!("TO {}", name(n.dest)));
-            if n.drop != crate::sim::building::NONE && n.drop != n.dest {
-                lines.push(format!("THEN ON TO {}", name(n.drop)));
-            }
-            lines.push("ESC OR A CLICK ELSEWHERE LETS IT GO".to_string());
+            let mut lines: Vec<String> = self.game.explain(n).iter().flat_map(|l| wrap(l, (fw as i32 / 2).max(160))).collect();
+            lines.push("ESC OR A CLICK ELSEWHERE LETS THEM GO".to_string());
             let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
             let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
-            let (x, y) = (4, TOP_BAR + 4);
+            // (Right of the left-hand buttons, so as not to cover them.)
+            let (x, y) = (side_buttons(fh as i32)[0].0 + art::SIDE_ICON + 10, TOP_BAR + 4);
             art::note_box(ui, x, y, w, h);
             for (k, line) in lines.iter().enumerate() {
                 text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, if k == 0 { INK } else { DIM });
@@ -2188,6 +2190,28 @@ impl Session {
     }
 
     /// A ring of the given radius round a world point.
+    /// A hunter's, forager's or dock's area - the woods or water it works,
+    /// within which others of its kind share what there is: its ring at
+    /// `at` in gold, and the rings of the others of its kind in a paler
+    /// tone, so overlaps show (the owner, 2026-11-20).
+    fn draw_reaches(&self, kind: Kind, at: (f32, f32), frame: &mut Frame) {
+        let (reach, middle): (f32, fn(&crate::sim::building::Building) -> (f32, f32)) = match kind {
+            Kind::Hunter | Kind::Forager => (WOODS_REACH, |b| (b.pose.x, b.pose.y)),
+            Kind::Dock => (DOCK_REACH, |b| b.pose.pier_tip()),
+            _ => return,
+        };
+        // (A dock's reach is from its pier's tip; for the one being placed,
+        // its middle.)
+        for b in self.game.buildings.iter().flatten().filter(|b| b.kind() == kind) {
+            let m = middle(b);
+            if (m.0 - at.0).hypot(m.1 - at.1) > 1.0 && (b.pose.x - at.0).hypot(b.pose.y - at.1) > 1.0 {
+                self.draw_ring(frame, m, reach, [200, 170, 120]);
+            }
+        }
+        let own = self.game.buildings.iter().flatten().find(|b| b.kind() == kind && b.pose.x == at.0 && b.pose.y == at.1).map_or(at, middle);
+        self.draw_ring(frame, own, reach, art::pal::TRIM_LIGHT);
+    }
+
     fn draw_ring(&self, frame: &mut Frame, (x, y): (f32, f32), r: f32, colour: [u8; 3]) {
         let steps = ((r * 7.0 / self.cam.zoom as f32) as i32).max(24);
         for k in 0..steps {
@@ -3057,7 +3081,9 @@ impl Session {
         let full = |have: u32, room: u32| have * 10 >= room * 9;
         let change = |cs: &[Cargo]| cs.iter().map(|&c| g.flow_yesterday[c as usize][0] as i64 - g.flow_yesterday[c as usize][1] as i64).sum::<i64>();
         let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
-        goods.push((TopPic::Good(Cargo::Food as usize), food.0.to_string(), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        // (With the days it lasts the people there are now: the owner, 2026-11-21.)
+        let food_days = food.0 / (g.npcs.len() as u32).max(1);
+        goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days}D)", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));
@@ -3186,15 +3212,17 @@ impl Session {
                     Button::Tab(c) => self.menu == Some(c),
                 };
                 let (w, h) = (layouts[r].width(i), layouts[r].h);
-                // A building the stores cannot pay for, or still locked
-                // (`Game::locked`): grey stone, as the library's disabled buttons.
-                let short = match *button {
-                    Button::Pick(Tool::Build(k)) => k.wood_cost() > g.wood || k.stone_cost() > g.stone || g.locked(k).is_some(),
-                    _ => false,
+                // A building still locked (`Game::locked`): grey stone, as the
+                // library's disabled buttons. One the stores cannot pay for
+                // yet keeps its wood and colours, its name in the warning
+                // colour (the owner, 2026-11-21: tell the two apart).
+                let (locked, short) = match *button {
+                    Button::Pick(Tool::Build(k)) => (g.locked(k).is_some(), k.wood_cost() > g.wood || k.stone_cost() > g.stone),
+                    _ => (false, false),
                 };
-                let tone = if short { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
+                let tone = if locked { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
                 art::button_box(frame, bx, by, w, h, tone);
-                let colour = if short { [0xA8, 0xA4, 0x9C] } else if active { art::pal::TRIM_LIGHT } else { INK };
+                let colour = if locked { [0xA8, 0xA4, 0x9C] } else if short { WARN } else if active { art::pal::TRIM_LIGHT } else { INK };
                 match *button {
                     // Dimmed while the stores cannot pay for it.
                     Button::Pick(tool) => {
@@ -3212,7 +3240,7 @@ impl Session {
                         }
                         // (Clear of the plank's iron band.)
                         text(frame, bx + w - 10 - text_width(key), by + (h - CHAR_H) / 2, key, DIM);
-                        if short {
+                        if locked {
                             frame.rect_blend(bx + 1, by + 1, 15, h - 2, art::pal::STONE, 150);
                         }
                     }
@@ -3328,11 +3356,9 @@ impl Session {
                 "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
-        } else if g.grace_left() > 0 {
-            // One line at a time above the menu: this one only when nothing else has it.
-            let hours = g.grace_left() * 24 / DAY_TICKS as u64 + 1;
-            centred(frame, layout.y - 18, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
         }
+        // (No countdown to the town building on its own: the owner found it
+        // strange, 2026-11-20.)
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
             centred(frame, fh / 2 - 3 * LINE, "THE LAST PEOPLE NEED A HOME", INK);
             centred(frame, fh / 2 - 2 * LINE, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);

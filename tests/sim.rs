@@ -322,6 +322,68 @@ fn hunters_hunt_under_trees_and_not_twice_in_one_spot() {
     }
 }
 
+/// Hunters and foragers do not stack (the owner, 2026-11-20): each hut works
+/// the woods within WOODS_REACH of it, as a dock its water, so huts built
+/// side by side share them - three make well under three times one. A hut
+/// with no woods round it - among fields, grass or houses - brings in
+/// nothing worth having, and none works beyond its reach.
+#[test]
+fn hunters_and_foragers_share_their_woods() {
+    // `clear`: the half-width of the open square round the town.
+    let made = |kind: Kind, huts: usize, clear: i32| -> u32 {
+        let mut world = World::blank(2048);
+        for y in (20..2028).step_by(6) {
+            for x in (20..2028).step_by(6) {
+                if (x as i32 - 1024).abs() > clear || (y as i32 - 1024).abs() > clear {
+                    world.plant(x as f32, y as f32, 4.0);
+                }
+            }
+        }
+        let mut game = Game::with_world(world, 9);
+        game.autonomy = false;
+        game.trader_day = u32::MAX;
+        game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+        for k in 0..8 {
+            game.place_built(pose(Kind::House, 940.0 + k as f32 * 24.0, 940.0, 0.0, 1.0)).unwrap();
+        }
+        let lodges: Vec<u16> = (0..huts).map(|k| game.place_built(pose(kind, 960.0 + k as f32 * 50.0, 1110.0, 0.0, -1.0)).unwrap()).collect();
+        game.npcs.clear();
+        game.add_settlers(24);
+        game.set_stock(Cargo::Wood, 300);
+        let total = |g: &Game| lodges.iter().map(|&l| g.buildings[l as usize].as_ref().unwrap().made[0]).sum::<u32>();
+        let mut first = 0;
+        for day in 0..7 {
+            // Hungry for what they bring, so they keep at it.
+            game.set_stock(Cargo::Food, 40);
+            game.set_stock(Cargo::Meat, 0);
+            game.set_stock(Cargo::Bread, 0);
+            game.set_stock(Cargo::Fish, 0);
+            run(&mut game, DAY_TICKS);
+            if day == 2 {
+                first = total(&game);
+            }
+            for &l in &lodges {
+                let b = game.buildings[l as usize].as_ref().unwrap();
+                for &(x, y) in &b.trail {
+                    let d = (x as f32 - b.pose.x).hypot(y as f32 - b.pose.y);
+                    assert!(d <= WOODS_REACH + 2.0, "{kind:?} worked at {x},{y}, {d:.0} px from its hut");
+                }
+            }
+        }
+        // The last four days: once the woods' first plenty is taken.
+        total(&game) - first
+    };
+    for kind in [Kind::Hunter, Kind::Forager] {
+        let one = made(kind, 1, 160);
+        let three = made(kind, 3, 160);
+        let open = made(kind, 1, 400);
+        println!("{kind:?}: one {one}, three side by side {three}, one in the open {open}");
+        assert!(one >= 100, "{kind:?}: one hut by the woods should bring in plenty ({one})");
+        assert!(three * 10 <= one * 22, "{kind:?}: three side by side should share the woods ({three} against {one})");
+        assert!(open * 10 <= one, "{kind:?}: a hut in the open should find little ({open} against {one})");
+    }
+}
+
 /// Villagers put town buildings where they belong: industry by industry -
 /// the first out toward the woodcutter its goods come from - the armory by
 /// the industry, food trades and barns by the farms and houses; never out
@@ -794,7 +856,9 @@ fn boats_fish_far_out() {
 }
 
 /// A new village does not all crowd round the hall: some settlers start on
-/// houses, a fire pit and a woodcutter's, and no more than a quarter fell trees.
+/// houses, a fire pit and a woodcutter's. (No more than a quarter felled
+/// trees until 2026-11-20, when the owner lifted the cap for free hands with
+/// nothing else to do.)
 #[test]
 fn settlers_spread_out_at_the_start() {
     let mut world = World::blank(512);
@@ -817,7 +881,6 @@ fn settlers_spread_out_at_the_start() {
     let others = game.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::FirePit | Kind::Woodcutter)).count();
     assert!(others >= 3, "the settlers should have marked out houses, a fire pit and a woodcutter's ({others})");
     assert!(elsewhere > 0, "some settlers should build something besides the hall");
-    assert!(most_fellers <= (most_people / 4).max(4), "at most a quarter should fell trees ({most_fellers} of {most_people})");
 }
 
 /// Two farms side by side share the land between them, each sowing what lies
@@ -7601,4 +7664,109 @@ fn the_player_caps_a_workplace() {
     let jobs = b.kind().jobs();
     game.apply(Command::Staff(i, Some(jobs))).unwrap();
     assert_eq!(game.buildings[i as usize].as_ref().unwrap().staff, None);
+}
+
+/// A villager clicked on says what they do and why (owner, 2026-11-20):
+/// free hands with a site to build say they build it, as the nearest site
+/// needing hands; with nothing to do, they say why - no site, no load, and
+/// the wood and stone the town wants already in store.
+#[test]
+fn a_villager_says_what_they_do_and_why() {
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 180.0, 0.0, 1.0)).unwrap();
+    }
+    game.npcs.clear();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 500);
+    game.set_stock(Cargo::Stone, 500);
+    game.place(pose(Kind::FirePit, 256.0, 340.0, 0.0, -1.0)).unwrap();
+    let says = |game: &Game, words: &str| game.npcs.iter().any(|n| game.explain(n).join("\n").contains(words));
+    let mut building = false;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if says(&game, "BUILDING THE FIRE PIT") && says(&game, "A SITE NEEDING HANDS") {
+            building = true;
+            break;
+        }
+    }
+    assert!(building, "a builder says what and why");
+    // Built, and nothing more to do: they stand about, and say why.
+    let mut idle = false;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        if game.sites.is_empty() && says(&game, "STANDING ABOUT") && says(&game, "NO SITE TO BUILD") && says(&game, "NO FELLING NEEDED") {
+            idle = true;
+            break;
+        }
+    }
+    assert!(idle, "an idle villager says why: {:?}", game.npcs.iter().map(|n| game.explain(n)).collect::<Vec<_>>());
+}
+
+/// Stores full of wood, and logs waiting at the forester's hut with no room
+/// for them: the villagers mark out a new store that keeps wood (a barn
+/// holds the most of it) by the hut (owner, 2026-11-20: "if there are no
+/// empty places, new storage is needed").
+#[test]
+fn full_stores_get_a_new_store() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [160.0, 200.0, 310.0, 350.0] {
+        game.place_built(pose(Kind::House, 120.0, y, 1.0, 0.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 290.0, 256.0, -1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 400);
+    let cap = game.capacity(Cargo::Wood);
+    game.set_stock(Cargo::Wood, cap);
+    game.buildings[hut as usize].as_mut().unwrap().stored = 4 * SLOT_UNITS;
+    // Barns and yards by the hut (the hall's own two yards stand by the hall).
+    let yards = |g: &Game| g.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::StorageYard | Kind::Warehouse) && (b.pose.x - 290.0).hypot(b.pose.y - 256.0) < 150.0).count();
+    let before = yards(&game);
+    game.settlers_due = -1000.0;
+    game.autonomy = true;
+    // (Kept full, hour by hour: the town spends wood on its own sites too.)
+    for _ in 0..3 * 24 {
+        let cap = game.capacity(Cargo::Wood);
+        game.set_stock(Cargo::Wood, cap);
+        game.buildings[hut as usize].as_mut().unwrap().stored = 4 * SLOT_UNITS;
+        run(&mut game, DAY_TICKS / 24);
+    }
+    assert!(yards(&game) > before, "a new store for the wood: {} -> {}", before, yards(&game));
+}
+
+/// Free hands at the hall with no tree in its reach, and wood wanted: they
+/// walk to a forester's hut with trees in reach and fell there - no cap on
+/// how many (owner, 2026-11-20: "why do they not cut ... cutting down trees
+/// if needed").
+#[test]
+fn free_hands_walk_to_trees_out_of_the_halls_reach() {
+    let mut world = World::blank(2048);
+    for y in (900..1150).step_by(6) {
+        for x in (1750..1900).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 12);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 150.0, 1024.0, 1.0, 0.0)).unwrap();
+    for y in [940.0, 980.0, 1070.0, 1110.0] {
+        game.place_built(pose(Kind::House, 80.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Woodcutter, 1450.0, 1024.0, 1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 0);
+    let mut most = 0;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        let felling = game.npcs.iter().filter(|n| n.job == NONE && matches!(n.state, State::ToSpot | State::Chop | State::Buck)).count();
+        most = most.max(felling);
+    }
+    assert!(most >= 3, "free hands should fell by the hut: at most {most} at once");
 }

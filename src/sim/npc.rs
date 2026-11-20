@@ -384,6 +384,12 @@ pub struct Npc {
     /// The dead being carried to a graveyard: by a gravedigger, one at a
     /// time; on a hauler's cart, as many as it holds.
     pub corpses: u8,
+    /// Why they do what they do: the last choice made, and the errand taken
+    /// on (`explain.rs`). Not saved: made again at the next choice.
+    #[serde(skip)]
+    pub reason: super::explain::Reason,
+    #[serde(skip)]
+    pub errand: super::explain::Errand,
 }
 
 impl Npc {
@@ -439,6 +445,8 @@ impl Npc {
             home_load: false,
             chore_day: u32::MAX,
             corpses: 0,
+            reason: Default::default(),
+            errand: Default::default(),
         }
     }
 
@@ -1779,13 +1787,14 @@ impl Game {
             && !dedicated
             && let Some(from) = self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y))
         {
-            // At most a quarter of the village fells trees at once; the rest
-            // build, fetch and carry.
             // Trees first, then food if it is short, then loose stones lying
-            // about while the stores have room for them: whichever is found.
-            let felling = self.fellers < (self.pop as usize / 4).max(4);
+            // about: wood and stone while the stores have room for them, up
+            // to twice what the plan wants (`odd_job_aim`). No cap on how
+            // many fell (owner, 2026-11-20): sites and loads came first.
+            let wood_wanted = self.wood < self.odd_job_aim(Cargo::Wood);
+            let stone_wanted = self.stone < self.odd_job_aim(Cargo::Stone);
             let mut pick = None;
-            if self.wood_wanted() && felling {
+            if wood_wanted {
                 pick = self.find_tree(from, n.at, true).map(|spot| (spot, State::ToSpot));
             }
             if pick.is_none() && self.edible() < self.pop as u32 * FOOD_SHORT_DAYS {
@@ -1794,14 +1803,32 @@ impl Game {
             if pick.is_none() && self.hay_short() {
                 pick = self.find_grass(from).map(|spot| (spot, State::ToMow));
             }
-            if pick.is_none() && self.stock(Cargo::Stone) < self.target(plan::Aim::Good(Cargo::Stone)) {
+            if pick.is_none() && stone_wanted {
                 pick = self.find_stones(from, n.at).map(|spot| (spot, State::ToStones));
             }
             if let Some((spot, state)) = pick
                 && self.route_spot(n, n.at, spot)
             {
                 n.state = state;
+                n.reason = match state {
+                    State::ToSpot => super::explain::Reason::Fell,
+                    State::ToForage => super::explain::Reason::Forage,
+                    State::ToMow => super::explain::Reason::Mow,
+                    _ => super::explain::Reason::Stones,
+                };
                 self.fellers += (state == State::ToSpot) as usize;
+                return;
+            }
+            // Nothing in reach of the hub they stand at (the middle of a
+            // grown town is cleared): to the hall, or a forester's hut, with
+            // trees or stones in reach of it - walked to first, nothing jumps.
+            if pick.is_none()
+                && (wood_wanted || stone_wanted)
+                && let Some((hub, reason)) = self.odd_job_hub(n.at, wood_wanted, stone_wanted)
+                && self.route_hub(n, hub)
+            {
+                n.state = State::ToStore;
+                n.reason = reason;
                 return;
             }
         }
@@ -1832,42 +1859,58 @@ impl Game {
             && n.at != n.job
             && self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stored < SLOTS_FULL);
         let want = if let Some(shed) = cart_back {
+            n.reason = super::explain::Reason::CartBack;
             Want::Hub(shed, if n.mine_cart != NONE { State::ToWork } else { State::ToStore })
         } else if game_home || logs_home {
+            n.reason = if game_home { super::explain::Reason::GameHome } else { super::explain::Reason::LogsHome };
             Want::Hub(n.job, State::ToWork)
         } else { match phase {
             Phase::Day => {
                 // A hauler carries a load on to where it is wanted. Else, to a
                 // store: with a load, or for a sack the workshop is out of.
                 if n.carry > 0 && n.drop != NONE {
+                    n.reason = super::explain::Reason::CarryOn;
                     Want::Hub(n.drop, State::ToStore)
                 } else if (n.carry > 0 && !hauling) || (working && short) {
                     // To a store with room for what is carried, or holding what is wanted.
                     match fetch.filter(|_| n.carry == 0 && working && short) {
                         // Where it is: a store, or the kiln or mine yard it waits at.
-                        Some(from) => Want::Hub(self.nearest_source(n, from).unwrap_or(hall), State::ToStore),
-                        None => Want::Hub(self.nearest_store(n, hall, Need::Room(n.cargo)), State::ToStore),
+                        Some(from) => {
+                            n.reason = super::explain::Reason::FetchInput;
+                            Want::Hub(self.nearest_source(n, from).unwrap_or(hall), State::ToStore)
+                        }
+                        None => {
+                            n.reason = super::explain::Reason::Deliver;
+                            Want::Hub(self.nearest_store(n, hall, Need::Room(n.cargo)), State::ToStore)
+                        }
                     }
                 } else if working {
+                    n.reason = super::explain::Reason::ToWork;
                     Want::Hub(n.job, State::ToWork)
                 } else if guard && !night_duty {
+                    n.reason = super::explain::Reason::Rounds;
                     Want::Loiter(self.rounds(n, hall, false))
                 } else if resting {
+                    n.reason = super::explain::Reason::NightRest;
                     Want::Home
                 } else if let Some(shed) = (dedicated && n.cart == 0 && n.at != n.job).then(|| self.cart_for(n)).flatten() {
                     // A logistics hauler sets out with a cart from the center
                     // - or, with none there, a hand cart left at another store.
+                    n.reason = super::explain::Reason::GetCart;
                     Want::Hub(shed, State::ToStore)
                 } else if errand != NONE {
                     let built = self.buildings[errand as usize].as_ref().is_some_and(|b| b.built);
                     // (A roof to put on is building too.)
                     let roofing = self.buildings[errand as usize].as_ref().is_some_and(|b| b.roofing && b.kind().is_home());
+                    n.reason = super::explain::Reason::Errand;
                     Want::Hub(errand, if built && !roofing { State::ToFetch } else { State::ToBuild })
                 } else if dedicated {
                     // Nothing to haul: waiting at the center.
+                    n.reason = super::explain::Reason::HaulerWaits;
                     Want::Loiter(n.job)
                 } else {
                     // Nothing to do: to the fire - or, for some, the market near by.
+                    n.reason = super::explain::Reason::NothingToDo;
                     Want::Loiter(self.nearest_market(n).filter(|_| n.id % 3 == 1).unwrap_or(own_fire))
                 }
             }
@@ -1878,47 +1921,66 @@ impl Game {
                 // what was gathered; for supper, home if the pantry has food,
                 // else to the market near by if it has, else to a store; and
                 // then, if the house wants fuel or food, to a store for it.
-                if (n.home_load && n.carry > 0) || self.food_home(n, day) {
+                if n.home_load && n.carry > 0 {
+                    n.reason = super::explain::Reason::HomeLoad;
+                    Want::Home
+                } else if self.food_home(n, day) {
+                    n.reason = super::explain::Reason::FoodHome;
                     Want::Home
                 } else if n.carry > 0 && n.drop != NONE {
+                    n.reason = super::explain::Reason::CarryOn;
                     Want::Hub(n.drop, State::ToStore)
                 } else if n.carry > 0 {
+                    n.reason = super::explain::Reason::Deliver;
                     Want::Hub(self.nearest_store(n, hall, Need::Room(n.cargo)), State::ToStore)
                 } else if n.fed_day != day && self.pantry(n.home) > 0 && n.state != State::Play {
                     // (A child out at play has no way home but by the hall,
                     // and goes to the market for supper, as ever.)
+                    n.reason = super::explain::Reason::SupperHome;
                     Want::Home
                 } else if n.fed_day != day {
                     let market = self.nearest_market(n).filter(|&m| self.buildings[m as usize].as_ref().is_some_and(|b| Game::market_food(b) > 0));
+                    n.reason = super::explain::Reason::SupperOut;
                     Want::Hub(market.unwrap_or_else(|| self.nearest_store(n, hall, Need::Food)), State::ToStore)
                 } else if self.needs_fuel(n, day) {
+                    n.reason = super::explain::Reason::Fuel;
                     Want::Hub(self.nearest_store(n, hall, Need::Fuel), State::ToStore)
                 } else if self.needs_clothes(n, day) {
+                    n.reason = super::explain::Reason::Clothes;
                     Want::Hub(self.nearest_store(n, hall, Need::Clothes), State::ToStore)
                 } else if self.needs_pottery(n, day) {
+                    n.reason = super::explain::Reason::Pottery;
                     Want::Hub(self.nearest_store(n, hall, Need::Pottery), State::ToStore)
                 } else if self.pantry_room(n, day).is_some() {
+                    n.reason = super::explain::Reason::Pantry;
                     Want::Hub(self.nearest_store(n, hall, Need::Food), State::ToStore)
                 } else if ((n.pit != NONE || tavern.is_some()) && adult) || n.home == NONE {
+                    n.reason = super::explain::Reason::EveningFire;
                     Want::Loiter(fire)
                 } else {
                     // Children go straight back to their play.
+                    n.reason = super::explain::Reason::ChildHome;
                     Want::Home
                 }
             }
             Phase::Night => {
                 if night_duty {
+                    n.reason = super::explain::Reason::NightDuty;
                     Want::Loiter(self.rounds(n, hall, true))
                 } else if n.home != NONE {
+                    n.reason = super::explain::Reason::Bed;
                     Want::Home
                 } else if let Some(t) = self.tent_for(n) {
                     // No roof of their own: their tent, in a tent city.
+                    n.reason = super::explain::Reason::Tent;
                     Want::Tent(t)
                 } else if self.clock.season() == WINTER {
                     // No roof of their own: on a winter night, in out of the
                     // cold - the tavern, or else the town hall.
+                    n.reason = super::explain::Reason::WinterShelter;
                     Want::Loiter(self.taverns.first().copied().unwrap_or(hall))
                 } else {
+                    n.reason = super::explain::Reason::NightFire;
                     Want::Loiter(fire)
                 }
             }
@@ -2029,6 +2091,37 @@ impl Game {
         self.wood < self.target(plan::Aim::Good(Cargo::Wood))
     }
 
+    /// How much of wood or stone the free hands gather up to: twice what the
+    /// plan wants, while the stores have room (owner, 2026-11-20).
+    pub(super) fn odd_job_aim(&self, c: Cargo) -> u32 {
+        (2 * self.target(plan::Aim::Good(c))).min(self.capacity(c))
+    }
+
+    /// A hub other than `at` from which a free hand can find a tree (or
+    /// loose stones) to gather: the hall, else the nearest forester's hut
+    /// with one in reach - and why they go there.
+    fn odd_job_hub(&mut self, at: u16, wood: bool, stone: bool) -> Option<(u16, super::explain::Reason)> {
+        let pos = |g: &Game, i: u16| g.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| b.built).map(|b| (b.pose.x, b.pose.y));
+        let here = pos(self, at)?;
+        let mut hubs: Vec<u16> = self.hall.into_iter().collect();
+        let mut huts: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| self.kind_of(i) == Some(Kind::Woodcutter)).collect();
+        huts.sort_by(|&a, &b| {
+            let d = |i: u16| pos(self, i).map_or(f32::MAX, |p| (p.0 - here.0).hypot(p.1 - here.1));
+            d(a).total_cmp(&d(b))
+        });
+        hubs.extend(huts.into_iter().take(2));
+        for hub in hubs.into_iter().filter(|&h| h != at) {
+            let Some(from) = pos(self, hub) else { continue };
+            if wood && self.find_tree(from, hub, true).is_some() {
+                return Some((hub, super::explain::Reason::Fell));
+            }
+            if stone && self.find_stones(from, hub).is_some() {
+                return Some((hub, super::explain::Reason::Stones));
+            }
+        }
+        None
+    }
+
     /// The errand this villager should run: the one already taken on, or else
     /// the nearest site that needs hands, or else the nearest building with a
     /// load waiting that a store has room for. NONE if there is nothing to do.
@@ -2073,16 +2166,17 @@ impl Game {
         }
         let (mut best, mut best_d) = (NONE, f32::MAX);
         let mut haul = None;
+        let mut why = super::explain::Errand::None;
         // (Nothing nearer can beat a starred site's call.)
         if let Some((to, load)) = star {
-            (best, best_d, haul) = (to, -1.0, load);
+            (best, best_d, haul, why) = (to, -1.0, load, super::explain::Errand::Star);
         }
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         // A crew with nothing to do carries out what its own workplace has
         // made before it looks for other work.
         let own = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).filter(|b| b.built);
         if best == NONE && own.is_some_and(|b| self.waiting(b).map_or(0, |(_, amount)| amount / SLOT_UNITS) > b.builders) {
-            (best, best_d) = (n.job, 0.0);
+            (best, best_d, why) = (n.job, 0.0, super::explain::Errand::OwnOutput);
         }
         // A workplace or a site that has run out of what it works with comes
         // before any building: the nearest urgent load into one.
@@ -2097,7 +2191,7 @@ impl Game {
             let into_work = |h: &Haul| h.urgent && h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| !b.kind().is_store() && (!b.kind().is_home() || !b.built) && b.kind() != Kind::Market);
             let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b), worth(h)));
             if let Some((k, from, d, _)) = self.hauls.iter().enumerate().filter(|(_, h)| into_work(h)).filter_map(from).max_by(|a, b| a.3.total_cmp(&b.3)) {
-                (best, best_d, haul) = (from, d, Some(k));
+                (best, best_d, haul, why) = (from, d, Some(k), super::explain::Errand::UrgentInto);
             }
         }
         for &s in self.sites.iter().filter(|_| haul.is_none() && !dedicated) {
@@ -2116,7 +2210,7 @@ impl Game {
                 dist2(b)
             };
             if b.builders < b.kind().max_builders() && d < best_d && (b.trees || self.can_build(s)) && self.safe_to_build(s) {
-                (best, best_d) = (s, d);
+                (best, best_d, why) = (s, d, super::explain::Errand::Build);
             }
         }
         // A house earning its new roof, the wood for it there: a roofer, one
@@ -2124,7 +2218,7 @@ impl Game {
         for &h in self.roofs.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings.get(h as usize).and_then(|b| b.as_ref()) else { continue };
             if b.roofing && b.builders == 0 && super::content::next_roof(b.tier).is_some_and(|(c, k)| b.goods[c as usize] >= k) && dist2(b) < best_d {
-                (best, best_d) = (h, dist2(b));
+                (best, best_d, why) = (h, dist2(b), super::explain::Errand::Roof);
             }
         }
         // Else the nearest load to carry: from a workplace to a store, or an
@@ -2140,11 +2234,11 @@ impl Game {
                 // One carrier per load waiting.
                 let loads = self.waiting(b).map_or(0, |(_, amount)| amount / SLOT_UNITS);
                 if loads > b.builders && dist2(b) < best_d {
-                    (best, best_d) = (p, dist2(b));
+                    (best, best_d, why) = (p, dist2(b), super::explain::Errand::Pickup);
                 }
             }
             if let Some((k, from, _)) = nearest_haul(true, best_d * 16.0) {
-                (best, haul) = (from, Some(k));
+                (best, haul, why) = (from, Some(k), super::explain::Errand::UrgentHaul);
             }
         }
         // Else any other load of the haulers'.
@@ -2152,8 +2246,9 @@ impl Game {
             && loads
             && let Some((k, from, _)) = nearest_haul(false, f32::MAX)
         {
-            (best, haul) = (from, Some(k));
+            (best, haul, why) = (from, Some(k), super::explain::Errand::Haul);
         }
+        n.errand = why;
         if let Some(h) = haul.map(|k| &mut self.hauls[k]) {
             // A cart takes several loads at once.
             h.loads -= (n.capacity() / CARRY_MAX as u32).min(h.loads as u32) as u8;

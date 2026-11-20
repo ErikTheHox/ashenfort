@@ -28,6 +28,7 @@ pub mod plan;
 pub mod score;
 mod wild;
 pub mod why;
+pub mod explain;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -1857,7 +1858,18 @@ impl Game {
                     }
                 };
                 let exit = off.into_iter().find(clear).unwrap_or(door_px);
+                // (One in camp drifts off it and stays in camp: a tent pitched
+                // in the trader's ring sent its people off before their
+                // ground was cleared.)
+                if n.state == State::Camp {
+                    (n.tx, n.ty) = exit;
+                    continue;
+                }
                 (n.path, n.next, n.dest, n.at, n.state) = (vec![exit], 0, NONE, NONE, State::ToStore);
+                continue;
+            }
+            // (One in camp walks nowhere: no way of theirs is blocked.)
+            if n.state == State::Camp {
                 continue;
             }
             let mut from = (n.x, n.y);

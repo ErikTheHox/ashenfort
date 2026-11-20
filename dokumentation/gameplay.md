@@ -331,8 +331,8 @@ Each kind has its own outline so it can be recognised at a glance.
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 0 | 8 | Where the bucket lines draw when a fire breaks out. Nobody keeps it and nobody needs its water (since 2026-11-20). |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
 | Forester | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 0 | Fells trees, as far away as it takes, and replants; chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
-| Forager | `U` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods for mushrooms, berries and roots (food); not in winter, when there is nothing to gather |
-| Hunter's lodge | `9` | A log cabin under shingles, a frame of hides stretched to dry beside it, and by the door a rack of meat smoking over a low fire | 2 | 10 | Its hunters range far out after small game, all year: 3 meat a kill, and a hide from about every other kill. They carry their kills home to the lodge, where the meat and hides wait for the haulers, and stop while 36 meat waits there |
+| Forager | `U` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods within 250 px of the hut for mushrooms, berries and roots (food); not in winter, when there is nothing to gather. They grow only under trees, so a hut among fields, grass or houses finds little or nothing. Huts whose 250 px areas overlap share what grows there, as docks share their water: a second hut beside the first adds little (the owner, 2026-11-20). Placing one, or pointing at one, shows its area as a gold ring, and the other foragers' areas paler |
+| Hunter's lodge | `9` | A log cabin under shingles, a frame of hides stretched to dry beside it, and by the door a rack of meat smoking over a low fire | 2 | 10 | Its hunters hunt within 250 px of the lodge, all year, under trees only: game lives in the woods, so a lodge among fields, grass or houses brings in little or nothing, and lodges whose areas overlap share the game (the owner, 2026-11-20: hunters do not stack; three side by side make about 1.25 times one). Placing one, or pointing at one, shows its area as a gold ring, and the other lodges' areas paler (a fishery likewise, 200 px round its pier's tip). Small game: 3 meat a kill, and a hide from about every other kill. They carry their kills home to the lodge, where the meat and hides wait for the haulers, and stop while 36 meat waits there |
 | Stone mine | `/` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
 | Coal mine | `C` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs coal at a coal node, three times as fast as a stone or iron mine digs. Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
 | Iron mine | `I` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs iron ore at an iron node, for the smelter Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
@@ -380,7 +380,7 @@ places its people have worked lately.
 ### What the villagers do on their own
 
 For the first two days after the town hall is marked they build only what you mark, so there
-is time to lay the village out; a line above the build menu counts down the hours.
+is time to lay the village out (no countdown on screen since 2026-11-20).
 
 One site at a time, never more than eight open and one more for every 20 people (since
 2026-11-19: 16 at 160 people; before, eight whatever the size), yours first, and nothing is
@@ -400,6 +400,7 @@ the town may have open. In order of urgency:
 | Other people working more than 240 px from any store (not at a drain mill: its crew is there for a while only, since 2026-11-18) | A small barn by the workplaces, beside a path, on the same bank (never across water from what it serves) |
 | A workplace (not a farm, market, well, graveyard or drain mill) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
 | Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
+| A good's stores nine tenths full, or a load of it waiting at its maker with no room for it (since 2026-11-20) | The store that holds the most of it - a storage yard (stone, coal, ore) or a barn (wood, food, the rest) - beside its makers, else in town; one of a kind at a time |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
@@ -445,9 +446,15 @@ lodges and mines, farms, docks and the graveyard; the yards and small barns by f
 smelter by its iron mine. Villagers build storage yards only by far-off work, so in the town only
 the armory joins the industry.
 
-Nobody with free hands sits idle: while the stores have room for wood they fell the nearest
-trees - at most a quarter of the village at once, so the rest build, fetch and carry - with
-less than ten days of food per head they go foraging, and failing both they pick up loose stones.
+Nobody with free hands sits idle: with no site to build and no load to carry, they fell the
+nearest trees while the stores have room for wood (up to twice the plan's aim for it), with less
+than ten days of food per head they go foraging, and failing both they pick up loose stones (up
+to twice the aim for stone). Since 2026-11-20 (the owner's) there is no cap on how many fell -
+sites and loads always come first - and with no tree or stones in reach of the fire or hall they
+stand at (the middle of a grown town is cleared), they walk to the town hall, or the nearest
+forester's hut, that has some in reach, and gather there. (Before: at most a quarter of the
+village felled, and only up to the aim, from where they stood - in a grown town dozens stood
+about with wood short.) Clicking one standing about says why there is nothing for them.
 
 A new village does not all crowd round the hall. Once the settlers know the lie of the land
 (about a sixth of the first day), they mark out a start beside it on their own - two houses, a
@@ -622,8 +629,8 @@ Those not wanted are let go, the one living furthest from the work first, and be
 (hauling, building, felling) - and the first the garrisons recruit. Any other workplace (a mill,
 a bakery, a smithy and so on) lets its people go once it has had nothing to do for a whole day,
 and takes people on again as soon as there is work. Farms keep their seasons. Free hands fell
-trees only while the town holds less wood than its target, and pick up loose stones only while it
-holds less stone than its target. In a village built by the headless `ui` scenario, after twelve
+trees only while the town holds less wood than twice its target (and the stores have room), and
+pick up loose stones likewise (only up to the target before 2026-11-20). In a village built by the headless `ui` scenario, after twelve
 days 34 of 94 villagers are free (21 of 97 before), with wood at 450 against a target of about 376
 (751 before).
 
@@ -1332,6 +1339,19 @@ Clicking any villager in sight draws the same lines from them to their home's do
 workplace's door (none for what they lack). The lines follow the people as they move; a second
 click on the same building, a click on open ground, or `Esc` clears them. (They replace the
 green house-to-work lines of 2026-11-18.)
+
+**Why a villager does what they do** (2026-11-20, the owner's): clicking any villager also opens
+a note at the top left, kept up to date as they go, till `Esc` or a click elsewhere: who they are
+(their trade, a hauler or a temporary one, a guard, a free hand with no job, a child, a
+traveller); what they are doing; why - the choice behind it, with the places and figures (a load
+for the barn because it has run out of wood, a site needing hands, felling because wood is 120 of
+225 wanted, supper out because the pantry is empty, sheltering for a winter night with no house);
+what they carry; the next stop on their way and where they came from; their cart, and why they
+have it (a hauler takes one from the logistics center, a horse cart when a fed horse is there;
+anyone fetching from a store takes one there and takes it back once the load is in; a mine's or
+forester's own cart); and their home and work. A free hand standing about says why there is
+nothing to do: no site, no load, every site manned, haulers waiting for loads, and the wood,
+food and stone the town wants already in store.
 
 A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:

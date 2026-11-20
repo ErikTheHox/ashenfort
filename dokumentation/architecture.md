@@ -698,7 +698,16 @@ sweep begins. Woodcutters, foragers and hunters go out into the wild
 (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game and forage are
 counted per 128-pixel square of forest (`Game::game`, `Game::forage`), and a forager or hunter
 heads for the nearest square that has any of its own (`find_forage`, `hunting` picks which), then
-roams to the best of the squares around (`roam`). A hunter's spots are points under trees
+roams to the best of the squares around (`roam`). Since 2026-11-20 both keep to their hut's woods:
+`woods_area` (the hut and `WOODS_REACH`, 250 px) bounds `find_forage`, `roam` and
+`spot_under_trees` for workers of a hunter's or forager's own hut (free hands gathering for a
+store still go as far as its field reaches), so huts whose areas overlap share the game and forage
+there, as docks share their water, and settlers found one no nearer another of its kind than
+`WOODS_APART`. Game and forage grow only by `forest_share`, so a hut among fields, grass or houses
+finds nothing; `GAME_REGROWTH` (1.25) and `FORAGE_REGROWTH` (2.5) were raised so a lone hut by the
+woods makes what it did when it roamed 1,500 px. `Session::draw_reaches` rings the area of the
+hunter, forager or dock being placed or pointed at, and paler those of the others of its kind.
+A hunter's spots are points under trees
 (`spot_under_trees`) at least `HUNT_SPACING` from every spot on its lodge's list
 (`Building::trail`, the last `TRAIL_LENGTH`); each goes on the list the moment it is picked
 (`claim_hunt`, in `start_work` and `forage`), so the lodge's two hunters, picking one after the
@@ -1554,3 +1563,28 @@ feed the stores hold most of, and a hauler's load of any of them is set down the
 (Found with the locks: in `claim_errand` an urgent load into a house's site now counts as urgent
 work like any other site's - before, homes were left out of it, and in the whole-town test a far
 house site waited a whole day for wood while nearer loads went first.)
+
+## Why a villager does what they do (`sim/explain.rs`, 2026-11-20)
+
+Each choice a villager makes in `step_npc` (the day's, evening's and night's wants, the jobless's
+odd jobs) sets `Npc::reason`, and `claim_errand` sets `Npc::errand` to which errand it took (a
+starred site, its own workplace's output, an urgent load into a workplace, a site, a roof, a
+pickup, an urgent or plain haul). Neither is saved: a loaded game fills them in at the next
+choice. `Game::explain(npc)` puts them into lines - interruptions (fleeing, the bucket line,
+talk, a break, no way found) by their state, a trade's own work by state and job, the rest by the
+reason, with names and figures from the game; `idle_why` lists why a free hand has nothing to
+do. The UI's watched villager (`Session::watched`, any villager clicked) shows them as a note.
+
+## Free hands and full stores (2026-11-20)
+
+A free hand's odd jobs (`step_npc`, after `claim_errand` finds nothing): wood and stone while
+the stock is under `Game::odd_job_aim` (twice the plan's target, at most the stores' capacity),
+food while short, hay while short; no cap on fellers. `find_tree`/`find_stones` look only within
+the field of the hub they stand at; when nothing is found there, `odd_job_hub` tries the hall and
+the two nearest forester's huts, and they walk to the first with some in reach (`ToStore`,
+`Npc::reason` Fell or Stones) and pick from there on arrival - no jump. `settle`'s
+`store_wanted` finds the first good, in `Cargo` order, whose stores are nine tenths full or that
+waits at a maker with no room, and founds the store kind that holds the most of it beside its
+makers (`afford` keeps it to one site of a kind at a time). And a building placed where people
+are camped (`State::Camp`) moves them off its footprint without breaking their camp: a tent
+pitched in the trader's ring had sent its people on before their ground was cleared.

@@ -2598,11 +2598,50 @@ Answered:
 Answered:
   Town stall: Fix the hauling gap (Recommended)
 
+2026-11-20 19:45 UTC
+Try to figure out why u have 43 idle worker in a game. and only 100 wood, why does they not cut, why do they not carry. they should be able to do all these task withut any building or prompt. carrying resouces to any work site, cutting down trees if needed, schopping plain stones if needed.
+
 2026-11-20 19:49 UTC
  Somtimes when placing houses they rotate like 90 deg, but id did not mean to. it happens afeter placing a house. try to find this bug
 
 2026-11-20 19:49 UTC
 (Asked: apply the fix - drag measured on screen, a larger threshold, a regression test?) Yes, as proposed (Recommended)
+
+2026-11-20 20:05 UTC
+When i click on an NPC i want to know why he is dowing what he is doing. moveing materials to ... returning home after work. why does he have a fucking horse carage. anything that you think can be good to explain why this movment is happening for any npc would be wanted
+
+2026-11-20 20:06 UTC
+sorry tried to canvel my text again, and killed you. plesase start agaibn
+
+2026-11-20 20:10 UTC
+Answered:
+  Display: Pinned note, live (Recommended)
+  Content: Full (Recommended)
+  Idle work: After the NPC note (Recommended)
+
+2026-11-20 20:40 UTC
+Answered:
+  Search reach: Whole town reach (Recommended)
+  Felling cap: No cap for the idle (Recommended)
+  If needed: While stores have room (Recommended)
+  New storage: When a good is full (Recommended)
+
+2026-11-20 20:20 UTC
+Then check idle npc wh dont the move items when storages are full. are there not empyt places then new storage places are needed to be created! check do tests for it
+2026-11-20 20:45 UTC
+Hnters & gatherers should not be stackable! test and check how it works now! they need to be "caped" like the fishing dock by area of there overlaps
+
+2026-11-20 20:55 UTC
+Answered:
+  Work area: 250 px (Recommended)
+  Output: Keep a lone hut's output (Recommended)
+  Show area: Yes, rings (Recommended)
+
+2026-11-20 20:58 UTC
+Hunter shall have lower output on farmlands, gras lands, city areas
+
+2026-11-20 20:58 UTC
+smae for gatherers
 
 == What came of it: pull requests merged into main ==
 
@@ -2833,6 +2872,12 @@ Answered:
 2026-11-20 19:35 UTC  PR #227: Saw for building, softer; bridge sites can be starred
 2026-11-20 19:39 UTC  PR #228: Locked buildings until what they need stands; pigs eat any food but meat
 2026-11-20 19:46 UTC  PR #229: The trader stays four days, its people with it
+2026-11-20 19:53 UTC  PR #232: People keep to the roads there are; roads no longer straighten themselves
 2026-11-20 19:54 UTC  PR #231: A click does not turn a house: drag-aim only on a real drag of the mouse
 2026-11-20 19:55 UTC  PR #233: Menu hover marks buildings; food lasts N days
 2026-11-20 20:02 UTC  PR #234: The tannery tans every hide while there is room for the leather
+2026-11-20 20:10 UTC  PR #235: A clicked villager says what they do and why
+2026-11-20 21:03 UTC  PR #237: Free hands fell and gather from the whole town; full stores get a new store
+2026-11-20 23:05 UTC  PR #238: Drop the auto-building countdown line
+2026-11-20 23:15 UTC  PR #239: Menu: locked vs short of goods
+2026-11-20 23:23 UTC  PR #240: Marks while placing; food days in top bar
