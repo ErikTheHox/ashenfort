@@ -37,10 +37,11 @@ with your session's id while you work on it, and strike it through (with the PR)
     standing house.~~ (2026-11-20)
 19. ~~**Water and wells:** water no longer a good, and nobody works at a well - a strange building,
     little used.~~ (2026-11-20)
-20. **The menus** as the owner's mock-up (2026-11-19): top bar of goods plaques, play/speed/date
+20. ~~**The menus** as the owner's mock-up (2026-11-19): top bar of goods plaques, play/speed/date
     and settings top right, the build menu as wide tabs at the bottom (Homes, Food, Industry,
     Storage, Town, Arms, Military), small square buttons (map, statistics, world, help) at the
-    left, a framed minimap bottom right.
+    left, a framed minimap bottom right.~~ (2026-11-20: the planks drawn in code - smooth dark wood, rivets, gold when chosen; tabs
+    with PixelLab pictures above their names; left buttons; minimap; gear)
 21. ~~**Hay:** too little, even with several farms - find why and fix.~~ (this PR)
 22. ~~**Foresters fell in their own area**, not 500 px off in another's: today nearly all fell
     round one of the first foresters.~~ (this PR)

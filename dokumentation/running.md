@@ -86,6 +86,9 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | Click a house or a workplace | A thin white line to each grown-up who lives or works there; a second click or `Esc` clears it |
 | Click a villager | Thin white lines to their home and their workplace; `Esc` clears them |
+| The left-hand buttons (since 2026-11-20) | Top to bottom: the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open |
+| The minimap, bottom right | The whole map, drawn again every 40 ticks: water, forest, buildings, worn roads, rock, grass, the screen's view as a pale box; click it to look there |
+| The gear, top right | The game menu (as `Esc`) |
 | A notice under the top bar | When the dead set out ("THE DEAD HAVE COME - FROM THE NORTH-EAST") and when a trader camps: in the middle of the screen, as wide as a top-bar plaque and three times as tall, kept till dismissed. Its `X` dismisses it; a click elsewhere on it takes the camera there. At most four show |
 | Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel, in two columns - what the town sells and what it buys: of each good the trader buys, how many the town keeps (`-` sells more); of each it sells, how many the town buys up to. `-` and `+` step a figure; click the figure to type it, `Enter` sets it, `Esc` leaves it (digits typed do not change the speed). `Esc` closes the panel |
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
