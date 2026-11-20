@@ -3151,12 +3151,22 @@ impl Pose {
 
     /// Removes the building, leaving bare earth that grows over as its wear decays.
     pub fn unstamp(&self, world: &mut World) {
+        self.unstamp_as(world, true);
+    }
+
+    /// As `unstamp`; `trodden` false for a site nobody worked on: the ground
+    /// goes back as it was, no bare footprint left.
+    pub fn unstamp_as(&self, world: &mut World, trodden: bool) {
         self.pixels(0.0, |x, y, _, _| {
             let i = world.idx(x as usize, y as usize);
             if world.cover[i] >= C_BUILDING || is_bridge(world.cover[i]) {
                 world.cover[i] = C_NONE;
                 world.wear[i] = 0;
-                world.add_wear(x as usize, y as usize, 150);
+                if trodden {
+                    world.add_wear(x as usize, y as usize, 150);
+                } else {
+                    world.touch(x as usize, y as usize);
+                }
             }
         });
         self.porch(|x, y| {

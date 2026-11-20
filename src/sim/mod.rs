@@ -2150,9 +2150,11 @@ impl Game {
         self.sites.retain(|&s| s != idx);
         self.starred.retain(|&s| s != idx);
         self.garrison_gone(idx);
+        // (A site nobody has worked on leaves the ground as it was.)
+        let untouched = !b.built && b.progress == 0 && b.felled == 0;
         match b.line.as_deref() {
             Some(p) => p.unstamp(&mut self.world),
-            None => b.pose.unstamp(&mut self.world),
+            None => b.pose.unstamp_as(&mut self.world, !untouched),
         }
         self.stamp_deck(&b.deck, false);
         self.rebuild_nav_around(&b.pose);
