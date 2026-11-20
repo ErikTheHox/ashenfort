@@ -45,9 +45,11 @@ pub const WAKE_BEFORE_SUNRISE: f32 = 0.01;
 pub const EVENING_BEFORE_SUNSET: f32 = 0.09;
 pub const SLEEP_AFTER_SUNSET: f32 = 0.13 + 1.0 / 24.0;
 /// However long the summer day, nobody rises before this, works past this,
-/// or stays up past this.
-pub const WORK_EARLIEST: f32 = 0.20;
-pub const WORK_LATEST: f32 = 0.75;
+/// or stays up past this (work an hour wider each way since 2026-11-20, with
+/// the day; bedtime kept, as the evening's rules assume it ends well before
+/// midnight - the porch's `bed` at 0.97, `dark` not wrapping).
+pub const WORK_EARLIEST: f32 = 0.20 - 1.0 / 24.0;
+pub const WORK_LATEST: f32 = 0.75 + 1.0 / 24.0;
 pub const SLEEP_LATEST: f32 = 0.90 + 1.0 / 24.0;
 /// How long people sit on their porches before going in for the night.
 pub const PORCH_TIME: f32 = 0.09;
@@ -153,9 +155,11 @@ pub const LATE_FEED_TICKS: u64 = 150;
 pub const ARMS_FLOOR: u32 = 10;
 /// Villagers found a hay cutter while the horses want more hay, and another for every so many horses.
 pub const HORSES_PER_HAY_CUTTER: u32 = 12;
-/// Sunrise and sunset as fractions of the day, the same in every season.
-pub const SUNRISE: f32 = 0.175;
-pub const SUNSET: f32 = 0.825;
+/// Sunrise and sunset as fractions of the day, the same in every season:
+/// 03:12 and 20:48 (an hour earlier and an hour later since 2026-11-20, the
+/// owner: a longer day, at both ends).
+pub const SUNRISE: f32 = 0.175 - 1.0 / 24.0;
+pub const SUNSET: f32 = 0.825 + 1.0 / 24.0;
 /// A building in hand takes one of TURNS angles (every 15 degrees since 2026-11-20; 30 before): Q and E
 /// step through them, a drag aims to the nearest (the owner, 2026-11-20).
 pub const TURNS: f32 = 24.0;
@@ -326,7 +330,8 @@ pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 /// A trader's caravan (`sim::trader`) first comes on day TRADER_FIRST_DAY,
 /// then TRADER_DAYS after it last left, never in winter, setting out of a
 /// morning; it stays TRADER_STAY ticks (a day) and sets off home by day.
-pub const TRADER_FIRST_DAY: u32 = 3;
+/// (The first day of autumn since 2026-11-20, the owner's; day 3 before.)
+pub const TRADER_FIRST_DAY: u32 = 2 * SEASON_DAYS;
 pub const TRADER_DAYS: u32 = 6;
 pub const TRADER_STAY: u64 = DAY_TICKS as u64;
 /// A deal still under way when its time is up: it waits for it up to

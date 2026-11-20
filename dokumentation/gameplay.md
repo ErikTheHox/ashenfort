@@ -883,8 +883,8 @@ A year is 32 days: eight per season. A day is 6 minutes at speed ×1, so a year 
 
 | | Spring | Summer | Autumn | Winter |
 |---|---|---|---|---|
-| Daylight | 65% of the day, sunrise 04:12, sunset 19:48 - the same all year (since 2026-11-20; before, 90% in summer and 40% in winter) | 65% | 65% | 65% |
-| Work hours | The same all year | | | |
+| Daylight | 73% of the day, sunrise 03:12, sunset 20:48 - the same all year (since 2026-11-20; before, 90% in summer and 40% in winter; the same day an hour longer at each end, the owner: 04:12-19:48 before) | 73% | 73% | 73% |
+| Work hours | The same all year: from 03:48 to 18:38 (an hour earlier and later since 2026-11-20) | | | |
 | Fields | Sowing | Growing, first reaping | Reaping; clearing forest if short of land | Clearing forest if short of land; standing crops die |
 | Woods | Forage and game | Forage and game | Forage and game | Game only: foragers rest, hunters hunt |
 | Births | Most | Some | Few | Rare |
@@ -1033,7 +1033,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   may wander over to a neighbouring fire, tavern or market: it is these walks between
   neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
   where they sit out the evening before going in: some 4 hours after sunset, and never after
-  22:36 (since 2026-11-18 an hour later than before, for shorter nights; the sun keeps its hours).
+  22:36 (since 2026-11-18 an hour later than before, for shorter nights; kept so when the day
+  grew an hour at each end on 2026-11-20 - the night is an hour shorter, from 22:36 to 03:48).
 - **Their own hours:** nobody keeps exactly the common hours. Each villager's day is shifted,
   the same every day: about a third rise up to an hour before the rest, the others up to an hour
   and three quarters later. So a morning starts with a few early risers.
@@ -1087,7 +1088,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   2026-11-19). The top bar shows the gold, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
-- **The trader** (since 2026-11-19, `trader-plan.md`): first on day 3, then 6 days after it last
+- **The trader** (since 2026-11-19, `trader-plan.md`): first on the first day of autumn (day 16;
+  day 3 until 2026-11-20), then 6 days after it last
   left, never in winter, a caravan sets out of a morning from the old road's gate furthest round from
 where the dead come (their next raid's side) - the other side of the map: three
   horse carts, each pulling a covered wagon; the next brings a pair more if this one traded at

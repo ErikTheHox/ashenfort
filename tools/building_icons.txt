@@ -21,6 +21,7 @@ quarry|small stone quarry: a grey rock face with cut stone blocks, a wooden cran
 coal_mine|mine entrance in a dark hillside framed with wooden pit props, a small cart full of black coal
 iron_mine|mine entrance in a rocky hillside with a wooden headframe wheel above it and a cart of rusty iron ore
 smithy|small medieval stone smithy with a dark slate roof, an open forge glowing orange and an anvil by the door
+carpenter|planked carpenter's workshop with an open lean-to, a log on a sawhorse, stacked boards and barrels
 smelter|squat stone smelting furnace with a tall chimney, molten orange iron glowing at its mouth, iron ingots stacked by it
 charcoal|smoking charcoal kiln, a dome of earth and turf over stacked wood with smoke rising, sacks of charcoal beside it
 tannery|long plank shed with open barrels of white, red and brown tanning liquor and a hide stretched on a frame
@@ -37,7 +38,6 @@ small_yard|two stacks of wooden crates on open ground with a post at each corner
 logistics|wooden depot with a horse-drawn cart and a hand cart loaded with crates before its wide doors
 armory|thick-walled stone armory with a tiled roof, shields and spears on a rack by its iron-bound door
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
-carpenter|planked carpenter's workshop with an open lean-to, a log on a sawhorse, stacked boards and barrels
 bridge|short wooden plank bridge with railings over a little stream
 graveyard|small graveyard with wooden grave markers inside a low stone wall, a bare dead tree
 clear|shovel and pickaxe crossed over a heap of rubble and broken planks
