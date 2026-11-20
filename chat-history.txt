@@ -2898,3 +2898,4 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-20 23:15 UTC  PR #239: Menu: locked vs short of goods
 2026-11-20 23:23 UTC  PR #240: Marks while placing; food days in top bar
 2026-11-20 23:51 UTC  PR #243: Yards hold twice as much
+2026-11-20 23:57 UTC  PR #244: Wetlands at least a farm's size
