@@ -50,13 +50,15 @@ with your session's id while you work on it, and strike it through (with the PR)
     (today none does, with many haulers) - a horse cart carries the most.~~ (2026-11-20: they did
     already, with a horse fed that day; the horses went unfed for want of hay - the hay cutter, and
     feeding once hay comes, PRs #170 and #172; `chain_hay_and_horses_to_horse_carts`)
-25. **Production cards, as Whisker Wood's** (the owner's screenshot of its sawmill, 2026-11-19):
+25. ~~**Production cards, as Whisker Wood's** (the owner's screenshot of its sawmill, 2026-11-19):
     what goes in and what comes out (`Logs 1 > 233.0 s > Planks 5`), how far along the work is,
     with a round progress ring - made once as a reusable component, with a border - the workers
-    with + and - and their count (3/3), tabs Production / Logistics / Statistics.
-26. **Store cards, as Whisker Wood's warehouse:** by default only what is there - a capacity bar
+    with + and - and their count (3/3), tabs Production / Logistics / Statistics.~~ (2026-11-20: the recipe band and the ring; workers
+    +/- and the tabs not yet)
+26. ~~**Store cards, as Whisker Wood's warehouse:** by default only what is there - a capacity bar
     (306/377), then the goods as icons with counts, in groups (raw food, raw material, ores,
-    refined, supplies); the limits and logistics on a tab of their own.
+    refined, supplies); the limits and logistics on a tab of their own.~~ (2026-11-20: tabs, capacity bar,
+    only what it holds; goods not yet grouped by kind)
 27. ~~**Day and night the same length all year** - in summer the sun is up at 3 while everyone
     sleeps, which is confusing.~~ (this PR)
 28. ~~**Hay, a chain of its own:** a hay cutter's workplace (asked 2026-11-19, "this is key chain").

@@ -822,6 +822,14 @@ A crop is sown pixel by pixel, and each pixel grows on its own through visible s
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.
 What still stands in winter dies.
 
+## Cards as Whisker Wood's (since 2026-11-20)
+
+A workshop's card shows what it makes as a band - what goes in and how much, the time a batch
+takes, what comes out and how much (GRAIN 1 > 3S > FLOUR 1) - and beside it a ring, filled as far
+as the batch at hand has gone (`art::ring`, a piece any card or panel can use). A store's card,
+pinned, has two tabs: STORAGE - its capacity as a bar and only the goods it holds - and
+LOGISTICS - every good it has room for, to set what it gathers and sends.
+
 ## What a building made
 
 A workplace's card shows what it made yesterday and over the past year - the last 32 days,

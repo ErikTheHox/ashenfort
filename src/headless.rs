@@ -2282,6 +2282,30 @@ fn ui_shots(game: Game, args: &Args) {
     session.stats = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats");
     session.stats = false;
+    // Cards as Whisker Wood's: a workshop's (in > time > out, the batch's
+    // ring) and a store's (its tabs, its capacity, what it holds).
+    let (hx, hy) = session.game.hall.and_then(|h| session.game.buildings[h as usize].as_ref()).map_or((1024.0, 1024.0), |b| (b.pose.x, b.pose.y));
+    let mill = [(140.0, 0.0), (-140.0, 0.0), (0.0, 140.0), (0.0, -140.0), (160.0, 120.0)].iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mill, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok());
+    if let Some(mill) = mill {
+        session.game.set_stock(Cargo::Grain, 40);
+        if let Some(b) = session.game.buildings[mill as usize].as_mut() {
+            (b.input, b.workers) = (4, 1);
+        }
+        let ticks = session.game.recipe_of(mill).map_or(100, |r| r.4);
+        if let Some(n) = session.game.npcs.iter_mut().find(|n| n.adult(0)) {
+            (n.job, n.state, n.work) = (mill, State::Work, ticks * 3 / 5);
+        }
+        session.pinned = Some(mill);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop");
+    }
+    if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
+        session.pinned = Some(store);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
+        session.store_logistics = true;
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store_logistics");
+        session.store_logistics = false;
+    }
+    session.pinned = None;
     session.trading = false;
     // The status overlay held: a sign over each building in trouble.
     snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, "status");

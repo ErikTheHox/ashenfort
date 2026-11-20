@@ -524,3 +524,33 @@ pub fn goods_sign(frame: &mut Frame, cargo: usize, x: i32, y: i32) {
     static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
     icon(frame, &fitted(&ICONS, &GOODS, SIGN_ICON * crate::config::UI_DETAIL as i32)[cargo], x, y, SIGN_ICON);
 }
+
+/// A round progress ring, a reusable piece (the owner's ask, 2026-11-20, as
+/// Whisker Wood has them): centred on (cx, cy), `r` UI pixels out, filled
+/// clockwise from the top to `filled` (0..=1) in `colour` over a dark track,
+/// a dark rim outside and in, and an iron-dark disc within for a figure.
+pub fn ring(frame: &mut Frame, cx: i32, cy: i32, r: i32, filled: f32, colour: [u8; 3]) {
+    let d = frame.detail as i32;
+    let (fx, fy, fr) = (cx * d, cy * d, (r * d) as f32);
+    let band = (fr * 0.32).max(2.0);
+    let ri = fr - band;
+    let n = fr.ceil() as i32 + 1;
+    for v in -n..=n {
+        for u in -n..=n {
+            let dist = ((u * u + v * v) as f32).sqrt();
+            if dist > fr + 1.0 {
+                continue;
+            }
+            let c: [u8; 3] = if dist > fr || (dist > ri - 1.0 && dist <= ri) {
+                [34, 22, 16]
+            } else if dist <= ri - 1.0 {
+                [52, 40, 32]
+            } else {
+                // Clockwise from the top: 0 at twelve o'clock, 1 all the way round.
+                let a = ((u as f32).atan2(-(v as f32)) / std::f32::consts::TAU + 1.0) % 1.0;
+                if a <= filled.clamp(0.0, 1.0) { colour } else { [78, 62, 46] }
+            };
+            frame.paint_fine(fx + u, fy + v, [c[0], c[1], c[2], 255]);
+        }
+    }
+}
