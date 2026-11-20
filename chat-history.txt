@@ -2871,3 +2871,4 @@ smae for gatherers
 2026-11-20 21:03 UTC  PR #237: Free hands fell and gather from the whole town; full stores get a new store
 2026-11-20 23:05 UTC  PR #238: Drop the auto-building countdown line
 2026-11-20 23:15 UTC  PR #239: Menu: locked vs short of goods
+2026-11-20 23:23 UTC  PR #240: Marks while placing; food days in top bar
