@@ -2598,3 +2598,4 @@ Answered:
 2026-11-20 01:25 UTC  PR #187: Loose stones: big, varied, in fields
 2026-11-20 01:35 UTC  PR #188: Trade window: buttons, typed figures; opens from the trader's camp
 2026-11-20 01:42 UTC  PR #189: Notifications: the dead, the trader
+2026-11-20 01:48 UTC  PR #190: Chain tests: iron, bread, leather armour, horse carts
