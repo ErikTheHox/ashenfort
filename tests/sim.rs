@@ -1120,6 +1120,37 @@ fn the_homeless_pitch_tents_and_strike_them_unused() {
     assert!(kinds(&game, Kind::Tent).is_empty() && kinds(&game, Kind::CampFire).is_empty(), "tents and fires taken down");
 }
 
+/// A tent city goes up on the nearest open ground to the town hall, every
+/// way round looked at - not far out across a forest (the owner, 2026-11-20).
+#[test]
+fn a_tent_city_is_pitched_nearest_the_hall() {
+    // A ring of forest round the town but a clearing to the south-east, near.
+    let mut world = World::blank(1024);
+    for y in (0..1024).step_by(6) {
+        for x in (0..1024).step_by(6) {
+            let (dx, dy) = (x as f32 - 512.0, y as f32 - 512.0);
+            let d = dx.hypot(dy);
+            let clearing = dx > 60.0 && dy > 60.0 && d < 280.0;
+            // (A ring of forest, open land beyond it: room far out too.)
+            if d > 110.0 && d < 400.0 && !clearing {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 23);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 1_000);
+    game.settlers_due = -1_000.0;
+    while game.clock.day() < 2 || game.clock.day_frac() < 0.04 {
+        game.tick();
+    }
+    let fires: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::CampFire).map(|b| (b.pose.x, b.pose.y)).collect();
+    assert!(!fires.is_empty(), "a tent city");
+    assert!(fires.iter().all(|f| (f.0 - 512.0).hypot(f.1 - 512.0) < 260.0), "in the near clearing, not out across the forest: {fires:?}");
+}
+
 /// A fishery set down by a lake turns its pier to the water by itself, lays
 /// its deck along the water's edge both ways from the pier, and lifts it
 /// again when it is pulled down.

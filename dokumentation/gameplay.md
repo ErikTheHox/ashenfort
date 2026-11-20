@@ -1153,7 +1153,8 @@ where the dead come (their next raid's side) - the other side of the map: three
 - **Hunger:** four days with nothing to eat kills.
 - **Tent cities** (since 2026-11-18): the homeless sleep in tents of their own ("HOMELESS TENT"
   on its card; a company's are "TENT"), two to a tent,
-  six tents round a fire, on open ground beyond the town's last house that way (at least
+  six tents round a fire, on the open ground nearest the town hall, every way round looked at (since
+  2026-11-20; before, the first way round with room, which could be far out across a forest), beyond the town's last house that way (at least
   120 px from the town hall, nothing built, sown or fenced within 40 px, off any farm's land and
   off busy paths). At bedtime each walks to their place; the first there pitches the tent (and lays
   the fire, lit with what they find lying about - no wood from the stores). A tent is free and
