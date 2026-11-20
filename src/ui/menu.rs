@@ -8,7 +8,7 @@ use crate::render::font::{text, text_width, CHAR_H, LINE};
 use crate::render::{art, Frame};
 use crate::config::PIXEL_SCALES;
 use crate::save::{Header, Slot};
-use crate::settings::{shown, Settings};
+use crate::settings::{shown, Settings, SLOTS};
 use crate::sim::score::Score;
 
 const PAD: i32 = 14;
@@ -351,30 +351,36 @@ impl SettingsPage<'_> {
 /// What is under the mouse on the key list.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum KeyHit {
-    Row(usize),
+    /// A row's key: its main (0) or second (1).
+    Slot(usize, usize),
     Reset,
     Back,
 }
 
-/// The key list: every action and its key, as many rows as the screen has
-/// room for from `scroll` on; the row `picking` waits for a key.
+/// The key list: every action and its two keys, as many rows as the screen
+/// has room for from `scroll` on; the row and slot `picking` waits for a key.
 pub struct KeyList {
-    pub rows: Vec<(String, String)>,
+    pub rows: Vec<(String, [String; SLOTS])>,
     pub scroll: usize,
-    pub picking: Option<usize>,
+    pub picking: Option<(usize, usize)>,
 }
 
 const ROW: i32 = LINE + 1;
 
 impl KeyList {
-    pub fn new(s: &Settings, scroll: usize, picking: Option<usize>) -> KeyList {
-        KeyList { rows: s.keys.iter().map(|(a, k)| (a.label(), shown(k).to_string())).collect(), scroll, picking }
+    pub fn new(s: &Settings, scroll: usize, picking: Option<(usize, usize)>) -> KeyList {
+        KeyList { rows: s.keys.iter().map(|(a, k)| (a.label(), k.clone().map(|k| shown(&k).to_string()))).collect(), scroll, picking }
+    }
+
+    /// A key column's width.
+    fn column() -> i32 {
+        text_width("PRESS A KEY") + 10
     }
 
     /// The panel, how many rows show, the first row's top, and the two buttons.
     fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), usize, i32, [(i32, i32, i32, i32); 2]) {
         let label = self.rows.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0);
-        let pw = label + text_width("PRESS A KEY") + 22 + 2 * PAD;
+        let pw = label + SLOTS as i32 * KeyList::column() + 12 + 2 * PAD;
         let room = h - 2 * PAD - 2 * LINE - 2 * GAP - PLANK_H - 32;
         let shown = ((room / ROW).max(3) as usize).min(self.rows.len());
         let ph = 2 * PAD + 2 * LINE + 2 * GAP + shown as i32 * ROW + PLANK_H;
@@ -399,7 +405,10 @@ impl KeyList {
             return Some(KeyHit::Back);
         }
         let k = (my - top).div_euclid(ROW);
-        (mx >= px + PAD && mx < px + pw - PAD && my >= top && (k as usize) < shown).then(|| KeyHit::Row(self.scroll + k as usize)).filter(|h| matches!(h, KeyHit::Row(r) if *r < self.rows.len()))
+        // Which key column: the second at the right, the main before it.
+        let right = px + pw - PAD;
+        let slot = (0..SLOTS).find(|&j| mx >= right - (SLOTS - j) as i32 * KeyList::column() && mx < right - (SLOTS - 1 - j) as i32 * KeyList::column())?;
+        (my >= top && (k as usize) < shown).then(|| KeyHit::Slot(self.scroll + k as usize, slot)).filter(|h| matches!(h, KeyHit::Slot(r, _) if *r < self.rows.len()))
     }
 
     pub fn draw(&self, frame: &mut Frame, over: Option<KeyHit>) {
@@ -408,19 +417,31 @@ impl KeyList {
         let title = "KEY BINDINGS";
         let note = match self.picking {
             Some(_) => "PRESS A KEY - ESC KEEPS THE ONE IT HAS",
-            None if self.rows.len() > shown => "CLICK ONE TO CHANGE IT - THE WHEEL SCROLLS",
-            None => "CLICK ONE TO CHANGE IT",
+            None if self.rows.len() > shown => "CLICK: CHANGE - RIGHT-CLICK: CLEAR - WHEEL: SCROLL",
+            None => "CLICK: CHANGE - RIGHT-CLICK: CLEAR",
         };
         text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
         text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, WRITING_DIM);
-        for (k, (label, key)) in self.rows.iter().enumerate().skip(self.scroll).take(shown) {
+        let right = px + pw - PAD;
+        for (k, (label, keys)) in self.rows.iter().enumerate().skip(self.scroll).take(shown) {
             let y = top + (k - self.scroll) as i32 * ROW;
-            if over == Some(KeyHit::Row(k)) || self.picking == Some(k) {
-                frame.rect_blend(px + PAD - 2, y - 1, pw - 2 * PAD + 4, ROW, art::pal::TRIM, 40);
-            }
             text(frame, px + PAD, y, label, WRITING);
-            let (key, colour) = if self.picking == Some(k) { ("PRESS A KEY", art::pal::WARNING) } else { (key.as_str(), WRITING) };
-            text(frame, px + pw - PAD - 6 - text_width(key), y, key, colour);
+            // Each key in its column, the one pointed at or waiting lit; an
+            // empty slot a dash.
+            for (j, key) in keys.iter().enumerate() {
+                let x = right - (SLOTS - j) as i32 * KeyList::column();
+                if over == Some(KeyHit::Slot(k, j)) || self.picking == Some((k, j)) {
+                    frame.rect_blend(x - 2, y - 1, KeyList::column(), ROW, art::pal::TRIM, 40);
+                }
+                let (key, colour) = if self.picking == Some((k, j)) {
+                    ("PRESS A KEY", art::pal::WARNING)
+                } else if key.is_empty() {
+                    ("-", WRITING_DIM)
+                } else {
+                    (key.as_str(), WRITING)
+                };
+                text(frame, x + KeyList::column() - 6 - text_width(key), y, key, colour);
+            }
         }
         for (b, (label, hit)) in buttons.iter().zip([("RESET ALL", KeyHit::Reset), ("BACK", KeyHit::Back)]) {
             let (x, y, w, h) = *b;

@@ -74,10 +74,14 @@ see [audio-plan.md](audio-plan.md).
 
 `Settings`: the pixel size, fullscreen, the autosave, and every rebindable action (`Action`: a
 game `Key`, or one the window reads - pixel size, fullscreen, moving the view, turning) with the
-name of its key ("H", "F4", "SPACE", "PERIOD"). The window turns names into key codes
-(`app.rs` `KEY_NAMES`) and reads the input by them; `Esc` and the arrows are fixed. `rebind`
-swaps keys so none does two things. `settings.txt` holds `name = value` lines (`to_text`,
-`from_text`): what it does not say, or says wrongly, stays as the game comes. The build menu shows
+names of its two keys, main and second (`SLOTS`; "" for none; "H", "F4", "SPACE", "PERIOD",
+"DELETE", "UP"). The window turns names into key codes (`app.rs` `KEY_NAMES`) and reads the
+input by them - either key of an action (`keys_of`); only `Esc` is fixed. `rebind(row, slot,
+name)` swaps keys so none does two things; `clear` empties a slot (a right click in the key
+list, `menu::KeyList`, `KeyHit::Slot`). `settings.txt` holds `name = value` lines (`to_text`,
+`from_text`): a key line is `X, DELETE`, NONE for an empty slot; a line with one key (as before
+2026-11-20) sets the main and keeps the game's second, so an emptied second is written out where
+the game has one. What it does not say, or says wrongly, stays as the game comes. The build menu shows
 the bound keys (`Session::keys`).
 
 ## Saves (`save.rs`)

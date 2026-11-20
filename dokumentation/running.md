@@ -86,8 +86,9 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | Click a house or a workplace | A thin white line to each grown-up who lives or works there; a second click or `Esc` clears it |
 | Click a villager | Thin white lines to their home and their workplace; `Esc` clears them |
+| A building picked from the build menu's list | In hand, and the list closes at once (since 2026-11-20); a build key still opens its tab |
 | The left-hand buttons (since 2026-11-20) | Top to bottom: the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open |
-| The minimap, bottom right | The whole map, drawn again every 40 ticks: water, forest, buildings, worn roads, rock, grass, the screen's view as a pale box; click it to look there |
+| The minimap, in the bottom-right corner | The whole map (94 UI pixels square since 2026-11-20, 30% larger; the build tabs centre left of it), drawn again every 40 ticks: water, forest, fields, buildings, worn roads, rock, grass, the town hall as a small house, the screen's view as a pale box; click it to look there |
 | The gear, top right | The game menu (as `Esc`) |
 | A notice under the top bar | When the dead set out ("THE DEAD HAVE COME - FROM THE NORTH-EAST") and when a trader camps: in the middle of the screen, as wide as a top-bar plaque and three times as tall, kept till dismissed. Its `X` dismisses it; a click elsewhere on it takes the camera there. At most four show |
 | Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+`; under them what the deal comes to and ACCEPT / CLEAR. `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
@@ -108,7 +109,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F3` | Mark a hauler (the logistics center until 2026-11-20) |
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
-| `X` | Remove a building or site |
+| `X` or `Delete` | Remove a building or site (`Delete` since 2026-11-20) |
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
@@ -127,9 +128,13 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
 | `F11` | Fullscreen |
 
-Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the title menu or
-the game menu lists them all. Click one and press a key; an action that had that key takes the
-old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
+Every key above but `Esc` can be rebound: `KEY BINDINGS` in the title menu or the game menu
+lists them all. Each action has two keys, a main and a second (since 2026-11-20): `W` `A` `S` `D`
+move the view, and the arrows too as their second keys; `X` and `Delete` remove a building; the
+rest have a main key only. Click a key and press another; whatever had that key - another
+action, or the same action's other slot - takes the old one (or none, for an empty slot), so no
+key does two things. A right click clears a key; an empty slot shows a dash. `RESET ALL` puts the
+game's own keys back. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
 `SETTINGS` holds the pixel size (a dropdown: click it, pick a size), fullscreen (a checkbox), the
 autosave (a toggle), and sliders for the sound effects' volume, the ambience's (the town, forest
@@ -162,7 +167,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `village` | Marks out a small town and follows it for a year (or `--ticks`) |
 | `settle` | Marks only the town hall: everything else is built by the villagers. Since garrisons are the player's, a stand-in plays that part (`Game::stand_in`, also on in `village` and `look`; tests turn it on the same way): it raises a spearmen's and a bowmen's garrison from 60 people, a swordsmen's from 100, and hires in each a company of a sixth of the villagers, raised as the village grows |
 | `look` | The village at chosen moments: noon, dusk, night, each season |
-| `ui` | The player's view: HUD, the help, a building site pointed at and pinned with its star (`pinned_site`), a pinned house (`pinned_house`), a workshop's card on each tab and with its most set (`card_workshop`, `card_workshop_logistics`, `card_workshop_stats`, `card_workshop_staff`), a store's in its groups (`card_store`, `card_store_logistics`), the dead on the map counted beside the war button (`war_count`), the white lines from a clicked house, workplace and villager (`linked_house`, `linked_work`, `linked_villager`), a site pointed at with its hammer badge (`hover_site`), the trader's badge camped and half its stay spent (`badge_trader`, `badge_trader_half`), the trade panel with no trader (`trade`), with the trader camped and a deal in the making - a figure being typed (`trade_draft`) - and struck and under way (`trade_deal`), a house marked in the forest, outlined over the trees (`site_in_forest`), the build menu's storage, arms and military tabs (`menu_storage`, `menu_arms`, `menu_military`), farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
+| `ui` | The player's view: HUD, the help, a building site pointed at and pinned with its star (`pinned_site`), a pinned house (`pinned_house`), a workshop's card on each tab and with its most set (`card_workshop`, `card_workshop_logistics`, `card_workshop_stats`, `card_workshop_staff`), a store's in its groups (`card_store`, `card_store_logistics`), the dead on the map counted beside the war button (`war_count`), the white lines from a clicked house, workplace and villager (`linked_house`, `linked_work`, `linked_villager`), a site pointed at with its hammer badge (`hover_site`), the trader's badge camped and half its stay spent (`badge_trader`, `badge_trader_half`), the trade panel with no trader (`trade`), with the trader camped and a deal in the making - a figure being typed (`trade_draft`) - and struck and under way (`trade_deal`), a house marked in the forest, outlined over the trees (`site_in_forest`), the build menu's industry, storage, arms and military tabs (`menu_industry` - the carpenter there since 2026-11-20, after the smithy - `menu_storage`, `menu_arms`, `menu_military`), farm aura, hover notes, a store's goods panel, a garrison's panel before and after hiring, a company picked out with its order menu, the war panel, and the dead's route with a wall in hand |
 | `gallery` | One of every building at several angles; the homes, and every pose of a grown villager, close up; the town hall, a farm, a warehouse, the tavern, the workshops and the small buildings (with a dock on a pond) by day and night; the three mines on their ore |
 | `farms` | Three farms side by side sharing the land, at the end of sowing and in summer |
 | `farmyards` | Eight farms at different angles by a wood and two houses, each with its silo and shed set where there was room, and the water barrel, crates and barrels by the shed: `farmyards_north.png`, `farmyards_south.png` (`dokumentation/farmyards/`) |
@@ -213,8 +218,10 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
-build list away one at a time before it asks for the game menu; a rebound key swaps with the
-action that had it, and is written to and read back from `settings.txt`'s text), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
+build list away one at a time before it asks for the game menu; two keys an action, X and Delete
+removing a building, W and the up arrow moving the view; a rebound key swaps with what had it, a
+right click clears one, and all of it is written to and read back from `settings.txt`'s text, an
+old one-key line keeping the game's second), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.

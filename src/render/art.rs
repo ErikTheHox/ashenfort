@@ -461,6 +461,7 @@ const BUILDINGS: [&[u8]; 56] = [
     include_bytes!("../../assets/ui/buildings/coal_mine.png"),
     include_bytes!("../../assets/ui/buildings/iron_mine.png"),
     include_bytes!("../../assets/ui/buildings/smithy.png"),
+    include_bytes!("../../assets/ui/buildings/carpenter.png"),
     include_bytes!("../../assets/ui/buildings/smelter.png"),
     include_bytes!("../../assets/ui/buildings/charcoal.png"),
     include_bytes!("../../assets/ui/buildings/tannery.png"),
@@ -477,7 +478,6 @@ const BUILDINGS: [&[u8]; 56] = [
     include_bytes!("../../assets/ui/buildings/logistics.png"),
     include_bytes!("../../assets/ui/buildings/armory.png"),
     include_bytes!("../../assets/ui/buildings/arrow_supply.png"),
-    include_bytes!("../../assets/ui/buildings/carpenter.png"),
     include_bytes!("../../assets/ui/buildings/bridge.png"),
     include_bytes!("../../assets/ui/buildings/graveyard.png"),
     include_bytes!("../../assets/ui/buildings/clear.png"),
@@ -527,6 +527,12 @@ pub const SIDE_ICON: i32 = 16;
 pub fn tab_icon(frame: &mut Frame, i: usize, x: i32, y: i32) {
     static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
     icon(frame, &fitted(&ICONS, &TABS, 32)[i], x, y, TAB_ICON);
+}
+
+/// A build menu tab's picture at any size (the minimap's home: the Homes tab's house).
+pub fn tab_icon_sized(frame: &mut Frame, i: usize, x: i32, y: i32, size: i32) {
+    static ICONS: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&ICONS, &TABS, 32)[i], x, y, size);
 }
 
 /// A left-hand button's picture, its top left at (x, y).

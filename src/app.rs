@@ -40,7 +40,7 @@ pub fn run(size: usize, seed: u64, selftest: Option<String>) {
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc and
 /// the arrow keys are not: Esc opens the menus, the arrows always move the view.)
-const KEY_NAMES: [(KeyCode, &str); 58] = [
+const KEY_NAMES: [(KeyCode, &str); 63] = [
     (KeyCode::A, "A"), (KeyCode::B, "B"), (KeyCode::C, "C"), (KeyCode::D, "D"), (KeyCode::E, "E"), (KeyCode::F, "F"),
     (KeyCode::G, "G"), (KeyCode::H, "H"), (KeyCode::I, "I"), (KeyCode::J, "J"), (KeyCode::K, "K"), (KeyCode::L, "L"),
     (KeyCode::M, "M"), (KeyCode::N, "N"), (KeyCode::O, "O"), (KeyCode::P, "P"), (KeyCode::Q, "Q"), (KeyCode::R, "R"),
@@ -53,6 +53,7 @@ const KEY_NAMES: [(KeyCode, &str); 58] = [
     (KeyCode::Space, "SPACE"), (KeyCode::Enter, "ENTER"), (KeyCode::Tab, "TAB"), (KeyCode::Period, "PERIOD"),
     (KeyCode::Comma, "COMMA"), (KeyCode::Slash, "SLASH"), (KeyCode::Minus, "MINUS"), (KeyCode::Equal, "EQUAL"),
     (KeyCode::Semicolon, "SEMICOLON"), (KeyCode::Apostrophe, "APOSTROPHE"),
+    (KeyCode::Delete, "DELETE"), (KeyCode::Up, "UP"), (KeyCode::Down, "DOWN"), (KeyCode::Left, "LEFT"), (KeyCode::Right, "RIGHT"),
 ];
 
 fn code(name: &str) -> Option<KeyCode> {
@@ -63,9 +64,9 @@ fn held(a: KeyCode, b: KeyCode) -> bool {
     is_key_down(a) || is_key_down(b)
 }
 
-/// Whether the key bound to `action` was pressed this frame.
+/// Whether a key bound to `action` was pressed this frame.
 fn pressed(s: &Settings, action: Action) -> bool {
-    s.key(action).and_then(code).is_some_and(is_key_pressed)
+    s.keys_of(action).filter_map(code).any(is_key_pressed)
 }
 
 /// `scale`: screen pixels per world frame pixel.
@@ -74,8 +75,9 @@ fn read_input(scale: f32, s: &Settings) -> Input {
     let (mx, my) = mouse_position();
     let wheel = mouse_wheel().1;
     let axis = |neg: bool, pos: bool| pos as i32 as f32 - neg as i32 as f32;
-    let down = |action: Action| s.key(action).and_then(code).is_some_and(is_key_down);
-    let mut keys: Vec<Key> = s.keys.iter().filter_map(|&(a, ref name)| if let Action::Game(k) = a { code(name).is_some_and(is_key_pressed).then_some(k) } else { None }).collect();
+    let down = |action: Action| s.keys_of(action).filter_map(code).any(is_key_down);
+    // (Either of an action's keys; once, if both are pressed together.)
+    let mut keys: Vec<Key> = s.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = *a { names.iter().filter_map(|n| code(n)).any(is_key_pressed).then_some(k) } else { None }).collect();
     if is_key_pressed(KeyCode::Escape) {
         keys.push(Key::Cancel);
     }
@@ -92,8 +94,8 @@ fn read_input(scale: f32, s: &Settings) -> Input {
         // One step per notch: the raw value is +-1 on Linux and +-120 on Windows.
         wheel: (wheel > 0.0) as i32 - (wheel < 0.0) as i32,
         pan: (
-            axis(down(Action::Pan(2)) || is_key_down(KeyCode::Left), down(Action::Pan(3)) || is_key_down(KeyCode::Right)),
-            axis(down(Action::Pan(0)) || is_key_down(KeyCode::Up), down(Action::Pan(1)) || is_key_down(KeyCode::Down)),
+            axis(down(Action::Pan(2)), down(Action::Pan(3))),
+            axis(down(Action::Pan(0)), down(Action::Pan(1))),
         ),
         rotate: axis(down(Action::Turn(-1)), down(Action::Turn(1))),
         status: down(Action::Status),
@@ -108,9 +110,9 @@ fn read_input(scale: f32, s: &Settings) -> Input {
     }
 }
 
-/// The game's keys as the build menu shows them.
+/// The game's keys as the build menu shows them: each action's first.
 fn game_keys(s: &Settings) -> Vec<(Key, String)> {
-    s.keys.iter().filter_map(|(a, name)| if let Action::Game(k) = a { Some((*k, shown(name).to_string())) } else { None }).collect()
+    s.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = a { Some((*k, shown(names.iter().find(|n| !n.is_empty()).map_or("", |n| n.as_str())).to_string())) } else { None }).collect()
 }
 
 /// A page of the menus, over the title or the game.
@@ -121,8 +123,9 @@ enum Page {
     Settings(bool),
     /// Asking before leaving the game for the title (`TO_TITLE`) or the desktop (`QUIT_GAME`).
     Confirm(usize),
-    /// The key list: its first row shown, and the row waiting for a key.
-    Keys(usize, Option<usize>),
+    /// The key list: its first row shown, and the row and key slot (main or
+    /// second) waiting for a key.
+    Keys(usize, Option<(usize, usize)>),
     /// The town has fallen: the ten longest-held towns, and where this one came.
     Over(Vec<final_defense::sim::score::Score>, Option<usize>),
 }
@@ -243,13 +246,13 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
             let list = KeyList::new(settings, *scroll, *picking);
             let over = list.hit(ui, input.mx, input.my);
             list.draw(ui, over);
-            if let Some(row) = *picking {
+            if let Some((row, slot)) = *picking {
                 // Esc keeps the key it has; another key the game knows is bound.
                 match get_last_key_pressed() {
                     Some(KeyCode::Escape) => *picking = None,
                     Some(c) => {
                         if let Some(&(_, name)) = KEY_NAMES.iter().find(|(k, _)| *k == c) {
-                            settings.rebind(row, name);
+                            settings.rebind(row, slot, name);
                             *picking = None;
                             changed(settings);
                         }
@@ -260,6 +263,14 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
             }
             let room = list.shown(ui.h);
             *scroll = (*scroll as i32 - input.wheel).clamp(0, list.rows.len().saturating_sub(room) as i32) as usize;
+            // A right click takes a key away.
+            if is_mouse_button_pressed(MouseButton::Right)
+                && let Some(KeyHit::Slot(r, j)) = over
+            {
+                settings.clear(r, j);
+                changed(settings);
+                return Ask::Nothing;
+            }
             match (esc, click.then_some(over).flatten()) {
                 (true, _) | (_, Some(KeyHit::Back)) => Ask::Back,
                 (_, Some(KeyHit::Reset)) => {
@@ -267,8 +278,8 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     changed(settings);
                     Ask::Nothing
                 }
-                (_, Some(KeyHit::Row(r))) => {
-                    *picking = Some(r);
+                (_, Some(KeyHit::Slot(r, j))) => {
+                    *picking = Some((r, j));
                     Ask::Nothing
                 }
                 _ => Ask::Nothing,

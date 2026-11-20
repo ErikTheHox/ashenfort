@@ -169,7 +169,9 @@ pub const SNAP_TURN: f32 = 0.2;
 /// At most this many notices show under the top bar; a new one lets the oldest go.
 pub const NOTES_MOST: usize = 4;
 /// The minimap's side, in UI pixels; it is drawn again from the world every MINIMAP_TICKS.
-pub const MINIMAP: i32 = 72;
+pub const MINIMAP: i32 = 94;
+/// The town hall's house on the minimap, in UI pixels.
+pub const MINIMAP_HOME: i32 = 9;
 pub const MINIMAP_TICKS: u64 = 40;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
@@ -328,7 +330,8 @@ pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 /// A trader's caravan (`sim::trader`) first comes on day TRADER_FIRST_DAY,
 /// then TRADER_DAYS after it last left, never in winter, setting out of a
 /// morning; it stays TRADER_STAY ticks (a day) and sets off home by day.
-pub const TRADER_FIRST_DAY: u32 = 3;
+/// (The first day of autumn since 2026-11-20, the owner's; day 3 before.)
+pub const TRADER_FIRST_DAY: u32 = 2 * SEASON_DAYS;
 pub const TRADER_DAYS: u32 = 6;
 pub const TRADER_STAY: u64 = DAY_TICKS as u64;
 /// A deal still under way when its time is up: it waits for it up to

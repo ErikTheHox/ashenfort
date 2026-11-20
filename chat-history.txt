@@ -2406,6 +2406,29 @@ i meant kiln be replaced by 2 buildings
 Answered:
   Kiln split: Tile kiln + potter
 
+2026-11-19 18:24 UTC
+is all pushed and merged to the main branch?
+
+2026-11-19 22:58 UTC
+is there any unmerged brances abywhere?
+
+2026-11-19 22:59 UTC
+for this game i mean
+
+2026-11-19 22:59 UTC
+is there a system for upgrading houses on hapiness?
+
+2026-11-20 18:56 UTC
+we want to allow multiple key bindings. x / delete should be fore deletion of buildings
+
+Answered:
+  Keys each: Two per action (Recommended)
+  Conflicts: Swap (Recommended)
+  Arrow keys: Yes, as second keys (Recommended)
+
+2026-11-20 19:10 UTC
+Make carpetener part if industry
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2716,6 +2739,7 @@ Answered:
 2026-11-20 12:36 UTC  PR #207: Cards as Whisker Wood's: workplace tabs, workers - and +, store goods in groups
 2026-11-20 13:08 UTC  PR #209: Trading by deals: sell and buy lists, gold to pay or get, dearest handed over first, trader waits up to 3 h
 2026-11-20 13:21 UTC  PR #210: - and + with Shift and Ctrl: ten, a hundred, all the way
+2026-11-20 13:31 UTC  PR #211: Town sounds: crowd murmur where seen, carts and doors, under the music
 2026-11-20 15:45 UTC  PR #212: Turning: a step per press, faster held, 24 angles
 2026-11-20 15:56 UTC  PR #213: Foresters built first
 2026-11-20 16:05 UTC  PR #214: Tent cities nearest the hall
@@ -2724,4 +2748,7 @@ Answered:
 2026-11-20 18:07 UTC  PR #217: UI kit generated from the mock-up
 2026-11-20 18:08 UTC  PR #218: Long check: soldiers fed without water; nobody needs water, thirst removed
 2026-11-20 18:37 UTC  PR #219: Library frames for windows and the minimap
-2026-11-20 13:31 UTC  PR #211: Town sounds: crowd murmur where seen, carts and doors, under the music
+2026-11-20 18:55 UTC  PR #220: Menu closes on pick; minimap in the corner with home
+2026-11-20 19:06 UTC  PR #221: Key bindings: two keys an action - X or Delete removes a building
+2026-11-20 19:09 UTC  PR #222: Trader first comes in autumn
+2026-11-20 19:12 UTC  PR #223: Build menu: the carpenter under INDUSTRY, after the smithy

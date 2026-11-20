@@ -1088,7 +1088,8 @@ The village starts with 32 adults and 6 children, wood for ten houses (200), and
   2026-11-19). The top bar shows the gold, and what the taxes brought in.
 - **Market stalls** are minded by the children of farming families. If no farm has a child, a
   farmer must leave the field to do it, and goes back once there is a child for it.
-- **The trader** (since 2026-11-19, `trader-plan.md`): first on day 3, then 6 days after it last
+- **The trader** (since 2026-11-19, `trader-plan.md`): first on the first day of autumn (day 16;
+  day 3 until 2026-11-20), then 6 days after it last
   left, never in winter, a caravan sets out of a morning from the old road's gate furthest round from
 where the dead come (their next raid's side) - the other side of the map: three
   horse carts, each pulling a covered wagon; the next brings a pair more if this one traded at
