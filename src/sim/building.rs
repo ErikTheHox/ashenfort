@@ -3243,6 +3243,11 @@ pub struct Building {
     pub since: u32,
     /// What it has made: so far this year, and all of last year.
     pub made: [u32; 2],
+    /// What it made each of the last YEAR_DAYS days, the latest at
+    /// `day % YEAR_DAYS` (for its card: yesterday, and the past year); and
+    /// `made[0]` as it stood at the start of today.
+    pub made_days: [u32; crate::config::YEAR_DAYS as usize],
+    pub made_at_dawn: u32,
     /// Ticks it has been on fire (0: not burning), and what the bucket line
     /// has thrown on the fire so far.
     pub burning: u32,

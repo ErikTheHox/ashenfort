@@ -822,6 +822,11 @@ A crop is sown pixel by pixel, and each pixel grows on its own through visible s
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.
 What still stands in winter dies.
 
+## What a building made
+
+A workplace's card shows what it made yesterday and over the past year - the last 32 days,
+whatever the date (`Building::made_days`, since 2026-11-20; before, this calendar year only).
+
 ## Removing a building
 
 A building removed leaves trodden earth where it stood. A site removed before anyone worked on it

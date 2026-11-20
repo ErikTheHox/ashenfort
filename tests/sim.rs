@@ -3202,6 +3202,12 @@ fn a_hay_cutter_mows_hay_for_the_horses() {
     run(&mut game, 2 * DAY_TICKS);
     let made = game.buildings[cutter as usize].as_ref().unwrap().made[0];
     assert!(made >= 40, "the mowers made hay: {made}");
+    // Its card's figures: what it made yesterday, and the past year's days
+    // adding up to what it made but today's.
+    let b = game.buildings[cutter as usize].as_ref().unwrap();
+    let yesterday = (game.clock.day() + YEAR_DAYS - 1) % YEAR_DAYS;
+    assert!(b.made_days[yesterday as usize] > 0, "hay made yesterday");
+    assert_eq!(b.made_days.iter().sum::<u32>() + (b.made[0] - b.made_at_dawn), b.made[0], "the days add up");
     assert!(game.stock(Cargo::Hay) >= 20, "and it reached the stores: {}", game.stock(Cargo::Hay));
 }
 
