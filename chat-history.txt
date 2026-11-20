@@ -2439,6 +2439,14 @@ Answered:
   Surfaces: Dark wood everywhere (Recommended)
   Scope: All four phases (Recommended)
   Font: Keep 5x7 for now (Recommended)
+2026-11-20 09:30 UTC
+how can we make the font, have seen that pixellab had some font generator
+
+2026-11-20 09:40 UTC
+yes do that
+
+2026-11-20 10:00 UTC
+Go with A
 
 == What came of it: pull requests merged into main ==
 
@@ -2640,3 +2648,4 @@ Answered:
 2026-11-20 08:57 UTC  PR #198: Interface as the component library, phase 1: dark wood, gold trim, buttons in four states
 2026-11-20 09:09 UTC  PR #199: Component library phase 2: widgets - settings sliders/toggle/checkbox/dropdown, Yes/No, toasts, steppers
 2026-11-20 09:14 UTC  PR #200: Component library phase 3: HUD plaques and minimap frame
+2026-11-20 09:20 UTC  PR #201: Component library phase 4: badges

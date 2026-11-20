@@ -7,7 +7,7 @@ mod card;
 pub mod status;
 pub mod menu;
 use crate::config::*;
-use crate::render::font::{shown, text, text_as_is, text_shadow, text_width, CHAR_H, CHAR_W, LINE};
+use crate::render::font::{pen_as_is, shown, text, text_as_is, text_shadow, text_width, width_as_is, CHAR_H, CHAR_W, LINE};
 use crate::render::{art, view_ladder, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
@@ -2419,7 +2419,8 @@ impl Session {
     pub fn war_button(&self, fw: i32, fh: i32, label: &str) -> Option<(i32, i32)> {
         let (x, y, ..) = self.war_panel(fw, fh)?;
         self.war_lines().iter().enumerate().find_map(|(row, (line, _, _, acts))| {
-            acts.iter().find(|&&(at, len, _)| line[at..at + len].starts_with(label)).map(|&(at, len, _)| (x + 3 + (at as i32 * 2 + len as i32) * CHAR_W / 2, y + 1 + row as i32 * LINE + LINE / 2))
+            let line = shown(line);
+            acts.iter().find(|&&(at, len, _)| line[at..at + len].to_ascii_uppercase().starts_with(&label.to_ascii_uppercase())).map(|&(at, len, _)| (x + 3 + pen_as_is(&line[..at]) + width_as_is(&line[at..at + len]) / 2, y + 1 + row as i32 * LINE + LINE / 2))
         })
     }
 
@@ -2429,10 +2430,15 @@ impl Session {
         if !(x..x + w).contains(&mx) || !(y..y + h).contains(&my) {
             return None;
         }
-        let (row, col) = ((my - y - 1).div_euclid(LINE), (mx - x - 3).div_euclid(CHAR_W));
+        let row = (my - y - 1).div_euclid(LINE);
         let lines = self.war_lines();
-        let (.., acts) = lines.get(row as usize)?;
-        acts.iter().find(|&&(at, len, _)| (at as i32..(at + len) as i32).contains(&col)).map(|&(.., act)| act)
+        let (line, .., acts) = lines.get(row as usize)?;
+        let line = shown(line);
+        let u = mx - x - 3;
+        acts.iter().find(|&&(at, len, _)| {
+            let start = pen_as_is(&line[..at]);
+            (start - 1..start + width_as_is(&line[at..at + len]) + 1).contains(&u)
+        }).map(|&(.., act)| act)
     }
 
     /// What a click on the war panel does.
@@ -2491,14 +2497,34 @@ impl Session {
                 frame.rect_blend(x + 1, ly - 2, w - 2, LINE, [120, 92, 62], 40);
             }
             let line = shown(line);
-            text_as_is(frame, x + 3, ly, &line, *colour);
             text(frame, x + w - 3 - text_width(value), ly, value, *colour);
-            // What can be clicked: inked in a darker box, lit under the mouse.
-            for &(at, len, act) in acts {
-                let lit = over == Some(act);
-                let (bx, bw) = (x + 3 + at as i32 * CHAR_W - 1, len as i32 * CHAR_W + 1);
-                frame.rect_blend(bx, ly - 1, bw, LINE - 1, if lit { [120, 70, 30] } else { [120, 92, 62] }, if lit { 150 } else { 70 });
-                text_as_is(frame, x + 3 + at as i32 * CHAR_W, ly, &line[at..at + len], if lit { [255, 236, 190] } else { INK });
+            // The line in pieces - each where the pen stands after what is
+            // before it - what can be clicked inked in a darker box, lit
+            // under the mouse.
+            let mut from = 0;
+            let mut cuts: Vec<(usize, usize, Option<WarAct>)> = Vec::new();
+            let mut sorted: Vec<_> = acts.to_vec();
+            sorted.sort_by_key(|a| a.0);
+            for &(at, len, act) in &sorted {
+                if at > from {
+                    cuts.push((from, at, None));
+                }
+                cuts.push((at, at + len, Some(act)));
+                from = at + len;
+            }
+            if from < line.len() {
+                cuts.push((from, line.len(), None));
+            }
+            for (a, b, act) in cuts {
+                let px = x + 3 + pen_as_is(&line[..a]);
+                match act {
+                    Some(act) => {
+                        let lit = over == Some(act);
+                        frame.rect_blend(px - 1, ly - 2, width_as_is(&line[a..b]) + 2, LINE - 1, if lit { art::pal::TRIM } else { art::pal::WOOD_LIGHT }, if lit { 110 } else { 70 });
+                        text_as_is(frame, px, ly, &line[a..b], if lit { art::pal::TRIM_LIGHT } else { INK });
+                    }
+                    None => text_as_is(frame, px, ly, &line[a..b], *colour),
+                }
             }
         }
     }

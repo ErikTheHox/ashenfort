@@ -1,22 +1,63 @@
-//! A 5x7 pixel font covering ASCII 32..=126, with lowercase and descenders
-//! (`font_glyphs`, drawn in `tools/font5x7.py`).
+//! The UI's font: PixelLab's bold 12-pixel font (`font_atlas`, cut from
+//! `assets/ui/font/a_bold12.png` by `tools/font_atlas.py`), each letter its
+//! own width, drawn in the UI layer's finer pixels at two screen pixels a
+//! font pixel. The few marks it lacks (`>`, `#`, `&`, ...) are drawn from
+//! the old hand-made 5x7 font (`font_glyphs`, `tools/font5x7.py`) at three
+//! screen pixels a pixel, to stand as tall.
 //!
 //! The UI's strings are written in capitals; they are shown in sentence
 //! case (`shown`): a capital to begin a sentence, and after a colon; keys
 //! and figures - words with a digit, single letters, the pause sign - kept
 //! as written.
 
-use super::Frame;
+use super::font_atlas::{ATLAS, CAP_BOTTOM, CAP_TOP};
 use super::font_glyphs::GLYPHS;
+use super::Frame;
+use crate::config::UI_DETAIL;
 
-/// A letter's advance (5 pixels and a gap), the capitals' height, and the
-/// height of a line of text (with room for descenders).
-pub const CHAR_W: i32 = 6;
-pub const CHAR_H: i32 = 7;
-pub const LINE: i32 = 10;
+/// In UI pixels: an average letter's advance (a unit for gaps and columns),
+/// the capitals' height, and the height of a line of text (with room for
+/// descenders).
+pub const CHAR_W: i32 = 4;
+pub const CHAR_H: i32 = (CAP_BOTTOM - CAP_TOP + 1) * FONT_SCALE / UI_DETAIL as i32;
+pub const LINE: i32 = 8;
 
+/// Finer pixels (screen pixels) to a font pixel, and to a pixel of an old
+/// 5x7 mark, on the UI layer.
+const FONT_SCALE: i32 = 2;
+const OLD_SCALE: i32 = 3;
+/// A space, and the gap after a letter, in font pixels.
+const SPACE: i32 = 4;
+const GAP: i32 = 1;
+
+/// How far `ch` moves the pen, in the UI layer's finer pixels.
+fn advance(ch: u8) -> i32 {
+    match ch {
+        b' ' => SPACE * FONT_SCALE,
+        32..=126 => match &ATLAS[(ch - 32) as usize] {
+            Some((w, _)) => (*w as i32 + GAP) * FONT_SCALE,
+            None => 5 * OLD_SCALE + GAP * FONT_SCALE,
+        },
+        _ => SPACE * FONT_SCALE,
+    }
+}
+
+/// How wide `s` is drawn by `text` (in sentence case), in UI pixels.
 pub fn text_width(s: &str) -> i32 {
-    (s.len() as i32 * CHAR_W - 1).max(0)
+    width_as_is(&shown(s))
+}
+
+/// Where the pen stands after `s` drawn exactly as given (gap included),
+/// in whole UI pixels: where text placed right after it starts.
+pub fn pen_as_is(s: &str) -> i32 {
+    s.bytes().map(advance).sum::<i32>() / UI_DETAIL as i32
+}
+
+/// How wide `s` is drawn exactly as given, in UI pixels.
+pub fn width_as_is(s: &str) -> i32 {
+    let fine: i32 = s.bytes().map(advance).sum();
+    let d = UI_DETAIL as i32;
+    ((fine - GAP * FONT_SCALE).max(0) + d - 1) / d
 }
 
 /// How a UI string is shown: in sentence case. The same length as `s`, so
@@ -60,21 +101,46 @@ pub fn text(frame: &mut Frame, x: i32, y: i32, s: &str, color: [u8; 3]) {
     text_as_is(frame, x, y, &shown(s), color);
 }
 
-/// Draws text exactly as given: for part of a line already `shown`.
+/// Draws text exactly as given: for part of a line already `shown`. In the
+/// frame's finer pixels, the capitals' top at UI pixel row `y`. (On a frame
+/// with no finer pixels, a font pixel is a pixel.)
 pub fn text_as_is(frame: &mut Frame, x: i32, y: i32, s: &str, color: [u8; 3]) {
-    let mut cx = x;
+    let d = frame.detail as i32;
+    let (k, old) = ((FONT_SCALE * d / UI_DETAIL as i32).max(1), (OLD_SCALE * d / UI_DETAIL as i32).max(1));
+    let c = [color[0], color[1], color[2], 255];
+    let block = |frame: &mut Frame, fx: i32, fy: i32, n: i32| {
+        for v in 0..n {
+            for u in 0..n {
+                frame.paint_fine(fx + u, fy + v, c);
+            }
+        }
+    };
+    let (mut fx, fy) = (x * d, y * d);
     for ch in s.bytes() {
-        if (32..127).contains(&ch) {
-            let glyph = &GLYPHS[(ch - 32) as usize];
-            for (row, bits) in glyph.iter().enumerate() {
-                for col in 0..5 {
-                    if bits & (0b10000 >> col) != 0 {
-                        frame.put(cx + col, y + row as i32, color);
+        if (33..127).contains(&ch) {
+            match &ATLAS[(ch - 32) as usize] {
+                Some((w, rows)) => {
+                    for (r, bits) in rows.iter().enumerate() {
+                        for col in 0..*w as i32 {
+                            if bits >> col & 1 != 0 {
+                                block(frame, fx + col * k, fy + (r as i32 - CAP_TOP) * k, k);
+                            }
+                        }
+                    }
+                }
+                // A mark the font lacks: the old one, as tall as a capital.
+                None => {
+                    for (row, bits) in GLYPHS[(ch - 32) as usize].iter().enumerate() {
+                        for col in 0..5 {
+                            if bits & (0b10000 >> col) != 0 {
+                                block(frame, fx + col * old, fy + row as i32 * old, old);
+                            }
+                        }
                     }
                 }
             }
         }
-        cx += CHAR_W;
+        fx += advance(ch) * d / UI_DETAIL as i32;
     }
 }
 
