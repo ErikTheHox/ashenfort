@@ -51,3 +51,32 @@ fn a_rebound_key_is_swapped_and_kept() {
     let odd = Settings::from_text("key BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");
     assert!(odd == Settings::default());
 }
+
+/// The status overlay (R held): its strip counts each trouble, and a click
+/// on a count takes the view to the next building with it, one after
+/// another; a click on a building's sign opens its card.
+#[test]
+fn the_status_overlay_counts_and_goes_to_trouble() {
+    let mut game = Game::with_world(World::blank(512), 2);
+    game.autonomy = false;
+    let pose = |x: f32, y: f32| final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::House, x, y, dx: 0.0, dy: 1.0 };
+    game.place_built(final_defense::sim::building::Pose { kind: Kind::TownHall, ..pose(256.0, 256.0) }).unwrap();
+    let houses = [game.place_built(pose(120.0, 120.0)).unwrap(), game.place_built(pose(380.0, 380.0)).unwrap()];
+    for &h in &houses {
+        game.buildings[h as usize].as_mut().unwrap().burning = 1;
+    }
+    let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+    let (mut world, mut ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
+    let click = |mx: i32, my: i32| Input { status: true, mx, my, left_pressed: true, ..Default::default() };
+    let mut seen = Vec::new();
+    for _ in 0..2 {
+        s.frame(&click(12, 26), 0.0, &mut world, &mut ui);
+        seen.push((s.cam.x, s.cam.y));
+    }
+    let at = |h: u16| s.game.buildings[h as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap();
+    assert!(seen.contains(&at(houses[0])) && seen.contains(&at(houses[1])), "the two on fire, one after the other: {seen:?}");
+    // On one now, the view on it: a click on its sign opens its card.
+    let (mx, my) = (ui.w as i32 / 2, ui.h as i32 / 2);
+    s.frame(&click(mx, my), 0.0, &mut world, &mut ui);
+    assert!(s.pinned.is_some_and(|p| houses.contains(&p)), "its card opened: {:?}", s.pinned);
+}

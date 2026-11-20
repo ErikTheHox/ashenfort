@@ -11,3 +11,4 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 | `settings.png` | The settings: pixel size, fullscreen, the autosave. |
 | `keys.png` | The key list scrolled part way, one row waiting for a key, the mouse over another. |
 | `game_over.png` | The game over page (2026-11-19): a town fallen after 2 years and 5 days, its record, and the longest-held towns on this machine with it third, in red; the mouse on KEEP WATCHING. |
+| `status_counts.png` | The status overlay (R held, 2026-11-20): the strip of trouble counts at the top left (two sites short of wood, one short of hay, one of bread) over the dimmed town and its signs. |

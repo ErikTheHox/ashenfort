@@ -89,10 +89,57 @@ impl Session {
         self.game.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().and_then(|b| self.trouble(i as u16, b)).map(|(t, line)| (i as u16, t, line))).collect()
     }
 
+    /// The strip across the top while the overlay is held: each trouble
+    /// there is, its sign and how many buildings have it; a click on one
+    /// takes the view to the next of those buildings, one after another.
+    /// The line for the count pointed at, if any.
+    pub(super) fn draw_trouble_counts(&mut self, ui: &mut Frame, input: &Input) -> Option<String> {
+        let all = self.troubles();
+        let mut kinds: Vec<(Trouble, Vec<u16>, String)> = Vec::new();
+        for (i, t, line) in all {
+            match kinds.iter_mut().find(|(k, ..)| *k == t) {
+                Some((_, list, _)) => list.push(i),
+                None => kinds.push((t, vec![i], line)),
+            }
+        }
+        // The worst first: fire and buildings down, then by how many.
+        let rank = |t: &Trouble| !matches!(t, Trouble::Sign(Sign::Fire | Sign::Damaged)) as u8;
+        kinds.sort_by(|a, b| rank(&a.0).cmp(&rank(&b.0)).then(b.1.len().cmp(&a.1.len())));
+        let (mut x, y) = (8, TOP_BAR + 4);
+        let mut pointed = None;
+        for (t, list, line) in kinds {
+            let count = list.len().to_string();
+            let w = art::SIGN_ICON + 4 + 3 + text_width(&count) + 4;
+            if x + w > ui.w as i32 - 8 {
+                break;
+            }
+            let urgent = matches!(t, Trouble::Sign(Sign::Fire | Sign::Damaged));
+            art::note_box(ui, x, y, w, art::SIGN_ICON + 4);
+            art::sign_plate(ui, x, y, art::SIGN_ICON + 4, if urgent { art::pal::DANGER } else { art::pal::WARNING });
+            match t {
+                Trouble::Sign(s) => art::sign(ui, s, x + 2, y + 2),
+                Trouble::Short(c) => art::goods_sign(ui, c as usize, x + 2, y + 2),
+            }
+            text(ui, x + art::SIGN_ICON + 7, y + (art::SIGN_ICON + 4 - CHAR_H) / 2, &count, WARN);
+            if (x..x + w).contains(&input.mx) && (y..y + art::SIGN_ICON + 4).contains(&input.my) {
+                pointed = Some(format!("{line} - {} - CLICK TO GO TO THE NEXT", list.len()));
+                if input.left_pressed {
+                    let k = self.trouble_next % list.len();
+                    self.trouble_next = self.trouble_next.wrapping_add(1);
+                    if let Some(b) = self.game.buildings[list[k] as usize].as_ref() {
+                        (self.cam.x, self.cam.y) = (b.pose.x, b.pose.y);
+                    }
+                }
+            }
+            x += w + 4;
+        }
+        pointed
+    }
+
     /// The overlay drawn: each sign over its building on screen (`fw` x
     /// `fh` the world's frame, the signs in the UI's pixels); the line of
-    /// the one the mouse is on, if any.
-    pub(super) fn draw_troubles(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {
+    /// the one the mouse is on, if any, and its building.
+    pub(super) fn draw_troubles(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<(String, u16)> {
         let half = art::SIGN_ICON / 2;
         let mut pointed = None;
         for (i, trouble, line) in self.troubles() {
@@ -111,7 +158,7 @@ impl Session {
                 Trouble::Short(c) => art::goods_sign(ui, c as usize, x, y),
             }
             if (x..x + art::SIGN_ICON).contains(&mouse.0) && (y..y + art::SIGN_ICON).contains(&mouse.1) {
-                pointed = Some(line);
+                pointed = Some((line, i));
             }
         }
         pointed
