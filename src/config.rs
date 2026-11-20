@@ -1218,7 +1218,8 @@ pub const WAREHOUSE_STORE: [u32; GOODS] = [600, 200, 100, 100, 100, 80, 80, 80, 
 /// as they fill); everything else shares the squares left. A unit takes the
 /// space YARD_SIZE gives it: a log, stone, hay or ore 4, light goods (honey,
 /// tools, yarn, arrows) 1, a cart 20, a horse cart 34, the rest 2 - so a
-/// square holds 25 wood or 50 coal, a yard 150 wood.
+/// square holds 50 wood or 100 coal, a yard 300 wood (twice as much since
+/// 2026-11-21, the owner: before, 25, 50 and 150).
 pub const YARD_SQUARES: usize = 6;
 /// A small yard, for a mine or a workplace far out: two squares.
 pub const SMALL_YARD_SQUARES: usize = 2;
@@ -1230,7 +1231,7 @@ pub const REMOTE_HOME: f32 = 200.0;
 pub const REMOTE_HOME_NEAR: f32 = 120.0;
 /// A storehouse holds a third of what a warehouse does (rounded up).
 pub const STOREHOUSE_SHARE: u32 = 3;
-pub const YARD_SQUARE: u32 = 100;
+pub const YARD_SQUARE: u32 = 200;
 pub const YARD_SIZE: [u32; GOODS] = [0, 4, 4, 2, 2, 2, 2, 1, 0, 2, 2, 2, 0, 1, 1, 0, 0, 2, 2, 2, 4, 4, 20, 34, 2, 1, 2, 2, 2, 2, 2, 1, 4, 2, 2, 1, 1, 1, 2, 2, 1];
 /// What one square of a yard holds of each good (0: not kept in a yard).
 pub const fn yard_room(cargo: usize) -> u32 {
