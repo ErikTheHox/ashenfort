@@ -2594,3 +2594,4 @@ Answered:
 2026-11-20 00:58 UTC  PR #183: Felled trees keep a full-size crown
 2026-11-20 01:04 UTC  PR #184: Clay pit: square, two work sheds
 2026-11-20 01:13 UTC  PR #185: No water need, no wells
+2026-11-20 01:18 UTC  PR #186: Cards show production yesterday and past year
