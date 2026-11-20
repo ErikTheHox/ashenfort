@@ -272,7 +272,8 @@ every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay`
 `RoofTiles`, `TILE_TICKS`, a unit of wood in `extras`, wood hauled by `supplies`) works while
 `roof_tiles < tiles_wanted + TILES_KEEP`. A `ClayPit` (recipe 0 -> 1 `Clay`, `CLAY_TICKS`, like a
 well's) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
-`CLAY_WATER` of its footprint. `settle` founds a kiln once a home is tier 2, and a pit with
+`CLAY_WATER` of its footprint. `settle` founds a kiln once a home is tier 2, and a pit (first,
+since the kiln and potter are locked till one stands) with
 `found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
 inland of one, turned to the water. Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
 `POT_TICKS`, wood in `extras`) works while `pottery < pots_wanted + POTTERY_KEEP`; `pots_wanted`
@@ -966,7 +967,7 @@ and its wagon 23 px behind the horse (`Caravan::at`, by `lengths`); a point befo
 past the end is not drawn (beyond the map's edge). At the ring's end `make_trader_camp` pitches a
 `CampFire` (lit) and two `Tent`s where no crown stands, and spawns its people as travellers
 (`spawn_group`, out by its gate) and `CARAVAN_SETTLERS` a pair as settlers. Its `wares` are drawn
-at setting out: each kind with `WARE_CHANCE`, 0.5 to 1.5 times `CARAVAN_WARES` a pair. After `TRADER_STAY`, by day, `break_trader_camp` bulldozes them
+at setting out: each kind with `WARE_CHANCE`, 0.5 to 1.5 times `CARAVAN_WARES` a pair. After `TRADER_STAY` (four days), by day, `break_trader_camp` bulldozes them
 and appends the inbound path reversed; the train drives round and out, and once its tail is past
 the end the caravan is gone and the next is due `TRADER_DAYS` on. `render::caravan_pass` draws it;
 the window says when it has come (`Session::trader_seen`) and shows it on the top bar
@@ -985,10 +986,16 @@ the camp sets out no yard; `trade` uses the post.
 **Rarer things** (`trader::Rare`, `RARES`: horse, mercenary, seed of hemp, hops, barley):
 `Caravan::rare` is drawn at setting out (`RARE_CHANCE`, `RARE_LOAD`; seed only while
 `Game::seeds` lacks it); they are bought in a deal (`Deal::rare`). Handed over in `trade`: a
-horse via `stable_horse` from the camp's middle; a mercenary via `war::sign_mercenaries` - a new soldier at the camp, `merc`, `stay =
-Some(raids_sent)`, leather, a full quiver, into a garrison with room - who are paid nothing a day
-(`Soldier::pay`) and leave at their garrison only once `raids_sent` has passed `stay` with no dead
-near; seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat,
+horse via `stable_horse` from the camp's middle; a mercenary via `war::sign_mercenaries` - a new
+`Arm::Sword` soldier at the camp, `merc`, `garrison = NONE`, `stay = Some(day + MERCENARY_DAYS)`,
+leather, `Duty::Line` at once, in the one free company (`Company::free`: `home == NONE`, made
+formed and out at the camp with its post at `mercenary_post`, `MERCENARY_POST` from the hall
+toward `find_raid_from`). Being free: `step_companies` takes the company's anchor for its door;
+`may_camp` refuses it; `keep_soldiers` neither feeds nor pays a soldier with `stay`, and at
+`stay` sets their company to `NO_COMPANY` (and `step_companies` drops them from the free
+company's roll). A soldier with no company falls to `route_soldier` (from `fight`), which for
+`NONE` is `march_off`: the hall's `far` field to the nearest gate it reaches, by way of the hall's
+way out; at the path's end `step_soldiers` lets them go (`dismiss`, nothing to give back). seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat,
 potatoes and hemp from the start, `first_seeds`). Iron armour and bolts are among `TRADE_BUYS`, with lower
 `WARE_CHANCE`.
 
@@ -1526,3 +1533,24 @@ never reach the map (`over_ui`). `Session::status_layer` (Tab while R is held) p
 `draw_layer` draws HAULING (from `Game::hauls`, loads in flight by `Npc::drop`, store fill),
 CONTENTMENT (`Mood` per house) and WORK (the jobless by home; workplaces short of hands, reached
 or not by their field from a jobless door), with lines by `status::ui_line` on the interface.
+
+## Locked buildings
+
+`Kind::requires` (`sim/building.rs`) lists, for each kind that has any, groups of kinds and the
+line the player is told: one of each group must stand, built or a site. `Game::locked(kind)`
+gives the first unmet line, or None. `Game::place` refuses a locked kind with it, so it holds for
+the player's `Command::Place` and for every site `settle` marks; `settle`'s `afford` also skips a
+locked kind before searching for ground, and founds a hay cutter, a clay pit or a tannery when
+the horse farm, kiln or potter, or leatherworker that waits on it is wanted. `place_built` (set-ups,
+tests) is not held to it, and `Game::locks_off` (not saved) turns the locks off for tests of other
+things. In the build menu (`ui.rs`) a locked button is drawn as the unaffordable one, its card
+gets the line in red, and `Session::pick` says the line instead of taking the tool.
+
+Pigs (a pig farm, a farm's pig pen) eat `npc::PIG_FEED`, any food but meat, through
+`Game::feed_pigs`, the plainest first. What they keep on hand is `haul::pig_feed` (all kinds
+together, not in `supplies`); `plan_hauls` brings a pen down to half a load of whichever kind of
+feed the stores hold most of, and a hauler's load of any of them is set down there.
+
+(Found with the locks: in `claim_errand` an urgent load into a house's site now counts as urgent
+work like any other site's - before, homes were left out of it, and in the whole-town test a far
+house site waited a whole day for wood while nearer loads went first.)

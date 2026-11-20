@@ -339,11 +339,12 @@ pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 // --- The trader ------------------------------------------------------------------
 /// A trader's caravan (`sim::trader`) first comes on day TRADER_FIRST_DAY,
 /// then TRADER_DAYS after it last left, never in winter, setting out of a
-/// morning; it stays TRADER_STAY ticks (a day) and sets off home by day.
+/// morning; it stays TRADER_STAY ticks (four days since 2026-11-20, the
+/// owner's; a day before) and sets off home by day.
 /// (The first day of autumn since 2026-11-20, the owner's; day 3 before.)
 pub const TRADER_FIRST_DAY: u32 = 2 * SEASON_DAYS;
 pub const TRADER_DAYS: u32 = 6;
-pub const TRADER_STAY: u64 = DAY_TICKS as u64;
+pub const TRADER_STAY: u64 = 4 * DAY_TICKS as u64;
 /// A deal still under way when its time is up: it waits for it up to
 /// TRADER_WAIT more (three hours).
 pub const TRADER_WAIT: u64 = DAY_TICKS as u64 / 8;
@@ -379,7 +380,9 @@ pub const WARE_CHANCE: [f32; 11] = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6,
 /// The rarer things it may bring (`trader::RARES`: horses, mercenaries, and
 /// seed of hemp, hops and barley): each with RARE_CHANCE; horses and
 /// mercenaries RARE_LOAD a pair, seed one of each; at RARE_PRICE apiece.
-pub const RARE_CHANCE: [f32; 5] = [0.35, 0.25, 0.3, 0.3, 0.3];
+/// Mercenaries come with every caravan (the owner, 2026-11-20: a town gone
+/// wrong can still buy a defence before the first raid).
+pub const RARE_CHANCE: [f32; 5] = [0.35, 1.0, 0.3, 0.3, 0.3];
 pub const RARE_LOAD: [u32; 5] = [1, 4, 1, 1, 1];
 pub const RARE_PRICE: [u32; 5] = [25, 15, 40, 40, 40];
 pub const CARAVAN_SETTLERS: u32 = 2;
@@ -628,7 +631,8 @@ pub const WOOL_WANTED: u32 = 30;
 /// A pig farm starts with PIGS_START; each day they are fed, a piglet for every
 /// three head up to PIG_HERD; at PIG_HERD, PIGS_CULLED are slaughtered, each
 /// giving MEAT_PER_PIG meat and a hide. Villagers found one from PIG_PEOPLE
-/// people, one more for every PIG_PEOPLE more, while meat is short and there is grain.
+/// people, one more for every PIG_PEOPLE more, while meat is short and there is
+/// feed - any food but meat (`npc::PIG_FEED`).
 pub const PIGS_START: u8 = 2;
 pub const PIG_HERD: u8 = 12;
 pub const PIGS_CULLED: u8 = 2;
@@ -873,6 +877,13 @@ pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// GUARD_FUNDED days. They walk on once the dead are gone.
 pub const COUNTER_SOLDIERS: usize = 3;
 pub const MERCENARY_PAY: u32 = 3;
+/// Mercenaries bought from the trader are a company of their own, with no
+/// garrison: swordsmen in leather, paid in full when bought, who need no
+/// food or kit from the town. They stand MERCENARY_POST px out from the
+/// town hall toward the dead, and march off the map MERCENARY_DAYS after
+/// they were handed over.
+pub const MERCENARY_POST: f32 = 90.0;
+pub const MERCENARY_DAYS: u32 = SEASON_DAYS;
 /// While any of the dead are within THREAT_RADIUS of the town hall, nobody
 /// drills and travellers may be hired. A company stands with its front line
 /// in ranks of COMPANY_RANK, the bowmen in rows of eight behind; it musters

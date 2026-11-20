@@ -318,6 +318,9 @@ pub struct Game {
     pub roofs: Vec<u16>,
     /// Whether villagers found buildings on their own when they lack something.
     pub autonomy: bool,
+    /// No kind is locked (`Game::locked`): for tests of other things.
+    #[serde(skip)]
+    pub locks_off: bool,
     /// Whether companies out make camp at night (`sim::camp`; off in tests of
     /// other things).
     pub camping: bool,
@@ -614,6 +617,7 @@ impl Game {
             starred: Vec::new(),
             roofs: Vec::new(),
             autonomy: true,
+            locks_off: false,
             camping: true,
             start: false,
             fellers: 0,
@@ -1653,6 +1657,16 @@ impl Game {
         }
     }
 
+    /// Why this kind cannot be marked yet, if it cannot: a building it
+    /// requires (`Kind::requires`) stands nowhere, not even as a site.
+    pub fn locked(&self, kind: Kind) -> Option<&'static str> {
+        if self.locks_off {
+            return None;
+        }
+        let stands = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k);
+        kind.requires().iter().find(|(any, _)| !any.iter().any(stands)).map(|&(_, why)| why)
+    }
+
     /// Why this building cannot go here, if it cannot.
     pub fn check_place(&self, pose: &Pose) -> Result<(u16, u16), &'static str> {
         match (pose.kind, self.hall) {
@@ -1682,7 +1696,11 @@ impl Game {
     /// Marks out a building site. It becomes a building once villagers have
     /// built it; until then it only occupies the ground. (Walls, moats and
     /// gatehouses are laid along their lines: `wall.rs`.)
+    /// A kind still locked (`locked`) is refused.
     pub fn place(&mut self, pose: Pose) -> Result<u16, &'static str> {
+        if let Some(why) = self.locked(pose.kind) {
+            return Err(why);
+        }
         self.place_with(pose, None, None)
     }
 
@@ -2026,8 +2044,9 @@ impl Game {
         }
     }
 
+    /// (Locks do not hold here: a set-up builds what it likes.)
     pub fn place_built(&mut self, pose: Pose) -> Result<u16, &'static str> {
-        let idx = self.place(pose)?;
+        let idx = self.place_with(pose, None, None)?;
         self.finish(idx);
         // A hall put up whole is not a new start: nobody marks out a first village.
         if pose.kind == Kind::TownHall {
@@ -2659,19 +2678,33 @@ impl Game {
         self.tend_pigs();
     }
 
+    /// Pigs at building `i` eat up to `want` of the feed carried there, any
+    /// food but meat (`npc::PIG_FEED`), the plainest first: how much they ate.
+    fn feed_pigs(&mut self, i: u16, want: u32) -> u32 {
+        let mut eaten = 0;
+        for c in npc::PIG_FEED {
+            if eaten == want {
+                break;
+            }
+            let got = self.take_here(i, c, want - eaten);
+            self.flow[c as usize][1] += got;
+            eaten += got;
+        }
+        eaten
+    }
+
     /// Each day, at every pig farm with its pen cleared and a swineherd: the
-    /// pigs eat a unit of grain for every two head, from what was carried
-    /// there; fed, a piglet for every three head up to PIG_HERD; at the
+    /// pigs eat a unit of feed (`feed_pigs`) for every two head, from what
+    /// was carried there; fed, a piglet for every three head up to PIG_HERD; at the
     /// most, PIGS_CULLED are slaughtered, MEAT_PER_PIG meat and a hide each,
     /// left in its yard for the haulers. Unfed, the herd does not grow.
     fn tend_pigs(&mut self) {
         const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
-        let (mut meat, mut hides, mut grain) = (0, 0, 0);
+        let (mut meat, mut hides) = (0, 0);
         for i in 0..self.buildings.len() {
             let Some(herd) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::PigFarm && b.yard_clear && b.workers > 0).map(|b| b.flock as u32) else { continue };
             let feed = herd.div_ceil(2);
-            let eaten = self.take_here(i as u16, Cargo::Grain, feed);
-            grain += eaten;
+            let eaten = self.feed_pigs(i as u16, feed);
             let Some(b) = self.buildings[i].as_mut() else { continue };
             if eaten < feed {
                 continue;
@@ -2689,7 +2722,6 @@ impl Game {
                 }
             }
         }
-        self.flow[Cargo::Grain as usize][1] += grain;
         self.tally(Cargo::Meat, meat, 0);
         self.tally(Cargo::Hides, hides, 0);
     }
@@ -2697,16 +2729,12 @@ impl Game {
     fn tend_herds(&mut self, day: u32) {
         const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
         for i in 0..self.buildings.len() {
-            // Pigs eat the grain carried to the farm for them.
+            // Pigs eat the feed carried to the farm for them (`feed_pigs`).
             let pigs = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::Farm).and_then(|b| {
                 let s = b.sweep.as_ref().filter(|s| s.fenced && s.animals == PIGS)?;
                 Some((s.herd as u32 * 3).div_ceil(5))
             });
-            let fed = pigs.is_some_and(|feed| {
-                let eaten = self.take_here(i as u16, Cargo::Grain, feed);
-                self.flow[Cargo::Grain as usize][1] += eaten;
-                eaten == feed
-            });
+            let fed = pigs.is_some_and(|feed| self.feed_pigs(i as u16, feed) == feed);
             let Some(b) = self.buildings[i].as_mut().filter(|b| b.built && b.kind() == Kind::Farm) else { continue };
             let Some(sweep) = b.sweep.as_mut().filter(|s| s.fenced) else { continue };
             let kind = (sweep.animals - CATTLE) as usize;

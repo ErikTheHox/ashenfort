@@ -67,15 +67,10 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::Smelter => vec![(Coal, 6)],
         Kind::Tannery | Kind::TileKiln | Kind::Potter => vec![(Wood, 3)],
         Kind::Stable => horses(b.horses as u32),
-        // Grain for the pigs: a few days' worth.
-        Kind::PigFarm => vec![(Grain, 3 * (b.flock as u32).div_ceil(2).max(1))],
         k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
         Kind::Farm => {
             let mut v = horses(b.horses as u32);
             if let Some(s) = b.sweep.as_ref() {
-                if s.fenced && s.animals == crate::world::PIGS {
-                    v.push((Grain, 3 * (s.herd as u32 * 3).div_ceil(5).max(1)));
-                }
                 if s.fencing() {
                     v.push((Wood, 4));
                 }
@@ -83,6 +78,20 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
             v
         }
         _ => Vec::new(),
+    }
+}
+
+/// The pigs' feed a building keeps on hand, of all kinds together
+/// (`npc::PIG_FEED`): a few days' worth for a pig farm's herd or a farm's
+/// pig pen; 0 where no pigs are kept.
+pub fn pig_feed(b: &Building) -> u32 {
+    if !b.built {
+        return 0;
+    }
+    match b.kind() {
+        Kind::PigFarm => 3 * (b.flock as u32).div_ceil(2).max(1),
+        Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.animals == crate::world::PIGS).map_or(0, |s| 3 * (s.herd as u32 * 3).div_ceil(5).max(1)),
+        _ => 0,
     }
 }
 
@@ -116,7 +125,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::TileKiln => (&[Clay, Wood], &[RoofTiles]),
         Kind::Potter => (&[Clay, Wood], &[Pottery]),
         Kind::SheepFarm => (&[], &[Wool, Meat, Hides]),
-        Kind::PigFarm => (&[Grain], &[Meat, Hides]),
+        Kind::PigFarm => (&[Grain, Potatoes, Food, Flour, Fish, Bread], &[Meat, Hides]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
         Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),
         Kind::Stable => (&[Hay], &[]),
@@ -375,6 +384,27 @@ impl Game {
             if let Some((amount, s, c)) = most {
                 let loads = ((room / 2 - due).div_ceil(load)).min(amount.div_ceil(load)).clamp(1, HAUL_LOADS);
                 hauls.push(Haul { from: s, to: t, cargo: c, loads: loads as u8, urgent: due == 0, amount: (room / 2 - due).min(amount) });
+            }
+        }
+        // Pigs (a pig farm, a farm's pig pen) down to half their feed are
+        // brought a load of whatever food but meat the stores hold most of
+        // (`npc::PIG_FEED`) - urgently once they have none.
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref() else { continue };
+            let keep = pig_feed(b);
+            let due: u32 = super::npc::PIG_FEED.iter().map(|&c| b.goods[c as usize] + coming(i as u16, c)).sum();
+            if keep == 0 || due * 2 > keep {
+                continue;
+            }
+            let most = stores
+                .iter()
+                .flat_map(|&(s, sb)| super::npc::PIG_FEED.iter().map(move |&c| (free(s, sb, c), s, sb, c)))
+                .filter(|&(amount, ..)| amount > 0)
+                .max_by(|x, y| x.0.cmp(&y.0).then_with(|| apart(y.2, b).total_cmp(&apart(x.2, b))));
+            if let Some((amount, s, _, c)) = most {
+                let loads = (keep - due).div_ceil(load).clamp(1, 3);
+                let have: u32 = super::npc::PIG_FEED.iter().map(|&c| b.goods[c as usize]).sum();
+                hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: have == 0, amount: (keep - due).min(amount) });
             }
         }
         // A market with someone minding a stall is brought what it most

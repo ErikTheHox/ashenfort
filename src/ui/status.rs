@@ -68,6 +68,9 @@ impl Session {
         {
             return short(from, format!("SHORT OF {}", from.name()));
         }
+        if crate::sim::haul::pig_feed(b) > 0 && crate::sim::npc::PIG_FEED.iter().all(|&c| b.goods[c as usize] == 0) {
+            return short(Cargo::Grain, "OUT OF PIG FEED".to_string());
+        }
         if let Some((c, _)) = crate::sim::haul::supplies(b).into_iter().find(|&(c, _)| b.goods[c as usize] == 0) {
             return short(c, format!("OUT OF {}", c.name()));
         }
