@@ -1218,6 +1218,8 @@ pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// Loose stones: how many pixels of them make a unit of stone, and how much
 /// one villager picks up before carrying it in.
 pub const STONE_PIXELS: u8 = 4;
+/// Loose stones are laid one to a STONE_STEP square at most, where a field of them lies.
+pub const STONE_STEP: usize = 14;
 pub const STONE_CARRY: u8 = 5;
 /// Ticks spent picking up each pixel of loose stones.
 pub const STONE_TICKS: u32 = 30;

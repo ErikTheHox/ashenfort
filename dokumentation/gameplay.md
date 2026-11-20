@@ -683,7 +683,7 @@ the horses need (and the grass is not under snow), villagers with nothing else t
 the grass 25 to 140 px from the hall with a scythe, 5 pixels to a unit, five units to a load
 carried back to a store.
 
-Loose stones lie about on the ground - most on rock and gravel, a few on poor ground. Anyone with
+Loose stones lie in fields (since 2026-11-20, as Banished has them; scattered pixels before): where a slow noise rises, stones of 3 to 9 pixels across, lit on one side - most on rock and gravel, fewer on poor ground, rarely on grass. A stone is picked up a pixel at a time, so a big one gives several loads. Anyone with
 nothing better to do picks them up (four pixels make a unit of stone) while the stores have room
 for stone, once felling and foraging have nothing for them. They are gone for good once picked up.
 

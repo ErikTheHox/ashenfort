@@ -1139,29 +1139,41 @@ impl World {
         true
     }
 
-    /// Loose stones in the open: a few pixels at a time, most on rock and
-    /// gravel, fewer on poor ground and hardly any on lush grass.
+    /// Loose stones in the open, in fields (since 2026-11-20, the owner's,
+    /// as Banished has them; scattered pixels before): where a slow noise
+    /// rises, stones of 3 to 9 pixels across lie a few to a field - most on
+    /// rock and gravel, fewer on poor ground, rarely on lush grass.
     fn scatter_stones(&mut self, s: u32) {
-        const STEP: usize = 6;
         let size = self.size;
-        for gy in 1..size / STEP - 1 {
-            for gx in 1..size / STEP - 1 {
+        for gy in 1..size / STONE_STEP - 1 {
+            for gx in 1..size / STONE_STEP - 1 {
                 let (ux, uy) = (gx as u32, gy as u32);
-                let (x, y) = (gx * STEP + (hash2(ux, uy, s ^ 0x88) % STEP as u32) as usize, gy * STEP + (hash2(ux, uy, s ^ 0x99) % STEP as u32) as usize);
+                let (x, y) = (gx * STONE_STEP + (hash2(ux, uy, s ^ 0x88) % STONE_STEP as u32) as usize, gy * STONE_STEP + (hash2(ux, uy, s ^ 0x99) % STONE_STEP as u32) as usize);
                 let i = self.idx(x, y);
-                let chance = match self.ground[i] {
-                    G_ROCK | G_GRAVEL => 0.10,
-                    G_GRASS_DRY | G_DIRT | G_SAND => 0.012,
-                    G_GRASS => 0.002,
+                let ground = match self.ground[i] {
+                    G_ROCK | G_GRAVEL => 1.0,
+                    G_GRASS_DRY | G_DIRT | G_SAND => 0.45,
+                    G_GRASS => 0.12,
                     _ => 0.0,
                 };
+                // The field: where the slow noise is high enough.
+                let field = fbm(x as f32 / 220.0, y as f32 / 220.0, 2, s ^ 0x5A);
+                let chance = ground * smoothstep(0.58, 0.72, field) * 0.7;
                 if hash01(ux, uy, s ^ 0xAA) >= chance {
                     continue;
                 }
-                let h = hash2(ux, uy, s ^ 0xBB);
-                for (k, (dx, dy)) in [(0, 0), (1, 0), (0, 1), (1, 1)].into_iter().enumerate() {
-                    if k == 0 || (h >> k) & 1 == 1 {
-                        self.put_stones(x + dx, y + dy);
+                // A stone of its own size, round and a little lumpy.
+                let r = 1.5 + 3.0 * hash01(ux, uy, s ^ 0xBB);
+                let ir = r.ceil() as i32;
+                for dy in -ir..=ir {
+                    for dx in -ir..=ir {
+                        let lump = 0.85 + 0.3 * hash01(ux * 16 + (dx + 8) as u32, uy * 16 + (dy + 8) as u32, s ^ 0xCC);
+                        if ((dx * dx + dy * dy) as f32) <= r * r * lump {
+                            let (px, py) = (x as i32 + dx, y as i32 + dy);
+                            if self.inside(px, py) {
+                                self.put_stones(px as usize, py as usize);
+                            }
+                        }
                     }
                 }
             }

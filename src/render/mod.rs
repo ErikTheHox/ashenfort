@@ -411,10 +411,21 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8) -> [u8; 4] {
             // Loose stones, lit on one side; snow settles on them.
             if snow_roll < pal.snow_ground {
                 snow
-            } else if h & 1 == 0 {
-                pal.mat[M_SPOIL as usize]
             } else {
-                pal.mat[M_SPOIL as usize + 1]
+                // A stone of many pixels: lit on its upper left edge, in its
+                // own shadow on its lower right.
+                let at = |dx: i32, dy: i32| w.inside(x as i32 + dx, y as i32 + dy) && w.cover[w.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)] == C_STONES;
+                let dark = |c: [u8; 3], k: f32| [(c[0] as f32 * k) as u8, (c[1] as f32 * k) as u8, (c[2] as f32 * k) as u8];
+                let (lit, body) = (pal.mat[M_STONE as usize], dark(pal.mat[M_SPOIL as usize + 1], 0.88));
+                if !at(-1, -1) || !at(0, -1) {
+                    lit
+                } else if !at(1, 1) || !at(0, 1) {
+                    dark(body, 0.62)
+                } else if h & 3 == 0 {
+                    dark(body, 0.85)
+                } else {
+                    body
+                }
             }
         } else if w.ground[i] == G_MOUNTAIN {
             mountain_pixel(scene, x, y, &mut f, snow, snow_roll)
