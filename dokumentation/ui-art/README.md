@@ -79,3 +79,7 @@ How the pieces are made and drawn: `dokumentation/architecture.md`, "UI art".
 
 `fonts/` holds the four candidate fonts as sample text (2026-11-20, made with
 `tools/pixellab_font.py`), the chosen one A.
+
+## The kit from the mock-up (2026-11-20)
+
+`kit.md`: UI parts made by PixelLab from the owner's mock-up (`mockup.png`) - tab, chosen tab, square button, plaque frame, picture frame, field frame - in `assets/ui/kit/`, a preview in `kit.png`.

@@ -1,0 +1,12 @@
+# The UI kit made from the owner's mock-up (dokumentation/ui-art/mockup.png), 2026-11-20.
+# Each part starts from a piece cut from the mock-up with its icon and label painted over in
+# plain wood (dokumentation/ui-art/mockup-parts/*_clean.png), redrawn by PixelLab's Bitforge
+# with the same piece as its style image. W = "dark brown wooden planks filling the whole button,
+# lighter top bevel, thin dark outline, small grey metal rivets in the corners, empty, no icon,
+# no text, game UI". Run from the repo root, the key in PIXELLAB_SECRET:
+tab.png|python3 tools/pixellab.py bitforge assets/ui/kit/tab.png 96 64 "pixel art empty rectangular tab button, $W" 5 --init dokumentation/ui-art/mockup-parts/tab_clean.png --init-strength 600 --style dokumentation/ui-art/mockup-parts/tab_clean.png --strength 60 --background
+tab_chosen.png|python3 tools/pixellab.py bitforge assets/ui/kit/tab_chosen.png 96 64 "pixel art empty selected rectangular tab button, bright orange wood filling the button, glowing golden border, small metal rivets, empty, no icon, no text, game UI" 5 --init dokumentation/ui-art/mockup-parts/tab_chosen_clean.png --init-strength 600 --style dokumentation/ui-art/mockup-parts/tab_chosen_clean.png --strength 60 --background
+square.png|python3 tools/pixellab.py bitforge assets/ui/kit/square.png 48 48 "pixel art empty square button, $W" 3 --init dokumentation/ui-art/mockup-parts/square_clean.png --init-strength 450 --style dokumentation/ui-art/mockup-parts/square_clean.png --strength 50
+plaque_frame.png|python3 tools/pixellab.py bitforge assets/ui/kit/plaque_frame.png 192 48 "pixel art long empty horizontal bar plaque, $W" 3 --init dokumentation/ui-art/mockup-parts/plaque_clean.png --init-strength 450 --style dokumentation/ui-art/mockup-parts/plaque_clean.png --strength 50
+picture_frame.png|python3 tools/pixellab.py bitforge assets/ui/kit/picture_frame.png 128 120 "pixel art empty square wooden picture frame with metal corner plates and a dark empty middle, game UI" 3 --init dokumentation/ui-art/mockup-parts/frame_clean.png --init-strength 450 --style dokumentation/ui-art/mockup-parts/frame_clean.png --strength 50
+field_frame.png|python3 tools/pixellab.py bitforge assets/ui/kit/field_frame.png 192 32 "pixel art empty dark text input field with a thin wooden border and small metal corners, game UI" 3 --init dokumentation/ui-art/mockup-parts/field.png --init-strength 450 --style dokumentation/ui-art/mockup-parts/field.png --strength 50
