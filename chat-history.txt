@@ -2601,3 +2601,4 @@ Answered:
 2026-11-20 01:48 UTC  PR #190: Chain tests: iron, bread, leather armour, horse carts
 2026-11-20 01:52 UTC  PR #191: Whole-town test: a season without stalls
 2026-11-20 01:53 UTC  PR #192: CLAUDE.md: the whole-town test
+2026-11-20 01:54 UTC  PR #193: Town sounds research
