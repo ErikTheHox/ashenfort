@@ -2293,6 +2293,11 @@ impl Pose {
         // (Walls, moats and gatehouses are checked along their lines, `wall.rs`.)
         let fort = self.kind.laid();
         self.pixels(0.0, |x, y, u, v| {
+            // (A footprint reaching off the map, however near its middle is.)
+            if !world.inside(x, y) {
+                reason = Some("TOO CLOSE TO THE EDGE");
+                return;
+            }
             let i = world.idx(x as usize, y as usize);
             wet |= is_water(world.ground[i]);
             // A dock's pier stands in the water, and a bridge over it;
