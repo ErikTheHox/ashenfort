@@ -108,8 +108,8 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
-| Placing a house | Near a free plot beside a house (along its row, or across the street) it snaps into it, still turning with `Q` and `E`; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
-| `Q` `E` | Turn the building being placed, smoothly to any angle (about a quarter turn a second) |
+| Placing a house | Near a free plot beside a house or a house site (along its row, or across the street) it snaps into it while turned the row's way (within about 11 degrees); turned away with `Q` or `E` it goes free, turned back it snaps again; anywhere else it goes where the cursor is. Hold `Shift` to place it freely; `J` turns snapping off or on |
+| `Q` `E` | Turn the building being placed through its 12 set angles, every 30 degrees (held, about three a second); a drag aims to the nearest (since 2026-11-20; before, any angle) |
 | `R` (hold) | The status overlay: the world dimmed, and a sign over every building in trouble - on fire, knocked down, nobody working, full and waiting for carriers, unhappy or packing up to leave, cold, or short of a good (that good's own icon: no food, no water, short of what it works, out of a supply, a site with nothing to build with, horses not fed). Pointing at a sign gives its line. Let go, it is gone |
 | `F` | Flip the building being placed front to back, across the line along its front: its door is on the other side, and what was behind it is in front (its parts and yard things mirrored) |
 | `M` | The war map on or off: the world greyed, our soldiers and garrisons blue, the dead red; signs over wall breaches, garrisons short of kit or food, towers low on arrows |

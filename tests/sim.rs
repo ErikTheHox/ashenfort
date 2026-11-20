@@ -3156,6 +3156,24 @@ fn workers_help_build_when_hands_are_short() {
     assert!(sites.iter().any(|&s| game.buildings[s as usize].as_ref().is_some_and(|b| b.progress > 0)), "the sites went up");
 }
 
+/// A house in the player's hand snaps to the plot beside a house - one still
+/// being built too - while it is turned the row's way; turned away, it goes
+/// where it is put; turned back, it snaps again (the owner, 2026-11-20).
+#[test]
+fn a_house_in_hand_snaps_to_sites_and_turns_free() {
+    let mut game = bare_game(3);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    let site = game.place(pose(Kind::House, 200.0, 300.0, 0.0, 1.0)).unwrap();
+    assert!(!game.buildings[site as usize].as_ref().unwrap().built, "a site");
+    let row = 1.0f32.atan2(0.0);
+    let snapped = game.plot_beside_house(Kind::House, 226.0, 302.0, row);
+    assert!(snapped.is_some(), "it snaps to the plot beside a site");
+    let turned = game.plot_beside_house(Kind::House, 226.0, 302.0, row + std::f32::consts::FRAC_PI_6);
+    assert!(turned.is_none(), "turned a twelfth away from the row, it is free");
+    let back = game.plot_beside_house(Kind::House, 226.0, 302.0, row + std::f32::consts::FRAC_PI_6 * 0.2);
+    assert!(back.is_some(), "turned back to the row's way: it snaps again");
+}
+
 /// A hay cutter's mowers cut the open grass round it while the horses want
 /// more hay than the stores hold, and the hay is carried to the stores
 /// (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).
