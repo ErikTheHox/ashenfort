@@ -1554,3 +1554,14 @@ feed the stores hold most of, and a hauler's load of any of them is set down the
 (Found with the locks: in `claim_errand` an urgent load into a house's site now counts as urgent
 work like any other site's - before, homes were left out of it, and in the whole-town test a far
 house site waited a whole day for wood while nearer loads went first.)
+
+## Why a villager does what they do (`sim/explain.rs`, 2026-11-20)
+
+Each choice a villager makes in `step_npc` (the day's, evening's and night's wants, the jobless's
+odd jobs) sets `Npc::reason`, and `claim_errand` sets `Npc::errand` to which errand it took (a
+starred site, its own workplace's output, an urgent load into a workplace, a site, a roof, a
+pickup, an urgent or plain haul). Neither is saved: a loaded game fills them in at the next
+choice. `Game::explain(npc)` puts them into lines - interruptions (fleeing, the bucket line,
+talk, a break, no way found) by their state, a trade's own work by state and job, the rest by the
+reason, with names and figures from the game; `idle_why` lists why a free hand has nothing to
+do. The UI's watched villager (`Session::watched`, any villager clicked) shows them as a note.
