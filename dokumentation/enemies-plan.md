@@ -64,4 +64,14 @@ down those in fields and woods, while those on worn paths, 2.4, get away.) Tuned
 5. **Armoured dead**. *Done 2026-11-19.*
 6. **Bloated dead**. *Done 2026-11-19.*
 7. **Demons in the trees**: following the raids, sneaking under the canopy (the tree map,
-   `World::trees`, knows where every crown is); planned with the owner first.
+   `World::trees`, knows where every crown is); planned with the owner first. *On hold* (owner,
+   2026-11-20: "skip that monster for now"). The questions put to the owner, recommended first,
+   for when it comes back:
+   - What they go after: the woods' edge (woodcutters, foragers, hunters, newcomers on forest
+     roads, taken and dragged under the trees); the town's weak side (round the walls through
+     the forest); or both.
+   - How hidden: unseen and unshootable under the crowns, glowing eyes at night within about
+     40 px, seen in the open; or faint shadows, shootable anywhere.
+   - What keeps them off: light and open ground (fire pits, lit houses, lamps, towers at night;
+     clearing the forest shrinks their ground); or only weapons.
+   - When: from the second year (raid 16), one, slowly more; or from the first autumn (raid 6).
