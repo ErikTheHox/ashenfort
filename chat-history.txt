@@ -2651,3 +2651,4 @@ Go with A
 2026-11-20 09:20 UTC  PR #201: Component library phase 4: badges
 2026-11-20 11:44 UTC  PR #203: Garrisons and kitchen tents fed by their food altogether, any kind soldiers eat (haulers phase 1)
 2026-11-20 11:53 UTC  PR #204: The hauler: four haulers of its own, first in the work order, one per 80 people (haulers phase 2)
+2026-11-20 12:02 UTC  PR #205: Haulers take the load with the most wanted for the walk (haulers phase 3)

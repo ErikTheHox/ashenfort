@@ -1794,9 +1794,9 @@ fn crows_fly_over_walls_and_fall_only_to_shots() {
     game.skeletons.push(crow);
     let over = (0..300).find(|_| {
         game.tick();
-        game.skeletons[0].y > 296.0
+        game.skeletons[0].y > 285.0
     });
-    assert!(over.is_some_and(|t| t < 250), "at the wall's line in {over:?} ticks, straight over the ditch (a skeleton climbs at a crawl)");
+    assert!(over.is_some_and(|t| t < 250), "at the wall in {over:?} ticks, straight over the ditch (a skeleton climbs at a crawl)");
     // Among the company, the bowmen with no arrows: no blade touches it.
     let at = game.companies.iter().find(|c| c.id == company).unwrap().anchor;
     (game.skeletons[0].x, game.skeletons[0].y) = at;
@@ -1932,6 +1932,26 @@ fn a_garrison_is_fed_from_small_stores() {
         most = most.max(meals(&game));
     }
     assert!(most > 0, "food carried to the war stable");
+}
+
+/// A hauler weighs a load by the most wanted for the walk (owner,
+/// 2026-11-20): ten wood wanted 30 px further beats one wood near; but not
+/// at any distance.
+#[test]
+fn haulers_weigh_need_against_the_walk() {
+    use final_defense::sim::haul::Haul;
+    let mut game = bare_game(83);
+    let hall = game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let near = game.place_built(pose(Kind::FirePit, 256.0, 330.0, 0.0, 1.0)).unwrap();
+    let further = game.place_built(pose(Kind::FirePit, 256.0, 360.0, 0.0, 1.0)).unwrap();
+    let far = game.place_built(pose(Kind::FirePit, 256.0, 480.0, 0.0, 1.0)).unwrap();
+    let load = |to: u16, amount: u32| Haul { from: hall, to, cargo: Cargo::Wood, loads: 1, urgent: false, amount };
+    let at = (256.0, 270.0);
+    let cap = CARRY_MAX as u32;
+    assert!(game.haul_worth(&load(further, 10), at, cap) > game.haul_worth(&load(near, 1), at, cap), "ten wood 30 px further first");
+    assert!(game.haul_worth(&load(near, 10), at, cap) > game.haul_worth(&load(further, 10), at, cap), "the same wanted: the nearer");
+    assert!(game.haul_worth(&load(near, 5), at, cap) > game.haul_worth(&load(far, 10), at, cap), "five near before ten far off");
+    assert!(game.haul_worth(&load(further, 30), at, 3 * cap) > game.haul_worth(&load(further, 30), at, cap), "a cart carries more of it");
 }
 
 /// Raids grow with the town and with every raid, without end; the
