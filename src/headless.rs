@@ -2268,6 +2268,10 @@ fn ui_shots(game: Game, args: &Args) {
     let _ = session.game.apply(crate::sim::Command::Trade(Cargo::Coal, u32::MAX, 50));
     session.trading = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade");
+    // A figure being typed: what the town buys coal up to.
+    session.typing = Some((1, Cargo::Coal as u8, "35".to_string()));
+    snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "trade_typing");
+    session.typing = None;
     session.trading = false;
     // The status overlay held: a sign over each building in trouble.
     snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, "status");

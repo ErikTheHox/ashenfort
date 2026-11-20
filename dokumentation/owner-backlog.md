@@ -27,10 +27,10 @@ with your session's id while you work on it, and strike it through (with the PR)
 15. **Notifications:** in the middle of the top of the screen, as wide as a top-bar plaque and
     three times as tall, each dismissable; to start with "The dead have come" and "A trader has
     come".
-16. **Traders:** clicking the trade circle, or any trader's tent, opens the trade window -
-    without picking the trader out.
-17. **The trade window:** two columns, sell and buy; each good with `-` and `+` buttons as the
-    garrison's hire size has, and a field to type the amount in.
+16. ~~**Traders:** clicking the trade circle, or any trader's tent, opens the trade window -
+    without picking the trader out.~~ (2026-11-20)
+17. ~~**The trade window:** two columns, sell and buy; each good with `-` and `+` buttons as the
+    garrison's hire size has, and a field to type the amount in.~~ (2026-11-20)
 18. ~~**Animal pens** cannot be placed over buildings: placing a farm, its pen may today land on a
     standing house.~~ (2026-11-20)
 19. ~~**Water and wells:** water no longer a good, and nobody works at a well - a strange building,

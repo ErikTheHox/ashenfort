@@ -98,6 +98,13 @@ fn read_input(scale: f32, s: &Settings) -> Input {
         rotate: axis(down(Action::Turn(-1)), down(Action::Turn(1))),
         status: down(Action::Status),
         keys,
+        typed: {
+            let mut typed: Vec<char> = std::iter::from_fn(macroquad::input::get_char_pressed).filter(|c| c.is_ascii_digit()).collect();
+            if is_key_pressed(KeyCode::Backspace) {
+                typed.push('\u{8}');
+            }
+            typed
+        },
     }
 }
 

@@ -32,6 +32,9 @@ pub(super) enum ArmyAct {
     Buy(u8, bool),
     /// Of the rarer things (`trader::RARES`), the order down or up.
     Rare(u8, bool),
+    /// A trade figure clicked, to type it: 0 keep, 1 buy, 2 a rare thing's
+    /// order; of which good (its place in `Cargo::ALL`) or thing.
+    Type(u8, u8),
 }
 
 /// How a piece of a panel looks.
@@ -45,6 +48,10 @@ enum Look {
     Plank { chosen: bool },
     /// A figure in an iron-rimmed recess.
     Slot,
+    /// A small button the height of a line of text (the trade panel's - and +).
+    Mini,
+    /// A figure in a small dark box the height of a line, to click and type.
+    Field,
     /// A good's icon with a figure beside it.
     Icon(Cargo),
     /// A good's small icon (the top bar's) with its name beside it.
@@ -165,6 +172,17 @@ impl ArmyPanel {
                     if chosen {
                         frame.outline(x, y, p.w, p.h, [226, 172, 88]);
                     }
+                }
+                Look::Mini => {
+                    frame.rect(x, y - 1, p.w, p.h + 1, if lit { [150, 104, 56] } else { [104, 76, 48] });
+                    frame.outline(x, y - 1, p.w, p.h + 1, [58, 40, 26]);
+                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, [250, 226, 170]);
+                }
+                Look::Field => {
+                    let typing = p.text.ends_with('_');
+                    frame.rect(x, y - 1, p.w, p.h + 1, if typing { [70, 50, 30] } else { [52, 40, 30] });
+                    frame.outline(x, y - 1, p.w, p.h + 1, if typing || lit { [226, 172, 88] } else { [120, 96, 62] });
+                    text(frame, x + (p.w - text_width(&p.text)) / 2, y + (p.h - CHAR_H) / 2, &p.text, [250, 226, 170]);
                 }
                 Look::Slot => {
                     art::slot_box(frame, x, y, p.w, p.h, art::Tone::Plain);
@@ -421,7 +439,7 @@ impl Session {
         let sell_cols = [sell_name, col(4), col(6)];
         let buy_cols = [buy_name, col(4), col(6), col(7)];
         let sell_w: i32 = sell_cols.iter().sum::<i32>() + order(5);
-        let buy_w: i32 = buy_cols.iter().sum::<i32>() + order(3).max(col(9));
+        let buy_w: i32 = buy_cols.iter().sum::<i32>() + order(4).max(col(9));
         let gap = 2 * CHAR_W;
         let mut p = ArmyPanel::new(sell_w + gap + buy_w + 2 * PANEL_PAD);
         let mut y = PANEL_PAD;
@@ -452,10 +470,23 @@ impl Session {
         y += LINE;
         let top = y;
         // An order's figure, with - and + either side of it.
+        // A figure between - and + plank buttons, as a garrison's hire size;
+        // clicked, it is typed (Enter sets it).
+        let typing = self.typing.clone();
         let stepper = |p: &mut ArmyPanel, x: i32, y: i32, value: String, less: ArmyAct, more: ArmyAct, chars: i32| {
-            p.put(x, y, step - 1, LINE - 1, "-".to_string(), INK, Some(less), Look::Row);
-            p.put(x + step + 1, y, col(chars), LINE, value, INK, None, Look::Text);
-            p.put(x + step + col(chars) + 2, y, step - 1, LINE - 1, "+".to_string(), INK, Some(more), Look::Row);
+            let field = match less {
+                ArmyAct::Keep(g, _) => (0, g),
+                ArmyAct::Buy(g, _) => (1, g),
+                ArmyAct::Rare(k, _) => (2, k),
+                _ => (9, 0),
+            };
+            let shown = match &typing {
+                Some((kind, idx, digits)) if (*kind, *idx) == field => format!("{digits}_"),
+                _ => value,
+            };
+            p.put(x, y, step - 1, LINE - 1, "-".to_string(), INK, Some(less), Look::Mini);
+            p.put(x + step + 1, y, col(chars), LINE - 1, shown, INK, Some(ArmyAct::Type(field.0, field.1)), Look::Field);
+            p.put(x + step + col(chars) + 2, y, step - 1, LINE - 1, "+".to_string(), INK, Some(more), Look::Mini);
         };
         // The figures of a row, column by column.
         let figures = |p: &mut ArmyPanel, x: i32, y: i32, cols: &[i32], values: &[String]| {
@@ -483,7 +514,7 @@ impl Session {
             p.put(bx, y, buy_name, LINE, c.name().to_string(), if buy > 0 { INK } else { DIM }, None, Look::Small(c));
             let brings = caravan.map_or(String::from("-"), |cv| cv.wares[k].to_string());
             let x = figures(&mut p, bx, y, &buy_cols, &[game.stock(c).to_string(), trader_price(g).to_string(), brings]);
-            stepper(&mut p, x, y, buy.to_string(), ArmyAct::Buy(g as u8, false), ArmyAct::Buy(g as u8, true), 3);
+            stepper(&mut p, x, y, buy.to_string(), ArmyAct::Buy(g as u8, false), ArmyAct::Buy(g as u8, true), 4);
             y += LINE;
         }
         // The rarer things: horses and bought mercenaries to have up to, seed
@@ -499,13 +530,37 @@ impl Session {
             let brings = caravan.map_or(String::from("-"), |cv| cv.rare.get(k).copied().unwrap_or(0).to_string());
             let x = figures(&mut p, bx, y, &buy_cols, &[has, RARE_PRICE[k].to_string(), brings]);
             let shown = if matches!(rare, Rare::Seed(_)) { if order > 0 { "BUY" } else { "NO" }.to_string() } else { order.to_string() };
-            stepper(&mut p, x, y, shown, ArmyAct::Rare(k as u8, false), ArmyAct::Rare(k as u8, true), 3);
+            stepper(&mut p, x, y, shown, ArmyAct::Rare(k as u8, false), ArmyAct::Rare(k as u8, true), 4);
             y += LINE;
         }
         let y = top + TRADE_SELLS.len().max(TRADE_BUYS.len() + RARES.len()) as i32 * LINE;
         p.h = y + PANEL_PAD - 3;
         (p.x, p.y) = on_screen((fw - p.w - 2, TOP_BAR + 2), p.w, p.h, fw, fh);
         Some(p)
+    }
+
+    /// A trade figure typed in: what the town keeps of a good (selling the
+    /// rest), buys a good up to, or orders of a rarer thing.
+    pub(super) fn set_trade(&mut self, kind: u8, idx: u8, n: u32) {
+        let result = match kind {
+            0 => {
+                let (c, buy) = (Cargo::ALL[idx as usize], self.game.trade_buy[idx as usize]);
+                self.game.apply(Command::Trade(c, n.min(TRADE_MOST), buy.min(n)))
+            }
+            1 => {
+                let (c, keep) = (Cargo::ALL[idx as usize], self.game.trade_keep[idx as usize]);
+                let buy = n.min(TRADE_MOST);
+                self.game.apply(Command::Trade(c, keep.max(buy), buy))
+            }
+            _ => {
+                let most = [40, 60, 1, 1, 1][idx as usize];
+                self.game.trade_rare[idx as usize] = n.min(most);
+                Ok(())
+            }
+        };
+        if let Err(why) = result {
+            self.say(why);
+        }
     }
 
     /// What a click on the garrison panel or the order menu does.
@@ -575,6 +630,11 @@ impl Session {
                 let most = [40, 60, 1, 1, 1][k as usize];
                 let order = &mut self.game.trade_rare[k as usize];
                 *order = if more { (*order + step).min(most) } else { order.saturating_sub(step) };
+                Ok(())
+            }
+            ArmyAct::Type(kind, idx) => {
+                self.typing = Some((kind, idx, String::new()));
+                self.say("TYPE THE FIGURE - ENTER SETS IT, ESCAPE LEAVES IT");
                 Ok(())
             }
             ArmyAct::Join(c) => {
