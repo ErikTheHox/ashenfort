@@ -249,3 +249,9 @@ the town beds were taken out (#168: birds at full, river and rain 6 and 12 dB do
 by name again. Not yet tried at x1 and x8 by ear (no sound device on the VM): the owner's to
 judge.
 
+## The saw (2026-11-20)
+
+The owner liked the saw ("strong and fits the game"): it is heard on building sites too - a
+builder's stroke one time in four (`SAW_SHARE`) - as at a carpenter's, but at most every 6 s
+(`SAW_GAP`) and 2.5 dB (25%) quieter (`SAW_DB`); otherwise the hammer.
+
