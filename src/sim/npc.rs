@@ -521,6 +521,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::HayCutter => Some(Cargo::Hay),
         // (The wool shorn, waiting in the shed.)
         Kind::SheepFarm => Some(Cargo::Wool),
+        Kind::PigFarm => Some(Cargo::Meat),
         Kind::Carpenter => Some(b.making),
         // (Only ever arms: a smith that has made nothing yet holds the
         // default - barrels - which is never its.)
@@ -1518,6 +1519,8 @@ impl Game {
             Kind::Stable => !b.yard_clear || (self.horses_wanted() > 0 && b.horsed),
             // Shepherds tend the flock all year, once the pen is cleared.
             Kind::SheepFarm => !b.yard_clear || b.flock > 0,
+            // Pigs are tended while there are pigs - fed or not.
+            Kind::PigFarm => !b.yard_clear || b.flock > 0,
             // The dead to bury, and room to bury them - once the ground is cleared.
             Kind::Graveyard => !b.yard_clear || (!self.bodies.is_empty() && self.free_plot(b).is_some()),
             Kind::Market => true,
@@ -2799,7 +2802,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::Well | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::SheepFarm | Kind::PigFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard => {
                         n.path.clear();
@@ -3470,7 +3473,7 @@ impl Game {
             Some(Kind::Farm) if self.clock.season() == WINTER && !self.clearing(n.job) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
-            Some(Kind::SheepFarm) => return self.shepherd(n, phase, day),
+            Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
             Some(Kind::Graveyard) => return self.bury(n, phase, day),
             Some(Kind::DrainMill) => return self.earthwork(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine) => return self.dig(n, phase, day),

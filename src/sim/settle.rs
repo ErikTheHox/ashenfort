@@ -357,6 +357,12 @@ impl Game {
         if afford(Kind::HayCutter) && !waiting(Kind::HayCutter) && self.clock.season() != crate::time::WINTER && self.stock(super::npc::Cargo::Hay) < self.hay_target() && (of(Kind::HayCutter) as u32) < 1 + self.horses / HORSES_PER_HAY_CUTTER && self.found_lodge(Kind::HayCutter, centre, town) {
             return;
         }
+        // A pig farm on open ground outside the town from PIG_PEOPLE people,
+        // one more for every PIG_PEOPLE more, while there is grain to feed
+        // pigs and the stores are short of meat.
+        if afford(Kind::PigFarm) && !waiting(Kind::PigFarm) && pop >= PIG_PEOPLE * (of(Kind::PigFarm) as usize + 1) && self.stock(super::npc::Cargo::Grain) > 0 && self.stock(super::npc::Cargo::Meat) < self.capacity(super::npc::Cargo::Meat) / 2 && self.found_lodge(Kind::PigFarm, centre, town) {
+            return;
+        }
         // A sheep farm on open ground outside the town, from SHEEP_PEOPLE
         // people, one more for every SHEEP_PEOPLE more, while wool is short.
         if afford(Kind::SheepFarm) && !waiting(Kind::SheepFarm) && pop >= SHEEP_PEOPLE * (of(Kind::SheepFarm) as usize + 1) && self.wool < WOOL_WANTED && self.found_lodge(Kind::SheepFarm, centre, town) {
@@ -914,7 +920,7 @@ impl Game {
                 }
                 fallback.get_or_insert(pose);
                 let forest = self.forest_around(x, y, 100);
-                let forest = if matches!(kind, Kind::SheepFarm | Kind::HayCutter) { 1.0 - forest } else { forest };
+                let forest = if matches!(kind, Kind::SheepFarm | Kind::HayCutter | Kind::PigFarm) { 1.0 - forest } else { forest };
                 if best.as_ref().is_none_or(|(most, _)| forest > *most) {
                     best = Some((forest, pose));
                 }

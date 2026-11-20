@@ -345,6 +345,16 @@ impl Session {
         } else if places > 0 {
             rows.push(Row::Pair("WORKERS".to_string(), format!("{}/{places}", b.workers), INK));
         }
+        // An animal farm's pen: how many it holds, of the most it keeps.
+        let pen = match kind {
+            Kind::SheepFarm => Some(("SHEEP", b.flock as u32, FLOCK_SIZE as u32)),
+            Kind::PigFarm => Some(("PIGS", b.flock as u32, PIG_HERD as u32)),
+            Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.crop >= crate::world::CATTLE).map(|s| (crate::world::FARM_NAMES[s.animals as usize], s.herd as u32, HERD_MAX[(s.animals - crate::world::CATTLE) as usize] as u32)),
+            _ => None,
+        };
+        if let Some((name, have, most)) = pen {
+            rows.push(Row::Pair(name.to_string(), format!("{have}/{most}"), INK));
+        }
         let output = crate::sim::npc::output_of(b);
         if let Some(c) = output {
             rows.push(Row::Pair(format!("{} THIS YEAR", c.name()), b.made[0].to_string(), INK));
