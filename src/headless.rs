@@ -2404,7 +2404,9 @@ fn ui_shots(game: Game, args: &Args) {
     session.help = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;
-    // The build menu's storage, arms and military tabs.
+    // The build menu's industry, storage, arms and military tabs.
+    session.menu = Some(2);
+    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_industry");
     session.menu = Some(3);
     snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_storage");
     session.menu = Some(5);
