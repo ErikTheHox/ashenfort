@@ -2595,3 +2595,4 @@ Answered:
 2026-11-20 01:04 UTC  PR #184: Clay pit: square, two work sheds
 2026-11-20 01:13 UTC  PR #185: No water need, no wells
 2026-11-20 01:18 UTC  PR #186: Cards show production yesterday and past year
+2026-11-20 01:25 UTC  PR #187: Loose stones: big, varied, in fields
