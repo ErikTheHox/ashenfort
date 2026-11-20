@@ -2835,3 +2835,4 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-20 19:46 UTC  PR #229: The trader stays four days, its people with it
 2026-11-20 19:54 UTC  PR #231: A click does not turn a house: drag-aim only on a real drag of the mouse
 2026-11-20 19:55 UTC  PR #233: Menu hover marks buildings; food lasts N days
+2026-11-20 20:10 UTC  PR #235: A clicked villager says what they do and why
