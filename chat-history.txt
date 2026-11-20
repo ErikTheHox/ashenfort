@@ -1843,6 +1843,10 @@ Answered:
   R view: Trouble counts + jump (Recommended), Hauling layer (Recommended), Click a sign to open it, Layers to cycle
   Key: Hold, as now (Recommended)
 
+whats next?
+
+do a long game check, look for balancing issues.
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC

@@ -349,6 +349,23 @@ pub fn run(args: &Args) {
                         "day {day:>2} {:<6} pop {:>3} adults {:>3} homeless {:>3} | born {} arrived {} | old {} starved {} frozen {} parched {} killed {} | edible {} wood {} coal {} | homes {} cold {} fuel at homes {} | soldiers {} dead walking {} slain {} burnt {}",
                         SEASON_NAMES[game.clock.season()], game.pop, adults, game.homeless(), game.born, game.arrived, game.died_old, game.starved, game.frozen, game.parched, game.killed, game.edible(), game.wood, game.coal, homes.len(), cold, fuel, game.soldiers.len(), game.skeletons.len(), game.slain, game.burnt
                     );
+                    // The raids, the haulers' backlog, and the town's fall.
+                    let loads: u32 = game.hauls.iter().map(|h| h.loads as u32).sum();
+                    let urgent: u32 = game.hauls.iter().filter(|h| h.urgent).map(|h| h.loads as u32).sum();
+                    let haulers: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics).map(|b| b.workers as u32).sum();
+                    let jobless = game.npcs.iter().filter(|n| !n.guest && n.adult(day) && n.job == crate::sim::building::NONE).count();
+                    if std::env::var("DBGSOLD").is_ok() {
+                        use crate::sim::npc::MEALS;
+                        let meals = |b: &crate::sim::building::Building| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>();
+                        let stores: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_store() && !matches!(b.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp)).map(meals).sum();
+                        let garrisons: Vec<(String, u32)> = game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::WarStable | Kind::FieldCamp)).map(|b| (b.kind().name().to_string(), meals(b))).collect();
+                        let houses: u32 = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home()).map(meals).sum();
+                        let hunger: Vec<u8> = game.soldiers.iter().map(|s| s.hunger).collect();
+                        let duties: Vec<String> = game.soldiers.iter().take(6).map(|s| format!("{:?}", s.duty)).collect();
+                        let kinds: Vec<String> = MEALS.iter().map(|&c| format!("{:?}={}", c, game.stock(c))).collect();
+                        println!("   DBG stores meals {stores} houses {houses} garrisons {garrisons:?} hunger {hunger:?} duties {duties:?} stock {kinds:?}");
+                    }
+                    println!("   raids {} next raid {} | loads waiting {} urgent {} haulers {} jobless {} | fallen {:?}", game.raids_sent, game.raid_size(game.raids_sent + 1), loads, urgent, haulers, jobless, game.over);
                 }
             }
         }

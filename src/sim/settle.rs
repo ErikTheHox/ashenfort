@@ -185,6 +185,11 @@ impl Game {
         if afford(home) && homeless > beds && self.found_house(centre, home) {
             return;
         }
+        // A hauler for every LOGISTICS_PEOPLE people: high in the order
+        // (owner, 2026-11-20), right after food and shelter.
+        if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.found_in_town(Kind::Logistics, centre, (48.0, 120.0)) {
+            return;
+        }
         // A bridge over the river, and more as the village grows.
         if afford(Kind::Bridge) && pop >= BRIDGE_PEOPLE + of(Kind::Bridge) * PEOPLE_PER_BRIDGE && self.found_bridge(centre) {
             return;
@@ -305,10 +310,6 @@ impl Game {
             return;
         }
         if afford(Kind::Smithy) && self.iron >= SMITHY_MIN_IRON && of(Kind::Smithy) * PEOPLE_PER_SMITHY < pop && self.found_in_town(Kind::Smithy, centre, (48.0, 120.0)) {
-            return;
-        }
-        // A hauler for every LOGISTICS_PEOPLE people.
-        if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.found_in_town(Kind::Logistics, centre, (48.0, 120.0)) {
             return;
         }
         // Garrisons are the player's to raise. Once there is one, the

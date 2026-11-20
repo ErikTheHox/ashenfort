@@ -660,7 +660,10 @@ impl Game {
                 // haulers left without food while the town had 1,800.)
                 let camp = self.kitchen_of(company);
                 let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1)).or_else(|| MEALS.into_iter().find(|&m| self.take(s.garrison, m, 1) == 1)).or_else(|| self.from_town(s.x, s.y, &MEALS));
-                let drink = camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1) || self.from_town(s.x, s.y, &[Cargo::Water]).is_some();
+                // (Water only while villagers need it too, `WATER_NEEDED`:
+                // with it off, towns make little, and whole companies
+                // starved beside full kitchen tents for want of a drink.)
+                let drink = !WATER_NEEDED || camp.is_some_and(|c| self.take(c, Cargo::Water, 1) == 1) || self.from_town(s.x, s.y, &[Cargo::Water]).is_some();
                 if let Some(m) = meal {
                     self.tally(m, 0, 1);
                 }
