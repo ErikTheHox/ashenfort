@@ -2662,3 +2662,4 @@ Go with A
 2026-11-20 11:53 UTC  PR #204: The hauler: four haulers of its own, first in the work order, one per 80 people (haulers phase 2)
 2026-11-20 12:02 UTC  PR #205: Haulers take the load with the most wanted for the walk (haulers phase 3)
 2026-11-20 12:22 UTC  PR #206: R view: a strip counting each trouble, a click goes to the next; a click on a sign opens its card
+2026-11-20 12:29 UTC  PR #208: R view layers: Tab cycles trouble, hauling, contentment and work (R view phase 2)
