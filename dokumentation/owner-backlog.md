@@ -8,9 +8,10 @@ with your session's id while you work on it, and strike it through (with the PR)
 2. ~~**Rain, seen:** the rain's streaks fall too fast; slower, and at the same pace whatever the
    game's speed (stopped while paused).~~ (2026-11-20: they ran on real time already; now 0.6-0.85
    screen heights a second, was 1.4-2.4)
-3. **Turning:** buildings turn through 12 set angles to start with.
-4. **Houses snap to sites too**, not only to standing houses; a snapped building still turns,
-   and snaps again after.
+3. ~~**Turning:** buildings turn through 12 set angles to start with.~~ (2026-11-20)
+4. ~~**Houses snap to sites too**, not only to standing houses; a snapped building still turns,
+   and snaps again after.~~ (2026-11-20: sites already counted; the snapped house was locked to quarter
+   turns of the row)
 5. **Felled trees:** the tree that falls has a crown as big as the standing trees'.
 6. **Removing a site** nobody has cleared yet (a yard placed and at once removed) leaves no bare
    footprint behind.

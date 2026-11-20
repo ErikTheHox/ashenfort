@@ -156,6 +156,12 @@ pub const HORSES_PER_HAY_CUTTER: u32 = 12;
 /// Sunrise and sunset as fractions of the day, the same in every season.
 pub const SUNRISE: f32 = 0.175;
 pub const SUNSET: f32 = 0.825;
+/// A building in hand takes one of TURNS angles (every 30 degrees): Q and E
+/// step through them, a drag aims to the nearest (the owner, 2026-11-20).
+pub const TURNS: f32 = 12.0;
+/// A house in hand snaps beside a house only while turned to within this
+/// of the row's way (radians): turned further it is free.
+pub const SNAP_TURN: f32 = 0.2;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;

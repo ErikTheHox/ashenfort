@@ -1155,7 +1155,10 @@ impl Session {
                 } else {
                     self.angle += input.rotate * TURN_SPEED * dt;
                 }
-                let free = Pose { mirror: self.mirror, span: 0, kind, x, y, dx: self.angle.cos(), dy: self.angle.sin() };
+                // One of TURNS set angles: the nearest to where it was turned or aimed.
+                let step = std::f32::consts::TAU / TURNS;
+                let angle = (self.angle / step).round() * step;
+                let free = Pose { mirror: self.mirror, span: 0, kind, x, y, dx: angle.cos(), dy: angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
@@ -1171,7 +1174,7 @@ impl Session {
                     _ => self.game.fit_layout(free),
                 };
                 let pose = if kind.is_home() && self.snap && !input.shift && self.anchor.is_none_or(|_| ax * ax + ay * ay <= (3.0 * self.view()).powi(2)) {
-                    self.game.plot_beside_house(kind, x, y, self.angle).unwrap_or(free)
+                    self.game.plot_beside_house(kind, x, y, angle).unwrap_or(free)
                 } else {
                     free
                 };

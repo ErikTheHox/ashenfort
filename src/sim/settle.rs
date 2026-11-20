@@ -744,8 +744,10 @@ impl Game {
     /// SNAP_REACH: the next one along its row (past a cross street if the row
     /// is full), or across the street, door to door. For the player's house
     /// tool; away from any such plot the house goes where it is put.
-    /// The house keeps the way the player has turned it, to the nearest
-    /// quarter turn, so a square house still fits its plot.
+    /// Only while the player has turned it the row's way (to within
+    /// SNAP_TURN of a quarter turn of it): turned away it goes free, turned
+    /// back it snaps again - it is never turned for the player.
+    /// Sites count as houses (a row can be marked out ahead of its builders).
     pub fn plot_beside_house(&self, kind: Kind, x: f32, y: f32, angle: f32) -> Option<Pose> {
         use std::f32::consts::FRAC_PI_2;
         let near = |b: &&Building| b.kind().is_home() && (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2) < (2.0 * ROW_STREET + 12.0).powi(2);
@@ -759,6 +761,10 @@ impl Game {
                 let turn = if across > 0.0 { -1.0 } else { 1.0 };
                 let row = (p.dy * turn).atan2(p.dx * turn);
                 let a = row + ((angle - row) / FRAC_PI_2).round() * FRAC_PI_2;
+                let off = (angle - a).sin().abs();
+                if off > SNAP_TURN.sin() {
+                    continue;
+                }
                 let pose = Pose { mirror: false, span: 0, kind, x: px.floor() + 0.5, y: py.floor() + 0.5, dx: a.cos(), dy: a.sin() };
                 let d = (pose.x - x).powi(2) + (pose.y - y).powi(2);
                 if best.as_ref().is_none_or(|(most, _)| d < *most) && self.check_place(&pose).is_ok() {
