@@ -386,6 +386,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 161. Tab with R held goes through the status overlay's layers and round again; without R it opens the town screen (`tests/menus.rs`).
 162. A horse farm cannot be marked before a hay cutter, but a hay cutter's site is enough; a smelter names the first of its two needs; houses, farms, foragers, foresters, hay cutters, pig farms and stone mines are open from the start.
 163. A pig farm's herd does not grow with only meat in the stores, and grows on potatoes: pigs eat any food but meat.
+164. A villager says what they do and why: a builder that it builds the fire pit, a site needing hands; an idle one that there is no site, and no felling needed.
 
 ## Measured performance
 

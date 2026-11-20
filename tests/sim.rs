@@ -7520,3 +7520,42 @@ fn the_player_caps_a_workplace() {
     game.apply(Command::Staff(i, Some(jobs))).unwrap();
     assert_eq!(game.buildings[i as usize].as_ref().unwrap().staff, None);
 }
+
+/// A villager clicked on says what they do and why (owner, 2026-11-20):
+/// free hands with a site to build say they build it, as the nearest site
+/// needing hands; with nothing to do, they say why - no site, no load, and
+/// the wood and stone the town wants already in store.
+#[test]
+fn a_villager_says_what_they_do_and_why() {
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 180.0, 0.0, 1.0)).unwrap();
+    }
+    game.npcs.clear();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Wood, 500);
+    game.set_stock(Cargo::Stone, 500);
+    game.place(pose(Kind::FirePit, 256.0, 340.0, 0.0, -1.0)).unwrap();
+    let says = |game: &Game, words: &str| game.npcs.iter().any(|n| game.explain(n).join("\n").contains(words));
+    let mut building = false;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if says(&game, "BUILDING THE FIRE PIT") && says(&game, "A SITE NEEDING HANDS") {
+            building = true;
+            break;
+        }
+    }
+    assert!(building, "a builder says what and why");
+    // Built, and nothing more to do: they stand about, and say why.
+    let mut idle = false;
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        if game.sites.is_empty() && says(&game, "STANDING ABOUT") && says(&game, "NO SITE TO BUILD") && says(&game, "NO FELLING NEEDED") {
+            idle = true;
+            break;
+        }
+    }
+    assert!(idle, "an idle villager says why: {:?}", game.npcs.iter().map(|n| game.explain(n)).collect::<Vec<_>>());
+}

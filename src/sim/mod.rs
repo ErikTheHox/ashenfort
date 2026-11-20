@@ -28,6 +28,7 @@ pub mod plan;
 pub mod score;
 mod wild;
 pub mod why;
+pub mod explain;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};

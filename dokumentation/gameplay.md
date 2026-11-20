@@ -1331,6 +1331,19 @@ workplace's door (none for what they lack). The lines follow the people as they 
 click on the same building, a click on open ground, or `Esc` clears them. (They replace the
 green house-to-work lines of 2026-11-18.)
 
+**Why a villager does what they do** (2026-11-20, the owner's): clicking any villager also opens
+a note at the top left, kept up to date as they go, till `Esc` or a click elsewhere: who they are
+(their trade, a hauler or a temporary one, a guard, a free hand with no job, a child, a
+traveller); what they are doing; why - the choice behind it, with the places and figures (a load
+for the barn because it has run out of wood, a site needing hands, felling because wood is 120 of
+225 wanted, supper out because the pantry is empty, sheltering for a winter night with no house);
+what they carry; the next stop on their way and where they came from; their cart, and why they
+have it (a hauler takes one from the logistics center, a horse cart when a fed horse is there;
+anyone fetching from a store takes one there and takes it back once the load is in; a mine's or
+forester's own cart); and their home and work. A free hand standing about says why there is
+nothing to do: no site, no load, every site manned, haulers waiting for loads, and the wood,
+food and stone the town wants already in store.
+
 A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
 its picture, its name and its key. Pointing at a building shows what it costs, who it houses or
