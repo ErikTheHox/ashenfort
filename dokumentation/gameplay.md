@@ -824,6 +824,11 @@ A crop is sown pixel by pixel, and each pixel grows on its own through visible s
 field's colour shows how far along it is. From midsummer the farmers reap whatever has ripened.
 What still stands in winter dies.
 
+## Removing a building
+
+A building removed leaves trodden earth where it stood. A site removed before anyone worked on it
+(nothing built, no tree felled) leaves the ground as it was, with no footprint (since 2026-11-20).
+
 ## Farm pens
 
 A farm that grows a crop keeps no animals and no pen (since 2026-11-20; before, a pen by the

@@ -3174,6 +3174,23 @@ fn a_house_in_hand_snaps_to_sites_and_turns_free() {
     assert!(back.is_some(), "turned back to the row's way: it snaps again");
 }
 
+/// A site removed before anyone worked on it leaves the ground as it was:
+/// no bare footprint (the owner, 2026-11-20: a yard placed and removed at
+/// once left one); a building that stood leaves trodden earth.
+#[test]
+fn removing_an_untouched_site_leaves_no_footprint() {
+    let mut game = bare_game(7);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    let worn = |game: &Game, x: f32, y: f32| (-6..=6).flat_map(|dy| (-6..=6).map(move |dx| (dx, dy))).map(|(dx, dy)| game.world.wear[game.world.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)] as u32).sum::<u32>();
+    let yard = pose(Kind::StorageYard, 200.0, 320.0, 0.0, 1.0);
+    game.place(yard).unwrap();
+    game.bulldoze(200.0, 320.0).unwrap();
+    assert_eq!(worn(&game, 200.0, 320.0), 0, "an untouched site leaves no footprint");
+    game.place_built(pose(Kind::StorageYard, 330.0, 320.0, 0.0, 1.0)).unwrap();
+    game.bulldoze(330.0, 320.0).unwrap();
+    assert!(worn(&game, 330.0, 320.0) > 0, "a yard that stood leaves trodden earth");
+}
+
 /// A hay cutter's mowers cut the open grass round it while the horses want
 /// more hay than the stores hold, and the hay is carried to the stores
 /// (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).
