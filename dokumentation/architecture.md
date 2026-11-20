@@ -1533,3 +1533,7 @@ Pigs (a pig farm, a farm's pig pen) eat `npc::PIG_FEED`, any food but meat, thro
 `Game::feed_pigs`, the plainest first. What they keep on hand is `haul::pig_feed` (all kinds
 together, not in `supplies`); `plan_hauls` brings a pen down to half a load of whichever kind of
 feed the stores hold most of, and a hauler's load of any of them is set down there.
+
+(Found with the locks: in `claim_errand` an urgent load into a house's site now counts as urgent
+work like any other site's - before, homes were left out of it, and in the whole-town test a far
+house site waited a whole day for wood while nearer loads went first.)

@@ -1284,10 +1284,12 @@ fn war_stable_town() -> (Game, u16) {
     game.settlers_due = -1000.0;
     let stable = game.place_built(pose(Kind::WarStable, 256.0, 400.0, 0.0, -1.0)).unwrap();
     game.apply(Command::Hire(stable, RAIDERS_SIZE as u8)).unwrap();
-    // A forester and a smelter, as a played town has: what the smiths' locks
-    // ask for (`Kind::requires`).
+    // A forester, a smelter and a hay cutter, as a played town has: what the
+    // smiths' and the horse farm's locks ask for (`Kind::requires`). (On
+    // this small map a hay cutter's open ground is not always found.)
     game.place_built(pose(Kind::Woodcutter, 470.0, 120.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::HayCutter, 470.0, 460.0, -1.0, 0.0)).unwrap();
     for (c, n) in [(Cargo::Food, 3000), (Cargo::Wood, 3000), (Cargo::Iron, 80), (Cargo::Coal, 40)] {
         game.set_stock(c, n);
     }
@@ -1297,22 +1299,21 @@ fn war_stable_town() -> (Game, u16) {
 /// The war stable is the first garrison a town wants: with nothing else
 /// asked of them, the villagers found its weaponsmith and arrowsmith and a
 /// horse farm that breeds for it, its swords, bows and arrows are carried
-/// straight to it, and five raiders ride within eight days. (Before
+/// straight to it, and five raiders ride within the week. (Before
 /// 2026-11-19 none: no smith was founded for a war stable, horse farms bred
 /// only for mines and carts, and a smith whose iron had been carried to it
-/// counted none. Within seven days until 2026-11-20, when the horse farm
-/// came to wait on a hay cutter, `Kind::requires`.)
+/// counted none.)
 #[test]
-fn a_war_stable_raises_its_raiders_within_eight_days() {
+fn a_war_stable_raises_its_raiders_within_a_week() {
     let (mut game, _) = war_stable_town();
-    run(&mut game, 8 * DAY_TICKS);
+    run(&mut game, 7 * DAY_TICKS);
     let built = |k: Kind| game.buildings.iter().flatten().any(|b| b.built && b.kind() == k);
     let mut kinds: Vec<String> = game.buildings.iter().flatten().map(|b| format!("{}{}", b.kind().name(), if b.built { "" } else { "*" })).collect();
     kinds.sort();
     kinds.dedup();
     assert!(built(Kind::Weaponsmith) && built(Kind::Arrowsmith) && built(Kind::Stable), "its smiths and a horse farm: {kinds:?}");
     let raiders: Vec<_> = game.soldiers.iter().filter(|s| s.arm == final_defense::sim::war::Arm::Raider).collect();
-    assert!(raiders.len() >= 5, "{} raiders in eight days", raiders.len());
+    assert!(raiders.len() >= 5, "{} raiders in a week", raiders.len());
 }
 
 /// A store's site that is finished with wood left over from building it

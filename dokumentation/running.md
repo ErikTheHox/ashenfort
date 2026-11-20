@@ -348,7 +348,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 123. Every good has one place in the top bar: on its own (wood, stone, coal, iron), in the food, in the arms, or among the other goods.
 124. Weapons before armour: for a spearmen's garrison alone a weaponsmith's makes spears first, then shields, and no mail till the stores hold 10 weapons.
 125. A forester's hut fells two days, setting no saplings, then plants a day round the spots felled, felling nothing; with the stores full of wood it plants on a felling day too.
-126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within eight days (a day longer since 2026-11-20: the horse farm waits on a hay cutter).
+126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within a week (since 2026-11-20 the set-up has a forester, a smelter and a hay cutter: what the locks ask for).
 127. A store's site finished with wood left over counts that wood, and pulled down takes no more than that with it.
 128. Raiders ride out with a bow, arrows and a horse and no sword yet, their swords counted as wanted; issued one each as the stable gets them; let go, they give back only what they had.
 129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
