@@ -2603,3 +2603,4 @@ Answered:
 2026-11-20 01:53 UTC  PR #192: CLAUDE.md: the whole-town test
 2026-11-20 01:54 UTC  PR #193: Town sounds research
 2026-11-20 02:09 UTC  PR #194: Interface: mock-up planks, tabs, left buttons, minimap, gear
+2026-11-20 02:17 UTC  PR #195: Cards: recipe band, progress ring, store tabs
