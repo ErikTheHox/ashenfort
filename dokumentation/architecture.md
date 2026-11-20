@@ -1472,3 +1472,9 @@ waiting for wood or stone, or for builders. The cards show the two the rest of t
 say (workers with nothing to do; a site holding its material and nobody building it); the save
 inspector (`headless::inspect`) lists them all; the tests assert them
 (`dokumentation/testing-plan.md`).
+
+**The status overlay** (`ui::status`, R held): `trouble` gives each building's worst trouble;
+`draw_troubles` draws the signs and returns the one pointed at (a click pins its card);
+`draw_trouble_counts` (2026-11-20) groups them by trouble into the strip under the top bar and,
+on a click, moves the camera to the next of that group (`Session::trouble_next`); clicks there
+never reach the map (`over_ui`).

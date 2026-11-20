@@ -621,6 +621,8 @@ pub struct Session {
     /// Esc found nothing left to close: the window opens its game menu
     /// (`app.rs`) and clears this.
     pub game_menu: bool,
+    /// The status overlay's counts: which building a click goes to next.
+    trouble_next: usize,
     /// The game over page has been shown for this town's fall (`app.rs`).
     pub over_seen: bool,
     /// The key each game action is bound to, as shown (`settings::shown`):
@@ -803,6 +805,7 @@ impl Session {
             war_page: 0,
             menu: None,
             game_menu: false,
+            trouble_next: 0,
             over_seen: false,
             keys: Vec::new(),
             magnified: false,
@@ -1054,7 +1057,9 @@ impl Session {
                 (self.cam.x, self.cam.y) = ((input.mx - mini.0) as f32 / mini.2 as f32 * size, (input.my - mini.1) as f32 / mini.3 as f32 * size);
             }
         }
-        let over_ui = hover.is_some() || input.my < TOP_BAR || on_people || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        // (The status overlay's strip of counts, under the top bar.)
+        let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
+        let over_ui = hover.is_some() || input.my < TOP_BAR || on_counts || on_people || on_card || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ army::ArmyAct::Share(..))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -1658,11 +1663,19 @@ impl Session {
         self.draw_badges(ui, wfw, wfh, hovered);
         // The status overlay: a sign over each building in trouble; the one
         // pointed at says what it is.
-        if input.status
-            && let Some(line) = self.draw_troubles(ui, wfw, wfh, (input.mx, input.my))
-        {
-            note = Some((line, WARN));
-            details.clear();
+        if input.status {
+            if let Some((line, i)) = self.draw_troubles(ui, wfw, wfh, (input.mx, input.my)) {
+                // A click on a sign opens its building's card.
+                if input.left_pressed && self.card(i, true).is_some() {
+                    self.pinned = Some(i);
+                }
+                note = Some((line, WARN));
+                details.clear();
+            }
+            if let Some(line) = self.draw_trouble_counts(ui, input) {
+                note = Some((line, WARN));
+                details.clear();
+            }
         }
         if let Some((line, color)) = note {
             // A card under the cursor: the line about it, and below, dimmer,

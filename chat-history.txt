@@ -1834,6 +1834,15 @@ Answered:
   How many: one per 80 people
   Priority: Most need per step (Recommended)
 
+how is it going
+
+continue
+
+Look into what we can do with the "R" map view
+Answered:
+  R view: Trouble counts + jump (Recommended), Hauling layer (Recommended), Click a sign to open it, Layers to cycle
+  Key: Hold, as now (Recommended)
+
 == Session b1c600d5 (2026-11-17) ==
 
 2026-11-17 17:30 UTC
