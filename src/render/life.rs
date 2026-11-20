@@ -297,6 +297,39 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             }
         }
     }
+    // A trading post's ring, the trader's ground before it: grey stones
+    // set round it, a gap left for the carts to come in on the road side.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == crate::sim::building::Kind::TradingPost) {
+        let (cx, cy) = b.pose.post_ring();
+        let r = crate::config::POST_RING;
+        if seen(cam, frame, cx, cy, r as i32 + 4).is_none() {
+            continue;
+        }
+        let stones = (r * std::f32::consts::TAU / 7.0) as u32;
+        for k in 0..stones {
+            // (Clockwise from the shed's side; the far side left open.)
+            let t = k as f32 / stones as f32;
+            if (0.45..0.55).contains(&t) {
+                continue;
+            }
+            let a = t * std::f32::consts::TAU;
+            let (dx, dy) = (b.pose.dx, b.pose.dy);
+            let (ux, uy) = (-dy * a.sin() + dx * -a.cos(), dx * a.sin() + dy * -a.cos());
+            let (x, y) = ((cx + ux * r) as i32, (cy + uy * r) as i32);
+            if !w.inside(x, y) || w.canopy[w.idx(x as usize, y as usize)] != 0 || w.cover[w.idx(x as usize, y as usize)] >= C_BUILDING {
+                continue;
+            }
+            let big = crate::rng::hash2(k, b.pose.x as u32, 0x5E).is_multiple_of(3);
+            for (sx, sy, c) in [(0, 0, [168, 164, 156]), (1, 0, [128, 124, 118]), (0, 1, [118, 114, 108]), (1, 1, [84, 80, 76])] {
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, (x + sx) as f32 + 0.5, (y + sy) as f32 + 0.5);
+                frame.put(fx, fy, c);
+            }
+            if big {
+                let (fx, fy) = cam.to_frame(frame.w, frame.h, (x + 2) as f32 + 0.5, (y + 1) as f32 + 0.5);
+                frame.put(fx, fy, [96, 92, 88]);
+            }
+        }
+    }
     // Bones of the dead, cut down; blood where the living fell, redder on snow.
     for (k, r) in game.remains.iter().enumerate() {
         let Some((fx, fy)) = seen(cam, frame, r.x, r.y, 6) else { continue };
