@@ -3873,14 +3873,10 @@ impl Game {
         b.progress += 1;
         let stage = work / 8;
         if b.progress >= work {
-            let (at, kind) = ((b.pose.x, b.pose.y), b.kind());
-            // The builders' cheer is heard only for the first of its kind.
-            let first = !self.buildings.iter().enumerate().any(|(i, o)| i != n.site as usize && o.as_ref().is_some_and(|o| o.built && o.kind() == kind));
+            // (Seen gathering round it - `cheers` - but no longer heard
+            // cheering: the owner, 2026-11-20.)
             self.finish(n.site);
             self.cheers.push(n.site);
-            if first {
-                self.hear(super::noise::Noise::Finished, at.0, at.1);
-            }
             n.site = NONE;
             n.state = State::Wait;
             n.timer = 0;
