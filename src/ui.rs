@@ -3345,11 +3345,9 @@ impl Session {
                 "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
-        } else if g.grace_left() > 0 {
-            // One line at a time above the menu: this one only when nothing else has it.
-            let hours = g.grace_left() * 24 / DAY_TICKS as u64 + 1;
-            centred(frame, layout.y - 18, &format!("YOUR PEOPLE BUILD ONLY WHAT YOU MARK FOR {hours} MORE HOURS"), INK);
         }
+        // (No countdown to the town building on its own: the owner found it
+        // strange, 2026-11-20.)
         if g.hall.is_none() && self.tool == Tool::None && !self.help {
             centred(frame, fh / 2 - 3 * LINE, "THE LAST PEOPLE NEED A HOME", INK);
             centred(frame, fh / 2 - 2 * LINE, "PRESS T AND MARK WHERE THE TOWN HALL SHALL STAND", INK);

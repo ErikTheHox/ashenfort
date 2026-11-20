@@ -380,7 +380,7 @@ places its people have worked lately.
 ### What the villagers do on their own
 
 For the first two days after the town hall is marked they build only what you mark, so there
-is time to lay the village out; a line above the build menu counts down the hours.
+is time to lay the village out (no countdown on screen since 2026-11-20).
 
 One site at a time, never more than eight open and one more for every 20 people (since
 2026-11-19: 16 at 160 people; before, eight whatever the size), yours first, and nothing is
