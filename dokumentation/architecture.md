@@ -1400,12 +1400,20 @@ good's icon, `art::goods_sign`) - by the same checks as the cards. While `Input:
 (`Action::Status`, R), the world frame is dimmed to three fifths after drawing, and
 `draw_troubles` puts each sign over its building in the UI layer, the line of the one under the
 mouse as the note.
-Text is a 5x7 pixel font (`render::font`, glyphs in `font_glyphs.rs`, generated from the
-drawings in `tools/font5x7.py`): `CHAR_W` 6 per letter, `CHAR_H` 7 for capitals, `LINE` 10 per
-line with room for descenders. The UI's strings are written in capitals and shown in sentence
-case (`font::shown`, the same length, so positions counted in letters hold): a capital to begin
-and after `. ! ? :`; words with a digit and single letters (keys) as written, "a" excepted.
-`text_as_is` draws part of a line already shown. The UI lays out by `CHAR_W` and `LINE`.
+Text (since 2026-11-20) is PixelLab's bold 12-pixel font (`generate-font-pro`, the owner's pick
+"A" of four; `assets/ui/font/a_bold12.png`, its 80 glyphs cut by `tools/font_atlas.py` into
+`render/font_atlas.rs`: each glyph's width and rows). `render::font` draws it in the UI layer's
+finer pixels at `FONT_SCALE` 2 (two screen pixels a font pixel), each letter its own width
+(`advance`); the marks the font lacks (`> # & < [ ] ...`) come from the old hand-drawn 5x7
+(`font_glyphs.rs`, `tools/font5x7.py`) at three screen pixels a pixel, as tall as a capital.
+`text_width` measures what `text` draws (the string in sentence case), in UI pixels, rounded up;
+`width_as_is` a string as given; `pen_as_is` where the pen stands after one (where the next
+piece of a line starts - the war panel's clickable words are drawn and hit-tested this way).
+`CHAR_H` 5 for capitals, `LINE` 8 per line with room for descenders, `CHAR_W` 4 an average
+letter, kept as a unit for gaps and columns. The UI's strings are written in capitals and shown
+in sentence case (`font::shown`): a capital to begin and after `. ! ? :`; words with a digit and
+single letters (keys) as written, "a" excepted. `text_as_is` draws part of a line already
+shown.
 Building cards (`ui/card.rs`): `Session::card(i, pinned)` builds a `Card` for any building but the
 laid ones and bridges - a store, a house, a site (`site_card`) or any other (`work_card`, from
 `Game::recipe_of`, `Game::held`, `haul::supplies`, `Game::has_work`, `describe` and `details`)
