@@ -23,8 +23,12 @@ fn a_town_of_its_own_runs_a_season_without_stalling() {
     let mut looks = 0;
     let mut stalls: Vec<String> = Vec::new();
     let mut day = game.clock.day();
+    // (No iron mine before a coal mine: the owner, 2026-11-20.)
+    let mut iron_before_coal = false;
     for _ in 0..SEASON_DAYS as usize * DAY_TICKS as usize {
         game.tick();
+        let has = |k: Kind| game.buildings.iter().flatten().any(|b| b.kind() == k);
+        iron_before_coal |= has(Kind::IronMine) && !has(Kind::CoalMine);
         if game.clock.day() != day {
             // The day is over: what held all day long is a stall.
             if looks >= 6 {
@@ -60,4 +64,5 @@ fn a_town_of_its_own_runs_a_season_without_stalling() {
     }
     assert!(game.villagers() > 40, "the town lived: {} villagers", game.villagers());
     assert!(stalls.is_empty(), "stalls:\n{}", stalls.join("\n"));
+    assert!(!iron_before_coal, "an iron mine was marked before any coal mine");
 }

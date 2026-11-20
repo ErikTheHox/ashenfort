@@ -376,7 +376,7 @@ the town may have open. In order of urgency:
 | 200 people (and every 200 more) | A tavern where the village is busiest |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
-| 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px |
+| 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No iron mine until a coal mine is marked, by the villagers or the player (since 2026-11-20) - for the plan's iron too |
 | Iron ore in store and an iron mine | A smelter 40-100 px from the iron mine, and a storage yard beside it at the same time |
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |
 | Iron ingots in store | A smithy with the industry; one for every 150 people |

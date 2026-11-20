@@ -282,7 +282,9 @@ impl Game {
         // A village of some size opens a coal mine and an iron mine, where
         // there is a seam within reach; and with iron in store, a smithy.
         for (kind, people) in [(Kind::CoalMine, COAL_MINE_PEOPLE), (Kind::IronMine, IRON_MINE_PEOPLE), (Kind::Mine, STONE_MINE_PEOPLE)] {
-            if afford(kind) && of(kind) == 0 && pop >= people && self.found_mine(kind, centre) {
+            // (No iron mine before a coal mine is marked: the owner, 2026-11-20.)
+            let coal_first = kind != Kind::IronMine || of(Kind::CoalMine) > 0;
+            if afford(kind) && of(kind) == 0 && pop >= people && coal_first && self.found_mine(kind, centre) {
                 return;
             }
         }
@@ -344,7 +346,8 @@ impl Game {
             }
             let founded = match kind {
                 Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => self.found_lodge(kind, centre, town),
-                Kind::Mine | Kind::CoalMine | Kind::IronMine => self.found_mine(kind, centre),
+                Kind::IronMine => of(Kind::CoalMine) > 0 && self.found_mine(kind, centre),
+                Kind::Mine | Kind::CoalMine => self.found_mine(kind, centre),
                 Kind::Smelter => !iron_mines.is_empty() && self.found_at(kind, &iron_mines, (40.0, 100.0)),
                 _ => self.found_in_town(kind, centre, (48.0, 120.0)),
             };
