@@ -1792,6 +1792,10 @@ impl World {
             // Under a building the wear layer holds its warmth instead.
             return;
         }
+        // Off the roads - ground not yet worn to dirt - feet wear it at
+        // OFF_ROAD_WEAR of the rate: only lasting traffic makes a new road,
+        // and a few cutting a corner leave nothing (the owner, 2026-11-20).
+        let amount = if self.wear[i] < WEAR_DIRT && self.ground[i] != G_ROAD { amount.div_ceil(OFF_ROAD_WEAR) } else { amount };
         let w = self.wear[i].saturating_add(amount);
         self.wear[i] = w;
         let c = (y / CHUNK) * (self.size / CHUNK) + x / CHUNK;
@@ -1947,7 +1951,10 @@ impl World {
                     let row = &mut self.wear[y * self.size + cx * CHUNK..y * self.size + (cx + 1) * CHUNK];
                     for w in row.iter_mut() {
                         if *w > 0 {
-                            *w -= (*w >> 5).max(1);
+                            // A road worn to packed fades slowly - a point a
+                            // turn, a season and a half unwalked - what is
+                            // less, by a share of its wear as before.
+                            *w -= if *w >= WEAR_PACKED { 1 } else { (*w >> 5).max(1) };
                             any |= *w > 0;
                         }
                     }

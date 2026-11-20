@@ -2534,6 +2534,17 @@ or is it social success
 2026-11-20 13:48 UTC
 Answered:
   Day length: 1 h at each end: 2 h in all
+2026-11-20 20:20 UTC
+We need to rething the roads slightly right now the roads will optimize them self toward optimal straight lines over long time. we dont want this, we want NPC t ofollow existing roads not create new ones, can we do this?
+
+2026-11-20 20:25 UTC
+Answered:
+  Settled roads: Fade slowly if unused
+  New paths: Slowly, off the road (Recommended)
+  Detours: Up to ~5x longer (Recommended)
+
+2026-11-20 20:26 UTC
+continue i canceld you by mistake
 
 == Session f656bfb4 (2026-11-20) ==
 
@@ -2792,6 +2803,7 @@ Answered:
 2026-11-20 19:06 UTC  PR #221: Key bindings: two keys an action - X or Delete removes a building
 2026-11-20 19:09 UTC  PR #222: Trader first comes in autumn
 2026-11-20 19:12 UTC  PR #223: Build menu: the carpenter under INDUSTRY, after the smithy
+2026-11-20 19:21 UTC  PR #224: The day an hour longer at each end; no cheer when a building is finished
 2026-11-20 19:27 UTC  PR #225: Kept ground: tavern yard, trading post ring; rounder clay pit
 2026-11-20 19:27 UTC  PR #226: Mercenaries with every caravan, as a company of their own (no garrison, a season)
 2026-11-20 19:35 UTC  PR #227: Saw for building, softer; bridge sites can be starred
