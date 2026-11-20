@@ -698,7 +698,16 @@ sweep begins. Woodcutters, foragers and hunters go out into the wild
 (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game and forage are
 counted per 128-pixel square of forest (`Game::game`, `Game::forage`), and a forager or hunter
 heads for the nearest square that has any of its own (`find_forage`, `hunting` picks which), then
-roams to the best of the squares around (`roam`). A hunter's spots are points under trees
+roams to the best of the squares around (`roam`). Since 2026-11-20 both keep to their hut's woods:
+`woods_area` (the hut and `WOODS_REACH`, 250 px) bounds `find_forage`, `roam` and
+`spot_under_trees` for workers of a hunter's or forager's own hut (free hands gathering for a
+store still go as far as its field reaches), so huts whose areas overlap share the game and forage
+there, as docks share their water, and settlers found one no nearer another of its kind than
+`WOODS_APART`. Game and forage grow only by `forest_share`, so a hut among fields, grass or houses
+finds nothing; `GAME_REGROWTH` (1.25) and `FORAGE_REGROWTH` (2.5) were raised so a lone hut by the
+woods makes what it did when it roamed 1,500 px. `Session::draw_reaches` rings the area of the
+hunter, forager or dock being placed or pointed at, and paler those of the others of its kind.
+A hunter's spots are points under trees
 (`spot_under_trees`) at least `HUNT_SPACING` from every spot on its lodge's list
 (`Building::trail`, the last `TRAIL_LENGTH`); each goes on the list the moment it is picked
 (`claim_hunt`, in `start_work` and `forage`), so the lodge's two hunters, picking one after the

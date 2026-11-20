@@ -1520,7 +1520,15 @@ pub const SAPLINGS_PER_MILLION: usize = 200;
 /// GAME_MAX animals where it is all trees, growing back by GAME_REGROWTH a day.
 pub const GAME_REGION: usize = 128;
 pub const GAME_MAX: f32 = 4.0;
-pub const GAME_REGROWTH: f32 = 0.5;
+pub const GAME_REGROWTH: f32 = 1.25;
+/// A hunter's lodge and a forager's hut work the woods within WOODS_REACH of
+/// the building, no farther, as a dock its water (the owner, 2026-11-20):
+/// huts whose areas overlap share the game and the forage there, so one
+/// built beside another adds little. Game and forage grow only under trees
+/// (`forest_share`), so a hut among fields, grass or houses finds little.
+/// Villagers found one no nearer another of its kind than WOODS_APART.
+pub const WOODS_REACH: f32 = 250.0;
+pub const WOODS_APART: f32 = 375.0;
 /// A hunter's kill is small game - hares, birds, foxes: GAME_MEAT meat each,
 /// and one kill in HIDE_ODDS gives a hide worth keeping.
 pub const GAME_MEAT: u8 = 3;
@@ -1534,7 +1542,7 @@ pub const HUNT_SPACING: f32 = 32.0;
 /// gatherings per region where it is all trees, growing back by
 /// FORAGE_REGROWTH a day outside winter, each worth FORAGE_FOOD.
 pub const FORAGE_MAX: f32 = 6.0;
-pub const FORAGE_REGROWTH: f32 = 1.5;
+pub const FORAGE_REGROWTH: f32 = 2.5;
 pub const FORAGE_FOOD: u8 = 3;
 /// Ticks a forager spends at each spot, and how much the pack holds before
 /// it is brought in.

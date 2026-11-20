@@ -2612,6 +2612,20 @@ Answered:
 
 2026-11-20 20:20 UTC
 Then check idle npc wh dont the move items when storages are full. are there not empyt places then new storage places are needed to be created! check do tests for it
+2026-11-20 20:45 UTC
+Hnters & gatherers should not be stackable! test and check how it works now! they need to be "caped" like the fishing dock by area of there overlaps
+
+2026-11-20 20:55 UTC
+Answered:
+  Work area: 250 px (Recommended)
+  Output: Keep a lone hut's output (Recommended)
+  Show area: Yes, rings (Recommended)
+
+2026-11-20 20:58 UTC
+Hunter shall have lower output on farmlands, gras lands, city areas
+
+2026-11-20 20:58 UTC
+smae for gatherers
 
 == What came of it: pull requests merged into main ==
 
@@ -2842,6 +2856,7 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-20 19:35 UTC  PR #227: Saw for building, softer; bridge sites can be starred
 2026-11-20 19:39 UTC  PR #228: Locked buildings until what they need stands; pigs eat any food but meat
 2026-11-20 19:46 UTC  PR #229: The trader stays four days, its people with it
+2026-11-20 19:53 UTC  PR #232: People keep to the roads there are; roads no longer straighten themselves
 2026-11-20 19:54 UTC  PR #231: A click does not turn a house: drag-aim only on a real drag of the mouse
 2026-11-20 19:55 UTC  PR #233: Menu hover marks buildings; food lasts N days
 2026-11-20 20:02 UTC  PR #234: The tannery tans every hide while there is room for the leather

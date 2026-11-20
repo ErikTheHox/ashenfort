@@ -391,6 +391,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 164. People keep to the road there is: an L of road from the hall round to the houses - no more than one walker in 25 off it across the corner (8% before 2026-11-20), and the road stays worn. (With it: a forester never chops in the other hut's area; a hunter's list holds only spots under trees as they stood when claimed.)
 165. A click does not turn a house: a clean click, the mouse slipping just short of `DRAG_AIM`, or W held (the view moving) while the button is down all place it facing as held; a drag of `DRAG_AIM` and more aims it, and the next house keeps that (`tests/menus.rs`).
 166. A villager says what they do and why: a builder that it builds the fire pit, a site needing hands; an idle one that there is no site, and no felling needed.
+167. Hunters and foragers do not stack: no hut works beyond 250 px (`WOODS_REACH`); three side by side make at most 2.2 times one (about 1.25 hunting, 1.7 gathering; 2.7 before 2026-11-20); one with no woods round it makes under a tenth of one by the woods (nothing).
 
 ## Measured performance
 
