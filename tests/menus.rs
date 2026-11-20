@@ -31,25 +31,42 @@ fn esc_closes_what_is_open_before_the_game_menu() {
     assert!(s.game_menu, "and then the game menu");
 }
 
-/// A key rebound takes the place of the old one; an action that had the new
-/// key takes the old one; and both are kept across a restart (written to
-/// `settings.txt`'s text and read back). Lines it does not know leave the
-/// game's own keys.
+/// Each action has two keys, a main and a second: X and Delete remove a
+/// building, W and the up arrow move the view up. A key rebound takes the
+/// place of the old one; whatever had the new key takes the old one (none,
+/// for an empty slot); a right click clears a key; and all of it is kept
+/// across a restart (written to `settings.txt`'s text and read back). Lines
+/// it does not know leave the game's own keys; an old file's one key a line
+/// keeps the game's second.
 #[test]
 fn a_rebound_key_is_swapped_and_kept() {
     let house = Action::Game(Key::Tool(Tool::Build(Kind::House)));
     let well = Action::Game(Key::Tool(Tool::Build(Kind::Well)));
+    let clear = Action::Game(Key::Tool(Tool::Bulldoze));
     let mut s = Settings::default();
+    let keys = |s: &Settings, a: Action| s.keys_of(a).map(str::to_string).collect::<Vec<_>>();
+    assert_eq!(keys(&s, clear), ["X", "DELETE"], "X and Delete remove a building");
+    assert_eq!(keys(&s, Action::Pan(0)), ["W", "UP"], "W and the up arrow move the view");
     assert_eq!((s.key(house), s.key(well)), (Some("H"), Some("V")));
-    let row = s.keys.iter().position(|(a, _)| *a == house).unwrap();
-    s.rebind(row, "V");
-    assert_eq!((s.key(house), s.key(well)), (Some("V"), Some("H")));
+    let row = |s: &Settings, a: Action| s.keys.iter().position(|(b, _)| *b == a).unwrap();
+    s.rebind(row(&s, house), 0, "V");
+    assert_eq!((s.key(house), s.key(well)), (Some("V"), Some("H")), "swapped");
+    // A second key for the house: the well's H goes to it, and the well is
+    // left with the house's empty second.
+    s.rebind(row(&s, house), 1, "H");
+    assert_eq!((keys(&s, house), keys(&s, well)), (vec!["V".to_string(), "H".to_string()], vec![]));
+    s.clear(row(&s, clear), 1);
+    assert_eq!(keys(&s, clear), ["X"], "Delete taken away");
+    s.clear(row(&s, Action::Pan(0)), 0);
+    assert_eq!(keys(&s, Action::Pan(0)), ["UP"], "W taken away, the arrow kept");
     s.autosave = false;
     s.pixel = 2;
     let back = Settings::from_text(&s.to_text());
     assert!(back == s, "read back as written:\n{}", s.to_text());
     let odd = Settings::from_text("key BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");
     assert!(odd == Settings::default());
+    let old = Settings::from_text("key REMOVE A BUILDING = B\n");
+    assert_eq!(keys(&old, clear), ["B", "DELETE"], "an old one-key line keeps the second");
 }
 
 /// The status overlay (R held): its strip counts each trouble, and a click

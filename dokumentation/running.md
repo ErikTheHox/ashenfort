@@ -109,7 +109,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F3` | Mark a hauler (the logistics center until 2026-11-20) |
 | `G` `Z` | Mark a warehouse, bridge |
 | Click a trade on the town screen | Move it up the work order |
-| `X` | Remove a building or site |
+| `X` or `Delete` | Remove a building or site (`Delete` since 2026-11-20) |
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark |
@@ -128,9 +128,13 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
 | `F11` | Fullscreen |
 
-Every key above but `Esc` and the arrows can be rebound: `KEY BINDINGS` in the title menu or
-the game menu lists them all. Click one and press a key; an action that had that key takes the
-old one, so no key does two things. `RESET ALL` puts the game's own keys back. The build menu
+Every key above but `Esc` can be rebound: `KEY BINDINGS` in the title menu or the game menu
+lists them all. Each action has two keys, a main and a second (since 2026-11-20): `W` `A` `S` `D`
+move the view, and the arrows too as their second keys; `X` and `Delete` remove a building; the
+rest have a main key only. Click a key and press another; whatever had that key - another
+action, or the same action's other slot - takes the old one (or none, for an empty slot), so no
+key does two things. A right click clears a key; an empty slot shows a dash. `RESET ALL` puts the
+game's own keys back. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
 `SETTINGS` holds the pixel size (a dropdown: click it, pick a size), fullscreen (a checkbox), the
 autosave (a toggle), and sliders for the sound effects' volume, the ambience's (the town, forest
@@ -214,8 +218,10 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
-build list away one at a time before it asks for the game menu; a rebound key swaps with the
-action that had it, and is written to and read back from `settings.txt`'s text), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
+build list away one at a time before it asks for the game menu; two keys an action, X and Delete
+removing a building, W and the up arrow moving the view; a rebound key swaps with what had it, a
+right click clears one, and all of it is written to and read back from `settings.txt`'s text, an
+old one-key line keeping the game's second), 7 unit tests of the wall geometry (`src/sim/wall.rs`: the curve, the band whole at every angle, sections, sealing against rock and water, road crossings) `tests/town.rs` (about 16 s: a town of its own on a generated 2048 map, nobody playing, run for a season; it fails when, for a whole working day, a workplace's workers have nothing to do, a site with its material has no builder, or a site waits for wood while 50 or more lie in store - `sim::why` asked every working hour), and two on map generation: `tests/old_roads.rs` (about 25 s: on the fjord coast of seeds 1 and 2, three old roads, none from the sea, few and short bridges - 24 bridges over 340 px of water on the current generator) and `tests/land.rs` (about 29 s, on 8192 maps: on one of each kind of map every old road's gate can be walked to from the start, the mountains wall off under 5% of the land and cover under 10% of the map; on two maps of each kind with a sea, at least one fjord, the sea under 15% of the map and never within 1,000 px of the start; and on the two inland kinds, streams: a wadeable stretch is walkable, none spans more than 340 px, and there are some):
 
 1. Foot traffic wears an unbroken, narrow path.
 2. Crops spread only within reach, grow through their stages, give way to a building, and are reaped.
