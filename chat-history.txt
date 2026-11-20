@@ -2693,3 +2693,4 @@ go for town sounds, make it little lower than earlier tests, background music is
 2026-11-20 13:08 UTC  PR #209: Trading by deals: sell and buy lists, gold to pay or get, dearest handed over first, trader waits up to 3 h
 2026-11-20 13:21 UTC  PR #210: - and + with Shift and Ctrl: ten, a hundred, all the way
 2026-11-20 15:45 UTC  PR #212: Turning: a step per press, faster held, 24 angles
+2026-11-20 15:56 UTC  PR #213: Foresters built first

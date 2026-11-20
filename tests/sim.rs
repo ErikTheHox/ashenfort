@@ -3196,6 +3196,31 @@ fn removing_an_untouched_site_leaves_no_footprint() {
     assert!(worn(&game, 330.0, 320.0) > 0, "a yard that stood leaves trodden earth");
 }
 
+/// A forester's hut is built before any other site, however far (the
+/// owner, 2026-11-20: "woodcutters should always be built first").
+#[test]
+fn a_foresters_site_is_built_first() {
+    let mut game = bare_game(71);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 300.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 190.0, 0.0, 1.0)).unwrap();
+    }
+    game.npcs.clear();
+    game.add_settlers(3);
+    game.set_stock(Cargo::Food, 3_000);
+    game.set_stock(Cargo::Wood, 300);
+    // A barn beside the hall, its wood on hand; the forester's hut far off.
+    let near = game.place(pose(Kind::Warehouse, 256.0, 330.0, 0.0, -1.0)).unwrap();
+    let hut = game.place(pose(Kind::Woodcutter, 420.0, 400.0, -1.0, 0.0)).unwrap();
+    game.buildings[near as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = Kind::Warehouse.wood_cost();
+    game.buildings[hut as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = Kind::Woodcutter.wood_cost();
+    let progress = |game: &Game, s: u16| game.buildings[s as usize].as_ref().map_or(0, |b| b.progress);
+    while progress(&game, near) + progress(&game, hut) == 0 && game.clock.tick < 2 * DAY_TICKS as u64 {
+        run(&mut game, 20);
+    }
+    assert!(progress(&game, hut) > 0 && progress(&game, near) == 0, "the forester's hut is begun first (hut {}, barn {})", progress(&game, hut), progress(&game, near));
+}
+
 /// A hay cutter's mowers cut the open grass round it while the horses want
 /// more hay than the stores hold, and the hay is carried to the stores
 /// (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).
