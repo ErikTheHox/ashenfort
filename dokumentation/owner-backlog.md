@@ -12,7 +12,7 @@ with your session's id while you work on it, and strike it through (with the PR)
 4. ~~**Houses snap to sites too**, not only to standing houses; a snapped building still turns,
    and snaps again after.~~ (2026-11-20: sites already counted; the snapped house was locked to quarter
    turns of the row)
-5. **Felled trees:** the tree that falls has a crown as big as the standing trees'.
+5. ~~**Felled trees:** the tree that falls has a crown as big as the standing trees'.~~ (2026-11-20)
 6. ~~**Removing a site** nobody has cleared yet (a yard placed and at once removed) leaves no bare
    footprint behind.~~ (2026-11-20)
 7. ~~**Fishing dock:** the pier half as long; it fits a river badly.~~ (2026-11-20)

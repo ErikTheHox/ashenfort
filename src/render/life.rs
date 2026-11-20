@@ -274,20 +274,26 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
         };
         for k in 0..=len {
             let (x, y) = (t.x as i32 + ux * k, t.y as i32 + uy * k);
-            if k * 10 > len * 7 {
-                // The crown's broken branches, either side.
-                let spread = 1 + (k * 10 - len * 7) / (len * 2).max(1);
-                for side in -spread..=spread {
-                    if (side + k) % 2 == 0 {
-                        put(x - uy * side, y + ux * side, leaves);
-                    }
+            put(x, y, bark[if k * 10 > len * 7 { 1 } else { 0 }]);
+            if t.r() > 4.0 && k * 2 < len {
+                put(x - uy, y + ux, bark[1]);
+            }
+        }
+        // Its crown lying at the far end, as wide as it stood (since
+        // 2026-11-20; a thin fan of twigs before): the side toward the light
+        // paler, gaps where branches broke.
+        let r = t.r();
+        let (cx, cy) = (t.x as f32 + 0.5 + ux as f32 * (len as f32 + r * 0.4), t.y as f32 + 0.5 + uy as f32 * (len as f32 + r * 0.4));
+        let shade = [leaves, [(leaves[0] as f32 * 0.72) as u8, (leaves[1] as f32 * 0.72) as u8, (leaves[2] as f32 * 0.72) as u8]];
+        let ir = r.ceil() as i32;
+        for dy in -ir..=ir {
+            for dx in -ir..=ir {
+                let d2 = (dx * dx + dy * dy) as f32;
+                let (x, y) = ((cx + dx as f32).floor() as i32, (cy + dy as f32).floor() as i32);
+                if d2 > r * r || hash2(x as u32, y as u32, 0x7C) % 7 == 0 {
+                    continue;
                 }
-                put(x, y, bark[1]);
-            } else {
-                put(x, y, bark[0]);
-                if t.r() > 4.0 && k * 2 < len {
-                    put(x - uy, y + ux, bark[1]);
-                }
+                put(x, y, shade[(dx + dy > 0 || d2 > r * r * 0.7) as usize]);
             }
         }
     }

@@ -472,6 +472,23 @@ pub fn run(args: &Args) {
             shot(&game, &mut renderer, c, c, 4, "look_winter_noon_z4", &args.out);
         }
         "life" => life(&mut renderer, args),
+        "felled" => {
+            // Trees standing and trees felled lying each way, side by side,
+            // to compare their crowns.
+            let mut world = World::blank(512);
+            for k in 0..8 {
+                for (row, r) in [(0, 4.0), (1, 6.0), (2, 7.5)] {
+                    world.plant(150.0 + k as f32 * 28.0, 200.0 + row as f32 * 40.0, r);
+                }
+            }
+            let cells: Vec<usize> = (0..world.trees.len()).filter(|&c| world.tree(c).is_some()).collect();
+            for (k, &c) in cells.iter().enumerate().filter(|(k, _)| k % 2 == 0) {
+                world.fell_tree(c, Some((k / 2 % 4) as u8));
+            }
+            let mut game = Game::with_world(world, args.seed);
+            game.clock.tick = DAY_TICKS as u64 / 2;
+            shot(&game, &mut renderer, 250.0, 240.0, 1, "felled", &args.out);
+        }
         "logistics" => logistics(&mut game, &mut renderer, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
