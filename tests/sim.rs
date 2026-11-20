@@ -605,6 +605,32 @@ fn villagers_build_what_is_marked_and_what_they_lack() {
     assert!(game.npcs.iter().any(|n| n.home != NONE), "someone should have moved in");
 }
 
+/// A pasture fenced round a barn stops short of a house standing near:
+/// the fence runs between them, never round the house (the owner,
+/// 2026-11-20: an animal pen was put up over a house).
+#[test]
+fn a_pasture_is_never_fenced_round_a_house() {
+    let mut world = World::blank(512);
+    world.ground.fill(G_GRASS_DRY);
+    let mut game = Game::with_world(world, 9);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [200.0, 230.0] {
+        game.place_built(pose(Kind::House, 250.0, y, 1.0, 0.0)).unwrap();
+    }
+    let farm = game.place_built(pose(Kind::Farm, 350.0, 256.0, -1.0, 0.0)).unwrap();
+    // A house 32 px off the barn, inside where the pasture would reach.
+    let house = game.place_built(pose(Kind::House, 350.0, 300.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Wood, 200);
+    run(&mut game, 6 * DAY_TICKS);
+    let sweep = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
+    assert!(sweep.crop >= CATTLE && sweep.fenced, "a fenced pasture");
+    let h = game.buildings[house as usize].as_ref().unwrap();
+    // Along the way from the barn to the house the fence comes first.
+    let crossed = (0..100).map(|k| k as f32 / 100.0).map(|t| (350.0 + (h.pose.x - 350.0) * t, 256.0 + (h.pose.y - 256.0) * t)).any(|(x, y)| (-1..=1).any(|d| game.world.cover[game.world.idx((x as i32 + d) as usize, y as usize)] == C_FENCE));
+    assert!(crossed, "the fence runs between the barn and the house");
+}
+
 /// On poor grazing land a farm chooses by itself to keep animals: the farmers
 /// fence a pasture, which costs wood, and a herd grows inside and gives food.
 #[test]

@@ -212,6 +212,11 @@ impl Sweep {
         (1.0 - average / BEE_REACH).clamp(0.2, 1.0)
     }
 
+    /// Is there a fence, standing or going up?
+    pub fn has_fence(&self) -> bool {
+        !self.ring.is_empty()
+    }
+
     /// Is a fence being put up right now?
     pub fn fencing(&self) -> bool {
         self.task == Task::Fence
@@ -222,7 +227,9 @@ impl Sweep {
     /// `radius` out from (cx, cy). With `gate` (a unit vector), a gap is left
     /// on that side so people can get in to the barn: the fence is a wall
     /// that nobody, and no path, goes through.
-    pub fn begin_fence(&mut self, cx: f32, cy: f32, radius: f32, gate: Option<(f32, f32)>) {
+    /// Each way out, the ring stops short of the first building in its way,
+    /// so it never closes round one.
+    pub fn begin_fence(&mut self, cx: f32, cy: f32, radius: f32, gate: Option<(f32, f32)>, world: &World, own: &super::building::Pose) {
         use std::f32::consts::TAU;
         self.ring_at = (cx, cy, radius);
         let h = |k: u32| hash01(cx as u32, cy as u32, k);
@@ -232,7 +239,17 @@ impl Sweep {
         for k in 0..steps {
             let t = k as f32 / steps as f32 * TAU;
             let (dx, dy) = (t.cos(), t.sin());
-            let r = radius * (1.0 + a2 * (2.0 * t + p2).sin() + a3 * (3.0 * t + p3).sin());
+            let mut r = radius * (1.0 + a2 * (2.0 * t + p2).sin() + a3 * (3.0 * t + p3).sin());
+            // (Out from the barn's own footprint, half the radius, to the first building.)
+            let mut s = radius * 0.5;
+            while s < r {
+                let (x, y) = ((cx + dx * s) as i32, (cy + dy * s) as i32);
+                if world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] >= C_PORCH && !own.contains(x as f32 + 0.5, y as f32 + 0.5, 2.0) {
+                    r = (s - 3.0).max(radius * 0.5);
+                    break;
+                }
+                s += 1.0;
+            }
             if let Some((gx, gy)) = gate
                 && dx * gx + dy * gy > 0.0
                 && (dx * gy - dy * gx).abs() * r < GATE_HALF_WIDTH
