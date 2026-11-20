@@ -5,8 +5,9 @@ with your session's id while you work on it, and strike it through (with the PR)
 
 1. **Town sounds:** research how other games do a town's sound (voices, footsteps, doors) so it
    does not sound bad or repetitive; for now the town's own beds are gone and music carries it.
-2. **Rain, seen:** the rain's streaks fall too fast; slower, and at the same pace whatever the
-   game's speed (stopped while paused).
+2. ~~**Rain, seen:** the rain's streaks fall too fast; slower, and at the same pace whatever the
+   game's speed (stopped while paused).~~ (2026-11-20: they ran on real time already; now 0.6-0.85
+   screen heights a second, was 1.4-2.4)
 3. **Turning:** buildings turn through 12 set angles to start with.
 4. **Houses snap to sites too**, not only to standing houses; a snapped building still turns,
    and snaps again after.

@@ -32,6 +32,11 @@ const FLECKS: usize = 300;
 /// heavy band (`super::rain_gust`); a lull keeps an eighth of them, and on
 /// the whole about half are drawn.
 const RAIN_MAX: u32 = 520;
+/// How fast a rain streak falls, in screen heights a second: from the first
+/// to the second (2026-11-20, the owner: slower - it was 1.4 to 2.4).
+const RAIN_FALL: (f32, f32) = (0.6, 0.85);
+/// Splashes come and go this many times a second (14 before 2026-11-20).
+const RAIN_SPLASH_BEAT: f32 = 8.0;
 const DUST: [u8; 3] = [178, 160, 124];
 const STEAM: [u8; 3] = [222, 226, 230];
 const SPLASHES_MAX: u32 = 100;
@@ -257,7 +262,9 @@ impl Particles {
             let len = 3 * fine;
             for i in 0..(RAIN_MAX as f32 * weather.rain * fine as f32) as u32 {
                 let h = hash2(i, 0, 0x7A1);
-                let speed = 1.4 + (h & 255) as f32 / 255.0;
+                // (Screen heights a second, on real time: the same whatever
+                // the game's speed, still while paused - `dt` is 0 then.)
+                let speed = RAIN_FALL.0 + (h & 255) as f32 / 255.0 * (RAIN_FALL.1 - RAIN_FALL.0);
                 let t = ((h >> 18) as f32 / 16383.0 + self.time * speed).fract();
                 let (x, y) = ((hash2(i, 2, 0x7A1) & 0xFFFF) as f32 / 65535.0 * fw + slant * t * fh, t * fh);
                 if !heavy(x, y, hash2(i, 1, 0x7A3)) {
@@ -268,7 +275,7 @@ impl Particles {
                     frame.blend((x - slant * k as f32).rem_euclid(fw) as i32, y as i32 - k, [184, 198, 212], a);
                 }
             }
-            let beat = (self.time * 14.0) as u32;
+            let beat = (self.time * RAIN_SPLASH_BEAT) as u32;
             // (Anywhere on the frame, however large; zoomed out, more of
             // them and a little larger, as the streaks.)
             let size = (fine + 1) / 2;
