@@ -348,7 +348,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 123. Every good has one place in the top bar: on its own (wood, stone, coal, iron), in the food, in the arms, or among the other goods.
 124. Weapons before armour: for a spearmen's garrison alone a weaponsmith's makes spears first, then shields, and no mail till the stores hold 10 weapons.
 125. A forester's hut fells two days, setting no saplings, then plants a day round the spots felled, felling nothing; with the stores full of wood it plants on a felling day too.
-126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within a week.
+126. A war stable raising raiders, with wood, iron and coal in store: the villagers found its weaponsmith, arrowsmith and a horse farm, and five raiders ride within a week (since 2026-11-20 the set-up has a forester, a smelter and a hay cutter: what the locks ask for).
 127. A store's site finished with wood left over counts that wood, and pulled down takes no more than that with it.
 128. Raiders ride out with a bow, arrows and a horse and no sword yet, their swords counted as wanted; issued one each as the stable gets them; let go, they give back only what they had.
 129. With the wood all in, a forester's hut keeps its foresters planting the ground it felled, then lets them go.
@@ -363,7 +363,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 138. The dead wreck the trader's carts: three by its camp wreck one, lying where it stood with its share of the goods lost, and the next caravan is a pair smaller.
 139. The trading post: the caravan camps beside it, with no yard of its own; the tools sold in a deal are carried to the post and paid for.
 140. Hounds come from the second raid, more as raids go on; one runs down a villager out in the woods, and at a wall across the way it runs along the wall and never gets past, while a skeleton climbs over.
-141. The trader's rarer things, in a deal (no hemp seed: the town has it): two horses led off toward a stable, a company of five mercenaries to the garrison - paid at once, staying through peace, gone once a raid is over - and hops seed, which the town lacks to begin with.
+141. The trader's rarer things, in a deal (no hemp seed: the town has it): two horses led off toward a stable; mercenaries, which every caravan brings - five swordsmen in leather as a company of their own (MERCENARIES, no garrison though the barracks has room), paid at once, at their post before the town hall, putting down four of the dead, unfed and costing nothing a day, and after MERCENARY_DAYS walking off the map (no jumps; gone only at a gate) - and hops seed, which the town lacks to begin with.
 142. The war map flags a broken wall section, a garrison raising soldiers without their kit, one with soldiers and no food, a tower low on arrows - and each flag goes once put right.
 143. Raids grow with the town and with every raid, about twice a year on, without end; a day's newcomers are 12 and a tenth of the town.
 144. Households with a cottage's needs met grow happy day by day; without water and warmth in winter, unhappy; a tavern near by keeps one content.
@@ -384,6 +384,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 159. A hauler weighs a load by the most wanted for the walk: ten wood 30 px further before one wood near, five near before ten far off, more for a cart.
 160. The status overlay (R held) counts two houses on fire in its strip; a click on the count takes the view to one and then the other; a click on a sign opens its card (`tests/menus.rs`).
 161. Tab with R held goes through the status overlay's layers and round again; without R it opens the town screen (`tests/menus.rs`).
+162. A horse farm cannot be marked before a hay cutter, but a hay cutter's site is enough; a smelter names the first of its two needs; houses, farms, foragers, foresters, hay cutters, pig farms and stone mines are open from the start.
+163. A pig farm's herd does not grow with only meat in the stores, and grows on potatoes: pigs eat any food but meat.
 
 ## Measured performance
 

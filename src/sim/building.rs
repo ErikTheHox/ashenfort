@@ -108,8 +108,8 @@ pub enum Kind {
     /// Mows the open grass round it for hay, spring to autumn, and stacks it
     /// beside its shed.
     HayCutter,
-    /// Keeps pigs in a fenced pen behind its sty, fed on grain carried to
-    /// it; the herd grows while fed and is thinned for meat and hides.
+    /// Keeps pigs in a fenced pen behind its sty, fed on any food but
+    /// meat carried to it; the herd grows while fed and is thinned for meat and hides.
     PigFarm,
 }
 
@@ -3492,6 +3492,33 @@ impl Building {
         match self.line.as_deref() {
             Some(p) => p.stamp(world, 1.0),
             None => self.pose.stamp(world, self.style, 1.0, self.slots()),
+        }
+    }
+}
+
+impl Kind {
+    /// What must stand (finished or only marked) before this can be marked,
+    /// by the player or the villagers (owner, 2026-11-20): each group one of
+    /// its kinds, and what the player is told while one is missing.
+    pub fn requires(self) -> &'static [(&'static [Kind], &'static str)] {
+        use Kind::*;
+        match self {
+            Stable => &[(&[HayCutter], "BUILD A HAY CUTTER BEFORE A HORSE FARM")],
+            Mill => &[(&[Farm], "BUILD A FARM BEFORE A MILL")],
+            Bakery => &[(&[Mill], "BUILD A MILL BEFORE A BAKERY")],
+            Brewery => &[(&[Farm], "BUILD A FARM BEFORE A BREWERY")],
+            Tavern => &[(&[Brewery], "BUILD A BREWERY BEFORE A TAVERN")],
+            Smelter => &[(&[IronMine], "BUILD AN IRON MINE BEFORE A SMELTER"), (&[CoalMine, CharcoalBurner], "BUILD A COAL MINE OR A CHARCOAL BURNER BEFORE A SMELTER")],
+            Smithy => &[(&[Smelter], "BUILD A SMELTER BEFORE A SMITHY")],
+            Weaponsmith => &[(&[Smelter], "BUILD A SMELTER BEFORE A WEAPONSMITH")],
+            Arrowsmith => &[(&[Woodcutter], "BUILD A FORESTER BEFORE AN ARROWSMITH")],
+            Tannery => &[(&[Hunter, SheepFarm, PigFarm], "BUILD A HUNTER'S LODGE, A SHEEP FARM OR A PIG FARM BEFORE A TANNERY")],
+            Leatherworker => &[(&[Tannery], "BUILD A TANNERY BEFORE A LEATHERWORKER")],
+            Weaver => &[(&[Farm, SheepFarm], "BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER")],
+            TileKiln => &[(&[ClayPit], "BUILD A CLAY PIT BEFORE A TILE KILN")],
+            Potter => &[(&[ClayPit], "BUILD A CLAY PIT BEFORE A POTTER")],
+            Carpenter => &[(&[Woodcutter], "BUILD A FORESTER BEFORE A CARPENTER")],
+            _ => &[],
         }
     }
 }

@@ -100,7 +100,9 @@ caravan is a horse cart smaller for each lost; the trading post is optional.
 7. **The trading post** *(done)*: a building the player places; the caravan camps beside it, and its
    store gathers goods for sale before it comes.
 8. **Rare goods** *(done)*: horses (led to the stable), a mercenary company (for the next raid), iron
-   armour and bolts, seed for hemp, hops and barley.
+   armour and bolts, seed for hemp, hops and barley. *Changed 2026-11-20:* every caravan brings
+   mercenaries, and they are a company of their own with no garrison, for a season
+   (`gameplay.md`, *Mercenaries*).
 
 ## Deals (the owner, 2026-11-20)
 
