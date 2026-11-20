@@ -156,9 +156,9 @@ pub const HORSES_PER_HAY_CUTTER: u32 = 12;
 /// Sunrise and sunset as fractions of the day, the same in every season.
 pub const SUNRISE: f32 = 0.175;
 pub const SUNSET: f32 = 0.825;
-/// A building in hand takes one of TURNS angles (every 30 degrees): Q and E
+/// A building in hand takes one of TURNS angles (every 15 degrees since 2026-11-20; 30 before): Q and E
 /// step through them, a drag aims to the nearest (the owner, 2026-11-20).
-pub const TURNS: f32 = 12.0;
+pub const TURNS: f32 = 24.0;
 /// A house in hand snaps beside a house only while turned to within this
 /// of the row's way (radians): turned further it is free.
 pub const SNAP_TURN: f32 = 0.2;
@@ -1597,6 +1597,9 @@ pub const MAX_SMOKE: usize = 4000;
 /// Q and E turn a building in hand smoothly, TURN_SPEED radians a second
 /// (about a quarter turn).
 pub const TURN_SPEED: f32 = 1.6;
+/// Q or E held this long (seconds) before the building in hand turns on by itself, a step every
+/// step (360 / TURNS degrees) / (2 x TURN_SPEED); a press turns it a step at once (since 2026-11-20).
+pub const TURN_DELAY: f32 = 0.25;
 
 /// Of each frame, at most this many milliseconds are spent ticking the game; when more are owed
 /// the game runs slower instead of the frame rate dropping.

@@ -694,6 +694,8 @@ pub struct Session {
     pub notes: Vec<Note>,
     /// The statistics panel open (a left-hand button).
     pub stats: bool,
+    /// Q or E held: which way, and for how long (seconds).
+    turn_held: Option<(f32, f32)>,
     /// A pinned store's card on its logistics tab (else its storage tab).
     /// The pinned card's open tab (`card::STORE_TABS`, `card::WORK_TABS`),
     /// and the building it was opened on - another pinned opens at the first.
@@ -856,6 +858,7 @@ impl Session {
             trade_draft: TradeDraft::default(),
             notes: Vec::new(),
             stats: false,
+            turn_held: None,
             card_tab: 0,
             card_tab_of: None,
             minimap: std::cell::RefCell::new((u64::MAX, Vec::new())),
@@ -1332,13 +1335,28 @@ impl Session {
                 // was last given - it is never turned for the player.
                 let (x, y) = self.anchor.unwrap_or((wx, wy));
                 let (ax, ay) = (wx - x, wy - y);
-                if ax * ax + ay * ay > (3.0 * self.view()).powi(2) {
-                    self.angle = ay.atan2(ax);
-                } else {
-                    self.angle += input.rotate * TURN_SPEED * dt;
-                }
                 // One of TURNS set angles: the nearest to where it was turned or aimed.
                 let step = std::f32::consts::TAU / TURNS;
+                if ax * ax + ay * ay > (3.0 * self.view()).powi(2) {
+                    self.angle = ay.atan2(ax);
+                } else if input.rotate != 0.0 {
+                    // Q or E pressed: a step at once; held past TURN_DELAY, a
+                    // step every so often, at twice TURN_SPEED (the owner,
+                    // 2026-11-20: smooth turning felt awful).
+                    let dir = input.rotate.signum();
+                    if self.turn_held.is_none_or(|(d, _)| d != dir) {
+                        self.angle = (self.angle / step).round() * step + dir * step;
+                        self.turn_held = Some((dir, 0.0));
+                    } else if let Some((_, held)) = self.turn_held.as_mut() {
+                        let every = step / (2.0 * TURN_SPEED);
+                        let before = ((*held - TURN_DELAY) / every).floor().max(-1.0);
+                        *held += dt;
+                        let after = ((*held - TURN_DELAY) / every).floor().max(-1.0);
+                        self.angle += dir * step * (after - before);
+                    }
+                } else {
+                    self.turn_held = None;
+                }
                 let angle = (self.angle / step).round() * step;
                 let free = Pose { mirror: self.mirror, span: 0, kind, x, y, dx: angle.cos(), dy: angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
