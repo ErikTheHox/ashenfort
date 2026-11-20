@@ -649,12 +649,15 @@ impl Session {
     pub(super) fn army_act(&mut self, act: ArmyAct) {
         let most = self.pinned.and_then(|g| self.game.buildings.get(g as usize)?.as_ref()).map_or(GARRISON_SIZE, |b| arm_of(b).most()) as u8;
         let result = match act {
-            ArmyAct::Less => {
-                self.hire_size = self.hire_size.saturating_sub(HIRE_STEP).max(HIRE_STEP);
-                Ok(())
-            }
-            ArmyAct::More => {
-                self.hire_size = (self.hire_size + HIRE_STEP).min(most);
+            // A company's size: HIRE_STEP, Shift two steps, Ctrl five, both all the way.
+            ArmyAct::Less | ArmyAct::More => {
+                let by = match self.mods {
+                    (true, true) => most,
+                    (true, false) => 5 * HIRE_STEP,
+                    (false, true) => 2 * HIRE_STEP,
+                    _ => HIRE_STEP,
+                };
+                self.hire_size = if act == ArmyAct::More { self.hire_size.saturating_add(by).min(most) } else { self.hire_size.saturating_sub(by).max(HIRE_STEP) };
                 Ok(())
             }
             ArmyAct::Hire(g) => self.game.apply(Command::Hire(g, self.hire_size)).map(|()| {
@@ -692,8 +695,15 @@ impl Session {
                     ArmyAct::Buy(..) => 1,
                     _ => 2,
                 };
+                // One, Shift ten, Ctrl a hundred, both all the way.
                 let now = [&self.trade_draft.sell, &self.trade_draft.buy, &self.trade_draft.rare][kind as usize][g as usize];
-                self.set_trade(kind, g, if more { now + 1 } else { now.saturating_sub(1) });
+                let to = match (self.step(1), more) {
+                    (None, true) => u32::MAX,
+                    (None, false) => 0,
+                    (Some(by), true) => now.saturating_add(by),
+                    (Some(by), false) => now.saturating_sub(by),
+                };
+                self.set_trade(kind, g, to);
                 Ok(())
             }
             ArmyAct::Accept => {
@@ -746,5 +756,41 @@ impl Session {
             self.mark(frame, at, (-1, -up), [250, 226, 120], 120);
             self.mark(frame, at, (1, -up), [250, 226, 120], 120);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// - and + step one, Shift ten, Ctrl a hundred, both all the way - no
+    /// further than there is; a company's size five, ten, twenty-five, all.
+    #[test]
+    fn shift_and_ctrl_step_further() {
+        let mut s = Session::new(64, 3);
+        let c = s.game.world.size as f32 / 2.0;
+        s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).unwrap();
+        s.game.set_stock(Cargo::Tools, 500);
+        let t = Cargo::Tools as u8;
+        let mut step = |mods: (bool, bool), more: bool| {
+            s.mods = mods;
+            s.army_act(ArmyAct::Sell(t, more));
+            s.trade_draft.sell[t as usize]
+        };
+        assert_eq!(step((false, false), true), 1);
+        assert_eq!(step((false, true), true), 11);
+        assert_eq!(step((true, false), true), 111);
+        assert_eq!(step((true, true), true), 500, "all the town has");
+        assert_eq!(step((false, true), false), 490);
+        assert_eq!(step((true, true), false), 0);
+        s.hire_size = HIRE_STEP;
+        for (mods, size) in [((false, false), 10u32), ((false, true), 20), ((true, false), 45), ((true, true), GARRISON_SIZE)] {
+            s.mods = mods;
+            s.army_act(ArmyAct::More);
+            assert_eq!(s.hire_size as u32, size.min(GARRISON_SIZE), "{mods:?}");
+        }
+        s.mods = (true, true);
+        s.army_act(ArmyAct::Less);
+        assert_eq!(s.hire_size, HIRE_STEP, "down to the least");
     }
 }

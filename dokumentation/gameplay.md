@@ -839,7 +839,8 @@ switched off or on); LOGISTICS - everything it has in stock and its supplies, wi
 STATISTICS - what it made yesterday and over the past year, how many the town plan wants there,
 and the most the player allows. **The - and +** set the most who may work there (down to none,
 up to all its places): those over it are let go, and the town plan fills no more than that; the
-figure shows gold while set, and + back up to all its places hands the building back to the plan.
+figure shows gold while set, and + back up to all its places hands the building back to the plan;
+with Ctrl or Shift held, - goes straight to none and + to all.
 Not on a logistics center (its staff and temps), the hall or a market.
 
 ## What a building made

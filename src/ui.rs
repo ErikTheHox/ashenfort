@@ -718,6 +718,8 @@ pub struct Session {
     form_from: Option<(f32, f32)>,
     /// Where the mouse is, in UI pixels.
     mouse: (i32, i32),
+    /// Ctrl and Shift held this frame: how far a - or + steps (`Session::step`).
+    mods: (bool, bool),
     /// Where the town screen and the war panel were dragged to (None: where
     /// they open), and the one being dragged with where it was taken hold of.
     town_at: Option<(i32, i32)>,
@@ -869,6 +871,7 @@ impl Session {
             right_was_down: false,
             form_from: None,
             mouse: (0, 0),
+            mods: (false, false),
             town_at: None,
             war_at: None,
             moving: None,
@@ -925,6 +928,7 @@ impl Session {
         let (vw, vh) = (world.w, world.h);
         let (wmx, wmy) = input.world_mouse.unwrap_or((input.mx * vw as i32 / fw.max(1) as i32, input.my * vh as i32 / fh.max(1) as i32));
         self.mouse = (input.mx, input.my);
+        self.mods = (input.ctrl, input.shift);
         // A figure being typed takes the keys: digits, Backspace, Enter to
         // set it, Escape to leave it - and nothing else reacts to them.
         let mut keys = input.keys.clone();
@@ -1044,8 +1048,10 @@ impl Session {
             && let (Some(i), Some(step)) = (self.pinned, pinned.as_ref().and_then(|(x, y, card)| card.step_at(*x, *y, input.mx, input.my)))
             && let Some(b) = self.game.buildings[i as usize].as_ref()
         {
+            // (Ctrl or Shift held: all the way, to none or all.)
             let jobs = b.kind().jobs() as i32;
-            let now = b.staff.map_or(jobs, |m| m as i32) + step as i32;
+            let step = if input.ctrl || input.shift { step as i32 * jobs } else { step as i32 };
+            let now = b.staff.map_or(jobs, |m| m as i32) + step;
             let most = if now >= jobs { None } else { Some(now.max(0) as u8) };
             let _ = self.game.apply(Command::Staff(i, most));
         }
@@ -1850,6 +1856,18 @@ impl Session {
             None => {}
         }
         self.links = lines;
+    }
+
+    /// How far a - or + steps, `unit` the plain step: Shift ten units, Ctrl a
+    /// hundred, both together all the way (None) - as Surviving Mars's
+    /// amounts.
+    pub(crate) fn step(&self, unit: u32) -> Option<u32> {
+        match self.mods {
+            (true, true) => None,
+            (true, false) => Some(unit * 100),
+            (false, true) => Some(unit * 10),
+            _ => Some(unit),
+        }
     }
 
     /// Frame pixels to a pixel of the setting's size.
