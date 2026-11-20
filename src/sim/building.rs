@@ -3220,6 +3220,10 @@ pub struct Building {
     /// when it has had nothing to do (u64::MAX: it has work).
     pub wanted: u8,
     pub idle_from: u64,
+    /// The most the player lets work here (`Command::Staff`, the + and -
+    /// on its card); None: as many as the town plan wants.
+    #[serde(default)]
+    pub staff: Option<u8>,
     /// Unique per building ever placed; slots in the building list are reused.
     pub serial: u32,
     pub style: u8,

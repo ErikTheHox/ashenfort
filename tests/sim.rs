@@ -7293,3 +7293,23 @@ fn chain_hay_and_horses_to_horse_carts() {
     assert!(game.stock(Cargo::Hay) > 0 || game.horses > 0, "hay mown, horses raised");
     assert!(horse_cart, "a hauler out with a horse cart");
 }
+
+/// The player caps how many work at a workplace (the - and + on its card):
+/// those over the cap are let go, the cap lifted lets the plan's number back.
+#[test]
+fn the_player_caps_a_workplace() {
+    let mut game = Game::new(512, 7);
+    build_village(&mut game, 256.0, 256.0);
+    run(&mut game, 3 * DAY_TICKS);
+    let busy = |game: &Game| game.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.workers >= 2 && !matches!(b.kind(), Kind::TownHall | Kind::Market | Kind::Logistics)).map(|_| i as u16)).next();
+    let i = busy(&game).expect("a workplace with two at work");
+    game.apply(Command::Staff(i, Some(1))).unwrap();
+    run(&mut game, DAY_TICKS / 4);
+    let b = game.buildings[i as usize].as_ref().unwrap();
+    assert!(b.workers <= 1, "{:?} should keep at most one, has {}", b.kind(), b.workers);
+    assert_eq!(game.npcs.iter().filter(|n| n.job == i).count(), b.workers as usize);
+    // As many as its places: the cap is gone, the plan rules again.
+    let jobs = b.kind().jobs();
+    game.apply(Command::Staff(i, Some(jobs))).unwrap();
+    assert_eq!(game.buildings[i as usize].as_ref().unwrap().staff, None);
+}
