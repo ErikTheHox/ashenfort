@@ -2629,6 +2629,7 @@ Answered:
 2026-11-20 02:09 UTC  PR #194: Interface: mock-up planks, tabs, left buttons, minimap, gear
 2026-11-20 02:17 UTC  PR #195: Cards: recipe band, progress ring, store tabs
 2026-11-20 07:02 UTC  PR #196: Token usage and chat history
-2026-11-20 08:35 UTC  PR #198: Interface as the component library, phase 1: dark wood, gold trim, buttons in four states
-2026-11-20 09:10 UTC  PR #199: Component library phase 2: widgets - settings sliders/toggle/checkbox/dropdown, Yes/No, toasts, steppers
 2026-11-20 08:48 UTC  PR #197: Demons in the trees on hold; the questions kept in the plan
+2026-11-20 08:57 UTC  PR #198: Interface as the component library, phase 1: dark wood, gold trim, buttons in four states
+2026-11-20 09:09 UTC  PR #199: Component library phase 2: widgets - settings sliders/toggle/checkbox/dropdown, Yes/No, toasts, steppers
+2026-11-20 09:14 UTC  PR #200: Component library phase 3: HUD plaques and minimap frame

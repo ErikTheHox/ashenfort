@@ -640,12 +640,66 @@ pub fn warning(frame: &mut Frame, x: i32, y: i32) {
     frame.put(x + 4, y + 7, pal::EDGE);
 }
 
-/// The check on a green button-like square, 10 x 10 (a notice that went
-/// well, the library's "OK").
+/// A square badge `size` across in `colour`, as the library's status
+/// badges: an outline, lit along its top and left, shaded along its bottom
+/// and right.
+pub fn badge_box(frame: &mut Frame, x: i32, y: i32, size: i32, colour: pal::Rgb) {
+    for v in 0..size {
+        for u in 0..size {
+            let c = if u == 0 || v == 0 || u == size - 1 || v == size - 1 {
+                rgb(pal::EDGE)
+            } else if u == 1 || v == 1 {
+                add(colour, 40)
+            } else if u == size - 2 || v == size - 2 {
+                add(colour, -40)
+            } else {
+                rgb(colour)
+            };
+            put(frame, x + u, y + v, c);
+        }
+    }
+}
+
+const BADGE_GREEN: pal::Rgb = [0x3C, 0x8A, 0x3C];
+const BADGE_RED: pal::Rgb = [0xB8, 0x3A, 0x2A];
+const BADGE_BLUE: pal::Rgb = [0x2E, 0x78, 0xC8];
+const INFO_I: [&str; 6] = ["#", ".", "#", "#", "#", "#"];
+
+/// The check on a green badge, 10 x 10 (a notice that went well, "OK").
 pub fn ok_sign(frame: &mut Frame, x: i32, y: i32) {
-    frame.rect(x, y, 10, 10, [0x3C, 0x8A, 0x3C]);
-    frame.outline(x, y, 10, 10, pal::EDGE);
+    badge_box(frame, x, y, 10, BADGE_GREEN);
     glyph(frame, &CHECK, x + 2, y + 2, pal::TEXT);
+}
+
+/// A cross on a red badge, 10 x 10 (something wrong, or "no").
+pub fn danger_sign(frame: &mut Frame, x: i32, y: i32) {
+    badge_box(frame, x, y, 10, BADGE_RED);
+    glyph(frame, &CROSS, x + 3, y + 3, pal::TEXT);
+}
+
+/// An "i" on a blue badge, 10 x 10 (something to know).
+pub fn info_sign(frame: &mut Frame, x: i32, y: i32) {
+    badge_box(frame, x, y, 10, BADGE_BLUE);
+    glyph(frame, &INFO_I, x + 4, y + 2, pal::TEXT);
+    frame.put(x + 5, y + 4, pal::TEXT);
+}
+
+/// A count on a small gold-rimmed plaque, its top left at (x, y), as the
+/// library's "12" badge.
+pub fn count_badge(frame: &mut Frame, x: i32, y: i32, n: u32) {
+    let label = n.to_string();
+    let w = crate::render::font::text_width(&label) + 5;
+    let h = crate::render::font::CHAR_H + 4;
+    slot_box(frame, x, y, w, h, Tone::Lit);
+    crate::render::font::text(frame, x + 3, y + 2, &label, pal::TEXT);
+}
+
+/// The plate a status sign stands on over the dimmed world: dark, ringed in
+/// `rim` (red for what burns or is down, gold for the rest).
+pub fn sign_plate(frame: &mut Frame, x: i32, y: i32, size: i32, rim: pal::Rgb) {
+    frame.rect(x, y, size, size, [0x24, 0x18, 0x11]);
+    frame.outline(x, y, size, size, rim);
+    frame.outline(x - 1, y - 1, size + 2, size + 2, pal::EDGE);
 }
 
 /// A slider: a groove `w` long, gold up to `value` (0 to 1), and a gold knob

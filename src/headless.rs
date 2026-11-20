@@ -2226,7 +2226,11 @@ fn style_sheet(args: &Args) {
     art::glyph(&mut ui, &art::PLUS, 150, 202, art::pal::TRIM_LIGHT);
     art::ok_sign(&mut ui, 24, 222);
     art::warning(&mut ui, 40, 223);
-    art::glyph(&mut ui, &art::CROSS, 56, 224, art::pal::DANGER);
+    art::danger_sign(&mut ui, 54, 222);
+    art::info_sign(&mut ui, 68, 222);
+    art::count_badge(&mut ui, 84, 221, 12);
+    art::sign_plate(&mut ui, 112, 220, 16, art::pal::DANGER);
+    art::sign(&mut ui, art::Sign::Fire, 114, 222);
     // A toast.
     art::note_box(&mut ui, 240, 136, 170, 34);
     art::warning(&mut ui, 248, 149);
@@ -2607,6 +2611,18 @@ fn ui_shots(game: Game, args: &Args) {
     let zoom = session.cam.zoom;
     session.cam.zoom = 16;
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "dead_route");
+    // The dead on the map, far off: their count on the war button's badge.
+    {
+        use crate::sim::dead::{DeadKind, Skeleton};
+        let (zoom_was, tool_was) = (session.cam.zoom, session.tool);
+        (session.cam.zoom, session.tool) = (zoom, Tool::None);
+        for k in 0..12 {
+            session.game.skeletons.push(Skeleton::new(90_000 + k, 20.0 + k as f32 * 3.0, 20.0, DeadKind::Skeleton));
+        }
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "war_count");
+        session.game.skeletons.retain(|s| s.id < 90_000);
+        (session.cam.zoom, session.tool) = (zoom_was, tool_was);
+    }
     session.cam.zoom = zoom;
     (session.tool, session.menu) = (Tool::None, None);
     // The trader's badge: camped, its ring full, then half spent.

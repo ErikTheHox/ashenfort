@@ -102,6 +102,10 @@ impl Session {
             if x < -art::SIGN_ICON || y < TOP_BAR || x > ui.w as i32 || y > ui.h as i32 {
                 continue;
             }
+            // On a badge, as the library's: ringed in red for a fire or a
+            // building down, in gold for the rest.
+            let urgent = matches!(trouble, Trouble::Sign(Sign::Fire | Sign::Damaged));
+            art::sign_plate(ui, x - 2, y - 2, art::SIGN_ICON + 4, if urgent { art::pal::DANGER } else { art::pal::WARNING });
             match trouble {
                 Trouble::Sign(s) => art::sign(ui, s, x, y),
                 Trouble::Short(c) => art::goods_sign(ui, c as usize, x, y),
