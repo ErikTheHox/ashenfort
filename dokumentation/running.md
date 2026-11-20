@@ -87,6 +87,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Click a house or a workplace | A thin white line to each grown-up who lives or works there; a second click or `Esc` clears it |
 | Click a villager | Thin white lines to their home and their workplace; `Esc` clears them |
 | A building picked from the build menu's list | In hand, and the list closes at once (since 2026-11-20); a build key still opens its tab |
+| Build menu colours | Grey stone: locked, something must be built first (the tooltip says what). Wood with an orange name: the stores lack its wood or stone for now (since 2026-11-21) |
 | Point at a building in the build menu | Every one of its kind on the map marked in green, sites too (since 2026-11-20) |
 | Point at the food in the top bar | Each food in store and yesterday's change, and how many days it lasts the people there are now - red if not till the harvest (since 2026-11-20) |
 | The left-hand buttons (since 2026-11-20) | Top to bottom: the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open |

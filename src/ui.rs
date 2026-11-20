@@ -3203,15 +3203,17 @@ impl Session {
                     Button::Tab(c) => self.menu == Some(c),
                 };
                 let (w, h) = (layouts[r].width(i), layouts[r].h);
-                // A building the stores cannot pay for, or still locked
-                // (`Game::locked`): grey stone, as the library's disabled buttons.
-                let short = match *button {
-                    Button::Pick(Tool::Build(k)) => k.wood_cost() > g.wood || k.stone_cost() > g.stone || g.locked(k).is_some(),
-                    _ => false,
+                // A building still locked (`Game::locked`): grey stone, as the
+                // library's disabled buttons. One the stores cannot pay for
+                // yet keeps its wood and colours, its name in the warning
+                // colour (the owner, 2026-11-21: tell the two apart).
+                let (locked, short) = match *button {
+                    Button::Pick(Tool::Build(k)) => (g.locked(k).is_some(), k.wood_cost() > g.wood || k.stone_cost() > g.stone),
+                    _ => (false, false),
                 };
-                let tone = if short { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
+                let tone = if locked { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
                 art::button_box(frame, bx, by, w, h, tone);
-                let colour = if short { [0xA8, 0xA4, 0x9C] } else if active { art::pal::TRIM_LIGHT } else { INK };
+                let colour = if locked { [0xA8, 0xA4, 0x9C] } else if short { WARN } else if active { art::pal::TRIM_LIGHT } else { INK };
                 match *button {
                     // Dimmed while the stores cannot pay for it.
                     Button::Pick(tool) => {
@@ -3229,7 +3231,7 @@ impl Session {
                         }
                         // (Clear of the plank's iron band.)
                         text(frame, bx + w - 10 - text_width(key), by + (h - CHAR_H) / 2, key, DIM);
-                        if short {
+                        if locked {
                             frame.rect_blend(bx + 1, by + 1, 15, h - 2, art::pal::STONE, 150);
                         }
                     }
