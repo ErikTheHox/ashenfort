@@ -2087,10 +2087,15 @@ impl Game {
         }
         // A workplace or a site that has run out of what it works with comes
         // before any building: the nearest urgent load into one.
+        // A load is weighed by the most wanted for the walk (owner,
+        // 2026-11-20): what this hauler can carry of it, over the way to the
+        // store and on to where it goes - ten wood a little further beats
+        // one wood near.
+        let worth = |h: &Haul| self.haul_worth(h, (n.x, n.y), n.capacity());
         if best == NONE && loads {
             let into_work = |h: &Haul| h.urgent && h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| !b.kind().is_store() && !b.kind().is_home() && b.kind() != Kind::Market);
-            let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b)));
-            if let Some((k, from, d)) = self.hauls.iter().enumerate().filter(|(_, h)| into_work(h)).filter_map(from).min_by(|a, b| a.2.total_cmp(&b.2)) {
+            let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b), worth(h)));
+            if let Some((k, from, d, _)) = self.hauls.iter().enumerate().filter(|(_, h)| into_work(h)).filter_map(from).max_by(|a, b| a.3.total_cmp(&b.3)) {
                 (best, best_d, haul) = (from, d, Some(k));
             }
         }
@@ -2121,8 +2126,8 @@ impl Game {
         // urgent one of the haulers' (`Game::plan_hauls`), which counts as
         // four times as near.
         let nearest_haul = |urgent: bool, within: f32| {
-            let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b)));
-            self.hauls.iter().enumerate().filter(|(_, h)| h.loads > 0 && h.urgent == urgent).filter_map(from).filter(|&(.., d)| d < within).min_by(|a, b| a.2.total_cmp(&b.2))
+            let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b), worth(h)));
+            self.hauls.iter().enumerate().filter(|(_, h)| h.loads > 0 && h.urgent == urgent).filter_map(from).filter(|&(_, _, d, _)| d < within).max_by(|a, b| a.3.total_cmp(&b.3)).map(|(k, f, d, _)| (k, f, d))
         };
         if best == NONE && loads {
             for &p in &self.pickups {
@@ -2147,6 +2152,7 @@ impl Game {
         if let Some(h) = haul.map(|k| &mut self.hauls[k]) {
             // A cart takes several loads at once.
             h.loads -= (n.capacity() / CARRY_MAX as u32).min(h.loads as u32) as u8;
+            h.amount = h.amount.saturating_sub(n.capacity());
             (n.drop, n.cargo) = (h.to, h.cargo);
         }
         if let Some(Some(b)) = self.buildings.get_mut(best as usize) {

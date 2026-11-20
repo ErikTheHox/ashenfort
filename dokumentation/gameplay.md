@@ -649,7 +649,7 @@ The spare horses are those not working a mine's gin or drawing its cart, nor a h
 cart; each horse cart in use takes one. A horse farm breeds a horse for every horse cart as well
 as three for every mine.
 
-The hauler's four haulers do nothing but carry (since 2026-11-20; six with temps before): each goes there first in the morning
+The hauler's four haulers do nothing but carry (since 2026-11-20; six with temps before). Of the loads waiting they take the one with the most wanted for the walk (since 2026-11-20): what they can carry of it over the way to the store and on to where it goes - ten wood wanted a little further before one wood near; loads into a workplace or site standing idle for want of them still come first: each goes there first in the morning
 for a cart or a horse cart, keeps it all day, and puts it back at the end of the day. With
 nothing to haul they wait at the center; they never go felling or foraging. Spare horses not out
 with a cart stand tied at its rail, eight to a center, noses in the hay. A logistics center

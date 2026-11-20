@@ -460,6 +460,10 @@ pub const STABLE_KEEPS: u8 = 2;
 /// are set out at a time between any two stores.
 pub const FLOW_TICKS: u64 = 1200;
 pub const HAUL_LOADS: u32 = 4;
+/// A hauler weighs each load by what it can carry of it over the walk to
+/// the store and on to where it goes, plus HAUL_WALK px (so that the very
+/// nearest do not win on a step or two alone).
+pub const HAUL_WALK: f32 = 40.0;
 /// A carpenter makes from wood: two barrels from a unit, a cart from three,
 /// a horse cart from five, each batch in so many ticks.
 pub const BARREL_TICKS: u32 = 240;
