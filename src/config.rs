@@ -90,7 +90,12 @@ pub const IDLE_PAUSE: (u32, u32) = (12, 30);
 /// Wear added to the pixel an NPC steps on, and to its 4 neighbours.
 pub const WEAR_STEP: u8 = 7;
 pub const WEAR_SPILL: u8 = 2;
-/// Every pixel of a worn chunk decays once per this many ticks, by max(1, wear/32).
+/// Off the roads (ground under WEAR_DIRT that is not an old road) a step
+/// wears 1/OFF_ROAD_WEAR as much, rounded up.
+pub const OFF_ROAD_WEAR: u8 = 4;
+/// Every pixel of a worn chunk decays once per this many ticks, by max(1,
+/// wear/32) - packed road (WEAR_PACKED and up) by 1 only, so a road stays
+/// unless left unwalked for a season and more.
 pub const WEAR_DECAY_TICKS: u32 = 800;
 /// Wear levels at which the ground changes look.
 pub const WEAR_TRAMPLED: u8 = 24;
@@ -111,7 +116,9 @@ pub const TREE_R_STEP: f32 = 0.4;
 /// A cell is blocked when at least this many of its 16 pixels are built on.
 /// Lower and narrow gaps between houses seal shut; higher and people cut corners.
 pub const BLOCK_PIXELS: u32 = 7;
-pub const COST_ROAD: u32 = 6;
+/// A road is five times cheaper to walk than grass (the owner, 2026-11-20):
+/// people keep to the roads unless the way round is five times as long.
+pub const COST_ROAD: u32 = 4;
 /// A bridge costs ten times ordinary ground to cross, so people take one
 /// only when they must cross the water.
 pub const COST_BRIDGE: u32 = 200;
