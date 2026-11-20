@@ -277,8 +277,8 @@ fn draw_table(frame: &mut Frame, x: i32, y: i32, right: i32, rows: &[(String, [u
         if !value.is_empty() && i % 2 == 0 {
             frame.rect_blend(x - 2, ly - 2, right - x + 4, LINE, [120, 92, 62], 40);
         }
-        text(frame, x, ly, label, ink(*lc));
-        text(frame, right - text_width(value), ly, value, ink(*vc));
+        text(frame, x, ly, label, *lc);
+        text(frame, right - text_width(value), ly, value, *vc);
     }
 }
 
@@ -527,12 +527,13 @@ const HELP: [&str; 22] = [
     "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
 ];
 
-const INK: [u8; 3] = [222, 214, 196];
-const DIM: [u8; 3] = [150, 142, 128];
-const WARN: [u8; 3] = [255, 190, 120];
-const GOOD: [u8; 3] = [170, 220, 150];
+/// Writing, on the dark wood everything is drawn on (`art::pal`).
+const INK: [u8; 3] = art::pal::TEXT;
+const DIM: [u8; 3] = art::pal::TEXT_DIM;
+const WARN: [u8; 3] = art::pal::WARNING;
+const GOOD: [u8; 3] = art::pal::SUCCESS;
 /// A figure that fell yesterday (a gain is GOOD).
-const LOSS: [u8; 3] = [240, 120, 104];
+const LOSS: [u8; 3] = art::pal::DANGER;
 
 /// A top bar figure's colour by yesterday's change: green up, red down.
 fn by_change(change: i64) -> [u8; 3] {
@@ -540,20 +541,6 @@ fn by_change(change: i64) -> [u8; 3] {
         c if c > 0 => GOOD,
         c if c < 0 => LOSS,
         _ => INK,
-    }
-}
-
-/// Ink on parchment: the light colours of text on the dark board, written
-/// dark for the parchment panels and notes.
-fn ink(c: [u8; 3]) -> [u8; 3] {
-    match c {
-        INK => [46, 32, 22],
-        DIM => [104, 80, 56],
-        WARN => [150, 46, 26],
-        GOOD => [40, 92, 34],
-        LOSS => [168, 30, 30],
-        // Anything else: as dark as it needs to be to read on the paper.
-        [r, g, b] => [r / 3, g / 3, b / 3],
     }
 }
 
@@ -1689,7 +1676,7 @@ impl Session {
             let y = (input.my + 12).min(menu_top - 28 - h).max(TOP_BAR + 1);
             art::note_box(ui, x, y, w, h);
             for (k, (part, colour)) in lines.iter().enumerate() {
-                text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, part, ink(*colour));
+                text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, part, *colour);
             }
         }
 
@@ -1710,7 +1697,7 @@ impl Session {
             let (x, y) = (4, TOP_BAR + 4);
             art::note_box(ui, x, y, w, h);
             for (k, line) in lines.iter().enumerate() {
-                text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, ink(if k == 0 { INK } else { DIM }));
+                text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, if k == 0 { INK } else { DIM });
             }
         }
         if let Some(card) = hover_card {
@@ -2298,16 +2285,16 @@ impl Session {
         art::panel_box(frame, x, y, w, h);
         let (mut cx, top) = (x + PANEL_PAD, y + PANEL_PAD);
         for (k, head) in ["STATISTICS", "IN STORE", "YESTERDAY", "PAST YEAR"].iter().enumerate() {
-            text(frame, cx, top, head, ink(INK));
+            text(frame, cx, top, head, INK);
             cx += cols[k];
         }
         for (r, &(c, have, a, b)) in rows.iter().enumerate() {
             let ry = top + (r as i32 + 1) * LINE + 3;
             let mut cx = x + PANEL_PAD;
-            text(frame, cx, ry, c.name(), ink(INK));
+            text(frame, cx, ry, c.name(), INK);
             cx += cols[0];
             for (k, v) in [have, a, b].iter().enumerate() {
-                text(frame, cx, ry, &v.to_string(), ink(if *v > 0 { INK } else { DIM }));
+                text(frame, cx, ry, &v.to_string(), if *v > 0 { INK } else { DIM });
                 cx += cols[k + 1];
             }
         }
@@ -2504,14 +2491,14 @@ impl Session {
                 frame.rect_blend(x + 1, ly - 2, w - 2, LINE, [120, 92, 62], 40);
             }
             let line = shown(line);
-            text_as_is(frame, x + 3, ly, &line, ink(*colour));
-            text(frame, x + w - 3 - text_width(value), ly, value, ink(*colour));
+            text_as_is(frame, x + 3, ly, &line, *colour);
+            text(frame, x + w - 3 - text_width(value), ly, value, *colour);
             // What can be clicked: inked in a darker box, lit under the mouse.
             for &(at, len, act) in acts {
                 let lit = over == Some(act);
                 let (bx, bw) = (x + 3 + at as i32 * CHAR_W - 1, len as i32 * CHAR_W + 1);
                 frame.rect_blend(bx, ly - 1, bw, LINE - 1, if lit { [120, 70, 30] } else { [120, 92, 62] }, if lit { 150 } else { 70 });
-                text_as_is(frame, x + 3 + at as i32 * CHAR_W, ly, &line[at..at + len], if lit { [255, 236, 190] } else { ink(INK) });
+                text_as_is(frame, x + 3 + at as i32 * CHAR_W, ly, &line[at..at + len], if lit { [255, 236, 190] } else { INK });
             }
         }
     }
@@ -2720,8 +2707,8 @@ impl Session {
         let (left, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
         for c in 0..cols as i32 {
             let x0 = left + c * (col_w + gap);
-            text(frame, x0 + have_x + have_w - text_width(heads[0]), y0, heads[0], ink(DIM));
-            text(frame, x0 + change_x + change_w - text_width(heads[1]), y0, heads[1], ink(DIM));
+            text(frame, x0 + have_x + have_w - text_width(heads[0]), y0, heads[0], DIM);
+            text(frame, x0 + change_x + change_w - text_width(heads[1]), y0, heads[1], DIM);
         }
         for (k, (cargo, have, d, m)) in rows.iter().enumerate() {
             let x0 = left + (k / per) as i32 * (col_w + gap);
@@ -2729,13 +2716,13 @@ impl Session {
             let ty = y + (art::ICON - CHAR_H) / 2;
             let held = if have == "0" { DIM } else { INK };
             draw_icon(frame, *cargo as usize, x0, y);
-            text(frame, x0 + name_x, ty, cargo.name(), ink(held));
-            text(frame, x0 + have_x + have_w - text_width(have), ty, have, ink(held));
+            text(frame, x0 + name_x, ty, cargo.name(), held);
+            text(frame, x0 + have_x + have_w - text_width(have), ty, have, held);
             let (c, colour) = change(*d);
-            text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, ink(colour));
-            text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), ink(DIM));
+            text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, colour);
+            text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), DIM);
         }
-        text(frame, left, y0 + LINE + per as i32 * row_h, hint, ink(DIM));
+        text(frame, left, y0 + LINE + per as i32 * row_h, hint, DIM);
     }
 
     /// The buildings that make these goods, those that made most this year
@@ -2787,16 +2774,16 @@ impl Session {
         let h = (lines.len() as i32 + 2 + rows.is_empty() as i32) * LINE + 2 * NOTE_PAD;
         let (x, y) = (4, TOP_BAR + 4);
         art::note_box(frame, x, y, w, h);
-        text(frame, x + NOTE_PAD, y + NOTE_PAD, &head, ink(INK));
+        text(frame, x + NOTE_PAD, y + NOTE_PAD, &head, INK);
         let mut hits = Vec::new();
         for (k, line) in lines.iter().enumerate() {
             let ly = y + NOTE_PAD + LINE * (k as i32 + 1);
             let over = (x..x + w).contains(&self.mouse.0) && (ly..ly + LINE).contains(&self.mouse.1);
-            text(frame, x + NOTE_PAD, ly, line, ink(if over { GOOD } else { DIM }));
+            text(frame, x + NOTE_PAD, ly, line, if over { GOOD } else { DIM });
             hits.push((x, ly, w, LINE, shown[k].0));
         }
         let foot = if rows.is_empty() { "NOTHING MAKES IT YET - ESC CLOSES" } else { "ESC CLOSES - CLICK A ROW TO SEE IT" };
-        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * (lines.len() as i32 + 1), foot, ink(DIM));
+        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * (lines.len() as i32 + 1), foot, DIM);
         *self.detail_rows.borrow_mut() = hits;
     }
 
@@ -2988,7 +2975,7 @@ impl Session {
                 let tx = (ix - 4).clamp(1, (fw - w - 1).max(1));
                 art::note_box(frame, tx, TOP_BAR + 1, w, h);
                 for (k, line) in lines.iter().enumerate() {
-                    text(frame, tx + NOTE_PAD, TOP_BAR + 1 + NOTE_PAD + LINE * k as i32, line, ink(INK));
+                    text(frame, tx + NOTE_PAD, TOP_BAR + 1 + NOTE_PAD + LINE * k as i32, line, INK);
                 }
             }
             None => {}
@@ -3028,9 +3015,15 @@ impl Session {
                     Button::Tab(c) => self.menu == Some(c),
                 };
                 let (w, h) = (layouts[r].width(i), layouts[r].h);
-                let tone = if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
+                // A building the stores cannot pay for: grey stone, as the
+                // library's disabled buttons.
+                let short = match *button {
+                    Button::Pick(Tool::Build(k)) => k.wood_cost() > g.wood || k.stone_cost() > g.stone,
+                    _ => false,
+                };
+                let tone = if short { art::Tone::Disabled } else if active || hover == Some((r, i)) { art::Tone::Lit } else { art::Tone::Plain };
                 art::button_box(frame, bx, by, w, h, tone);
-                let colour = if active { [250, 226, 170] } else { INK };
+                let colour = if short { [0xA8, 0xA4, 0x9C] } else if active { art::pal::TRIM_LIGHT } else { INK };
                 match *button {
                     // Dimmed while the stores cannot pay for it.
                     Button::Pick(tool) => {
@@ -3048,11 +3041,8 @@ impl Session {
                         }
                         // (Clear of the plank's iron band.)
                         text(frame, bx + w - 10 - text_width(key), by + (h - CHAR_H) / 2, key, DIM);
-                        if active {
-                            frame.outline(bx, by, w, h, [226, 172, 88]);
-                        }
-                        if kind.is_some_and(|k| k.wood_cost() > g.wood || k.stone_cost() > g.stone) {
-                            frame.rect_blend(bx + 1, by + 1, w - 2, h - 2, [0, 0, 0], 130);
+                        if short {
+                            frame.rect_blend(bx + 1, by + 1, 15, h - 2, art::pal::STONE, 150);
                         }
                     }
                     // A category: a picture for it, and its name.
@@ -3144,7 +3134,7 @@ impl Session {
             let y = (foot - h).max(TOP_BAR + 1);
             art::note_box(frame, x, y, w, h);
             for (k, (line, colour)) in lines.iter().enumerate() {
-                text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, ink(*colour));
+                text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, *colour);
             }
         } else if matches!(self.tool, Tool::Build(_)) {
             let hint = if matches!(self.tool, Tool::Build(Kind::Wall | Kind::StoneWall | Kind::Moat)) {
@@ -3177,7 +3167,7 @@ impl Session {
             let (hx, hy) = ((fw - w) / 2, (fh - h) / 2);
             art::panel_box(frame, hx, hy, w, h);
             for (i, line) in HELP.iter().enumerate() {
-                text(frame, hx + PANEL_PAD + 2, hy + PANEL_PAD + 2 + i as i32 * LINE, line, ink(INK));
+                text(frame, hx + PANEL_PAD + 2, hy + PANEL_PAD + 2 + i as i32 * LINE, line, INK);
             }
         }
     }

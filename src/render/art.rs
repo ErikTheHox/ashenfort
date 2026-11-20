@@ -1,8 +1,9 @@
-//! The UI's painted pieces: oak, iron and parchment, made with PixelLab
-//! (`tools/pixellab.py`) and kept under `assets/ui/`. They are built into the
-//! game, decoded once, cropped to what is painted, and drawn by slicing: a
-//! panel's corners stay as they are while its edges and middle are tiled to
-//! any size (`nine`).
+//! The UI's pieces. Panels, notes, buttons, recesses and the like are drawn
+//! in code in the look of the owner's component library (2026-11-20,
+//! `dokumentation/ui-art/component-library.png`): dark wood with a gold
+//! trim, cream writing, its palette in `pal`. Pictures - goods, buildings,
+//! signs - are PixelLab's (`tools/pixellab.py`), kept under `assets/ui/`,
+//! decoded once and cropped to what is painted.
 
 use super::Frame;
 use std::sync::OnceLock;
@@ -38,90 +39,134 @@ impl Sprite {
     }
 }
 
-macro_rules! piece {
-    ($name:ident, $file:literal) => {
-        pub fn $name() -> &'static Sprite {
-            static S: OnceLock<Sprite> = OnceLock::new();
-            S.get_or_init(|| Sprite::load(include_bytes!(concat!("../../assets/ui/", $file))))
-        }
-    };
+/// How far in from each side a piece's corners reach (left/right, top/bottom).
+pub const BUTTON_EDGE: (i32, i32) = (8, 5);
+
+/// The component library's palette (its "Style & Palette" swatches).
+pub mod pal {
+    pub type Rgb = [u8; 3];
+    pub const WOOD_DARK: Rgb = [0x2E, 0x1E, 0x14];
+    pub const WOOD: Rgb = [0x5B, 0x34, 0x26];
+    pub const WOOD_LIGHT: Rgb = [0x8B, 0x4F, 0x35];
+    pub const TRIM: Rgb = [0xD3, 0x9B, 0x45];
+    pub const TRIM_LIGHT: Rgb = [0xF3, 0xC8, 0x6E];
+    pub const PANEL_DARK: Rgb = [0x3A, 0x24, 0x1B];
+    pub const PANEL: Rgb = [0x6A, 0x3E, 0x2E];
+    pub const TEXT: Rgb = [0xF8, 0xF1, 0xE6];
+    pub const TEXT_DIM: Rgb = [0xC9, 0xB9, 0x9D];
+    pub const ACCENT: Rgb = [0xE6, 0xB8, 0x51];
+    pub const SUCCESS: Rgb = [0x6B, 0xCB, 0x6B];
+    pub const WARNING: Rgb = [0xF2, 0xB4, 0x49];
+    pub const DANGER: Rgb = [0xE2, 0x58, 0x58];
+    pub const INFO: Rgb = [0x56, 0xA8, 0xF5];
+    /// The outline round every piece, darker than the darkest wood.
+    pub const EDGE: Rgb = [0x1A, 0x10, 0x0B];
+    /// A piece that cannot be used: grey stone.
+    pub const STONE: Rgb = [0x5E, 0x5C, 0x58];
 }
 
-// A window: an oak frame with round iron bolts at the corners, parchment within.
-piece!(panel, "panel.png");
-// A thin oak frame round parchment, for small notes.
-piece!(frame, "frame.png");
-// An oak plank with iron bands at its ends.
-piece!(button, "button.png");
-// A long oak beam with bolted iron bands near its ends.
-piece!(bar, "bar.png");
-// A square recess in dark wood, rimmed with iron.
-piece!(slot, "slot.png");
-
-/// How far in from each side a piece's corners reach (left/right, top/bottom).
-pub const PANEL_EDGE: (i32, i32) = (16, 16);
-pub const FRAME_EDGE: (i32, i32) = (9, 9);
-pub const BUTTON_EDGE: (i32, i32) = (8, 5);
-pub const BAR_EDGE: (i32, i32) = (16, 5);
-
-/// How light a piece is drawn: as painted, lit up (pointed at), or pressed
-/// in (darker).
+/// How a piece is drawn: as it stands, lit (pointed at: brighter, ringed
+/// in gold), pressed in (darker, its bevel turned over - also a plaque set
+/// into a bar), or not to be used (grey stone).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
     Plain,
     Lit,
     Pressed,
+    Disabled,
 }
 
-/// One painted pixel over the frame, by its alpha.
-#[inline]
-fn paint(frame: &mut Frame, x: i32, y: i32, c: [u8; 4], tone: Tone) {
-    let shade = |v: u8| match tone {
-        Tone::Plain => v,
-        Tone::Lit => (v as u32 * 5 / 4 + 10).min(255) as u8,
-        Tone::Pressed => (v as u32 * 3 / 4) as u8,
-    };
-    frame.paint(x, y, [shade(c[0]), shade(c[1]), shade(c[2]), c[3]]);
+/// A window: dark planks in a wood frame with a gold trim and gold corner
+/// brackets (the library's "Panel" in its "Frames & Corners").
+pub fn panel_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
+    board(frame, x, y, w, h, 3, pal::PANEL_DARK);
 }
 
-/// The piece fitted to `w` x `h`: its corners (`edge` in from each side) as
-/// painted, its edges and middle tiled to fill the rest.
-pub fn nine(frame: &mut Frame, s: &Sprite, x: i32, y: i32, w: i32, h: i32, edge: (i32, i32), tone: Tone) {
-    let (ex, ey) = (edge.0.min(w / 2).min(s.w / 2), edge.1.min(h / 2).min(s.h / 2));
-    // Which pixel of the piece falls at offset `d` of `len`, on a side `size`
-    // long with corners `e`: the corners mapped as they are, the middle tiled.
-    let src = |d: i32, len: i32, size: i32, e: i32| -> i32 {
-        if d < e {
-            d
-        } else if d >= len - e {
-            size - (len - d)
-        } else {
-            let mid = (size - 2 * e).max(1);
-            e + (d - e) % mid
-        }
-    };
-    for v in 0..h {
-        let sv = src(v, h, s.h, ey);
-        for u in 0..w {
-            paint(frame, x + u, y + v, s.at(src(u, w, s.w, ex), sv), tone);
+/// A small note: the lighter "Card" wood in a thinner frame.
+pub fn note_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
+    board(frame, x, y, w, h, 2, pal::PANEL);
+}
+
+/// One pixel of a piece, its colour worked out in i32 and clamped.
+fn put(frame: &mut Frame, x: i32, y: i32, c: [i32; 3]) {
+    frame.put(x, y, [c[0].clamp(0, 255) as u8, c[1].clamp(0, 255) as u8, c[2].clamp(0, 255) as u8]);
+}
+
+fn rgb(c: pal::Rgb) -> [i32; 3] {
+    [c[0] as i32, c[1] as i32, c[2] as i32]
+}
+
+fn add(c: pal::Rgb, d: i32) -> [i32; 3] {
+    [c[0] as i32 + d, c[1] as i32 + d, c[2] as i32 + d * 2 / 3]
+}
+
+/// Planks of `wood`, standing side by side 14 pixels wide with a faint
+/// seam between, a grain running down them - across the lines of writing
+/// rather than along them, so no seam runs through a line.
+fn planks(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, wood: pal::Rgb) {
+    for u in 0..w {
+        let (plank, k) = ((u + x).div_euclid(14), (u + x).rem_euclid(14));
+        for v in 0..h {
+            let c = if k == 0 {
+                add(wood, -10)
+            } else {
+                // Long streaks down the plank, offset plank by plank.
+                let streak = crate::rng::hash2((u + x) as u32, ((v + y) as u32 + plank as u32 * 7) / 13, 0x6D) & 7;
+                add(wood, streak as i32 / 2 - 2)
+            };
+            put(frame, x + u, y + v, c);
         }
     }
 }
 
-/// A window of parchment in an oak frame.
-pub fn panel_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
-    nine(frame, panel(), x, y, w, h, PANEL_EDGE, Tone::Plain);
+/// A framed board: an outline, a wood band `band` pixels wide (lit along its
+/// top and left, shaded along its bottom and right), a gold trim inside it
+/// with a shadow under, gold brackets at the corners, and planks of `wood`
+/// within.
+pub fn board(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, band: i32, wood: pal::Rgb) {
+    if w < 2 * band + 4 || h < 2 * band + 4 {
+        return;
+    }
+    planks(frame, x + band + 2, y + band + 2, w - 2 * band - 4, h - 2 * band - 4, wood);
+    for v in 0..h {
+        for u in 0..w {
+            let d = u.min(v).min(w - 1 - u).min(h - 1 - v);
+            if d > band + 1 {
+                continue;
+            }
+            // Lit from the top left: which side this pixel of the frame is on.
+            let lit = u.min(v) == d;
+            let c = if d == 0 {
+                rgb(pal::EDGE)
+            } else if d < band {
+                let grain = (crate::rng::hash2((u + x) as u32 / 5, (v + y) as u32 / 5, 0x71) & 3) as i32;
+                add(if lit { pal::WOOD_LIGHT } else { pal::WOOD }, grain * 3 - 4)
+            } else if d == band {
+                rgb(if lit { pal::TRIM_LIGHT } else { pal::TRIM })
+            } else {
+                rgb(pal::EDGE)
+            };
+            put(frame, x + u, y + v, c);
+        }
+    }
+    // The corner brackets: gold over the band, `reach` along each side.
+    let reach = band + 6;
+    for (cx, cy, sx, sy) in [(0, 0, 1, 1), (w - 1, 0, -1, 1), (0, h - 1, 1, -1), (w - 1, h - 1, -1, -1)] {
+        for a in 0..=reach {
+            for b in 0..=band {
+                for (u, v) in [(cx + sx * a, cy + sy * b), (cx + sx * b, cy + sy * a)] {
+                    let edge = a == 0 || b == 0 || a == reach || b == band;
+                    put(frame, x + u, y + v, rgb(if edge { pal::EDGE } else if b == 1 || a == 1 { pal::TRIM_LIGHT } else { pal::TRIM }));
+                }
+            }
+        }
+        // A rivet where the bracket's arms meet.
+        put(frame, x + cx + sx * (band / 2 + 1), y + cy + sy * (band / 2 + 1), rgb(pal::WOOD_DARK));
+    }
 }
 
-/// A small note: parchment in a thin oak frame.
-pub fn note_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
-    nine(frame, self::frame(), x, y, w, h, FRAME_EDGE, Tone::Plain);
-}
-
-/// A plank button, lit when pointed at, darker when pressed or chosen -
-/// drawn as the owner's mock-up has it (2026-11-20): smooth dark wood with a
-/// faint grain, a pale top edge and a shadowed bottom, a dark rim and an
-/// iron rivet at each corner.
+/// A plank button, as the library's buttons: lit when pointed at, darker and
+/// turned in when pressed, grey when it cannot be used.
 pub fn button_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
     wood_box(frame, x, y, w, h, tone, false);
 }
@@ -131,73 +176,84 @@ pub fn chosen_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32) {
     wood_box(frame, x, y, w, h, Tone::Lit, true);
 }
 
-/// A plank of smooth dark wood (`button_box`, `chosen_box`).
+/// A plank (`button_box`, `chosen_box`): smooth wood with a faint grain, a
+/// lit top edge and a shaded bottom (turned over when pressed), an outline
+/// and a bronze rim - bright gold when lit or chosen - and a gold stud in
+/// each corner.
 pub fn wood_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone, chosen: bool) {
     if w < 3 || h < 3 {
         return;
     }
-    let base: [i32; 3] = match (tone, chosen) {
-        (_, true) => [150, 92, 40],
-        (Tone::Lit, _) => [112, 72, 44],
-        (Tone::Plain, _) => [90, 57, 36],
-        (Tone::Pressed, _) => [74, 46, 30],
+    let (base, rim, stud) = match (tone, chosen) {
+        (_, true) => ([0x94, 0x5C, 0x30], pal::TRIM_LIGHT, pal::TRIM_LIGHT),
+        (Tone::Lit, _) => ([0x7A, 0x48, 0x30], pal::TRIM_LIGHT, pal::TRIM_LIGHT),
+        (Tone::Plain, _) => (pal::PANEL, [0x9A, 0x66, 0x38], pal::TRIM),
+        (Tone::Pressed, _) => ([0x40, 0x26, 0x1A], [0x8A, 0x5A, 0x30], pal::TRIM),
+        (Tone::Disabled, _) => (pal::STONE, [0x7A, 0x78, 0x74], [0x8A, 0x88, 0x84]),
     };
-    let px = |frame: &mut Frame, u: i32, v: i32, c: [i32; 3]| frame.put(x + u, y + v, [c[0].clamp(0, 255) as u8, c[1].clamp(0, 255) as u8, c[2].clamp(0, 255) as u8]);
+    let (top, bottom) = if tone == Tone::Pressed { (-22, 14) } else { (30, -24) };
+    let grey = tone == Tone::Disabled;
     for v in 0..h {
         for u in 0..w {
-            // A faint grain along the plank, a few long streaks.
-            let grain = ((crate::rng::hash2((v + y) as u32 / 2, (u + x) as u32 / 9, 0x6D) & 7) as i32 - 3) * 2;
-            let c = if v == 1 {
-                [base[0] + 34, base[1] + 24, base[2] + 16]
-            } else if v == h - 2 {
-                [base[0] - 26, base[1] - 18, base[2] - 12]
-            } else {
-                [base[0] + grain, base[1] + grain, base[2] + grain / 2]
-            };
-            px(frame, u, v, c);
+            let grain = ((crate::rng::hash2((v + y) as u32 / 2, (u + x) as u32 / 9, 0x6D) & 7) as i32 - 3) * if grey { 1 } else { 2 };
+            let c = if v == 1 { add(base, top) } else if v == h - 2 { add(base, bottom) } else { add(base, grain) };
+            put(frame, x + u, y + v, c);
         }
     }
-    // The rim: dark, or gold for one chosen (two pixels).
-    let rim = if chosen { [236, 176, 70] } else { [34, 21, 14] };
-    for u in 0..w {
-        px(frame, u, 0, rim);
-        px(frame, u, h - 1, rim);
-    }
-    for v in 0..h {
-        px(frame, 0, v, rim);
-        px(frame, w - 1, v, rim);
-    }
-    if chosen {
-        let inner = [250, 214, 120];
-        for u in 1..w - 1 {
-            px(frame, u, 1, inner);
-            px(frame, u, h - 2, inner);
+    // The outline, and inside it the rim (two pixels when lit or chosen).
+    let mut ring = |k: i32, c: [i32; 3]| {
+        for u in k..w - k {
+            put(frame, x + u, y + k, c);
+            put(frame, x + u, y + h - 1 - k, c);
         }
-        for v in 1..h - 1 {
-            px(frame, 1, v, inner);
-            px(frame, w - 2, v, inner);
+        for v in k..h - k {
+            put(frame, x + k, y + v, c);
+            put(frame, x + w - 1 - k, y + v, c);
+        }
+    };
+    ring(0, rgb(pal::EDGE));
+    if w >= 6 && h >= 6 {
+        ring(1, rgb(rim));
+        if chosen || tone == Tone::Lit {
+            ring(2, add(rim, -40));
         }
     }
-    // An iron rivet in each corner, lit on its top left.
-    if w >= 10 && h >= 8 {
-        for (cu, cv) in [(2, 2), (w - 4, 2), (2, h - 4), (w - 4, h - 4)] {
-            px(frame, cu, cv, [170, 168, 160]);
-            px(frame, cu + 1, cv, [120, 118, 112]);
-            px(frame, cu, cv + 1, [120, 118, 112]);
-            px(frame, cu + 1, cv + 1, [64, 62, 60]);
+    // A stud in each corner, lit on its top left.
+    if w >= 12 && h >= 10 {
+        for (cu, cv) in [(3, 3), (w - 5, 3), (3, h - 5), (w - 5, h - 5)] {
+            put(frame, x + cu, y + cv, add(stud, 20));
+            put(frame, x + cu + 1, y + cv, rgb(stud));
+            put(frame, x + cu, y + cv + 1, rgb(stud));
+            put(frame, x + cu + 1, y + cv + 1, add(stud, -70));
         }
     }
 }
 
-/// A beam `w` long, at its own height, centred on `y`.
-pub fn beam(frame: &mut Frame, x: i32, y: i32, w: i32) {
-    let s = bar();
-    nine(frame, s, x, y - s.h / 2, w, s.h, BAR_EDGE, Tone::Plain);
-}
-
-/// The iron-rimmed recess, fitted to `w` x `h`.
+/// A recess - a field to type in, a bar's groove: near-black wood, its
+/// top and left in shadow, a bronze rim (gold when lit, grey when it cannot
+/// be used), as the library's text inputs.
 pub fn slot_box(frame: &mut Frame, x: i32, y: i32, w: i32, h: i32, tone: Tone) {
-    nine(frame, slot(), x, y, w, h, (6, 6), tone);
+    if w < 3 || h < 3 {
+        return;
+    }
+    let rim = match tone {
+        Tone::Lit => pal::TRIM_LIGHT,
+        Tone::Disabled => [0x7A, 0x78, 0x74],
+        _ => [0x8A, 0x5A, 0x30],
+    };
+    let inside = if tone == Tone::Disabled { [0x3A, 0x38, 0x36] } else { [0x24, 0x18, 0x11] };
+    for v in 0..h {
+        for u in 0..w {
+            let c = if u == 0 || v == 0 || u == w - 1 || v == h - 1 {
+                rgb(rim)
+            } else if u == 1 || v == 1 {
+                add(inside, -12)
+            } else {
+                rgb(inside)
+            };
+            put(frame, x + u, y + v, c);
+        }
+    }
 }
 
 /// Each good's icon as generated (64x64), in the order of `Cargo::ALL`.

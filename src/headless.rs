@@ -499,6 +499,7 @@ pub fn run(args: &Args) {
         "logistics" => logistics(&mut game, &mut renderer, args),
         "bench" => bench(&mut game, &mut renderer, args),
         "ui" => ui_shots(game, args),
+        "style" => style_sheet(args),
         "menus" => {
             // The title menu (the mouse on CONTINUE) with a save and an
             // autosave from another version; the load list LOAD opens; the
@@ -2175,6 +2176,38 @@ fn bench(game: &mut Game, renderer: &mut Renderer, args: &Args) {
 }
 
 /// The world with the UI's layer over it, at the layer's finer pixels.
+/// The interface's pieces side by side, as the owner's component library
+/// lays them out (`dokumentation/ui-art/`): a panel and a note, buttons as
+/// they stand, lit, pressed, chosen and disabled, and the recess plain, lit
+/// and disabled - to look at them all at once.
+fn style_sheet(args: &Args) {
+    use crate::render::art::{self, Tone};
+    use crate::render::font::{text, CHAR_H};
+    let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    crate::ui::menu::draw_backdrop(&mut frame);
+    ui.clear();
+    art::panel_box(&mut ui, 8, 8, 220, 120);
+    text(&mut ui, 24, 22, "PANEL", art::pal::ACCENT);
+    text(&mut ui, 24, 34, "WRITING ON THE WOOD", art::pal::TEXT);
+    text(&mut ui, 24, 44, "A DIMMER LINE", art::pal::TEXT_DIM);
+    art::note_box(&mut ui, 24, 60, 120, 50);
+    text(&mut ui, 34, 70, "A NOTE", art::pal::TEXT);
+    let states = [("DEFAULT", Tone::Plain), ("HOVER", Tone::Lit), ("PRESSED", Tone::Pressed), ("DISABLED", Tone::Disabled)];
+    for (k, (name, tone)) in states.iter().enumerate() {
+        let y = 10 + k as i32 * 22;
+        art::button_box(&mut ui, 240, y, 80, 17, *tone);
+        let ink = if *tone == Tone::Disabled { [0xA8, 0xA4, 0x9C] } else { art::pal::TEXT };
+        text(&mut ui, 250, y + (17 - CHAR_H) / 2, name, ink);
+        art::slot_box(&mut ui, 330, y, 80, 17, if *tone == Tone::Pressed { Tone::Plain } else { *tone });
+    }
+    art::chosen_box(&mut ui, 240, 98, 80, 17);
+    text(&mut ui, 250, 98 + (17 - CHAR_H) / 2, "CHOSEN", art::pal::TRIM_LIGHT);
+    for (k, c) in [art::pal::SUCCESS, art::pal::WARNING, art::pal::DANGER, art::pal::INFO, art::pal::ACCENT].iter().enumerate() {
+        ui.rect(330 + k as i32 * 16, 100, 12, 12, *c);
+    }
+    save_png(&under(&frame, &ui), &Path::new(&args.out).join("style.png"), 1);
+}
+
 fn under(world: &Frame, ui: &Frame) -> Frame {
     let mut out = Frame::new(ui.pw(), ui.ph());
     for y in 0..out.h {

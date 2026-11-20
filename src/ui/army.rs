@@ -159,10 +159,10 @@ impl ArmyPanel {
             let (x, y) = (self.x + p.x, self.y + p.y);
             let lit = p.act.is_some() && over == p.act;
             match p.look {
-                Look::Text => text(frame, x, y, &p.text, ink(p.colour)),
+                Look::Text => text(frame, x, y, &p.text, p.colour),
                 Look::Row => {
                     frame.rect_blend(x - 2, y - 2, p.w + 4, p.h, if lit { [120, 70, 30] } else { [120, 92, 62] }, if lit { 110 } else { 35 });
-                    text(frame, x, y, &p.text, ink(p.colour));
+                    text(frame, x, y, &p.text, p.colour);
                 }
                 Look::Plank { chosen } => {
                     let tone = if chosen { art::Tone::Pressed } else if lit { art::Tone::Lit } else { art::Tone::Plain };
@@ -190,11 +190,11 @@ impl ArmyPanel {
                 }
                 Look::Icon(c) => {
                     art::goods_icon(frame, c as usize, x, y);
-                    text(frame, x + art::ICON + 2, y + (art::ICON - CHAR_H) / 2, &p.text, ink(p.colour));
+                    text(frame, x + art::ICON + 2, y + (art::ICON - CHAR_H) / 2, &p.text, p.colour);
                 }
                 Look::Small(c) => {
                     art::goods_icon_small(frame, c as usize, x, y);
-                    text(frame, x + art::TOP_ICON + 2, y, &p.text, ink(p.colour));
+                    text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
                 }
                 Look::Rule => {
                     frame.rect_blend(x, y, p.w, 1, [96, 70, 46], 150);
