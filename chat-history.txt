@@ -2426,6 +2426,9 @@ Answered:
   Conflicts: Swap (Recommended)
   Arrow keys: Yes, as second keys (Recommended)
 
+2026-11-20 19:10 UTC
+Make carpetener part if industry
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2738,3 +2741,4 @@ update the docs, drop anything with thirst. fix the water, it should no longer b
 2026-11-20 18:55 UTC  PR #220: Menu closes on pick; minimap in the corner with home
 2026-11-20 19:06 UTC  PR #221: Key bindings: two keys an action - X or Delete removes a building
 2026-11-20 19:09 UTC  PR #222: Trader first comes in autumn
+2026-11-20 19:12 UTC  PR #223: Build menu: the carpenter under INDUSTRY, after the smithy
