@@ -578,6 +578,22 @@ pub fn note_close((x, y, w, _): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
     (x + w - 13, y + 3, 10, 10)
 }
 
+/// A deal with the trader in the making: of each good (by its place in
+/// `Cargo::ALL`) how many to sell and to buy, and of each rarer thing
+/// (`trader::RARES`) how many to buy.
+#[derive(Clone)]
+pub struct TradeDraft {
+    pub sell: Vec<u32>,
+    pub buy: Vec<u32>,
+    pub rare: Vec<u32>,
+}
+
+impl Default for TradeDraft {
+    fn default() -> TradeDraft {
+        TradeDraft { sell: vec![0; GOODS], buy: vec![0; GOODS], rare: vec![0; crate::sim::trader::RARES.len()] }
+    }
+}
+
 pub struct Session {
     pub game: Game,
     pub cam: Camera,
@@ -672,6 +688,8 @@ pub struct Session {
     /// A trade figure being typed: which (0 keep, 1 buy, 2 a rare thing's
     /// order), of which good or thing, and the digits so far.
     pub typing: Option<(u8, u8, String)>,
+    /// The deal with the trader in the making (the trade panel's figures).
+    pub trade_draft: TradeDraft,
     /// The notices showing (`Note`), and the raids already told of.
     pub notes: Vec<Note>,
     /// The statistics panel open (a left-hand button).
@@ -833,6 +851,7 @@ impl Session {
             top_gold: Default::default(),
             trading: false,
             typing: None,
+            trade_draft: TradeDraft::default(),
             notes: Vec::new(),
             stats: false,
             card_tab: 0,

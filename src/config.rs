@@ -332,6 +332,9 @@ pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 pub const TRADER_FIRST_DAY: u32 = 3;
 pub const TRADER_DAYS: u32 = 6;
 pub const TRADER_STAY: u64 = DAY_TICKS as u64;
+/// A deal still under way when its time is up: it waits for it up to
+/// TRADER_WAIT more (three hours).
+pub const TRADER_WAIT: u64 = DAY_TICKS as u64 / 8;
 /// Its horse carts, each pulling a wagon: CARAVAN_PAIRS_FIRST the first time,
 /// CARAVAN_PAIRS_MAX at most. A pair takes CARAVAN_GAP of the road (horse,
 /// cart and wagon, and the gap to the next) and drives at CARAVAN_SPEED, a
