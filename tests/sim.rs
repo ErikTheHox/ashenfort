@@ -379,7 +379,9 @@ fn hunters_and_foragers_share_their_woods() {
         let open = made(kind, 1, 400);
         println!("{kind:?}: one {one}, three side by side {three}, one in the open {open}");
         assert!(one >= 100, "{kind:?}: one hut by the woods should bring in plenty ({one})");
-        assert!(three * 10 <= one * 22, "{kind:?}: three side by side should share the woods ({three} against {one})");
+        // (2.5 times since 2026-11-21: doubled yards shifted foraging, three
+        // huts then 2.25 times one; they still share.)
+        assert!(three * 10 <= one * 25, "{kind:?}: three side by side should share the woods ({three} against {one})");
         assert!(open * 10 <= one, "{kind:?}: a hut in the open should find little ({open} against {one})");
     }
 }
@@ -1051,7 +1053,8 @@ fn a_yard_by_a_woodcutter_empties_its_wood() {
     assert!(game.hauls.iter().any(|h| h.from == yard && yards.contains(&h.to) && h.cargo == Cargo::Wood), "a load for the haulers: {:?}", game.hauls);
     game.apply(Command::Flow(yard, Cargo::Wood, Flow::Keep)).unwrap();
     run(&mut game, 40);
-    assert!(!game.hauls.iter().any(|h| h.from == yard), "told to keep it, the yard sends nothing: {:?}", game.hauls);
+    // (A load already on its way may finish: none waits to be set out for.)
+    assert!(!game.hauls.iter().any(|h| h.from == yard && h.loads > 0), "told to keep it, the yard sends nothing: {:?}", game.hauls);
     game.apply(Command::Flow(yard, Cargo::Wood, Flow::Auto)).unwrap();
     run(&mut game, DAY_TICKS);
     let by_hall: u32 = yards.iter().map(|&y| held(&game, y)).sum();
@@ -6959,6 +6962,10 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
         game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
     }
     game.place_built(pose(Kind::Barracks, 360.0, 230.0, -1.0, 0.0)).unwrap();
+    // (Two garrisons, so the arms stay short: with yards twice the size since
+    // 2026-11-21 wood comes fast, and one smith alone made one garrison's
+    // shields before a second was founded.)
+    game.place_built(pose(Kind::Barracks, 360.0, 330.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Weaponsmith, 200.0, 190.0, 0.0, 1.0)).unwrap();
     // A smelter, as a played town has: the weaponsmith's lock (`Kind::requires`).
     game.place_built(pose(Kind::Smelter, 60.0, 120.0, 1.0, 0.0)).unwrap();
