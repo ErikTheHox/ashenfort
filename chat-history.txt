@@ -2797,3 +2797,4 @@ Answered:
 2026-11-20 19:35 UTC  PR #227: Saw for building, softer; bridge sites can be starred
 2026-11-20 19:39 UTC  PR #228: Locked buildings until what they need stands; pigs eat any food but meat
 2026-11-20 19:46 UTC  PR #229: The trader stays four days, its people with it
+2026-11-20 19:55 UTC  PR #233: Menu hover marks buildings; food lasts N days
