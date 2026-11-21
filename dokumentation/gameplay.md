@@ -1420,6 +1420,17 @@ Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) 
 
 A workshop that makes several things (the carpenter's: barrels, carts, horse carts; the weaponsmith's; the arrowsmith's) shows each of them on its pinned card; clicking one switches it off there - it is crossed out and not made there - or on again.
 
+**A carpenter's order** (since 2026-11-21, the owner's). A carpenter's pinned card has, instead of
+barrels, carts and horse carts in its PRODUCTION list, an ORDER section: a row for each, with
+its icon and name (clicked: switched off or on, as above), how many the stores hold, and `-`
+[figure] `+` for how many more to make. The `-` and `+` step by one, ten with Shift, a hundred with
+Ctrl, all the way (0 or 999) with both; clicking the figure lets it be typed (Enter sets it, Esc
+leaves it). While anything is ordered the carpenter's makes it whether the town wants it or not -
+one of each ordered good in turn, carrying off what is on its benches before it starts the next
+- each made counting its order down (a barrel batch is two). With everything ordered made, it
+goes back to making what the town wants, as before. An ordered good the stores have no room for
+waits, and the town's wants are made meanwhile. The order is each carpenter's own.
+
 `Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
 trades from the one filled first to the one filled last, each with its hands at work out of the
 places there are. The hauler comes first (since 2026-11-20), then food, then the coal and iron mines (before the

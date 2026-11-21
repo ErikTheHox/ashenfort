@@ -6146,6 +6146,41 @@ fn a_product_switched_off_is_not_made() {
     assert_eq!(game.recipe_of(carpenter).map(|r| r.1), Some(Cargo::Barrels), "and on again");
 }
 
+/// A carpenter's order (`Command::MakeOrder`) is made whatever the town
+/// wants, one of each ordered good in turn, each order counting down; with
+/// all made, it is back to what the town wants.
+#[test]
+fn a_carpenter_makes_its_order_then_goes_back_to_the_town() {
+    let mut game = bare_game(67);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let carpenter = game.place_built(pose(Kind::Carpenter, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.tick();
+    // (Ten people want nothing from a carpenter's.)
+    let auto = game.recipe_of(carpenter).map(|r| r.1);
+    game.apply(Command::MakeOrder(carpenter, Cargo::Carts, 2)).unwrap();
+    game.apply(Command::MakeOrder(carpenter, Cargo::HorseCarts, 1)).unwrap();
+    assert!(game.apply(Command::MakeOrder(carpenter, Cargo::Spears, 1)).is_err(), "a carpenter's makes no spears");
+    // (What is made, in order: each time an order counts down.)
+    let (mut made, mut was) = (Vec::new(), [0, 2, 1]);
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        let now = game.buildings[carpenter as usize].as_ref().unwrap().orders;
+        made.extend((0..3).filter(|&k| now[k] < was[k]).map(|k| final_defense::sim::CARPENTRY[k]));
+        was = now;
+        if now == [0; 3] {
+            break;
+        }
+    }
+    let b = game.buildings[carpenter as usize].as_ref().unwrap();
+    assert_eq!(b.orders, [0; 3], "the order should be made: {made:?}");
+    assert_eq!(made, vec![Cargo::Carts, Cargo::HorseCarts, Cargo::Carts], "one of each in turn");
+    game.tick();
+    assert_eq!(game.recipe_of(carpenter).map(|r| r.1), auto, "then back to what the town wants");
+}
+
 /// Smoke rises from a building's own chimney: on a cottage of any shape,
 /// mirrored or not, the point it rises from is a chimney pixel.
 #[test]

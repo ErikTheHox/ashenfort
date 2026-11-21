@@ -106,6 +106,9 @@ pub struct Camp {
     pub hold: bool,
 }
 
+/// What a carpenter's makes, in the order its card lists them.
+pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts];
+
 pub enum Command {
     Place(Pose),
     Bulldoze(f32, f32),
@@ -151,6 +154,8 @@ pub enum Command {
     CutGate(f32, f32),
     /// Switches a good a workshop makes off, or on again (`Building::off`).
     Product(u16, Cargo, bool),
+    /// Sets how many of a good a carpenter's is to make on order (`Building::orders`).
+    MakeOrder(u16, Cargo, u16),
     /// The most that may work at a workplace, or None: as the town plan
     /// wants (`Building::staff`).
     Staff(u16, Option<u8>),
@@ -1382,7 +1387,7 @@ impl Game {
         }
     }
 
-    /// What a carpenter's should make next, if anything: of barrels, carts and
+/// What a carpenter's should make next, if anything: of barrels, carts and
     /// horse carts, whichever falls furthest short. Each grows with the people,
     /// but no further than they are used: barrels the first BARRELS_COUNTED in
     /// each main store - the hall, storehouses and warehouses, not a barn, a
@@ -1391,6 +1396,18 @@ impl Game {
     /// logistics centers' rails hold horses.
     pub fn carpentry(&self) -> Option<Cargo> {
         self.carpentry_but(0)
+    }
+
+    /// What carpenter's `b` makes next: what the player ordered, one of each
+    /// in turn (after what it made last) while the stores have room for it;
+    /// with nothing ordered, what the town wants (`carpentry_but`).
+    pub fn carpentry_at(&self, b: &building::Building) -> Option<Cargo> {
+        let after = CARPENTRY.iter().position(|&c| c == b.making).map_or(0, |k| k + 1);
+        (0..CARPENTRY.len())
+            .map(|k| (after + k) % CARPENTRY.len())
+            .find(|&k| b.orders[k] > 0 && self.stock(CARPENTRY[k]) < self.capacity(CARPENTRY[k]))
+            .map(|k| CARPENTRY[k])
+            .or_else(|| self.carpentry_but(b.off))
     }
 
     /// As `carpentry`, leaving out the goods switched off (`Building::off`).
@@ -1694,6 +1711,12 @@ impl Game {
                 b.first = on;
                 Ok(())
             }
+            Command::MakeOrder(i, cargo, n) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                let k = CARPENTRY.iter().position(|&c| c == cargo).filter(|_| b.kind() == Kind::Carpenter).ok_or("NOT MADE HERE")?;
+                b.orders[k] = n;
+                Ok(())
+            }
             Command::Product(i, cargo, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let bit = 1u64 << cargo as u64;
@@ -1914,6 +1937,7 @@ impl Game {
             making: if pose.kind == Kind::Leatherworker { Cargo::LeatherArmour } else { Cargo::Barrels },
             pantry_due: 0,
             off: 0,
+            orders: [0; 3],
             staff: None,
             first: false,
             kiln: 0,

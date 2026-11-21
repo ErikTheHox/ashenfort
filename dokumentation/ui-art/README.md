@@ -73,6 +73,8 @@ Pictures (480x270 UI, the default on a 1080p screen):
 - `ui_hover_house.png`, `ui_pinned_house.png` - a house's card.
 - `ui_hover_site.png` - a site waiting for wood; `ui_card_mill.png`,
   `ui_card_firepit.png`, `ui_card_woodcutter.png` - working buildings.
+- `ui_card_carpenter.png` - a carpenter's card with its ORDER rows: 3 carts ordered, a horse
+  carts figure being typed (2026-11-21).
 - `ui_start.png` - the first screen.
 
 How the pieces are made and drawn: `dokumentation/architecture.md`, "UI art".

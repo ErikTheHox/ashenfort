@@ -2753,6 +2753,12 @@ Make the foreser require 20wood
 2026-11-21 21:22 UTC
 Introduce thunder sounds when the lightning hits
 
+2026-11-21 21:36 UTC
+For the carpetener keep the auto construct as now, but allow custom orders, just do them by them one by one or 1 of each ordered item untill finished, then return to auto. add number innput with the +- buttons. do a row for each item in the list instead of the current grid.
+
+2026-11-21 21:36 UTC
+call it "order"
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3193,6 +3199,7 @@ When hovering the resources menu in the top. rename "in store" to "available" an
 2026-11-21 20:19 UTC  PR #271: Save says so: a "GAME SAVED" box with an OK button
 2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
 2026-11-21 21:21 UTC  PR #276: Forester costs 20 wood
+2026-11-21 21:29 UTC  PR #277: Thunder after a storm's flashes, a crack and boom when lightning strikes
 2026-11-21 21:43 UTC  PR #278: Start with 300 wood (100 more)
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
 2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
