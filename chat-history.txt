@@ -2904,6 +2904,9 @@ I realy likes the wheel of progress. now add it to mines, and any other producer
 2026-11-21 20:06 UTC
 Statistics on production estimations per day for sheep/pig farms would be nice. I wander how many farms do i need for 100 npcs?
 
+2026-11-21 21:10 UTC
+increase the starting wood by 100
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

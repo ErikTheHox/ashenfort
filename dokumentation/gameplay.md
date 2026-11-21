@@ -1101,7 +1101,7 @@ None of this changes what anyone does.
 
 ## People
 
-The village starts with 32 adults and 6 children, wood for ten houses (200), and water for the first days (120).
+The village starts with 32 adults and 6 children, wood for fifteen houses (300, 200 until 2026-11-21; 60 more when the player places the hall), and water for the first days (120).
 
 - **Routine:** by day their job (since 2026-11-19 the homeless take any work, from where they
   are - at a logistics center a temp's place, not its staff's; before, only as logistics
