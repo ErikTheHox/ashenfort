@@ -875,9 +875,12 @@ pub const CAMP_FOOD: u32 = 60;
 pub const CAMP_ARROWS: u32 = 30;
 /// And CAMP_HAY of hay for the horses of riders stationed by it.
 pub const CAMP_HAY: u32 = 30;
-/// A company's camp (`sim::camp`): a tent for every TENT_SLEEPS soldiers,
-/// up to CAMP_RING round each camp fire, CAMP_RING_R from it and facing it,
-/// the fires CAMP_FIRES_APART apart; a kitchen tent (its store) and a wood
+/// A company's camp (`sim::camp`): a tent for every TENT_SLEEPS soldiers
+/// (four before 2026-11-21), six round each camp fire, WAR_RING_R from it
+/// and facing it (far enough that no tent's door lies on the fire), the
+/// fires in a honeycomb CAMP_FIRES_APART apart, and the tents left over in
+/// the hollows amid three rings (the owner, 2026-11-21; before, CAMP_RING_R
+/// from the fires, and the fires in a row 34 apart); a kitchen tent (its store) and a wood
 /// pile keeping CAMP_WOOD wood (one hauler's load), of which each fire burns
 /// one a night.
 /// Pitched within CAMP_REACH of the company's post, behind its line, where
@@ -887,7 +890,7 @@ pub const CAMP_HAY: u32 = 30;
 /// before them. The watch: in a camp of more than WATCH_RING_FROM, one for
 /// each WATCH_EVERY soldiers (at least WATCH_LEAST) in a ring round it,
 /// facing out; in a smaller one, WATCH_SMALL by the fire.
-pub const TENT_SLEEPS: usize = 4;
+pub const TENT_SLEEPS: usize = 2;
 /// A fishery's deck reaches DECK_REACH pixels each way along the water's
 /// edge from where its pier meets the water.
 pub const DECK_REACH: u32 = 25;
@@ -901,7 +904,8 @@ pub const TENT_CITY_FROM: f32 = 120.0;
 pub const TENT_CITY_REACH: f32 = 700.0;
 pub const CAMP_RING: usize = 6;
 pub const CAMP_RING_R: f32 = 14.0;
-pub const CAMP_FIRES_APART: f32 = 34.0;
+pub const CAMP_FIRES_APART: f32 = 54.0;
+pub const WAR_RING_R: f32 = 19.0;
 pub const CAMP_WOOD: u32 = CARRY_MAX as u32;
 pub const CAMP_REACH: f32 = 90.0;
 pub const PITCH_TICKS: u32 = 40;

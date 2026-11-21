@@ -452,8 +452,12 @@ day pitched, its pieces, the watch's posts, whether it is being struck, the nigh
 last lit, the day it was left). Every 100 ticks, from the evening, `plan_camps` plans one for
 each company that may camp (`may_camp`: out, at its post, done mustering, none of the dead in
 reach) and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
-`lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires
-across, the tents round them facing in (`ROUND`, sixteen fixed directions - no sin or cos), and
+`lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires in
+a honeycomb (`hive`: its middle cell, then ring after ring round it, in axial cells; as few as
+hold the tents with the hollows, `hive_gaps`), a ring of tents round each facing in at
+`WAR_RING_R` (`HEX`, six fixed directions thirty degrees off the ways to the neighbours - no sin
+or cos), a tent in each hollow amid three rings first, looking out between two, and the rest
+shared evenly over the rings, and
 lays a horse pen (`Kind::HorsePen`) beside the kitchen tent for every `PEN_HORSES` riders, and
 checks each footprint (`can_place`, no old road, no overlap) and refuses one whose ring meets an
 animal farm's pen (`Pose::pen`: a horse, sheep or pig farm's, built or a site) or with a piece
@@ -1492,7 +1496,7 @@ dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE
 `warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
 menu's two ways out ask first (`menu::Confirm`, `Page::Confirm`); the notices under the top bar
-are toasts (the card wood, a sign, the words, a cross); badges are `art::badge_box` (the `ok_sign`, `danger_sign` and `info_sign`), `count_badge` (the
+are toasts (the card wood, a sign, the words, an X on a `button_box` at `ui::note_close`, halfway down the right side); badges are `art::badge_box` (the `ok_sign`, `danger_sign` and `info_sign`), `count_badge` (the
 dead on the map, beside the war button) and `sign_plate` (under each status overlay sign, ringed
 red for a fire or a building down, gold for the rest); the HUD's top bar, clock and build menu board are `art::plaque`s (a gold rim lit on its top
 and left round a dark inset, gold corner studs) and the minimap sits in a `board`; the war and town panels' steppers, fields,
