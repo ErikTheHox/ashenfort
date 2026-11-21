@@ -3285,3 +3285,4 @@ The war horse garison should also be able to hire 60 soldiers
 2026-11-21 23:14 UTC  PR #296: Horse carts reach the logistics centers; hauler card: workers, upgrade, the town's hauling; store cards under headings
 2026-11-21 23:19 UTC  PR #302: Camps: a tent for every two, rings round fires in a honeycomb, tents in the hollows
 2026-11-21 23:25 UTC  PR #303: The notice's X is a button, clear of the frame's corners
+2026-11-21 23:39 UTC  PR #306: A war stable houses 60 riders of any troop, raiders too
