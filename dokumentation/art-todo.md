@@ -22,5 +22,6 @@ down the list. When an image is done, take its entry off this list in the same c
 
 ## Waiting
 
-Nothing: the last stand-ins (the wool, clothes, coats and tanned leather icons, and the weaver's
-and sheep farm's menu pictures) were generated on 2026-11-19, a generation each.
+- **The build menu's Resources tab** (`assets/ui/tabs/resources.png`, 2026-11-21): a stand-in, the
+  stone goods icon halved (`tools/halve.py`). Description in `tools/tab_icons.txt`:
+  `python3 tools/pixellab.py pixflux assets/ui/tabs/resources.png 32 32 "pixel art game icon of a grey stone block and a log crossed with a pickaxe, single subject, large, centered, dark outline, no background, no text" 7`
