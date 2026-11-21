@@ -1388,7 +1388,7 @@ impl Game {
             // on whatever is wanted most.
             Kind::Carpenter => {
                 let b = self.buildings[job as usize].as_ref()?;
-                let to = if b.stored > 0 { b.making } else { self.carpentry_but(b.off)? };
+                let to = if b.stored > 0 { b.making } else { self.carpentry_at(b)? };
                 Some(match to {
                     Cargo::Carts => (Cargo::Wood, Cargo::Carts, 3, 1, CART_TICKS),
                     Cargo::HorseCarts => (Cargo::Wood, Cargo::HorseCarts, 5, 1, HORSE_CART_TICKS),
@@ -1586,7 +1586,7 @@ impl Game {
             // A brewery needs a barrel, brought to it, for every batch.
             Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
-            Kind::Carpenter => b.stored > 0 || (self.carpentry_but(b.off).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Carpenter => b.stored > 0 || (self.carpentry_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
             Kind::Weaponsmith | Kind::Arrowsmith => b.stored > 0 || (self.armament_but(b.kind(), b.off).is_some() && self.can_process(b, self.recipe_of(job))),
             // (Armour or coats: `recipe_of` says which, if either is wanted.)
             Kind::Leatherworker => b.stored > 0 || self.can_process(b, self.recipe_of(job)),
@@ -3033,7 +3033,12 @@ impl Game {
         let made = self.recipe_of(n.job);
         // A carpenter's, a weaponsmith's or an arrowsmith's stops once nothing more is wanted.
         let unwanted = match self.kind_of(n.job) {
-            Some(Kind::Carpenter) => self.carpentry_but(off_of(self, n.job)).is_none(),
+            // (On order, what is on the benches is carried off before the
+            // next good is started: one of each in turn, none too many.)
+            Some(Kind::Carpenter) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.carpentry_at(b) {
+                None => true,
+                Some(next) => b.stored > 0 && b.orders != [0; 3] && next != b.making,
+            }),
             Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
             Some(Kind::Tannery) => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
             Some(Kind::ClayPit) => self.clay >= CLAY_KEEP,
@@ -3081,6 +3086,12 @@ impl Game {
             *b.made_mut() += gives;
             b.made[0] += gives as u32;
             b.making = to;
+            // (Made on order: that much less still ordered.)
+            if kind == Kind::Carpenter
+                && let Some(k) = super::CARPENTRY.iter().position(|&c| c == to)
+            {
+                b.orders[k] = b.orders[k].saturating_sub(gives as u16);
+            }
         }
         self.walk_spots(n, ticks);
     }

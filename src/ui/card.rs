@@ -51,6 +51,28 @@ pub(super) enum Row {
     /// A switch across the card, gold while on (`toggle_at`): a
     /// workplace's priority.
     Toggle(String, bool),
+    /// A carpenter's order for one good (`order_at`): its icon and name
+    /// (clicked: made here or not, as the town wants), how many the stores
+    /// hold, and - its figure + how many more are ordered (the figure
+    /// clicked: typed in; `typing`: the digits so far).
+    Order { cargo: Cargo, have: u32, ordered: u16, off: bool, typing: Option<String> },
+}
+
+/// Where a click on an order row (`Row::Order`) falls.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum OrderHit {
+    Name,
+    Less,
+    More,
+    Field,
+}
+
+/// The most of one good that can be ordered at a carpenter's.
+pub(super) const ORDER_MOST: u32 = 999;
+/// An order row's height, and the room its figure takes.
+const ORDER_H: i32 = art::ICON + 2;
+fn order_figure_w() -> i32 {
+    text_width("999_") + 4
 }
 
 /// A store's tabs, as Whisker Wood's cards have them.
@@ -92,6 +114,7 @@ impl Row {
             Row::Rule => 5,
             Row::Recipe { .. } => RECIPE_H,
             Row::Bar(..) | Row::Tabs(..) | Row::Workers { .. } | Row::Button(..) | Row::Toggle(..) => LINE + 3,
+            Row::Order { .. } => ORDER_H,
             _ => LINE,
         }
     }
@@ -106,6 +129,7 @@ impl Row {
             Row::Tabs(names, _) => names.iter().map(|n| text_width(n) + 4 * CHAR_W).sum(),
             Row::Workers { .. } => text_width("WORKERS") + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) | Row::Toggle(t, _) => text_width(t) + 4 * CHAR_W,
+            Row::Order { .. } => art::ICON + 3 + text_width("HORSE CARTS") + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
     }
 }
@@ -266,12 +290,44 @@ impl Card {
         }
     }
 
+    /// The order row at (mx, my), and where on it, for a card drawn at (x, y).
+    pub fn order_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<(Cargo, OrderHit)> {
+        let mut ry = y + self.pad() + LINE + 5;
+        let right = x + self.size().0 - self.pad();
+        let (plus, minus) = order_buttons(right);
+        for row in &self.rows {
+            if let Row::Order { cargo, .. } = row
+                && (ry..ry + ORDER_H).contains(&my)
+            {
+                let hit = if (plus..plus + STEP).contains(&mx) {
+                    OrderHit::More
+                } else if (minus..minus + STEP).contains(&mx) {
+                    OrderHit::Less
+                } else if (minus + STEP..plus).contains(&mx) {
+                    OrderHit::Field
+                } else if (x + self.pad()..x + self.pad() + art::ICON + 3 + text_width(cargo.name())).contains(&mx) {
+                    OrderHit::Name
+                } else {
+                    return None;
+                };
+                return Some((*cargo, hit));
+            }
+            ry += row.height();
+        }
+        None
+    }
+
     /// The cell at (mx, my), for a card drawn at (x, y).
     pub fn cell_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<&Cell> {
         let (cx, cy) = (mx - x - self.pad(), my - y - self.pad() - self.cells_top());
         let spots = self.cell_spots().0;
         spots.iter().position(|&(sx, sy)| (sx..sx + CELL_W).contains(&cx) && (sy..sy + CELL_H).contains(&cy)).and_then(|k| self.cells.get(k))
     }
+}
+
+/// An order row's - and + buttons' left edges, for the card's inner right edge.
+fn order_buttons(right: i32) -> (i32, i32) {
+    (right - STEP, right - 2 * STEP - order_figure_w() - 4)
 }
 
 /// What a store does with a good, in a word.
@@ -642,6 +698,17 @@ impl Session {
             out.push(Row::Heading("STATISTICS".to_string()));
             out.extend(stats);
         }
+        // A carpenter's: a row for each thing it makes, to order more of
+        // (the owner, 2026-11-21), instead of their grid.
+        if kind == Kind::Carpenter {
+            out.push(Row::Rule);
+            out.push(Row::Heading("ORDER".to_string()));
+            for (k, &c) in crate::sim::CARPENTRY.iter().enumerate() {
+                let typing = self.typing.as_ref().filter(|t| (t.0, t.1) == (ORDER_TYPING, k as u8)).map(|t| t.2.clone());
+                out.push(Row::Order { cargo: c, have: g.stock(c), ordered: b.orders[k], off: b.off & (1 << c as u64) != 0, typing });
+            }
+            cells.retain(|c| !crate::sim::CARPENTRY.contains(&c.cargo));
+        }
         let (makes, stock): (Vec<Cell>, Vec<Cell>) = cells.into_iter().partition(|c| made.contains(&c.cargo) || c.off.is_some());
         let mut groups = Vec::new();
         if !makes.is_empty() {
@@ -777,6 +844,32 @@ impl Session {
                     let f = format!("{have}/{most}");
                     let fx = minus + STEP + 3 + (stepper_figure_w() - text_width(&f)) / 2;
                     text(frame, fx, py + 2, &f, if *set { GOLD } else { INK });
+                }
+                Row::Order { cargo, have, ordered, off, typing } => {
+                    // The icon and name (crossed out while not made here),
+                    // the stores' figure, then - [ordered] + at the right.
+                    let ty = py + (ORDER_H - CHAR_H) / 2;
+                    art::goods_icon(frame, *cargo as usize, px, py + 1);
+                    if *off {
+                        frame.rect_blend(px, py + 1, art::ICON, art::ICON, art::pal::EDGE, 150);
+                        for k in 0..art::ICON {
+                            frame.put(px + k, py + 1 + k, art::pal::DANGER);
+                            frame.put(px + art::ICON - 1 - k, py + 1 + k, art::pal::DANGER);
+                        }
+                    }
+                    text(frame, px + art::ICON + 3, ty, cargo.name(), if *off { DIM } else { INK });
+                    let (plus, minus) = order_buttons(px + inner);
+                    let h = have.to_string();
+                    text(frame, minus - 2 * CHAR_W - text_width(&h), ty, &h, DIM);
+                    let by = py + (ORDER_H - STEP) / 2;
+                    for (bx, glyph) in [(minus, &art::MINUS[..]), (plus, &art::PLUS[..])] {
+                        art::button_box(frame, bx, by, STEP, STEP, art::Tone::Plain);
+                        art::glyph(frame, glyph, bx + (STEP - 5) / 2, by + (STEP - glyph.len() as i32) / 2, GOLD);
+                    }
+                    let (fx, fw) = (minus + STEP + 2, plus - minus - STEP - 4);
+                    art::slot_box(frame, fx, by, fw, STEP, if typing.is_some() { art::Tone::Lit } else { art::Tone::Plain });
+                    let f = typing.as_ref().map_or(ordered.to_string(), |d| format!("{d}_"));
+                    text(frame, fx + (fw - text_width(&f)) / 2, ty, &f, if typing.is_some() || *ordered > 0 { GOLD } else { DIM });
                 }
             }
             py += row.height();

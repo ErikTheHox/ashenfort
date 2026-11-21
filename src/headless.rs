@@ -2545,6 +2545,16 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(k);
         snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_kiln");
     }
+    // A carpenter's card: its order, carts ordered and horse carts' figure
+    // being typed.
+    let carpenter = [(c + 150.0, c + 90.0), (c - 150.0, c - 60.0), (c + 60.0, c + 180.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Carpenter, x, y, dx: 0.0, dy: 1.0 }).ok());
+    if let Some(k) = carpenter {
+        session.pinned = Some(k);
+        let _ = session.game.apply(crate::sim::Command::MakeOrder(k, crate::sim::npc::Cargo::Carts, 3));
+        session.typing = Some((crate::ui::ORDER_TYPING, 2, "12".to_string()));
+        snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_carpenter");
+        session.typing = None;
+    }
     session.pinned = None;
     // A spearmen's garrison: its panel, with its card at the right; a
     // company hired from it, met at its rally flag and picked out, with its
