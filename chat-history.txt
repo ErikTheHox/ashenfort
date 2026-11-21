@@ -2604,6 +2604,18 @@ When a garison hit camp, make a tent for every 2 people, circle tents around fir
 Answered:
   Fire layout: Honeycomb cluster (Recommended)
 
+2026-11-21 23:29 UTC
+When i build wall i want the complete path of the enemy not just the closest to the town hal.right now i get al ine that is like 10% of the world map, i want the red dot to go to to the edge of the word and to the town hall
+
+2026-11-21 23:29 UTC
+ohh the spawned so close!
+
+Answered:
+  Spawn: Edge, fast off-screen (Recommended)
+
+2026-11-21 23:29 UTC
+thats the issue to close spawn position
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC

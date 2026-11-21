@@ -224,7 +224,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 231 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 232 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -426,6 +426,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 191. The trader can be sent off: not before it has come; camped, it packs up within the day, well before its time (`the_trader_can_be_sent_off`).
 192. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
 193. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
+194. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
 
 ## Measured performance
 

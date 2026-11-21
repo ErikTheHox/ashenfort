@@ -332,8 +332,10 @@ other castle-building games; the rules are our own.
    meal a day from the stores (unpaid since 2026-11-19), and by day the first 16 drill in the yard (`sim::war`).
 3. Skeletons: waves, walking in, striking people and buildings, houses burning. *Done*
    (`sim::dead`):
-   - **Raids:** (since 2026-11-19 growing, see The dead) come from one place 1500 px out from the town hall (nearer on a
-     small map), on the morning of mid-autumn in the first year (day 20), 3 days after that, and every 2 days after the second.
+   - **Raids:** (since 2026-11-19 growing, see The dead) come from one place at the edge of the map
+     (since 2026-11-21; before, 1500 px out from the town hall) - out of sight and beyond 1500 px they
+     hurry, `DEAD_FAR_CELLS` cells a tick, stopping short of walls, moats, buildings and water, so they
+     arrive about when they did - on the morning of mid-autumn in the first year (day 20), 3 days after that, and every 2 days after the second.
    - **Walking in:** they follow the town hall's map-wide flow field at a third of a walker's
      pace. Once at the hall they go from building to building, sliding along walls.
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a

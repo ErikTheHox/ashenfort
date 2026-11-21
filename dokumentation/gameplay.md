@@ -100,9 +100,13 @@ the south or the west edge (the map's own), since 2026-11-18:
   heads.
 - The sea takes about 2.5% of the full map (6% of an 8192 map).
 
-The dead come from deep in the forest on the side of this raid, as far out as there is a way in
-(up to the raid distance from the town hall). With a wall, gate or tower in hand, their way to
-the town hall shows as a dotted red line; it moves when walls change it.
+The dead come from the edge of the map on the side of this raid, as far out as there is a way in
+(since 2026-11-21, the owner; before, at most 1,500 px from the town hall - so close that walls
+further out never met them). Far out - beyond those 1,500 px - and out of sight they hurry along
+their way, 32 px a tick, stopping short of any wall, moat, building or water, so they come about
+when they did; on the screen they walk at their pace. With a wall, gate or tower in hand, their
+whole way to the town hall, from the map's edge, shows as a dotted red line; it moves when walls
+change it.
 
 ### The land
 

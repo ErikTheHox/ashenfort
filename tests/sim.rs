@@ -2565,6 +2565,54 @@ fn the_dead_come_and_houses_burn() {
     assert!(game.burnt > 0 && game.buildings.iter().flatten().count() < standing, "a building on fire burns down");
 }
 
+/// The dead rise at the edge of the map (owner, 2026-11-21), the way the
+/// raid comes from - far beyond RAID_DISTANCE - and, far out and out of
+/// sight, hurry along their way, so they are in the town's reach about
+/// when they were before; in sight they walk at their pace. Then on to the
+/// town as ever.
+#[test]
+fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
+    let mut game = Game::with_world(World::blank(4096), 36);
+    game.autonomy = false;
+    game.trader_day = u32::MAX;
+    let (hx, hy) = (2048.0, 2048.0);
+    game.place_built(pose(Kind::TownHall, hx, hy, 0.0, 1.0)).unwrap();
+    for x in [1950.0, 1980.0, 2110.0, 2140.0] {
+        game.place_built(pose(Kind::House, x, 2140.0, 0.0, -1.0)).unwrap();
+    }
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.raids = true;
+    run(&mut game, DAY_TICKS / 2);
+    game.clock.tick = (game.first_raid() as u64 - 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+    while game.raids_sent == 0 {
+        game.tick();
+    }
+    let from = game.raid_from.expect("where the raid rose");
+    let out = (from.0 - hx).hypot(from.1 - hy);
+    assert!(out > 1900.0, "risen by the map's edge, {out:.0} out");
+    let nearest = |g: &Game| g.skeletons.iter().map(|s| (s.x - hx).hypot(s.y - hy)).fold(f32::MAX, f32::min);
+    // In sight, at their pace.
+    game.lod = true;
+    game.view = Some(final_defense::sim::View::of(from.0, from.1, 600.0, 600.0, 1));
+    let was = nearest(&game);
+    run(&mut game, 100);
+    assert!(was - nearest(&game) < 100.0 * SKELETON_SPEED * 1.5, "seen, they walk: {:.0} px in 100 ticks", was - nearest(&game));
+    // Out of sight, they hurry - to RAID_DISTANCE, where they rose before.
+    game.view = None;
+    let mut ticks = 0;
+    while nearest(&game) > RAID_DISTANCE + 10.0 && ticks < 1_000 {
+        game.tick();
+        ticks += 1;
+    }
+    assert!(ticks < 300, "unseen, in the town's reach in {ticks} ticks");
+    let alight = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        game.buildings.iter().flatten().any(|b| b.burning > 0)
+    });
+    assert!(alight, "and on to the town, setting it alight");
+}
+
 /// When the dead come near, companies on guard go out and put them down,
 /// and then go back to their posts. Nobody jumps.
 #[test]
