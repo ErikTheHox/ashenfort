@@ -2834,6 +2834,12 @@ Now make it so that the first building the must be built in the "industry" part 
 2026-11-21 19:14 UTC
 For the building that have "production" "logistics" "statistics" show them in one card, just wioth headers isntead
 
+2026-11-21 19:38 UTC
+Now why are my stuck npcs not dying?
+
+2026-11-21 19:41 UTC
+they are stuck on mountains, on pathing works to construct a coal mine. but yes do the fix this will hide stuck npc, in the final game
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
