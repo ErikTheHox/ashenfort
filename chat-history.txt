@@ -2580,6 +2580,12 @@ continue if you are working on somthing computer crashed
 2026-11-21 19:43 UTC
 Make the imigrant groups larger i want 30% more imigrants per day.
 
+2026-11-21 19:57 UTC
+On the map down right i want pixels to indicate buildings, mybe not full strength just to indicate where there is buildings to see some resemblens of structures
+
+Answered:
+  Hall marker: Small gold ring (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -3148,3 +3154,4 @@ Statistics on production estimations per day for sheep/pig farms would be nice. 
 2026-11-21 19:54 UTC  PR #265: 30% more newcomers a day, in larger groups
 2026-11-21 20:03 UTC  PR #266: Potter: its own plan - kiln behind, wheel porch in front, shelves at the side
 2026-11-21 20:11 UTC  PR #267: Stuck villagers starve: days without a supper count wherever they are
+2026-11-21 20:14 UTC  PR #269: Buildings on the minimap, faint; the town hall a gold ring

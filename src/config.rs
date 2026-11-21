@@ -184,8 +184,9 @@ pub const SNAP_TURN: f32 = 0.2;
 pub const NOTES_MOST: usize = 4;
 /// The minimap's side, in UI pixels; it is drawn again from the world every MINIMAP_TICKS.
 pub const MINIMAP: i32 = 94;
-/// The town hall's house on the minimap, in UI pixels.
-pub const MINIMAP_HOME: i32 = 9;
+/// The town hall's gold ring on the minimap: its radius in the minimap's
+/// fine pixels (a quarter of a UI pixel each).
+pub const MINIMAP_HOME: i32 = 6;
 /// A trading post's ring before it: room for the largest caravan to camp
 /// (CARAVAN_PAIRS_MAX pairs: CARAVAN_PAIRS_MAX x CARAVAN_GAP / 6.2 + 2).
 /// Since 2026-11-20 (the owner) the ring is the post's own compound, the
@@ -197,6 +198,14 @@ pub const POST_RING: f32 = CARAVAN_PAIRS_MAX as f32 * CARAVAN_GAP / 6.2 + 2.0;
 pub const POST_FENCE: f32 = POST_RING + 6.0;
 pub const POST_GATE: f32 = 12.0;
 pub const MINIMAP_TICKS: u64 = 40;
+/// Buildings on the minimap (since 2026-11-21): a pixel of it under any is
+/// looked at every MINIMAP_LOOK world pixels, and tinted toward MINIMAP_ROOF
+/// from MINIMAP_BUILT.0 (a corner of a house) to MINIMAP_BUILT.1 (built over
+/// by 1 / MINIMAP_BUILT_FULL or more) - never full, so the land shows through.
+pub const MINIMAP_LOOK: f32 = 4.0;
+pub const MINIMAP_ROOF: [u8; 3] = [196, 64, 48];
+pub const MINIMAP_BUILT: (f32, f32) = (0.55, 0.8);
+pub const MINIMAP_BUILT_FULL: f32 = 3.0;
 /// The hall also has a field covering the whole map, for newcomers and anyone
 /// far out. It is big, so it is rebuilt rarely and given longer to finish.
 pub const FAR_REFRESH_TICKS: u64 = 1800;
