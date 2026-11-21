@@ -54,7 +54,8 @@ pub(super) enum Row {
     /// A switch across the card, gold while on (`toggle_at`): a
     /// workplace's priority.
     Toggle(String, bool),
-    /// A carpenter's order for one good (`order_at`): its icon and name
+    /// A carpenter's, weaponsmith's or arrowsmith's order for one good
+    /// (`order_at`): its icon and name
     /// (clicked: made here or not, as the town wants), how many the stores
     /// hold, and - its figure + how many more are ordered (the figure
     /// clicked: typed in; `typing`: the digits so far).
@@ -70,7 +71,7 @@ pub(super) enum OrderHit {
     Field,
 }
 
-/// The most of one good that can be ordered at a carpenter's.
+/// The most of one good that can be ordered at a workshop.
 pub(super) const ORDER_MOST: u32 = 999;
 /// An order row's height, and the room its figure takes.
 const ORDER_H: i32 = art::ICON + 2;
@@ -132,7 +133,7 @@ impl Row {
             Row::Tabs(names, _) => names.iter().map(|n| text_width(n) + 4 * CHAR_W).sum(),
             Row::Workers { .. } => text_width("WORKERS") + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) | Row::Toggle(t, _) => text_width(t) + 4 * CHAR_W,
-            Row::Order { .. } => art::ICON + 3 + text_width("HORSE CARTS") + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
+            Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
     }
 }
@@ -732,12 +733,14 @@ impl Session {
             out.push(Row::Heading("STATISTICS".to_string()));
             out.extend(stats);
         }
-        // A carpenter's: a row for each thing it makes, to order more of
-        // (the owner, 2026-11-21), in place of their production list.
-        if kind == Kind::Carpenter {
+        // A carpenter's, a weaponsmith's or an arrowsmith's: a row for each
+        // thing it makes, to order more of (the owner, 2026-11-21), in place
+        // of their production list.
+        let orderable = crate::sim::order_goods(kind);
+        if !orderable.is_empty() {
             out.push(Row::Rule);
             out.push(Row::Heading("ORDER".to_string()));
-            for (k, &c) in crate::sim::CARPENTRY.iter().enumerate() {
+            for (k, &c) in orderable.iter().enumerate() {
                 let typing = self.typing.as_ref().filter(|t| (t.0, t.1) == (ORDER_TYPING, k as u8)).map(|t| t.2.clone());
                 out.push(Row::Order { cargo: c, have: g.stock(c), ordered: b.orders[k], off: b.off & (1 << c as u64) != 0, typing });
             }
@@ -749,9 +752,7 @@ impl Session {
                 makes.push(cell(c, 0, 0));
             }
         }
-        if kind == Kind::Carpenter {
-            makes.retain(|c| !crate::sim::CARPENTRY.contains(&c.cargo));
-        }
+        makes.retain(|c| !orderable.contains(&c.cargo));
         for cell in &mut makes {
             cell.per_day = Some(b.per_day(cell.cargo));
         }

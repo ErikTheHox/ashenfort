@@ -1149,6 +1149,11 @@ what is switched off). `recipe_of`, `has_work` and `process` all ask it. A finis
 its order down by what it gave. As the benches hold one good (`stored`, of `making`), `process`
 treats an order's next good as unwanted work while the benches still hold another: the worker
 carries that off first, so goods come one of each in turn and none beyond the order.
+Since 2026-11-21 the weaponsmith's and arrowsmith's take orders too: `sim::order_goods(kind)`
+lists what can be ordered at each kind (`CARPENTRY`, `WEAPONRY`, `FLETCHING`; `Building::orders`
+by the same places, four long), `Game::ordered_next` picks the next ordered good (skipping one
+without its metal, `metal_for`), and `Game::smithing_at` is the smiths' `carpentry_at` (else
+`armament_but`). `Game::plan_places` gives a workshop with an order it can make all its places.
 
 ## Warmth
 
