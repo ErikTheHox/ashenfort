@@ -8355,3 +8355,27 @@ fn a_woodcutters_wood_a_day_is_its_past_weeks() {
     assert!(week > 0, "the woodcutter felled trees");
     assert!((b.per_day(Cargo::Wood) * 7.0 - week as f32).abs() < 0.01, "wood a day {} against {week} over the week", b.per_day(Cargo::Wood));
 }
+
+/// The goods table's production and consumption (owner, 2026-11-21): what
+/// came in and was used a day over the last FLOW_DAYS days, and which way
+/// it goes - the latest half of those days against the half before.
+#[test]
+fn goods_flow_a_day_and_its_trend() {
+    let mut game = bare_game(3);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, (FLOW_DAYS as u32 + 2) * DAY_TICKS);
+    assert_eq!(game.flow_days.len(), FLOW_DAYS, "only the last days kept");
+    let eaten: u32 = game.flow_days.iter().map(|d| d[Cargo::Food as usize][1]).sum();
+    assert!(eaten > 0, "food eaten");
+    assert_eq!(game.flow_per_day(Cargo::Food, 1).0, eaten as f32 / FLOW_DAYS as f32);
+    // Latest first: more of late is up, less is down, the same level.
+    let days = |v: [u32; 4]| v.iter().map(|&n| { let mut d = vec![[0; 2]; GOODS]; d[Cargo::Wood as usize][0] = n; d }).collect::<Vec<_>>();
+    game.flow_days = days([6, 6, 2, 2]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0), (4.0, 1));
+    game.flow_days = days([1, 1, 3, 3]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, -1);
+    game.flow_days = days([2, 2, 2, 2]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, 0);
+}

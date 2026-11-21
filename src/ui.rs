@@ -3030,28 +3030,39 @@ impl Session {
     }
 
     /// A note under the top bar, below the mouse: a table of goods, each with
-    /// its icon, how much the village holds, and how that changed yesterday
-    /// (green up, red down).
+    /// its icon, how much the village has (AVAILABLE), how that changed
+    /// yesterday (green up, red down), and what is made and used a day over
+    /// the last few days, with an arrow for which way each goes
+    /// (`Game::flow_per_day`; owner, 2026-11-21).
     fn draw_goods_table(&self, frame: &mut Frame, goods: &[Cargo]) {
         let g = &self.game;
-        let rows: Vec<(Cargo, String, i64, u32)> = goods.iter().map(|&c| {
+        type FlowRow = (Cargo, String, i64, u32, (f32, i8), (f32, i8));
+        let rows: Vec<FlowRow> = goods.iter().map(|&c| {
             let [made, used] = g.flow_yesterday[c as usize];
-            (c, g.stock(c).to_string(), made as i64 - used as i64, g.at_markets(c))
+            (c, g.stock(c).to_string(), made as i64 - used as i64, g.at_markets(c), g.flow_per_day(c, 0), g.flow_per_day(c, 1))
         }).collect();
-        let heads = ["IN STORE", "YESTERDAY"];
+        let heads = ["AVAILABLE", "YESTERDAY", "PRODUCTION", "CONSUMPTION"];
         let change = |d: i64| if d > 0 { (format!("+{d}"), GOOD) } else if d < 0 { (d.to_string(), WARN) } else { ("0".to_string(), DIM) };
+        let rate = |v: f32| if v >= 10.0 || v == 0.0 { format!("{}", v.round() as u32) } else { format!("{v:.1}") };
+        // (Each rate with room for its arrow beside it.)
+        const ARROW: i32 = 7;
         let name_w = rows.iter().map(|r| text_width(r.0.name())).max().unwrap_or(0);
         let have_w = rows.iter().map(|r| text_width(&r.1)).chain([text_width(heads[0])]).max().unwrap_or(0);
         let change_w = rows.iter().map(|r| text_width(&change(r.2).0)).chain([text_width(heads[1])]).max().unwrap_or(0);
+        let made_w = rows.iter().map(|r| text_width(&rate(r.4.0)) + ARROW).chain([text_width(heads[2])]).max().unwrap_or(0);
+        let used_w = rows.iter().map(|r| text_width(&rate(r.5.0)) + ARROW).chain([text_width(heads[3])]).max().unwrap_or(0);
         let markets = |m: u32| if m > 0 { format!("+{m} AT MARKETS") } else { String::new() };
         let market_w = rows.iter().map(|r| text_width(&markets(r.3))).max().unwrap_or(0);
         let gap = 2 * CHAR_W;
-        // Columns: icon, name, held (to the right), change (to the right),
-        // markets. Too many rows for the screen: two such columns side by side.
+        // Columns: icon, name, available, change, production, consumption
+        // (each to the right), markets. Too many rows for the screen: two
+        // such columns side by side.
         let name_x = art::ICON + 4;
         let have_x = name_x + name_w + gap;
         let change_x = have_x + have_w + gap;
-        let col_w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 };
+        let made_x = change_x + change_w + gap;
+        let used_x = made_x + made_w + gap;
+        let col_w = used_x + used_w + if market_w > 0 { gap + market_w } else { 0 };
         let row_h = art::ICON + 2;
         let ty = TOP_BAR + 3;
         // The food: whether it sees the town through winter (the owner,
@@ -3081,10 +3092,11 @@ impl Session {
         let (left, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
         for c in 0..cols as i32 {
             let x0 = left + c * (col_w + gap);
-            text(frame, x0 + have_x + have_w - text_width(heads[0]), y0, heads[0], DIM);
-            text(frame, x0 + change_x + change_w - text_width(heads[1]), y0, heads[1], DIM);
+            for (h, (x, w)) in heads.iter().zip([(have_x, have_w), (change_x, change_w), (made_x, made_w), (used_x, used_w)]) {
+                text(frame, x0 + x + w - text_width(h), y0, h, DIM);
+            }
         }
-        for (k, (cargo, have, d, m)) in rows.iter().enumerate() {
+        for (k, (cargo, have, d, m, made, used)) in rows.iter().enumerate() {
             let x0 = left + (k / per) as i32 * (col_w + gap);
             let y = y0 + LINE + (k % per) as i32 * row_h;
             let ty = y + (art::ICON - CHAR_H) / 2;
@@ -3094,7 +3106,17 @@ impl Session {
             text(frame, x0 + have_x + have_w - text_width(have), ty, have, held);
             let (c, colour) = change(*d);
             text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, colour);
-            text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), DIM);
+            // Made and used a day, each with its arrow: more made is good,
+            // more used is not.
+            for ((v, trend), right, up_good) in [(*made, made_x + made_w, true), (*used, used_x + used_w, false)] {
+                let r = rate(v);
+                text(frame, x0 + right - ARROW - text_width(&r), ty, &r, if v == 0.0 { DIM } else { INK });
+                if trend != 0 {
+                    let colour = if (trend > 0) == up_good { GOOD } else { WARN };
+                    draw_trend(frame, x0 + right - 5, ty + (CHAR_H - 4) / 2, trend > 0, colour);
+                }
+            }
+            text(frame, x0 + used_x + used_w + gap, ty, &markets(*m), DIM);
         }
         for (k, (line, colour)) in lasts.iter().enumerate() {
             text(frame, left, y0 + LINE + per as i32 * row_h + k as i32 * LINE, line, *colour);
@@ -3588,4 +3610,16 @@ fn makes(g: &Game, b: &crate::sim::building::Building) -> Vec<Cargo> {
     }
     let _ = g;
     v
+}
+
+/// A small arrow, five pixels wide and three high, pointing up or down:
+/// which way a figure goes.
+fn draw_trend(frame: &mut Frame, x: i32, y: i32, up: bool, colour: [u8; 3]) {
+    for r in 0..3 {
+        // (Up: the point at the top, widest at the bottom.)
+        let half = if up { r } else { 2 - r };
+        for dx in -half..=half {
+            frame.put(x + 2 + dx, y + r, colour);
+        }
+    }
 }

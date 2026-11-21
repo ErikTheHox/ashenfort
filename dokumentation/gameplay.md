@@ -1368,8 +1368,11 @@ stores, sorted (since 2026-11-18, the owner: "basic resources show like wood/coa
 we should hide behind its own menu like food"): all the food as one figure; the arms (a shield)
 and the other goods (a barrel), each a group shown by its icon alone, with an amber "!" when one
 of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
-figure or a group shows a table: each good, how much is in store, and how that changed yesterday
-- green up, red down. A group lists all its goods, even those at 0: the food the whole larder;
+figure or a group shows a table: each good, how much is AVAILABLE, how that changed YESTERDAY
+- green up, red down - and its PRODUCTION and CONSUMPTION: what came into the stores and what was
+used a day, on average over the last four days (`FLOW_DAYS`), each with a small arrow when the
+latest two days were above or below the two before (since 2026-11-21, the owner's; green when
+more is made or less used, red the other way). A group lists all its goods, even those at 0: the food the whole larder;
 the arms swords, spears, bows, shields, leather and iron armour, arrows, wooden arrows and bolts;
 the other goods water, hemp, hops, barley, hay, hides and iron ore, then leather, yarn, ale,
 tools, barrels, carts and horse carts. A table too tall for the screen is laid out in two columns. The third, at the
