@@ -8,6 +8,7 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 | `load.png` | The list LOAD opens: the save, with its day and people; the autosave, made by another version, greyed. |
 | `loading.png` | The loading screen while a world is made: the stage in hand and a bar as full as the work done. |
 | `game_menu.png` | The game menu Esc opens, just after SAVE, the game dimmed and paused behind it. |
+| `saved.png` | The box after SAVE: "GAME SAVED", the day and the people, and OK (since 2026-11-21). |
 | `settings.png` | The settings: pixel size, fullscreen, the autosave. |
 | `keys.png` | The key list scrolled part way, one row waiting for a key, the mouse over another. |
 | `game_over.png` | The game over page (2026-11-19): a town fallen after 2 years and 5 days, its record, and the longest-held towns on this machine with it third, in red; the mouse on KEEP WATCHING. |
