@@ -2574,6 +2574,12 @@ Answered:
   Builders: Free hands (Recommended)
   Speed: 2.2x (Recommended)
 
+2026-11-21 19:34 UTC
+continue if you are working on somthing computer crashed
+
+2026-11-21 19:43 UTC
+Make the imigrant groups larger i want 30% more imigrants per day.
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2718,6 +2724,16 @@ Answered:
   Names: Yes, one name each (Recommended)
   Open it: From the town screen (Recommended)
   Arrows: Up/down buttons per row (Recommended)
+
+2026-11-21 19:34 UTC
+continue, computer crashed
+
+2026-11-21 19:42 UTC
+Make it so that tile kiln and potter are different layout.
+
+2026-11-21 19:52 UTC
+Answered:
+  Potter look: Kiln behind, wheel porch (Recommended)
 
 == Session cceac610 (2026-11-20) ==
 
@@ -3078,4 +3094,6 @@ they are stuck on mountains, on pathing works to construct a coal mine. but yes 
 2026-11-21 19:10 UTC  PR #257: Build locks: industry needs a forester; armory, arrow supply and pig farm need their makers
 2026-11-21 19:11 UTC  PR #259: Rain bands at the wind's pace in real time, a third as fast
 2026-11-21 19:22 UTC  PR #261: Workplace card: one page under headings instead of three tabs
+2026-11-21 19:31 UTC  PR #263: One name per building: menu, help and lock messages take Kind::name
 2026-11-21 19:36 UTC  PR #264: Town hall button at the top of the left-hand buttons
+2026-11-21 19:54 UTC  PR #265: 30% more newcomers a day, in larger groups

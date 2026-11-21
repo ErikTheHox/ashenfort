@@ -2418,7 +2418,7 @@ fn raids_and_newcomers_grow_with_the_town() {
         (game.settlers_due, IMMIGRANTS_PER_DAY + people * IMMIGRANT_SHARE)
     };
     for (got, want) in [due(town(20)), due(town(200))] {
-        assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (12 and a tenth of the town)");
+        assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (15.6 and 13% of the town)");
     }
 }
 
@@ -5273,6 +5273,9 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
         let mill = game.place_built(pose(Kind::Mill, 256.0, 380.0, 0.0, -1.0)).unwrap();
         game.npcs.clear();
         game.add_settlers(8);
+        // (No newcomers: the homeless pay a cottage's share whatever the
+        // tier, and would blur the tiers' taxes.)
+        game.settlers_due = f32::NEG_INFINITY;
         game.set_stock(Cargo::Food, 2_000);
         game.set_stock(Cargo::Grain, 600);
         game.set_stock(Cargo::Wood, 200);
