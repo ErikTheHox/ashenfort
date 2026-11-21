@@ -45,6 +45,7 @@ clear|shovel and pickaxe crossed over a heap of rubble and broken planks
 weaponsmith|shingled weaponsmith's workshop with a stone forge at its side, a grindstone and a rack of swords and spears
 arrowsmith|thatched workshop with a lean-to of drying racks hung with arrow shafts
 leatherworker|shingled workshop with a rack of hanging cut leather and a cutting table before it
+war_stable|saddled grey warhorse in a red caparison standing in front of a long wooden stable
 bowmen|large straw archery target with arrows stuck in it standing in front of a small stone barracks
 spearmen|wooden rack of tall spears standing in front of a small stone barracks
 swordsmen|wooden training dummy holding a sword and a round shield in front of a small stone barracks
@@ -55,5 +56,4 @@ gatehouse|wooden gatehouse in a palisade wall, a gate of heavy planks between tw
 tower|square wooden archer tower, a platform behind a parapet of sharpened stakes on log stilts, a ladder
 ballista|large wooden ballista bolt-thrower on a low timber platform, loaded with a long bolt
 chamber_of_war|stone hall with a tiled roof and a round stone tower beside it, red war banners flying
-war_stable|saddled grey warhorse in a red caparison standing in front of a long wooden stable
 town_hall|large medieval town hall of grey stone with red tiled roofs in a cross shape, a bell tower and lit windows

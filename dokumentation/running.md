@@ -224,7 +224,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 232 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 233 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -286,12 +286,12 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 51. A graveyard holds about twenty graves.
 52. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).
 53. Raids come from the east first, then the south or north, then any side.
-54. A company keeps its order: holding it stays; on guard it goes out against the dead within 500 px of its post and comes back; attacking it goes out after the dead anywhere, then holds where it stands; sent home its soldiers go in, and ordered out again they meet at the rally point; moved, it marches there.
+54. A company keeps its order: holding it stays; on guard it goes out against the dead within 500 px of its post and comes back; attacking it stays on attack with none of the dead about, goes out after the dead anywhere, then stands where it is, still on attack; sent home its soldiers go in, and ordered out again they meet at the rally point; moved, it marches there.
 55. A company standing at its post pitches a camp at night, is fed from its kitchen tent by the haulers, and when sent home it strikes the camp; the kitchen tent is emptied and taken down.
 56. A wall across a road gets a gatehouse by itself, on the road, the way running on through it; a road along under a wall gets none.
 57. With the stand-in for the player on, a village nobody plays raises a garrison, hires a company and puts down its first raid.
 58. With no horse farm, horses brought in go to a farm until it keeps two, the rest to the hall, walking there.
-59. A war stable raises a company of at most ten raiders on horses walked over from the hall; ordered to attack they ride out against the dead at a rider's pace; the troop cannot change while it has a company; disbanded, their horses go back into the stable.
+59. A war stable raises a company of at most GARRISON_SIZE raiders (ten before 2026-11-21) on horses walked over from the hall; ordered to attack they ride out against the dead at a rider's pace; the troop cannot change while it has a company; disbanded, their horses go back into the stable.
 60. Raiders get round their stable, stop short of the dead and shoot, fall back from those who come close, and with their arrows gone each rides back to the stable for more, drawing no sword on open ground.
 61. A wall sealed against a ragged rock face: its end carried into the rock, none of it painted on rock, no gap between end and rock. A section pulled down takes only its own pixels and opens the way only there. Walls are refused over a house, across water, too short, too sharp; a second wall started near the first's end joins it exactly.
 62. A building placed flipped stands mirrored (a horse farm's barn on the other side); symmetric footprints are told apart.
@@ -426,7 +426,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 191. The trader can be sent off: not before it has come; camped, it packs up within the day, well before its time (`the_trader_can_be_sent_off`).
 192. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
 193. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
-194. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
+194. Mercenaries make camp, a kitchen tent pitched, but it asks for no food and nothing is carried to it.
+195. The dead rise at the map's edge on a 4096 map (over 1,900 px out), walk at their pace while the view is on them, and out of sight hurry into the town's reach (RAID_DISTANCE) within 300 ticks; then on to the town, setting it alight.
 
 ## Measured performance
 
