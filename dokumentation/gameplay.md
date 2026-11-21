@@ -1222,7 +1222,11 @@ where the dead come (their next raid's side) - the other side of the map: three
   a chore (see *Buildings* above), do not work, grow up in a year, then leave to make a home of
   their own. They go in dyed tunics: red, ochre, green or blue.
 - **Old age** takes villagers after five to seven years.
-- **Hunger:** four days with nothing to eat kills.
+- **Hunger:** four days with nothing to eat kills. The days without a supper count wherever the
+  villager is (since 2026-11-21, the owner's): one who cannot reach food, stuck on a mountainside,
+  starves though the stores are full. Before, hunger was counted only at a store with the town's
+  food all gone, so the stuck lived on for ever. A newcomer counts from the day after they came; a
+  guest is not counted.
 - **Tent cities** (since 2026-11-18): the homeless sleep in tents of their own ("HOMELESS TENT"
   on its card; a company's are "TENT"), two to a tent,
   six tents round a fire, on the open ground nearest the town hall, every way round looked at (since
