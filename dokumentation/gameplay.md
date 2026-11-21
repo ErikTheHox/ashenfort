@@ -828,7 +828,10 @@ lie, on average, to the hives.
 
 A farm in the forest is as good as one on open land: it chooses what to grow like any farm and
 sows its first spring, its people felling the trees in the way as they sow (they are wood for
-the village). Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
+the village). That wood is the farm's own make (since 2026-11-21, the owner): whatever it fells
+sowing, clearing for next year or closing a pen is logged day by day, and its card shows WOOD
+YESTERDAY and WOOD PAST YEAR under its statistics, and the felled logs waiting at the barn under
+MAKES, while it has felled any in the past year. Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
 the farm, except within 24 pixels of the barn, where the trees are cleared first so the farmers
 do not walk round them.
 

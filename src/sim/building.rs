@@ -3374,6 +3374,11 @@ pub struct Building {
     /// product's figure per day on its card (owner, 2026-11-21).
     #[serde(default)]
     pub made_week: Vec<(Cargo, [u32; 8])>,
+    /// A farm's wood from clearing its land - the trees felled sowing,
+    /// clearing for next year or closing a pen - each of the last YEAR_DAYS
+    /// days as `made_days` (for its card), and so far today.
+    pub cleared_days: [u32; crate::config::YEAR_DAYS as usize],
+    pub cleared_today: u32,
     /// Ticks it has been on fire (0: not burning), and what the bucket line
     /// has thrown on the fire so far.
     pub burning: u32,

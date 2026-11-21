@@ -1858,6 +1858,8 @@ impl Game {
             made_days: [0; YEAR_DAYS as usize],
             made_at_dawn: 0,
             made_week: Vec::new(),
+            cleared_days: [0; YEAR_DAYS as usize],
+            cleared_today: 0,
             burning: 0,
             quench: 0,
             fishing_at: (0.0, 0.0),
@@ -2952,6 +2954,7 @@ impl Game {
                 days.rotate_right(1);
                 days[0] = 0;
             }
+            b.cleared_days[yesterday as usize] = std::mem::take(&mut b.cleared_today);
         }
         if day.is_multiple_of(YEAR_DAYS) {
             self.year_start = [self.born + self.arrived, self.deaths()];
