@@ -641,9 +641,14 @@ pub const CLAY_SPOTS: [Spot; 4] = [
 /// A tile kiln's workshop, its round kiln at one side and the racks where
 /// the tiles dry at the other.
 const TILE_KILN: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), disc(17.0, -1.0, 7.0), rect(-15.0, 0.0, 4.5, 6.5)];
-/// A potter's workshop, its small round kiln at one side and the shelves
-/// where the pots dry at the other.
-const POTTER: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), disc(14.5, -1.0, 5.0), rect(-14.0, 0.0, 4.5, 6.0)];
+/// A potter's workshop with an open porch before it where the wheel
+/// stands, its small round kiln behind it and the shelves where the pots
+/// dry along one side (owner, 2026-11-21: unlike the tile kiln, whose kiln
+/// and racks stand at its sides). The porch is the front of the first part,
+/// so the door is at the porch's edge.
+const POTTER: [Part; 3] = [rect(0.0, 0.0, 8.5, 8.5), disc(0.0, -13.0, 5.0), rect(11.5, -2.5, 2.5, 6.0)];
+/// Where the potter's roof ends and its porch begins, from the middle.
+const POTTER_PORCH: f32 = 2.5;
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -2159,12 +2164,32 @@ impl Pose {
                     roof(2, 0.5)
                 }
             }
-            // The potter's under shingles; its small round kiln, the fire
-            // mouth in front; shelves of pots drying.
-            (Kind::Potter, 0) => gable_u(1),
+            // The potter's under shingles, and before it the porch: planks,
+            // a post at each front corner, and the wheel with clay on it.
+            // Behind, its small round kiln, the fire mouth at the back;
+            // along the side, shelves of pots drying.
+            (Kind::Potter, 0) if pv > POTTER_PORCH => {
+                let wheel = pu * pu + (pv - 5.5) * (pv - 5.5);
+                if wheel < 1.2 {
+                    M_RUST
+                } else if wheel < 5.0 {
+                    M_STONE
+                } else if pu.abs() > 7.0 && pv > 7.0 {
+                    M_FRAME
+                } else if (pu.round() as i32).rem_euclid(3) == 0 {
+                    M_FRAME
+                } else {
+                    M_LOGS
+                }
+            }
+            (Kind::Potter, 0) => {
+                // (The ridge midway between the back wall and the porch.)
+                let rv = pv + (8.5 - POTTER_PORCH) / 2.0;
+                if rv.abs() < 0.5 { M_RIDGE } else { texture(roof(1, front * rv.signum()), 1, rv.abs(), pu, 0) }
+            }
             (Kind::Potter, 1) => {
                 let r2 = pu * pu + pv * pv;
-                if pv > 2.5 && pu.abs() < 1.0 {
+                if pv < -2.5 && pu.abs() < 1.0 {
                     M_EMBER
                 } else if r2 > 14.0 {
                     M_STONE
