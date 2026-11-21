@@ -2905,6 +2905,12 @@ Answered:
 2026-11-22 00:00 UTC
 Make sure when a garison set camp it is never inside a pen of an animal farm like sheep/horses/pogs
 
+2026-11-22 00:30 UTC
+Make teh line where the trader sell seeds special, at the top, then a line to split with the rest of resources. also figure out why the trader does not set camp in the trader circle place that i built
+
+2026-11-22 00:50 UTC
+also add a button to dismiss the trader, you are done with the trade
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -2967,6 +2973,9 @@ but still stuck
 For like hunters and other building that makes stuff. dont call it logistics, call it production and needs. Make all these lists instead of grids. production per day is intresting for alot of these buildings. farms can also have per day just to make it the same, even fi the produce everything in a go. animal famrs can have per day.
 
 Answers: top section WORK; per day as the last 7 days' average; each product its own per-day figure.
+
+2026-11-21 21:54 UTC
+Figure out why logistics are not using horse drawn carriages. and list how much "hauling" jobs are wanted across the town. this list of how much is wanted will indicate to the user if he needs to build more. Hauler should list workers like any other "producing" building. also make it "storage" "logistics" just headers. make the building upgradable to hire another 4 logistics personel for gold. Also make the brewer be able to make ale from honey(the end product can stay the same) to make it simple it is not different anyway.
 
 2026-11-21 22:13 UTC
 When hovering the resources menu in the top. rename "in store" to "available" and have 2 more columns "production" "consumption" these will be averages for the past 4 days. show if the numbers are trending up/down on average over 2 days

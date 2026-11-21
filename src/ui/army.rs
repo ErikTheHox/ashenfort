@@ -39,6 +39,8 @@ pub(super) enum ArmyAct {
     /// The deal struck, or the draft cleared.
     Accept,
     Clear,
+    /// The trader sent off: done with the trade.
+    SendOff,
 }
 
 /// How a piece of a panel looks.
@@ -550,6 +552,27 @@ impl Session {
             ly += LINE;
         }
         let mut ry = top;
+        // The seeds first, apart (the owner, 2026-11-21): a crop the town
+        // cannot grow without them, once only - their names in gold, a line
+        // under them.
+        let seed = |r: &Rare| matches!(r, Rare::Seed(_));
+        for &(k, r) in rares.iter().filter(|(_, r)| seed(r)) {
+            let left = caravan.map_or(0, |cv| cv.rare.get(k).copied().unwrap_or(0));
+            let end = match deal {
+                Some(d) => Err(format!("{}/{}", d.got_rare[k], d.got_rare[k] + d.rare[k])),
+                None => Ok((self.trade_draft.rare[k], ArmyAct::Rare(k as u8, false), ArmyAct::Rare(k as u8, true), (2, k as u8))),
+            };
+            row(&mut p, bx, ry, buy_name, r.icon(), r.name(), left.to_string(), RARE_PRICE[k], end);
+            if let Some(name) = p.pieces.iter_mut().rev().find(|q| q.y == ry && q.x == bx) {
+                name.colour = art::pal::ACCENT;
+            }
+            ry += LINE;
+        }
+        if rares.iter().any(|(_, r)| seed(r)) {
+            ry += 2;
+            p.put(bx, ry, buy_w, 2, String::new(), INK, None, Look::Rule);
+            ry += 5;
+        }
         for &(k, c) in &buys {
             let g = c as usize;
             let left = caravan.map_or(0, |cv| cv.wares[k]);
@@ -560,7 +583,7 @@ impl Session {
             row(&mut p, bx, ry, buy_name, c, c.name(), left.to_string(), trader_price(g), end);
             ry += LINE;
         }
-        for &(k, r) in &rares {
+        for &(k, r) in rares.iter().filter(|(_, r)| !seed(r)) {
             let left = caravan.map_or(0, |cv| cv.rare.get(k).copied().unwrap_or(0));
             let end = match deal {
                 Some(d) => Err(format!("{}/{}", d.got_rare[k], d.got_rare[k] + d.rare[k])),
@@ -601,6 +624,10 @@ impl Session {
                 let (aw, cw) = (plank_w("ACCEPT"), plank_w("CLEAR"));
                 p.put(PANEL_PAD, y, aw, PLANK_H, "ACCEPT".to_string(), INK, can.then_some(ArmyAct::Accept), if can { Look::Plank { chosen: false } } else { Look::Off });
                 p.put(PANEL_PAD + aw + GAP, y, cw, PLANK_H, "CLEAR".to_string(), INK, (!empty).then_some(ArmyAct::Clear), if empty { Look::Off } else { Look::Plank { chosen: false } });
+                // Done with the trade: the trader sent off (the owner, 2026-11-21).
+                let off = "SEND THE TRADER OFF";
+                let can_off = caravan.is_some_and(|c| c.camped() && !c.going && c.leaves > game.clock.tick);
+                p.put(PANEL_PAD + aw + cw + 2 * GAP, y, plank_w(off), PLANK_H, off.to_string(), INK, can_off.then_some(ArmyAct::SendOff), if can_off { Look::Plank { chosen: false } } else { Look::Off });
                 y += PLANK_H;
             }
         }
@@ -718,6 +745,10 @@ impl Session {
                 self.trade_draft = TradeDraft::default();
                 Ok(())
             }
+            ArmyAct::SendOff => self.game.apply(Command::SendTraderOff).map(|()| {
+                self.trade_draft = TradeDraft::default();
+                self.say("THE TRADER PACKS UP AND LEAVES");
+            }),
             ArmyAct::Type(kind, idx) => {
                 self.typing = Some((kind, idx, String::new()));
                 self.say("TYPE THE FIGURE - ENTER SETS IT, ESCAPE LEAVES IT");

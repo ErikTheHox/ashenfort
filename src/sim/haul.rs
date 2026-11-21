@@ -295,6 +295,11 @@ impl Game {
             if self.stock(c) == 0 || stores.len() < 2 {
                 continue;
             }
+            // Horse carts are fetched one at a time: a logistics center has
+            // room for fewer than a load of them (LOGISTICS_STORE), and the
+            // carpenter's few wait in a yard - at a load each, none ever
+            // reached a center, so no horse was sent to draw one (2026-11-21).
+            let load = if c == Cargo::HorseCarts { 1 } else { load };
             let g = c as usize;
             // What each store still has to give, and what it will hold.
             let mut left: Vec<u32> = stores.iter().map(|&(s, b)| free(s, b, c)).collect();

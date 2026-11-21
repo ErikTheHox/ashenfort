@@ -3560,6 +3560,41 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     assert!(pulled[1], "with no horses, hand carts ({pulled:?})");
 }
 
+/// Horse carts waiting in a yard, as the carpenter's do, are fetched to the
+/// logistics center, and its haulers drive them (before 2026-11-21 a center,
+/// with room for fewer than a load of them, never pulled any).
+#[test]
+fn horse_carts_in_a_yard_reach_the_logistics_center() {
+    let mut game = bare_game(29);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 420.0, 256.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Woodcutter, 460.0, 300.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(5);
+    game.set_stock(Cargo::Food, 300);
+    game.set_stock(Cargo::Hay, 50);
+    game.set_stock(Cargo::Wood, 0);
+    game.put(yard, Cargo::HorseCarts, 3);
+    game.put(center, Cargo::Carts, 2);
+    game.buildings[center as usize].as_mut().unwrap().horses = 2;
+    let mut driven = false;
+    for day in 0..3 {
+        if day == 1 {
+            game.put(yard, Cargo::Wood, 200);
+        }
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            driven |= game.npcs.iter().any(|n| n.job == center && n.cart == 2);
+        }
+    }
+    let at_center = game.buildings[center as usize].as_ref().unwrap().goods[Cargo::HorseCarts as usize] + game.carts_out[1];
+    assert!(at_center > 0, "the yard's horse carts fetched to the center");
+    assert!(driven, "a hauler drives one");
+}
+
 /// A hauler (owner, 2026-11-20) has LOGISTICS_STAFF haulers of its own and
 /// no temps, filled first of all the trades: with a woodcutter's hut also
 /// wanting hands and only that many free, the haulers are hired. They stay
@@ -3592,6 +3627,35 @@ fn a_hauler_is_staffed_first_and_keeps_its_haulers() {
     let before = crew(&game, center);
     run(&mut game, DAY_TICKS);
     assert!(crew(&game, center) >= before, "kept on with nothing to carry");
+}
+
+/// A hauler upgraded for gold (owner, 2026-11-21) takes twice
+/// LOGISTICS_STAFF haulers of its own; and the most allowed there, set with
+/// - and + on its card as at any workplace, holds: those over it are let go.
+#[test]
+fn a_hauler_upgraded_takes_twice_the_haulers() {
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [140.0, 170.0, 200.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    while game.npcs.iter().filter(|n| n.adult(0)).count() < 4 * LOGISTICS_STAFF as usize {
+        game.add_settlers(2);
+    }
+    let crew = |game: &Game| game.npcs.iter().filter(|n| n.job == center).count();
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(crew(&game), LOGISTICS_STAFF as usize, "its own haulers");
+    game.coin = LOGISTICS_UPGRADE_GOLD + 5;
+    game.apply(Command::Upgrade(center)).unwrap();
+    assert_eq!(game.coin, 5, "paid for in gold");
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(crew(&game), 2 * LOGISTICS_STAFF as usize, "upgraded: twice the haulers");
+    game.apply(Command::Staff(center, Some(3))).unwrap();
+    run(&mut game, DAY_TICKS / 4);
+    assert_eq!(crew(&game), 3, "no more than the most allowed");
 }
 
 /// The center's haulers bring wood in from a yard far out all day - on foot
@@ -8492,6 +8556,63 @@ fn a_smith_makes_its_order() {
     assert_eq!((orders(&game, smith), orders(&game, fletcher)), ([0; 4], [0; 4]), "both orders made");
     let made = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().made_week.iter().find(|(g, _)| *g == c).map_or(0, |(_, d)| d.iter().sum::<u32>());
     assert!(made(smith, Cargo::Spears) >= 2 && made(smith, Cargo::Shields) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
+}
+
+/// A trading post off the trader's road - no straight drive from it to the
+/// gate - is still its ground (the owner, 2026-11-21: the trader camped by
+/// its road far out, half the posts passed by): it drives into town and on
+/// by the way to the gate, camps in the ring, and leaves again.
+#[test]
+fn a_trader_drives_through_town_to_a_post_off_its_road() {
+    let mut game = Game::new(1024, 1);
+    final_defense::headless::build_village(&mut game, 512.0, 512.0);
+    // (East of the hall, the ring further east: the trader's road comes in
+    // from the west.)
+    let post = pose(Kind::TradingPost, 662.5, 512.5, 1.0, 0.0);
+    game.place_built(post).expect("room for the post");
+    let ring = post.post_ring();
+    game.trader_day = game.clock.day();
+    let (mut camped, mut gone) = (None, false);
+    for _ in 0..12 * DAY_TICKS {
+        game.tick();
+        match game.caravan.as_ref() {
+            Some(c) if c.camped() && camped.is_none() => camped = Some((c.centre.0 - ring.0).hypot(c.centre.1 - ring.1)),
+            None if camped.is_some() => {
+                gone = true;
+                break;
+            }
+            _ => {}
+        }
+    }
+    assert!(camped.is_some_and(|d| d < 1.0), "camped in the post's ring: {camped:?} px off");
+    assert!(gone, "and left again");
+}
+
+/// Done with the trade, the trader is sent off (the owner, 2026-11-21): it
+/// packs up and leaves well before its time - not before it has come, nor
+/// while a deal is under way.
+#[test]
+fn the_trader_can_be_sent_off() {
+    let mut game = Game::with_world(World::blank(2048), 29);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Food, 3000);
+    assert!(game.apply(Command::SendTraderOff).is_err(), "no trader here yet");
+    game.trader_day = 0;
+    for _ in 0..3 * DAY_TICKS {
+        game.tick();
+        if game.caravan.as_ref().is_some_and(|c| c.camped()) {
+            break;
+        }
+    }
+    let leaves = game.caravan.as_ref().filter(|c| c.camped()).expect("the trader camped").leaves;
+    game.apply(Command::SendTraderOff).unwrap();
+    let sent = game.clock.tick;
+    while game.caravan.as_ref().is_some_and(|c| !c.going) && game.clock.tick < sent + DAY_TICKS as u64 {
+        game.tick();
+    }
+    assert!(game.caravan.as_ref().is_none_or(|c| c.going), "it packs up within the day");
+    assert!(game.clock.tick + DAY_TICKS as u64 <= leaves, "well before its time");
 }
 
 /// Mercenaries make camp at their post as any company does (owner,

@@ -194,7 +194,8 @@ impl Game {
     }
 
 
-    /// Each logistics center wants its LOGISTICS_STAFF, and temps from the
+    /// Each logistics center wants its own haulers (`Building::hauler_places`:
+    /// LOGISTICS_STAFF, twice that upgraded), and temps from the
     /// jobless: all centers together as many as half of those without work
     /// (the temps counted in, so that taking them on does not shrink the
     /// half), at most LOGISTICS_TEMPS a center, the first built first.
@@ -205,7 +206,7 @@ impl Game {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
             let t = half.min(LOGISTICS_TEMPS as u32);
             half -= t;
-            b.wanted = LOGISTICS_STAFF + t as u8;
+            b.wanted = b.hauler_places() + t as u8;
         }
     }
 
