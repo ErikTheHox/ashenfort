@@ -6279,18 +6279,18 @@ fn a_carpenter_makes_its_order_then_goes_back_to_the_town() {
     game.apply(Command::MakeOrder(carpenter, Cargo::HorseCarts, 1)).unwrap();
     assert!(game.apply(Command::MakeOrder(carpenter, Cargo::Spears, 1)).is_err(), "a carpenter's makes no spears");
     // (What is made, in order: each time an order counts down.)
-    let (mut made, mut was) = (Vec::new(), [0, 2, 1]);
+    let (mut made, mut was) = (Vec::new(), [0, 2, 1, 0]);
     for _ in 0..6 * DAY_TICKS {
         game.tick();
         let now = game.buildings[carpenter as usize].as_ref().unwrap().orders;
         made.extend((0..3).filter(|&k| now[k] < was[k]).map(|k| final_defense::sim::CARPENTRY[k]));
         was = now;
-        if now == [0; 3] {
+        if now == [0; 4] {
             break;
         }
     }
     let b = game.buildings[carpenter as usize].as_ref().unwrap();
-    assert_eq!(b.orders, [0; 3], "the order should be made: {made:?}");
+    assert_eq!(b.orders, [0; 4], "the order should be made: {made:?}");
     assert_eq!(made, vec![Cargo::Carts, Cargo::HorseCarts, Cargo::Carts], "one of each in turn");
     game.tick();
     assert_eq!(game.recipe_of(carpenter).map(|r| r.1), auto, "then back to what the town wants");
@@ -8526,4 +8526,34 @@ fn goods_flow_a_day_and_its_trend() {
     assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, -1);
     game.flow_days = days([2, 2, 2, 2]);
     assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, 0);
+}
+
+/// A weaponsmith's and an arrowsmith's take orders as a carpenter's does
+/// (owner, 2026-11-21): made whatever the garrisons want, one of each
+/// ordered good in turn, each counting down; a carpenter's good is not made
+/// there.
+#[test]
+fn a_smith_makes_its_order() {
+    let mut game = bare_game(68);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let smith = game.place_built(pose(Kind::Weaponsmith, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    let fletcher = game.place_built(pose(Kind::Arrowsmith, 340.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Iron, 40);
+    game.apply(Command::MakeOrder(smith, Cargo::Spears, 2)).unwrap();
+    game.apply(Command::MakeOrder(smith, Cargo::Shields, 1)).unwrap();
+    game.apply(Command::MakeOrder(fletcher, Cargo::Bows, 2)).unwrap();
+    assert!(game.apply(Command::MakeOrder(smith, Cargo::Barrels, 1)).is_err(), "a weaponsmith's makes no barrels");
+    let orders = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().orders;
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        if orders(&game, smith) == [0; 4] && orders(&game, fletcher) == [0; 4] {
+            break;
+        }
+    }
+    assert_eq!((orders(&game, smith), orders(&game, fletcher)), ([0; 4], [0; 4]), "both orders made");
+    let made = |i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().made_week.iter().find(|(g, _)| *g == c).map_or(0, |(_, d)| d.iter().sum::<u32>());
+    assert!(made(smith, Cargo::Spears) >= 2 && made(smith, Cargo::Shields) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
 }

@@ -284,6 +284,14 @@ impl Game {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.first) {
             b.wanted = u8::MAX;
         }
+        // So does one with an order of the player's it can make (owner,
+        // 2026-11-21: a smith's order is made though the garrisons want
+        // nothing).
+        for i in 0..self.buildings.len() {
+            if self.buildings[i].as_ref().is_some_and(|b| b.built && b.orders != [0; 4] && self.ordered_next(b).is_some()) {
+                self.buildings[i].as_mut().unwrap().wanted = u8::MAX;
+            }
+        }
     }
 
     /// The planned industries' workplaces (each of `AIMS`, and last the war
