@@ -264,6 +264,13 @@ impl Game {
         if wave >= GIANT_ALWAYS { giants.max(1) } else { giants }
     }
 
+    /// War: the dead are about, or the next raid comes within
+    /// WAR_WARNING_DAYS - the soldiers' loads then go before even a starred
+    /// site (`Game::claim_errand`).
+    pub fn at_war(&self) -> bool {
+        !self.skeletons.is_empty() || (self.raids && self.hall.is_some() && self.clock.day() + WAR_WARNING_DAYS >= self.raid_day(self.raids_sent))
+    }
+
     /// The day raid `n` comes (the first is raid 0): the first RAIDS_SLOW
     /// RAID_DAYS apart, those after RAID_DAYS_LATER.
     pub fn raid_day(&self, n: u32) -> u32 {

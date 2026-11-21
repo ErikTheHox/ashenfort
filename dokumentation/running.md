@@ -395,6 +395,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 167. Hunters and foragers do not stack: no hut works beyond 250 px (`WOODS_REACH`); three side by side make at most 2.2 times one (about 1.25 hunting, 1.7 gathering; 2.7 before 2026-11-20); one with no woods round it makes under a tenth of one by the woods (nothing).
 168. Stores full of wood, logs waiting at the forester's hut: a new barn or yard is marked by the hut.
 169. Free hands at the hall with no tree in its reach walk to a forester's hut with trees in reach and fell there, three or more at once.
+170. Soldiers' loads go before civil ones: a free hand takes a tower's arrows before the wood for a nearer fire pit that has run out.
 
 ## Measured performance
 

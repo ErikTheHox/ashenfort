@@ -2634,6 +2634,17 @@ Hunter shall have lower output on farmlands, gras lands, city areas
 2026-11-20 20:58 UTC
 smae for gatherers
 
+== Session cceac610 (2026-11-21) ==
+
+2026-11-20 23:30 UTC
+pull latest version. statistics in the haulder building on how well they perform, iof the fail to give resoruces to a building. this can be crusial if we need more of them. tell me how we can do this!
+
+2026-11-20 23:45 UTC
+if red, build another logistic center. logistic center, will need prioritszation for military and other thins giving it values, be ope non thisplan what yo thing will be the best plna for civil use / militayr use
+
+2026-11-21 09:49 UTC
+soldiers / there storages are always more "weighted" or prioritized than normal civil things. when there is war it is even more weighted toward them
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

@@ -2157,6 +2157,36 @@ fn haulers_weigh_need_against_the_walk() {
     assert!(game.haul_worth(&load(further, 30), at, 3 * cap) > game.haul_worth(&load(further, 30), at, cap), "a cart carries more of it");
 }
 
+/// Soldiers' loads go before civil ones (owner, 2026-11-21): a free hand
+/// takes the arrows for a tower before the wood for a fire pit that has run
+/// out, though the fire pit is nearer.
+#[test]
+fn soldiers_loads_go_before_civil_ones() {
+    let first_drop = |tower: bool| {
+        let mut game = bare_game(84);
+        let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::House, 180.0, 300.0, 0.0, -1.0)).unwrap();
+        let pit = game.place_built(pose(Kind::FirePit, 300.0, 290.0, 0.0, 1.0)).unwrap();
+        let t = if tower { game.place_built(pose(Kind::Tower, 256.0, 420.0, 0.0, -1.0)).unwrap() } else { u16::MAX };
+        game.put(hall, Cargo::Wood, 60);
+        game.put(hall, Cargo::Arrows, 60);
+        game.add_settlers(1);
+        game.settlers_due = -1_000.0;
+        game.set_stock(Cargo::Food, 1_000);
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            if let Some(n) = game.npcs.iter().find(|n| n.drop != u16::MAX) {
+                return (n.drop, pit, t);
+            }
+        }
+        panic!("nobody took a load");
+    };
+    let (drop, pit, _) = first_drop(false);
+    assert_eq!(drop, pit, "without a tower, the fire pit's wood");
+    let (drop, _, tower) = first_drop(true);
+    assert_eq!(drop, tower, "with one, the tower's arrows first");
+}
+
 /// Raids grow with the town and with every raid, without end; the
 /// newcomers making up their minds to come grow with the town too.
 #[test]

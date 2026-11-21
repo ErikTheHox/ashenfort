@@ -1288,6 +1288,13 @@ the temp code finds no room; `settle` founds one for every `LOGISTICS_PEOPLE` (8
 workplace, then urgent, then the rest), the load with the highest `Game::haul_worth` - what the
 hauler can carry of it over its walk to the store and on, plus `HAUL_WALK` - not the nearest.
 
+**Soldiers' loads first** (2026-11-21): before any of those tiers, `claim_errand` takes a load
+into a soldiers' building or store (`Kind::is_military`: armory, arrow supply, tower, ballista,
+garrisons, field camp, war stable, wood pile, horse pen) - one out of the good first, then by
+`haul_worth`. In peace a starred site still comes before it; in war (`Game::at_war`: dead about,
+or the next raid within `WAR_WARNING_DAYS`) the soldiers' load goes before the star too. An
+errand already taken is finished, not dropped. The villager note says it (`Errand::Military`).
+
 **Soldiers' food** (2026-11-20): garrisons and kitchen tents keep every kind in `npc::MEALS`
 (`Kind::store_room`); `plan_hauls` fills them by their food altogether, from the store holding
 most of any one kind, as it does a store among houses.

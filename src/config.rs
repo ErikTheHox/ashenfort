@@ -525,6 +525,9 @@ pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 8, 60);
 /// always, first in the work order, never let go for want of work; no temps
 /// (LOGISTICS_TEMPS; until then 2 staff and up to 4 temps from the jobless).
 pub const LOGISTICS_STAFF: u8 = 4;
+/// War is on from this many days before a raid (`Game::at_war`): the
+/// soldiers' stores are filled first.
+pub const WAR_WARNING_DAYS: u32 = 1;
 pub const LOGISTICS_TEMPS: u8 = 0;
 pub const LOGISTICS_PEOPLE: usize = 80;
 pub const HORSE_PEOPLE: usize = 70;
