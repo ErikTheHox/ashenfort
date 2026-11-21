@@ -2747,6 +2747,9 @@ Wehn i click save, make some annoncment it saved now i am unsure, a popup game i
 2026-11-21 21:15 UTC
 Make the foreser require 20wood
 
+2026-11-21 21:22 UTC
+Introduce thunder sounds when the lightning hits
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -2851,6 +2854,9 @@ If i click on available workers in the top menu i want to get the menu for work 
 
 2026-11-21 20:45 UTC
 i mean i want it to open when i click it
+
+2026-11-21 22:00 UTC
+Check ouy why the blueprint of the brewery changes sizes of on building when moved around. fix it, any bluprint should be static
 
 == Session cceac610 (2026-11-21) ==
 
@@ -3163,3 +3169,4 @@ increase the starting wood by 100
 2026-11-21 20:14 UTC  PR #269: Buildings on the minimap, faint; the town hall a gold ring
 2026-11-21 20:19 UTC  PR #271: Save says so: a "GAME SAVED" box with an OK button
 2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
+2026-11-21 21:21 UTC  PR #276: Forester costs 20 wood

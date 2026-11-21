@@ -42,6 +42,8 @@ fn file_of(noise: Noise) -> &'static str {
         Noise::Smash => "smash",
         Noise::Alight => "alight",
         Noise::Finished => "finished",
+        Noise::Thunder => "thunder",
+        Noise::Strike => "strike",
     }
 }
 
@@ -49,6 +51,8 @@ fn file_of(noise: Noise) -> &'static str {
 const SAME_AT_ONCE: usize = 3;
 /// And at most this many sounds started in a frame.
 const AT_ONCE: usize = 8;
+/// A storm's distant thunder under the other sounds; a strike near the village at full.
+const THUNDER_DB: f32 = -8.0;
 
 /// How a sound noted at (x, y) is heard with the camera where it is: its
 /// loudness in decibels and its panning (-1 left to 1 right), or None off
@@ -428,6 +432,7 @@ impl Audio {
                 continue;
             }
             let Some((db, pan)) = heard_as(&h, cam, fw, fh, view) else { continue };
+            let db = if h.noise == Noise::Thunder { db + THUNDER_DB } else { db };
             if self.play(file_of(h.noise), db, pan) {
                 started.push(h.noise);
             }

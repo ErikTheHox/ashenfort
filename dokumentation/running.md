@@ -410,6 +410,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 177. The available workers in the top bar, clicked, open the town screen with its work order; clicked again, close it (`tests/menus.rs`).
 178. A mine's card ring tells the truth: with one miner it comes round to full just as a unit is dug, and starts again; a charcoal kiln's stands at a quarter a day into its four-day burn.
 179. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
+180. Thunder follows a storm's flashes, and a ground strike is heard once, as the strike's crack (`thunder_follows_lightning`).
+181. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
 
 ## Measured performance
 
