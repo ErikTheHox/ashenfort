@@ -4519,16 +4519,20 @@ fn a_company_keeps_its_order() {
     game.apply(Command::Order(c, Order::Guard)).unwrap();
     run(&mut game, 600);
     assert!(game.soldiers.iter().all(|s| s.duty == Duty::Line && (s.x - 900.0).hypot(s.y - 1024.0) < 20.0), "called out, they meet at the rally point");
-    // Attack: anywhere; then they hold where they stand.
+    // Attack: ordered with none of the dead about, it stays an attack;
+    // then out against them anywhere; none left, they stand where they
+    // are, still on attack.
     let (mut game, c) = setup();
     game.apply(Command::Order(c, Order::Attack)).unwrap();
+    run(&mut game, 100);
+    assert_eq!(game.companies[0].order, Order::Attack, "no dead about: still on attack");
     dead(&mut game, 1700.0);
     run(&mut game, 300);
     assert!(anchor(&game).0 > 950.0, "attack: out against the dead anywhere");
     game.skeletons.clear();
     run(&mut game, 20);
     let co = &game.companies[0];
-    assert!(co.order == Order::Hold && (co.post.0 - co.anchor.0).abs() < 1.0 && co.post.0 > 950.0, "none left: they hold where they stand");
+    assert!(co.order == Order::Attack && (co.post.0 - co.anchor.0).abs() < 1.0 && co.post.0 > 950.0, "none left: they stand where they are, still on attack");
     // Moved: to the point given.
     game.apply(Command::Move(c, (800.0, 1100.0))).unwrap();
     run(&mut game, 600);

@@ -87,7 +87,7 @@ pub enum Order {
     /// GUARD_REACH of it, then back.
     Guard,
     /// Out after the nearest of the dead anywhere on the map, then the next;
-    /// when none are left, hold where it stands.
+    /// while there are none, it stands where it is, still on attack.
     Attack,
 }
 
@@ -1612,10 +1612,13 @@ impl Game {
                     Order::Attack => self.quarry(f32::MAX, anchor, shoots),
                 }
             };
-            // None left to attack: they hold where they stand.
+            // None to attack: they stand where they are, still on attack -
+            // out after the next of the dead to come (the owner, 2026-11-21:
+            // before, they were put on hold, so an attack ordered with none
+            // of the dead about turned to hold at once).
             if out && order == Order::Attack && target.is_none() {
                 let c = &mut self.companies[k];
-                (c.order, c.post) = (Order::Hold, c.anchor);
+                c.post = c.anchor;
             }
             // Holding, or none in reach: the dead come to them, or not at all.
             let target = target.or_else(|| self.quarry(BOW_RANGE, anchor, shoots));

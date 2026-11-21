@@ -72,8 +72,10 @@ other castle-building games; the rules are our own.
     themselves against the dead anywhere within 500 px of any building of the town (sites too),
     the nearest first, from home or from their post; when none are left they ride back to their
     post. Those further out are left alone.
-  - `ATTACK` - out after the nearest of the dead anywhere on the map, then the next, until none
-    are left; then hold where it stands.
+  - `ATTACK` - out after the nearest of the dead anywhere on the map, then the next; while none
+    are about it stands where it is, still on attack, and goes out after the next to come
+    (since 2026-11-21, the owner's: before, with none left it was put on `HOLD` - so `ATTACK`
+    pressed with none of the dead on the map turned to `HOLD` at once).
   - **Moving** (no button): with the company picked, right-click the map - it marches there and
     keeps its order there (an attack is called off: it holds there), facing the way it came.
     Or hold the right button and drag, Total War style: the line drawn is its new front. It
