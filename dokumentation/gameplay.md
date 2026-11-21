@@ -258,18 +258,23 @@ leatherworker). Pulling down the last of what a building needs locks it again.
 
 | Building | Needs one of |
 |---|---|
-| Horse farm | hay cutter |
+| Stone, coal and iron mines, charcoal burner, clay pit | forester (the industry starts with one, 2026-11-21) |
+| Horse farm | forester, and a hay cutter |
 | Mill | farm |
 | Bakery | mill |
 | Brewery | farm |
 | Tavern | brewery |
-| Smelter | iron mine, and a coal mine or charcoal burner |
-| Smithy, weaponsmith | smelter |
+| Pig farm | farm |
+| Smelter | forester, iron mine, and a coal mine or charcoal burner |
+| Smithy | forester, and a smelter |
+| Weaponsmith | smelter |
 | Arrowsmith, carpenter | forester |
-| Tannery | hunter's lodge, sheep farm or pig farm |
+| Armory | weaponsmith |
+| Arrow supply | arrowsmith |
+| Tannery | forester, and a hunter's lodge, sheep farm or pig farm |
 | Leatherworker | tannery |
-| Weaver | farm or sheep farm |
-| Tile kiln, potter | clay pit |
+| Weaver | forester, and a farm or sheep farm |
+| Tile kiln, potter | forester, and a clay pit |
 
 Everything else is open from the start.
 

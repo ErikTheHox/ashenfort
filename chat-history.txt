@@ -2562,6 +2562,9 @@ Answered:
   Hauler cost: Logistics 50 wood
   Site card: Left / total (Recommended)
 
+2026-11-21 18:57 UTC
+Make the rain effect on water slower, make the wind move slower i mean, dont have it depend on game speed
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2786,6 +2789,9 @@ soldiers / there storages are always more "weighted" or prioritized than normal 
 
 2026-11-21 10:20 UTC
 /goal now run long game test, test balanse and optimze the game. key test soldiers not starving or running out of arrows for up to 80 days
+
+2026-11-21 18:51 UTC
+Now make it so that the first building the must be built in the "industry" part is the "woodcut" to force people to build it. FOr "armory" and "Arrow supply" these can only be built after first weapon or arrow producer. Make pig farm requrire a farm to been built.
 
 == What came of it: pull requests merged into main ==
 
@@ -3037,4 +3043,5 @@ soldiers / there storages are always more "weighted" or prioritized than normal 
 2026-11-21 08:15 UTC  PR #250: Hauler costs 50 wood; site card shows left of total
 2026-11-21 10:06 UTC  PR #252: Soldiers' loads before civil ones (in war before a starred site too); soldiers reach a spot built over
 2026-11-21 12:16 UTC  PR #254: Long check: soldiers fed and armed for 80 days (refill without a camp, garrisons keep their kit, soldiers eat before households, war workshops staffed first); flow fields 29% faster
-2026-11-21 13:14 UTC  PR #257: Build locks: industry needs a forester; armory, arrow supply and pig farm need their makers
+2026-11-21 19:10 UTC  PR #257: Build locks: industry needs a forester; armory, arrow supply and pig farm need their makers
+2026-11-21 19:11 UTC  PR #259: Rain bands at the wind's pace in real time, a third as fast
