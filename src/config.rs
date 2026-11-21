@@ -538,6 +538,9 @@ pub const LOGISTICS_STORE: (u32, u32, u32) = (12, 8, 60);
 /// always, first in the work order, never let go for want of work; no temps
 /// (LOGISTICS_TEMPS; until then 2 staff and up to 4 temps from the jobless).
 pub const LOGISTICS_STAFF: u8 = 4;
+/// War is on from this many days before a raid (`Game::at_war`): the
+/// soldiers' stores are filled first.
+pub const WAR_WARNING_DAYS: u32 = 1;
 pub const LOGISTICS_TEMPS: u8 = 0;
 pub const LOGISTICS_PEOPLE: usize = 80;
 pub const HORSE_PEOPLE: usize = 70;
@@ -805,6 +808,11 @@ pub const ARMOUR_AFTER_WEAPONS: u32 = 10;
 /// carries up to ARROWS_CARRIED arrows.
 pub const GARRISON_SIZE: u32 = 60;
 pub const ARROWS_CARRIED: u32 = 60;
+/// The arrowsmiths keep this many quivers' worth in store for every bowman
+/// (`Game::arm_wants`). (One: in a long game, with a raid every two days,
+/// the town ran out and a third of its bowmen stood with empty quivers;
+/// 2026-11-21.)
+pub const QUIVERS_IN_STORE: u32 = 3;
 /// Each garrison with room enlists a grown villager every RECRUIT_TICKS,
 /// while its kit is in store - never more than one in SOLDIER_SHARE of the
 /// grown people. A soldier costs no gold (since 2026-11-19: they eat, use up

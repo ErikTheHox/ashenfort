@@ -2067,6 +2067,10 @@ fn crows_fly_over_walls_and_fall_only_to_shots() {
     for s in game.soldiers.iter_mut() {
         (s.arrows, s.iron_arrows) = (0, 0);
     }
+    // (And none in store: bowmen with a store to refill at go for more.)
+    for c in Cargo::QUIVER {
+        game.set_stock(c, 0);
+    }
     // Over the wall, 150 px north of it, as a bird flies.
     let mut crow = Skeleton::new(0, 400.0, 150.0, DeadKind::Crow);
     crow.hp = 200;
@@ -2231,6 +2235,142 @@ fn haulers_weigh_need_against_the_walk() {
     assert!(game.haul_worth(&load(near, 10), at, cap) > game.haul_worth(&load(further, 10), at, cap), "the same wanted: the nearer");
     assert!(game.haul_worth(&load(near, 5), at, cap) > game.haul_worth(&load(far, 10), at, cap), "five near before ten far off");
     assert!(game.haul_worth(&load(further, 30), at, 3 * cap) > game.haul_worth(&load(further, 30), at, cap), "a cart carries more of it");
+}
+
+/// Soldiers' loads go before civil ones (owner, 2026-11-21): a free hand
+/// takes the arrows for a tower before the wood for a fire pit that has run
+/// out, though the fire pit is nearer.
+#[test]
+fn soldiers_loads_go_before_civil_ones() {
+    let first_drop = |tower: bool| {
+        let mut game = bare_game(84);
+        let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::House, 180.0, 300.0, 0.0, -1.0)).unwrap();
+        let pit = game.place_built(pose(Kind::FirePit, 300.0, 290.0, 0.0, 1.0)).unwrap();
+        let t = if tower { game.place_built(pose(Kind::Tower, 256.0, 420.0, 0.0, -1.0)).unwrap() } else { u16::MAX };
+        game.put(hall, Cargo::Wood, 60);
+        game.put(hall, Cargo::Arrows, 60);
+        game.add_settlers(1);
+        game.settlers_due = -1_000.0;
+        game.set_stock(Cargo::Food, 1_000);
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            if let Some(n) = game.npcs.iter().find(|n| n.drop != u16::MAX) {
+                return (n.drop, pit, t);
+            }
+        }
+        panic!("nobody took a load");
+    };
+    let (drop, pit, _) = first_drop(false);
+    assert_eq!(drop, pit, "without a tower, the fire pit's wood");
+    let (drop, _, tower) = first_drop(true);
+    assert_eq!(drop, tower, "with one, the tower's arrows first");
+}
+
+/// A bowman out with a company that has no camp, their quiver empty, goes
+/// for arrows to their garrison - or an arrow supply once it has none - and
+/// comes back with some (2026-11-21:
+/// only a camp's kitchen tent refilled them, and in a long game half the
+/// bowmen on guard stood with empty quivers beside a town full of arrows;
+/// a camp pitched by then has none in its kitchen tent).
+#[test]
+fn bowmen_on_guard_fetch_arrows_when_out() {
+    let mut game = bare_game(85);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let a = game.place_built(pose(Kind::Archery, 200.0, 330.0, 1.0, 0.0)).unwrap();
+    let supply = game.place_built(pose(Kind::ArrowSupply, 330.0, 250.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(12);
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 2_000);
+    game.put(a, Cargo::Bows, 10);
+    game.put(a, Cargo::Arrows, 40);
+    game.coin = 9_000;
+    game.apply(Command::Hire(a, 5)).unwrap();
+    // (More at an arrow supply, for when the garrison has run out.)
+    game.put(supply, Cargo::Arrows, 30);
+    // (By day, so no camp goes up for the night.)
+    run(&mut game, 600);
+    while game.clock.day_frac() < 0.3 || game.clock.day_frac() > 0.31 {
+        game.tick();
+    }
+    let id = game.companies[0].id;
+    game.apply(Command::Move(id, (330.0, 330.0))).unwrap();
+    run(&mut game, 1_200);
+    assert_eq!(game.soldiers.len(), 5, "five bowmen out");
+    for s in game.soldiers.iter_mut() {
+        s.arrows = 0;
+        s.iron_arrows = 0;
+    }
+    run(&mut game, 1_200);
+    let empty = game.soldiers.iter().filter(|s| s.arrows == 0).count();
+    assert_eq!(empty, 0, "all five went for arrows and have some");
+}
+
+/// Soldiers eat before households (owner, 2026-11-21): with the stores
+/// empty of food, a garrison's soldiers are fed from the houses' pantries
+/// rather than starve beside them.
+#[test]
+fn soldiers_eat_from_pantries_when_the_stores_are_empty() {
+    let mut game = bare_game(86);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let a = game.place_built(pose(Kind::Archery, 200.0, 330.0, 1.0, 0.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 330.0, 300.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(12);
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    game.put(a, Cargo::Bows, 10);
+    game.put(a, Cargo::Arrows, 20);
+    game.coin = 9_000;
+    game.apply(Command::Hire(a, 5)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.soldiers.len(), 5, "five bowmen");
+    // Every meal out of the stores and the garrison; a pantry's worth in the house.
+    for c in final_defense::sim::npc::MEALS {
+        game.set_stock(c, 0);
+    }
+    game.buildings[house as usize].as_mut().unwrap().goods[Cargo::Bread as usize] = 40;
+    run(&mut game, 2 * DAY_TICKS);
+    let most = game.soldiers.iter().map(|s| s.hunger).max().unwrap_or(9);
+    assert_eq!(most, 0, "fed from the pantry, two midnights on");
+    assert!(game.buildings[house as usize].as_ref().unwrap().goods[Cargo::Bread as usize] < 40, "the pantry gave them their bread");
+}
+
+/// In war the war workshops are staffed first (owner, 2026-11-21): with too
+/// few hands for every workplace, an arrowsmith gets all its places once the
+/// dead are about, and fewer in peace.
+#[test]
+fn in_war_the_arrowsmiths_are_staffed_first() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let wanted = |war: bool| {
+        let mut game = bare_game(87);
+        game.raids = false;
+        game.place_built(pose(Kind::TownHall, 256.0, 160.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::Archery, 150.0, 300.0, 1.0, 0.0)).unwrap();
+        let smith = game.place_built(pose(Kind::Arrowsmith, 360.0, 300.0, -1.0, 0.0)).unwrap();
+        for (k, x) in [140.0, 180.0, 220.0].into_iter().enumerate() {
+            game.place_built(pose(Kind::House, x, 420.0, 0.0, if k % 2 == 0 { 1.0 } else { -1.0 })).unwrap();
+        }
+        for (kind, x, y) in [(Kind::Woodcutter, 420.0, 160.0), (Kind::Forager, 100.0, 160.0), (Kind::Hunter, 420.0, 440.0)] {
+            let _ = game.place_built(pose(kind, x, y, 0.0, 1.0));
+        }
+        game.add_settlers(40);
+        only_the_housed(&mut game);
+        game.set_stock(Cargo::Food, 0);
+        game.set_stock(Cargo::Wood, 0);
+        game.set_stock(Cargo::Stone, 0);
+        game.put(smith, Cargo::Wood, 10);
+        if war {
+            game.skeletons.push(Skeleton::new(0, 500.0, 500.0, DeadKind::Skeleton));
+            game.skeletons[0].wait = u16::MAX;
+        }
+        run(&mut game, 200);
+        let b = game.buildings[smith as usize].as_ref().unwrap();
+        (b.wanted, b.kind().jobs())
+    };
+    let (peace, jobs) = wanted(false);
+    let (war, _) = wanted(true);
+    assert_eq!(war, jobs, "in war, all its places");
+    assert!(peace < jobs, "in peace fewer, by the plan: {peace} of {jobs}");
 }
 
 /// Raids grow with the town and with every raid, without end; the
@@ -6274,7 +6414,16 @@ fn soldiers_are_not_lost_among_houses() {
     let mut jumps = Vec::new();
     for (to, name) in [((560.0, 520.0), "beyond the village"), ((395.0, 505.0), "in its midst"), ((250.0, 520.0), "back out")] {
         game.apply(Command::Move(spears, to)).unwrap();
-        for _ in 0..2_400 {
+        // (Soldiers' loads go first, so a camp pitched on the way is up by
+        // nightfall and the company turns in: it is woken by day and given
+        // time to take its places again.)
+        let mut awake = 0;
+        for t in 0.. {
+            if t >= 2_400 && awake >= 600 {
+                break;
+            }
+            awake = if game.soldiers.iter().any(|s| s.duty == Duty::Asleep) { 0 } else { awake + 1 };
+            assert!(t < 2_400 + DAY_TICKS, "{name}: the company never woke");
             game.tick();
             for s in game.soldiers.iter().filter(|s| s.visible()) {
                 if let Some(&(x, y)) = seen.get(&s.id)
@@ -6632,43 +6781,6 @@ fn a_camp_is_struck_before_the_company_moves() {
         game.tick();
     }
     assert!(game.war_camps.is_empty(), "no camp with the dead in reach");
-}
-
-/// Bowmen out of arrows get more from their camp's kitchen tent, and never
-/// walk off to a store elsewhere.
-#[test]
-fn bowmen_take_arrows_only_from_their_camp() {
-    use final_defense::sim::dead::{DeadKind, Prey, Skeleton};
-    use final_defense::sim::war::Duty;
-    let mut game = Game::with_world(World::blank(1024), 96);
-    game.autonomy = false;
-    game.camping = false;
-    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
-    game.place_built(pose(Kind::TownHall, 400.0, 512.0, 0.0, 1.0)).unwrap();
-    for y in [450.0, 480.0, 550.0, 580.0] {
-        game.place_built(pose(Kind::House, 340.0, y, 1.0, 0.0)).unwrap();
-    }
-    let g = game.place_built(pose(Kind::Archery, 480.0, 512.0, -1.0, 0.0)).unwrap();
-    let supply = game.place_built(pose(Kind::ArrowSupply, 620.0, 560.0, 0.0, -1.0)).unwrap();
-    game.add_settlers(16);
-    game.set_stock(Cargo::Food, 2_000);
-    for c in [Cargo::Bows, Cargo::Arrows] {
-        game.put(g, c, 20);
-    }
-    game.put(supply, Cargo::Arrows, 20);
-    game.coin = 2_000;
-    game.apply(Command::Rally(g, Some((640.0, 512.0)))).unwrap();
-    game.apply(Command::Hire(g, 5)).unwrap();
-    run(&mut game, DAY_TICKS / 3);
-    for s in game.soldiers.iter_mut() {
-        (s.arrows, s.iron_arrows) = (0, 0);
-    }
-    for _ in 0..600 {
-        game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 0, x: 700.0, y: 512.0, hp: 99, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0) });
-        game.tick();
-        assert!(game.soldiers.iter().all(|s| s.duty != Duty::Refill), "no bowman walks off to the arrow supply");
-    }
 }
 
 /// A company posted on a wall comes down at night and camps on the wall's

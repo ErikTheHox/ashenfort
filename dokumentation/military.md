@@ -16,7 +16,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Building | Makes or holds |
 |---|---|
 | Weaponsmith | Spears (1 iron + 1 wood), shields (2 wood), iron armour (2 iron + 1 coal); swords later (2 iron + 1 coal) |
-| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
+| Arrowsmith | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every place in the bowmen's garrisons (`QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
@@ -130,12 +130,18 @@ other castle-building games; the rules are our own.
         had to hold three loads of one kind before it gave any, and companies starved beside a
         town's thinly spread food). Soldiers out there live
         on it - a meal a day (with no meal there, one from their own garrison's store, else
-        from the nearest store in town that has one - since 2026-11-19, after a raider company
+        from the nearest store in town that has one, else a market's stall, else a house's pantry:
+        soldiers eat before households, 2026-11-21 - since 2026-11-19, after a raider company
         whose tent and stable the haulers left without food starved beside full stores; no
         drink since 2026-11-20, when water starved whole companies beside full kitchen tents
         while villagers needed none), or they go hungry, and starve after four days - and
-        riders' horses eat its hay. It is the only place a bowman out with the company refills
-        their quiver: they never walk off to a store elsewhere.
+        riders' horses eat its hay. It is the only place a bowman out with a camp refills their
+        quiver. A company with no camp has its bowmen walk for arrows, once their quiver is empty,
+        to their own garrison, else the nearest store holding some (2026-11-21: with nowhere to
+        refill, half the bowmen on guard in a long game stood with empty quivers beside a town
+        holding 160 arrows). A garrison's, a tower's or a camp's kit is its own soldiers' and is
+        never hauled off to another soldiers' store but a camp's kitchen tent; the armory and arrow
+        supply give to them all.
       - The **wood pile** keeps 10 wood (a hauler's load). Each fire burns one a night, lit when
         the soldiers turn in.
       - A company with riders also gets a **horse pen** beside the kitchen tent for every 12 of

@@ -161,3 +161,14 @@ rows in a table (lie 1 carried further) are next.
   the newcomers need. Built after the performance phases 2 and 3.
   The check against it (the owner, 2026-11-18): **while too many of the dead are near the town,
   no newcomers come** - a town that cannot hold its ground dies a slow, painful death.
+
+## The long check (2026-11-21)
+
+An 80-day `winter` run on the 16,384 px map (about 250 people) costs about 1.3 ms a tick
+headless, nearly all of it waiting for the two map-wide fields (`far` and `dead_far`, about 2.2 s
+each, every `FAR_REFRESH_TICKS`): headless runs install fields at a fixed tick, waiting for them.
+The game does not wait, but the fields still keep a core busy. The villagers' own work at that
+size is about 0.1 ms a tick. `build_field` now works on a copy of the window's costs with a border
+of shut cells, so a neighbour is a fixed step away (no bounds checks, no division): a map-wide
+field on a 4,096-cell grid went from 0.65 s to 0.45 s, the same field cell for cell
+(`tests/field_speed.rs`).

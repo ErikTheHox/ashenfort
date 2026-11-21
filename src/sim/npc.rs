@@ -605,7 +605,9 @@ impl Game {
             deep_snow: self.clock.snow() > 0.5,
             road: self.npcs.iter().filter(|m| m.party > 0 && matches!(m.state, State::Arrive | State::Leave) && self.far_from_town(m)).map(|m| (m.party, m.x, m.y)).collect(),
         };
-        self.pantry_spare = self.edible() > self.npcs.len() as u32 * PANTRY_DAYS;
+        // (The soldiers count too: they eat from the stores, and before
+        // households - 2026-11-21.)
+        self.pantry_spare = self.edible() > (self.npcs.len() + self.soldiers.len()) as u32 * PANTRY_DAYS;
         // By day, a spot chosen for a camp nobody came to is forgotten.
         if now.t >= now.wake && now.t < now.sleep - CAMP_LOOK {
             self.camps.retain(|c| c.people > 0);
@@ -2171,6 +2173,16 @@ impl Game {
         if let Some((to, load)) = star {
             (best, best_d, haul, why) = (to, -1.0, load, super::explain::Errand::Star);
         }
+        // A load into a soldiers' store goes before any civil work - the
+        // ones out of it first - and in war before a starred site too (the
+        // owner, 2026-11-21).
+        let worth = |h: &Haul| self.haul_worth(h, (n.x, n.y), n.capacity());
+        if loads && (best == NONE || self.at_war()) {
+            let military = |h: &&Haul| h.loads > 0 && self.kind_of(h.to).is_some_and(|k| k.is_military());
+            if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| military(h)).max_by(|a, b| a.1.urgent.cmp(&b.1.urgent).then(worth(a.1).total_cmp(&worth(b.1)))) {
+                (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::Military);
+            }
+        }
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         // A crew with nothing to do carries out what its own workplace has
         // made before it looks for other work.
@@ -2184,7 +2196,6 @@ impl Game {
         // 2026-11-20): what this hauler can carry of it, over the way to the
         // store and on to where it goes - ten wood a little further beats
         // one wood near.
-        let worth = |h: &Haul| self.haul_worth(h, (n.x, n.y), n.capacity());
         if best == NONE && loads {
             // (A house's site counts as any other: a far one waited a whole
             // day for its wood while nearer loads went first, 2026-11-20.)

@@ -1059,6 +1059,12 @@ impl Kind {
         matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::TradingPost | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
     }
 
+    /// The soldiers' buildings and their stores: loads into them go before
+    /// any civil load (`Game::claim_errand`).
+    pub fn is_military(self) -> bool {
+        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Archery | Kind::Barracks | Kind::Swordsmen | Kind::FieldCamp | Kind::WarStable | Kind::WoodPile | Kind::HorsePen)
+    }
+
 
     /// How much of a good one store of this kind holds (none, if it is no
     /// store or does not take that good).
@@ -2372,7 +2378,7 @@ impl Pose {
             if !river {
                 reason = Some("A DRAIN MILL MUST STAND BY THE RIVER");
             } else if !marsh {
-                reason = Some("NO MARSH HERE TO DRAIN");
+                reason = Some("NO WET AREA HERE TO DRAIN");
             }
         }
         // A tavern's yard, a trading post's ring: clear of anything built.

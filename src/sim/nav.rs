@@ -394,23 +394,39 @@ impl Field {
 
 /// Dijkstra outward from `goal` over the cost grid (Dial's bucket queue: step
 /// costs are small integers). `radius` limits the field to a window of cells.
+///
+/// (Worked on a copy of the window's costs with a border of shut cells round
+/// it, so a neighbour is a fixed step away in the array - no bounds to check
+/// and no division per cell; the same directions as before, cell for cell,
+/// 2026-11-21: `tests/field_speed.rs`.)
 pub fn build_field(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<usize>) -> Field {
     let (x0, y0, x1, y1) = match radius {
         Some(r) => (goal.0.saturating_sub(r), goal.1.saturating_sub(r), (goal.0 + r + 1).min(n), (goal.1 + r + 1).min(n)),
         None => (0, 0, n, n),
     };
     let (w, h) = (x1 - x0, y1 - y0);
-    let mut dir = vec![DIR_NONE; w * h];
     if cost[goal.1 * n + goal.0] == 0 {
-        return Field { x0, y0, w, h, dir };
+        return Field { x0, y0, w, h, dir: vec![DIR_NONE; w * h] };
     }
+    // The window padded by a shut cell each side.
+    let pw = w + 2;
+    let mut local = vec![0u8; pw * (h + 2)];
+    for ly in 0..h {
+        let row = (ly + y0) * n + x0;
+        local[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w].copy_from_slice(&cost[row..row + w]);
+    }
+    // Each way's step, and its two parts (for the corners it passes).
+    let across: [isize; 8] = DIRS.map(|(dx, _)| dx as isize);
+    let down: [isize; 8] = DIRS.map(|(_, dy)| dy as isize * pw as isize);
+    let step: [isize; 8] = std::array::from_fn(|k| across[k] + down[k]);
+    let mut pdir = vec![DIR_NONE; local.len()];
+    let mut dist = vec![u32::MAX; local.len()];
     // The largest step is (255 + 255) * 7 < BUCKETS, so a circular array suffices.
     const BUCKETS: usize = 4096;
     let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); BUCKETS];
-    let mut dist = vec![u32::MAX; w * h];
-    let g = (goal.1 - y0) * w + (goal.0 - x0);
+    let g = (goal.1 - y0 + 1) * pw + (goal.0 - x0 + 1);
     dist[g] = 0;
-    dir[g] = DIR_GOAL;
+    pdir[g] = DIR_GOAL;
     buckets[0].push(g as u32);
     let mut queued = 1usize;
     let mut d = 0u32;
@@ -423,29 +439,22 @@ pub fn build_field(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<u
             if dist[i] != d {
                 continue;
             }
-            let (lx, ly) = (i % w, i / w);
-            let (gx, gy) = (lx + x0, ly + y0);
-            let c0 = cost[gy * n + gx] as u32;
-            for (k, &(dx, dy)) in DIRS.iter().enumerate() {
-                let (nx, ny) = (lx as i32 + dx, ly as i32 + dy);
-                if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
-                    continue;
-                }
-                let (ngx, ngy) = (nx as usize + x0, ny as usize + y0);
-                let c1 = cost[ngy * n + ngx] as u32;
+            let c0 = local[i] as u32;
+            for k in 0..8 {
+                let j = (i as isize + step[k]) as usize;
+                let c1 = local[j] as u32;
                 if c1 == 0 {
                     continue;
                 }
-                let diagonal = dx != 0 && dy != 0;
+                let diagonal = k & 1 == 1;
                 // No cutting corners past blocked cells.
-                if diagonal && (cost[gy * n + ngx] == 0 || cost[ngy * n + gx] == 0) {
+                if diagonal && (local[(i as isize + across[k]) as usize] == 0 || local[(i as isize + down[k]) as usize] == 0) {
                     continue;
                 }
                 let nd = d + (c0 + c1) * if diagonal { 7 } else { 5 };
-                let j = ny as usize * w + nx as usize;
                 if nd < dist[j] {
                     dist[j] = nd;
-                    dir[j] = ((k + 4) % 8) as u8;
+                    pdir[j] = ((k + 4) % 8) as u8;
                     buckets[nd as usize & (BUCKETS - 1)].push(j as u32);
                     queued += 1;
                 }
@@ -454,6 +463,10 @@ pub fn build_field(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<u
         items.clear();
         buckets[slot] = items;
         d += 1;
+    }
+    let mut dir = vec![DIR_NONE; w * h];
+    for ly in 0..h {
+        dir[ly * w..(ly + 1) * w].copy_from_slice(&pdir[(ly + 1) * pw + 1..(ly + 1) * pw + 1 + w]);
     }
     Field { x0, y0, w, h, dir }
 }
