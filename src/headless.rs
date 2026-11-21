@@ -2409,7 +2409,7 @@ fn ui_shots(game: Game, args: &Args) {
         if let Some(b) = session.game.buildings[mill as usize].as_mut() {
             (b.input, b.workers) = (4, 1);
         }
-        let ticks = session.game.recipe_of(mill).map_or(100, |r| r.4);
+        let ticks = session.game.batch(mill).map_or(100, |(r, _)| r.4);
         if let Some(n) = session.game.npcs.iter_mut().find(|n| n.adult(0)) {
             (n.job, n.state, n.work) = (mill, State::Work, ticks * 3 / 5);
         }
@@ -2519,6 +2519,11 @@ fn ui_shots(game: Game, args: &Args) {
         (session.cam.x, session.cam.y) = (p.x, p.y);
         session.pinned = Some(i);
         session.game.coin = session.game.coin.max(crate::config::MINE_UPGRADE_GOLD);
+        // A miner part way through a unit: the ring.
+        let ticks = session.game.batch(i).map_or(100, |(r, _)| r.4);
+        if let Some(n) = session.game.npcs.iter_mut().find(|n| n.adult(0)) {
+            (n.job, n.state, n.work) = (i, State::Work, ticks * 3 / 5);
+        }
         snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine");
         match session.game.apply(crate::sim::Command::Upgrade(i)) {
             Ok(()) => snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgraded"),
@@ -2530,6 +2535,15 @@ fn ui_shots(game: Game, args: &Args) {
             let _ = session.game.apply(crate::sim::Command::Prioritise(i, false));
         }
         (session.cam.x, session.cam.y) = was;
+    }
+    // A charcoal kiln's card, its burn half done: the band in days, the ring.
+    let kiln = [(c - 140.0, c - 120.0), (c + 120.0, c - 170.0), (c - 180.0, c + 60.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::CharcoalBurner, x, y, dx: 0.0, dy: 1.0 }).ok());
+    if let Some(k) = kiln {
+        if let Some(b) = session.game.buildings[k as usize].as_mut() {
+            b.kiln = crate::config::KILN_DAYS * DAY_TICKS / 2;
+        }
+        session.pinned = Some(k);
+        snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_kiln");
     }
     session.pinned = None;
     // A spearmen's garrison: its panel, with its card at the right; a

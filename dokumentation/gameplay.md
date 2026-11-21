@@ -872,7 +872,13 @@ What still stands in winter dies.
 
 A workshop's card shows what it makes as a band - what goes in and how much, the time a batch
 takes, what comes out and how much (GRAIN 1 > 3S > FLOUR 1) - and beside it a ring, filled as far
-as the batch at hand has gone (`art::ring`, a piece any card or panel can use). A store's card,
+as the batch at hand has gone (`art::ring`, a piece any card or panel can use). Since 2026-11-21
+the mines (24S > STONE 1, a miner's unit at the mine's own pace) and the charcoal kiln (WOOD 50 >
+4 DAYS > COAL 25, its burn) have the band and ring too; the time is the place's own (a windmill's
+by the wind, a mine's by its deposit) and the ring the furthest worker's, at their own pace, so it
+comes round just as a unit is made (`Game::batch`). Those who gather out in the open - foresters,
+foragers, hunters, fishers, hay cutters, farms and the sheep and pig farms - have none: there is no
+batch to show. A store's card,
 pinned, has two tabs: STORAGE - its capacity as a bar and only the goods it holds - and
 LOGISTICS - every good it has room for, to set what it gathers and sends. On both, pinned, the
 goods stand in groups under their names, as Whisker Wood's warehouse (2026-11-20): FOOD (what is
