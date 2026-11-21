@@ -924,7 +924,7 @@ impl Game {
         let wood = t.wood();
         (n.cargo, n.carry) = (Cargo::Wood, n.carry.saturating_add(wood));
         if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-            b.made[0] += wood as u32;
+            b.count_made(Cargo::Wood, wood as u32);
             b.note_work(t.cx(), t.cy());
         }
         // On to another lying close by, or the next tree to fell.
@@ -2856,6 +2856,7 @@ impl Game {
                 {
                     b.yard[0] = b.yard[0].saturating_add(n.carry);
                     b.yard[1] = b.yard[1].saturating_add(n.reaped as u8);
+                    b.note_made(Cargo::Hides, n.reaped);
                     (n.carry, n.reaped) = (0, 0);
                     if phase != Phase::Day {
                         n.state = State::Wait;
@@ -3084,7 +3085,7 @@ impl Game {
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
             b.input -= need;
             *b.made_mut() += gives;
-            b.made[0] += gives as u32;
+            b.count_made(to, gives as u32);
             b.making = to;
             // (Made on order: that much less still ordered.)
             if kind == Kind::Carpenter
@@ -3165,7 +3166,8 @@ impl Game {
             && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
         {
             b.stored += 1;
-            b.made[0] += 1;
+            let ore = output_of(b).unwrap_or(Cargo::Stone);
+            b.count_made(ore, 1);
             if b.stored.is_multiple_of(SLOT_UNITS) {
                 let b = &*b;
                 b.restamp(&mut self.world);
@@ -3633,7 +3635,7 @@ impl Game {
             n.cargo = Cargo::Fish;
             n.carry = (n.carry + catch).min(CARRY_MAX);
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.made[0] += catch as u32;
+                b.count_made(Cargo::Fish, catch as u32);
             }
         }
     }
@@ -3725,10 +3727,11 @@ impl Game {
                     n.reaped -= HARVEST_PX_PER_FOOD * 100;
                     // The farm's own crop is carried in; its second crop is
                     // set down in the barn for others to fetch.
-                    b.made[0] += 1;
+                    b.count_made(crop_cargo(crop), 1);
                     // Every second unit of wheat leaves a unit of straw for the horses.
                     if crop == WHEAT && b.made[0].is_multiple_of(2) {
                         b.yard[4] = (b.yard[4] + 1).min(SLOTS_FULL);
+                        b.note_made(Cargo::Hay, 1);
                     }
                     if Some(crop) == second && crop != main {
                         b.stored = (b.stored + 1).min(SLOTS_FULL);
@@ -3761,6 +3764,7 @@ impl Game {
         b.felled = b.felled.saturating_add(wood_in.min(u8::MAX as u32) as u8);
         // (Logged as the farm's wood made: its card shows it.)
         b.cleared_today += wood_in;
+        b.note_made(Cargo::Wood, wood_in);
         let from_pile = wood_out.min(b.felled as u32);
         b.felled -= from_pile as u8;
         let wood_out = from_pile + self.take_here(n.job, Cargo::Wood, wood_out - from_pile);
@@ -3816,7 +3820,7 @@ impl Game {
             n.cargo = Cargo::Wood;
             n.carry = n.carry.saturating_add(wood);
             if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.made[0] += wood as u32;
+                b.count_made(Cargo::Wood, wood as u32);
                 b.note_work(spot.0, spot.1);
             }
         }
@@ -3928,7 +3932,7 @@ impl Game {
                 n.reaped = 0;
                 (n.cargo, n.carry) = (Cargo::Hay, n.carry + 1);
                 if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                    b.made[0] += 1;
+                    b.count_made(Cargo::Hay, 1);
                 }
             }
         }
@@ -3969,7 +3973,7 @@ impl Game {
             n.cargo = if hunting { Cargo::Meat } else { Cargo::Food };
             n.carry += found;
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.made[0] += found as u32;
+                b.count_made(n.cargo, found as u32);
                 // (A hunter's spots go on the list as they are picked; a
                 // forager's as it gathers - but only gathering for its own
                 // hut: a hunter foraging as a free hand, for a store, put

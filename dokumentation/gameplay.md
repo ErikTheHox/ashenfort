@@ -895,10 +895,13 @@ eaten), RAW MATERIALS (wood, stone, clay, hemp, hops, barley, grain, hides, wool
 AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
 
 A workplace's card, pinned, is one page under headings (tabs until 2026-11-21, the owner's):
-PRODUCTION - its workers with a - and a +, what it makes as the band and ring, its pen and
-problems; STATISTICS - what it made yesterday and over the past year, how many the town plan
-wants there, and the most the player allows; then its goods: MAKES (a product clicked is switched
-off or on) and LOGISTICS - everything else it has in stock and its supplies. **The - and +** set the most who may work there (down to none,
+WORK - its workers with a - and a +, what it makes as the band and ring, its pen and problems;
+STATISTICS - what it made yesterday and over the past year, how many the town plan wants there,
+and the most the player allows; then its goods as lists, a line each (icon, name, how much):
+PRODUCTION - every good it makes, by-products too (a hunter's hides, a farm's straw), each with
+what it made a day over the last seven whole days, so a farm that harvests all at once shows its
+week's harvest spread over the week (a product clicked is switched off or on) - and NEEDS,
+everything else it has in stock and its supplies (a market: STALLS). **The - and +** set the most who may work there (down to none,
 up to all its places): those over it are let go, and the town plan fills no more than that; the
 figure shows gold while set, and + back up to all its places hands the building back to the plan;
 with Ctrl or Shift held, - goes straight to none and + to all.
@@ -1415,7 +1418,7 @@ Clicking a good or a group in the top bar (wood, coal, the food, the arms, ...) 
 A workshop that makes several things (the carpenter's: barrels, carts, horse carts; the weaponsmith's; the arrowsmith's) shows each of them on its pinned card; clicking one switches it off there - it is crossed out and not made there - or on again.
 
 **A carpenter's order** (since 2026-11-21, the owner's). A carpenter's pinned card has, instead of
-the grid of what it makes, an ORDER section: a row for barrels, carts and horse carts, each with
+barrels, carts and horse carts in its PRODUCTION list, an ORDER section: a row for each, with
 its icon and name (clicked: switched off or on, as above), how many the stores hold, and `-`
 [figure] `+` for how many more to make. The `-` and `+` step by one, ten with Shift, a hundred with
 Ctrl, all the way (0 or 999) with both; clicking the figure lets it be typed (Enter sets it, Esc
