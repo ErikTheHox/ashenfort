@@ -2335,6 +2335,44 @@ fn soldiers_eat_from_pantries_when_the_stores_are_empty() {
     assert!(game.buildings[house as usize].as_ref().unwrap().goods[Cargo::Bread as usize] < 40, "the pantry gave them their bread");
 }
 
+/// In war the war workshops are staffed first (owner, 2026-11-21): with too
+/// few hands for every workplace, an arrowsmith gets all its places once the
+/// dead are about, and fewer in peace.
+#[test]
+fn in_war_the_arrowsmiths_are_staffed_first() {
+    use final_defense::sim::dead::{DeadKind, Skeleton};
+    let wanted = |war: bool| {
+        let mut game = bare_game(87);
+        game.raids = false;
+        game.place_built(pose(Kind::TownHall, 256.0, 160.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::Archery, 150.0, 300.0, 1.0, 0.0)).unwrap();
+        let smith = game.place_built(pose(Kind::Arrowsmith, 360.0, 300.0, -1.0, 0.0)).unwrap();
+        for (k, x) in [140.0, 180.0, 220.0].into_iter().enumerate() {
+            game.place_built(pose(Kind::House, x, 420.0, 0.0, if k % 2 == 0 { 1.0 } else { -1.0 })).unwrap();
+        }
+        for (kind, x, y) in [(Kind::Woodcutter, 420.0, 160.0), (Kind::Forager, 100.0, 160.0), (Kind::Hunter, 420.0, 440.0)] {
+            let _ = game.place_built(pose(kind, x, y, 0.0, 1.0));
+        }
+        game.add_settlers(40);
+        only_the_housed(&mut game);
+        game.set_stock(Cargo::Food, 0);
+        game.set_stock(Cargo::Wood, 0);
+        game.set_stock(Cargo::Stone, 0);
+        game.put(smith, Cargo::Wood, 10);
+        if war {
+            game.skeletons.push(Skeleton::new(0, 500.0, 500.0, DeadKind::Skeleton));
+            game.skeletons[0].wait = u16::MAX;
+        }
+        run(&mut game, 200);
+        let b = game.buildings[smith as usize].as_ref().unwrap();
+        (b.wanted, b.kind().jobs())
+    };
+    let (peace, jobs) = wanted(false);
+    let (war, _) = wanted(true);
+    assert_eq!(war, jobs, "in war, all its places");
+    assert!(peace < jobs, "in peace fewer, by the plan: {peace} of {jobs}");
+}
+
 /// Raids grow with the town and with every raid, without end; the
 /// newcomers making up their minds to come grow with the town too.
 #[test]

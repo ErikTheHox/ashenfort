@@ -399,6 +399,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 170. A trading post is the trader's ground: fenced round its ring but at the gate (and beside the shed), its fire and two tents standing from the day it is finished; a caravan drives in by the gate and camps there, the fire lit; when it has gone the fire and tents still stand, the fire out.
 171. Soldiers' loads go before civil ones: a free hand takes a tower's arrows before the wood for a nearer fire pit that has run out.
 172. Soldiers eat before households: with the stores empty of food, a garrison's soldiers are fed from a house's pantry two midnights running.
+173. In war the war workshops are staffed first: with too few hands for every workplace, an arrowsmith gets all its places once the dead are about, and fewer in peace.
 
 ## Measured performance
 
