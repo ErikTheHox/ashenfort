@@ -2869,6 +2869,26 @@ Now why are my stuck npcs not dying?
 2026-11-21 19:41 UTC
 they are stuck on mountains, on pathing works to construct a coal mine. but yes do the fix this will hide stuck npc, in the final game
 
+== Session 0fd2d4df (2026-11-21) ==
+
+2026-11-21 17:40 UTC
+pull the latest of final defand and build it
+
+2026-11-21 19:06 UTC
+what is the blue circkle around the "logistics"
+
+2026-11-21 19:09 UTC
+what is "reach" for the logistic center? it should be map covering, but taking local jobs first
+
+2026-11-21 19:12 UTC
+fair, now that i now. i found a stuck npc on the mountain trying to go home
+
+2026-11-21 19:53 UTC
+I realy likes the wheel of progress. now add it to mines, and any other producer that can have it. forestes, gatherers, hunters, farms cant have it. thinkl out what producers can and do it
+
+2026-11-21 20:06 UTC
+Statistics on production estimations per day for sheep/pig farms would be nice. I wander how many farms do i need for 100 npcs?
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
