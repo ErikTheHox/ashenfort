@@ -2781,6 +2781,9 @@ soldiers / there storages are always more "weighted" or prioritized than normal 
 2026-11-21 10:20 UTC
 /goal now run long game test, test balanse and optimze the game. key test soldiers not starving or running out of arrows for up to 80 days
 
+2026-11-21 13:00 UTC
+Now make it so that the first building the must be built in the "industry" part is the "woodcut" to force people to build it. FOr "armory" and "Arrow supply" these can only be built after first weapon or arrow producer. Make pig farm requrire a farm to been built.
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
