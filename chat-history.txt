@@ -2861,6 +2861,9 @@ i mean i want it to open when i click it
 2026-11-21 22:00 UTC
 Check ouy why the blueprint of the brewery changes sizes of on building when moved around. fix it, any bluprint should be static
 
+2026-11-21 22:30 UTC
+The col storage make ita rounded toward the out, as people will drop coal in one spot creating a circles, i thought this was "progress bars" for a while as it looks now. do the same for iron. make iron gray, looks to much like dirt in the storage now
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
