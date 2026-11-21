@@ -1158,7 +1158,10 @@ ground and thatch, puddles, grey light, the flash and whether the washing is out
 day, like the weather (a storm, `LIGHTNING_ODDS`). `Game::lightning` checks it each tick and
 calls `Game::strike_at`, which a scenario or test may also call: it sets the nearest building
 alight (`set_alight`), or starts a `Wildfire` at the nearest tree, and remembers the strike in
-`Game::strikes` for the bolt. `Clock::flash` flashes at the strike, and the renderer brings the
+`Game::strikes` for the bolt, and notes `Noise::Strike`, heard everywhere. On any other tick
+where `Clock::flash` starts a flash (full bright now, not the tick before), `Game::lightning`
+notes `Noise::Thunder`, also heard everywhere (`audio.rs` plays it `THUNDER_DB` quieter; takes
+`thunder_1..3`, and `strike`). `Clock::flash` flashes at the strike, and the renderer brings the
 bolt down on it. `spread_wildfires` (every `WILDFIRE_STEP` ticks) grows each fire's radius by
 `WILDFIRE_PACE` till its `reach`, clearing the canopy in the ring it burned over
 (`World::touch`, so the cost grid follows) and setting alight any building it reaches; burned

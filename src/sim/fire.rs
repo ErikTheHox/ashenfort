@@ -24,9 +24,14 @@ pub struct Wildfire {
 }
 
 impl Game {
-    /// Each tick: lightning, if this is the moment of a strike.
+    /// Each tick: lightning, if this is the moment of a strike; else thunder,
+    /// if a storm's flash starts now.
     pub(super) fn lightning(&mut self) {
         let (tick, day) = (self.clock.tick, self.clock.day());
+        let strikes = [day, day.wrapping_sub(1)].into_iter().any(|d| Clock::strike_tick(d) == Some(tick));
+        if !strikes && self.clock.flash().0 >= 1.0 && (Clock { tick: tick.wrapping_sub(1) }).flash().0 < 1.0 {
+            self.hear_all(super::noise::Noise::Thunder);
+        }
         let Some(hall) = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return };
         for d in [day, day.wrapping_sub(1)] {
             if Clock::strike_tick(d) == Some(tick) {
@@ -42,6 +47,7 @@ impl Game {
     /// catches fire if it can burn; else the nearest tree, which starts a
     /// forest fire; else the bare ground, which is only scorched.
     pub fn strike_at(&mut self, x: f32, y: f32) {
+        self.hear_all(super::noise::Noise::Strike);
         let hit = (0..self.buildings.len())
             .filter_map(|i| self.buildings[i].as_ref().filter(|b| b.built && b.kind() != super::building::Kind::Bridge).map(|b| ((b.pose.x - x).hypot(b.pose.y - y) - b.pose.radius(), i as u16)))
             .filter(|&(d, _)| d < LIGHTNING_PULL)
