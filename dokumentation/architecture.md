@@ -1580,6 +1580,14 @@ the horse farm, kiln or potter, or leatherworker that waits on it is wanted. `pl
 tests) is not held to it, and `Game::locks_off` (not saved) turns the locks off for tests of other
 things. In the build menu (`ui.rs`) a locked button is drawn as the unaffordable one, its card
 gets the line in red, and `Session::pick` says the line instead of taking the tool.
+`Kind::requires` lists only the kinds; the line ("BUILD A FARM OR A SHEEP FARM BEFORE A WEAVER") is
+made from their names by `Kind::missing` once and kept (2026-11-21).
+
+One name per building (2026-11-21, the owner): `Kind::name` is the only place a building's name is
+written. The build menu (`ui.rs` `MENU`) lists tools only; `tool_name` gives each its name (the
+bulldozer's is "CLEAR") and `menu_key` its key from `Session::keys`, which a new session fills from
+the default settings (`Settings::game_keys`) and the window from the player's. The help no longer
+lists building keys; the menu shows them.
 
 Pigs (a pig farm, a farm's pig pen) eat `npc::PIG_FEED`, any food but meat, through
 `Game::feed_pigs`, the plainest first. What they keep on hand is `haul::pig_feed` (all kinds

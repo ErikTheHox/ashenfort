@@ -1673,7 +1673,7 @@ impl Game {
             return None;
         }
         let stands = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k);
-        kind.requires().iter().find(|(any, _)| !any.iter().any(stands)).map(|&(_, why)| why)
+        kind.requires().iter().position(|any| !any.iter().any(stands)).map(|g| kind.missing(g))
     }
 
     /// Why this building cannot go here, if it cannot.
