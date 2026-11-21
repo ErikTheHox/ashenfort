@@ -1551,9 +1551,12 @@ laid ones and bridges - a store, a house, a site (`site_card`) or any other (`wo
 `Card::size` and `Card::cell_at` lay it out, `draw_card` draws it in the thin frame (hover) or
 the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's cells send
 `Command::Flow` with the next setting. They replaced the store panel.
-A pinned store's tabs are `Row::Tabs(names, open)` (`card::STORE_TABS`), the
-open one `Session::card_tab` (back to the first when another building is pinned, `card_tab_of`),
-clicked through `Card::tab_at`. `work_card(b, i, pinned)` builds every row, then pinned lays them
+A pinned store's card is one page under `Row::Heading`s (STORAGE, LOGISTICS: its cells, every
+good it has room for); a logistics center's starts with `hauler_rows` (WORK: `Row::Workers` and
+the upgrade's `Row::Button`; HAULING IN THE TOWN: `Game::hauls`' loads and `Game::haulers_free`).
+Its haulers' places are `Building::hauler_places` (LOGISTICS_STAFF, twice upgraded, capped by
+`staff`), which the hiring and `plan_logistics` use. (Tabs - `Row::Tabs`, `card_tab` - went with
+2026-11-21.) `work_card(b, i, pinned)` builds every row, then pinned lays them
 out on one page under `Row::Heading`s (WORK, STATISTICS) and its goods in two `Card::groups`
 (PRODUCTION, NEEDS), drawn as lists (`Card::list`: a line a good, `Cell::per_day` at the right).
 The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
