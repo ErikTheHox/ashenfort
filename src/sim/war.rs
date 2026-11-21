@@ -593,9 +593,20 @@ impl Game {
         if s.merc {
             return;
         }
-        // (A raider gives back the sword only if issued one.)
-        for &(c, n) in kit(s.arm).iter().filter(|&&(c, _)| c != Cargo::Swords || s.arm != Arm::Raider || s.sword) {
-            self.put(g, c, n);
+        // All their gear is handed in (owner, 2026-11-21): the kit (a raider's
+        // sword only if issued one), the armour worn, and the arrows left in
+        // the quiver, by the sheaf.
+        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| c != Cargo::Swords || s.arm != Arm::Raider || s.sword).collect();
+        match s.armour {
+            1 => gear.push((Cargo::LeatherArmour, 1)),
+            2 => gear.push((Cargo::Mail, 1)),
+            _ => {}
+        }
+        let sheaf = ARROW_SHEAF as u8;
+        gear.push((Cargo::Arrows, (s.iron_arrows / sheaf) as u32));
+        gear.push((Cargo::WoodArrows, (s.arrows.saturating_sub(s.iron_arrows) / sheaf) as u32));
+        for (c, n) in gear.into_iter().filter(|&(_, n)| n > 0) {
+            self.hand_in(g, c, n);
         }
         if s.arm.mounted()
             && let Some(b) = self.buildings[g as usize].as_mut()
@@ -605,6 +616,34 @@ impl Game {
         let mut n = npc::Npc::new(s.id, door.0, door.1, s.born, s.dies);
         n.at = g;
         self.npcs.push(n);
+    }
+
+    /// A disbanded soldier's gear put away: into their garrison's store;
+    /// what it has no room for into the nearest armory (arrows the nearest
+    /// arrow supply) with room; and what none has room for into the
+    /// garrison all the same, over its room - an accepted overflow (owner,
+    /// 2026-11-21) rather than gear lost.
+    fn hand_in(&mut self, g: u16, c: Cargo, n: u32) {
+        let mut left = n - self.put(g, c, n);
+        if left > 0 {
+            let at = self.buildings[g as usize].as_ref().map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
+            let mut armories: Vec<(f32, u16)> = (0..self.buildings.len())
+                .filter_map(|i| self.buildings[i].as_ref().filter(|b| b.built && matches!(b.kind(), Kind::Armory | Kind::ArrowSupply)).map(|b| ((b.pose.x - at.0).hypot(b.pose.y - at.1), i as u16)))
+                .collect();
+            armories.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for (_, a) in armories {
+                left -= self.put(a, c, left);
+                if left == 0 {
+                    break;
+                }
+            }
+        }
+        if left > 0
+            && let Some(b) = self.buildings[g as usize].as_mut()
+        {
+            b.goods[c as usize] += left;
+            *self.stock_mut(c) += left;
+        }
     }
 
     /// Sets the troop a war stable trains - only while it has no company,

@@ -427,6 +427,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 192. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
 193. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
 194. Mercenaries make camp, a kitchen tent pitched, but it asks for no food and nothing is carried to it.
+195. A garrison raises no more than it houses: twelve companies of five fill a barracks, a thirteenth is refused, before and after they come.
+196. A disbanded company hands in all its gear: shields and mail into its garrison, spears it has no room for to an armory; with no armory, into the garrison over its room.
 
 ## Measured performance
 
