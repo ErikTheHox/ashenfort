@@ -3048,3 +3048,4 @@ For the building that have "production" "logistics" "statistics" show them in on
 2026-11-21 12:16 UTC  PR #254: Long check: soldiers fed and armed for 80 days (refill without a camp, garrisons keep their kit, soldiers eat before households, war workshops staffed first); flow fields 29% faster
 2026-11-21 19:10 UTC  PR #257: Build locks: industry needs a forester; armory, arrow supply and pig farm need their makers
 2026-11-21 19:11 UTC  PR #259: Rain bands at the wind's pace in real time, a third as fast
+2026-11-21 19:22 UTC  PR #261: Workplace card: one page under headings instead of three tabs
