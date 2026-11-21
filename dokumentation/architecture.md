@@ -1415,8 +1415,11 @@ Per frame:
    on dry roads; ash; snowfall; rain streaks and splashes; a lightning bolt in the first bright
    ticks of a strike. The rain's heavy bands are `render::rain_gust(noise, gust, x, y)` (0..1):
    two layers of the tile noise at 0.6 and 0.2 per world pixel, the fine one offset by `gust`
-   (the wind times render time times `GUST_SPEED`), the broad one by a slower, veering share of
-   it. `world_pass` scales the puddle and open-water ripple odds by it (`Scene::gust`); the
+   (`Renderer::gust`: each frame's wind times its render `dt` times `GUST_SPEED`, added up - so
+   the bands blow at the wind's pace in real time whatever the game speed, and a change of wind
+   only turns them; until 2026-11-21 it was the wind times all the render time so far, so they
+   raced the faster the game ran and the longer it was played), the broad one by a slower,
+   veering share of it. `world_pass` scales the puddle and open-water ripple odds by it (`Scene::gust`); the
    particles keep each streak and splash with odds 0.12 + 0.88 x the band (`RAIN_MAX`,
    `SPLASHES_MAX` are the counts under a full band). Render time, so the bands stop when paused.
    Zoomed out to finer frame pixels (`Renderer::fine`, frame pixels to a pixel of the player's

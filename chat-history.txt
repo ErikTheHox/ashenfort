@@ -2562,6 +2562,9 @@ Answered:
   Hauler cost: Logistics 50 wood
   Site card: Left / total (Recommended)
 
+2026-11-21 18:57 UTC
+Make the rain effect on water slower, make the wind move slower i mean, dont have it depend on game speed
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
