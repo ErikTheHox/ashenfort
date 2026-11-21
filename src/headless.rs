@@ -2478,6 +2478,27 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(i as u16);
         snap(&mut session, Input { mx: 250, my: 70, ..Default::default() }, "pinned_work");
     }
+    // A mine's card with its upgrade, and the mine upgraded (centred on it:
+    // its two more sheds) - a stone mine put on the nearest node if the
+    // village has none.
+    let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable())).map(|i| i as u16).or_else(|| {
+        let mut nodes: Vec<(f32, f32, u8)> = session.game.world.nodes.iter().copied().filter(|n| n.2 == crate::world::G_ROCK).collect();
+        nodes.sort_by(|a, b| (a.0 - c).hypot(a.1 - c).total_cmp(&(b.0 - c).hypot(b.1 - c)));
+        nodes.iter().find_map(|&(x, y, _)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x, y, dx: 0.0, dy: 1.0 }).ok())
+    });
+    if let Some(i) = mine {
+        let was = (session.cam.x, session.cam.y);
+        let p = session.game.buildings[i as usize].as_ref().unwrap().pose;
+        (session.cam.x, session.cam.y) = (p.x, p.y);
+        session.pinned = Some(i);
+        session.game.coin = session.game.coin.max(crate::config::MINE_UPGRADE_GOLD);
+        snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine");
+        match session.game.apply(crate::sim::Command::Upgrade(i)) {
+            Ok(()) => snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgraded"),
+            Err(e) => println!("  could not upgrade the mine: {e}"),
+        }
+        (session.cam.x, session.cam.y) = was;
+    }
     session.pinned = None;
     // A spearmen's garrison: its panel, with its card at the right; a
     // company hired from it, met at its rally flag and picked out, with its

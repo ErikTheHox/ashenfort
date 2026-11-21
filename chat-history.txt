@@ -2901,3 +2901,4 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-20 23:57 UTC  PR #244: Wetlands at least a farm's size
 2026-11-21 00:07 UTC  PR #245: Drain mill: days to the next step
 2026-11-21 00:14 UTC  PR #246: Hunter/forager: efficiency when placing
+2026-11-21 00:25 UTC  PR #247: Mine upgrade: twice the miners for 100 gold

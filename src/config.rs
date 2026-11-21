@@ -718,6 +718,10 @@ pub const DRAIN_REACH: f32 = 360.0;
 pub const DRAIN_DITCHES: usize = 6;
 pub const DRAIN_NORMAL: u64 = 80_000;
 pub const DRAIN_CREW: u8 = 3;
+/// A mine upgraded (on its card, for MINE_UPGRADE_GOLD) takes twice the
+/// miners, and gets two more sheds behind it where there is room (the owner,
+/// 2026-11-21).
+pub const MINE_UPGRADE_GOLD: u32 = 100;
 pub const EARTH_TICKS: u32 = 18;
 pub const DIG_CLAIM: u64 = 600;
 
