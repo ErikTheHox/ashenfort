@@ -3014,3 +3014,4 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-21 00:25 UTC  PR #247: Mine upgrade: twice the miners for 100 gold
 2026-11-21 00:59 UTC  PR #248: Town houses: five households, joined from cottages
 2026-11-21 01:01 UTC  PR #249: Chat history: session 52ae4a4a prompts
+2026-11-21 08:15 UTC  PR #250: Hauler costs 50 wood; site card shows left of total
