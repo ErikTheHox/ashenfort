@@ -97,6 +97,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | The minimap, in the bottom-right corner | The whole map (94 UI pixels square since 2026-11-20, 30% larger; the build tabs centre left of it), drawn again every 40 ticks: water, forest, fields, buildings, worn roads, rock, grass, the town hall as a small house, the screen's view as a pale box; click it to look there |
 | The gear, top right | The game menu (as `Esc`) |
 | A notice under the top bar | When the dead set out ("THE DEAD HAVE COME - FROM THE NORTH-EAST") and when a trader camps: in the middle of the screen, as wide as a top-bar plaque and three times as tall, kept till dismissed. Its `X` dismisses it; a click elsewhere on it takes the camera there. At most four show |
+| Click the available workers in the top bar | The town screen with its work order, or closes it (since 2026-11-21) |
 | Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+`; under them what the deal comes to and ACCEPT / CLEAR. `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
@@ -406,6 +407,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 174. The town hall's button at the top of the left-hand buttons opens the hall's card and the town plan beside the buttons; a second click closes them (`tests/menus.rs`).
 175. A villager who has not eaten for days starves wherever they are, the stores full: one cut off from food since five days back dies, the others live.
 176. A workplace put first: its PRIORITY on, a mine the plan wants nobody at (stone in store) takes all its places from the farm above it in the work order; switched off, the farm takes them back. The coal and iron mines come before the foresters in the default work order (`a_workplace_put_first_is_filled_first_and_full`).
+177. The available workers in the top bar, clicked, open the town screen with its work order; clicked again, close it (`tests/menus.rs`).
 
 ## Measured performance
 
