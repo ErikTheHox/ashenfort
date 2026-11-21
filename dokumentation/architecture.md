@@ -1134,6 +1134,16 @@ horse cart. While a cart is out it is in no store: `carts_out` holds it, and the
 carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
 many loads as the cart carries.
 
+**A carpenter's order** (2026-11-21). `Building::orders` holds how many more of each of
+`sim::CARPENTRY` (barrels, carts, horse carts) the player ordered (`Command::MakeOrder`, from the
+card's `Row::Order`; a typed figure is `Session::typing` with kind `ui::ORDER_TYPING`).
+`Game::carpentry_at` gives what a carpenter's makes next: the first ordered good after
+`Building::making` that the stores have room for, else `carpentry_but` (the town's wants, less
+what is switched off). `recipe_of`, `has_work` and `process` all ask it. A finished batch counts
+its order down by what it gave. As the benches hold one good (`stored`, of `making`), `process`
+treats an order's next good as unwanted work while the benches still hold another: the worker
+carries that off first, so goods come one of each in turn and none beyond the order.
+
 ## Warmth
 
 A building's warmth is written into the `wear` layer under its footprint — a layer that is
@@ -1465,7 +1475,8 @@ gold studs; `Tone::Lit` brighter and ringed in gold, `Pressed` darker with its b
 recess: fields, bars' grooves, a producer's recipe band - filled from `Game::batch`, which gives a
 workshop's, a mine's or a charcoal kiln's recipe at the place's own pace and its ring as the
 furthest worker's `work` counter over their own period, sharing `shop_ticks` and `dig_ticks` with
-`process` and `dig` so the ring comes round as a unit is made), and the widgets: `slider`, `toggle`,
+`process` and `dig` so the ring comes round as a unit is made - a mine's over its batch, the units
+dug toward it (`Building::dug`) and the furthest miner's way into the next, MINE_BATCH a ring), and the widgets: `slider`, `toggle`,
 `checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
 `warning` and `ok_sign` signs. The settings page is `menu::SettingsPage` (its rows' widgets, the
 pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
@@ -1528,8 +1539,12 @@ the panel (pinned, `Session::pinned`, at the right). Clicks on a pinned store's 
 A pinned store's tabs are `Row::Tabs(names, open)` (`card::STORE_TABS`), the
 open one `Session::card_tab` (back to the first when another building is pinned, `card_tab_of`),
 clicked through `Card::tab_at`. `work_card(b, i, pinned)` builds every row, then pinned lays them
-out on one page under `Row::Heading`s (PRODUCTION, STATISTICS) and its goods in two `Card::groups`
-(MAKES, LOGISTICS). `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
+out on one page under `Row::Heading`s (WORK, STATISTICS) and its goods in two `Card::groups`
+(PRODUCTION, NEEDS), drawn as lists (`Card::list`: a line a good, `Cell::per_day` at the right).
+The figure a day is `Building::per_day(cargo)`: `Building::made_week` holds, per good made, today
+and the seven days before; every place that makes something calls `Building::count_made(cargo,
+n)` (which also counts it in `made`) or, for by-products `made` leaves out, `note_made`, and the
+dawn pass turns the week on a day. `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
 `Command::Staff(i, most)`: `Building::staff` (None: as the plan wants), which caps `places()` -
 hiring stops at it and those over it are let go as when the plan wants fewer (`card::staffed`
 says which kinds have one). Under it `Row::Toggle` (clicked through `Card::toggle_at`) sends
@@ -1639,3 +1654,12 @@ waits at a maker with no room, and founds the store kind that holds the most of 
 makers (`afford` keeps it to one site of a kind at a time). And a building placed where people
 are camped (`State::Camp`) moves them off its footprint without breaking their camp: a tent
 pitched in the trader's ring had sent its people on before their ground was cleared.
+
+## Goods flow over days (2026-11-21)
+
+`Game::flow` counts what comes into the stores and what is used, per good, today; at dawn it
+becomes `flow_yesterday` and is pushed onto `Game::flow_days` (the latest first, `FLOW_DAYS`
+kept). `Game::flow_per_day(cargo, k)` gives the average a day (k 0: in, 1: used) and the trend:
+the latest half of those days against the half before. The top bar's goods table
+(`Session::draw_goods_table`) shows both as PRODUCTION and CONSUMPTION, the trend as an arrow
+(`draw_trend`).

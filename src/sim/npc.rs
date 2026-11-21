@@ -567,7 +567,7 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Bakery => Some((Cargo::Flour, Cargo::Bread, 2, 3, BAKE_TICKS)),
         Kind::Smithy => Some((Cargo::Iron, Cargo::Tools, 1, 2, TOOL_TICKS)),
         // (And a unit of coal for each, brought to it.)
-        Kind::Smelter => Some((Cargo::IronOre, Cargo::Iron, 1, 1, SMELT_TICKS)),
+        Kind::Smelter => Some((Cargo::IronOre, Cargo::Iron, SMELT_BATCH, SMELT_BATCH, SMELT_TICKS * SMELT_BATCH as u32)),
         Kind::Leatherworker => Some((Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS)),
         // (And a unit of wood for each batch, brought to it: the bark.)
         Kind::Tannery => Some((Cargo::Hides, Cargo::Leather, 3, 3, TAN_TICKS)),
@@ -924,7 +924,7 @@ impl Game {
         let wood = t.wood();
         (n.cargo, n.carry) = (Cargo::Wood, n.carry.saturating_add(wood));
         if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-            b.made[0] += wood as u32;
+            b.count_made(Cargo::Wood, wood as u32);
             b.note_work(t.cx(), t.cy());
         }
         // On to another lying close by, or the next tree to fell.
@@ -1388,7 +1388,7 @@ impl Game {
             // on whatever is wanted most.
             Kind::Carpenter => {
                 let b = self.buildings[job as usize].as_ref()?;
-                let to = if b.stored > 0 { b.making } else { self.carpentry_but(b.off)? };
+                let to = if b.stored > 0 { b.making } else { self.carpentry_at(b)? };
                 Some(match to {
                     Cargo::Carts => (Cargo::Wood, Cargo::Carts, 3, 1, CART_TICKS),
                     Cargo::HorseCarts => (Cargo::Wood, Cargo::HorseCarts, 5, 1, HORSE_CART_TICKS),
@@ -1459,9 +1459,12 @@ impl Game {
         };
         match b.kind() {
             Kind::Mine | Kind::CoalMine | Kind::IronMine => {
+                // The batch: the units dug toward it, and the furthest
+                // miner's way into the next.
                 let c = output_of(b)?;
-                let ticks = (MINE_TICKS as f32 / self.mine_pace(b)) as u32;
-                Some(((c, c, 0, 1, ticks), furthest(&|n| self.dig_ticks(b, n))))
+                let ticks = (MINE_TICKS as f32 / self.mine_pace(b)) as u32 * MINE_BATCH as u32;
+                let along = furthest(&|n| self.dig_ticks(b, n)).map(|f| ((b.dug as f32 + f) / MINE_BATCH as f32).min(1.0));
+                Some(((c, c, 0, MINE_BATCH, ticks), along))
             }
             Kind::CharcoalBurner => {
                 let burn = KILN_DAYS * DAY_TICKS;
@@ -1554,7 +1557,7 @@ impl Game {
             Kind::Farm => digging && (b.sweep.as_ref().is_none_or(|s| s.task != Task::Fence) || b.felled > 0 || b.goods[Cargo::Wood as usize] > 0),
             // The planned industries work while the town is short of what they
             // make (`plan`): a mine never runs out, but stops while its yard is full.
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < SLOTS_FULL && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.wood < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             Kind::Forager => self.clock.season() != WINTER && self.food < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
@@ -1586,7 +1589,7 @@ impl Game {
             // A brewery needs a barrel, brought to it, for every batch.
             Kind::Brewery => b.goods[Cargo::Barrels as usize] > 0 && self.can_process(b, self.recipe_of(job)),
             // A carpenter's with nothing wanted still sends what it made to the stores.
-            Kind::Carpenter => b.stored > 0 || (self.carpentry_but(b.off).is_some() && self.can_process(b, self.recipe_of(job))),
+            Kind::Carpenter => b.stored > 0 || (self.carpentry_at(b).is_some() && self.can_process(b, self.recipe_of(job))),
             Kind::Weaponsmith | Kind::Arrowsmith => b.stored > 0 || (self.armament_but(b.kind(), b.off).is_some() && self.can_process(b, self.recipe_of(job))),
             // (Armour or coats: `recipe_of` says which, if either is wanted.)
             Kind::Leatherworker => b.stored > 0 || self.can_process(b, self.recipe_of(job)),
@@ -2856,6 +2859,7 @@ impl Game {
                 {
                     b.yard[0] = b.yard[0].saturating_add(n.carry);
                     b.yard[1] = b.yard[1].saturating_add(n.reaped as u8);
+                    b.note_made(Cargo::Hides, n.reaped);
                     (n.carry, n.reaped) = (0, 0);
                     if phase != Phase::Day {
                         n.state = State::Wait;
@@ -3033,7 +3037,12 @@ impl Game {
         let made = self.recipe_of(n.job);
         // A carpenter's, a weaponsmith's or an arrowsmith's stops once nothing more is wanted.
         let unwanted = match self.kind_of(n.job) {
-            Some(Kind::Carpenter) => self.carpentry_but(off_of(self, n.job)).is_none(),
+            // (On order, what is on the benches is carried off before the
+            // next good is started: one of each in turn, none too many.)
+            Some(Kind::Carpenter) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.carpentry_at(b) {
+                None => true,
+                Some(next) => b.stored > 0 && b.orders != [0; 3] && next != b.making,
+            }),
             Some(Kind::Weaver) => self.clothes >= self.undressed as u32 + CLOTHES_KEEP,
             Some(Kind::Tannery) => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
             Some(Kind::ClayPit) => self.clay >= CLAY_KEEP,
@@ -3079,8 +3088,14 @@ impl Game {
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
             b.input -= need;
             *b.made_mut() += gives;
-            b.made[0] += gives as u32;
+            b.count_made(to, gives as u32);
             b.making = to;
+            // (Made on order: that much less still ordered.)
+            if kind == Kind::Carpenter
+                && let Some(k) = super::CARPENTRY.iter().position(|&c| c == to)
+            {
+                b.orders[k] = b.orders[k].saturating_sub(gives as u16);
+            }
         }
         self.walk_spots(n, ticks);
     }
@@ -3137,7 +3152,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
-        if phase != Phase::Day || b.stored >= SLOTS_FULL {
+        if phase != Phase::Day || b.stored + b.dug >= SLOTS_FULL {
             return self.rethink(n, phase, day);
         }
         // The first work at a new mine: felling the trees where the horse gin
@@ -3150,12 +3165,17 @@ impl Game {
         // The miners go round: down the shaft, the ore cart to the yard, the pick.
         self.walk_spots(n, MINE_ROUND);
         n.work += 1;
+        // A unit dug toward the mine's batch; a whole batch comes up into
+        // the yard at once.
         if n.work.is_multiple_of(every)
             && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
         {
-            b.stored += 1;
-            b.made[0] += 1;
-            if b.stored.is_multiple_of(SLOT_UNITS) {
+            b.dug += 1;
+            if b.dug >= MINE_BATCH {
+                b.stored += b.dug;
+                let ore = output_of(b).unwrap_or(Cargo::Stone);
+                b.count_made(ore, b.dug as u32);
+                b.dug = 0;
                 let b = &*b;
                 b.restamp(&mut self.world);
             }
@@ -3331,6 +3351,8 @@ impl Game {
         if self.clearing_yard(n) {
             return;
         }
+        // (The round goes on by the work counter, as at a workshop.)
+        n.work += 1;
         self.walk_spots(n, SHEEP_ROUND);
     }
 
@@ -3620,7 +3642,7 @@ impl Game {
             n.cargo = Cargo::Fish;
             n.carry = (n.carry + catch).min(CARRY_MAX);
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.made[0] += catch as u32;
+                b.count_made(Cargo::Fish, catch as u32);
             }
         }
     }
@@ -3712,10 +3734,11 @@ impl Game {
                     n.reaped -= HARVEST_PX_PER_FOOD * 100;
                     // The farm's own crop is carried in; its second crop is
                     // set down in the barn for others to fetch.
-                    b.made[0] += 1;
+                    b.count_made(crop_cargo(crop), 1);
                     // Every second unit of wheat leaves a unit of straw for the horses.
                     if crop == WHEAT && b.made[0].is_multiple_of(2) {
                         b.yard[4] = (b.yard[4] + 1).min(SLOTS_FULL);
+                        b.note_made(Cargo::Hay, 1);
                     }
                     if Some(crop) == second && crop != main {
                         b.stored = (b.stored + 1).min(SLOTS_FULL);
@@ -3748,6 +3771,7 @@ impl Game {
         b.felled = b.felled.saturating_add(wood_in.min(u8::MAX as u32) as u8);
         // (Logged as the farm's wood made: its card shows it.)
         b.cleared_today += wood_in;
+        b.note_made(Cargo::Wood, wood_in);
         let from_pile = wood_out.min(b.felled as u32);
         b.felled -= from_pile as u8;
         let wood_out = from_pile + self.take_here(n.job, Cargo::Wood, wood_out - from_pile);
@@ -3803,7 +3827,7 @@ impl Game {
             n.cargo = Cargo::Wood;
             n.carry = n.carry.saturating_add(wood);
             if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.made[0] += wood as u32;
+                b.count_made(Cargo::Wood, wood as u32);
                 b.note_work(spot.0, spot.1);
             }
         }
@@ -3915,7 +3939,7 @@ impl Game {
                 n.reaped = 0;
                 (n.cargo, n.carry) = (Cargo::Hay, n.carry + 1);
                 if cutter && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                    b.made[0] += 1;
+                    b.count_made(Cargo::Hay, 1);
                 }
             }
         }
@@ -3956,7 +3980,7 @@ impl Game {
             n.cargo = if hunting { Cargo::Meat } else { Cargo::Food };
             n.carry += found;
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.made[0] += found as u32;
+                b.count_made(n.cargo, found as u32);
                 // (A hunter's spots go on the list as they are picked; a
                 // forager's as it gathers - but only gathering for its own
                 // hut: a hunter foraging as a free hand, for a store, put
@@ -4593,7 +4617,7 @@ pub(super) fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
         Cargo::Spears | Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
-        Cargo::Iron => &[(Cargo::Coal, 1)],
+        Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],
         // A coat's lining.
         Cargo::Coats => &[(Cargo::Wool, 1)],

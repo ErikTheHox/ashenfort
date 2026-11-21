@@ -21,6 +21,9 @@ pub(super) struct Cell {
     pub off: Option<bool>,
     /// Shown as "have/room" (what a site has left to use of all it costs).
     pub of: bool,
+    /// What the building makes of it a day (`Building::per_day`), on a
+    /// production list.
+    pub per_day: Option<f32>,
 }
 
 /// A line of a card above its goods.
@@ -51,6 +54,28 @@ pub(super) enum Row {
     /// A switch across the card, gold while on (`toggle_at`): a
     /// workplace's priority.
     Toggle(String, bool),
+    /// A carpenter's order for one good (`order_at`): its icon and name
+    /// (clicked: made here or not, as the town wants), how many the stores
+    /// hold, and - its figure + how many more are ordered (the figure
+    /// clicked: typed in; `typing`: the digits so far).
+    Order { cargo: Cargo, have: u32, ordered: u16, off: bool, typing: Option<String> },
+}
+
+/// Where a click on an order row (`Row::Order`) falls.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum OrderHit {
+    Name,
+    Less,
+    More,
+    Field,
+}
+
+/// The most of one good that can be ordered at a carpenter's.
+pub(super) const ORDER_MOST: u32 = 999;
+/// An order row's height, and the room its figure takes.
+const ORDER_H: i32 = art::ICON + 2;
+fn order_figure_w() -> i32 {
+    text_width("999_") + 4
 }
 
 /// A store's tabs, as Whisker Wood's cards have them.
@@ -92,6 +117,7 @@ impl Row {
             Row::Rule => 5,
             Row::Recipe { .. } => RECIPE_H,
             Row::Bar(..) | Row::Tabs(..) | Row::Workers { .. } | Row::Button(..) | Row::Toggle(..) => LINE + 3,
+            Row::Order { .. } => ORDER_H,
             _ => LINE,
         }
     }
@@ -106,6 +132,7 @@ impl Row {
             Row::Tabs(names, _) => names.iter().map(|n| text_width(n) + 4 * CHAR_W).sum(),
             Row::Workers { .. } => text_width("WORKERS") + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) | Row::Toggle(t, _) => text_width(t) + 4 * CHAR_W,
+            Row::Order { .. } => art::ICON + 3 + text_width("HORSE CARTS") + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
     }
 }
@@ -123,11 +150,16 @@ pub(super) struct Card {
     /// Where the goods fall into groups, each under its name: the first
     /// cell's index and the name (none: one grid).
     pub groups: Vec<(usize, &'static str)>,
+    /// The goods as a list, a line each - icon, name, how much, and what
+    /// is made a day - not a grid (a workplace's, owner 2026-11-21).
+    pub list: bool,
 }
 
 /// A cell's size: the icon, its figure beside it, a fill bar under that.
 const CELL_W: i32 = art::ICON + 2 + 4 * CHAR_W + 3;
 const CELL_H: i32 = art::ICON + 3;
+/// A list line's height: the icon and a pixel.
+const LINE_H: i32 = art::ICON + 1;
 /// A recipe row's height: room for its ring.
 const RECIPE_H: i32 = 26;
 
@@ -170,14 +202,15 @@ impl Card {
     /// does, and how tall the goods are in all: one grid, or a grid a group
     /// under its name.
     fn cell_spots(&self) -> (Vec<(i32, i32)>, Vec<(i32, &'static str)>, i32) {
-        let per = self.per_row.max(1);
+        let per = if self.list { 1 } else { self.per_row.max(1) };
+        let cell_h = if self.list { LINE_H } else { CELL_H };
         let mut spots = Vec::with_capacity(self.cells.len());
         let mut heads = Vec::new();
         if self.groups.is_empty() {
             for k in 0..self.cells.len() {
-                spots.push(((k % per) as i32 * CELL_W, (k / per) as i32 * CELL_H));
+                spots.push(((k % per) as i32 * CELL_W, (k / per) as i32 * cell_h));
             }
-            return (spots, heads, self.cells.len().div_ceil(per) as i32 * CELL_H);
+            return (spots, heads, self.cells.len().div_ceil(per) as i32 * cell_h);
         }
         let mut y = 0;
         for (g, &(start, name)) in self.groups.iter().enumerate() {
@@ -185,9 +218,9 @@ impl Card {
             heads.push((y, name));
             y += LINE;
             for k in 0..end - start {
-                spots.push(((k % per) as i32 * CELL_W, y + (k / per) as i32 * CELL_H));
+                spots.push(((k % per) as i32 * CELL_W, y + (k / per) as i32 * cell_h));
             }
-            y += (end - start).div_ceil(per) as i32 * CELL_H + 2;
+            y += (end - start).div_ceil(per) as i32 * cell_h + 2;
         }
         (spots, heads, y)
     }
@@ -197,7 +230,7 @@ impl Card {
         // (The title centred, with room for the star either side.)
         let star = if self.star.is_some() { 2 * (STAR.len() as i32 + CHAR_W) } else { 0 };
         let text = std::iter::once(text_width(&self.title) + star).chain(self.rows.iter().map(Row::width)).max().unwrap_or(0);
-        let grid = self.per_row.min(self.cells.len()) as i32 * CELL_W;
+        let grid = if self.list { self.cells.iter().map(list_width).max().unwrap_or(0) } else { self.per_row.min(self.cells.len()) as i32 * CELL_W };
         // (A pinned card with goods keeps a line under them for what the one pointed at is.)
         let footer = if self.pinned && !self.cells.is_empty() { LINE + 2 } else { 0 };
         let w = text.max(grid).max(if self.pinned { 22 * CHAR_W } else { 0 });
@@ -266,12 +299,45 @@ impl Card {
         }
     }
 
+    /// The order row at (mx, my), and where on it, for a card drawn at (x, y).
+    pub fn order_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<(Cargo, OrderHit)> {
+        let mut ry = y + self.pad() + LINE + 5;
+        let right = x + self.size().0 - self.pad();
+        let (plus, minus) = order_buttons(right);
+        for row in &self.rows {
+            if let Row::Order { cargo, .. } = row
+                && (ry..ry + ORDER_H).contains(&my)
+            {
+                let hit = if (plus..plus + STEP).contains(&mx) {
+                    OrderHit::More
+                } else if (minus..minus + STEP).contains(&mx) {
+                    OrderHit::Less
+                } else if (minus + STEP..plus).contains(&mx) {
+                    OrderHit::Field
+                } else if (x + self.pad()..x + self.pad() + art::ICON + 3 + text_width(cargo.name())).contains(&mx) {
+                    OrderHit::Name
+                } else {
+                    return None;
+                };
+                return Some((*cargo, hit));
+            }
+            ry += row.height();
+        }
+        None
+    }
+
     /// The cell at (mx, my), for a card drawn at (x, y).
     pub fn cell_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<&Cell> {
         let (cx, cy) = (mx - x - self.pad(), my - y - self.pad() - self.cells_top());
         let spots = self.cell_spots().0;
-        spots.iter().position(|&(sx, sy)| (sx..sx + CELL_W).contains(&cx) && (sy..sy + CELL_H).contains(&cy)).and_then(|k| self.cells.get(k))
+        let (w, h) = if self.list { (self.size().0 - 2 * self.pad(), LINE_H) } else { (CELL_W, CELL_H) };
+        spots.iter().position(|&(sx, sy)| (sx..sx + w).contains(&cx) && (sy..sy + h).contains(&cy)).and_then(|k| self.cells.get(k))
     }
+}
+
+/// An order row's - and + buttons' left edges, for the card's inner right edge.
+fn order_buttons(right: i32) -> (i32, i32) {
+    (right - STEP, right - 2 * STEP - order_figure_w() - 4)
 }
 
 /// What a store does with a good, in a word.
@@ -348,7 +414,7 @@ impl Session {
         let mut cells: Vec<Cell> = Cargo::ALL
             .iter()
             .filter(|&&c| b.room(c as usize) > 0 && (logistics || b.goods[c as usize] > 0 || (!pinned && b.flow[c as usize] == Flow::Pull)))
-            .map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: b.room(c as usize), flow: Some(b.flow[c as usize]), off: None, of: false })
+            .map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: b.room(c as usize), flow: Some(b.flow[c as usize]), off: None, of: false, per_day: None })
             .collect();
         // Pinned, the goods in their groups, each under its name, as Whisker
         // Wood's warehouse; pointed at, what it holds first.
@@ -389,7 +455,7 @@ impl Session {
         rows.push(Row::Rule);
         // (A garrison's pinned card leaves room at the left for its panel.)
         let per_row = if !pinned { 5 } else if crate::sim::war::is_garrison(b.kind()) { 4 } else { 6 };
-        Card { title: self.card_title(b, i), rows, cells, per_row, pinned, star: None, groups }
+        Card { title: self.card_title(b, i), rows, cells, per_row, pinned, star: None, groups, list: false }
     }
 
     /// A house: who lives there; its food, water and fuel.
@@ -455,9 +521,9 @@ impl Session {
             rows.push(Row::Line("COLD".to_string(), WARN));
         }
         rows.push(Row::Rule);
-        let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false }).collect();
-        cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false });
-        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() }
+        let mut cells: Vec<Cell> = Cargo::EDIBLE.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: 0, flow: None, off: None, of: false, per_day: None }).collect();
+        cells.push(Cell { cargo: Cargo::Wood, have: b.input as u32, room: HOUSE_FUEL as u32, flow: None, off: None, of: false, per_day: None });
+        Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new(), list: false }
     }
 
     /// A building site: who is building it, how far along, and its wood and
@@ -487,7 +553,7 @@ impl Session {
             if have == 0 && left(cost) > 0 {
                 rows.push(Row::Line(format!("WAITING FOR {}", c.name()), WARN));
             }
-            cells.push(Cell { cargo: c, have: left(cost), room: cost, flow: None, off: None, of: true });
+            cells.push(Cell { cargo: c, have: left(cost), room: cost, flow: None, off: None, of: true, per_day: None });
         }
         if self.game.why(i) == Some(crate::sim::why::Why::NoBuilder) {
             rows.push(Row::Line(crate::sim::why::Why::NoBuilder.line(), WARN));
@@ -496,7 +562,7 @@ impl Session {
         if !cells.is_empty() {
             rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
         }
-        Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, groups: Vec::new() }
+        Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, groups: Vec::new(), list: false }
     }
 
     /// Any other building at work: its workers, what it made this year, a
@@ -568,7 +634,7 @@ impl Session {
         }
         let mut cells = Vec::new();
         let made_room = (MINE_SLOTS * SLOT_UNITS) as u32;
-        let cell = |cargo: Cargo, have: u32, room: u32| Cell { cargo, have, room, flow: None, off: None, of: false };
+        let cell = |cargo: Cargo, have: u32, room: u32| Cell { cargo, have, room, flow: None, off: None, of: false, per_day: None };
         // A workshop: its sacks to work on, and what it has made.
         if let Some((from, to, need, _, _)) = g.recipe_of(i) {
             if need > 0 {
@@ -637,14 +703,20 @@ impl Session {
         rows.extend(problems.into_iter().map(|p| Row::Line(p, WARN)));
         if !pinned {
             // Pointed at: the glance (`Card::glance`) takes what it needs.
-            return Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() };
+            return Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new(), list: false };
         }
-        // Pinned: one page under headings (owner, 2026-11-21): production -
+        // Pinned: one page under headings (owner, 2026-11-21): work -
         // workers, the recipe, problems; statistics - what it made, and how
-        // many the plan wants here; then the goods: what it makes, and under
-        // logistics all else it has in stock and waits for.
-        let made: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().chain(products(kind).iter().copied()).chain((kind == Kind::Farm && cleared > 0).then_some(Cargo::Wood)).collect();
-        let mut out = vec![Row::Heading("PRODUCTION".to_string())];
+        // many the plan wants here; then its goods as lists: production -
+        // all it makes, each with what it made a day over the past week -
+        // and needs, what it uses and keeps on hand (a market: its stalls).
+        let mut made: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().chain(products(kind).iter().copied()).chain((kind == Kind::Farm && cleared > 0).then_some(Cargo::Wood)).collect();
+        for &(c, _) in &b.made_week {
+            if !made.contains(&c) {
+                made.push(c);
+            }
+        }
+        let mut out = vec![Row::Heading("WORK".to_string())];
         out.extend(rows);
         if places > 0 {
             let plan = if b.wanted == u8::MAX { places } else { b.wanted.min(places) };
@@ -658,19 +730,41 @@ impl Session {
             out.push(Row::Heading("STATISTICS".to_string()));
             out.extend(stats);
         }
-        let (makes, stock): (Vec<Cell>, Vec<Cell>) = cells.into_iter().partition(|c| made.contains(&c.cargo) || c.off.is_some());
+        // A carpenter's: a row for each thing it makes, to order more of
+        // (the owner, 2026-11-21), in place of their production list.
+        if kind == Kind::Carpenter {
+            out.push(Row::Rule);
+            out.push(Row::Heading("ORDER".to_string()));
+            for (k, &c) in crate::sim::CARPENTRY.iter().enumerate() {
+                let typing = self.typing.as_ref().filter(|t| (t.0, t.1) == (ORDER_TYPING, k as u8)).map(|t| t.2.clone());
+                out.push(Row::Order { cargo: c, have: g.stock(c), ordered: b.orders[k], off: b.off & (1 << c as u64) != 0, typing });
+            }
+        }
+        let (mut makes, needs): (Vec<Cell>, Vec<Cell>) = cells.into_iter().partition(|c| made.contains(&c.cargo) || c.off.is_some());
+        // (Each product listed, though none of it waits here now.)
+        for &c in &made {
+            if !makes.iter().any(|cell| cell.cargo == c) {
+                makes.push(cell(c, 0, 0));
+            }
+        }
+        if kind == Kind::Carpenter {
+            makes.retain(|c| !crate::sim::CARPENTRY.contains(&c.cargo));
+        }
+        for cell in &mut makes {
+            cell.per_day = Some(b.per_day(cell.cargo));
+        }
         let mut groups = Vec::new();
         if !makes.is_empty() {
-            groups.push((0, "MAKES"));
+            groups.push((0, "PRODUCTION"));
         }
-        if !stock.is_empty() {
-            groups.push((makes.len(), "LOGISTICS"));
+        if !needs.is_empty() {
+            groups.push((makes.len(), if kind == Kind::Market { "STALLS" } else { "NEEDS" }));
         }
-        let cells: Vec<Cell> = makes.into_iter().chain(stock).collect();
+        let cells: Vec<Cell> = makes.into_iter().chain(needs).collect();
         if !cells.is_empty() {
             out.push(Row::Rule);
         }
-        Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups }
+        Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups, list: true }
     }
 
     /// Where the pinned card is drawn: at the right, under the top bar.
@@ -794,6 +888,32 @@ impl Session {
                     let fx = minus + STEP + 3 + (stepper_figure_w() - text_width(&f)) / 2;
                     text(frame, fx, py + 2, &f, if *set { GOLD } else { INK });
                 }
+                Row::Order { cargo, have, ordered, off, typing } => {
+                    // The icon and name (crossed out while not made here),
+                    // the stores' figure, then - [ordered] + at the right.
+                    let ty = py + (ORDER_H - CHAR_H) / 2;
+                    art::goods_icon(frame, *cargo as usize, px, py + 1);
+                    if *off {
+                        frame.rect_blend(px, py + 1, art::ICON, art::ICON, art::pal::EDGE, 150);
+                        for k in 0..art::ICON {
+                            frame.put(px + k, py + 1 + k, art::pal::DANGER);
+                            frame.put(px + art::ICON - 1 - k, py + 1 + k, art::pal::DANGER);
+                        }
+                    }
+                    text(frame, px + art::ICON + 3, ty, cargo.name(), if *off { DIM } else { INK });
+                    let (plus, minus) = order_buttons(px + inner);
+                    let h = have.to_string();
+                    text(frame, minus - 2 * CHAR_W - text_width(&h), ty, &h, DIM);
+                    let by = py + (ORDER_H - STEP) / 2;
+                    for (bx, glyph) in [(minus, &art::MINUS[..]), (plus, &art::PLUS[..])] {
+                        art::button_box(frame, bx, by, STEP, STEP, art::Tone::Plain);
+                        art::glyph(frame, glyph, bx + (STEP - 5) / 2, by + (STEP - glyph.len() as i32) / 2, GOLD);
+                    }
+                    let (fx, fw) = (minus + STEP + 2, plus - minus - STEP - 4);
+                    art::slot_box(frame, fx, by, fw, STEP, if typing.is_some() { art::Tone::Lit } else { art::Tone::Plain });
+                    let f = typing.as_ref().map_or(ordered.to_string(), |d| format!("{d}_"));
+                    text(frame, fx + (fw - text_width(&f)) / 2, ty, &f, if typing.is_some() || *ordered > 0 { GOLD } else { DIM });
+                }
             }
             py += row.height();
         }
@@ -804,6 +924,30 @@ impl Session {
         }
         for (k, cell) in card.cells.iter().enumerate() {
             let (cx, cy) = (px + spots[k].0, py + spots[k].1);
+            if card.list {
+                // A line: icon, name, how much (red near full), what a day.
+                if over == Some(cell.cargo) {
+                    frame.rect_blend(cx - 1, cy - 1, inner + 2, LINE_H, art::pal::TRIM, 50);
+                }
+                art::goods_icon(frame, cell.cargo as usize, cx, cy);
+                let ty = cy + (art::ICON - CHAR_H) / 2;
+                let off = cell.off == Some(true);
+                text(frame, cx + art::ICON + 3, ty, cell.cargo.name(), if off { DIM } else { INK });
+                let (figure, day) = list_texts(cell);
+                let right = px + inner;
+                text(frame, right - text_width(&day), ty, &day, GOLD);
+                let near_full = cell.room > 0 && cell.have * 10 >= cell.room * 9;
+                let colour = if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
+                text(frame, right - list_day_w() - text_width(&figure), ty, &figure, colour);
+                if off {
+                    frame.rect_blend(cx, cy, art::ICON, art::ICON, art::pal::EDGE, 150);
+                    for k in 0..art::ICON {
+                        frame.put(cx + k, cy + k, art::pal::DANGER);
+                        frame.put(cx + art::ICON - 1 - k, cy + k, art::pal::DANGER);
+                    }
+                }
+                continue;
+            }
             if over == Some(cell.cargo) {
                 frame.rect_blend(cx - 1, cy - 1, CELL_W - 1, CELL_H - 1, art::pal::TRIM, 50);
             }
@@ -852,6 +996,28 @@ impl Session {
             text(frame, px, py + 2, &close, DIM);
         }
     }
+}
+
+/// A list line's figure (how much, of the room for it) and its figure a
+/// day ("" where none is made).
+fn list_texts(cell: &Cell) -> (String, String) {
+    let figure = if cell.room > 0 { format!("{}/{}", cell.have, cell.room) } else { cell.have.to_string() };
+    let day = match cell.per_day {
+        Some(d) if d >= 10.0 => format!("{}/DAY", d.round() as u32),
+        Some(d) => format!("{:.1}/DAY", d),
+        None => String::new(),
+    };
+    (figure, day)
+}
+
+/// The room kept at the right of a list line for its figure a day.
+fn list_day_w() -> i32 {
+    text_width("99.9/DAY") + 2 * CHAR_W
+}
+
+/// How wide a list line is: icon, name, figure and the day's column.
+fn list_width(cell: &Cell) -> i32 {
+    art::ICON + 3 + text_width(cell.cargo.name()) + 2 * CHAR_W + text_width(&list_texts(cell).0) + list_day_w()
 }
 
 /// What a workshop that makes several things can make, each of which can be

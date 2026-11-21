@@ -106,6 +106,9 @@ pub struct Camp {
     pub hold: bool,
 }
 
+/// What a carpenter's makes, in the order its card lists them.
+pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts];
+
 pub enum Command {
     Place(Pose),
     Bulldoze(f32, f32),
@@ -151,6 +154,8 @@ pub enum Command {
     CutGate(f32, f32),
     /// Switches a good a workshop makes off, or on again (`Building::off`).
     Product(u16, Cargo, bool),
+    /// Sets how many of a good a carpenter's is to make on order (`Building::orders`).
+    MakeOrder(u16, Cargo, u16),
     /// The most that may work at a workplace, or None: as the town plan
     /// wants (`Building::staff`).
     Staff(u16, Option<u8>),
@@ -440,6 +445,11 @@ pub struct Game {
     pub flow: [[u32; 2]; GOODS],
     #[serde(with = "serde_big_array::BigArray")]
     pub flow_yesterday: [[u32; 2]; GOODS],
+    /// The last FLOW_DAYS whole days' flow, the latest first (each a
+    /// [in, out] per good): for the goods table's production and
+    /// consumption a day (`flow_per_day`).
+    #[serde(default)]
+    pub flow_days: Vec<Vec<[u32; 2]>>,
     /// Young trees on their way up: position and the day they were planted.
     pub saplings: Vec<(u16, u16, i32)>,
     /// Totals since the start.
@@ -695,6 +705,7 @@ impl Game {
             shoals: Vec::new(),
             flow: [[0; 2]; GOODS],
             flow_yesterday: [[0; 2]; GOODS],
+            flow_days: Vec::new(),
             saplings: Vec::new(),
             arrived: 0,
             born: 0,
@@ -1134,6 +1145,27 @@ impl Game {
     /// Sets the village's stock of a good, all of it in the town hall if it
     /// keeps that good, else in the yard or warehouse nearest it (beyond its
     /// room if need be): for tests and scenarios.
+    /// What came in (`k` 0) or was used (1) of a good a day, on average
+    /// over the last FLOW_DAYS whole days (fewer in a new town), and which
+    /// way it goes: the latest half of those days against the half before
+    /// (1 up, -1 down, 0 level or too few days to tell).
+    pub fn flow_per_day(&self, c: Cargo, k: usize) -> (f32, i8) {
+        let day = |d: &Vec<[u32; 2]>| d.get(c as usize).map_or(0, |f| f[k]);
+        let days = &self.flow_days;
+        if days.is_empty() {
+            return (0.0, 0);
+        }
+        let avg = days.iter().map(day).sum::<u32>() as f32 / days.len() as f32;
+        let half = FLOW_DAYS / 2;
+        let trend = if days.len() < FLOW_DAYS {
+            0
+        } else {
+            let (new, old): (u32, u32) = (days[..half].iter().map(day).sum(), days[half..].iter().map(day).sum());
+            (new as i64 - old as i64).signum() as i8
+        };
+        (avg, trend)
+    }
+
     pub fn set_stock(&mut self, cargo: Cargo, n: u32) {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.kind().is_store()) {
             b.goods[cargo as usize] = 0;
@@ -1355,7 +1387,7 @@ impl Game {
         }
     }
 
-    /// What a carpenter's should make next, if anything: of barrels, carts and
+/// What a carpenter's should make next, if anything: of barrels, carts and
     /// horse carts, whichever falls furthest short. Each grows with the people,
     /// but no further than they are used: barrels the first BARRELS_COUNTED in
     /// each main store - the hall, storehouses and warehouses, not a barn, a
@@ -1364,6 +1396,18 @@ impl Game {
     /// logistics centers' rails hold horses.
     pub fn carpentry(&self) -> Option<Cargo> {
         self.carpentry_but(0)
+    }
+
+    /// What carpenter's `b` makes next: what the player ordered, one of each
+    /// in turn (after what it made last) while the stores have room for it;
+    /// with nothing ordered, what the town wants (`carpentry_but`).
+    pub fn carpentry_at(&self, b: &building::Building) -> Option<Cargo> {
+        let after = CARPENTRY.iter().position(|&c| c == b.making).map_or(0, |k| k + 1);
+        (0..CARPENTRY.len())
+            .map(|k| (after + k) % CARPENTRY.len())
+            .find(|&k| b.orders[k] > 0 && self.stock(CARPENTRY[k]) < self.capacity(CARPENTRY[k]))
+            .map(|k| CARPENTRY[k])
+            .or_else(|| self.carpentry_but(b.off))
     }
 
     /// As `carpentry`, leaving out the goods switched off (`Building::off`).
@@ -1667,6 +1711,12 @@ impl Game {
                 b.first = on;
                 Ok(())
             }
+            Command::MakeOrder(i, cargo, n) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                let k = CARPENTRY.iter().position(|&c| c == cargo).filter(|_| b.kind() == Kind::Carpenter).ok_or("NOT MADE HERE")?;
+                b.orders[k] = n;
+                Ok(())
+            }
             Command::Product(i, cargo, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let bit = 1u64 << cargo as u64;
@@ -1851,12 +1901,14 @@ impl Game {
             builders: 0,
             heat: 0,
             stored: 0,
+            dug: 0,
             input: 0,
             water,
             since: 0,
             made: [0; 2],
             made_days: [0; YEAR_DAYS as usize],
             made_at_dawn: 0,
+            made_week: Vec::new(),
             cleared_days: [0; YEAR_DAYS as usize],
             cleared_today: 0,
             burning: 0,
@@ -1886,6 +1938,7 @@ impl Game {
             making: if pose.kind == Kind::Leatherworker { Cargo::LeatherArmour } else { Cargo::Barrels },
             pantry_due: 0,
             off: 0,
+            orders: [0; 3],
             staff: None,
             first: false,
             kiln: 0,
@@ -2799,7 +2852,7 @@ impl Game {
                     let left = (b.flock as u32 * WOOL_PER_HEAD as u32).saturating_sub(b.made[0]);
                     let shorn = left.min((FULL - b.stored) as u32) as u8;
                     b.stored += shorn;
-                    b.made[0] += shorn as u32;
+                    b.count_made(Cargo::Wool, shorn as u32);
                     wool += shorn as u32;
                 }
                 crate::time::AUTUMN if first && b.flock > FLOCK_KEEP => {
@@ -2808,6 +2861,8 @@ impl Game {
                     let (m, h) = ((culled * MEAT_PER_SHEEP).min(FULL - b.yard[0]), culled.min(FULL - b.yard[1]));
                     b.yard[0] += m;
                     b.yard[1] += h;
+                    b.note_made(Cargo::Meat, m as u32);
+                    b.note_made(Cargo::Hides, h as u32);
                     (meat, hides) = (meat + m as u32, hides + h as u32);
                 }
                 _ => {}
@@ -2858,7 +2913,8 @@ impl Game {
                     b.flock -= PIGS_CULLED;
                     b.yard[0] += m;
                     b.yard[1] += h;
-                    b.made[0] += m as u32;
+                    b.count_made(Cargo::Meat, m as u32);
+                    b.note_made(Cargo::Hides, h as u32);
                     (meat, hides) = (meat + m as u32, hides + h as u32);
                 }
             }
@@ -2906,6 +2962,8 @@ impl Game {
                 }
             }
             b.made[0] += (meat + hides) as u32;
+            b.note_made(Cargo::Meat, meat as u32);
+            b.note_made(Cargo::Hides, hides as u32);
             for (held, more) in b.yard.iter_mut().zip([meat, hides]) {
                 *held = (*held + more).min(FULL);
             }
@@ -2922,6 +2980,8 @@ impl Game {
         let winter_night = day > 0 && ((day - 1) / SEASON_DAYS % 4) as usize == WINTER;
 
         self.flow_yesterday = std::mem::replace(&mut self.flow, [[0; 2]; GOODS]);
+        self.flow_days.insert(0, self.flow_yesterday.to_vec());
+        self.flow_days.truncate(FLOW_DAYS);
         // Yesterday's gain or loss in gold and in people (before today's taxes).
         let people = self.villagers() as u32;
         let d = &mut self.daily;
@@ -2944,6 +3004,10 @@ impl Game {
         for b in self.buildings.iter_mut().flatten() {
             b.made_days[yesterday as usize] = b.made[0].saturating_sub(b.made_at_dawn);
             b.made_at_dawn = b.made[0];
+            for (_, days) in &mut b.made_week {
+                days.rotate_right(1);
+                days[0] = 0;
+            }
             b.cleared_days[yesterday as usize] = std::mem::take(&mut b.cleared_today);
         }
         if day.is_multiple_of(YEAR_DAYS) {
@@ -3008,7 +3072,7 @@ impl Game {
             for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::House && b.residents > 0) {
                 let food = b.pose.garden_food(harvest);
                 b.goods[Cargo::Food as usize] += food;
-                b.made[0] += food;
+                b.count_made(Cargo::Food, food);
                 grown += food;
             }
             self.tally(Cargo::Food, grown, 0);
@@ -3125,7 +3189,7 @@ impl Game {
                 b.kiln = b.kiln.saturating_sub(20);
                 if b.kiln == 0 {
                     (b.input, b.stored) = (0, KILN_COAL as u8);
-                    b.made[0] += KILN_COAL;
+                    b.count_made(Cargo::Coal, KILN_COAL);
                     self.flow[Cargo::Coal as usize][0] += KILN_COAL;
                     self.flow[Cargo::Wood as usize][1] += KILN_WOOD;
                 }
@@ -3162,7 +3226,7 @@ impl Game {
             let flowers = 1.0 - self.forest_around(b.pose.x, b.pose.y, BEE_REACH as i32);
             let honey = (flowers * reach * HONEY_PER_DAY).round() as u8;
             if let Some(b) = self.buildings[i].as_mut() {
-                b.made[0] += honey as u32;
+                b.count_made(Cargo::Honey, honey as u32);
                 b.yard[2] = (b.yard[2] + honey).min(MINE_SLOTS * SLOT_UNITS);
             }
         }

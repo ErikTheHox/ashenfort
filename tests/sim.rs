@@ -1850,6 +1850,40 @@ fn a_sheep_farm_keeps_a_flock_for_wool() {
     assert!(game.yarn > 0, "yarn spun from wool, carried in");
 }
 
+/// A shepherd walks the whole round - the hay rack at the pen's gate, a
+/// sheep out in the pen, the trough before the shed - at a sheep farm and a
+/// pig farm turned every which way. (Before 2026-11-21 they stood at the
+/// front all day: the round never went on, and the way to the pen was shut
+/// by the trough and the rack.)
+#[test]
+fn shepherds_walk_their_round() {
+    for (kind, dx, dy) in [(Kind::SheepFarm, 0.0, 1.0), (Kind::SheepFarm, -0.87, 0.5), (Kind::SheepFarm, 0.6, -0.8), (Kind::PigFarm, -0.97, 0.26)] {
+        let mut game = bare_game(41);
+        game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [110.0, 140.0, 260.0, 290.0] {
+            game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+        }
+        let fold = game.place_built(pose(kind, 380.0, 400.0, dx, dy)).unwrap();
+        game.npcs.clear();
+        game.add_settlers(10);
+        game.set_stock(Cargo::Food, 3_000);
+        let spots: Vec<(f32, f32)> = {
+            let p = game.buildings[fold as usize].as_ref().unwrap().pose;
+            p.work_spots().iter().map(|s| p.yard_point(s.stand)).collect()
+        };
+        let mut reached = vec![false; spots.len()];
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            for n in game.npcs.iter().filter(|n| n.job == fold && n.state == State::Work) {
+                for (k, s) in spots.iter().enumerate() {
+                    reached[k] |= (n.x - s.0).hypot(n.y - s.1) < 3.0;
+                }
+            }
+        }
+        assert!(reached.iter().all(|&r| r), "{kind:?} turned ({dx}, {dy}): spots reached {reached:?}");
+    }
+}
+
 /// A weaponsmith's arms a spearmen's garrison: spears (with iron for their
 /// heads) and shields; with no garrison to arm, still ARMS_FLOOR of each
 /// (the owner, 2026-11-20: a smith with iron and coal made nothing).
@@ -5079,7 +5113,8 @@ fn fields_go_on_past_a_path() {
 }
 
 /// A smelter makes iron ingots from iron ore, a unit of coal for each, the
-/// coal carried to it; with no coal it makes none.
+/// coal carried to it, in batches of SMELT_BATCH (owner, 2026-11-21); with
+/// no coal it makes none.
 #[test]
 fn a_smelter_makes_ingots_from_ore_and_coal() {
     let mut game = bare_game(43);
@@ -5098,6 +5133,7 @@ fn a_smelter_makes_ingots_from_ore_and_coal() {
     game.set_stock(Cargo::Coal, 40);
     run(&mut game, 2 * DAY_TICKS);
     assert!(made(&game) > 0, "with ore and coal the smelter makes ingots");
+    assert_eq!(made(&game) % SMELT_BATCH as u32, 0, "in whole batches: {}", made(&game));
     assert!(game.iron_ore < 40 && game.coal < 40, "from the ore and coal in store ({} ore, {} coal left)", game.iron_ore, game.coal);
     let _ = hall;
 }
@@ -5184,7 +5220,8 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
 }
 
 /// A mine's card ring tells the truth: with one miner, it comes round to
-/// full just as a unit is dug, and starts again (`Game::batch`).
+/// full just as a batch (MINE_BATCH units) comes up, and starts again
+/// (`Game::batch`); nothing comes up between batches.
 #[test]
 fn a_mines_ring_comes_round_as_it_digs() {
     let mut world = World::blank(512);
@@ -5206,17 +5243,19 @@ fn a_mines_ring_comes_round_as_it_digs() {
     game.set_stock(Cargo::Food, 100_000);
     let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
     let ring = |game: &Game| game.batch(mine).and_then(|(_, p)| p);
-    let mut dug = 0;
+    let mut batches = 0;
     for _ in 0..2 * DAY_TICKS {
         let (before, ring_before) = (made(&game), ring(&game));
         game.tick();
-        if made(&game) == before + 1 {
-            dug += 1;
+        let up = made(&game) - before;
+        assert!(up == 0 || up == MINE_BATCH as u32, "a whole batch at a time: {up}");
+        if up > 0 {
+            batches += 1;
             let (b, a) = (ring_before.unwrap_or(0.0), ring(&game).unwrap_or(0.0));
-            assert!(b >= 0.95 && a <= 0.05, "a unit dug as the ring came round: {b} before, {a} after");
+            assert!(b >= 0.95 && a <= 0.05, "a batch up as the ring came round: {b} before, {a} after");
         }
     }
-    assert!(dug >= 3, "the miner dug {dug}");
+    assert!(batches >= 2, "the miner dug {batches} batches");
 }
 
 /// A mine with no store near gets a small yard close by; and a workplace far
@@ -6110,6 +6149,41 @@ fn a_product_switched_off_is_not_made() {
     assert_eq!(game.barrels, 0, "no barrels made");
     game.apply(Command::Product(carpenter, Cargo::Barrels, true)).unwrap();
     assert_eq!(game.recipe_of(carpenter).map(|r| r.1), Some(Cargo::Barrels), "and on again");
+}
+
+/// A carpenter's order (`Command::MakeOrder`) is made whatever the town
+/// wants, one of each ordered good in turn, each order counting down; with
+/// all made, it is back to what the town wants.
+#[test]
+fn a_carpenter_makes_its_order_then_goes_back_to_the_town() {
+    let mut game = bare_game(67);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let carpenter = game.place_built(pose(Kind::Carpenter, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.tick();
+    // (Ten people want nothing from a carpenter's.)
+    let auto = game.recipe_of(carpenter).map(|r| r.1);
+    game.apply(Command::MakeOrder(carpenter, Cargo::Carts, 2)).unwrap();
+    game.apply(Command::MakeOrder(carpenter, Cargo::HorseCarts, 1)).unwrap();
+    assert!(game.apply(Command::MakeOrder(carpenter, Cargo::Spears, 1)).is_err(), "a carpenter's makes no spears");
+    // (What is made, in order: each time an order counts down.)
+    let (mut made, mut was) = (Vec::new(), [0, 2, 1]);
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        let now = game.buildings[carpenter as usize].as_ref().unwrap().orders;
+        made.extend((0..3).filter(|&k| now[k] < was[k]).map(|k| final_defense::sim::CARPENTRY[k]));
+        was = now;
+        if now == [0; 3] {
+            break;
+        }
+    }
+    let b = game.buildings[carpenter as usize].as_ref().unwrap();
+    assert_eq!(b.orders, [0; 3], "the order should be made: {made:?}");
+    assert_eq!(made, vec![Cargo::Carts, Cargo::HorseCarts, Cargo::Carts], "one of each in turn");
+    game.tick();
+    assert_eq!(game.recipe_of(carpenter).map(|r| r.1), auto, "then back to what the town wants");
 }
 
 /// Smoke rises from a building's own chimney: on a cottage of any shape,
@@ -8268,4 +8342,55 @@ fn yards_and_barns_hold_one_total_shared_by_their_goods() {
     assert_eq!(room(&game, yard, Cargo::Tools), 0, "full");
     let b = game.buildings[yard as usize].as_ref().unwrap();
     assert_eq!((b.held(), b.goods[Cargo::Carts as usize]), (YARD_HOLDS, 2), "its carts besides");
+}
+
+/// A workplace's card lists each good it makes with what it made a day
+/// over the past week (owner, 2026-11-21): a woodcutter's wood a day is the
+/// last seven whole days' felling over seven.
+#[test]
+fn a_woodcutters_wood_a_day_is_its_past_weeks() {
+    let mut world = World::blank(512);
+    for y in (100..420).step_by(6) {
+        for x in (440..500).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 14);
+    game.place_built(pose(Kind::TownHall, 80.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 50.0, y, 1.0, 0.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 400.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 100_000);
+    run(&mut game, 10 * DAY_TICKS);
+    let b = game.buildings[hut as usize].as_ref().unwrap();
+    let day = game.clock.day();
+    let week: u32 = (1..=7).map(|k| b.made_days[((day + YEAR_DAYS - k) % YEAR_DAYS) as usize]).sum();
+    assert!(week > 0, "the woodcutter felled trees");
+    assert!((b.per_day(Cargo::Wood) * 7.0 - week as f32).abs() < 0.01, "wood a day {} against {week} over the week", b.per_day(Cargo::Wood));
+}
+
+/// The goods table's production and consumption (owner, 2026-11-21): what
+/// came in and was used a day over the last FLOW_DAYS days, and which way
+/// it goes - the latest half of those days against the half before.
+#[test]
+fn goods_flow_a_day_and_its_trend() {
+    let mut game = bare_game(3);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(6);
+    game.set_stock(Cargo::Food, 2_000);
+    run(&mut game, (FLOW_DAYS as u32 + 2) * DAY_TICKS);
+    assert_eq!(game.flow_days.len(), FLOW_DAYS, "only the last days kept");
+    let eaten: u32 = game.flow_days.iter().map(|d| d[Cargo::Food as usize][1]).sum();
+    assert!(eaten > 0, "food eaten");
+    assert_eq!(game.flow_per_day(Cargo::Food, 1).0, eaten as f32 / FLOW_DAYS as f32);
+    // Latest first: more of late is up, less is down, the same level.
+    let days = |v: [u32; 4]| v.iter().map(|&n| { let mut d = vec![[0; 2]; GOODS]; d[Cargo::Wood as usize][0] = n; d }).collect::<Vec<_>>();
+    game.flow_days = days([6, 6, 2, 2]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0), (4.0, 1));
+    game.flow_days = days([1, 1, 3, 3]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, -1);
+    game.flow_days = days([2, 2, 2, 2]);
+    assert_eq!(game.flow_per_day(Cargo::Wood, 0).1, 0);
 }

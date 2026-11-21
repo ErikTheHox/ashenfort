@@ -2589,6 +2589,12 @@ Answered:
 2026-11-21 21:25 UTC
 When a farm plants seeds first time, the ground needs to be cleared first, shopping down the tree before. we can log this in the farm building as a produced good. to show it is "producing" wood
 
+2026-11-21 21:57 UTC
+Make the mines produce in batches of 10 instead of 1. that will make the progress better to look at
+
+2026-11-21 21:57 UTC
+no do 5
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2752,6 +2758,12 @@ Make the foreser require 20wood
 
 2026-11-21 21:22 UTC
 Introduce thunder sounds when the lightning hits
+
+2026-11-21 21:36 UTC
+For the carpetener keep the auto construct as now, but allow custom orders, just do them by them one by one or 1 of each ordered item untill finished, then return to auto. add number innput with the +- buttons. do a row for each item in the list instead of the current grid.
+
+2026-11-21 21:36 UTC
+call it "order"
 
 == Session cceac610 (2026-11-20) ==
 
@@ -2923,8 +2935,28 @@ I realy likes the wheel of progress. now add it to mines, and any other producer
 2026-11-21 20:06 UTC
 Statistics on production estimations per day for sheep/pig farms would be nice. I wander how many farms do i need for 100 npcs?
 
+2026-11-21 20:55 UTC
+pull the latest and build a new version
+
 2026-11-21 21:10 UTC
 increase the starting wood by 100
+
+2026-11-21 21:30 UTC
+Workers are stuck at every front of every sheep farm. roationg. might just be moving is during the day
+
+2026-11-21 21:30 UTC
+but still stuck
+
+2026-11-21 21:48 UTC
+For like hunters and other building that makes stuff. dont call it logistics, call it production and needs. Make all these lists instead of grids. production per day is intresting for alot of these buildings. farms can also have per day just to make it the same, even fi the produce everything in a go. animal famrs can have per day.
+
+Answers: top section WORK; per day as the last 7 days' average; each product its own per-day figure.
+
+2026-11-21 22:13 UTC
+When hovering the resources menu in the top. rename "in store" to "available" and have 2 more columns "production" "consumption" these will be averages for the past 4 days. show if the numbers are trending up/down on average over 2 days
+
+2026-11-21 22:31 UTC
+Make the smelter also do batches of 5 isntead
 
 == What came of it: pull requests merged into main ==
 
@@ -3189,5 +3221,11 @@ increase the starting wood by 100
 2026-11-21 20:19 UTC  PR #271: Save says so: a "GAME SAVED" box with an OK button
 2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
 2026-11-21 21:21 UTC  PR #276: Forester costs 20 wood
+2026-11-21 21:29 UTC  PR #277: Thunder after a storm's flashes, a crack and boom when lightning strikes
 2026-11-21 21:43 UTC  PR #278: Start with 300 wood (100 more)
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
+2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
+2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
+2026-11-21 22:13 UTC  PR #288: Mines produce in batches of five
+2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
+2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five

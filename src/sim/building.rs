@@ -1243,8 +1243,11 @@ impl Pose {
             // Out before the door, round the stable's side and behind it to
             // the gate in the pen's fence, and in.
             (Kind::Stable, _) => &[(0.0, 13.0), (-14.5, 13.0), (-14.5, -9.5), (0.0, -9.5), (0.0, -14.0)],
-            // Round the shed's side to the pen's gate.
-            (Kind::SheepFarm | Kind::PigFarm, _) => &[(0.0, 10.0), (-12.5, 10.0), (-12.5, -8.5), (0.0, -8.5), (0.0, -12.0)],
+            // Round the shed's side to the pen's gate, and in past a sheep
+            // farm's hay rack. (Clear of its trough before the shed, which
+            // ends at v 10; the rack ends at u -2. A pig farm's spots are
+            // in sight of each other without the last leg.)
+            (Kind::SheepFarm | Kind::PigFarm, _) => &[(0.0, 11.5), (-12.5, 11.5), (-12.5, -8.5), (0.0, -8.5), (0.0, -12.0), (1.0, -21.0)],
             _ => &[],
         }
     }
@@ -3373,6 +3376,9 @@ pub struct Building {
     /// What a mine has dug, a mill ground or a bakery baked and nobody has
     /// carried away yet; and what a mill or bakery has been brought to work on.
     pub stored: u8,
+    /// A mine's units dug toward its next batch (MINE_BATCH), not yet up
+    /// in its yard.
+    pub dug: u8,
     pub input: u8,
     /// How far it is to open water, up to WATER_SEARCH: what a farm's fields
     /// and a mill's wheel depend on.
@@ -3386,6 +3392,11 @@ pub struct Building {
     /// `made[0]` as it stood at the start of today.
     pub made_days: [u32; crate::config::YEAR_DAYS as usize],
     pub made_at_dawn: u32,
+    /// What it made of each good, a day to a slot: today first, then the
+    /// seven days before (`count_made`, turned on at dawn) - for each
+    /// product's figure per day on its card (owner, 2026-11-21).
+    #[serde(default)]
+    pub made_week: Vec<(Cargo, [u32; 8])>,
     /// A farm's wood from clearing its land - the trees felled sowing,
     /// clearing for next year or closing a pen - each of the last YEAR_DAYS
     /// days as `made_days` (for its card), and so far today.
@@ -3478,6 +3489,11 @@ pub struct Building {
     /// The goods a workshop that makes several is not to make (a bit for
     /// each `Cargo`), switched off by the player on its card.
     pub off: u64,
+    /// A carpenter's order (`CARPENTRY`, in that order): how many more of
+    /// each the player has asked for, made one of each in turn before it
+    /// goes back to making what the town wants (`Game::carpentry_at`).
+    #[serde(default)]
+    pub orders: [u16; 3],
     /// A charcoal kiln: ticks left to burn (0: not burning).
     pub kiln: u32,
     /// Where a woodcutter's or forager's people have worked lately (for a
@@ -3557,6 +3573,33 @@ impl Building {
     /// the yarn spun in winter; for anything else its storage slots.
     pub fn made(&self) -> u8 {
         if self.kind() == Kind::Farm { self.yard[3] } else { self.stored }
+    }
+
+    /// Made `n` of `c`: counted in `made` and in the good's own week.
+    pub fn count_made(&mut self, c: Cargo, n: u32) {
+        self.made[0] += n;
+        self.note_made(c, n);
+    }
+
+    /// Made `n` of `c` besides what `made` counts (hides, straw): only in
+    /// the good's own week.
+    pub fn note_made(&mut self, c: Cargo, n: u32) {
+        if n == 0 {
+            return;
+        }
+        match self.made_week.iter_mut().find(|(g, _)| *g == c) {
+            Some((_, days)) => days[0] += n,
+            None => {
+                let mut days = [0; 8];
+                days[0] = n;
+                self.made_week.push((c, days));
+            }
+        }
+    }
+
+    /// What it made of `c` a day, on average over the last seven whole days.
+    pub fn per_day(&self, c: Cargo) -> f32 {
+        self.made_week.iter().find(|(g, _)| *g == c).map_or(0.0, |(_, d)| d[1..].iter().sum::<u32>() as f32 / 7.0)
     }
 
     pub fn made_mut(&mut self) -> &mut u8 {
