@@ -766,8 +766,10 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// coal mine and an iron mine themselves once they are this many.
 pub const TOOL_TICKS: u32 = 480;
 /// A smelter makes an iron ingot from a unit of ore and one of coal every
-/// SMELT_TICKS of work.
+/// SMELT_TICKS of work, SMELT_BATCH at a time (five ore and five coal in,
+/// five ingots out, since 2026-11-21, the owner's: as the mines' batches).
 pub const SMELT_TICKS: u32 = 240;
+pub const SMELT_BATCH: u8 = 5;
 /// A charcoal kiln is filled with KILN_WOOD wood, felled and carried there by
 /// its burner, then burns on its own for KILN_DAYS and leaves KILN_COAL coal,
 /// which waits at the kiln for carts to fetch. While it burns or holds coal
