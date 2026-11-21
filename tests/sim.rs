@@ -8290,3 +8290,30 @@ fn iron_ore_takes_whole_squares_of_a_yard() {
     assert_eq!(b.room(Cargo::IronOre as usize), yard_room(Cargo::IronOre as usize), "one square left for the ore");
     assert!(YARD_BULKY.contains(&(Cargo::IronOre as usize)) && !YARD_BULKY.contains(&(Cargo::Leather as usize)));
 }
+
+/// A workplace's card lists each good it makes with what it made a day
+/// over the past week (owner, 2026-11-21): a woodcutter's wood a day is the
+/// last seven whole days' felling over seven.
+#[test]
+fn a_woodcutters_wood_a_day_is_its_past_weeks() {
+    let mut world = World::blank(512);
+    for y in (100..420).step_by(6) {
+        for x in (440..500).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 14);
+    game.place_built(pose(Kind::TownHall, 80.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 50.0, y, 1.0, 0.0)).unwrap();
+    }
+    let hut = game.place_built(pose(Kind::Woodcutter, 400.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 100_000);
+    run(&mut game, 10 * DAY_TICKS);
+    let b = game.buildings[hut as usize].as_ref().unwrap();
+    let day = game.clock.day();
+    let week: u32 = (1..=7).map(|k| b.made_days[((day + YEAR_DAYS - k) % YEAR_DAYS) as usize]).sum();
+    assert!(week > 0, "the woodcutter felled trees");
+    assert!((b.per_day(Cargo::Wood) * 7.0 - week as f32).abs() < 0.01, "wood a day {} against {week} over the week", b.per_day(Cargo::Wood));
+}

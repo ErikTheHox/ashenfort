@@ -415,6 +415,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 181. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
 182. Iron ore takes whole squares of a yard: beside a little hay, a small yard's ore has the one square left (`iron_ore_takes_whole_squares_of_a_yard`).
 183. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
+184. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 
 ## Measured performance
 
