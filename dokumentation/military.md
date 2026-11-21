@@ -128,6 +128,12 @@ other castle-building games; the rules are our own.
       more, looking out between two of them (the owner, 2026-11-21; before, the fires in a row).
       As few fires as hold the tents: the hollows are filled first and the rest shared out evenly
       over the rings. Beyond the fires the kitchen tent, and the wood pile beside it.
+      The kitchen tent and wood pile go up first, the tents and fires after (since 2026-11-21: a
+      tent pitched first in front of the kitchen tent's door left no room for one).
+    - **Mercenaries** bought from the trader make camp too (since 2026-11-21, the owner's; before,
+      none), but nothing of the town's is carried to it: their camp asks for no food, arrows or
+      hay (`merc_camp_pieces`). They want nothing but their pay; their fires burn the wood they
+      fell themselves.
       - The **kitchen tent** is the camp's store: 60 of each food, 60 water, 30 sheaves of arrows,
         30 hay, gathered from the other stores by carts and horse carts. Since 2026-11-20 it (and
         every garrison) keeps any kind of food soldiers eat - potatoes, grain, flour, milk and
@@ -266,8 +272,9 @@ other castle-building games; the rules are our own.
   days.
 - **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, all of it 1.05 times more
-  with every raid since the first - about twice as many a year on (`Game::raid_size`). A town of
-  100 meets 6 on the first raid, 13 a year later, 29 the year after, whatever it has grown to
+  with every raid since the first - about twice as many a year on (`Game::raid_size`) - and the
+  first raid half as big again (since 2026-11-21, the owner: `FIRST_RAID` 1.5). A town of
+  100 meets 9 on the first raid (6 before), 13 a year later, 29 the year after, whatever it has grown to
   besides. They rise spread out, the more the wider. (Until then: 4, now and then 8. One for
   every 25 people at first: towns with ten raiders and nothing else fell in their first
   autumn.)

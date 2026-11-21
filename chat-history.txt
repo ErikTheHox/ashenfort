@@ -2917,6 +2917,13 @@ Make teh line where the trader sell seeds special, at the top, then a line to sp
 2026-11-22 00:50 UTC
 also add a button to dismiss the trader, you are done with the trade
 
+2026-11-22 01:30 UTC
+Now make the first wave 50% larger. make the first military building the horse, you cant build it any other before them(no logic)
+
+2026-11-22 01:35 UTC
+Answered:
+  Military: War stable first in list
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -2994,6 +3001,9 @@ pull latest. Make the order system that carpetener have and add it to Arrowsmith
 
 2026-11-21 22:59 UTC
 make the x button on the trader card a real x button place it so it does not over lap the corners. [Image #1]
+
+2026-11-21 23:07 UTC
+Mercinaric will also hit camp, but not take resources.
 
 2026-11-21 23:25 UTC
 The war horse garison should also be able to hire 60 soldiers
