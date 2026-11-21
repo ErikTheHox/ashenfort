@@ -130,6 +130,12 @@ other castle-building games; the rules are our own.
       more, looking out between two of them (the owner, 2026-11-21; before, the fires in a row).
       As few fires as hold the tents: the hollows are filled first and the rest shared out evenly
       over the rings. Beyond the fires the kitchen tent, and the wood pile beside it.
+      The kitchen tent and wood pile go up first, the tents and fires after (since 2026-11-21: a
+      tent pitched first in front of the kitchen tent's door left no room for one).
+    - **Mercenaries** bought from the trader make camp too (since 2026-11-21, the owner's; before,
+      none), but nothing of the town's is carried to it: their camp asks for no food, arrows or
+      hay (`merc_camp_pieces`). They want nothing but their pay; their fires burn the wood they
+      fell themselves.
       - The **kitchen tent** is the camp's store: 60 of each food, 60 water, 30 sheaves of arrows,
         30 hay, gathered from the other stores by carts and horse carts. Since 2026-11-20 it (and
         every garrison) keeps any kind of food soldiers eat - potatoes, grain, flour, milk and
