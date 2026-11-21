@@ -35,6 +35,50 @@ pub(crate) const ROUND: [(f32, f32); 16] = [
     (0.923_879_5, -0.382_683_43),
 ];
 
+/// Six ways round, each thirty degrees off the ways to a fire's neighbours
+/// in the honeycomb of a camp's fires: where its ring of tents stands
+/// (across, back).
+const HEX: [(f32, f32); 6] = [(0.866_025_4, 0.5), (0.0, 1.0), (-0.866_025_4, 0.5), (-0.866_025_4, -0.5), (0.0, -1.0), (0.866_025_4, -0.5)];
+/// A honeycomb row's depth, against the fires' spacing along it.
+const HEX_ROW: f32 = 0.866_025_4;
+
+/// The first `f` cells of a honeycomb, as (q, r): the middle, then ring
+/// after ring round it, each walked the same way round - so the fires of a
+/// camp keep together whatever their number.
+fn hive(f: usize) -> Vec<(i32, i32)> {
+    let mut cells = vec![(0, 0)];
+    let mut k = 1;
+    while cells.len() < f {
+        let mut at = (k, 0);
+        for (dq, dr) in [(-1, 1), (-1, 0), (0, -1), (1, -1), (1, 0), (0, 1)] {
+            for _ in 0..k {
+                at = (at.0 + dq, at.1 + dr);
+                cells.push(at);
+            }
+        }
+        k += 1;
+    }
+    cells.truncate(f);
+    cells
+}
+
+/// The gaps between the rings of tents round a honeycomb's fires, where a
+/// tent more fits: the hollow amid three neighbouring rings, as the three
+/// cells about it. (Its tent's door looks out between the rings of the
+/// second and third; between only two rings a tent would wall in a door.)
+fn hive_gaps(cells: &[(i32, i32)]) -> Vec<[(i32, i32); 3]> {
+    let has = |c: (i32, i32)| cells.contains(&c);
+    let mut gaps = Vec::new();
+    for &(q, r) in cells {
+        for [b, c] in [[(q + 1, r), (q, r + 1)], [(q, r + 1), (q - 1, r + 1)]] {
+            if has(b) && has(c) {
+                gaps.push([(q, r), b, c]);
+            }
+        }
+    }
+    gaps
+}
+
 /// One thing a camp is to have: where it stands, the building once pitched,
 /// whether it is done with (struck, or found blocked), and the tick till
 /// which a soldier has it in hand.
@@ -223,15 +267,23 @@ impl Game {
 
     /// A camp laid out round `centre` for `n` soldiers, `riders` of them
     /// mounted: the kitchen tent, wood pile and horse pens beyond it, away
-    /// from the post, the fires in a row across, up to CAMP_RING
-    /// tents round each facing it; and the watch's posts. With how many tree
+    /// from the post; the fires in a honeycomb, a ring of up to six tents
+    /// round each facing it, and the tents left over in the hollows amid
+    /// three rings (owner, 2026-11-21); and the watch's posts. With how many tree
     /// pixels stand on and round it, and the radius of its fence; None if a
     /// piece cannot stand there.
     fn lay_camp(&self, centre: (f32, f32), back: (f32, f32), n: usize, riders: usize) -> Option<(Vec<Pose>, Vec<((f32, f32), (f32, f32))>, u32, f32)> {
         let w = &self.world;
         let side = (-back.1, back.0);
-        let tents = n.div_ceil(TENT_SLEEPS);
-        let fires = tents.div_ceil(CAMP_RING).max(1);
+        let tents = n.div_ceil(TENT_SLEEPS).max(1);
+        // As few fires as hold the tents in their rings and the gaps between.
+        let fires = (1..).find(|&f| 6 * f + hive_gaps(&hive(f)).len() >= tents).unwrap_or(1);
+        let cells = hive(fires);
+        let gaps = hive_gaps(&cells);
+        // A cell's place, about the honeycomb's middle: across and back.
+        let mid = cells.iter().fold((0.0, 0.0), |m, &(q, r)| (m.0 + q as f32 + r as f32 * 0.5, m.1 + r as f32 * HEX_ROW));
+        let mid = (mid.0 / fires as f32, mid.1 / fires as f32);
+        let place = |(q, r): (i32, i32)| ((q as f32 + r as f32 * 0.5 - mid.0) * CAMP_FIRES_APART, (r as f32 * HEX_ROW - mid.1) * CAMP_FIRES_APART);
         let snap = |p: (f32, f32)| (p.0.floor() + 0.5, p.1.floor() + 0.5);
         let pose = |kind: Kind, at: (f32, f32), face: (f32, f32)| {
             let at = snap(at);
@@ -240,7 +292,8 @@ impl Game {
         let mut poses = Vec::new();
         // Beyond the fires, away from the line: the kitchen tent, facing the
         // camp, and the wood pile beside it.
-        let reach = CAMP_RING_R + 15.0;
+        let deep = cells.iter().map(|&c| place(c).1).fold(0.0, f32::max);
+        let reach = deep + WAR_RING_R + 15.0;
         let rear = snap((centre.0 + back.0 * reach, centre.1 + back.1 * reach));
         poses.push(pose(Kind::FieldCamp, rear, (-back.0, -back.1)));
         poses.push(pose(Kind::WoodPile, (rear.0 + side.0 * 14.0, rear.1 + side.1 * 14.0), (-back.0, -back.1)));
@@ -249,20 +302,34 @@ impl Game {
             let along = 18.0 + i as f32 * 19.0;
             poses.push(pose(Kind::HorsePen, (rear.0 - side.0 * along, rear.1 - side.1 * along), (-back.0, -back.1)));
         }
-        let fire_at: Vec<(f32, f32)> = (0..fires).map(|i| snap((centre.0 + side.0 * (i as f32 - (fires - 1) as f32 / 2.0) * CAMP_FIRES_APART, centre.1 + side.1 * (i as f32 - (fires - 1) as f32 / 2.0) * CAMP_FIRES_APART))).collect();
+        // (Across and back from the centre, to the world.)
+        let at = |(a, b): (f32, f32)| (centre.0 + side.0 * a + back.0 * b, centre.1 + side.1 * a + back.1 * b);
+        let fire_at: Vec<(f32, f32)> = cells.iter().map(|&c| snap(at(place(c)))).collect();
         for &f in &fire_at {
             poses.push(pose(Kind::CampFire, f, back));
         }
-        // Round each fire, spread evenly.
-        let mut left = tents;
-        for &f in &fire_at {
-            let here = left.min(CAMP_RING);
-            left -= here;
+        // The hollows amid three rings filled first, the rest shared out
+        // evenly over the fires: round each, spread evenly between the ways
+        // to its neighbours.
+        let hollow = gaps.len().min(tents);
+        let ringed = tents - hollow;
+        for (i, &c) in cells.iter().enumerate() {
+            let here = ringed / fires + (i < ringed % fires) as usize;
+            let (fa, fb) = place(c);
             for j in 0..here {
-                let (ux, uy) = ROUND[j * 16 / here];
-                let dir = (ux * back.0 - uy * side.0, ux * back.1 - uy * side.1);
-                poses.push(pose(Kind::Tent, (f.0 + dir.0 * CAMP_RING_R, f.1 + dir.1 * CAMP_RING_R), (-dir.0, -dir.1)));
+                let (ux, uy) = HEX[j * 6 / here];
+                let t = at((fa + ux * WAR_RING_R, fb + uy * WAR_RING_R));
+                poses.push(pose(Kind::Tent, t, (-(side.0 * ux + back.0 * uy), -(side.1 * ux + back.1 * uy))));
             }
+        }
+        // The hollows' tents, each looking out between the second and third
+        // ring about it.
+        for gap in gaps.iter().take(hollow) {
+            let [p, q, r] = gap.map(place);
+            let g = ((p.0 + q.0 + r.0) / 3.0, (p.1 + q.1 + r.1) / 3.0);
+            let (da, db) = ((q.0 + r.0) / 2.0 - g.0, (q.1 + r.1) / 2.0 - g.1);
+            let d = da.hypot(db).max(0.01);
+            poses.push(pose(Kind::Tent, at(g), ((side.0 * da + back.0 * db) / d, (side.1 * da + back.1 * db) / d)));
         }
         // Each piece on open ground, none on another, none on an old road.
         let mut taken = std::collections::HashSet::new();
@@ -277,7 +344,7 @@ impl Game {
             }
         }
         // How wooded it is, on and round it.
-        let span = (fires as f32 - 1.0) * CAMP_FIRES_APART / 2.0 + CAMP_RING_R + 8.0;
+        let span = cells.iter().map(|&c| place(c).0.hypot(place(c).1)).fold(0.0, f32::max) + WAR_RING_R + 8.0;
         let r = span.max(reach + 8.0) as i32;
         let mut trees = 0;
         for dy in (-r..=r).step_by(2) {
