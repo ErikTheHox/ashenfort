@@ -1338,7 +1338,8 @@ where the dead come (their next raid's side) - the other side of the map: three
 
 The top bar is three plaques with the world between them, each figure a picture and a number.
 The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
-work, the travellers and who is on the way), those without work (and what they do instead),
+work, the travellers and who is on the way), those without work (and what they do instead;
+clicked, since 2026-11-21, they open the town screen with its work order, as `Tab` does),
 free beds, and - only when there are any - the homeless, soldiers and the
 dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
 (Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**

@@ -693,6 +693,9 @@ pub struct Session {
     /// last drawn; and whether the trade panel is open (the gold clicked).
     top_trader: std::cell::Cell<bool>,
     top_gold: std::cell::Cell<bool>,
+    /// The available workers in the top bar pointed at: a click opens the
+    /// town screen, its work order.
+    top_workers: std::cell::Cell<bool>,
     pub trading: bool,
     /// A trade figure being typed: which (0 keep, 1 buy, 2 a rare thing's
     /// order), of which good or thing, and the digits so far.
@@ -869,6 +872,7 @@ impl Session {
             top_goods: Default::default(),
             top_trader: Default::default(),
             top_gold: Default::default(),
+            top_workers: Default::default(),
             trading: false,
             typing: None,
             trade_draft: TradeDraft::default(),
@@ -1171,6 +1175,8 @@ impl Session {
                 self.detail = if self.detail.as_ref() == Some(&goods) { None } else { Some(goods) };
             } else if self.top_gold.get() {
                 self.trading = !self.trading;
+            } else if self.top_workers.get() {
+                self.people = !self.people;
             } else if self.top_trader.get() {
                 // The trader: its camp, or where its first cart is.
                 if let Some(c) = self.game.caravan.as_ref() {
@@ -3121,6 +3127,7 @@ impl Session {
             Tip::Lines(vec![
                 format!("AVAILABLE WORKERS {}", census.no_job),
                 format!("BUILDING {}, CARRYING {}, IDLE {}", census.building, census.carrying, census.no_job - census.building - census.carrying),
+                "CLICK: THE WORK ORDER".to_string(),
             ]),
         ));
         if g.homeless() > 0 {
@@ -3192,6 +3199,7 @@ impl Session {
         let mut tip: Option<(i32, &Tip)> = None;
         let mut trader_hover = false;
         let mut gold_hover = false;
+        let mut workers_hover = false;
         let mut x = 2;
         for (plaque, items) in [&people, &goods].into_iter().enumerate() {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
@@ -3221,6 +3229,7 @@ impl Session {
                     tip = Some((ix, item_tip));
                     trader_hover = plaque == 0 && matches!(*pic, TopPic::Good(i) if i == Cargo::HorseCarts as usize);
                     gold_hover = matches!(*pic, TopPic::Pic(art::Pic::Gold));
+                    workers_hover = matches!(*pic, TopPic::Pic(art::Pic::NoWork));
                 }
                 ix += item_w(label);
             }
@@ -3228,6 +3237,7 @@ impl Session {
         }
         self.top_trader.set(trader_hover);
         self.top_gold.set(gold_hover);
+        self.top_workers.set(workers_hover);
         *self.top_goods.borrow_mut() = match tip {
             Some((_, Tip::Goods(goods))) => Some(goods.clone()),
             _ => None,

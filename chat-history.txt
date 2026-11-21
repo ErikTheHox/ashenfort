@@ -2829,6 +2829,20 @@ Answered:
 2026-11-21 20:10 UTC
 continue computer crashed
 
+2026-11-21 20:30 UTC
+For the food menu i want an estimate on how long the food will last how many days, so i can see if i survive the winter
+
+2026-11-21 20:35 UTC
+Answered:
+  Where: Food hover in top bar (Recommended)
+  Estimate: Stores vs winter (Recommended)
+
+2026-11-21 20:40 UTC
+If i click on available workers in the top menu i want to get the menu for work order.
+
+2026-11-21 20:45 UTC
+i mean i want it to open when i click it
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
