@@ -3187,3 +3187,4 @@ but still stuck
 2026-11-21 21:21 UTC  PR #276: Forester costs 20 wood
 2026-11-21 21:43 UTC  PR #278: Start with 300 wood (100 more)
 2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card
+2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
