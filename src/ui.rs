@@ -2377,7 +2377,7 @@ impl Session {
         let wood = flow[Cargo::Wood as usize];
         // How the year looks: people, and whether food and wood will last.
         let (came, died) = g.this_year();
-        let food_days = g.edible() / (g.npcs.len() as u32).max(1);
+        let food_days = g.food_outlook().days;
         let harvest_in = g.days_to_harvest();
         let (houses, _) = g.housing();
         // Fuel in logs' worth, and what the houses burn through a winter.
@@ -2421,7 +2421,7 @@ impl Session {
             row(" WOOD", INK, logs, logs_c),
             head("THIS YEAR", INK),
             row(" PEOPLE", INK, people, people_c),
-            row(" FOOD LASTS", INK, format!("{food_days} DAYS"), if food_days < harvest_in { WARN } else { GOOD }),
+            row(" FOOD LASTS", INK, food_days.map_or("MORE MADE THAN EATEN".to_string(), |d| format!("{d} DAYS")), if food_days.is_some_and(|d| d < harvest_in) { WARN } else { GOOD }),
             row(" HARVEST", INK, if harvest_in == 0 { "NOW".to_string() } else { format!("IN {harvest_in} DAYS") }, DIM),
             row(" FUEL", INK, fuel.to_string(), if fuel < winter_fuel { WARN } else { GOOD }),
             row(" WINTER NEEDS", INK, winter_fuel.to_string(), DIM),
@@ -2957,21 +2957,26 @@ impl Session {
         let col_w = change_x + change_w + if market_w > 0 { gap + market_w } else { 0 };
         let row_h = art::ICON + 2;
         let ty = TOP_BAR + 3;
-        // The food: how many days it lasts the people there are now (the
-        // owner, 2026-11-20) - red if not till the harvest comes in.
-        let pop = g.npcs.len() as u32;
-        let lasts = (goods == Cargo::EDIBLE.as_slice()).then(|| {
-            let days = g.edible() / pop.max(1);
-            (format!("LASTS {days} DAYS FOR {pop} PEOPLE"), if days < g.days_to_harvest() { WARN } else { GOOD })
-        });
-        let extra = if lasts.is_some() { LINE } else { 0 };
+        // The food: whether it sees the town through winter (the owner,
+        // 2026-11-21; `Game::food_outlook`) - red if not till spring.
+        let lasts: Vec<(String, [u8; 3])> = if goods == Cargo::EDIBLE.as_slice() {
+            let o = g.food_outlook();
+            let first = match o.days {
+                Some(days) => (format!("LASTS {days} DAYS - SPRING IN {}", o.spring_in), if days < o.spring_in { WARN } else { GOOD }),
+                None => (format!("LASTS: MORE MADE THAN EATEN - SPRING IN {}", o.spring_in), GOOD),
+            };
+            vec![first, (format!("{} TO EAT - {} EATEN A DAY, {} MADE IN WINTER", o.held, o.eaten, o.made), DIM)]
+        } else {
+            Vec::new()
+        };
+        let extra = lasts.len() as i32 * LINE;
         let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE + extra;
         let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
         let per = rows.len().div_ceil(cols);
         // (Room on the right too for the frame, thicker than the pad.)
         let w = cols as i32 * col_w + (cols as i32 - 1) * gap + 2 * NOTE_PAD + 3;
         let hint = "CLICK: WHERE IT IS MADE";
-        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(lasts.as_ref().map_or(0, |l| text_width(&l.0) + 2 * NOTE_PAD + 3));
+        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(lasts.iter().map(|l| text_width(&l.0) + 2 * NOTE_PAD + 3).max().unwrap_or(0));
         let h = height(per);
         let fw = frame.w as i32;
         let tx = (self.mouse.0 - w / 2).clamp(1, (fw - w - 1).max(1));
@@ -2994,8 +2999,8 @@ impl Session {
             text(frame, x0 + change_x + change_w - text_width(&c), ty, &c, colour);
             text(frame, x0 + change_x + change_w + gap, ty, &markets(*m), DIM);
         }
-        if let Some((line, colour)) = &lasts {
-            text(frame, left, y0 + LINE + per as i32 * row_h, line, *colour);
+        for (k, (line, colour)) in lasts.iter().enumerate() {
+            text(frame, left, y0 + LINE + per as i32 * row_h + k as i32 * LINE, line, *colour);
         }
         text(frame, left, y0 + LINE + per as i32 * row_h + extra, hint, DIM);
     }
@@ -3162,9 +3167,9 @@ impl Session {
         let full = |have: u32, room: u32| have * 10 >= room * 9;
         let change = |cs: &[Cargo]| cs.iter().map(|&c| g.flow_yesterday[c as usize][0] as i64 - g.flow_yesterday[c as usize][1] as i64).sum::<i64>();
         let food = (g.edible(), Cargo::EDIBLE.iter().map(|&c| g.capacity(c)).sum());
-        // (With the days it lasts the people there are now: the owner, 2026-11-21.)
-        let food_days = food.0 / (g.npcs.len() as u32).max(1);
-        goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days}D)", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
+        // (With the days it lasts at winter's rate, `Game::food_outlook`: the owner, 2026-11-21.)
+        let food_days = g.food_outlook().days.map_or("OK".to_string(), |d| format!("{d}D"));
+        goods.push((TopPic::Good(Cargo::Food as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.to_vec()), (Cargo::Barrels, TOP_OTHERS.to_vec())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.stock(c), g.capacity(c)));

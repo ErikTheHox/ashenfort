@@ -8107,3 +8107,38 @@ fn a_villager_who_has_not_eaten_for_days_starves() {
     assert!(!game.npcs.iter().any(|n| n.id == cut_off), "the one cut off starved");
     assert_eq!(game.starved, 1, "the others live");
 }
+
+/// Whether the food sees the town through winter (owner, 2026-11-21): the
+/// stores and the pantries against a meal a day for everyone, less what the
+/// food makers made a day on the winter days gone by - none before the first
+/// winter; more made than eaten, it never runs out.
+#[test]
+fn the_food_outlook_reckons_against_winter() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 200.0, 320.0, 0.0, -1.0)).unwrap();
+    let hunter = game.place_built(pose(Kind::Hunter, 330.0, 330.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 300);
+    game.buildings[house as usize].as_mut().unwrap().goods[Cargo::Food as usize] = 20;
+    let people = game.npcs.len() as u32;
+    let o = game.food_outlook();
+    assert_eq!((o.held, o.eaten, o.made), (game.edible() + 20, people, 0), "stores and pantry, a meal each, nothing made yet");
+    assert_eq!(o.days, Some(o.held / people));
+    assert_eq!(o.spring_in, YEAR_DAYS - game.clock.day() % YEAR_DAYS);
+    // A year on: last winter the hunters brought in 4 a day.
+    game.clock.tick = YEAR_DAYS as u64 * DAY_TICKS as u64;
+    let b = game.buildings[hunter as usize].as_mut().unwrap();
+    for k in 3 * SEASON_DAYS..4 * SEASON_DAYS {
+        b.made_days[k as usize] = 4;
+    }
+    let o = game.food_outlook();
+    assert_eq!(o.made, 4);
+    assert_eq!(o.days, Some(o.held / (people - 4)), "the winter's catch eaten first");
+    assert_eq!(o.spring_in, YEAR_DAYS);
+    let b = game.buildings[hunter as usize].as_mut().unwrap();
+    for k in 3 * SEASON_DAYS..4 * SEASON_DAYS {
+        b.made_days[k as usize] = people;
+    }
+    assert_eq!(game.food_outlook().days, None, "as much made as eaten: it lasts");
+}
