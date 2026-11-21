@@ -34,10 +34,14 @@ pub enum Noise {
     Alight,
     /// A building finished: the builders' cheer.
     Finished,
+    /// Thunder rolling after a storm's flash, and the crack of lightning
+    /// striking the ground near the village: both heard everywhere.
+    Thunder,
+    Strike,
 }
 
 impl Noise {
-    pub const ALL: [Noise; 16] = [
+    pub const ALL: [Noise; 18] = [
         Noise::Horn,
         Noise::Blade,
         Noise::Club,
@@ -54,6 +58,8 @@ impl Noise {
         Noise::Smash,
         Noise::Alight,
         Noise::Finished,
+        Noise::Thunder,
+        Noise::Strike,
     ];
 }
 
