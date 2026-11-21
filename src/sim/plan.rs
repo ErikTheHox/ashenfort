@@ -279,6 +279,10 @@ impl Game {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Woodcutter && b.planting && !b.trail.is_empty()) {
             b.wanted = b.jobs();
         }
+        // A workplace the player put first wants all its places.
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.first) {
+            b.wanted = u8::MAX;
+        }
     }
 
     /// The planned industries' workplaces (each of `AIMS`, and last the war

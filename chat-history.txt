@@ -2735,6 +2735,9 @@ Make it so that tile kiln and potter are different layout.
 Answered:
   Potter look: Kiln behind, wheel porch (Recommended)
 
+2026-11-21 20:05 UTC
+Wehn i click save, make some annoncment it saved now i am unsure, a popup game is saved "ok"
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -2814,6 +2817,18 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-21 19:00 UTC
 Make the logistic cnter top of the storage list in the build menu. Add a new group right of "food" called resources. here foresters,clay pit, mines will be placed
 
+2026-11-21 19:30 UTC
+Iron mine / coal mine needs to have higher default priority then foresters. and we need a priority by building. I pretty much want to force people into a coal min that is far away.
+
+2026-11-21 19:40 UTC
+Answered:
+  Default order: Just above forester (Recommended)
+  Bldg priority: On/off 'Priority' toggle (Recommended)
+  Override plan: Yes, always full (Recommended)
+
+2026-11-21 20:10 UTC
+continue computer crashed
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -2833,6 +2848,12 @@ Now make it so that the first building the must be built in the "industry" part 
 
 2026-11-21 19:14 UTC
 For the building that have "production" "logistics" "statistics" show them in one card, just wioth headers isntead
+
+2026-11-21 19:38 UTC
+Now why are my stuck npcs not dying?
+
+2026-11-21 19:41 UTC
+they are stuck on mountains, on pathing works to construct a coal mine. but yes do the fix this will hide stuck npc, in the final game
 
 == Session 0fd2d4df (2026-11-21) ==
 
@@ -3111,3 +3132,5 @@ Statistics on production estimations per day for sheep/pig farms would be nice. 
 2026-11-21 19:31 UTC  PR #263: One name per building: menu, help and lock messages take Kind::name
 2026-11-21 19:36 UTC  PR #264: Town hall button at the top of the left-hand buttons
 2026-11-21 19:54 UTC  PR #265: 30% more newcomers a day, in larger groups
+2026-11-21 20:03 UTC  PR #266: Potter: its own plan - kiln behind, wheel porch in front, shelves at the side
+2026-11-21 20:11 UTC  PR #267: Stuck villagers starve: days without a supper count wherever they are

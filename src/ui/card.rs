@@ -48,6 +48,9 @@ pub(super) enum Row {
     /// A button across the card, lit if it can be pressed (`button_at`): a
     /// mine's upgrade.
     Button(String, bool),
+    /// A switch across the card, gold while on (`toggle_at`): a
+    /// workplace's priority.
+    Toggle(String, bool),
 }
 
 /// A store's tabs, as Whisker Wood's cards have them.
@@ -88,7 +91,7 @@ impl Row {
         match self {
             Row::Rule => 5,
             Row::Recipe { .. } => RECIPE_H,
-            Row::Bar(..) | Row::Tabs(..) | Row::Workers { .. } | Row::Button(..) => LINE + 3,
+            Row::Bar(..) | Row::Tabs(..) | Row::Workers { .. } | Row::Button(..) | Row::Toggle(..) => LINE + 3,
             _ => LINE,
         }
     }
@@ -102,7 +105,7 @@ impl Row {
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Tabs(names, _) => names.iter().map(|n| text_width(n) + 4 * CHAR_W).sum(),
             Row::Workers { .. } => text_width("WORKERS") + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
-            Row::Button(t, _) => text_width(t) + 4 * CHAR_W,
+            Row::Button(t, _) | Row::Toggle(t, _) => text_width(t) + 4 * CHAR_W,
         }
     }
 }
@@ -238,6 +241,12 @@ impl Card {
     pub fn button_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
         let Some((ry, Row::Button(_, on))) = self.row_top(y, |r| matches!(r, Row::Button(..))) else { return false };
         *on && (ry..ry + LINE + 1).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
+    }
+
+    /// Is (mx, my) on its switch, for a card drawn at (x, y)?
+    pub fn toggle_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
+        let Some((ry, _)) = self.row_top(y, |r| matches!(r, Row::Toggle(..))) else { return false };
+        (ry..ry + LINE + 1).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
     }
 
     /// The workers' - (-1) or + (1) at (mx, my), for a card drawn at (x, y).
@@ -504,8 +513,13 @@ impl Session {
         } else if places > 0 && pinned && staffed(kind) {
             // The most allowed here, set with - and + (as the plan wants: all).
             rows.push(Row::Workers { have: b.workers, most: b.staff.unwrap_or(places), set: b.staff.is_some() });
+            // Put first, or in the work order (`Command::Prioritise`).
+            rows.push(Row::Toggle(if b.first { "PRIORITY: FIRST, ALWAYS FULL" } else { "PRIORITY: OFF" }.to_string(), b.first));
         } else if places > 0 {
             rows.push(Row::Pair("WORKERS".to_string(), format!("{}/{}", b.workers, b.staff.unwrap_or(places)), INK));
+            if b.first {
+                rows.push(Row::Line("PRIORITY: FIRST, ALWAYS FULL".to_string(), GOLD));
+            }
         }
         // A mine, pinned: its upgrade, for gold - twice the miners.
         if pinned && kind.upgradable() && b.built {
@@ -746,6 +760,10 @@ impl Session {
                 Row::Button(label, on) => {
                     art::button_box(frame, px, py, inner, LINE + 1, if *on { art::Tone::Lit } else { art::Tone::Disabled });
                     text(frame, px + (inner - text_width(label)) / 2, py + 2, label, if *on { BRIGHT } else { DIM });
+                }
+                Row::Toggle(label, on) => {
+                    art::button_box(frame, px, py, inner, LINE + 1, if *on { art::Tone::Lit } else { art::Tone::Plain });
+                    text(frame, px + (inner - text_width(label)) / 2, py + 2, label, if *on { BRIGHT } else { INK });
                 }
                 Row::Workers { have, most, set } => {
                     // WORKERS at the left; - have/most + at the right (`step_at`).

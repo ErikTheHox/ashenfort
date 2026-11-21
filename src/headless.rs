@@ -549,7 +549,7 @@ pub fn run(args: &Args) {
             // autosave from another version; the load list LOAD opens; the
             // loading screen part way through making the world.
             use crate::save::{Header, LAYOUT};
-            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, title_menu, Confirm, KeyHit, KeyList, SetHit, SettingsPage, CONTINUE, MUSIC, SAVE, YES};
+            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, title_menu, Confirm, KeyHit, Notice, KeyList, SetHit, SettingsPage, CONTINUE, MUSIC, SAVE, YES};
             let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
             let saves = [
                 Some(Header { layout: LAYOUT.to_string(), label: "Y1 SUMMER 4, 42 PEOPLE".to_string(), written: 2 }),
@@ -578,12 +578,13 @@ pub fn run(args: &Args) {
                 .map(|(days, map, seed, peak)| Score { days, peak, seed, map: map.to_string(), ..Score::default() })
                 .collect();
             let rank = crate::sim::score::rank(&mut table, fell.clone());
-            let pages: [(&str, &dyn Fn(&mut Frame)); 6] = [
+            let pages: [(&str, &dyn Fn(&mut Frame)); 7] = [
                 ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
                 ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE").draw(ui, Some(SAVE))),
                 ("settings", &|ui| SettingsPage { s: &settings, open: false }.draw(ui, Some(SetHit::Row(MUSIC, 8)))),
                 ("settings_open", &|ui| SettingsPage { s: &settings, open: true }.draw(ui, Some(SetHit::Size(2)))),
                 ("confirm", &|ui| Confirm { title: "CONFIRMATION", question: "QUIT TO THE TITLE?", line: "WHAT IS NOT SAVED IS LOST" }.draw(ui, Some(YES))),
+                ("saved", &|ui| Notice { title: "GAME SAVED", line: "SAVED: Y1 SPRING 1, 0 PEOPLE" }.draw(ui, false)),
                 ("keys", &|ui| KeyList::new(&settings, 0, Some((2, 1))).draw(ui, Some(KeyHit::Slot(13, 1)))),
             ];
             for (name, draw) in pages {
@@ -2527,6 +2528,11 @@ fn ui_shots(game: Game, args: &Args) {
         match session.game.apply(crate::sim::Command::Upgrade(i)) {
             Ok(()) => snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgraded"),
             Err(e) => println!("  could not upgrade the mine: {e}"),
+        }
+        // Put first: its priority lit.
+        if session.game.apply(crate::sim::Command::Prioritise(i, true)).is_ok() {
+            snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_first");
+            let _ = session.game.apply(crate::sim::Command::Prioritise(i, false));
         }
         (session.cam.x, session.cam.y) = was;
     }

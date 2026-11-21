@@ -561,13 +561,15 @@ impl Game {
 
     /// The villager a garrison takes next, if any may go: one who can be
     /// spared - without work, or a logistics center's temp - first, then
-    /// anyone grown, those in the trades last in the work order first. Never
-    /// a guard of the hall.
+    /// anyone grown, those in the trades last in the work order first (at a
+    /// workplace put first, last of all). Never a guard of the hall.
     fn recruit_from(&self, day: u32) -> Option<usize> {
         let grown = |n: &npc::Npc| !n.guest && n.adult(day) && !n.on_the_way() && self.hall != Some(n.job);
         let spare = |n: &npc::Npc| match self.kind_of(n.job) {
             _ if n.temp => usize::MAX,
             None => usize::MAX,
+            // (A workplace put first is spared last.)
+            Some(_) if self.buildings[n.job as usize].as_ref().is_some_and(|b| b.first) => 0,
             Some(kind) => self.order.iter().position(|&k| k == kind).unwrap_or(0),
         };
         (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).map(|i| (spare(&self.npcs[i]), self.npcs[i].id, i)).max().map(|(.., i)| i)

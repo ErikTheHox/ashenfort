@@ -1522,7 +1522,11 @@ out on one page under `Row::Heading`s (PRODUCTION, STATISTICS) and its goods in 
 (MAKES, LOGISTICS). `Row::Workers` is the workers' stepper, clicked through `Card::step_at` into
 `Command::Staff(i, most)`: `Building::staff` (None: as the plan wants), which caps `places()` -
 hiring stops at it and those over it are let go as when the plan wants fewer (`card::staffed`
-says which kinds have one). `Card::groups` splits a card's goods into named groups
+says which kinds have one). Under it `Row::Toggle` (clicked through `Card::toggle_at`) sends
+`Command::Prioritise(i, on)`: `Building::first`. `assign` lists such a workplace's free places
+with the night watch's (rank 0, ahead of every trade) and never draws its people away;
+`plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
+`Card::groups` splits a card's goods into named groups
 (a store's by `card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
 `size`, `cell_at` and `draw_card` alike.
 
