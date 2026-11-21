@@ -263,7 +263,7 @@ leatherworker). Pulling down the last of what a building needs locks it again.
 | Mill | farm |
 | Bakery | mill |
 | Brewery | farm |
-| Tavern | brewery |
+| Tavern, alehouse | brewery |
 | Pig farm | farm |
 | Smelter | forester, iron mine, and a coal mine or charcoal burner |
 | Smithy | forester, and a smelter |
@@ -292,6 +292,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Small yard | menu | Two squares of crates on open ground, a post at each corner | — | 4 | A storage yard of two squares (holding 200 items, and a hand cart): for a mine or a workplace far out |
 | Storage yard | `5` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it - but coal and iron ore tipped out in a round heap in the middle of its square, small, middling or filling it as the square fills (since 2026-11-21: in crates they read as progress bars), the ore grey (rust-brown before, which read as dirt) (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores anything but what spoils (forage, bread, meat, fish) and water: 600 items in all, one to an item, shared by whatever it holds - 600 wood if nothing else, 300 each of two goods - and besides that 2 hand carts and a horse cart; a small yard a third of the items (since 2026-11-21, the owner: until then each good had room of its own in squares of space - a log 4, coal 2, a cart 20 - so a yard held 300 wood or 600 coal, and its capacity read 15,320). Its card's CAPACITY is what it holds of the 600. Drawn in six squares, a hundred to a square: wood, stone, coal and ore each in squares of their own, the rest in crates. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
 | Tavern | `K` | A thatched inn with two chimneys, a row of windows lit at night; before it a drinking yard of eight tables with benches in two rows, an aisle to the door, and four lanterns; behind it a storehouse with barrels, a stable, and between them a hitching rail | — | 35 | Where a third of the grown villagers spend the evening, and travellers rest. Travellers ride in on their horses (one to every two of them); at the inn the horses - three at most - are tied at the rail behind it for the night, with hay from the stores nearest if there is any (settlers, by contrast, lead their horses in on foot). A tavern gathers hay to its nearest store |
+| Alehouse | `-` | A small tavern on a town house's plot (since 2026-11-21, the owner's), in one of three shapes: a hall with a round stone tower under a red tiled cap at a back corner; a hall with a gabled wing running back at one side; or a hall with a plank lean-to at one side and a shingled kitchen behind. Before it one row of four tables with benches and two lanterns; windows lit at night. The player's alehouses take the shapes in turn, the blueprint showing which; the villagers' the one that fits best | — | 20 | Half a tavern: seats 16 drinkers of an evening (a tavern 32) and lodges 4 travellers a night at 2 coin each (a tavern 20). Ale is carried to it; it keeps no hay and has no hitching rail. Counts as a tavern for the houses within a 20 s walk |
 | Market | `,` | A single striped stall with a row of stock behind it - two crates between two barrels - no wider than the stall, so two can stand side by side. The villagers set them up in pairs, 15 px apart, close among the houses (on a kitchen garden or its fence if need be) | 1 | 20 | Hands out food to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin While its keeper is there, its counter shows the foods the town holds most of. |
 | Mill | `N` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour Before its shed a sack bay: the millers carry grain from it in at the door, are out of sight a while at the stones, and come out with the flour. Its bay shows the grain sacks waiting and the flour sacks ground, side by side. |
 | Drain mill | menu | A windmill like the mill, its sails turning; a dike of raw earth round the marsh and ditches of water fanning out from it through it | 3 | 30 | Built by the river (it must touch the water), at a marsh (within 40 px) - it may stand in the marsh itself. It takes the marsh joined to it within 360 px (across any road over it, a causeway). Its crew of three first throws up a dike all round that marsh, a pixel at a time, then digs six ditches out through it, spread over the way the marsh lies, and one down to the river - never across a road. Only then does the marsh dry, the far edge first and its own ground last: 80,000 pixels take a year, a smaller marsh less (never under a season), while the crew fells the trees standing on it (wood for the village). Drained ground is polder for good: the richest farmland, for farms alone. The mill stays a drain mill; its crew is let go once the earthworks and the felling are done. Its card says how far each step is and about how many days it still takes (since 2026-11-21): the dike and the ditches at the pace its crew has kept at each so far - slowed for the ditches by how much farther out what is left lies - and the drying by the clock. Its texts (the menu card, its card, and the refusal when placed away from one) call the marsh a wet area (since 2026-11-21) |
@@ -410,6 +411,7 @@ the town may have open. In order of urgency:
 | Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
 | A good's stores nine tenths full, or a load of it waiting at its maker with no room for it (since 2026-11-20) | The store that holds the most of it - a storage yard (stone, coal, ore) or a barn (wood, food, the rest) - beside its makers, else in town; one of a kind at a time |
 | 200 people (and every 200 more) | A tavern where the village is busiest |
+| 100 people, and 6 lived-in houses with no tavern or alehouse within a 20 s walk (since 2026-11-21) | An alehouse 30-90 px from one of those houses; one site at a time |
 | 40 people (and every 40 more) | A pair of market stalls, side by side, 16-40 px from a home in a neighbourhood with no stall within 250 px - only where the second has room beside the first |
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; a pair for every 100 people |
 | 40 people | A coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No iron mine until a coal mine is marked, by the villagers or the player (since 2026-11-20) - for the plan's iron too |
@@ -1113,7 +1115,9 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   are - at a logistics center a temp's place, not its staff's; before, only as logistics
   haulers), else building or carrying goods - the carrying left to the logistics haulers while any wait for a load - else felling trees or
   foraging if wood or food is short, else sitting by a fire or standing about the market. In the evening they eat at the
-  nearest store and gather at their fire pit - a third of them at the tavern. From there they
+  nearest store and gather at their fire pit - a third of them at their house's inn, if it has
+  one (since 2026-11-21: the nearest tavern or alehouse within a 20 s walk with seats left for
+  them; before, all went to the first tavern built, however far). From there they
   may wander over to a neighbouring fire, tavern or market: it is these walks between
   neighbourhoods, not to the centre, that wear the cross streets. Then home — to the porch,
   where they sit out the evening before going in: some 4 hours after sunset, and never after
@@ -1277,8 +1281,13 @@ where the dead come (their next raid's side) - the other side of the map: three
   - tier 3 (clay tiles) also: ale (one of the grown-ups had some last evening), three kinds of food
     or more in the pantry, safety (none of the household killed by the dead this season).
   The contentment moves 10 a day toward the share of the tier's needs met (out of 100), with 15
-  more for a tavern within 200 px. Happy from 70, unhappy under 40, content between. The house's
-  card shows its tier and roof, how the household feels, what it wants, and a tavern near by; the
+  more for a tavern or alehouse within a 20 second walk of its door (since 2026-11-21, the
+  owner's: timed along the way there, roads quicker - about 560 px across grass, up to about
+  950 px along a worn road; before, 200 px in a straight line). Happy from 70, unhappy under 40,
+  content between. Each day the houses are given their inn in turn: the nearest within the walk
+  with seats left for their drinkers (a tavern seats 32, an alehouse 16); a house whose inns are
+  full still has the 15, but its drinkers stay at their fire. The house's
+  card shows its tier and roof, how the household feels, what it wants, and where it drinks; the
   town screen how many houses are happy, content and unhappy. What it does:
   - a happy household's grown-ups work a tenth faster at the work itself (the batch, the felling,
     the sowing, the digging - not the walking and carrying), an unhappy one's 15% slower;

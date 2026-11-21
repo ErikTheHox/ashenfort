@@ -2768,6 +2768,16 @@ For the carpetener keep the auto construct as now, but allow custom orders, just
 2026-11-21 21:36 UTC
 call it "order"
 
+2026-11-21 22:21 UTC
+Tavern should be accessible to houses if travel time to it is some set time. it need some larger range, and introduce a small tavern like the size of a town house, whit intresting shapes, so we can have more of it, can hold like 4 visitors instead
+
+2026-11-21 22:25 UTC
+Answered:
+  Walk time: 20 seconds (Recommended)
+  4 visitors: 4 beds i mean, half the dirinkers of the normal tavern
+  Name: Alehouse (Recommended)
+  Who builds: Villagers too (Recommended)
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3236,6 +3246,7 @@ pull latest. Make the order system that carpetener have and add it to Arrowsmith
 2026-11-21 22:02 UTC  PR #284: Shepherds walk their round: it goes on, and the way into the pen is open
 2026-11-21 22:09 UTC  PR #285: Workplace card: WORK, then PRODUCTION and NEEDS as lists with a figure a day
 2026-11-21 22:13 UTC  PR #288: Mines produce in batches of five
+2026-11-21 22:17 UTC  PR #282: Carpenter's order: a row per good with - [figure] +, one of each in turn, then back to auto
 2026-11-21 22:30 UTC  PR #289: Goods table: AVAILABLE, PRODUCTION and CONSUMPTION over 4 days with trend arrows
 2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
 2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound

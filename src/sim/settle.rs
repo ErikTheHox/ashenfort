@@ -265,6 +265,12 @@ impl Game {
         if afford(Kind::Tavern) && pop >= (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN && self.found_at(Kind::Tavern, &homes, (48.0, 120.0)) {
             return;
         }
+        // An alehouse among the houses with no inn within a walk, once there
+        // are ALEHOUSE_HOUSES of them in a town of ALEHOUSE_PEOPLE.
+        let dry: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.needs & super::content::TAVERN_BIT == 0).map(at).collect();
+        if afford(Kind::Alehouse) && pop >= ALEHOUSE_PEOPLE && dry.len() >= ALEHOUSE_HOUSES && self.found_at(Kind::Alehouse, &dry, (30.0, 90.0)) {
+            return;
+        }
         // A market for every so many people, in a neighbourhood that has none.
         // (Stalls go up in pairs, side by side, tight among the houses - on
         // a kitchen garden if need be.)

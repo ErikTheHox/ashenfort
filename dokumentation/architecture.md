@@ -245,8 +245,12 @@ renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for 
 `sim/content.rs`: `Game::tend_contentment` runs once a day (after the herds and flocks). It gathers
 each house's household from the villagers (`Npc::hunger`, `worn_out` against
 `Clock::next_spring`, `ale_day`), finds the built markets, fire pits and taverns, and for each
-lived-in home sets `Building::needs` (a bit per `HouseNeed` met, `TAVERN_BIT` for a tavern within
-`TAVERN_NEAR`) and moves `Building::content` `CONTENT_STEP` toward the share of the needs of its
+lived-in home sets `Building::needs` (a bit per `HouseNeed` met, `TAVERN_BIT` for an inn - a
+tavern or alehouse, `Kind::is_inn` - within `TAVERN_WALK_SECS` of its door, timed by
+`Game::walk_secs` along the inn's flow field at each pixel's `pace_at`; an inn's field reaches
+`INN_RADIUS` cells) and `Building::inn` (the nearest such inn with seats left, `Kind::seats`,
+for its drinkers - a third of its grown-ups - houses taken in turn; NONE for none; the evening's
+drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the share of the needs of its
 `tier` met, plus `TAVERN_CHEER`. `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
