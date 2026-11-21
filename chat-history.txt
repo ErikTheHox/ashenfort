@@ -2823,6 +2823,32 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-21 19:00 UTC
 Make the logistic cnter top of the storage list in the build menu. Add a new group right of "food" called resources. here foresters,clay pit, mines will be placed
 
+2026-11-21 19:30 UTC
+Iron mine / coal mine needs to have higher default priority then foresters. and we need a priority by building. I pretty much want to force people into a coal min that is far away.
+
+2026-11-21 19:40 UTC
+Answered:
+  Default order: Just above forester (Recommended)
+  Bldg priority: On/off 'Priority' toggle (Recommended)
+  Override plan: Yes, always full (Recommended)
+
+2026-11-21 20:10 UTC
+continue computer crashed
+
+2026-11-21 20:30 UTC
+For the food menu i want an estimate on how long the food will last how many days, so i can see if i survive the winter
+
+2026-11-21 20:35 UTC
+Answered:
+  Where: Food hover in top bar (Recommended)
+  Estimate: Stores vs winter (Recommended)
+
+2026-11-21 20:40 UTC
+If i click on available workers in the top menu i want to get the menu for work order.
+
+2026-11-21 20:45 UTC
+i mean i want it to open when i click it
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC

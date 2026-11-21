@@ -887,6 +887,11 @@ off or on) and LOGISTICS - everything else it has in stock and its supplies. **T
 up to all its places): those over it are let go, and the town plan fills no more than that; the
 figure shows gold while set, and + back up to all its places hands the building back to the plan;
 with Ctrl or Shift held, - goes straight to none and + to all.
+Under it **PRIORITY** (since 2026-11-21) switches the workplace first or back: put first, its
+places are filled before every trade's (only the hall's night watch comes before), drawing hands
+from any other work however far away it is, and all its places are wanted whatever the town plan
+says (up to the most set with - and +); its people are the last a garrison takes. The button shows
+gold while on, and the card pointed at says so too.
 Not on a logistics center (its staff and temps), the hall or a market.
 
 ## What a building made
@@ -1327,7 +1332,8 @@ where the dead come (their next raid's side) - the other side of the map: three
 
 The top bar is three plaques with the world between them, each figure a picture and a number.
 The first holds the people: everyone (pointing at it gives grown-ups and children, who is at
-work, the travellers and who is on the way), those without work (and what they do instead),
+work, the travellers and who is on the way), those without work (and what they do instead;
+clicked, since 2026-11-21, they open the town screen with its work order, as `Tab` does),
 free beds, and - only when there are any - the homeless, soldiers and the
 dead on the map. The second holds the gold (pointing at it gives the taxes a day) and the
 (Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**
@@ -1389,7 +1395,8 @@ A workshop that makes several things (the carpenter's: barrels, carts, horse car
 
 `Tab`, or a click on the town hall, opens the town screen. It shows the **work order**: the
 trades from the one filled first to the one filled last, each with its hands at work out of the
-places there are. The hauler comes first (since 2026-11-20), then food, then warmth, then the rest; the garrisons'
+places there are. The hauler comes first (since 2026-11-20), then food, then the coal and iron mines (before the
+foresters since 2026-11-21), then warmth, then the rest; the garrisons'
 smiths and the horse farm come right after the iron chain (they want hands only while there are
 soldiers to arm or horses to raise). A click on a trade
 moves it up one place; people then move to it from the trades below. The screen also shows who

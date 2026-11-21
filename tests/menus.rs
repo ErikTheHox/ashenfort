@@ -188,3 +188,30 @@ fn the_town_hall_button_opens_the_town_plan() {
     s.frame(&click, 0.0, &mut world, &mut ui);
     assert!(s.pinned.is_none() && s.army_button(w as i32, h as i32, "PEACE").is_none(), "closed again");
 }
+
+/// The available workers in the top bar, clicked, open the town screen with
+/// its work order (owner, 2026-11-21); clicked again, close it.
+#[test]
+fn the_available_workers_open_the_work_order() {
+    let mut game = Game::with_world(World::blank(512), 3);
+    game.autonomy = false;
+    game.place_built(final_defense::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+    let (w, h) = (480, 270);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    // (Along the middle of the top bar's first plaque, from the left.)
+    let my = 2 + 7;
+    let mut found = None;
+    for mx in (4..200).step_by(2) {
+        s.frame(&Input { mx, my, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx, my, left_pressed: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        if s.people {
+            found = Some(mx);
+            break;
+        }
+    }
+    let mx = found.expect("a click on the workers opens the town screen");
+    s.frame(&Input { mx, my, ..Default::default() }, 0.0, &mut world, &mut ui);
+    s.frame(&Input { mx, my, left_pressed: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+    assert!(!s.people, "closed again");
+}

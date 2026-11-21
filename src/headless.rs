@@ -2524,6 +2524,11 @@ fn ui_shots(game: Game, args: &Args) {
             Ok(()) => snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgraded"),
             Err(e) => println!("  could not upgrade the mine: {e}"),
         }
+        // Put first: its priority lit.
+        if session.game.apply(crate::sim::Command::Prioritise(i, true)).is_ok() {
+            snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_first");
+            let _ = session.game.apply(crate::sim::Command::Prioritise(i, false));
+        }
         (session.cam.x, session.cam.y) = was;
     }
     session.pinned = None;
