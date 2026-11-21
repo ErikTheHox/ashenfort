@@ -3263,3 +3263,4 @@ pull latest. Make the order system that carpetener have and add it to Arrowsmith
 2026-11-21 22:37 UTC  PR #291: Smelter works in batches of five
 2026-11-21 22:41 UTC  PR #293: A trading post's ghost shows its ring, the traders' compound
 2026-11-21 23:04 UTC  PR #298: Weaponsmith and arrowsmith take orders, a row per item
+2026-11-21 23:19 UTC  PR #302: Camps: a tent for every two, rings round fires in a honeycomb, tents in the hollows
