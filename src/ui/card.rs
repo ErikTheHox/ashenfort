@@ -395,7 +395,17 @@ impl Session {
             use crate::sim::content::{Mood, TAVERN_BIT};
             let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];
             rows.push(Row::Pair("TIER".to_string(), format!("{} - {roof}", b.tier), INK));
-            if let Some((cargo, wanted)) = crate::sim::content::next_roof(b.tier).filter(|_| b.roofing) {
+            if b.joining.is_some() {
+                // Joining the cottage beside it into a town house: the wood
+                // for it, then the work.
+                let needs = crate::sim::content::roof_needs(b);
+                let doing = if needs.iter().all(|&(c, n)| b.goods[c as usize] >= n) {
+                    "BUILDING".to_string()
+                } else {
+                    needs.iter().map(|&(c, n)| format!("{} {}/{n}", c.name(), b.goods[c as usize].min(n))).collect::<Vec<_>>().join(" ")
+                };
+                rows.push(Row::Pair("TOWN HOUSE".to_string(), format!("JOINING - {doing}"), GOOD));
+            } else if let Some((cargo, wanted)) = crate::sim::content::next_roof(b.tier).filter(|_| b.roofing) {
                 let got = b.goods[cargo as usize].min(wanted);
                 let doing = if got >= wanted { "ROOFING".to_string() } else { format!("{} {got}/{wanted}", cargo.name()) };
                 let to = if b.tier == 1 { "SHINGLES" } else { "TILES" };

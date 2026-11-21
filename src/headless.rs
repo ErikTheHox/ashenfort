@@ -396,7 +396,7 @@ pub fn run(args: &Args) {
                 println!("house spacing {near:.0}");
                 println!("hay {} horses {} (spare {}) horse carts out {}", game.stock(Cargo::Hay), game.horses, game.spare_horses, game.carts_out[1]);
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} stone {} coal {} iron {} tools {} ale {} barrels {} carts {} coin {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -437,6 +437,7 @@ pub fn run(args: &Args) {
                     game.leather,
                     game.bread,
                     game.wood,
+                    game.stone,
                     game.coal,
                     game.iron,
                     game.tools,

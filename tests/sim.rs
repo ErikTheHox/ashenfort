@@ -595,6 +595,38 @@ fn an_upgraded_mine_takes_twice_the_miners() {
     assert_eq!(workers, 2 * Kind::Mine.jobs(), "six miners");
 }
 
+/// Two cottages side by side in a row are joined into a town house of five
+/// households once the town is big enough (the owner, 2026-11-21): the
+/// second's people move in with the first's; a cottage on its own stays.
+#[test]
+fn two_cottages_in_a_row_are_joined_into_a_town_house() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    // (Facing down the map, a row runs across it: ROW_PLOT apart.)
+    let a = game.place_built(pose(Kind::House, 200.5, 300.5, 0.0, 1.0)).unwrap();
+    let b = game.place_built(pose(Kind::House, 200.5 - ROW_PLOT, 300.5, 0.0, 1.0)).unwrap();
+    let lone = game.place_built(pose(Kind::House, 330.5, 300.5, 0.0, 1.0)).unwrap();
+    game.add_settlers(TOWN_HOUSE_PEOPLE as _);
+    game.set_stock(Cargo::Food, 5_000);
+    game.set_stock(Cargo::Wood, 500);
+    let homes = |g: &Game| g.npcs.iter().filter(|n| n.home != NONE).count();
+    run(&mut game, DAY_TICKS);
+    let housed = homes(&game);
+    let mut joined = false;
+    for _ in 0..6 {
+        run(&mut game, DAY_TICKS);
+        if game.buildings[a as usize].as_ref().is_some_and(|h| h.kind() == Kind::TownHouse) {
+            joined = true;
+            break;
+        }
+    }
+    assert!(joined, "the two cottages should have been joined");
+    assert!(game.buildings[b as usize].as_ref().is_none_or(|h| h.kind() != Kind::House || (h.pose.x - (200.5 - ROW_PLOT)).abs() > 1.0), "the second cottage is gone");
+    assert_eq!(game.buildings[lone as usize].as_ref().unwrap().kind(), Kind::House, "a cottage on its own stays");
+    assert_eq!(Kind::TownHouse.beds().0, 25);
+    assert!(homes(&game) >= housed, "nobody lost a home: {} before, {} after", housed, homes(&game));
+}
+
 /// In winter the farmers leave the snowed-over fields and spin hemp into yarn.
 #[test]
 fn farmers_spin_yarn_in_winter() {

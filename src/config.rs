@@ -242,10 +242,16 @@ pub const PEN_GRASS: f32 = 0.3;
 pub const HOUSE_CAPACITY: u8 = 5;
 pub const HOUSE_ADULTS: u8 = 2;
 /// A town house - from TOWN_HOUSE_PEOPLE villagers, when there is stone -
-/// holds two households: TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS
-/// grown-ups. Villagers open a stone mine at STONE_MINE_PEOPLE.
-pub const TOWN_HOUSE_CAPACITY: u8 = 6;
-pub const TOWN_HOUSE_ADULTS: u8 = 4;
+/// holds five households (two before 2026-11-21, the owner):
+/// TOWN_HOUSE_CAPACITY people, up to TOWN_HOUSE_ADULTS grown-ups. Villagers
+/// open a stone mine at STONE_MINE_PEOPLE. From TOWN_HOUSE_PEOPLE too, two
+/// cottages side by side in a row are joined into one (`Game::plan_joins`),
+/// JOINS_AT_ONCE pairs at a time, for JOIN_WOOD wood (no stone: the town
+/// seldom keeps any).
+pub const TOWN_HOUSE_CAPACITY: u8 = 25;
+pub const TOWN_HOUSE_ADULTS: u8 = 10;
+pub const JOINS_AT_ONCE: usize = 2;
+pub const JOIN_WOOD: u32 = 30;
 pub const TOWN_HOUSE_PEOPLE: usize = 100;
 pub const STONE_MINE_PEOPLE: usize = 80;
 /// Days without food before a villager dies.

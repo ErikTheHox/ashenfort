@@ -186,7 +186,9 @@ const fn disc(u: f32, v: f32, r: f32) -> Part {
 const TOWN_HALL: [Part; 2] = [rect(0.0, 0.0, 10.5, 20.5), rect(0.0, 0.0, 28.5, 12.5)];
 const HOUSE: [Part; 1] = [rect(0.0, 0.0, 9.5, 9.5)];
 // Two storeys of stone and timber, as wide as two cottages.
-const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 22.5, 12.0)];
+/// Two cottages' plots side by side, wall to wall (since 2026-11-21, when
+/// two cottages in a row came to be joined into one; before, 45 x 24).
+const TOWN_HOUSE: [Part; 1] = [rect(0.0, 0.0, 21.0, 9.5)];
 const FARM: [Part; 3] = FARM_LAYOUTS[0];
 /// A farm's layouts (`Pose::span`): the barn, then its silo and its shed,
 /// set where there is room for them (`Game::fit_layout`) - the silo at
@@ -833,7 +835,7 @@ impl Kind {
     pub fn chimney(self) -> Option<(f32, f32)> {
         match self {
             Kind::House => Some((5.0, -8.0)),
-            Kind::TownHouse => Some((-15.0, -8.0)),
+            Kind::TownHouse => Some((-15.0, -7.0)),
             Kind::TownHall => Some((-18.0, -6.0)),
             Kind::Tavern => Some((-12.0, -7.0)),
             Kind::Bakery => Some((18.0, -3.0)),
@@ -1431,7 +1433,7 @@ impl Pose {
     fn wall_window(&self, u: f32, v: f32) -> bool {
         let (wall, at, back): (f32, &[f32], bool) = match self.kind {
             Kind::House => (10.5, &[-4.5, 3.5], true),
-            Kind::TownHouse => (12.0, &[-16.5, -6.5, 6.5, 16.5], true),
+            Kind::TownHouse => (10.5, &[-16.5, -6.5, 6.5, 16.5], true),
             Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
             Kind::Tavern => (12.0, &[-26.5, -18.5, -10.5, 10.5, 18.5], false),
             _ => return false,
@@ -1610,7 +1612,7 @@ impl Pose {
             (Kind::TownHouse, _) => {
                 // Pixel centres fall on whole local coordinates, so every bound
                 // here lies half a pixel between them.
-                if ((-16.5..-13.5).contains(&pu) || (12.5..15.5).contains(&pu)) && (-9.5..-6.5).contains(&pv) {
+                if ((-16.5..-13.5).contains(&pu) || (12.5..15.5).contains(&pu)) && (-8.5..-5.5).contains(&pv) {
                     M_CHIMNEY
                 } else if pv.abs() < 0.5 {
                     M_RIDGE
@@ -3301,6 +3303,10 @@ pub struct Building {
     /// A mine upgraded on its card: twice the places (`Building::jobs`).
     #[serde(default)]
     pub upgraded: bool,
+    /// A cottage being joined with the one beside it (its index) into a
+    /// town house (`Game::plan_joins`): the work done as a new roof's.
+    #[serde(default)]
+    pub joining: Option<u16>,
     /// Unique per building ever placed; slots in the building list are reused.
     pub serial: u32,
     pub style: u8,
