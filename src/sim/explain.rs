@@ -79,6 +79,9 @@ pub enum Errand {
     Same,
     /// A starred site calls before anything.
     Star,
+    /// A load into a soldiers' store: before any civil load (and in war
+    /// before a starred site too).
+    Military,
     /// Carrying out what their own workplace has made.
     OwnOutput,
     /// An urgent load into a workplace or site that has run out.
@@ -294,6 +297,8 @@ impl Game {
         let errand = if n.errand == Errand::Build && site_built && n.state != State::Build { Errand::Pickup } else { n.errand };
         let mut why = vec![match errand {
             Errand::Star => "A STARRED SITE CALLS BEFORE ANYTHING ELSE".to_string(),
+            Errand::Military if self.at_war() => format!("WAR: {to} WANTS {cargo} - SOLDIERS' LOADS GO BEFORE ALL ELSE"),
+            Errand::Military => format!("{to} WANTS {cargo}: SOLDIERS' LOADS GO BEFORE ANY CIVIL ONE"),
             Errand::OwnOutput => "THEIR OWN WORKPLACE HAS MADE MORE THAN IT CAN KEEP: IT IS CARRIED OUT FIRST".to_string(),
             Errand::UrgentInto => format!("{to} HAS RUN OUT OF {cargo}: AN URGENT LOAD, TAKEN BEFORE ANY OTHER WORK"),
             Errand::Build => "A SITE NEEDING HANDS - THE FORESTER'S HUT FIRST, ELSE THE NEAREST".to_string(),

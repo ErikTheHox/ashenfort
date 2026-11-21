@@ -2098,7 +2098,21 @@ impl Game {
     /// houses), from the nearest cell it does.
     fn detour(&self, s: &mut Soldier, to: (f32, f32)) {
         let (c, n) = (CELL as f32, self.nav.n);
-        let goal = ((to.0 / c).clamp(0.0, n as f32 - 1.0) as usize, (to.1 / c).clamp(0.0, n as f32 - 1.0) as usize);
+        let mut goal = ((to.0 / c).clamp(0.0, n as f32 - 1.0) as usize, (to.1 / c).clamp(0.0, n as f32 - 1.0) as usize);
+        // (A spot built over - before a camp fire pitched among houses - is
+        // made for from the nearest open cell to it: a field from a shut
+        // cell goes nowhere, and a soldier stood for ever before the fire to
+        // strike, the company unable to move off; 2026-11-21.)
+        if self.nav.cost_at(goal.0 as i32, goal.1 as i32) == 0 {
+            let (gx, gy) = (goal.0 as i32, goal.1 as i32);
+            let open = (1..=4).find_map(|r: i32| {
+                let ring = (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]);
+                ring.filter(|&(dx, dy)| self.nav.cost_at(gx + dx, gy + dy) > 0).min_by_key(|&(dx, dy)| dx * dx + dy * dy)
+            });
+            if let Some((dx, dy)) = open {
+                goal = ((gx + dx) as usize, (gy + dy) as usize);
+            }
+        }
         let reach = (((to.0 - s.x).hypot(to.1 - s.y) / c) as usize + 16).min(COMPANY_FIELD_CELLS);
         let field = build_field(&self.nav.cost, n, goal, Some(reach));
         let (mut cx, mut cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);

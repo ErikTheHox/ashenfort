@@ -640,7 +640,9 @@ A starred site (its card's star) comes before everything: whoever has free hands
 starred site that has room for another builder and wood or stone to build with, else carries it
 the nearest load it waits for - then the next starred site - and a builder at an unstarred site
 leaves it while one calls; a starred site's wood and stone are kept full, always urgently. Its
-star goes once it stands. People at their jobs keep working. Otherwise, whoever has free hands
+star goes once it stands. People at their jobs keep working. Loads into the soldiers' buildings and stores (armory, arrow supply,
+towers, ballistas, garrisons, camps) go before any civil load - in war, from a day before a raid until the dead are gone, before a
+starred site too. Otherwise, whoever has free hands
 takes the nearest urgent load into a workplace or a site that has run out before any building work; otherwise the nearest load, an urgent one counting as four times as near; at
 most four loads are set out at a time between two stores. Free hands are the villagers without a
 trade, the logistics center's haulers, and the crew of any workplace that has nothing to do - its production target met, its yard

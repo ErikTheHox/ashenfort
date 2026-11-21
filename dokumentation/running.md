@@ -397,6 +397,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 168. Stores full of wood, logs waiting at the forester's hut: a new barn or yard is marked by the hut.
 169. Free hands at the hall with no tree in its reach walk to a forester's hut with trees in reach and fell there, three or more at once.
 170. A trading post is the trader's ground: fenced round its ring but at the gate (and beside the shed), its fire and two tents standing from the day it is finished; a caravan drives in by the gate and camps there, the fire lit; when it has gone the fire and tents still stand, the fire out.
+171. Soldiers' loads go before civil ones: a free hand takes a tower's arrows before the wood for a nearer fire pit that has run out.
 
 ## Measured performance
 
