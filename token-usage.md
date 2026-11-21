@@ -1,7 +1,7 @@
 # Token usage
 
-Counted 2026-11-21 19:54 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
-sessions that worked in a `fd-more-immigrants` folder, on every machine that has run the script,
+Counted 2026-11-21 19:58 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+sessions that worked in a `kiln-potter` folder, on every machine that has run the script,
 covering 2026-11-18T10:27:00.587Z to 2026-11-21T19:54:39.197Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.
