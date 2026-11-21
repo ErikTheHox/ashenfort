@@ -196,6 +196,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `workfloors` | The later work floors and layouts at work, kept in stock: the brewery's floor round its vats (two, and three: `brewery3`), the arrowsmith's lean-to with racks and bench, the mill's sack bay (the miller in and out of the door), the well's windlass, the smithy's yard beyond its forge (`smithy_beyond`), the bakery's oven at its side with its floor, the horse farm's pen with its gate (`stable`): `floors_<kind>_0.png` to `_2.png` (`dokumentation/workshops/`) |
 | `workshops` | The workshops with work yards at midday - two smithies (one turned and mirrored), a weaponsmith, a smelter, a carpenter, a leatherworker (a bowmen's garrison wants its armour), a weaver (in the tannery's shots), a tannery - two workers at each going round: `smiths_0.png` to `smiths_3.png`, `workshops_0.png` to `workshops_3.png` and `tannery_0.png` to `tannery_3.png`, a few seconds apart (`dokumentation/workshops/`, `dokumentation/hunting/`) |
 | `logistics` | The logistics center at work. First in a town the villagers have founded on the generated map (`--size 4096` is quick), as in `settle`: on its tenth day the player puts up a center by the hall, with four carts and two horse carts; each hour of four days, whether it is built, its workers (temps of how many temp places) and what they are doing (carrying, going for a load, idle), the loads waiting, those without work (carrying, building) and the carts out. Then in a small town four times over - its haulers on foot, with six hand carts, with six horse carts, with three of each - bringing wood in from a yard far out all day: each hour its workers and the wood brought in, and the loads on foot, by hand cart and by horse cart; a shot of its haulers on the way (`logistics_people`, `_carts`, `_horses`, `_all`) |
+| `yard_goods` | A storage yard and a small yard close up (`yard_goods.png`): coal in heaps of each size, grey iron ore in a heap, stone and wood in crates, iron in crates (since 2026-11-21) |
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `felled` | Trees standing and felled side by side, lying each way: a felled tree's crown is as wide as it stood |
@@ -222,7 +223,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 216 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 221 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -412,7 +413,9 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 179. The food outlook: the stores and pantries against a meal a day for everyone, nothing made before the first winter; a year on, the hunters' winter catch eaten first; as much made as eaten, it lasts (`the_food_outlook_reckons_against_winter`).
 180. Thunder follows a storm's flashes, and a ground strike is heard once, as the strike's crack (`thunder_follows_lightning`).
 181. A building the player places is built as its blueprint showed it: a brewery and a smithy placed where the ground would suit their other layout are built in the first, as the blueprint (`a_placed_building_keeps_its_blueprints_layout`).
-182. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
+182. Iron ore takes whole squares of a yard: beside a little hay, a small yard's ore has the one square left (`iron_ore_takes_whole_squares_of_a_yard`).
+183. Shepherds walk their round: at a sheep farm and a pig farm turned four ways, a shepherd reaches the hay rack at the pen's gate, a sheep out in the pen and the trough before the shed within a day.
+184. A woodcutter's wood a day on its card is the last seven whole days' felling over seven (`Building::per_day`).
 
 ## Measured performance
 
