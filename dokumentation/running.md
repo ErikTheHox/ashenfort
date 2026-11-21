@@ -98,7 +98,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | The gear, top right | The game menu (as `Esc`) |
 | A notice under the top bar | When the dead set out ("THE DEAD HAVE COME - FROM THE NORTH-EAST") and when a trader camps: in the middle of the screen, as wide as a top-bar plaque and three times as tall, kept till dismissed. Its `X` dismisses it; a click elsewhere on it takes the camera there. At most four show |
 | Click the available workers in the top bar | The town screen with its work order, or closes it (since 2026-11-21) |
-| Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+`; under them what the deal comes to and ACCEPT / CLEAR. `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
+| Click the gold in the top bar, the trader's camp or tents, or the trading post | The trade panel. While the trader is camped: **Sell** at the left (the goods it takes that the town has) and **Buy** at the right (what it has left), each row icon, name, how many, price, `-` figure `+` (any seed first in Buy, in gold, ruled off); under them what the deal comes to and ACCEPT / CLEAR / SEND THE TRADER OFF (it leaves now by day, at first light by night; grey while a deal is under way). `-` and `+` step a figure by one - with Shift held ten, Ctrl a hundred, both all the way (to none, or all there is); click the figure to type it, `Enter` sets it (no more than there is), `Esc` leaves it (digits typed do not change the speed). While a deal is under way it shows how much is brought and handed over. `Esc` closes the panel |
 | Click a good or a group in the top bar | Where it is made: the buildings that made it this year; a row clicked shows that building; `Esc` closes |
 | Click a product on a workshop's pinned card | Switches it off there, or on again |
 | Click PRIORITY on a workplace's pinned card | Puts it first: filled before every trade, always full; again: back in the work order (since 2026-11-21) |
@@ -224,7 +224,7 @@ wrote it. `FD_SAVE_OUT=path` makes the `settle` scenario write its town as a sav
 
 ## Tests
 
-`cargo test` runs 229 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
+`cargo test` runs 231 integration tests (`tests/sim.rs`), 6 on the sound in the window (`src/audio.rs`: every sound reads and every noise has one; the town's murmur beds and four takes each of a cart, a horse cart and a door; a crowd counted only by the hall, a market or a tavern, in sight; the day's four tunes, the night's and the threat's and battle's two each open; each building heard at work has its sound; a sound is heard where the camera is), 2 on saves (`tests/save.rs`, on a
 1024 map: a village a day old saved and loaded comes back the same - saved again it gives the
 same bytes, the map's pixels and the navigation grid match - and runs on; a save from another
 version is refused), 2 on the menus (`tests/menus.rs`: `Esc` puts the help, the tool and the
@@ -422,8 +422,10 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 187. A camp is never in an animal farm's pen: with a sheep farm's pen just where a company's camp would go, it goes elsewhere, its ring clear of the pen and no piece in it (`a_camp_is_never_in_an_animal_pen`).
 188. An inn serves the houses within a 20 second walk of it, not those beyond; their drinkers go to it of an evening - an alehouse, with 4 beds and half a tavern's seats (`an_inn_serves_the_houses_a_walk_away`).
 189. A weaponsmith's and an arrowsmith's make their orders, though the garrisons want nothing: spears, a shield and bows ordered are made; a barrel cannot be ordered there.
-190. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
-191. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
+190. A trading post off the trader's road, no straight drive to its gate, is still its ground: it drives into town and on to the gate, camps in the ring and leaves again (`a_trader_drives_through_town_to_a_post_off_its_road`).
+191. The trader can be sent off: not before it has come; camped, it packs up within the day, well before its time (`the_trader_can_be_sent_off`).
+192. Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them.
+193. A hauler upgraded for gold takes twice its haulers, and the most allowed there (- and + on its card) holds: those over it are let go.
 
 ## Measured performance
 

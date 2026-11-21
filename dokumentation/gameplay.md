@@ -1200,8 +1200,11 @@ where the dead come (their next raid's side) - the other side of the map: three
   cart wrecked the trader leaves at once.
 - **The trading post** (since 2026-11-19, optional): with one built, the caravan camps in its
   fenced round (since 2026-11-20 the trader's permanent ground, its fire and tents always
-  standing), driving off its road in at the wagon gate - or, if that cannot be driven to, beside it
-  as near as there is room (out to 120 px further) - and deals through it: the goods sold are
+  standing), driving off its road in at the wagon gate - where no straight drive from its road
+  reaches the gate, on along the road into town and from there by the way to the gate (since
+  2026-11-21: until then it camped by its road far out, and half the posts built were passed by);
+  only a caravan too big for the ring camps beside it as near as there is room (out to 120 px
+  further) - and deals through it: the goods sold are
   carried there, the goods bought unloaded there. Without one, it camps by
   its road with a yard of its own, as below.
 - **Rarer things** (since 2026-11-19): besides goods, a caravan now and then brings horses (one a
@@ -1228,9 +1231,11 @@ where the dead come (their next raid's side) - the other side of the map: three
   carts, tools, ale, yarn - with how many the town has, the price, and `-` figure `+`; at the
   right, **buy**: only what the trader has left - of leather, iron ingots, stone, coal, swords,
   spears, bows, shields, arrows, iron armour, bolts, and its rarer things - with how many it has,
-  its price, and `-` figure `+`. Under them what the deal comes to: "You pay N gold - now" or "You
+  its price, and `-` figure `+`; seed, when it has any, at the top in gold, ruled off from the rest
+  (since 2026-11-21). Under them what the deal comes to: "You pay N gold - now" or "You
   get N gold - as the goods arrive", and ACCEPT (grey while there is nothing in it or the gold
-  falls short) and CLEAR. Its price for what it buys is the good's price; for what it sells, that
+  falls short) and CLEAR, and SEND THE TRADER OFF (since 2026-11-21): done trading, it packs up and
+  leaves at once by day, at first light by night - grey while a deal is under way, which it waits for. Its price for what it buys is the good's price; for what it sells, that
   and half again. No more can be sold than the town has, nor bought than the trader has.
   **Struck:** what the town buys over what it sells is paid at once, and what it buys is set aside
   for it. The haulers carry what is sold to the trader's yard - a small yard of crates in the
