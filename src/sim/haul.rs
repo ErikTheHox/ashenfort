@@ -56,6 +56,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     match b.kind() {
         Kind::FirePit => vec![(Wood, 6)],
         Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
+        Kind::Alehouse => vec![(Ale, load)],
         Kind::Brewery => vec![(Barrels, 4)],
         // (Coal for the forge once there is iron to forge, so the furnaces
         // are not left without.)
@@ -110,6 +111,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Potatoes, Wood, Coal], &[]),
         Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes], &[]),
         Kind::Tavern => (&[Ale, Hay], &[]),
+        Kind::Alehouse => (&[Ale], &[]),
         Kind::FirePit => (&[Wood], &[]),
         Kind::Mill => (&[Grain], &[Flour]),
         Kind::Bakery => (&[Flour], &[Bread]),

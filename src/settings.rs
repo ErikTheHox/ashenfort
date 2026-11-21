@@ -84,6 +84,7 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (build(Kind::Well), "V"),
         (build(Kind::FirePit), "P"),
         (build(Kind::Tavern), "K"),
+        (build(Kind::Alehouse), "MINUS"),
         (build(Kind::Market), "COMMA"),
         (build(Kind::Farm), "PERIOD"),
         (build(Kind::Forager), "U"),
