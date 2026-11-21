@@ -1,5 +1,6 @@
 # The left-hand buttons' pictures, top to bottom: name|description.
 # python3 tools/pixellab.py pixflux assets/ui/side/NAME.png 32 32 "pixel art game icon of a DESCRIPTION, single subject, large, centered, dark outline, no background, no text" 7
+hall|small timber town hall with a steep red roof and a little bell tower
 town|rolled-open parchment map with a red route and a compass
 stats|small bar chart with red, orange and green bars and an arrow going up
 war|small round globe of the world, blue seas and green land

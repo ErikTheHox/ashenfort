@@ -511,8 +511,10 @@ const TABS: [&[u8]; 8] = [
     include_bytes!("../../assets/ui/tabs/military.png"),
 ];
 /// The left-hand buttons' pictures (`assets/ui/side/`, `tools/side_icons.txt`):
-/// the town screen, statistics, the war panel, help; and the settings' gear.
-const SIDE: [&[u8]; 5] = [
+/// the town hall, the town screen, statistics, the war panel, help; and the
+/// settings' gear.
+const SIDE: [&[u8]; 6] = [
+    include_bytes!("../../assets/ui/side/hall.png"),
     include_bytes!("../../assets/ui/side/town.png"),
     include_bytes!("../../assets/ui/side/stats.png"),
     include_bytes!("../../assets/ui/side/war.png"),

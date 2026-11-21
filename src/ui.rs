@@ -448,11 +448,17 @@ fn gear_button(fw: i32) -> (i32, i32, i32, i32) {
 }
 
 /// The left-hand buttons, one under another at the middle of the left edge:
-/// the town screen, statistics, the war panel, help (x, y, w, h).
-fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 4] {
+/// the town hall, the town screen, statistics, the war panel, help (x, y, w, h).
+fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 5] {
     let s = art::SIDE_ICON + 6;
-    let y0 = fh / 2 - 2 * (s + 2);
+    let y0 = fh / 2 - 5 * (s + 2) / 2;
     std::array::from_fn(|k| (3, y0 + k as i32 * (s + 2), s, s))
+}
+
+/// Where a panel at the left starts, so as not to cover the left-hand
+/// buttons (the town screen, the town plan, a villager's note).
+fn beside_side_buttons() -> i32 {
+    side_buttons(0)[0].0 + art::SIDE_ICON + 10
 }
 
 /// The minimap: a square at the bottom right, above the build menu's tabs.
@@ -1121,10 +1127,17 @@ impl Session {
         let on_mini = inside(mini) && self.game.hall.is_some();
         if input.left_pressed {
             match on_side {
-                Some(0) => self.people = !self.people,
-                Some(1) => self.stats = !self.stats,
-                Some(2) => (self.war, self.pinned) = (!self.war, None),
-                Some(3) => self.help = !self.help,
+                // The town hall: as a click on the hall itself - its card
+                // pinned (and so the town plan) and the town screen, or
+                // both closed.
+                Some(0) => {
+                    let open = self.pinned.is_some() && self.pinned == self.game.hall;
+                    (self.people, self.pinned) = (!open, if open { None } else { self.game.hall });
+                }
+                Some(1) => self.people = !self.people,
+                Some(2) => self.stats = !self.stats,
+                Some(3) => (self.war, self.pinned) = (!self.war, None),
+                Some(4) => self.help = !self.help,
                 _ => {}
             }
             if inside(gear_button(fw as i32)) {
@@ -1831,7 +1844,7 @@ impl Session {
             let w = lines.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * NOTE_PAD;
             let h = lines.len() as i32 * LINE + 2 * NOTE_PAD - 3;
             // (Right of the left-hand buttons, so as not to cover them.)
-            let (x, y) = (side_buttons(fh as i32)[0].0 + art::SIDE_ICON + 10, TOP_BAR + 4);
+            let (x, y) = (beside_side_buttons(), TOP_BAR + 4);
             art::note_box(ui, x, y, w, h);
             for (k, line) in lines.iter().enumerate() {
                 text(ui, x + NOTE_PAD, y + NOTE_PAD + LINE * k as i32, line, if k == 0 { INK } else { DIM });
@@ -2411,7 +2424,7 @@ impl Session {
         let rows = self.town_rows();
         let w = (table_width(&rows) + 2 * PANEL_PAD).max(PEOPLE_W);
         let h = rows.len() as i32 * LINE + 2 * PANEL_PAD - 3;
-        let (x, y) = on_screen(self.town_at.unwrap_or((0, TOP_BAR + 2)), w, h, fw, fh);
+        let (x, y) = on_screen(self.town_at.unwrap_or((beside_side_buttons(), TOP_BAR + 2)), w, h, fw, fh);
         Some((x, y, w, h, rows))
     }
 
@@ -3158,7 +3171,7 @@ impl Session {
         let (gx, gy, gw, gh) = gear_button(fw);
         let lit = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
         art::button_box(frame, gx, gy, gw, gh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
-        art::side_icon(frame, 4, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
+        art::side_icon(frame, 5, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
         text(frame, px - 6 - text_width(&date), 2 + (PLAQUE_H - CHAR_H) / 2, &date, INK);
         for k in 0..=SPEEDS.len() as i32 {
             let (bx, by, bw, bh) = speed_button(fw, k);
@@ -3310,11 +3323,11 @@ impl Session {
                 }
             }
         }
-        // The left-hand buttons: the town screen, statistics, the war
-        // panel, help - lit when open or pointed at.
+        // The left-hand buttons: the town hall, the town screen,
+        // statistics, the war panel, help - lit when open or pointed at.
         if g.hall.is_some() {
             for (k, (x, y, w, h)) in side_buttons(fh).into_iter().enumerate() {
-                let open = [self.people, self.stats, self.war, self.help][k];
+                let open = [self.pinned.is_some() && self.pinned == g.hall, self.people, self.stats, self.war, self.help][k];
                 let lit = (x..x + w).contains(&self.mouse.0) && (y..y + h).contains(&self.mouse.1);
                 if open {
                     art::chosen_box(frame, x, y, w, h);
@@ -3324,7 +3337,7 @@ impl Session {
                 art::side_icon(frame, k, x + 3, y + 3, art::SIDE_ICON);
                 // The war button: how many of the dead are on the map.
                 let dead = g.skeletons.len() as u32;
-                if k == 2 && dead > 0 {
+                if k == 3 && dead > 0 {
                     art::count_badge(frame, x + w + 2, y + 2, dead);
                 }
             }
