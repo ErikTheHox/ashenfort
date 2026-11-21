@@ -370,7 +370,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Swordsmen => &["RAISES COMPANIES OF SWORDSMEN AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A SWORD AND A SHIELD FROM THE STORES"],
         Kind::Wall => &["AN EARTHWORK WITH A PALISADE: PRESS WHERE IT STARTS, DRAG TO WHERE IT ENDS, DRAG ITS MIDDLE MARKER TO BEND IT - ENTER BUILDS", "THE DEAD CLIMB ITS SLOPE - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 10 WOOD A SECTION"],
         Kind::StoneWall => &["LAID AS A WOODEN WALL: THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN", "ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
-        Kind::DrainMill => &["BY THE RIVER, AT A MARSH: ITS CREW THROWS UP A DIKE AND DIGS THE DITCHES, THEN THE MARSH DRIES - ABOUT A YEAR", "DRAINED, IT IS POLDER: THE RICHEST FARMLAND, FOR FARMS ALONE"],
+        Kind::DrainMill => &["BY THE RIVER, AT A WET AREA: ITS CREW THROWS UP A DIKE AND DIGS THE DITCHES, THEN THE WET AREA DRIES - ABOUT A YEAR", "DRAINED, IT IS POLDER: THE RICHEST FARMLAND, FOR FARMS ALONE"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BURN IT DOWN"],
         Kind::Tower => &["MANNED BY ITS OWN CREW (STAFF TOWER), BOWMEN POSTED BY IT, OR THE GUARDS", "4 BOWS ON TOP, HALF AS FAR AGAIN - SET BY A WALL, IT GOES ONTO IT"],
@@ -2110,8 +2110,8 @@ impl Session {
                 // (With about how long the step still takes: the owner, 2026-11-21.)
                 Some(d) if d.diked < d.dike.len() => format!("{workers} - THROWING UP THE DIKE: {} OF {} PX, ABOUT {} DAYS TO THE DITCHES", d.diked, d.dike.len(), d.days_to_next(g.clock.tick, b.workers, g.world.size)),
                 Some(d) if d.dug < d.ditch.len() => format!("{workers} - DIGGING THE DITCHES: {} OF {} PX, ABOUT {} DAYS TILL IT DRIES", d.dug, d.ditch.len(), d.days_to_next(g.clock.tick, b.workers, g.world.size)),
-                Some(d) if d.left.is_empty() => format!("DRAIN MILL - THE MARSH IS POLDER NOW, {} PX FOR FARMS", d.total),
-                Some(d) => format!("{workers} - {:.0}% OF THE MARSH DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
+                Some(d) if d.left.is_empty() => format!("DRAIN MILL - THE WET AREA IS POLDER NOW, {} PX FOR FARMS", d.total),
+                Some(d) => format!("{workers} - {:.0}% OF THE WET AREA DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
             },
             Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
         }
