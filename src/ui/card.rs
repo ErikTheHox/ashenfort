@@ -40,8 +40,7 @@ pub(super) enum Row {
     /// A bar: a label, how much against how much (a store's capacity).
     Bar(String, u32, u32),
     /// A pinned card's tabs, the open one chosen (`Session::card_tab`): a
-    /// store's storage and logistics, a workplace's production, logistics
-    /// and statistics.
+    /// store's storage and logistics.
     Tabs(&'static [&'static str], usize),
     /// A workplace's workers against the most it takes, with a - and a +
     /// to set that most (`Command::Staff`); `set`: the player has.
@@ -51,9 +50,8 @@ pub(super) enum Row {
     Button(String, bool),
 }
 
-/// A store's tabs and a workplace's, as Whisker Wood's cards have them.
+/// A store's tabs, as Whisker Wood's cards have them.
 pub(super) const STORE_TABS: [&str; 2] = ["STORAGE", "LOGISTICS"];
-pub(super) const WORK_TABS: [&str; 3] = ["PRODUCTION", "LOGISTICS", "STATISTICS"];
 
 /// The goods' groups on a store's card, as Whisker Wood's warehouse sorts
 /// them, and which a good is in.
@@ -495,8 +493,6 @@ impl Session {
         let g = &self.game;
         let kind = b.kind();
         let mut rows = Vec::new();
-        // (Pinned, its tabs: production, logistics, statistics.)
-        let tab = if pinned { self.card_tab.min(WORK_TABS.len() - 1) } else { 0 };
         let mut stats = Vec::new();
         let places = b.jobs();
         if kind == Kind::Logistics {
@@ -614,37 +610,38 @@ impl Session {
             // Pointed at: the glance (`Card::glance`) takes what it needs.
             return Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() };
         }
-        // Pinned: production - workers, the recipe, its products and
-        // problems; logistics - all it has in stock and what it waits for;
-        // statistics - what it made, and how many the plan wants here.
+        // Pinned: one page under headings (owner, 2026-11-21): production -
+        // workers, the recipe, problems; statistics - what it made, and how
+        // many the plan wants here; then the goods: what it makes, and under
+        // logistics all else it has in stock and waits for.
         let made: Vec<Cargo> = crate::sim::npc::output_of(b).into_iter().chain(products(kind).iter().copied()).collect();
-        let mut out = vec![Row::Tabs(&WORK_TABS, tab)];
-        let cells = match tab {
-            0 => {
-                out.extend(rows);
-                cells.into_iter().filter(|c| made.contains(&c.cargo) || c.off.is_some()).collect()
+        let mut out = vec![Row::Heading("PRODUCTION".to_string())];
+        out.extend(rows);
+        if places > 0 {
+            let plan = if b.wanted == u8::MAX { places } else { b.wanted.min(places) };
+            stats.push(Row::Pair("THE TOWN PLAN WANTS".to_string(), format!("{plan}/{places}"), INK));
+            if let Some(m) = b.staff {
+                stats.push(Row::Pair("YOU ALLOW".to_string(), m.to_string(), GOLD));
             }
-            1 => {
-                out.extend(rows.into_iter().filter(|r| matches!(r, Row::Line(_, c) if *c == WARN)));
-                cells
-            }
-            _ => {
-                out.extend(stats);
-                if places > 0 {
-                    let plan = if b.wanted == u8::MAX { places } else { b.wanted.min(places) };
-                    out.push(Row::Pair("THE TOWN PLAN WANTS".to_string(), format!("{plan}/{places}"), INK));
-                    if let Some(m) = b.staff {
-                        out.push(Row::Pair("YOU ALLOW".to_string(), m.to_string(), GOLD));
-                    }
-                }
-                Vec::new()
-            }
-        };
+        }
+        if !stats.is_empty() {
+            out.push(Row::Rule);
+            out.push(Row::Heading("STATISTICS".to_string()));
+            out.extend(stats);
+        }
+        let (makes, stock): (Vec<Cell>, Vec<Cell>) = cells.into_iter().partition(|c| made.contains(&c.cargo) || c.off.is_some());
+        let mut groups = Vec::new();
+        if !makes.is_empty() {
+            groups.push((0, "MAKES"));
+        }
+        if !stock.is_empty() {
+            groups.push((makes.len(), "LOGISTICS"));
+        }
+        let cells: Vec<Cell> = makes.into_iter().chain(stock).collect();
         if !cells.is_empty() {
             out.push(Row::Rule);
-            out.push(Row::Heading((if tab == 0 { "MAKES" } else { "STOCK" }).to_string()));
         }
-        Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups: Vec::new() }
+        Card { title: self.card_title(b, i), rows: out, cells, per_row: 4, pinned: true, star: None, groups }
     }
 
     /// Where the pinned card is drawn: at the right, under the top bar.
