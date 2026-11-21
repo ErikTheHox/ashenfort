@@ -1073,12 +1073,20 @@ pub fn run(args: &Args) {
             game.set_stock(Cargo::Food, 5_000);
             shot(&mut game, &mut renderer, &mut frame, DAY_TICKS as u64 + DAY_TICKS as u64 / 2, "drain_dike");
             // On until the earthworks are done and the drying has begun.
-            for _ in 0..20 * DAY_TICKS {
+            for t in 0..20 * DAY_TICKS {
                 if game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).is_some_and(|d| d.from.is_some()) {
                     break;
                 }
+                // Each morning, how far along and how long the card says is left.
+                if t % DAY_TICKS == 0
+                    && let Some(b) = game.buildings[m as usize].as_ref()
+                    && let Some(d) = b.drain.as_ref()
+                {
+                    println!("day {}: dike {}/{}, ditches {}/{}, about {} days to the next step", game.clock.day(), d.diked, d.dike.len(), d.dug, d.ditch.len(), d.days_to_next(game.clock.tick, b.workers, game.world.size));
+                }
                 game.tick();
             }
+            println!("day {}: the earthworks are done", game.clock.day());
             shot(&mut game, &mut renderer, &mut frame, 40, "drain_ditches");
             let takes = game.buildings[m as usize].as_ref().and_then(|b| b.drain.as_ref()).map_or(0, |d| d.takes());
             shot(&mut game, &mut renderer, &mut frame, takes / 2, "drain_half");

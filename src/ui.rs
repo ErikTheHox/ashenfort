@@ -2090,14 +2090,11 @@ impl Session {
             Kind::Archery | Kind::Barracks | Kind::Swordsmen => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::DrainMill => match b.drain.as_deref() {
                 None => "DRAIN MILL - ABOUT TO START".to_string(),
-                Some(d) if d.diked < d.dike.len() => format!("{workers} - THROWING UP THE DIKE: {} OF {} PX", d.diked, d.dike.len()),
-                Some(d) if d.dug < d.ditch.len() => format!("{workers} - DIGGING THE DITCHES: {} OF {} PX", d.dug, d.ditch.len()),
+                // (With about how long the step still takes: the owner, 2026-11-21.)
+                Some(d) if d.diked < d.dike.len() => format!("{workers} - THROWING UP THE DIKE: {} OF {} PX, ABOUT {} DAYS TO THE DITCHES", d.diked, d.dike.len(), d.days_to_next(g.clock.tick, b.workers, g.world.size)),
+                Some(d) if d.dug < d.ditch.len() => format!("{workers} - DIGGING THE DITCHES: {} OF {} PX, ABOUT {} DAYS TILL IT DRIES", d.dug, d.ditch.len(), d.days_to_next(g.clock.tick, b.workers, g.world.size)),
                 Some(d) if d.left.is_empty() => format!("DRAIN MILL - THE MARSH IS POLDER NOW, {} PX FOR FARMS", d.total),
-                Some(d) => {
-                    let gone = d.from.map_or(0, |f| g.clock.tick.saturating_sub(f));
-                    let days = d.takes().saturating_sub(gone).div_ceil(DAY_TICKS as u64);
-                    format!("{workers} - {:.0}% OF THE MARSH DRY, ABOUT {days} DAYS TO GO", d.done() * 100.0)
-                }
+                Some(d) => format!("{workers} - {:.0}% OF THE MARSH DRY, ABOUT {} DAYS TO GO", d.done() * 100.0, d.days_to_next(g.clock.tick, b.workers, g.world.size)),
             },
             Kind::WarStable => format!("WAR STABLE - {} OF {} {} - {} HORSES WAITING{held}", b.residents, b.troop.most(), b.troop.name(), b.horses),
         }
