@@ -600,7 +600,9 @@ others stop:
 | Places wanted | all | 84% | half | 16% | none - but one worker stays on until twice the target |
 
 **The town plan panel** (since 2026-11-18): pinning the town hall's card shows it at the top
-left (under the town screen when that is open).
+left, beside the left-hand buttons (under the town screen when that is open). The town hall's
+button at the top of those buttons pins it (since 2026-11-21), so the plan opens without finding
+the hall on the map.
 - **Shares:** a slider for each group - food, wood, stone, metal, war - sets its share of the
   work; moving one moves the others, so the whole is always 100%. A group's aims are multiplied by
   its share against an even one (a fifth): 40% doubles them, 10% halves them (never under a

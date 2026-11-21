@@ -91,7 +91,7 @@ target-dir = "/home/<you>/.cache/cargo-target/final-defense"
 | Point at a building in the build menu, or place one | Every one of its kind on the map marked in green, sites too (since 2026-11-20; while placing since 2026-11-21) |
 | The food in the top bar | The food in store, and in brackets the days it lasts the people there are now (`739 (14D)`, since 2026-11-21) |
 | Point at the food in the top bar | Each food in store and yesterday's change, and how many days it lasts the people there are now - red if not till the harvest (since 2026-11-20) |
-| The left-hand buttons (since 2026-11-20) | Top to bottom: the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open |
+| The left-hand buttons (since 2026-11-20) | Top to bottom: the town hall (since 2026-11-21: as a click on the hall - its card pinned with the town plan, and the town screen; again, both closed), the town screen (as `Tab`), statistics - every good in store, made yesterday and over the past year -, the war panel, help; lit gold while open. The town screen and the town plan open beside them, not over them |
 | The minimap, in the bottom-right corner | The whole map (94 UI pixels square since 2026-11-20, 30% larger; the build tabs centre left of it), drawn again every 40 ticks: water, forest, fields, buildings, worn roads, rock, grass, the town hall as a small house, the screen's view as a pale box; click it to look there |
 | The gear, top right | The game menu (as `Esc`) |
 | A notice under the top bar | When the dead set out ("THE DEAD HAVE COME - FROM THE NORTH-EAST") and when a trader camps: in the middle of the screen, as wide as a top-bar plaque and three times as tall, kept till dismissed. Its `X` dismisses it; a click elsewhere on it takes the camera there. At most four show |
@@ -400,6 +400,7 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 171. Soldiers' loads go before civil ones: a free hand takes a tower's arrows before the wood for a nearer fire pit that has run out.
 172. Soldiers eat before households: with the stores empty of food, a garrison's soldiers are fed from a house's pantry two midnights running.
 173. In war the war workshops are staffed first: with too few hands for every workplace, an arrowsmith gets all its places once the dead are about, and fewer in peace.
+174. The town hall's button at the top of the left-hand buttons opens the hall's card and the town plan beside the buttons; a second click closes them (`tests/menus.rs`).
 
 ## Measured performance
 

@@ -2565,6 +2565,15 @@ Answered:
 2026-11-21 18:57 UTC
 Make the rain effect on water slower, make the wind move slower i mean, dont have it depend on game speed
 
+2026-11-21 19:20 UTC
+Add townhall to the left side of the screen. And add a new slider, adda speperator for it, it is gonna be budgeting stone roads. the npc will automatically build stone roads where the foot traffic is the highest, the slider pretty much will stat how much stone we will allocate per day for road constructions. npcs will be faster on stone roads
+
+Answered:
+  Town hall: Left-edge button (Recommended)
+  Budget: 0-50 a day (Recommended)
+  Builders: Free hands (Recommended)
+  Speed: 2.2x (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
