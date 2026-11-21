@@ -1258,6 +1258,10 @@ fn horses_eat_only_hay() {
     keep(&mut game, Cargo::Hay, 0);
     game.set_stock(Cargo::Hay, 0);
     game.clock.tick = 4 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+    // (The season skipped is no season gone hungry.)
+    for n in &mut game.npcs {
+        n.fed_day = u32::MAX;
+    }
     next_day(&mut game);
     assert!(horsed(&game), "in spring the pair grazes its pen");
 }
@@ -8079,4 +8083,27 @@ fn free_hands_walk_to_trees_out_of_the_halls_reach() {
         most = most.max(felling);
     }
     assert!(most >= 3, "free hands should fell by the hut: at most {most} at once");
+}
+
+/// A villager who cannot get to food starves like the rest, though the
+/// stores are full (owner, 2026-11-21: stuck on a mountainside, they lived
+/// on for ever, as hunger was counted only at a store): the days gone by
+/// without a supper count wherever they are.
+#[test]
+fn a_villager_who_has_not_eaten_for_days_starves() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 160.0, 160.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::House, 100.0, 260.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(3);
+    game.set_stock(Cargo::Food, 500);
+    run(&mut game, 6 * DAY_TICKS);
+    assert_eq!(game.starved, 0, "fed, none starved");
+    // One cut off from food since day 1 (stuck where no way leads).
+    let day = game.clock.day();
+    let cut_off = game.npcs[0].id;
+    game.npcs[0].fed_day = day - STARVE_DAYS as u32 - 1;
+    run(&mut game, 10);
+    assert!(!game.npcs.iter().any(|n| n.id == cut_off), "the one cut off starved");
+    assert_eq!(game.starved, 1, "the others live");
 }

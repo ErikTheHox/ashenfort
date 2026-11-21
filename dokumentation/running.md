@@ -402,7 +402,8 @@ old one-key line keeping the game's second), 7 unit tests of the wall geometry (
 172. Soldiers eat before households: with the stores empty of food, a garrison's soldiers are fed from a house's pantry two midnights running.
 173. In war the war workshops are staffed first: with too few hands for every workplace, an arrowsmith gets all its places once the dead are about, and fewer in peace.
 174. The town hall's button at the top of the left-hand buttons opens the hall's card and the town plan beside the buttons; a second click closes them (`tests/menus.rs`).
-175. A workplace put first: its PRIORITY on, a mine the plan wants nobody at (stone in store) takes all its places from the farm above it in the work order; switched off, the farm takes them back. The coal and iron mines come before the foresters in the default work order (`a_workplace_put_first_is_filled_first_and_full`).
+175. A villager who has not eaten for days starves wherever they are, the stores full: one cut off from food since five days back dies, the others live.
+176. A workplace put first: its PRIORITY on, a mine the plan wants nobody at (stone in store) takes all its places from the farm above it in the work order; switched off, the farm takes them back. The coal and iron mines come before the foresters in the default work order (`a_workplace_put_first_is_filled_first_and_full`).
 
 ## Measured performance
 

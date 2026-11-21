@@ -1045,6 +1045,19 @@ impl Game {
         if n.state == State::Gone {
             return false;
         }
+        // The days gone by without a supper count as hunger wherever they
+        // are: one who cannot reach food - stuck on a mountainside - starves
+        // like the rest (owner, 2026-11-21). (A newcomer counts from the day
+        // after they came; a guest, who is not sent to suppers, is not
+        // counted.)
+        if n.fed_day == u32::MAX {
+            if now.day > 0 {
+                n.fed_day = now.day - 1;
+            }
+        } else if !n.guest {
+            let missed = now.day.saturating_sub(n.fed_day + 1).min(u8::MAX as u32) as u8;
+            n.hunger = n.hunger.max(missed);
+        }
         // Dozing: nothing to do yet, so nothing is worked out.
         if let Some((until, state)) = n.doze {
             if now.tick < until && n.state == state {
