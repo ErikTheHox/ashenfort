@@ -2741,6 +2741,9 @@ Make it so that tile kiln and potter are different layout.
 Answered:
   Potter look: Kiln behind, wheel porch (Recommended)
 
+2026-11-21 20:05 UTC
+Wehn i click save, make some annoncment it saved now i am unsure, a popup game is saved "ok"
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -3103,5 +3106,6 @@ they are stuck on mountains, on pathing works to construct a coal mine. but yes 
 2026-11-21 19:31 UTC  PR #263: One name per building: menu, help and lock messages take Kind::name
 2026-11-21 19:36 UTC  PR #264: Town hall button at the top of the left-hand buttons
 2026-11-21 19:54 UTC  PR #265: 30% more newcomers a day, in larger groups
+2026-11-21 20:03 UTC  PR #266: Potter: its own plan - kiln behind, wheel porch in front, shelves at the side
 2026-11-21 20:11 UTC  PR #267: Stuck villagers starve: days without a supper count wherever they are
 2026-11-21 20:14 UTC  PR #269: Buildings on the minimap, faint; the town hall a gold ring
