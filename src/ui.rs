@@ -141,6 +141,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::TownHouse),
             Tool::Build(Kind::FirePit),
             Tool::Build(Kind::Tavern),
+            Tool::Build(Kind::Alehouse),
             Tool::Build(Kind::Market),
         ],
     ),
@@ -358,7 +359,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::SmallYard => &["TWO SQUARES OF A STORAGE YARD: FOR A MINE OR A WORKPLACE FAR OUT", "BUILT BY THE VILLAGERS CLOSE BY EVERY MINE THAT HAS NO STORE NEAR"],
         Kind::StorageYard => &["STORES ANYTHING BUT WHAT SPOILS, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
-        Kind::Tavern => &["A THIRD OF THE VILLAGE SPENDS ITS EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
+        Kind::Tavern => &["32 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
+        Kind::Alehouse => &["A SMALL TAVERN: 16 SEATS FOR HOUSES WITHIN A 20 SECOND WALK - IN ONE OF THREE SHAPES", "LODGES 4 TRAVELLERS A NIGHT AT 2 COIN EACH"],
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "TRAVELLERS BUY PROVISIONS FOR COIN - MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
@@ -680,6 +682,9 @@ pub struct Session {
     pub angle: f32,
     /// The building in hand is flipped side to side.
     pub mirror: bool,
+    /// Turns through the shapes of a building with several the player
+    /// places (an alehouse's): the next one placed takes the next.
+    pub shape_turn: u8,
     /// Where the mouse went down with a build tool: the building goes there,
     /// and dragging away from it aims the door; and where it went down on
     /// the screen (UI pixels), for how far it has been dragged.
@@ -868,6 +873,7 @@ impl Session {
             snap: true,
             angle: std::f32::consts::FRAC_PI_2,
             mirror: false,
+            shape_turn: 0,
             anchor: None,
             pressed_at: (0, 0),
             draft: None,
@@ -1453,7 +1459,9 @@ impl Session {
                     self.turn_held = None;
                 }
                 let angle = (self.angle / step).round() * step;
-                let free = Pose { mirror: self.mirror, span: 0, kind, x, y, dx: angle.cos(), dy: angle.sin() };
+                // (An alehouse: each the next of its shapes, the blueprint showing which.)
+                let span = if kind == Kind::Alehouse { self.shape_turn % kind.layouts() } else { 0 };
+                let free = Pose { mirror: self.mirror, span, kind, x, y, dx: angle.cos(), dy: angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
                 // A bridge in hand is fitted to the water under it.
@@ -1483,7 +1491,7 @@ impl Session {
                     match self.game.apply(Command::Place(pose)) {
                         // One town hall, and one mine to a node: the tool is put away.
                         Ok(()) if kind == Kind::TownHall || kind.quarries().is_some() => self.tool = Tool::None,
-                        Ok(()) => {}
+                        Ok(()) => self.shape_turn = self.shape_turn.wrapping_add(1),
                         Err(why) => self.say(why),
                     }
                 }
@@ -2138,7 +2146,7 @@ impl Session {
             Kind::Graveyard if !b.yard_clear => format!("{workers} - CLEARING THE GROUND"),
             Kind::Graveyard => format!("{workers} - {} PLOTS FREE - {} DEAD WAITING TO BE BURIED", g.free_plots(b), g.bodies.len()),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
-            Kind::Tavern => format!("TAVERN - {} OF {TAVERN_BEDS} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", b.residents, g.guests()),
+            k @ (Kind::Tavern | Kind::Alehouse) => format!("{} - {} OF {} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", k.name(), b.residents, k.inn_beds(), g.guests()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
             Kind::Warehouse | Kind::StorageYard | Kind::SmallYard | Kind::Storehouse | Kind::TradingPost => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
@@ -2973,8 +2981,8 @@ impl Session {
         }
         // A tavern's drinking yard before it, where the benches go: a green
         // dotted area (red where the tavern cannot go).
-        if pose.kind == Kind::Tavern {
-            let (u0, u1, v0, v1) = (-27.5, 27.5, front + 0.5, front + 13.5);
+        if pose.kind.is_inn() {
+            let (u0, u1, v0, v1) = if pose.kind == Kind::Tavern { (-27.5, 27.5, front + 0.5, front + 13.5) } else { (-13.5, 13.5, front + 0.5, front + 7.5) };
             let r = ((pose.radius() + 20.0) / z).ceil() as i32 + 1;
             let dot = if ok { [110, 230, 110] } else { color };
             for fy in cy - r..=cy + r {

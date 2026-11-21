@@ -117,7 +117,7 @@ impl Particles {
                 // A smokehouse smokes while there is a catch to smoke.
                 Kind::Dock if b.made[0] > 0 && game.clock.season() != crate::time::WINTER => 3.0,
                 Kind::CampFire if b.heat > 0 => 5.0,
-                Kind::TownHall | Kind::Tavern => 3.0,
+                Kind::TownHall | Kind::Tavern | Kind::Alehouse => 3.0,
                 // A workshop only while someone works at its fire.
                 Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Brewery if working[i] => 3.0,
                 // A burning kiln smoulders, thick and steady, for days.

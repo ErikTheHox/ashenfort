@@ -33,6 +33,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [carts/](carts/README.md) | Screenshots of carts and horses: the logistics center's rail, a timber wagon |
 | [town-plan/](town-plan/README.md) | Screenshots of the town plan panel: even shares and at war |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
+| [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |
 | [carts-and-camps-plan.md](carts-and-camps-plan.md) | Plan (2026-11-18): a bigger logistics center, timber, harvest and traders' wagons; travellers camping in clearings they find or fell |
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [world-generation-plan.md](world-generation-plan.md) | Research and plan (built 2026-11-17): a height map first, real-looking mountains and rivers, a smaller sea |

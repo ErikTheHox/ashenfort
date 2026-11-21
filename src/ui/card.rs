@@ -506,8 +506,10 @@ impl Session {
             if !wants.is_empty() {
                 rows.push(Row::Pair("WANTS".to_string(), wants.join(", "), WARN));
             }
+            // An inn within a walk; and where its drinkers go, or that its seats are taken.
             if b.needs & TAVERN_BIT != 0 {
-                rows.push(Row::Line("A TAVERN NEAR BY".to_string(), GOOD));
+                let inn = g.buildings.get(b.inn as usize).and_then(|i| i.as_ref()).map(|i| i.kind().name());
+                rows.push(Row::Line(inn.map_or("AN INN WITHIN A WALK - ITS SEATS ARE TAKEN".to_string(), |k| format!("DRINKS AT THE {k}")), GOOD));
             }
         }
         if b.burning > 0 {

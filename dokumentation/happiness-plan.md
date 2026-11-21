@@ -52,7 +52,7 @@ points toward what its needs being met is worth, so it never flips overnight:
 | 2 | wood shingles | the above, and: everyone dressed for winter, pottery in the house, a market within reach, a fire pit within reach |
 | 3 | clay tiles | the above, and: ale of an evening, three kinds of food or more eaten in the week, safe (none of the household killed, and no fire set by the dead within reach, this season) |
 
-A tavern near by (within 200 px) lifts a household too, at any tier (the owner, 2026-11-19).
+A tavern near by (within 200 px) lifts a household too, at any tier (the owner, 2026-11-19). Since 2026-11-21 "near by" is a 20 second walk along the way there, and an alehouse counts too (`gameplay.md`, contentment).
 
 States: **happy** from 70, **content** 40 to 70, **unhappy** under 40. A house at a higher tier
 expects more: a tier 3 house without ale or variety is less content than a cottage with all a
