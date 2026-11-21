@@ -336,7 +336,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Charcoal burner | menu | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 4 days, then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
 | Well | `V` | Ring of coursed stone round dark water, the windlass beam across it, a bucket beside | 0 | 8 | Where the bucket lines draw when a fire breaks out. Nobody keeps it and nobody needs its water (since 2026-11-20). |
 | Bridge | `Z` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
-| Forester | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 0 | Fells trees, as far away as it takes, and replants; chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
+| Forester | `L` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 20 (free before 2026-11-21, the owner's; idle villagers fell trees for it meanwhile) | Fells trees, as far away as it takes, and replants; chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse |
 | Forager | `U` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods within 250 px of the hut for mushrooms, berries and roots (food); not in winter, when there is nothing to gather. They grow only under trees, so a hut among fields, grass or houses finds little or nothing. Huts whose 250 px areas overlap share what grows there, as docks share their water: a second hut beside the first adds little (the owner, 2026-11-20). Placing one, or pointing at one, shows its area as a gold ring, and the other foragers' areas paler; placing one also says how good the spot is (since 2026-11-21): EFFICIENCY 63% - the share of its area under trees, woods another hut also works counted at its share, so 100% is all woods and its own - and how many others it shares with. A hunter's lodge the same |
 | Hunter's lodge | `9` | A log cabin under shingles, a frame of hides stretched to dry beside it, and by the door a rack of meat smoking over a low fire | 2 | 10 | Its hunters hunt within 250 px of the lodge, all year, under trees only: game lives in the woods, so a lodge among fields, grass or houses brings in little or nothing, and lodges whose areas overlap share the game (the owner, 2026-11-20: hunters do not stack; three side by side make about 1.25 times one). Placing one, or pointing at one, shows its area as a gold ring, and the other lodges' areas paler (a fishery likewise, 200 px round its pier's tip). Small game: 3 meat a kill, and a hide from about every other kill. They carry their kills home to the lodge, where the meat and hides wait for the haulers, and stop while 36 meat waits there |
 | Stone mine | `/` | Stone shaft house round the shaft, ore yard, headframe with its spoked wheel, tool shed; an ore cart and pit props in front, crates of stone at the side; past the shed a fenced horse gin round a pole, and a pen with hay and a trough | 3 | 20 | Digs stone at a stone node Its ore yard stands at one side of the front, before the tool shed, a track to it from the shaft door. The miners go round: down the shaft (out of sight), the ore cart pushed along the track and tipped into the yard, down again, and a turn with the pick at the spoil heap before the shaft house. |
@@ -398,7 +398,7 @@ the town may have open. In order of urgency:
 
 | Need | Response |
 |---|---|
-| Wood running short | A forester at the forest's edge (costs nothing, always allowed) |
+| Wood running short | A forester at the forest's edge (always allowed; its 20 wood are felled by idle hands while it waits) |
 | Food will not last to the harvest | A hunter's lodge where there is game, or a forager's hut - whichever there are fewer of, the lodge first; in winter only the lodge |
 | 20 people (and every 20 more) | A fishery on a bank within 700 px, its pier straight out into the water |
 | More people than farms, docks, lodges and foragers can feed | A farm where the soil is good, else a hunter's lodge or a forager's hut |
@@ -828,7 +828,10 @@ lie, on average, to the hives.
 
 A farm in the forest is as good as one on open land: it chooses what to grow like any farm and
 sows its first spring, its people felling the trees in the way as they sow (they are wood for
-the village). Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
+the village). That wood is the farm's own make (since 2026-11-21, the owner): whatever it fells
+sowing, clearing for next year or closing a pen is logged day by day, and its card shows WOOD
+YESTERDAY and WOOD PAST YEAR under its statistics, and the felled logs waiting at the barn under
+MAKES, while it has felled any in the past year. Fields spread onto open grass before forest: a forested pixel counts as 40 pixels further from
 the farm, except within 24 pixels of the barn, where the trees are cleared first so the farmers
 do not walk round them.
 
@@ -1012,7 +1015,10 @@ game has the same weather on the same day, as it has the same wind.
 - **Thunderstorms** come with more than half of the summer showers, one in five in spring and
   one in ten in autumn:
   lightning flashes now and then, a jagged bolt and a flash that lights the land, day or night.
-  About once a year it strikes the ground near the village (see *Fire*).
+  Each flash is followed by distant thunder, heard wherever the camera is, 8 dB under the other
+  sounds (since 2026-11-21, the owner's).
+  About once a year it strikes the ground near the village (see *Fire*), with a loud crack and boom
+  at full loudness instead.
 - **Clouds** drift over on fair days, their shadows gliding across the land one way, each keeping its shape until it passes out of sight.
 - **Dust** rises behind the carts on dry roads.
 - **Washing** is taken in at night, in the rain and while snow lies.
@@ -1098,7 +1104,7 @@ None of this changes what anyone does.
 
 ## People
 
-The village starts with 32 adults and 6 children, wood for ten houses (200), and water for the first days (120).
+The village starts with 32 adults and 6 children, wood for fifteen houses (300, 200 until 2026-11-21; 60 more when the player places the hall), and water for the first days (120).
 
 - **Routine:** by day their job (since 2026-11-19 the homeless take any work, from where they
   are - at a logistics center a temp's place, not its staff's; before, only as logistics
@@ -1366,7 +1372,10 @@ the other goods water, hemp, hops, barley, hay, hides and iron ore, then leather
 tools, barrels, carts and horse carts. A table too tall for the screen is laid out in two columns. The third, at the
 right, holds the date, a pause button and four arrows for the speeds, as many filled as the
 speed (three filled is x4). Placing a building shows
-no note: the ghost is green or red, and a refused site says why when clicked. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go.
+no note: the ghost is green or red, and a refused site says why when clicked. The ghost keeps
+one shape wherever it is moved, and the building is built as it shows (since 2026-11-21: a
+brewery's, smithy's or fishery's ghost changed between its layouts as it was moved about); the
+buildings the villagers found themselves still take whichever layout fits the ground. A tavern's ghost shows its drinking yard of benches before it as a dotted area. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go.
 
 **Badges** (2026-11-19): a round badge with a ring that fills clockwise from the top. Over the
 trader, from the moment its caravan comes into sight until it sets off home, a sack of coin: the

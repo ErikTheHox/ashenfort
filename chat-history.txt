@@ -2586,6 +2586,9 @@ On the map down right i want pixels to indicate buildings, mybe not full strengt
 Answered:
   Hall marker: Small gold ring (Recommended)
 
+2026-11-21 21:25 UTC
+When a farm plants seeds first time, the ground needs to be cleared first, shopping down the tree before. we can log this in the farm building as a produced good. to show it is "producing" wood
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2744,6 +2747,12 @@ Answered:
 2026-11-21 20:05 UTC
 Wehn i click save, make some annoncment it saved now i am unsure, a popup game is saved "ok"
 
+2026-11-21 21:15 UTC
+Make the foreser require 20wood
+
+2026-11-21 21:22 UTC
+Introduce thunder sounds when the lightning hits
+
 == Session cceac610 (2026-11-20) ==
 
 2026-11-20 15:30 UTC
@@ -2849,6 +2858,9 @@ If i click on available workers in the top menu i want to get the menu for work 
 2026-11-21 20:45 UTC
 i mean i want it to open when i click it
 
+2026-11-21 22:00 UTC
+Check ouy why the blueprint of the brewery changes sizes of on building when moved around. fix it, any bluprint should be static
+
 == Session cceac610 (2026-11-21) ==
 
 2026-11-20 23:30 UTC
@@ -2897,6 +2909,9 @@ Statistics on production estimations per day for sheep/pig farms would be nice. 
 
 2026-11-21 20:55 UTC
 pull the latest and build a new version
+
+2026-11-21 21:10 UTC
+increase the starting wood by 100
 
 2026-11-21 21:30 UTC
 Workers are stuck at every front of every sheep farm. roationg. might just be moving is during the day
@@ -3164,4 +3179,8 @@ but still stuck
 2026-11-21 20:03 UTC  PR #266: Potter: its own plan - kiln behind, wheel porch in front, shelves at the side
 2026-11-21 20:11 UTC  PR #267: Stuck villagers starve: days without a supper count wherever they are
 2026-11-21 20:14 UTC  PR #269: Buildings on the minimap, faint; the town hall a gold ring
+2026-11-21 20:19 UTC  PR #271: Save says so: a "GAME SAVED" box with an OK button
 2026-11-21 20:29 UTC  PR #273: Progress rings for mines and the charcoal kiln; every ring at the real pace
+2026-11-21 21:21 UTC  PR #276: Forester costs 20 wood
+2026-11-21 21:43 UTC  PR #278: Start with 300 wood (100 more)
+2026-11-21 21:51 UTC  PR #280: A farm's felled trees logged as its wood, on its card

@@ -1425,12 +1425,14 @@ impl Session {
                 let free = match kind {
                     Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower => self.game.fit_tower(free),
-                    // A fishery turns its pier to the water.
-                    Kind::Dock => self.game.fit_dock(free),
+                    // A fishery turns its pier to the water - in its first
+                    // layout, as every blueprint (the owner, 2026-11-21: a
+                    // brewery's changed size as it was moved about, its
+                    // layout fitted to the ground under it).
+                    Kind::Dock => Pose { span: 0, ..self.game.fit_dock(free) },
                     // A farm in hand is its barn alone: its silo and shed are
                     // set where there is room once it is placed.
-                    Kind::Farm => free,
-                    _ => self.game.fit_layout(free),
+                    _ => free,
                 };
                 let pose = if kind.is_home() && self.snap && !input.shift && !aimed {
                     self.game.plot_beside_house(kind, x, y, angle).unwrap_or(free)

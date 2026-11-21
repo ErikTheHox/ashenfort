@@ -1674,7 +1674,11 @@ impl Game {
                 Ok(())
             }
             Command::Place(pose) => {
-                let idx = self.place(pose)?;
+                // The player's building is built as its blueprint showed it
+                // - one layout, never fitted to the ground (the owner,
+                // 2026-11-21) - but a farm, whose silo and shed are set
+                // where there is room once it is placed.
+                let idx = if pose.kind == Kind::Farm { self.place(pose)? } else { self.place_as_shown(pose)? };
                 if pose.kind == Kind::TownHall {
                     // The hall stands at once: nobody waits to build it.
                     self.finish(idx);
@@ -1785,7 +1789,15 @@ impl Game {
     /// built it; until then it only occupies the ground. (Walls, moats and
     /// gatehouses are laid along their lines: `wall.rs`.)
     /// A kind still locked (`locked`) is refused.
+    /// Its layout, where it has several, is the one that fits the ground
+    /// best (a layout already chosen - a span set - is kept).
     pub fn place(&mut self, pose: Pose) -> Result<u16, &'static str> {
+        let pose = if pose.span == 0 { self.fit_layout(pose) } else { pose };
+        self.place_as_shown(pose)
+    }
+
+    /// Places a building as `place` does, but in the layout given.
+    pub fn place_as_shown(&mut self, pose: Pose) -> Result<u16, &'static str> {
         if let Some(why) = self.locked(pose.kind) {
             return Err(why);
         }
@@ -1796,9 +1808,6 @@ impl Game {
     /// checked (a wall's section or gatehouse, `wall.rs`); a wall's or moat's
     /// section with its own pixels (`piece`).
     pub(crate) fn place_with(&mut self, pose: Pose, door: Option<(u16, u16)>, piece: Option<Box<wall::Piece>>) -> Result<u16, &'static str> {
-        // (Its layout, where it has several, by the ground.)
-        // (A layout already chosen - the ghost's, a span set - is kept.)
-        let pose = if door.is_none() && pose.span == 0 { self.fit_layout(pose) } else { pose };
         let door = match door {
             Some(d) => d,
             None => self.check_place(&pose)?,
@@ -1848,6 +1857,8 @@ impl Game {
             made: [0; 2],
             made_days: [0; YEAR_DAYS as usize],
             made_at_dawn: 0,
+            cleared_days: [0; YEAR_DAYS as usize],
+            cleared_today: 0,
             burning: 0,
             quench: 0,
             fishing_at: (0.0, 0.0),
@@ -2148,6 +2159,7 @@ impl Game {
 
     /// (Locks do not hold here: a set-up builds what it likes.)
     pub fn place_built(&mut self, pose: Pose) -> Result<u16, &'static str> {
+        let pose = if pose.span == 0 { self.fit_layout(pose) } else { pose };
         let idx = self.place_with(pose, None, None)?;
         self.finish(idx);
         // A hall put up whole is not a new start: nobody marks out a first village.
@@ -2932,6 +2944,7 @@ impl Game {
         for b in self.buildings.iter_mut().flatten() {
             b.made_days[yesterday as usize] = b.made[0].saturating_sub(b.made_at_dawn);
             b.made_at_dawn = b.made[0];
+            b.cleared_days[yesterday as usize] = std::mem::take(&mut b.cleared_today);
         }
         if day.is_multiple_of(YEAR_DAYS) {
             self.year_start = [self.born + self.arrived, self.deaths()];

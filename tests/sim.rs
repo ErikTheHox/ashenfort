@@ -454,6 +454,7 @@ fn a_starred_site_is_built_first() {
         // Hands for one site at a time: three.
         game.npcs.clear();
         game.add_settlers(3);
+        let three: Vec<u32> = game.npcs.iter().map(|n| n.id).collect();
         game.set_stock(Cargo::Food, 3_000);
         game.set_stock(Cargo::Wood, 300);
         // (The sites marked as a work day begins, so both runs start alike
@@ -475,6 +476,8 @@ fn a_starred_site_is_built_first() {
         let built = |game: &Game| game.buildings[far as usize].as_ref().is_none_or(|b| b.built);
         while !built(&game) && game.clock.tick < 5 * DAY_TICKS as u64 {
             run(&mut game, 20);
+            // (Only the three: newcomers would give both sites their hands.)
+            game.npcs.retain(|n| three.contains(&n.id));
         }
         assert!(built(&game) && game.buildings[near as usize].is_some(), "the far site stands");
         assert!(game.starred.is_empty(), "and no star is left on it");
@@ -1112,9 +1115,11 @@ fn remote_woodcutter_gets_a_storage_yard() {
     run(&mut game, 4 * DAY_TICKS);
     let yards: Vec<(f32, f32)> = game.buildings.iter().flatten().filter(|b| b.kind().is_yard()).map(|b| (b.pose.x, b.pose.y)).collect();
     assert!(yards.iter().any(|&(x, y)| (x - 400.0).hypot(y - 256.0) < 100.0), "a storage yard should stand by the woodcutter: {yards:?}");
-    // Farms founded out there may get a warehouse of their own, but not beside the woodcutter.
-    let beside = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Warehouse).any(|b| (b.pose.x - 400.0).hypot(b.pose.y - 256.0) < 100.0);
-    assert!(!beside, "the woodcutter gets a yard, not a warehouse");
+    // Houses and farms founded out there may get a warehouse of their own,
+    // but the woodcutter's store - the nearest to it - is a yard.
+    let d = |b: &final_defense::sim::building::Building| (b.pose.x - 400.0).hypot(b.pose.y - 256.0);
+    let nearest = game.buildings.iter().flatten().filter(|b| b.kind().is_store() && b.kind() != Kind::Woodcutter).min_by(|a, b| d(a).total_cmp(&d(b))).map(|b| b.kind());
+    assert!(nearest.is_some_and(|k| k.is_yard()), "the woodcutter gets a yard, not a warehouse: {nearest:?}");
 }
 
 /// Every store keeps its own goods, which add up to the village's. Goods
@@ -4083,7 +4088,8 @@ fn households_keep_a_pantry() {
 
 /// A farm founded in the middle of spring sows at once - before its pen is
 /// fenced, and even with no wood in store for the posts - and harvests on
-/// time; and a farm in the forest sows its first spring, felling as it goes.
+/// time; and a farm in the forest sows its first spring, felling as it goes
+/// - the wood logged as the farm's, for its card.
 #[test]
 fn farms_sow_at_once() {
     let farm_at = |forest: bool| {
@@ -4129,6 +4135,11 @@ fn farms_sow_at_once() {
     run(&mut game, 3 * DAY_TICKS);
     let s = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap();
     assert!(s.crop < CATTLE && s.sown > FIELD_CAP / 2, "a farm in the forest sows its first spring ({} sown)", s.sown);
+    // (The trees it fells are logged as the farm's wood, day by day, for
+    // its card.)
+    let b = game.buildings[farm as usize].as_ref().unwrap();
+    let logged = (b.cleared_days.iter().sum::<u32>(), b.cleared_today);
+    assert!(logged.0 > 0 && logged.0 + logged.1 >= s.sown / CANOPY_PER_WOOD / 2, "the farm's wood logged: {logged:?} for {} sown", s.sown);
 }
 
 /// A new mine in the forest: its miners first fell the trees where the horse
@@ -4963,6 +4974,28 @@ fn goods_are_carried_to_where_they_are_used() {
 fn lightning_is_rare() {
     let strikes = (0..50 * YEAR_DAYS).filter(|&d| final_defense::time::Clock::strike_tick(d).is_some()).count();
     assert!((20..=90).contains(&strikes), "{strikes} strikes in fifty years");
+}
+
+/// A storm's flashes are followed by thunder, and lightning striking the
+/// ground by the crack of the strike - once, not thunder as well.
+#[test]
+fn thunder_follows_lightning() {
+    use final_defense::sim::noise::Noise;
+    let day = (0..10 * YEAR_DAYS).find(|&d| final_defense::time::Clock::strike_tick(d).is_some()).unwrap();
+    let at = final_defense::time::Clock::strike_tick(day).unwrap();
+    let mut game = bare_game(36);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.clock.tick = at - DAY_TICKS as u64 / 3;
+    let (mut thunder, mut strikes) = (0, 0);
+    for _ in 0..2 * DAY_TICKS / 3 {
+        game.tick();
+        for h in game.sounds.drain(..) {
+            thunder += (h.noise == Noise::Thunder && h.everywhere) as u32;
+            strikes += (h.noise == Noise::Strike && h.everywhere) as u32;
+        }
+    }
+    assert!(thunder >= 2, "the storm should thunder ({thunder})");
+    assert_eq!(strikes, 1, "one strike, heard once");
 }
 
 /// A house struck by lightning catches fire. With a well near by, the
@@ -7479,6 +7512,8 @@ fn workers_living_by_each_others_work_swap() {
     let cutters = [game.place_built(pose(Kind::Woodcutter, 110.0, 400.0, 0.0, -1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 400.0, 400.0, 0.0, -1.0)).unwrap()];
     game.add_settlers(6);
     game.set_stock(Cargo::Bread, 1_000);
+    // (The town's start of wood as it was: with more, one woodcutter is enough.)
+    game.set_stock(Cargo::Wood, 200);
     only_the_housed(&mut game);
     run(&mut game, DAY_TICKS / 3);
     // Each house's woodcutters sent to the hut by the other house.
@@ -8214,4 +8249,29 @@ fn the_food_outlook_reckons_against_winter() {
         b.made_days[k as usize] = people;
     }
     assert_eq!(game.food_outlook().days, None, "as much made as eaten: it lasts");
+}
+
+/// A building the player places is built as its blueprint showed it (the
+/// owner, 2026-11-21: a brewery's blueprint changed size as it was moved):
+/// the first layout, though the ground would suit another better; villagers
+/// founding one still fit it to the ground.
+#[test]
+fn a_placed_building_keeps_its_blueprints_layout() {
+    let mut game = bare_game(8);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Wood, 2000);
+    game.set_stock(Cargo::Stone, 2000);
+    for kind in [Kind::Brewery, Kind::Smithy] {
+        // A spot where the ground would choose the other layout.
+        let spot = (0..40)
+            .flat_map(|i| (0..40).map(move |j| (100.0 + i as f32 * 8.0 + 0.5, 360.0 + j as f32 * 3.0 + 0.5)))
+            .map(|(x, y)| pose(kind, x, y, 0.0, -1.0))
+            .find(|p| game.check_place(p).is_ok() && game.fit_layout(*p).span != 0)
+            .expect("a spot where another layout fits better");
+        game.locks_off = true;
+        game.apply(Command::Place(spot)).unwrap();
+        let b = game.buildings.iter().flatten().filter(|b| b.kind() == kind).last().unwrap();
+        assert_eq!(b.pose.layout(), 0, "{kind:?} built as its blueprint");
+        assert_eq!(b.pose.parts().len(), kind.parts().len());
+    }
 }
