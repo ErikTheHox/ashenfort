@@ -1719,12 +1719,19 @@ fn a_pig_farm_turns_any_food_but_meat_into_meat_and_hides() {
 
 /// Buildings are locked until one of what they need stands, a marked site
 /// enough (owner, 2026-11-20): a horse farm until a hay cutter, a smelter
-/// until an iron mine and a coal mine or charcoal burner; the player is
+/// until an iron mine and a coal mine or charcoal burner, the industry until
+/// a forester, an armory until a weaponsmith, an arrow supply until an
+/// arrowsmith, a pig farm until a farm; the player is
 /// told what to build first, and the villagers found none either.
 #[test]
 fn buildings_are_locked_until_what_they_need_stands() {
     let mut game = bare_game(7);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    // The industry starts with a forester (owner, 2026-11-21).
+    assert_eq!(game.locked(Kind::Mine), Some("BUILD A FORESTER BEFORE A STONE MINE"));
+    assert_eq!(game.locked(Kind::Stable), Some("BUILD A FORESTER BEFORE A HORSE FARM"));
+    game.place(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Mine), None);
     let stable = pose(Kind::Stable, 120.0, 380.0, 0.0, -1.0);
     assert_eq!(game.place(stable), Err("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
     assert_eq!(game.locked(Kind::Stable), Some("BUILD A HAY CUTTER BEFORE A HORSE FARM"));
@@ -1734,11 +1741,14 @@ fn buildings_are_locked_until_what_they_need_stands() {
     assert!(game.place(stable).is_ok(), "unlocked by the hay cutter's site");
     // Two needs: the first missing one is named.
     assert_eq!(game.locked(Kind::Smelter), Some("BUILD AN IRON MINE BEFORE A SMELTER"));
+    // The stores of arms wait for their makers; the pig farm for a farm.
+    assert_eq!(game.locked(Kind::Armory), Some("BUILD A WEAPONSMITH BEFORE AN ARMORY"));
+    assert_eq!(game.locked(Kind::ArrowSupply), Some("BUILD AN ARROWSMITH BEFORE AN ARROW SUPPLY"));
+    assert_eq!(game.locked(Kind::PigFarm), Some("BUILD A FARM BEFORE A PIG FARM"));
     // The messages are made from the buildings' names (owner, 2026-11-21).
-    assert_eq!(game.locked(Kind::Arrowsmith), Some("BUILD A FORESTER BEFORE AN ARROWSMITH"));
     assert_eq!(game.locked(Kind::Tannery), Some("BUILD A HUNTER'S LODGE, A SHEEP FARM OR A PIG FARM BEFORE A TANNERY"));
     // Open kinds stay open.
-    for k in [Kind::House, Kind::Farm, Kind::Forager, Kind::Woodcutter, Kind::HayCutter, Kind::PigFarm, Kind::Mine] {
+    for k in [Kind::House, Kind::Farm, Kind::Forager, Kind::Woodcutter, Kind::HayCutter] {
         assert_eq!(game.locked(k), None, "{} is open", k.name());
     }
 }
@@ -5391,6 +5401,8 @@ fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
     game.autonomy = false;
     game.trader_day = u32::MAX;
     game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    // (The industry starts with a forester.)
+    game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
     assert!(game.place(pose(Kind::ClayPit, 200.0, 360.0, 0.0, 1.0)).is_err(), "a clay pit must stand by water");
     // The villagers mark theirs at the bank nearest the town hall (once the
     // hall's way-finding is made, a moment after it stands).

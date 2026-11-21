@@ -3550,20 +3550,25 @@ impl Kind {
     pub fn requires(self) -> &'static [&'static [Kind]] {
         use Kind::*;
         match self {
-            Stable => &[&[HayCutter]],
+            // The industry starts with a forester (owner, 2026-11-21).
+            Mine | CoalMine | IronMine | CharcoalBurner | ClayPit => &[&[Woodcutter]],
+            Stable => &[&[Woodcutter], &[HayCutter]],
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],
             Brewery => &[&[Farm]],
             Tavern => &[&[Brewery]],
-            Smelter => &[&[IronMine], &[CoalMine, CharcoalBurner]],
-            Smithy => &[&[Smelter]],
+            PigFarm => &[&[Farm]],
+            Smelter => &[&[Woodcutter], &[IronMine], &[CoalMine, CharcoalBurner]],
+            Smithy => &[&[Woodcutter], &[Smelter]],
             Weaponsmith => &[&[Smelter]],
             Arrowsmith => &[&[Woodcutter]],
-            Tannery => &[&[Hunter, SheepFarm, PigFarm]],
+            Armory => &[&[Weaponsmith]],
+            ArrowSupply => &[&[Arrowsmith]],
+            Tannery => &[&[Woodcutter], &[Hunter, SheepFarm, PigFarm]],
             Leatherworker => &[&[Tannery]],
-            Weaver => &[&[Farm, SheepFarm]],
-            TileKiln => &[&[ClayPit]],
-            Potter => &[&[ClayPit]],
+            Weaver => &[&[Woodcutter], &[Farm, SheepFarm]],
+            TileKiln => &[&[Woodcutter], &[ClayPit]],
+            Potter => &[&[Woodcutter], &[ClayPit]],
             Carpenter => &[&[Woodcutter]],
             _ => &[],
         }
