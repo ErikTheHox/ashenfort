@@ -2453,6 +2453,13 @@ make haulers cost 50 instad od 12
 2026-11-20 23:36 UTC
 or 25?
 
+2026-11-20 23:37 UTC
+Whn clicking a buiilding under construction show the left and total not what is needed
+
+Answered:
+  Hauler cost: Logistics 50 wood
+  Site card: Left / total (Recommended)
+
 == Session f808c70e (2026-11-19) ==
 
 2026-11-19 15:10 UTC
@@ -2897,3 +2904,4 @@ Then check idle npc wh dont the move items when storages are full. are there not
 2026-11-20 23:05 UTC  PR #238: Drop the auto-building countdown line
 2026-11-20 23:15 UTC  PR #239: Menu: locked vs short of goods
 2026-11-20 23:23 UTC  PR #240: Marks while placing; food days in top bar
+2026-11-20 23:46 UTC  PR #242: The arrowsmith never has a test lane

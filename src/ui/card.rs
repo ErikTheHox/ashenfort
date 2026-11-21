@@ -19,7 +19,7 @@ pub(super) struct Cell {
     pub flow: Option<Flow>,
     /// A workshop's product the player can switch off (true: switched off).
     pub off: Option<bool>,
-    /// Shown as "have/room" (what a site has against what it still needs).
+    /// Shown as "have/room" (what a site has left to use of all it costs).
     pub of: bool,
 }
 
@@ -429,8 +429,8 @@ impl Session {
         Card { title: self.card_title(b, i), rows, cells, per_row: 4, pinned: false, star: None, groups: Vec::new() }
     }
 
-    /// A building site: who is building it, how far along, and what it still
-    /// needs - its wood and stone on the site against what is left to use.
+    /// A building site: who is building it, how far along, and its wood and
+    /// stone left to use against all it costs.
     fn site_card(&self, b: &Building, i: u16) -> Card {
         let kind = b.kind();
         let work = kind.build_work().max(1);
@@ -456,14 +456,14 @@ impl Session {
             if have == 0 && left(cost) > 0 {
                 rows.push(Row::Line(format!("WAITING FOR {}", c.name()), WARN));
             }
-            cells.push(Cell { cargo: c, have: have.min(left(cost)), room: left(cost), flow: None, off: None, of: true });
+            cells.push(Cell { cargo: c, have: left(cost), room: cost, flow: None, off: None, of: true });
         }
         if self.game.why(i) == Some(crate::sim::why::Why::NoBuilder) {
             rows.push(Row::Line(crate::sim::why::Why::NoBuilder.line(), WARN));
         }
         rows.push(Row::Rule);
         if !cells.is_empty() {
-            rows.push(Row::Heading("NEEDED".to_string()));
+            rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
         }
         Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, groups: Vec::new() }
     }
@@ -742,8 +742,7 @@ impl Session {
             }
             art::goods_icon(frame, cell.cargo as usize, cx, cy);
             let near_full = cell.room > 0 && cell.have * 10 >= cell.room * 9;
-            // (Against what a site needs: red while short, ink once it has it.)
-            let colour = if cell.of { if cell.have < cell.room { WARN } else { INK } } else if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
+            let colour = if cell.of { INK } else if cell.have == 0 { DIM } else if near_full { WARN } else { INK };
             let figure = if cell.of { format!("{}/{}", cell.have, cell.room) } else { cell.have.to_string() };
             text(frame, cx + art::ICON + 2, cy + 1, &figure, colour);
             if cell.room > 0 && !cell.of {
